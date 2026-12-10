@@ -7,6 +7,8 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -26,11 +28,13 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class OrderedPickNTests
 {
+    private readonly TestGame _game = new();
+
     private static Card Card(string name) => new(name, "");
 
     /// <summary>Agent that records the request + returns a scripted ordered
     /// result; leaves every other prompt as its interface-default shim.</summary>
-    private sealed class RecordingChooseAgent : IPlayerAgent
+    private sealed class RecordingChooseAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public ChoiceRequest? LastRequest { get; private set; }
         public IReadOnlyList<object> NextResult { get; set; } = System.Array.Empty<object>();
@@ -48,7 +52,7 @@ public class OrderedPickNTests
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new System.NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new System.NotSupportedException();
@@ -63,7 +67,7 @@ public class OrderedPickNTests
         var c2 = Card("c");
         // Agent returns c2 then c0 (joint pick + order).
         var agent = new RecordingChooseAgent { NextResult = new object[] { c2, c0 } };
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)agent).ChooseAndOrderFromHandAsync(
             player, new[] { c0, c1, c2 }, count: 2, BotIntent.LibraryReorder);
@@ -80,7 +84,7 @@ public class OrderedPickNTests
     /// <summary>Interface-default agent: an OrderedPickN with no smart policy
     /// returns the first <c>count</c> candidates in candidate order
     /// (deterministic pre-agent posture, matching every other prompt).</summary>
-    private sealed class DefaultAgent : IPlayerAgent
+    private sealed class DefaultAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<MulliganDecision> ChooseMulliganAsync(GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default) => throw new System.NotSupportedException();
@@ -89,7 +93,7 @@ public class OrderedPickNTests
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new System.NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new System.NotSupportedException();
@@ -102,7 +106,7 @@ public class OrderedPickNTests
         var c0 = Card("a");
         var c1 = Card("b");
         var c2 = Card("c");
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)new DefaultAgent()).ChooseAndOrderFromHandAsync(
             player, new[] { c0, c1, c2 }, count: 2, BotIntent.LibraryReorder);
@@ -114,7 +118,7 @@ public class OrderedPickNTests
     public async Task DefaultChooseAsync_OrderedPickN_FewerCandidatesThanCount_ReturnsAll()
     {
         var c0 = Card("a");
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)new DefaultAgent()).ChooseAndOrderFromHandAsync(
             player, new[] { c0 }, count: 2, BotIntent.LibraryReorder);
@@ -135,7 +139,7 @@ public class OrderedPickNTests
             cands.First(o => ((ICard)o).Name == "b"),
             cands.First(o => ((ICard)o).Name == "c"),
         });
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)agent).ChooseAndOrderFromHandAsync(
             player, new[] { c0, c1, c2 }, count: 2, BotIntent.LibraryReorder);
@@ -149,7 +153,7 @@ public class OrderedPickNTests
         var c0 = Card("a");
         var c1 = Card("b");
         var agent = new ScriptedAgent();
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)agent).ChooseAndOrderFromHandAsync(
             player, new[] { c0, c1 }, count: 2, BotIntent.LibraryReorder);
@@ -164,7 +168,7 @@ public class OrderedPickNTests
         var c1 = new Card("b", "{3}");
         var c2 = new Card("c", "{5}");
         var agent = new Majik.Core.Players.Agents.HeuristicBotAgent();
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
         var ordered = await ((IPlayerAgent)agent).ChooseAndOrderFromHandAsync(
             player, new[] { c0, c1, c2 }, count: 2, BotIntent.LibraryReorder);

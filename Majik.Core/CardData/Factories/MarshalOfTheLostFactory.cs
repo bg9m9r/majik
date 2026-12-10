@@ -6,6 +6,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -39,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   captured <see cref="Combat"/>'s declared-attacker count — counted at
 ///   resolution, which equals the declare-attackers count for this trigger
 ///   since attackers are locked in before the trigger resolves (CR 509). The
-///   buff is a <see cref="PumpUntilEndOfTurnEffect"/> registered on the
+///   buff is a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> registered on the
 ///   target's <see cref="Creature.ActiveEffects"/> (layer 7c).
 ///
 /// ## Source closure injection (v1 posture)
@@ -87,7 +88,7 @@ public static class MarshalOfTheLostFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">ContinuousEffectsService the attack trigger
-    /// registers the +X/+X <see cref="PumpUntilEndOfTurnEffect"/> against.
+    /// registers the +X/+X <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> against.
     /// May be null — the pump is then not granted live.</param>
     /// <param name="triggers">TriggerManager the attack trigger is registered
     /// with so it surfaces as pending. May be null — the trigger is still
@@ -99,7 +100,7 @@ public static class MarshalOfTheLostFactory
         Player owner,
         ContinuousEffectsService? effects,
         TriggerManager? triggers,
-        System.Func<Majik.Core.Combat.Combat, Creature?>? targetResolver = null)
+        System.Func<Majik.Core.Combat.CombatState, Creature?>? targetResolver = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -123,13 +124,13 @@ public static class MarshalOfTheLostFactory
         Creature card,
         Player owner,
         ContinuousEffectsService? effects,
-        System.Func<Majik.Core.Combat.Combat, Creature?>? targetResolver,
+        System.Func<Majik.Core.Combat.CombatState, Creature?>? targetResolver,
         TriggerManager? triggers)
     {
         // Capture the combat from the triggering event so the resolve body can
         // read the declared attackers (CR 603.2 — a triggered ability is
         // associated with the specific event that triggered it).
-        Majik.Core.Combat.Combat? capturedCombat = null;
+        Majik.Core.Combat.CombatState? capturedCombat = null;
 
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
         {
@@ -147,7 +148,7 @@ public static class MarshalOfTheLostFactory
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
-                ResolveAttackTrigger(combat, card, owner, ResolvingGame.Effects(rc, effects), targetResolver);
+                ResolveAttackTrigger(combat, card, rc.You(card), ResolvingGame.Effects(rc, effects), targetResolver);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -160,11 +161,7 @@ public static class MarshalOfTheLostFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             });
 
         card.AddAbility(attackTrigger);
@@ -172,19 +169,18 @@ public static class MarshalOfTheLostFactory
     }
 
     private static void ResolveAttackTrigger(
-        Majik.Core.Combat.Combat? combat,
+        Majik.Core.Combat.CombatState? combat,
         Creature card,
-        Player owner,
+        Player controller,
         ContinuousEffectsService? effects,
-        System.Func<Majik.Core.Combat.Combat, Creature?>? targetResolver)
+        System.Func<Majik.Core.Combat.CombatState, Creature?>? targetResolver)
     {
         if (combat == null) return;
-        var controller = card.Controller ?? owner;
 
         // X = "the number of attacking creatures" (CR 613.4). Counted from the
         // captured declared-attackers combat (CR 509 — attackers are locked in
         // before this trigger resolves, so the count is stable).
-        var x = combat.Attackers.Count;
+        var x = combat.AttackingCreatures().Count;
         if (x <= 0) return;
 
         var target = targetResolver?.Invoke(combat)
@@ -194,19 +190,19 @@ public static class MarshalOfTheLostFactory
         // CR 613.4 / 514.2 — +X/+X until end of turn (layer 7c, expires in the
         // cleanup step).
         var layers = target.ActiveEffects ?? effects;
-        layers?.Register(new PumpUntilEndOfTurnEffect(target, x, x));
+        layers?.Register(PtEffects.PumpUntilEndOfTurn(target, x, x));
     }
 
-    private static Creature? DefaultTarget(Majik.Core.Combat.Combat combat, Player controller)
+    private static Creature? DefaultTarget(Majik.Core.Combat.CombatState combat, Player controller)
     {
         // v1 fallback "target creature" — first declared attacker the
         // controller controls (same closure-injection posture as Inti's
         // attack-target resolver).
-        foreach (var atk in combat.Attackers)
+        foreach (var atk in combat.AttackingCreatures())
         {
             // CR 508 — Attacker.Creature is Permanent-typed (animated manlands
             // may attack); this v1 fallback targets a real attacking CREATURE.
-            if (atk?.Creature is not Creature creature) continue;
+            if (atk is not Creature creature) continue;
             if (ReferenceEquals(creature.Controller, controller)) return creature;
         }
         return null;

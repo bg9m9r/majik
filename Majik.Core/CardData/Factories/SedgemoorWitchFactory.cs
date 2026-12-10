@@ -142,8 +142,9 @@ public static class SedgemoorWitchFactory
         // 'When this token dies, you gain 1 life.'" Predicate: spell controller
         // matches AND the spell has Instant or Sorcery card type (CR 300.1 /
         // 307.1). The "or copy" half has no engine event yet (see class xmldoc).
-        var tokenCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
-            ReferenceEquals(e.Spell.Controller, owner)
+        var tokenCondition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
+            // "you cast": the Witch's controller now (CR 109.5), not its owner.
+            ReferenceEquals(e.Spell.Controller, Triggers.You(ability, owner))
             && (e.Spell.Card.HasType(CardType.Instant)
                 || e.Spell.Card.HasType(CardType.Sorcery)));
 
@@ -151,7 +152,7 @@ public static class SedgemoorWitchFactory
             $"{CardName}: create a 1/1 black-and-green Pest token (magecraft — whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreatePestToken(controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -198,12 +199,12 @@ public static class SedgemoorWitchFactory
         // Graveyard so the trigger is still observable after ZoneService stamps
         // card.Zone = Graveyard before publishing the CardMovedEvent (same
         // posture as Doomed Traveler / Aven Fisher).
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             "Pest dies: you gain 1 life",
-            () =>
+            rc =>
             {
-                var owner = token.Controller ?? controller;
-                Fx.GainLife(owner, PestDeathLifeGain);
+                // CR 109.5, 603.3a, 603.10a — the controller the token had as it died.
+                Fx.GainLife(rc.You(token), PestDeathLifeGain);
             });
 
         var diesTrigger = new TriggeredAbility(

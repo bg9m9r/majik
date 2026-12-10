@@ -1,0 +1,4 @@
+card	line	proved by	text
+Standing Troops	hash	320607354eefc7da	
+Standing Troops	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Soldier 1/4
+Standing Troops	1	family:combat-keyword(vigilance)	Vigilance

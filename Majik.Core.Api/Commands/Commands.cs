@@ -32,6 +32,7 @@ namespace Majik.Core.Api.Commands;
 [JsonDerivedType(typeof(ChooseFromRevealedCommand), "chooseFromRevealed")]
 [JsonDerivedType(typeof(ChoiceCommand), "choice")]
 [JsonDerivedType(typeof(ChooseDamageDivisionCommand), "chooseDamageDivision")]
+[JsonDerivedType(typeof(ChooseCardNameCommand), "chooseCardName")]
 public abstract record GameCommand
 {
     /// <summary>The player who submitted the command.</summary>
@@ -63,17 +64,29 @@ public sealed record ChooseXCommand(int X) : GameCommand;
 public sealed record ChooseModeCommand(int ModeIndex) : GameCommand;
 
 /// <summary>
-/// CR 601.2g-h — the answer to a mana payment prompt: the sources whose mana
-/// abilities pay the cost (none means auto-pay).
+/// CR 601.2g-h — the answer to a payment prompt. Either a
+/// <see cref="Plan"/>, the player's own (the prompt's
+/// <c>ManaPaymentViewDto.Proposal</c> returned as it is pays as the engine
+/// proposes), or only the sources whose mana abilities pay the cost (none
+/// means "pay as proposed"): the engine then chooses each source's ability
+/// and the units spent.
 /// </summary>
-/// <param name="SourceInstanceIds">The permanents to tap (or otherwise activate) for mana.</param>
+/// <param name="SourceInstanceIds">The permanents to tap (or otherwise
+/// activate) for mana. Ignored when <paramref name="Plan"/> is given.</param>
 /// <param name="PhyrexianLifePips">CR 107.4f — zero-based indexes into the
 /// prompt's <c>ManaPaymentViewDto.PhyrexianPips</c> of the Phyrexian pips to pay
 /// with 2 life each; the others are paid with mana of their colour. Null is the
 /// same as an empty list: every pip is paid with mana, and the payment is
 /// refused with <c>NeedsChoice</c> when the mana cannot pay it. Life is only
-/// ever paid for the pips named here.</param>
-public sealed record ChooseManaCommand(IReadOnlyList<Guid> SourceInstanceIds, IReadOnlyList<int>? PhyrexianLifePips = null) : GameCommand;
+/// ever paid for the pips named here. Ignored when <paramref name="Plan"/> is
+/// given (the plan names its own).</param>
+/// <param name="Plan">The player's plan: which mana ability of each source,
+/// and which unit of mana pays which symbol (CR 601.2h, 106.6). Null: the
+/// sources above.</param>
+public sealed record ChooseManaCommand(
+    IReadOnlyList<Guid> SourceInstanceIds,
+    IReadOnlyList<int>? PhyrexianLifePips = null,
+    Majik.Core.Api.Dtos.PaymentPlanDto? Plan = null) : GameCommand;
 
 /// <summary>
 /// CR 601.2 / CR 727 — bail out of an in-flight cast while the engine is
@@ -233,6 +246,14 @@ public sealed record ChooseYesNoCommand(bool Answer) : GameCommand;
 /// </para>
 /// </summary>
 public sealed record ChooseFromRevealedCommand(Guid? InstanceId) : GameCommand;
+
+/// <summary>
+/// #3983 — answer to a "choose a card name" prompt (<see cref="Majik.Core.Api.Dtos.PromptDto.CardNameView"/>):
+/// the name of any card (CR 201.3), as <see cref="Majik.Core.Api.GameFacade.SearchCardNames"/>
+/// lists it (case is ignored). A name no card has, or a land's name when the
+/// prompt asks for a nonland card name, is refused and the prompt stays open.
+/// </summary>
+public sealed record ChooseCardNameCommand(string Name) : GameCommand;
 
 /// <summary>
 /// PLAN 01 (Slice C) — the single declarative-choice wire command, mirroring

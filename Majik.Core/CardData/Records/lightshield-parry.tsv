@@ -1,0 +1,5 @@
+card	line	proved by	text
+Lightshield Parry	hash	65e176f54672d260	
+Lightshield Parry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Instant
+Lightshield Parry	1	family:target-creature-gets(+2/+2)	Target creature gets +2/+2 until end of turn.
+Lightshield Parry	2	family:cycling({2})	Cycling {2}

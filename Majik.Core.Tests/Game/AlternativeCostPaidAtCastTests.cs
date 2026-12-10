@@ -10,7 +10,9 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -22,26 +24,19 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class AlternativeCostPaidAtCastTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public AlternativeCostPaidAtCastTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new Majik.Core.Services.ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
-    private T InHand<T>(Player p, T card) where T : Card
-    {
-        card.SetOwner(p);
-        card.ChangeController(p);
-        card.SetZone(ZoneType.Hand);
-        p.Zones.Hand.AddCard(card);
-        return card;
-    }
+    private T InHand<T>(Player p, T card) where T : Card => _game.Place(p, card, ZoneType.Hand);
 
     private Majik.Core.Spells.Spell BobsBolt()
     {
@@ -62,7 +57,7 @@ public class AlternativeCostPaidAtCastTests
         var target = BobsBolt();
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, fon, ForceOfNegationFactory.BuildDefinition(o => o, _stack), agent, OnBobsTurn(),
             alternativeCost: new PitchAlternativeCost(ManaColor.Blue, opt));
@@ -80,7 +75,7 @@ public class AlternativeCostPaidAtCastTests
         var target = BobsBolt();
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var cost = new UnpayableAtCast(new PitchAlternativeCost(ManaColor.Blue, opt));
 
         var cast = () => _flow.CastAsync(_alice, fon, ForceOfNegationFactory.BuildDefinition(o => o, _stack), agent,
@@ -103,7 +98,7 @@ public class AlternativeCostPaidAtCastTests
         _stack.Push(target);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ownTurn = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(_alice, fow, ForceOfWillFactory.BuildDefinition(o => o, _stack), agent, ownTurn,
@@ -134,7 +129,7 @@ public class AlternativeCostPaidAtCastTests
     private async Task CastWith(Instant spell, IAlternativeCost cost)
     {
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         await _flow.CastAsync(_alice, spell, SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>()),
             agent, ctx, alternativeCost: cost);
@@ -159,11 +154,7 @@ public class AlternativeCostPaidAtCastTests
         // Tasigur, the Golden Fang.
         var spell = ASpellInHand();
         var chosen = new[] { new Instant("A", "{1}"), new Instant("B", "{1}") };
-        foreach (var c in chosen)
-        {
-            c.SetOwner(_alice); c.ChangeController(_alice); c.SetZone(ZoneType.Graveyard);
-            _alice.Zones.Graveyard.AddCard(c);
-        }
+        foreach (var c in chosen) _game.Place(_alice, c, ZoneType.Graveyard);
 
         await CastWith(spell, new DelveAlternativeCost(ManaCost.Parse("{2}"), chosen));
 
@@ -213,8 +204,7 @@ public class AlternativeCostPaidAtCastTests
         // Flare of Denial.
         var spell = ASpellInHand();
         var creature = new Creature("Blue Creature", "{1}{U}", power: 1, toughness: 1);
-        creature.SetOwner(_alice); creature.ChangeController(_alice); creature.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(creature);
+        _game.Place(_alice, creature);
 
         await CastWith(spell, new SacrificeNontokenBlueCreatureAlternativeCost(creature));
 

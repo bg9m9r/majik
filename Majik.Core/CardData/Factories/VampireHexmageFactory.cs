@@ -6,6 +6,8 @@ using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -133,7 +135,7 @@ public static class VampireHexmageFactory
                 if (card.Zone == ZoneType.Battlefield)
                 {
                     var controller = card.Controller ?? owner;
-                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(card, controller, eventBusInPlay);
+                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(card);
                     else Primitives.Fx.Sacrifice(card);
                 }
 
@@ -157,7 +159,7 @@ public static class VampireHexmageFactory
 
                 foreach (var type in present)
                 {
-                    permanent.Counters.Remove(type, permanent.Counters.Count(type));
+                    CountersService.Remove(permanent, type, permanent.Counters.Count(type));
                 }
             });
 
@@ -166,22 +168,12 @@ public static class VampireHexmageFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { removeEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Permanent(), BotIntent.Removal, bringsItsPool: true),
             });
 
         card.AddAbility(removeAbility);

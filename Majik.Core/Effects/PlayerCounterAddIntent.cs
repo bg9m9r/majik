@@ -27,4 +27,24 @@ namespace Majik.Core.Effects;
 public sealed record PlayerCounterAddIntent(
     Player Target,
     CounterType Type,
-    int Amount);
+    int Amount) : ICounterPlacementIntent<PlayerCounterAddIntent>
+{
+    /// <inheritdoc />
+    public PlayerCounterAddIntent WithAmount(int amount) => this with { Amount = amount };
+
+    /// <summary>CR 122.1 — the player who puts these counters on the player: the
+    /// controller of the spell or ability that resolves and gives them, or of
+    /// the infect or toxic source that deals the damage (CR 120.3b, 702.90b).
+    /// Null when nothing names one. See <see cref="CounterAddIntent.PutBy"/>.</summary>
+    public Player? PutBy { get; init; }
+
+    Player? IReplaceableEvent.AffectedPlayer => Target;
+
+    string IReplaceableEvent.Outcome => Describe(Amount);
+
+    string IReplaceableEvent.CancelledOutcome => Describe(0);
+
+    int IReplaceableEvent.Preference => CounterWording.Preference(Type, Amount);
+
+    private string Describe(int amount) => $"{Target.Name} gets {CounterWording.Counted(amount, Type)}";
+}

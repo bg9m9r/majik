@@ -3,6 +3,8 @@ using Majik.Bot;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests;
 
@@ -19,7 +21,8 @@ public sealed class BotLifePaymentTests
     [InlineData(1, false)]
     public async Task ShockLandOffer_IsDeclined_WhenPayingWouldLose(int life, bool pays)
     {
-        var self = new Player("Bot", startingLife: life);
+        var game = new TestGame(alice: new(Life: life));
+        var self = game.Alice;
         var agent = new BotPlayerAgent(self, new BotConfig("Burn"));
 
         var answer = await agent.ChooseYesNoAsync(null, "Pay 2 life for Sacred Foundry to enter untapped?", "Sacred Foundry");
@@ -30,7 +33,7 @@ public sealed class BotLifePaymentTests
     [Fact]
     public async Task AYesNoThatIsNotAPayment_IsStillAccepted()
     {
-        var agent = new BotPlayerAgent(new Player("Bot", startingLife: 1), new BotConfig("Burn"));
+        var agent = new BotPlayerAgent(new TestGame(alice: new(Life: 1)).Alice, new BotConfig("Burn"));
         (await agent.ChooseYesNoAsync(null, "Search your library for a basic land card?", null)).Should().BeTrue();
     }
 
@@ -42,7 +45,8 @@ public sealed class BotLifePaymentTests
     [InlineData(7, true)]  // paying 7 at 7 life loses the game
     public void Griselbrand_PayingSevenLife_IsLegal_TheBotRefusesItOnlyWhenLethal(int life, bool refuses)
     {
-        var self = new Player("Bot", startingLife: life);
+        var game = new TestGame(alice: new(Life: life));
+        var self = game.Alice;
         var griselbrand = Majik.Core.CardData.Factories.GriselbrandFactory.Create(self);
         var ability = griselbrand.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>().Single();
         var action = new Majik.Core.Players.Agents.PriorityAction.ActivateAbility(ability, Array.Empty<object>());
@@ -54,16 +58,12 @@ public sealed class BotLifePaymentTests
 
     private static Majik.Core.Cards.Land Basic(Player p, string name)
     {
-        var land = (Majik.Core.Cards.Land)Majik.Core.CardData.NamedCardFactory.Create(name, p);
-        land.ChangeController(p);
-        p.Zones.Battlefield.AddCard(land);
-        return land;
+        return (Majik.Core.Cards.Land)p.Game!.Place(p, p.Game.CreateCard(p, name), ZoneType.Battlefield);
     }
 
     private static Majik.Core.Players.Agents.PriorityAction.CastSpell Cast(Player p, string name)
     {
-        var card = Majik.Core.CardData.NamedCardFactory.Create(name, p);
-        p.Zones.Hand.AddCard(card);
+        var card = p.Game!.Place(p, p.Game.CreateCard(p, name), ZoneType.Hand);
         return new Majik.Core.Players.Agents.PriorityAction.CastSpell(card, Array.Empty<object>());
     }
 
@@ -82,8 +82,9 @@ public sealed class BotLifePaymentTests
     [InlineData("Dismember", 5, 1, false)]
     public void PhyrexianCast_AtExactlyTheLifeNeeded_IsRefused(string spell, int life, int mountains, bool refuses)
     {
-        var self = new Player("Bot", startingLife: life);
-        var opponent = new Player("Human", 20);
+        var game = new TestGame(alice: new(Life: life));
+        var self = game.Alice;
+        var opponent = game.Bob;
         for (var i = 0; i < mountains; i++) Basic(self, "Mountain");
         var cast = Cast(self, spell);
 
@@ -95,7 +96,8 @@ public sealed class BotLifePaymentTests
     [Fact]
     public void PhyrexianCast_LifeNeeded_IsTheFewestPipsTheManaCannotPay()
     {
-        var self = new Player("Bot", startingLife: 20);
+        var game = new TestGame();
+        var self = game.Alice;
         Basic(self, "Swamp");
         Basic(self, "Mountain");
         var cast = Cast(self, "Dismember");
@@ -117,13 +119,13 @@ public sealed class BotLifePaymentTests
         Basic(scenario.Self, "Mountain");
         var agent = new BotPlayerAgent(scenario.Self, new PickStrategy([forest]));
 
-        var answer = await agent.ChooseManaSourcesAsync(scenario.Context, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"));
+        var answer = await agent.ChoosePaymentAsync(scenario.Context, Majik.TestSupport.TestPayments.Request(scenario.Self, "{R/P}"));
 
-        answer.Sources.Should().BeEmpty("a Forest cannot pay {R/P}; auto-pay pays it with the Mountain");
+        Majik.TestSupport.TestPayments.SourcesOf(answer, scenario.Self).Should().BeEmpty("a Forest cannot pay {R/P}; auto-pay pays it with the Mountain");
         // An empty answer is auto-pay: the engine picks the sources.
         var resolver = new Majik.Core.Costs.ManaPaymentResolver();
         resolver.TryAutoSelectSources(scenario.Self, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"), out var paid).Should().BeTrue();
-        resolver.Pay(scenario.Self, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"), paid).Should().BeTrue();
+        Majik.TestSupport.ResolverPayments.Pay(resolver, scenario.Self, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"), paid.Sources).Should().BeTrue();
         scenario.Self.LifeTotal.Should().Be(20, "mana pays the pip when the sources can");
     }
 
@@ -135,9 +137,9 @@ public sealed class BotLifePaymentTests
         Basic(scenario.Self, "Mountain");
         var agent = new BotPlayerAgent(scenario.Self, new PickStrategy([mountain]));
 
-        var answer = await agent.ChooseManaSourcesAsync(scenario.Context, Majik.Core.ValueObjects.ManaCost.Parse("{R/P}"));
+        var answer = await agent.ChoosePaymentAsync(scenario.Context, Majik.TestSupport.TestPayments.Request(scenario.Self, "{R/P}"));
 
-        answer.Sources.Should().Equal(mountain);
+        Majik.TestSupport.TestPayments.SourcesOf(answer, scenario.Self).Should().Equal(mountain);
     }
 
     /// <summary>The live heuristic, except that it names
@@ -152,9 +154,9 @@ public sealed class BotLifePaymentTests
         public IReadOnlyList<object> PickTargets(Majik.Core.Game.GameContext ctx, Player self, TargetRequest request) => _h.PickTargets(ctx, self, request);
         public int PickX(Majik.Core.Game.GameContext ctx, Player self) => _h.PickX(ctx, self);
         public int PickMode(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<string> modes) => _h.PickMode(ctx, self, modes);
-        public Majik.Core.Players.Agents.ManaPayment PickMana(Majik.Core.Game.GameContext ctx, Player self, Majik.Core.ValueObjects.ManaCost cost) => new(sources);
-        public CombatPlan PickAttackers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Majik.Core.Cards.Creature> eligible) => _h.PickAttackers(ctx, self, eligible);
-        public BlockPlan PickBlockers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Majik.Core.Cards.Creature> attackers, IReadOnlyList<Majik.Core.Cards.Creature> eligible) => _h.PickBlockers(ctx, self, attackers, eligible);
+        public IReadOnlyList<Majik.Core.Cards.ICard> PickMana(Majik.Core.Game.GameContext ctx, Player self, Majik.Core.ValueObjects.ManaCost cost) => sources;
+        public CombatPlan PickAttackers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Majik.Core.Cards.Permanent> eligible) => _h.PickAttackers(ctx, self, eligible);
+        public BlockPlan PickBlockers(Majik.Core.Game.GameContext ctx, Player self, IReadOnlyList<Majik.Core.Cards.Permanent> attackers, IReadOnlyList<Majik.Core.Cards.Permanent> eligible) => _h.PickBlockers(ctx, self, attackers, eligible);
         public IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> OrderTriggers(Majik.Core.Game.GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine) => _h.OrderTriggers(ctx, mine);
         public Majik.Core.Keywords.ScryAction.ScryDecision PickScry(Majik.Core.Game.GameContext? ctx, Player self, IReadOnlyList<Majik.Core.Cards.ICard> peeked) => _h.PickScry(ctx, self, peeked);
         public Majik.Core.Keywords.SurveilAction.SurveilDecision PickSurveil(Majik.Core.Game.GameContext? ctx, Player self, IReadOnlyList<Majik.Core.Cards.ICard> peeked) => _h.PickSurveil(ctx, self, peeked);

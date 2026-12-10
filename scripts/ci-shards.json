@@ -1,0 +1,13 @@
+{
+  "_comment": "Test shards for CI (#5261). Each project's tests are split by namespace prefix (relative to the project's root namespace). Order matters: a test belongs to the first shard whose prefix matches; the shard with an empty list takes everything no other shard matches, so every test runs exactly once. Used by scripts/ci-shard.py; the matrix in .github/workflows/ci.yml names only the shards.",
+  "Majik.Core.Tests": {
+    "factories": ["CardData.Factories"],
+    "card-data": ["CardData"],
+    "engine": []
+  },
+  "Majik.Core.Api.Tests": {
+    "deck-behaviour": ["DeckCardBehaviour"],
+    "families": ["Families", "LayerMatrix", "Simulation", "IndependentReprove", "BotReplay"],
+    "rest": []
+  }
+}

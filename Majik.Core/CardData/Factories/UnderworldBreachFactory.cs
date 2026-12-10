@@ -43,13 +43,6 @@ namespace Majik.Core.CardData.Factories;
 ///   End step; resolution moves the source to its owner's graveyard.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Cards entering the graveyard AFTER Underworld Breach resolves</b>:
-///   the static grant is a snapshot at ETB time (same conservative posture
-///   as Dress Down's snapshot pool). A real continuous-effect would
-///   re-stamp newly arriving graveyard cards on every state change. For
-///   the storm-combo use case (mill yourself, then escape) the snapshot
-///   is correct since all the cast targets are already in graveyard at
-///   ETB time.
 /// - <b>"Nonland" filter is checked at ETB time</b>: any nonland card
 ///   already in graveyard is stamped. A land that later becomes a
 ///   non-land via some weird effect wouldn't be picked up.
@@ -134,6 +127,14 @@ public static class UnderworldBreachFactory
             };
             eventBus.Subscribe(etbHandler);
 
+            // CR 400.7 — a card that arrives while Breach is out has escape too,
+            // including one that escaped before: it is a new object there.
+            eventBus.Subscribe<CardMovedEvent>(e =>
+            {
+                if (card.Zone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return;
+                if (ReferenceEquals(e.ArrivedCard.Owner, owner)) GrantEscape(e.ArrivedCard);
+            });
+
             Action<CardMovedEvent>? ltbHandler = null;
             ltbHandler = (e) =>
             {
@@ -146,25 +147,23 @@ public static class UnderworldBreachFactory
         }
 
         // ----------------------------------------------------------------
-        // CR 500.4 / CR 603.1 — "At the beginning of the end step,
-        // sacrifice Underworld Breach." Triggers.OnStepBegin filters
-        // StepStartedEvent on (End, controller). Resolution = move the
-        // source to its owner's graveyard (CR 701.16 sacrifice).
-        // ----------------------------------------------------------------
-        var sacEffect = new Effect(
+        // CR 513.1a / 603.2 — "At the beginning of the end step, sacrifice
+        // Underworld Breach." "The end step" is every player's, not only its
+        // controller's.
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice at the beginning of the end step",
-            () =>
+            rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                // CR 701.16 — sacrifice. Bypasses Indestructible /
-                // regeneration per CR 702.12b.
-                OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
+                // CR 701.21a — the ability's controller sacrifices it only if
+                // they still control it; bypasses indestructible (CR 702.12b).
+                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, rc.You(card));
             });
 
         var endStepSac = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: Triggers.OnStepBegin(owner, Majik.Core.StateMachine.StepStateType.End),
+            condition: new EventTriggerCondition<StepStartedEvent>(
+                static (e, _) => e.StepType == Majik.Core.StateMachine.StepStateType.End),
             effects: new IEffect[] { sacEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -187,11 +186,15 @@ public static class UnderworldBreachFactory
         ArgumentNullException.ThrowIfNull(controller);
         foreach (var c in controller.Zones.Graveyard.GetCards().ToList())
         {
-            if (c is not Card concrete) continue;
-            // CR 702.143 only grants escape to nonland cards.
-            if (concrete.HasType(CardType.Land)) continue;
-            concrete.GrantRuntimeEscape(concrete.ManaCostValue, EscapeExileCount);
+            GrantEscape(c);
         }
+    }
+
+    // CR 702.143 only grants escape to nonland cards.
+    private static void GrantEscape(ICard card)
+    {
+        if (card is not Card concrete || concrete.HasType(CardType.Land)) return;
+        concrete.GrantRuntimeEscape(concrete.ManaCostValue, EscapeExileCount);
     }
 
     /// <summary>

@@ -219,6 +219,7 @@ public class TeferiTimeRavelerTests : IDisposable
             targetResolver: () => new[] { (Permanent)bears },
             effects: null,
             eventBus: null);
+        _alice.Zones.Battlefield.AddCard(teferi);
 
         // Activate the -3 directly.
         var minus3 = teferi.Abilities.OfType<LoyaltyAbility>()

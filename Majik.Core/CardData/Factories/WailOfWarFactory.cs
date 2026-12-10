@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -27,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 /// Mode 0 — "Creatures target opponent controls get -1/-1 until end of turn":
 /// targets a SINGLE opponent player (CR 109.5 — "target opponent"), then on
 /// resolution sweeps every creature on that one player's battlefield with a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(-1, -1) (CR 514.2 + CR 613 Layer 7c).
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -1) (CR 514.2 + CR 613 Layer 7c).
 /// This is the per-opponent-targeted variant of
 /// <see cref="CowerInFearFactory"/>'s all-opponents -1/-1 sweep — the
 /// difference is the target opponent restricts the sweep to one player's
@@ -102,23 +103,16 @@ public static class WailOfWarFactory
         {
             // Mode 0 — target opponent (CR 109.5). PrintedMinTargets=1 so a
             // chosen mode-0 cast with no legal opponent rewinds (CR 601.2c).
-            new TargetRequest(
-                Description: "target opponent",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Wrath,
-                PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target opponent", min: 0, max: 1),
+                BotIntent.Wrath,
+                printedMinTargets: 1),
 
             // Mode 1 — up to two creature cards in your graveyard (CR 601.2c).
-            new TargetRequest(
-                Description: "up to two target creature cards in your graveyard",
-                MinTargets: 0,
-                MaxTargets: 2,
-                LegalCandidates: caster.Zones.Graveyard.GetCards()
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>().ToList(),
-                Intent: BotIntent.Reanimate),
+            TargetRequest.For(
+                TargetSpec.Target("up to two target creature cards in your graveyard", min: 0, max: 2),
+                BotIntent.Reanimate,
+                bringsItsPool: true),
         };
 
         return new SpellDefinition(
@@ -159,7 +153,7 @@ public static class WailOfWarFactory
     /// <summary>
     /// Mode 0 — "Creatures target opponent controls get -1/-1 until end of
     /// turn." Resolves the single targeted opponent, then registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(-1, -1) on each creature on that
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -1) on each creature on that
     /// player's battlefield (CR 514.2 + CR 613 Layer 7c).
     /// </summary>
     private static IEffect BuildMinusOneEffect(
@@ -186,7 +180,7 @@ public static class WailOfWarFactory
                 // effects don't disturb enumeration (Cower in Fear pattern).
                 foreach (var creature in opponent.Zones.Battlefield
                              .GetCards()
-                             .OfType<Creature>()
+                             .Creatures()
                              .ToList())
                 {
                     if (creature.Zone != ZoneType.Battlefield) continue;
@@ -196,7 +190,7 @@ public static class WailOfWarFactory
                     if (creature.ActiveEffects == null) continue;
 
                     creature.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(creature, -1, -1));
+                        PtEffects.PumpUntilEndOfTurn(creature, -1, -1));
                 }
             });
 

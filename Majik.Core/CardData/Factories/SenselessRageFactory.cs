@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 ///   target (CR 702.5b). BotIntent.Buff signals the buff intent.
 /// - Static "enchanted creature gets +2/+2" while Senseless Rage is on the
 ///   battlefield AND attached, via a single
-///   <see cref="AttachedBoostEffect"/>(+2, +2) registered at Layer 7c
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>(+2, +2) registered at Layer 7c
 ///   (CR 613 Layer 7c). The effect's <c>IsActive</c> check gates on both the
 ///   aura being on the battlefield AND having a non-null
 ///   <see cref="Permanent.AttachedTo"/>, so the boost evaporates the moment
@@ -99,7 +99,7 @@ public static class SenselessRageFactory
             // +2/+2 P/T modification. Reads Permanent.AttachedTo dynamically,
             // so the boost transfers cleanly if the aura is re-attached and is
             // inert while unattached or off the battlefield.
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerBoost,
                 toughness: ToughnessBoost));

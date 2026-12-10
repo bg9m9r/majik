@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -112,11 +113,20 @@ public static class CollectiveDefianceFactory
         var targetRequests = new[]
         {
             // Mode 0 — target player (wheel).
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.Draw, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target player", min: 0, max: 1),
+                BotIntent.Draw,
+                printedMinTargets: 1),
             // Mode 1 — target creature (4 damage).
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.Burn, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target creature", min: 0, max: 1),
+                BotIntent.Burn,
+                printedMinTargets: 1),
             // Mode 2 — target opponent or planeswalker (3 damage).
-            new TargetRequest("target opponent or planeswalker", 0, 1, Array.Empty<object>(), BotIntent.Burn, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target opponent or planeswalker", min: 0, max: 1),
+                BotIntent.Burn,
+                printedMinTargets: 1),
         };
 
         return new SpellDefinition(
@@ -203,16 +213,7 @@ public static class CollectiveDefianceFactory
 
             // CR 121 — "then draws that many cards." Each top-of-library draw;
             // an empty library mid-draw flags the SBA loss (CR 704.5b).
-            for (var i = 0; i < count; i++)
-            {
-                var top = target.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    target.MarkTriedToDrawFromEmptyLibrary();
-                    break;
-                }
-                Fx.CompleteDraw(target, top);
-            }
+            Fx.DrawCards(target, count);
         });
 
     // -----------------------------------------------------------------------
@@ -228,7 +229,7 @@ public static class CollectiveDefianceFactory
             if (slot.Count == 0) return;
 
             // CR 608.2b — target must still be a creature on the battlefield.
-            if (resolver(slot[0]) is not Creature target) return;
+            if (resolver(slot[0]) is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
 
             Fx.DealDamage(target, CreatureDamage); // CR 119

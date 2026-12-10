@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -23,7 +24,8 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class ManaColorSubstitutionPermissionTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // ManaColorSubstitutionPermission static ability
@@ -35,7 +37,7 @@ public class ManaColorSubstitutionPermissionTests
         var source = new Artifact("Cauldron", "{2}");
         source.SetOwner(_alice);
         source.SetController(_alice);
-        source.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, source);
 
         var permission = new ManaColorSubstitutionPermission(
             source, _alice, ManaSpendPurpose.ActivateCreatureAbilities);
@@ -50,7 +52,7 @@ public class ManaColorSubstitutionPermissionTests
         var source = new Artifact("Cauldron", "{2}");
         source.SetOwner(_alice);
         source.SetController(_alice);
-        source.SetZone(ZoneType.Hand);
+        _game.Place(_alice, source, ZoneType.Hand);
 
         var permission = new ManaColorSubstitutionPermission(
             source, _alice, ManaSpendPurpose.ActivateCreatureAbilities);
@@ -68,10 +70,9 @@ public class ManaColorSubstitutionPermissionTests
         var source = new Artifact("Cauldron", "{2}");
         source.SetOwner(_alice);
         source.SetController(_alice);
-        source.SetZone(ZoneType.Battlefield);
         source.AddAbility(new ManaColorSubstitutionPermission(
             source, _alice, ManaSpendPurpose.ActivateCreatureAbilities));
-        _alice.Zones.Battlefield.AddCard(source);
+        _game.Place(_alice, source);
 
         ManaColorSubstitutionPermission
             .PlayerMaySpendAnyColorFor(_alice, ManaSpendPurpose.ActivateCreatureAbilities)
@@ -84,10 +85,9 @@ public class ManaColorSubstitutionPermissionTests
         var source = new Artifact("Cauldron", "{2}");
         source.SetOwner(_alice);
         source.SetController(_alice);
-        source.SetZone(ZoneType.Battlefield);
         source.AddAbility(new ManaColorSubstitutionPermission(
             source, _alice, ManaSpendPurpose.ActivateCreatureAbilities));
-        _alice.Zones.Battlefield.AddCard(source);
+        _game.Place(_alice, source);
 
         ManaColorSubstitutionPermission
             .PlayerMaySpendAnyColorFor(_alice, ManaSpendPurpose.CastSpells)
@@ -103,8 +103,7 @@ public class ManaColorSubstitutionPermissionTests
         source.AddAbility(new ManaColorSubstitutionPermission(
             source, _alice, ManaSpendPurpose.ActivateCreatureAbilities));
         // Source is in hand, not on the battlefield.
-        source.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(source);
+        _game.Place(_alice, source, ZoneType.Hand);
 
         ManaColorSubstitutionPermission
             .PlayerMaySpendAnyColorFor(_alice, ManaSpendPurpose.ActivateCreatureAbilities)
@@ -136,10 +135,9 @@ public class ManaColorSubstitutionPermissionTests
         var source = new Artifact("Cauldron", "{2}");
         source.SetOwner(_alice);
         source.SetController(_alice);
-        source.SetZone(ZoneType.Battlefield);
         source.AddAbility(new ManaColorSubstitutionPermission(
             source, _alice, ManaSpendPurpose.ActivateCreatureAbilities));
-        _alice.Zones.Battlefield.AddCard(source);
+        _game.Place(_alice, source);
 
         var cost = new ManaColorSubstitutableManaCost(
             ManaCost.Parse("G"), _alice, ManaSpendPurpose.ActivateCreatureAbilities);
@@ -151,5 +149,63 @@ public class ManaColorSubstitutionPermissionTests
 
         _alice.ManaPool.Total.Should().Be(0,
             "the red mana was spent on the {G} pip via the colour-substitution permission");
+    }
+
+    // -----------------------------------------------------------------------
+    // The ability-cost spend context (the seam every activation reads)
+    // -----------------------------------------------------------------------
+
+    private Artifact BattlefieldCauldron(Player owner)
+    {
+        var source = new Artifact("Cauldron", "{2}");
+        source.SetOwner(owner);
+        source.SetController(owner);
+        source.AddAbility(new ManaColorSubstitutionPermission(
+            source, owner, ManaSpendPurpose.ActivateCreatureAbilities));
+        _game.Place(owner, source);
+        return source;
+    }
+
+    private Creature BattlefieldCreature(Player controller)
+    {
+        var creature = new Creature("Bear", "{1}{G}", 2, 2);
+        creature.SetOwner(controller);
+        creature.SetController(controller);
+        _game.Place(controller, creature);
+        return creature;
+    }
+
+    [Fact]
+    public void AbilityCostContext_OfACreatureTheHolderControls_SpendsAsAnyColour_ForEveryManaCost()
+    {
+        BattlefieldCauldron(_alice);
+        var creature = BattlefieldCreature(_alice);
+        var spend = Majik.Core.Mana.ManaSpendContext.ForAbilityCost(creature);
+
+        spend.SpendsAsAnyColor.Should().BeTrue();
+        new ManaCostCost("{R}").CostFor(_alice, spend).Red.Should().Be(0, "the coloured pip folds into generic");
+        new ManaCostCost("{R}").CostFor(_alice, spend).Generic.Should().Be(1);
+        _alice.AddManaToPool(ManaCost.Parse("G"));
+        new ManaCostCost("{R}").CanPay(_alice, spend).Should().BeTrue();
+        new ManaCostCost("{R}").CanPay(_alice, Majik.Core.Mana.ManaSpendContext.None).Should().BeFalse(
+            "outside an ability of a creature the {R} stays red");
+    }
+
+    [Fact]
+    public void AbilityCostContext_DoesNotApply_ToAnOpponentsCreature_ANonCreature_OrWithoutThePermission()
+    {
+        var bob = _game.Bob;
+        BattlefieldCauldron(_alice);
+        var opposing = BattlefieldCreature(bob);
+        var artifact = new Artifact("Rock", "{1}");
+        artifact.SetOwner(_alice);
+        artifact.SetController(_alice);
+        _game.Place(_alice, artifact);
+
+        Majik.Core.Mana.ManaSpendContext.ForAbilityCost(opposing).SpendsAsAnyColor.Should().BeFalse("not a creature you control");
+        Majik.Core.Mana.ManaSpendContext.ForAbilityCost(artifact).SpendsAsAnyColor.Should().BeFalse("not a creature");
+        Majik.Core.Mana.ManaSpendContext.ForAbilityCost(BattlefieldCreature(bob)).SpendsAsAnyColor.Should().BeFalse();
+        Majik.Core.Mana.ManaSpendContext.ForSpell(new Majik.Core.Mana.ProspectiveSpell(BattlefieldCreature(_alice), _alice))
+            .SpendsAsAnyColor.Should().BeFalse("not an ability");
     }
 }

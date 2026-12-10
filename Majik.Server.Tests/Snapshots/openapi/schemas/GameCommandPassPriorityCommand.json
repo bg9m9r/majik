@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "pass"
+      ],
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  }
+}

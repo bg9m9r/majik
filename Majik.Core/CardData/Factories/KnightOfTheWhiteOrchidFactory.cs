@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -153,7 +154,7 @@ public static class KnightOfTheWhiteOrchidFactory
         {
             var players = ctx.Game?.AllPlayers;
             if (players == null) return false;
-            var controller = card.Controller ?? owner;
+            var controller = ctx.You(card);
             var myLands = CountLands(controller);
             foreach (var opp in players)
             {
@@ -172,7 +173,7 @@ public static class KnightOfTheWhiteOrchidFactory
                 // CR 603.4 — authoritative resolution-time check of the
                 // intervening-if, reading the live game off the context.
                 if (!AnOpponentControlsMoreLands(ctx)) return;
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await TutorPlainsToBattlefieldAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -223,10 +224,10 @@ public static class KnightOfTheWhiteOrchidFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            var agent = ctx.AgentFor(player);
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "Plains card to put onto the battlefield").ConfigureAwait(false)
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, candidates,
+                    "Plains card to put onto the battlefield", ctx.Ct).ConfigureAwait(false)
                 : candidates[0];
         }
 

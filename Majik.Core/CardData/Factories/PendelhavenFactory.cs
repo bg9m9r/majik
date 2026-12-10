@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -35,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ActivatedAbility"/> whose only cost is the {T} tap
 ///   (<see cref="AdditionalCost.Tap"/>) and which requests a single
 ///   1..1 "target 1/1 creature". On resolution it registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1/+2) on the chosen creature's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1/+2) on the chosen creature's
 ///   own continuous-effects service (CR 613.7c Layer 7c pump; expires at
 ///   cleanup, CR 514.2) — the same +P/+T primitive Blinkmoth Nexus / Berserk
 ///   use. Without a target or a continuous-effects service on the target the
@@ -101,7 +102,7 @@ public static class PendelhavenFactory
                 if (pumpAbility == null) return;
                 if (pumpAbility.ChosenTargets.Count == 0) return;
                 if (pumpAbility.ChosenTargets[0].Count == 0) return;
-                if (pumpAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (pumpAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — illegal target on resolution (left the
                 // battlefield) → no-op. Defence-in-depth zone check.
@@ -112,7 +113,7 @@ public static class PendelhavenFactory
                 // no-op — the +1/+2 simply isn't tracked.
                 if (creature.ActiveEffects == null) return;
                 creature.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(creature, p: PumpPower, t: PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(creature, p: PumpPower, t: PumpToughness));
             });
 
         pumpAbility = new ActivatedAbility(
@@ -122,11 +123,7 @@ public static class PendelhavenFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target 1/1 creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target 1/1 creature")),
             });
 
         land.AddAbility(pumpAbility);

@@ -7,6 +7,7 @@ using Majik.Core.Simulation;
 using Majik.Core.Zones;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
@@ -22,6 +23,7 @@ namespace Majik.Core.Tests.Simulation;
 /// </summary>
 public sealed class SandboxPerfTests
 {
+    private readonly TestGame _game = new();
     private readonly ITestOutputHelper _out;
     public SandboxPerfTests(ITestOutputHelper o) => _out = o;
 
@@ -97,10 +99,11 @@ public sealed class SandboxPerfTests
     /// DeterministicBotAgent (which always passes priority) while being
     /// substantially heavier than an empty board.
     /// </summary>
-    private static (Player alice, Player bob) BuildRepresentativeMidGameBoard()
+    private (Player alice, Player bob) BuildRepresentativeMidGameBoard()
     {
-        var alice = new Player("Alice", 20);
-        var bob   = new Player("Bob",   14);   // 14 life = mid-game feel
+        var alice = _game.Alice;
+        var bob   = _game.Bob;
+        bob.SetLifeTotal(14);   // 14 life = mid-game feel
 
         alice.GainEnergy(2);
         alice.AddPoisonCounters(1);
@@ -110,36 +113,31 @@ public sealed class SandboxPerfTests
         // 1. Tapped bear
         var a1 = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         a1.ChangeOwner(alice); a1.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(a1);
-        a1.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, a1);
         a1.Tap();
 
         // 2. Untapped creature with 1 damage
         var a2 = new Creature("Hill Giant", "{3}{R}", 3, 3);
         a2.ChangeOwner(alice); a2.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(a2);
-        a2.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, a2);
         a2.TakeDamage(1);
 
         // 3. Creature with a +1/+1 counter, no summoning sickness
         var a3 = new Creature("Llanowar Elves", "{G}", 1, 1);
         a3.ChangeOwner(alice); a3.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(a3);
-        a3.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, a3);
         a3.ClearSummoningSickness();
         a3.Counters.Add(CounterType.PlusOnePlusOne, 1);
 
         // 4. Fresh untapped creature
         var a4 = new Creature("Craw Wurm", "{4}{G}{G}", 6, 4);
         a4.ChangeOwner(alice); a4.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(a4);
-        a4.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, a4);
 
         // 5. Creature with 2 damage + tapped
         var a5 = new Creature("Serra Angel", "{3}{W}{W}", 4, 4);
         a5.ChangeOwner(alice); a5.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(a5);
-        a5.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, a5);
         a5.TakeDamage(2);
         a5.Tap();
 
@@ -157,32 +155,27 @@ public sealed class SandboxPerfTests
 
         var b1 = new Creature("Goblin Guide", "{R}", 2, 2);
         b1.ChangeOwner(bob); b1.ChangeController(bob);
-        bob.Zones.Battlefield.AddCard(b1);
-        b1.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, b1);
         b1.Tap();
 
         var b2 = new Creature("Memnite", "{0}", 1, 1);
         b2.ChangeOwner(bob); b2.ChangeController(bob);
-        bob.Zones.Battlefield.AddCard(b2);
-        b2.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, b2);
 
         var b3 = new Creature("Savannah Lions", "{W}", 2, 1);
         b3.ChangeOwner(bob); b3.ChangeController(bob);
-        bob.Zones.Battlefield.AddCard(b3);
-        b3.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, b3);
         b3.ClearSummoningSickness();
         b3.Counters.Add(CounterType.PlusOnePlusOne, 2);
 
         var b4 = new Creature("Shivan Dragon", "{4}{R}{R}", 5, 5);
         b4.ChangeOwner(bob); b4.ChangeController(bob);
-        bob.Zones.Battlefield.AddCard(b4);
-        b4.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, b4);
         b4.TakeDamage(3);
 
         var b5 = new Creature("Stone Golem", "{5}", 4, 4);
         b5.ChangeOwner(bob); b5.ChangeController(bob);
-        bob.Zones.Battlefield.AddCard(b5);
-        b5.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, b5);
 
         // Bob lands: 2 tapped + 3 untapped
         AddLands(bob, "Mountain", tapped: true,  count: 2);
@@ -199,35 +192,32 @@ public sealed class SandboxPerfTests
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private static void AddLands(Player owner, string name, bool tapped, int count)
+    private void AddLands(Player owner, string name, bool tapped, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var land = new Land(name);
             land.ChangeOwner(owner);
             land.ChangeController(owner);
-            owner.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
+            _game.Place(owner, land);
             if (tapped) land.Tap();
         }
     }
 
-    private static void AddHand(Player owner, string name, string cost)
+    private void AddHand(Player owner, string name, string cost)
     {
         var card = new Instant(name, cost);
         card.ChangeOwner(owner);
-        owner.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(owner, card, ZoneType.Hand);
     }
 
-    private static void SeedLibrary(Player player, int count)
+    private void SeedLibrary(Player player, int count)
     {
         for (var i = 0; i < count; i++)
         {
             var land = new Land("Forest");
             land.ChangeOwner(player);
-            player.Zones.Library.AddCard(land);
-            land.SetZone(ZoneType.Library);
+            _game.Place(player, land, ZoneType.Library);
         }
     }
 

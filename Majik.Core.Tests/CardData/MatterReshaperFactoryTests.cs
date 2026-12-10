@@ -88,7 +88,7 @@ public class MatterReshaperFactoryTests
     }
 
     [Fact]
-    public void MatterReshaper_Resolve_PermanentMv3_GoesToBattlefield()
+    public async Task MatterReshaper_Resolve_PermanentMv3_GoesToBattlefield()
     {
         var mr = MatterReshaperFactory.Create(_alice);
         // Place a mv-3 permanent (Creature) on top of Alice's library.
@@ -106,7 +106,7 @@ public class MatterReshaperFactoryTests
         mr.SetZone(ZoneType.Graveyard);
 
         var trigger = mr.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        foreach (var e in trigger.Effects) await e.ExecuteAsync(new ResolutionContext(_alice, null, null, Array.Empty<IReadOnlyList<object>>()));
 
         topCreature.Zone.Should().Be(ZoneType.Battlefield,
             "permanent card with mv <= 3 → battlefield");
@@ -116,7 +116,7 @@ public class MatterReshaperFactoryTests
     }
 
     [Fact]
-    public void MatterReshaper_Resolve_PermanentMv4_GoesToHand()
+    public async Task MatterReshaper_Resolve_PermanentMv4_GoesToHand()
     {
         var mr = MatterReshaperFactory.Create(_alice);
         var topMv4 = new Creature("Mv4 Beast", "{4}", 4, 4);
@@ -131,7 +131,7 @@ public class MatterReshaperFactoryTests
         mr.SetZone(ZoneType.Graveyard);
 
         var trigger = mr.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        foreach (var e in trigger.Effects) await e.ExecuteAsync(new ResolutionContext(_alice, null, null, Array.Empty<IReadOnlyList<object>>()));
 
         topMv4.Zone.Should().Be(ZoneType.Hand,
             "permanent with mv > 3 → hand");
@@ -139,7 +139,7 @@ public class MatterReshaperFactoryTests
     }
 
     [Fact]
-    public void MatterReshaper_Resolve_InstantAtAnyMv_GoesToHand()
+    public async Task MatterReshaper_Resolve_InstantAtAnyMv_GoesToHand()
     {
         var mr = MatterReshaperFactory.Create(_alice);
         // Mv-1 instant — fails the permanent gate even at low mv.
@@ -155,7 +155,7 @@ public class MatterReshaperFactoryTests
         mr.SetZone(ZoneType.Graveyard);
 
         var trigger = mr.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        foreach (var e in trigger.Effects) await e.ExecuteAsync(new ResolutionContext(_alice, null, null, Array.Empty<IReadOnlyList<object>>()));
 
         bolt.Zone.Should().Be(ZoneType.Hand,
             "Instant is not a permanent card (CR 110.4a) → hand regardless of mv");
@@ -163,7 +163,7 @@ public class MatterReshaperFactoryTests
     }
 
     [Fact]
-    public void MatterReshaper_Resolve_LandTopOfLibrary_GoesToBattlefield()
+    public async Task MatterReshaper_Resolve_LandTopOfLibrary_GoesToBattlefield()
     {
         // Land has mv 0 (no mana cost) → permanent + mv <= 3 → battlefield.
         var mr = MatterReshaperFactory.Create(_alice);
@@ -179,7 +179,7 @@ public class MatterReshaperFactoryTests
         mr.SetZone(ZoneType.Graveyard);
 
         var trigger = mr.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        foreach (var e in trigger.Effects) await e.ExecuteAsync(new ResolutionContext(_alice, null, null, Array.Empty<IReadOnlyList<object>>()));
 
         forest.Zone.Should().Be(ZoneType.Battlefield,
             "Land card → permanent + mv 0 → battlefield");
@@ -187,7 +187,7 @@ public class MatterReshaperFactoryTests
     }
 
     [Fact]
-    public void MatterReshaper_Resolve_EmptyLibrary_IsNoOp()
+    public async Task MatterReshaper_Resolve_EmptyLibrary_IsNoOp()
     {
         var mr = MatterReshaperFactory.Create(_alice);
 
@@ -198,8 +198,8 @@ public class MatterReshaperFactoryTests
         mr.SetZone(ZoneType.Graveyard);
 
         var trigger = mr.Abilities.OfType<TriggeredAbility>().Single();
-        var act = () => { foreach (var e in trigger.Effects) e.Execute(); };
-        act.Should().NotThrow();
+        var act = async () => { foreach (var e in trigger.Effects) await e.ExecuteAsync(new ResolutionContext(_alice, null, null, Array.Empty<IReadOnlyList<object>>())); };
+        await act.Should().NotThrowAsync();
 
         _alice.Zones.Battlefield.GetCards().Should().BeEmpty();
         _alice.Zones.Hand.GetCards().Should().BeEmpty();

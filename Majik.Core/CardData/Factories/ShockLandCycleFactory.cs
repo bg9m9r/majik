@@ -1,9 +1,11 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -178,8 +180,8 @@ public static class ShockLandCycleFactory
         {
             replacements.Register(new ConditionalEntersTappedReplacement(
                 land,
-                entersUntappedIf: (controller, self) =>
-                    TryPayTwoLifeOrEnterTapped(controller, self)));
+                entersUntappedIfAsync: (controller, self, ctx) =>
+                    TryPayTwoLifeOrEnterTapped(controller, self, ctx)));
         }
 
         // ----------------------------------------------------------------
@@ -203,7 +205,7 @@ public static class ShockLandCycleFactory
     /// <returns><c>true</c> ⇒ land enters untapped (life was paid).
     /// <c>false</c> ⇒ enters tapped (declined, no agent, or insufficient
     /// life).</returns>
-    private static bool TryPayTwoLifeOrEnterTapped(Player controller, ICard self)
+    private static async ValueTask<bool> TryPayTwoLifeOrEnterTapped(Player controller, ICard self, ResolutionContext ctx)
     {
         _ = self;
         // CR 119.4 — you can't pay life you don't have. With life total
@@ -211,8 +213,7 @@ public static class ShockLandCycleFactory
         // for a life payment — SBAs handle the loss afterward).
         if (!Majik.Core.Rules.LifePayment.CanPay(controller, 2)) return false;
 
-        var agent = AgentRegistry.Get(controller);
-        if (agent == null)
+        if (!ctx.Decisions.IsSeated(controller))
         {
             // No agent registered — default to declining the optional
             // payment so the land enters tapped. Matches the
@@ -224,11 +225,12 @@ public static class ShockLandCycleFactory
         bool wantsToPay;
         try
         {
-            wantsToPay = agent.ChooseOptionalAsync(
+            wantsToPay = await ctx.Decisions.MayAsync(
+                controller, ctx.Game,
                 question: "Pay 2 life so this land enters untapped?",
-                intent: BotIntent.LoseLife | BotIntent.CostToDecline, sourceCardName: self.Name,
-                ct: default)
-                .GetAwaiter().GetResult();
+                intent: BotIntent.LoseLife | BotIntent.CostToDecline, sourceName: self.Name,
+                ct: ctx.Ct)
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -240,7 +242,7 @@ public static class ShockLandCycleFactory
 
         // CR 118.8 — pay 2 life. Run-through Player.LoseLife so combat
         // / SBA listeners observe the life change.
-        controller.LoseLife(2);
+        Fx.PayLife(controller, 2);
         return true;
     }
 

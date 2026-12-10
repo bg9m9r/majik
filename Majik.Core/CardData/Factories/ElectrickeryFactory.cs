@@ -6,6 +6,8 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -123,11 +125,11 @@ public static class ElectrickeryFactory
                         $"Electrickery (overloaded): deal {Damage} damage to each creature you don't control.",
                         () =>
                         {
-                            var seen = new HashSet<Creature>();
-                            foreach (var pl in allPlayers)
+                            var seen = new HashSet<Permanent>();
+                            foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                             {
                                 if (ReferenceEquals(pl, controller)) continue;
-                                foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                                foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                                 {
                                     if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                                 }
@@ -143,7 +145,7 @@ public static class ElectrickeryFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature you don't control", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.CreatureYouDontControl()),
             },
             EffectFactory: chosen =>
             {

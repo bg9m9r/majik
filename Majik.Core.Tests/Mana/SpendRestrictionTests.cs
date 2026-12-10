@@ -5,12 +5,13 @@ using Majik.Core.Players;
 using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Mana;
 
 /// <summary>
 /// Unit tests for the spend-restriction mana primitive
-/// (<see cref="ManaTag"/> + <see cref="SpendRestriction"/>). The primitive
+/// (<see cref="ManaUnit"/> + <see cref="SpendRestriction"/>). The primitive
 /// ships in two pieces:
 ///
 ///   1. <b>Data type</b> (this file): the value-object surface that
@@ -29,7 +30,8 @@ namespace Majik.Core.Tests.Mana;
 /// </summary>
 public class SpendRestrictionTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // SpendRestriction construction + invariants
@@ -130,37 +132,40 @@ public class SpendRestrictionTests
     }
 
     // -----------------------------------------------------------------------
-    // ManaTag — pairs a ManaColor with an optional restriction.
+    // ManaUnit — one mana with its optional restriction (CR 106.6).
     // -----------------------------------------------------------------------
 
-    [Fact]
-    public void ManaTag_UntaggedMana_AlwaysSpendable()
-    {
-        var tag = new ManaTag(ManaColor.Red);
+    private static ManaUnit Unit(ManaColor color, SpendRestriction? restriction = null) =>
+        new(color, default, restriction, null, ManaDuration.Step);
 
-        tag.Restriction.Should().BeNull();
-        tag.CanSpendOn(MakeSpell(new Instant("Lightning Bolt", "R"))).Should().BeTrue();
-        tag.CanSpendOn(MakeSpell(MakeCreature("Tarmogoyf"))).Should().BeTrue();
+    [Fact]
+    public void ManaUnit_Unrestricted_AlwaysSpendable()
+    {
+        var unit = Unit(ManaColor.Red);
+
+        unit.Restriction.Should().BeNull();
+        unit.CanSpendOn(ManaSpendContext.ForSpell(MakeSpell(new Instant("Lightning Bolt", "R")))).Should().BeTrue();
+        unit.CanSpendOn(ManaSpendContext.ForSpell(MakeSpell(MakeCreature("Tarmogoyf")))).Should().BeTrue();
     }
 
     [Fact]
-    public void ManaTag_Tagged_DelegatesToRestriction()
+    public void ManaUnit_Restricted_DelegatesToRestriction()
     {
-        var tag = new ManaTag(
+        var unit = Unit(
             ManaColor.Colorless,
             new SpendRestriction("creature spell", s => s.Card.HasType(CardType.Creature)));
 
-        tag.CanSpendOn(MakeSpell(MakeCreature("Tarmogoyf"))).Should().BeTrue();
-        tag.CanSpendOn(MakeSpell(new Instant("Lightning Bolt", "R"))).Should().BeFalse();
+        unit.CanSpendOn(ManaSpendContext.ForSpell(MakeSpell(MakeCreature("Tarmogoyf")))).Should().BeTrue();
+        unit.CanSpendOn(ManaSpendContext.ForSpell(MakeSpell(new Instant("Lightning Bolt", "R")))).Should().BeFalse();
     }
 
     [Fact]
-    public void ManaTag_Equality_AccountsForColorAndRestriction()
+    public void ManaUnit_Equality_AccountsForColorAndRestriction()
     {
         Func<ISpell, bool> p = s => s.Card.HasType(CardType.Creature);
-        var a = new ManaTag(ManaColor.Red, new SpendRestriction("creature", p));
-        var b = new ManaTag(ManaColor.Red, new SpendRestriction("creature", p));
-        var differentColor = new ManaTag(ManaColor.Blue, new SpendRestriction("creature", p));
+        var a = Unit(ManaColor.Red, new SpendRestriction("creature", p));
+        var b = Unit(ManaColor.Red, new SpendRestriction("creature", p));
+        var differentColor = Unit(ManaColor.Blue, new SpendRestriction("creature", p));
 
         a.Should().Be(b);
         a.Should().NotBe(differentColor);

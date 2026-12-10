@@ -5,6 +5,8 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -110,9 +112,9 @@ public static class QuirionBeastcallerFactory
         // ----------------------------------------------------------------
         TriggeredAbility? diesTrigger = null;
 
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: distribute N +1/+1 counters on chosen creature (single-target collapse)",
-            () =>
+            rc =>
             {
                 if (diesTrigger == null) return;
                 if (diesTrigger.ChosenTargets.Count == 0
@@ -124,7 +126,7 @@ public static class QuirionBeastcallerFactory
                     return;
                 }
 
-                if (diesTrigger.ChosenTargets[0][0] is not Creature target) return;
+                if (diesTrigger.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality.
                 if (target.Zone != ZoneType.Battlefield) return;
@@ -132,10 +134,10 @@ public static class QuirionBeastcallerFactory
                 // CR 608.2g — last-known-information. Quirion has already
                 // moved to the graveyard; counters persist on the card
                 // object until the next cleanup step (CR 514.2).
-                var n = card.Counters.Count(CounterType.PlusOnePlusOne);
+                var n = rc.SourceView(card).Status.Counters.Count(CounterType.PlusOnePlusOne);
                 if (n <= 0) return;
 
-                Fx.PlaceCounter(target, CounterType.PlusOnePlusOne, n);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, n);
             });
 
         diesTrigger = new TriggeredAbility(
@@ -150,19 +152,10 @@ public static class QuirionBeastcallerFactory
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any number of target creatures",
-                    // Printed "any number of" — MinTargets = 0 honours the
-                    // "may distribute zero" path (CR 601.2c).
-                    MinTargets: 0,
-                    MaxTargets: 1, // v1 single-target collapse — see class xmldoc.
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("any number of target creatures", min: 0, max: 1),
+                    BotIntent.Buff,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(diesTrigger);

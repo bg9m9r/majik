@@ -3,11 +3,14 @@ using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -46,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 ///     filter is instant-or-sorcery (not "nonland") and there is no life
 ///     loss. Target slot: <see cref="ChosenSpellParams.Targets"/>[0].
 ///   Mode 1 — target creature gets -2/-2 until end of turn. CR 613.1g
-///     Layer 7c via <see cref="PumpUntilEndOfTurnEffect"/>(-2, -2), expiring
+///     Layer 7c via <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-2, -2), expiring
 ///     at cleanup (CR 514.2). Target slot: Targets[1].
 ///   Mode 2 — target opponent loses 2 life and you gain 2 life. CR 119.3 —
 ///     <c>victim.LoseLife(2)</c> + <c>caster.GainLife(2)</c>. Target slot:
@@ -125,11 +128,20 @@ public static class CollectiveBrutalityFactory
         var targetRequests = new[]
         {
             // Mode 0 — target opponent (reveal + discard).
-            new TargetRequest("target opponent", 0, 1, Array.Empty<object>(), BotIntent.HandHate, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target opponent", min: 0, max: 1),
+                BotIntent.HandHate,
+                printedMinTargets: 1),
             // Mode 1 — target creature (-2/-2).
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.Removal, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target creature", min: 0, max: 1),
+                BotIntent.Removal,
+                printedMinTargets: 1),
             // Mode 2 — target opponent (drain).
-            new TargetRequest("target opponent", 0, 1, Array.Empty<object>(), BotIntent.LoseLife, PrintedMinTargets: 1),
+            TargetRequest.For(
+                TargetSpec.Target("target opponent", min: 0, max: 1),
+                BotIntent.LoseLife,
+                printedMinTargets: 1),
         };
 
         return new SpellDefinition(
@@ -207,7 +219,7 @@ public static class CollectiveBrutalityFactory
         Func<object, object> resolver,
         IPlayerAgent? agent,
         IEventBus? eventBus) =>
-        Effect.WithContext("Collective Brutality — opponent reveals hand; discard an instant/sorcery", rc =>
+        new Effect("Collective Brutality — opponent reveals hand; discard an instant/sorcery", async rc =>
         {
             if (p.Targets.Count <= ModeDiscard) return;
             var slot = p.Targets[ModeDiscard];
@@ -224,23 +236,11 @@ public static class CollectiveBrutalityFactory
             if (eligible.Count == 0) return; // lands/creatures only → no discard
 
             ICard? pick = null;
-            if (agent != null)
-            {
-                pick = agent
-                    .ChooseFromHandAsync(victim, eligible, BotIntent.HandHate)
-                    .GetAwaiter().GetResult();
-                if (pick == null
-                    || pick.Zone != ZoneType.Hand
-                    || !(pick.HasType(CardType.Instant) || pick.HasType(CardType.Sorcery))
-                    || !ReferenceEquals(pick.Owner, victim))
-                {
-                    pick = eligible[0];
-                }
-            }
-            else
-            {
-                pick = eligible[0];
-            }
+            pick = agent != null
+                ? await AgentDecisions.Of(agent)
+                    .FromHandAsync(caster, eligible, BotIntent.HandHate, handOf: victim)
+                    .ConfigureAwait(false)
+                : eligible[0];
 
             // CR 701.16 — "That player discards that card."
             victim.Zones.Hand.RemoveCard(pick);
@@ -261,13 +261,13 @@ public static class CollectiveBrutalityFactory
             if (slot.Count == 0) return;
 
             // CR 608.2b — target must still be a creature on the battlefield.
-            if (resolver(slot[0]) is not Creature target) return;
+            if (resolver(slot[0]) is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
             if (target.ActiveEffects == null) return;
 
             // CR 613.1g Layer 7c — -2/-2 with EOT expiry (CR 514.2).
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, MinusAmount, MinusAmount));
+                PtEffects.PumpUntilEndOfTurn(target, MinusAmount, MinusAmount));
         });
 
     // -----------------------------------------------------------------------
@@ -289,7 +289,7 @@ public static class CollectiveBrutalityFactory
             // Thoughtseize's fizzle posture).
             if (resolver(slot[0]) is not Player victim) return;
 
-            victim.LoseLife(DrainAmount);   // CR 119.3
-            caster.GainLife(DrainAmount);   // CR 119.3
+            Fx.LoseLife(victim, DrainAmount);   // CR 119.3
+            Fx.GainLife(caster, DrainAmount);   // CR 119.3
         });
 }

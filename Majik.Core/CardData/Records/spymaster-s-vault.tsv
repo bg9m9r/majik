@@ -1,0 +1,6 @@
+card	line	proved by	text
+Spymaster's Vault	hash	04e1241713516026	
+Spymaster's Vault	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Spymaster's Vault	1	DeckLandLinesInAGameTests.SpymastersVault_EntersTapped_UnlessAliceControlsASwamp, ReplacementsInAGameTests.SpymastersVault_ControllingASwamp_EntersUntapped, ReplacementsInAGameTests.SpymastersVault_WithoutASwamp_EntersTapped	This land enters tapped unless you control a Swamp.
+Spymaster's Vault	2	DeckLandLinesInAGameTests.SpymastersVault_DoesNotTapForGreen, DeckLandLinesInAGameTests.SpymastersVault_TapsForBlack, family:tap-for-mana(B)	{T}: Add {B}.
+Spymaster's Vault	3	DeckLandLinesInAGameTests.SpymastersVault_ConnivesForEachCreatureThatDiedThisTurn, DeckLandLinesInAGameTests.SpymastersVault_WithNoCreatureDeadThisTurn_ConnivesZero	{B}, {T}: Target creature you control connives X, where X is the number of creatures that died this turn.

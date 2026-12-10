@@ -1,0 +1,4 @@
+card	line	proved by	text
+Gifted Aetherborn	hash	eed5e6d5f5543225	
+Gifted Aetherborn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B}{B} Creature — Aetherborn Vampire 2/3
+Gifted Aetherborn	1	family:combat-keyword(deathtouch;lifelink)	Deathtouch, lifelink

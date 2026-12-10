@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -40,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   — a single <see cref="ActivatedAbility"/> whose only cost is
 ///   <see cref="AdditionalCost.Sacrifice"/> on the Seal itself (no mana, no
 ///   tap). One 1..1 <see cref="TargetRequest"/> for "target artifact or
-///   enchantment"; the <see cref="TargetRequest.CandidateGatherer"/> walks
+///   enchantment"; the target filter walks
 ///   every battlefield, yielding permanents that are artifacts or enchantments
 ///   (CR 301–303) — exactly mirroring Disenchant. On resolution the effect
 ///   reads <see cref="ActivatedAbility.ChosenTargets"/>, re-checks the target
@@ -111,7 +112,7 @@ public static class SealOfCleansingFactory
         // "Sacrifice this enchantment: Destroy target artifact or
         // enchantment." (CR 602 — activated ability; cost is self-sacrifice
         // only.) A single 1..1 target request for "artifact or enchantment";
-        // CandidateGatherer mirrors Disenchant (CR 301–303). Resolution reads
+        // target filter mirrors Disenchant (CR 301–303). Resolution reads
         // ChosenTargets and destroys the chosen permanent (CR 701.7) after the
         // illegal-target re-check (CR 608.2b). The Seal then sacrifices itself.
         // ----------------------------------------------------------------
@@ -154,25 +155,21 @@ public static class SealOfCleansingFactory
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent;
                 // SacrificeSelf is the bus-aware resolve-only fallback.
-                AdditionalCost.Sacrifice(seal, eventBus),
+                AdditionalCost.Sacrifice(seal),
             },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or enchantment",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt: walk every battlefield, yield permanents
-                    // that are artifacts or enchantments (CR 301–303).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or enchantment",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact)
+                                     || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         seal.AddAbility(destroyAbility);
@@ -196,7 +193,7 @@ public static class SealOfCleansingFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(seal, seal.Controller ?? owner, eventBus);
+            Fx.Sacrifice(seal);
             return;
         }
 

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -151,11 +152,11 @@ public static class KozilekTheGreatDistortionFactory
                 return true;
             });
 
-        var refillEffect = new Effect(
+        var refillEffect = Effect.WithContext(
             $"{CardName}: draw up to seven cards in hand (cast trigger)",
-            () =>
+            ctx =>
             {
-                var controller = capturedController ?? card.Controller ?? owner;
+                var controller = capturedController ?? ctx.You(card);
 
                 // CR 603.4 — intervening-if re-checked at resolution: only
                 // draw while below seven cards in hand.
@@ -165,16 +166,7 @@ public static class KozilekTheGreatDistortionFactory
                 // CR 120 — draw one card at a time. Empty-library halts the
                 // loop and stamps the CR 704.5b / 120.3 loss condition
                 // (mirrors PsychicFrogFactory's loot loop).
-                for (var i = 0; i < deficit; i++)
-                {
-                    var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        controller.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, deficit);
             });
 
         var refillTrigger = new TriggeredAbility(
@@ -244,11 +236,7 @@ public static class KozilekTheGreatDistortionFactory
             effects: new IEffect[] { counterEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Spell()),
             });
 
         card.AddAbility(counterAbility);

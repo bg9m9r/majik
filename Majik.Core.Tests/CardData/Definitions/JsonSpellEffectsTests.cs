@@ -10,6 +10,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -30,41 +32,34 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonSpellEffectsTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Majik.Core.Services.ZoneService _zones;
-    private readonly Majik.Core.Services.StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public JsonSpellEffectsTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new Majik.Core.Services.ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new Majik.Core.Services.StackResolver(_bus, _zones);
     }
 
     private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+        _game.Context(_alice);
 
-    private static T OnBattlefield<T>(T permanent, Player owner) where T : Permanent
+    private T OnBattlefield<T>(T permanent, Player owner) where T : Permanent
     {
-        permanent.SetOwner(owner);
-        permanent.SetController(owner);
-        owner.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, permanent);
         return permanent;
     }
 
     private Instant CastInstant(string name, string manaCost)
     {
         var card = new Instant(name, manaCost);
-        card.SetOwner(_alice);
+        _game.Place(_alice, card, ZoneType.Hand);
         card.SetController(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
         return card;
     }
 
@@ -73,7 +68,7 @@ public class JsonSpellEffectsTests
         var agent = new ScriptedAgent();
         if (chosen != null) agent.QueueTargets(new[] { chosen });
         else agent.QueueTargets(System.Array.Empty<object>());
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, card, def, agent, NewContext(), alternativeCost: null);
         _resolver.ResolveTop(_stack);
@@ -111,10 +106,8 @@ public class JsonSpellEffectsTests
 
         // Bear already in the graveyard — illegal at resolution (CR 608.2b).
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(_bob);
+        _game.Place(_bob, bear, ZoneType.Graveyard);
         bear.SetController(_bob);
-        bear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bear);
 
         var card = CastInstant("Unsummon", "{U}");
         // CR 601.2c: the target is already illegal when the spell is cast, so
@@ -166,7 +159,7 @@ public class JsonSpellEffectsTests
         // Two ordered target slots: fighter ("you control") then other.
         agent.QueueTargets(new[] { fighter });
         agent.QueueTargets(new[] { other });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, card, def, agent, NewContext(), alternativeCost: null);
         _resolver.ResolveTop(_stack);
@@ -310,10 +303,8 @@ public class JsonSpellEffectsTests
         var mine = OnBattlefield(new Creature("Mine", "{G}", 3, 4), _alice);
 
         var theirs = new Creature("Theirs", "{G}", 5, 5);
-        theirs.SetOwner(_bob);
+        _game.Place(_bob, theirs, ZoneType.Graveyard);
         theirs.SetController(_bob);
-        theirs.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(theirs);
 
         var card = CastInstant("Prey Upon", "{G}");
         // CR 601.2c: the target is already illegal when the spell is cast, so
@@ -405,10 +396,8 @@ public class JsonSpellEffectsTests
 
         // Already in the graveyard — illegal at resolution (CR 608.2b).
         var bear = new Creature("Doomed Bear", "{1}{G}", 2, 2);
-        bear.SetOwner(_bob);
+        _game.Place(_bob, bear, ZoneType.Graveyard);
         bear.SetController(_bob);
-        bear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bear);
 
         var card = CastInstant("Excommunicate", "{2}{W}");
         // CR 601.2c: the target is already illegal when the spell is cast, so
@@ -478,10 +467,8 @@ public class JsonSpellEffectsTests
         // rider keys off "its controller", undefined off the battlefield, so
         // neither clause happens.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(_bob);
+        _game.Place(_bob, bear, ZoneType.Graveyard);
         bear.SetController(_bob);
-        bear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bear);
 
         var card = CastInstant("Vapor Snag", "{U}");
         // CR 601.2c: the target is already illegal when the spell is cast, so
@@ -519,7 +506,7 @@ public class JsonSpellEffectsTests
     [Fact]
     public async Task GainControl_StealsChosenCreature_UntapsAndGrantsHaste()
     {
-        var continuous = new Majik.Core.Effects.ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var def = CardDefRuntime.BuildSpellDefinitionFromEffects(
             "Act of Treason",
             new EffectDefinition[]
@@ -531,10 +518,10 @@ public class JsonSpellEffectsTests
 
         // Bob's tapped, summoning-sick creature.
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
         bear.Tap();
 
-        var card = CastInstant("Act of Treason", "{2}{R}");
+        // A stand-in name: a game refuses to cast Act of Treason itself (#4229).
+        var card = CastInstant("Treason Stand-in", "{2}{R}");
         await CastAndResolve(card, def, bear);
 
         bear.Controller.Should().BeSameAs(_alice, "the caster gains control of the chosen creature (CR 613.2)");
@@ -546,7 +533,7 @@ public class JsonSpellEffectsTests
     [Fact]
     public async Task GainControl_RevertsToOwner_AtEndOfTurnCleanup()
     {
-        var continuous = new Majik.Core.Effects.ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var def = CardDefRuntime.BuildSpellDefinitionFromEffects(
             "Act of Treason",
             new EffectDefinition[] { new GainControlEffectDef { TargetFilter = "creature" } },
@@ -554,9 +541,9 @@ public class JsonSpellEffectsTests
             continuous: continuous);
 
         var bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        bear.ActiveEffects = continuous;
 
-        var card = CastInstant("Act of Treason", "{2}{R}");
+        // A stand-in name: a game refuses to cast Act of Treason itself (#4229).
+        var card = CastInstant("Treason Stand-in", "{2}{R}");
         await CastAndResolve(card, def, bear);
         bear.Controller.Should().BeSameAs(_alice);
 
@@ -571,7 +558,7 @@ public class JsonSpellEffectsTests
     [Fact]
     public async Task GainControl_IllegalTarget_FizzlesCleanly()
     {
-        var continuous = new Majik.Core.Effects.ContinuousEffectsService(_bus);
+        var continuous = _game.Services.Effects;
         var def = CardDefRuntime.BuildSpellDefinitionFromEffects(
             "Act of Treason",
             new EffectDefinition[] { new GainControlEffectDef { TargetFilter = "creature" } },
@@ -582,11 +569,10 @@ public class JsonSpellEffectsTests
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
-        bear.ActiveEffects = continuous;
-        bear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bear);
+        _game.Place(_bob, bear, ZoneType.Graveyard);
 
-        var card = CastInstant("Act of Treason", "{2}{R}");
+        // A stand-in name: a game refuses to cast Act of Treason itself (#4229).
+        var card = CastInstant("Treason Stand-in", "{2}{R}");
         // CR 601.2c: the target is already illegal when the spell is cast, so
         // the cast is reversed and nothing happens to the target (#3667).
         var cast = () => CastAndResolve(card, def, bear);
@@ -617,21 +603,14 @@ public class JsonSpellEffectsTests
         var agent = new ScriptedAgent();
         if (chosen != null) agent.QueueTargets(new[] { chosen });
         else agent.QueueTargets(System.Array.Empty<object>());
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = NewContext();
         await _flow.CastAsync(_alice, card, def, agent, ctx, alternativeCost: null);
         await _resolver.ResolveTopAsync(_stack, game: ctx);
     }
 
-    private Majik.Core.Spells.Spell BobCasts(Card spellCard)
-    {
-        spellCard.SetOwner(_bob);
-        spellCard.SetController(_bob);
-        var spell = new Majik.Core.Spells.Spell(spellCard, _bob);
-        _stack.Push(spell);
-        return spell;
-    }
+    private Majik.Core.Spells.Spell BobCasts(Card spellCard) => _game.PushSpell(_bob, spellCard);
 
     [Fact]
     public async Task CounterTargetSpell_CountersChosenSpell_ToGraveyard()

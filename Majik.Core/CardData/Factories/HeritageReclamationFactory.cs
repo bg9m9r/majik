@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -25,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// Mirrors <see cref="ClingToDustFactory"/>'s hand-built modal shape: the
+/// Mirrors <see cref="ArchmagesCharmFactory"/>'s hand-built modal shape: the
 /// bound <see cref="SpellDefinition"/> exposes one
 /// <see cref="TargetRequest"/> per mode, each with <c>MinTargets=0</c> so the
 /// two unchosen modes don't gate the cast. Mode 2's target is itself "up to
@@ -124,11 +125,11 @@ public static class HeritageReclamationFactory
         var targetRequests = new[]
         {
             // Mode 0 — destroy target artifact.
-            new TargetRequest("target artifact", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target artifact", min: 0, max: 1), BotIntent.Removal),
             // Mode 1 — destroy target enchantment.
-            new TargetRequest("target enchantment", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target enchantment", min: 0, max: 1), BotIntent.Removal),
             // Mode 2 — exile up to one target card from a graveyard (then draw).
-            new TargetRequest("target card in a graveyard", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(TargetSpec.Target("target card in a graveyard", min: 0, max: 1), BotIntent.Removal),
         };
 
         return new SpellDefinition(
@@ -145,7 +146,7 @@ public static class HeritageReclamationFactory
             {
                 // Honor either the multi-pick list (first entry wins for a
                 // Choose-one card) or the legacy scalar ModeIndex — same shape
-                // as ClingToDustFactory / ArchmagesCharmFactory.
+                // as ArchmagesCharmFactory.
                 var indices = p.ModeIndexes is { Count: > 0 } list
                     ? list
                     : (p.ModeIndex.HasValue ? new[] { p.ModeIndex.Value } : Array.Empty<int>());
@@ -224,15 +225,7 @@ public static class HeritageReclamationFactory
             // card was chosen/exiled (the printed text doesn't gate the draw on
             // the exile). Empty library flags the state-based draw-from-empty
             // loss (CR 704.5c / CR 120.3); same simplification as
-            // ClingToDustFactory's mode-1 draw.
-            var top = caster.Zones.Library.GetCards().FirstOrDefault();
-            if (top != null)
-            {
-                Fx.CompleteDraw(caster, top);
-            }
-            else
-            {
-                caster.MarkTriedToDrawFromEmptyLibrary();
-            }
+            // TreasureCruiseFactory's draw loop.
+            Fx.DrawCards(caster, 1);
         });
 }

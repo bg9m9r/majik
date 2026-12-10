@@ -10,6 +10,9 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
+using Majik.TestSupport;
+using Majik.Core.Tests.Helpers;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -104,7 +107,7 @@ public class CrimePunishmentFactoryTests
         def.TargetRequests.Should().HaveCount(1);
         def.TargetRequests[0].MinTargets.Should().Be(1);
         def.TargetRequests[0].MaxTargets.Should().Be(1);
-        def.TargetRequests[0].LegalCandidates.Should()
+        def.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob)).Should()
             .BeEquivalentTo(new object[] { bobCreature, bobAura });
     }
 
@@ -141,7 +144,7 @@ public class CrimePunishmentFactoryTests
             allPlayers: new[] { _alice, _bob },
             targetResolver: x => x);
 
-        def.TargetRequests[0].LegalCandidates.Should().BeEmpty();
+        def.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob)).Should().BeEmpty();
     }
 
     // ── Punishment face — destroy each a/c/e with mana value X ──────────────
@@ -223,7 +226,7 @@ public class CrimePunishmentFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen))
         {

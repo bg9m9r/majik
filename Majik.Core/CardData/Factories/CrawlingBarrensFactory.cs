@@ -3,10 +3,12 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -35,9 +37,9 @@ namespace Majik.Core.CardData.Factories;
 ///       accumulate across activations and survive cleanup.</item>
 ///     <item>Conditional animate (CR 613.1c, "you may"): the controller chooses
 ///       (<see cref="IPlayerAgent.ChooseYesNoAsync"/>) whether to animate. On
-///       "yes", register a <see cref="ManlandCycleAnimateEffect"/> (Layer 4 —
+///       "yes", register a <see cref="TypeEffects.Animation"/> (Layer 4 —
 ///       adds Creature type + Elemental subtype; printed Land stays) and a
-///       <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — base 0/0). The
+///       <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — base 0/0). The
 ///       animated body's effective P/T is 0/0 base plus the accumulated +1/+1
 ///       counters (CR 613.7b + CR 122). Both flagged
 ///       <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so cleanup
@@ -102,24 +104,21 @@ public static class CrawlingBarrensFactory
             async ctx =>
             {
                 var effectsInPlay = ResolvingGame.Effects(ctx, effects);
-                Fx.PlaceCounter(land, CounterType.PlusOnePlusOne, CounterPumpAmount);
+                CountersService.Add(land, CounterType.PlusOnePlusOne, CounterPumpAmount);
 
                 if (effectsInPlay == null) return; // no service wired — counters-only path
 
                 var ctrl = land.Controller ?? owner;
-                var agent = ctx.AgentFor(ctrl);
-                var animate = agent == null
-                    || await agent.ChooseOptionalAsync(
+                var animate = !ctx.Decisions.IsSeated(ctrl)
+                    || await ctx.Decisions.MayAsync(
+                        ctrl, ctx.Game,
                         $"Have {CardName} become a 0/0 Elemental creature until end of turn?",
                         BotIntent.Buff, CardName).ConfigureAwait(false);
                 if (!animate) return;
 
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
-                    land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Elemental },
-                    extraTypes: null));
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
+                    land, subtypes: new[] { CardSubtype.Elemental }));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

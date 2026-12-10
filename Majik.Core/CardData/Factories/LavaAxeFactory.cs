@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -60,7 +61,7 @@ public static class LavaAxeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target player or planeswalker", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target player or planeswalker")),
             },
             EffectFactory: chosen =>
             {
@@ -71,7 +72,7 @@ public static class LavaAxeFactory
                     {
                         // CR 608.2b — only Player and Planeswalker are legal targets;
                         // no-op for any other resolved type (e.g. creature via redirect).
-                        if (target is Player || target is Planeswalker)
+                        if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                         {
                             Fx.DealDamageAny(target, Damage);
                         }

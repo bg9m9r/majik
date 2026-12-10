@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -42,10 +43,10 @@ namespace Majik.Core.CardData.Factories;
 ///   "When Tersa Lightshatter enters, discard up to two cards, then draw that
 ///    many cards." The discard-then-draw body mirrors
 ///   <see cref="SeasonedPyromancerFactory"/>'s discard policy (agent-or-fallback
-///   pick via <c>ChooseFromHandAsync</c>), but the count is "up to two" (CR
-///   701.16) so it discards as many as the controller has, capped at two, and
-///   then draws EXACTLY the number discarded (CR 121.1) — a land-light /
-///   empty hand discards fewer and draws fewer, matching the "that many" link.
+///   pick via <c>ChooseFromHandAsync</c>), but the count is "up to two": the
+///   controller chooses how many and which (CR 608.2d), and then draws EXACTLY
+///   the number discarded (CR 121.1), matching the "that many" link. With no
+///   seat to ask, as many as possible are discarded.
 ///
 /// - <b>Attack triggered ability (CR 508.1 / 603.1 / 603.4)</b> —
 ///   "Whenever Tersa Lightshatter attacks, if there are seven or more cards in
@@ -78,11 +79,6 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 514.2) via the supplied bus.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>"Up to two" / agent count</b>: the ETB discards as many as available
-///   capped at two (the upside branch). Full agent-driven "how many to discard"
-///   selection is deferred behind the same queue as Faithless Looting /
-///   Cathartic Reunion (the agent still chooses WHICH cards via
-///   <c>ChooseFromHandAsync</c>).
 /// - <b>Empty-graveyard exile</b>: a graveyard that somehow has < 7 cards by
 ///   resolution makes the intervening-if false (clean no-op, CR 603.4); a
 ///   graveyard with ≥ 7 always has a card to exile.
@@ -163,18 +159,20 @@ public static class TersaLightshatterFactory
 
     private static async ValueTask ResolveEtbTriggerAsync(Creature card, Player owner, ResolutionContext ctx)
     {
-        var controller = card.Controller ?? owner;
-        var agent = ctx.AgentFor(controller);
-
-        // "discard up to two cards" — CR 701.16. Discard as many as available,
-        // capped at two (the upside branch; the agent chooses WHICH cards).
+        var controller = ctx.You(card);
+        // CR 608.2d — "discard up to two cards": the player chooses how many
+        // and which, and may stop after one or none.
         var discarded = 0;
         for (var i = 0; i < EtbDiscardMax; i++)
         {
             var hand = controller.Zones.Hand.GetCards().ToList();
             if (hand.Count == 0) break;
 
-            var pick = await PickDiscardAsync(agent, controller, hand).ConfigureAwait(false);
+            // With no seat to ask: as many as possible, the newest first.
+            var pick = ctx.Decisions.IsSeated(controller)
+                ? await ctx.Decisions.MayFromHandAsync(controller, hand, BotIntent.Discard).ConfigureAwait(false)
+                : hand[^1];
+            if (pick == null) break;
 
             controller.Zones.Hand.RemoveCard(pick);
             controller.Zones.Graveyard.AddCard(pick);
@@ -186,30 +184,11 @@ public static class TersaLightshatterFactory
         DrawN(controller, discarded);
     }
 
-    private static async ValueTask<ICard> PickDiscardAsync(IPlayerAgent? agent, Player controller, List<ICard> hand)
-    {
-        // Same agent-or-fallback discard policy as Seasoned Pyromancer.
-        if (agent == null) return hand[^1];
-        var pick = await agent.ChooseFromHandAsync(controller, hand, BotIntent.Discard)
-            .ConfigureAwait(false);
-        if (pick == null || pick.Zone != ZoneType.Hand) return hand[^1];
-        return pick;
-    }
-
     private static void DrawN(Player controller, int count)
     {
         // CR 121.1. Empty library: stamp the SBA loss flag (CR 704.5b) and
         // short-circuit remaining draws (same posture as Seasoned Pyromancer).
-        for (var i = 0; i < count; i++)
-        {
-            var top = controller.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null)
-            {
-                controller.MarkTriedToDrawFromEmptyLibrary();
-                break;
-            }
-            Fx.CompleteDraw(controller, top);
-        }
+        Fx.DrawCards(controller, count);
     }
 
     // -----------------------------------------------------------------------
@@ -250,9 +229,9 @@ public static class TersaLightshatterFactory
 
     private static bool IsSelfAmongAttackers(AttackersDeclaredEvent e, Creature card)
     {
-        foreach (var atk in e.Combat.Attackers)
+        foreach (var atk in e.Combat.AttackingCreatures())
         {
-            if (ReferenceEquals(atk?.Creature, card)) return true;
+            if (ReferenceEquals(atk, card)) return true;
         }
         return false;
     }

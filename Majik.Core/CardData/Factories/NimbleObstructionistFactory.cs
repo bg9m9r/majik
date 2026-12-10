@@ -7,6 +7,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Stack;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -187,7 +188,7 @@ public static class NimbleObstructionistFactory
 
                 // "you don't control" — an ability the controller controls
                 // is an illegal target (CR 608.2b → no-op).
-                if (ReferenceEquals(obj.Controller, card.Controller ?? owner)) return;
+                if (ReferenceEquals(obj.Controller, rc.You(card))) return;
 
                 if (!stackInPlay.Contains(obj)) return;
 
@@ -207,11 +208,7 @@ public static class NimbleObstructionistFactory
             activeZones: new[] { ZoneType.Graveyard },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target activated or triggered ability you don't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target activated or triggered ability you don't control")),
             });
 
         card.AddAbility(cycleTrigger);

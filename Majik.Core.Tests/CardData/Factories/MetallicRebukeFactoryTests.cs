@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -201,7 +202,7 @@ public class MetallicRebukeFactoryTests
         // Bob has no mana in pool — cannot pay {3}.
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(
             _alice, rebuke,
@@ -234,7 +235,7 @@ public class MetallicRebukeFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(
             _alice, rebuke,
@@ -275,7 +276,7 @@ public class MetallicRebukeFactoryTests
 
     // ── support: capture the mana cost handed to the mana-source prompt ───────
 
-    private sealed class CapturingManaAgent : IPlayerAgent
+    private sealed class CapturingManaAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly object? _target;
 
@@ -286,11 +287,10 @@ public class MetallicRebukeFactoryTests
 
         public ManaCost? LastPromptedCost { get; private set; }
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
         {
-            LastPromptedCost = cost;
-            return Task.FromResult(ManaPayment.Empty);
+            LastPromptedCost = request.Mana;
+            return Task.FromResult(PaymentAnswer.Proposed);
         }
 
         public Task<PriorityAction> ChoosePriorityActionAsync(

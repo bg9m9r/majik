@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Stack;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -55,11 +56,11 @@ namespace Majik.Core.CardData.Factories;
 ///   on the battlefield." This is a permanent-scoped ability-removing
 ///   continuous effect anchored to Tidebinder's lifetime on the
 ///   battlefield (Layer 6 — CR 613.6). The engine's existing
-///   <see cref="LoseAllAbilitiesEffect"/> is creature-scoped and battlefield-
+///   <see cref="AbilityEffects.LoseAll"/> is creature-scoped and battlefield-
 ///   gated; broadening it to any permanent type (artifact / creature /
 ///   planeswalker) plus an LTB-anchored expiry requires a new continuous-
 ///   effect shape (or a generalised LTB-expiry hook on
-///   <see cref="LoseAllAbilitiesEffect"/>). Same queue as Pithing Needle's
+///   <see cref="AbilityEffects.LoseAll"/>). Same queue as Pithing Needle's
 ///   permanent-scoped name suppression: v1 ships the counter; the
 ///   ability-loss rider is documented as a follow-up so the engine has a
 ///   clean unit of work when the continuous-effect primitive lands.
@@ -165,11 +166,7 @@ public static class TishanasTidebinderFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target activated or triggered ability",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("up to one target activated or triggered ability", min: 0, max: 1)),
             });
 
         card.AddAbility(etbTrigger);

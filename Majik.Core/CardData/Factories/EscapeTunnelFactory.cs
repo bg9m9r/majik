@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -61,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ActivatedAbility.ChosenTargets"/> and, when the choice is a
 ///   battlefield <see cref="Creature"/> whose <see cref="Creature.Power"/> is
 ///   2 or less, registers a single-target
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/> against the supplied
 ///   <see cref="ContinuousEffectsService"/>. Untargeted, non-creature,
 ///   off-battlefield, or power-&gt;2 choices resolve as a no-op (CR 608.2b).
@@ -130,11 +131,9 @@ public static class EscapeTunnelFactory
                 var controller = land.Controller ?? land.Owner;
                 if (controller == null) return;
 
-                // Self-sacrifice — move this land from battlefield to its
-                // owner's graveyard (CR 701.16). Must happen before the
-                // library search so the land is no longer in the library.
-                SacrificeToOwnersGraveyard(land);
-
+                // #4999 — the sacrifice is a cost paid on activation
+                // (SacrificeSelfCost, CR 602.2b / 601.2h), as it is for this
+                // land's other ability (#4601): it is not done here.
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx)
                     .ConfigureAwait(false);
             });
@@ -142,7 +141,7 @@ public static class EscapeTunnelFactory
         fetchAbility = new ActivatedAbility(
             source: land,
             controller: owner,
-            costs: new ICost[] { AdditionalCost.Tap(land) },
+            costs: new ICost[] { AdditionalCost.Tap(land), new SacrificeSelfCost(land) },
             effects: new IEffect[] { fetchEffect });
 
         land.AddAbility(fetchAbility);
@@ -167,24 +166,24 @@ public static class EscapeTunnelFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (unblockableAbility == null) return;
 
-                // Self-sacrifice — the {T},Sacrifice cost; inlined because the
-                // generic sacrifice payment is a no-op stub.
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 if (effectsInPlay == null) return; // shape-only path
 
                 if (unblockableAbility.ChosenTargets.Count == 0) return;
                 if (unblockableAbility.ChosenTargets[0].Count == 0) return;
 
-                if (unblockableAbility.ChosenTargets[0][0] is not Creature target)
+                if (unblockableAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                     return; // CR 608.2b — illegal / non-creature target → no-op
                 if (target.Zone != ZoneType.Battlefield)
                     return; // target left the battlefield in response
-                if (target.Power > 2)
+                if (target.GetEffectivePower() > 2)
                     return; // CR 608.2b — "power 2 or less" restriction failed
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                effectsInPlay.Register(new CombatRestrictionEffect(
+                effectsInPlay.Register(RuleEffects.Cant(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });
@@ -192,30 +191,14 @@ public static class EscapeTunnelFactory
         unblockableAbility = new ActivatedAbility(
             source: land,
             controller: owner,
-            costs: new ICost[] { AdditionalCost.Tap(land) },
+            costs: new ICost[] { AdditionalCost.Tap(land), new SacrificeSelfCost(land) },
             effects: new IEffect[] { unblockableEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature with power 2 or less",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target creature with power 2 or less")),
             });
 
         land.AddAbility(unblockableAbility);
-    }
-
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 
     /// <summary>
@@ -240,25 +223,7 @@ public static class EscapeTunnelFactory
         if (pick != null)
         {
             var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent perm)
-                {
-                    if (!perm.IsTapped) perm.Tap();
-                }
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
         }
 
         // CR 701.20a — shuffle whether or not a card was found.

@@ -60,6 +60,13 @@ public static class LifeFromTheLoamFactory
     /// </summary>
     public static Sorcery Create(Player owner) => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): dredge works from the graveyard (CR 702.52a), so it is registered on the game's bus for the game when the card is built.</summary>
+    public static Sorcery Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Construct Life from the Loam. When <paramref name="replacements"/>
     /// is supplied the Dredge 3 graveyard-anchored draw replacement is
@@ -69,7 +76,7 @@ public static class LifeFromTheLoamFactory
     /// <see cref="Majik.Core.Game.SpellDefinition"/> or
     /// <see cref="Majik.Core.Spells.Spell"/>.
     /// </summary>
-    public static Sorcery Create(Player owner, ReplacementBus? replacements)
+    internal static Sorcery Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

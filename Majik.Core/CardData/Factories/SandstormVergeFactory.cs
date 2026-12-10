@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   resolution the effect reads the chosen target out of
 ///   <see cref="ActivatedAbility.ChosenTargets"/>, rechecks the target is a
 ///   Creature still on the battlefield (CR 608.2b illegal-target check), and
-///   registers an EOT-scoped <see cref="CombatRestrictionEffect"/> with
+///   registers an EOT-scoped <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBlock"/> against the target's
 ///   <see cref="Creature.ActiveEffects"/> — the exact CannotBlock posture
 ///   used by <see cref="EarthshakerKhenraFactory"/>. The "this turn" rider
@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## v1 posture (shared with the CannotBlock family)
 /// - <b>Target legality at choose-time</b>: a live
-///   <see cref="TargetRequest.CandidateGatherer"/> surfaces every creature on
+///   target filter surfaces every creature on
 ///   the board (any creature is a legal target — there is no power gate, unlike
 ///   Earthshaker Khenra). The resolve-time recheck (CR 608.2b) re-validates the
 ///   pick fizzles cleanly if the target left the battlefield between choose and
@@ -97,7 +97,7 @@ public static class SandstormVergeFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
 
                 // CR 509.1c — register a CannotBlock restriction scoped to the
@@ -109,7 +109,7 @@ public static class SandstormVergeFactory
                 // Khenra posture.
                 if (target.ActiveEffects == null) return;
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(CombatRestriction.CannotBlock, target));
+                    RuleEffects.Cant(CombatRestriction.CannotBlock, target));
             });
 
         cantBlockAbility = new ActivatedAbility(
@@ -123,20 +123,7 @@ public static class SandstormVergeFactory
             effects: new IEffect[] { cantBlockEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live candidate gatherer (agent-prompt MVP). Any creature
-                    // is a legal target (no power gate). The resolve-time recheck
-                    // (CR 608.2b) re-validates still-on-battlefield at resolution.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             // CR 117.1a / 307.5 — "Activate only as a sorcery."
             sorcerySpeed: true);

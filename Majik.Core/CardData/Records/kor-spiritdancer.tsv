@@ -1,0 +1,5 @@
+card	line	proved by	text
+Kor Spiritdancer	hash	81a55097c1b566ae	
+Kor Spiritdancer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Kor Wizard 0/2
+Kor Spiritdancer	1	UncalledOverloadCardsHToLInAGameTests.KorSpiritdancer_DrawsIfYouWish_AndGrowsForEachAura	This creature gets +2/+2 for each Aura attached to it.
+Kor Spiritdancer	2	UncalledOverloadCardsHToLInAGameTests.KorSpiritdancer_DrawsIfYouWish_AndGrowsForEachAura	Whenever you cast an Aura spell, you may draw a card.

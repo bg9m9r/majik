@@ -3,12 +3,14 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -51,8 +53,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Modes
 /// - <b>Mode 0 — You draw a card and lose 1 life</b> (CR 121.1 / CR 119.3):
-///   identical draw-then-lose body to
-///   <see cref="ClingToDustFactory"/>'s "draw 1, lose 1" arm (empty library
+///   the same draw-then-lose body as
+///   <see cref="HeritageReclamationFactory"/>'s draw (empty library
 ///   flags <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/> per
 ///   CR 704.5b; the life loss runs regardless of the draw).
 /// - <b>Mode 1 — Destroy target enchantment</b> (CR 701.7): mirrors
@@ -157,7 +159,7 @@ public static class GlissaSunslayerFactory
             {
                 if (trigger == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
@@ -192,17 +194,10 @@ public static class GlissaSunslayerFactory
                 // targeting is relevant). Candidate gatherer offers any
                 // battlefield permanent; resolution-time legality is
                 // re-checked per mode (CR 608.2b).
-                new TargetRequest(
-                    Description: "target enchantment / target permanent",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target enchantment / target permanent", min: 0, max: 1),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(trigger);
@@ -223,15 +218,14 @@ public static class GlissaSunslayerFactory
     /// </summary>
     private static async ValueTask<int> PickModeAsync(Player controller, int defaultMode, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
-        if (agent == null) return defaultMode;
+        if (!ctx.Decisions.IsSeated(controller)) return defaultMode;
 
         try
         {
-            var pick = await agent.ChooseModeAsync(ctx.Game!, modes: Modes, modeIntents: ModeIntents)
+            var pick = await ctx.Decisions.ModeAsync(controller, ctx.Game, modes: Modes, intents: ModeIntents)
                 .ConfigureAwait(false);
 
-            if (pick >= 0 && pick < Modes.Count) return pick;
+            return pick;
         }
         catch
         {
@@ -248,23 +242,15 @@ public static class GlissaSunslayerFactory
 
     /// <summary>
     /// Mode 0 — "You draw a card and lose 1 life" (CR 121.1 / CR 119.3).
-    /// Mirrors <see cref="ClingToDustFactory"/>'s draw-then-lose arm: an
+    /// Draw, then lose: an
     /// empty library flags the player for state-based loss (CR 704.5b) and
     /// the life loss runs regardless of whether the draw succeeded.
     /// </summary>
     private static void ExecuteDrawLose(Player controller)
     {
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top != null)
-        {
-            Fx.CompleteDraw(controller, top);
-        }
-        else
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-        }
+        Fx.DrawCards(controller, 1);
 
-        controller.LoseLife(LifeLoss);
+        Fx.LoseLife(controller, LifeLoss);
     }
 
     // ------------------------------------------------------------------
@@ -326,7 +312,7 @@ public static class GlissaSunslayerFactory
             if (remaining <= 0) break;
             var have = permanent.Counters.Count(type);
             var take = Math.Min(have, remaining);
-            permanent.Counters.Remove(type, take);
+            CountersService.Remove(permanent, type, take);
             remaining -= take;
         }
     }

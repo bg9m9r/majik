@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "cardCount": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "playerId",
+    "cardCount",
+    "reason"
+  ],
+  "type": "object"
+}

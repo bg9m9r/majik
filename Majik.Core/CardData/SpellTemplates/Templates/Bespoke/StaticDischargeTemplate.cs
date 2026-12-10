@@ -7,6 +7,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -86,25 +87,21 @@ public sealed class StaticDischargeTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn),
+                TargetRequest.For(TargetSpec.Target("any target"), BotIntent.Burn),
             },
             EffectFactory: param =>
             {
                 var target = resolver(param.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect(
+                    Effect.WithContext(
                         "Static Discharge: deal intensity damage, then intensify by 1",
-                        () =>
+                        rc =>
                         {
-                            var intensity = IntensifyHelper.IntensityOf(caster, cardName);
+                            var you = rc.YouOf(caster);
+                            var intensity = IntensifyHelper.IntensityOf(you, cardName);
                             if (intensity > 0) Fx.DealDamageAny(target, intensity);
-                            IntensifyHelper.IntensifyOwnedCopies(caster, cardName, intensifyBy);
+                            IntensifyHelper.IntensifyOwnedCopies(you, cardName, intensifyBy);
                         }),
                 };
             });

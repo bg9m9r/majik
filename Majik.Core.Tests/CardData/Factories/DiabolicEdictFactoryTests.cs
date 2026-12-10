@@ -10,6 +10,8 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -198,18 +200,17 @@ public class DiabolicEdictFactoryTests
     [Fact]
     public void Resolve_WithEventBus_PublishesPermanentSacrificedEvent_CreditingTargetPlayer()
     {
-        var bear = SeedBattlefieldCreature(_bob, "Runeclaw Bear");
-
-        var bus = new EventBus();
-        var sacrificed = new List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
+        var game = new TestGame();
+        var bob = game.Bob;
+        var bear = game.Place(bob, "Runeclaw Bear");
+        var sacrificed = game.Record<PermanentSacrificedEvent>();
 
         var def = DiabolicEdictFactory.BuildSpellDefinition(
             resolver: o => o!,
             agent: null,
-            eventBus: bus);
+            eventBus: game.Services.EventBus);
 
-        var effects = def.EffectFactory(MakeChosen(_bob));
+        var effects = def.EffectFactory(MakeChosen(bob));
         foreach (var e in effects) e.Execute();
 
         bear.Zone.Should().Be(ZoneType.Graveyard);
@@ -218,7 +219,7 @@ public class DiabolicEdictFactoryTests
         sacrificed.Should().ContainSingle()
             .Which.Should().Match<PermanentSacrificedEvent>(ev =>
                 ev.SacrificedCard == bear
-                && ev.SacrificingPlayer == _bob
+                && ev.SacrificingPlayer == bob
                 && !ev.WasToken);
     }
 
@@ -258,5 +259,5 @@ public class DiabolicEdictFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { targetPlayer } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 }

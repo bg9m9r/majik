@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "issueNumber": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "issueUrl": {
+      "type": "string"
+    },
+    "reportId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "reportId",
+    "issueNumber",
+    "issueUrl"
+  ],
+  "type": "object"
+}

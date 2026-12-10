@@ -68,19 +68,13 @@ namespace Majik.Core.CardData.Factories;
 ///   which matches the printed "only once each turn" intent. See the deferred
 ///   note below.
 ///
-/// - <b>Dies → return as an enchantment (CR 603.6c, CR 700.4, CR 701.20,
-///   CR 205.2 / 613.1d)</b>: a <see cref="TriggeredAbility"/> over
-///   <see cref="Triggers.OnDies"/> with <c>activeZones = {Battlefield,
-///   Graveyard}</c> so the trigger survives the death zone-move. On resolution
-///   the card is returned from the graveyard to the battlefield under its
-///   owner's control (<see cref="Fx.ReturnFromGraveyardToBattlefield"/>,
-///   ZoneService-routed when supplied so ETB triggers fire per CR 603.6a) and a
-///   captured <c>hasReturned</c> flag flips true, which gates a
-///   <see cref="Layer4TypeStripEffect"/> registered at construction — from that
-///   point the Creature type is stripped from the card's layered
-///   characteristics ("It's an enchantment. (It's not a creature.)").
-///   Identical machinery to <see cref="EnduringCuriosityFactory"/>; see that
-///   factory's doc for the layer-vs-printed-type rationale (CR 613.1d).
+/// - <b>Dies → return as an enchantment (CR 603.4, 603.10a, 205.1a, 613.1d)</b>:
+///   a <see cref="TriggeredAbility"/> over <see cref="Triggers.OnDiesAsACreature"/>,
+///   which reads the type the card had as it left, with
+///   <c>activeZones = {Battlefield, Graveyard}</c>. On resolution the card
+///   returns under its owner's control and <see cref="TypeEffects.NotACreature"/>
+///   is registered on the object it returned as: it ends when that object leaves
+///   (CR 400.7), and a death as an enchantment returns nothing.
 ///
 /// ## Deferred (v1 gaps)
 ///
@@ -125,10 +119,9 @@ public static class EnduringInnocenceFactory
     /// <c>firedThisTurn</c> flag (CR 500.1). May be null.</param>
     /// <param name="triggers">When supplied, both triggered abilities are
     /// registered so the matching events land them on the stack automatically.</param>
-    /// <param name="continuousEffects">When supplied, the
-    /// <see cref="Layer4TypeStripEffect"/> backing "It's an enchantment.
-    /// (It's not a creature.)" is registered on this service (gated OFF until
-    /// the card has returned via the dies trigger).</param>
+    /// <param name="continuousEffects">The layers service the returned card's
+    /// "It's an enchantment" effect is registered on when no resolving game gives
+    /// one.</param>
     /// <param name="zoneService">When supplied, the dies trigger's graveyard →
     /// battlefield return routes through <see cref="ZoneService.MoveCard"/> so
     /// ETB triggers fire (CR 603.6a); raw-zone fallback otherwise.</param>
@@ -155,12 +148,6 @@ public static class EnduringInnocenceFactory
         // false on every TurnStartedEvent (CR 500.1) when a bus is supplied.
         var firedThisTurn = false;
 
-        // Captured "the card has returned and is now a non-creature
-        // enchantment" flag. Flipped true by the dies trigger after the return;
-        // read by both the Layer-4 type-strip predicate and the dies trigger's
-        // intervening-if re-check.
-        var hasReturned = false;
-
         // ----------------------------------------------------------------
         // "Whenever one or more OTHER creatures you control with power 2 or
         //  less enter, draw a card. This ability triggers only once each turn."
@@ -171,7 +158,7 @@ public static class EnduringInnocenceFactory
         // resolution so an unresolved trigger leaving the stack doesn't lock
         // the ability for the turn.
         // ----------------------------------------------------------------
-        var drawCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var drawCondition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
         {
             if (firedThisTurn) return false;
             if (e.ToZone != ZoneType.Battlefield) return false;
@@ -219,30 +206,24 @@ public static class EnduringInnocenceFactory
         var diesTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: Triggers.OnDies(card),
+            condition: Triggers.OnDiesAsACreature(card),
             effects: new IEffect[]
             {
                 Majik.Core.Abilities.Effect.WithContext(
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
-                    rc => ReturnAsEnchantment(card, ResolvingGame.Zones(rc, zoneService), ref hasReturned)),
+                    rc =>
+                    {
+                        if (rc.SourceIsStillThatCard(card, ZoneType.Graveyard))
+                            ReturnAsEnchantment(card, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, continuousEffects));
+                    }),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);
 
-        // ----------------------------------------------------------------
-        // Layer 4 type-strip backing "It's an enchantment. (It's not a
-        // creature.)" — CR 205.2 / 613.1d. Registered up-front but gated OFF
-        // by the captured hasReturned flag, so the card is a normal creature
-        // until the dies trigger returns it. Same machinery / rationale as
-        // EnduringCuriosityFactory + HeliodSunCrownedFactory.
-        // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
             card.ActiveEffects = continuousEffects;
-            continuousEffects.Register(new Layer4TypeStripEffect(
-                source: card,
-                predicate: () => hasReturned));
         }
 
         return card;
@@ -251,20 +232,14 @@ public static class EnduringInnocenceFactory
     /// <summary>
     /// Resolve the dies trigger: if the card was a creature when it died,
     /// return it from the graveyard to the battlefield under its owner's
-    /// control and flip <paramref name="hasReturned"/> so the Layer-4
-    /// type-strip engages. Exposed for direct invocation by tests.
+    /// control as an enchantment. Exposed for direct invocation by tests.
     /// </summary>
     public static void ReturnAsEnchantment(
         Creature card,
         ZoneService? zoneService,
-        ref bool hasReturned)
+        ContinuousEffectsService? effects)
     {
         ArgumentNullException.ThrowIfNull(card);
-
-        // CR 603.4 — intervening "if": only return if it was still a creature
-        // when it died. Once it has already returned as a (non-creature)
-        // enchantment, a subsequent death fails this check, so it stays put.
-        if (hasReturned) return;
 
         // CR 608.2 — the card must still be in the graveyard at resolution.
         if (card.Zone != ZoneType.Graveyard) return;
@@ -276,9 +251,8 @@ public static class EnduringInnocenceFactory
         Fx.ReturnFromGraveyardToBattlefield(card, owner, zoneService);
         if (card.Zone != ZoneType.Battlefield) return;
 
-        // CR 205.2 / 613.1d — from now on "It's an enchantment. (It's not a
-        // creature.)" The Layer4TypeStripEffect registered at construction
-        // reads this flag and strips the Creature type on every Compute pass.
-        hasReturned = true;
+        // CR 205.1a, 613.1d, 611.2a — "It's an enchantment. (It's not a
+        // creature.)": an effect on the object it returned as, until it leaves.
+        effects?.Register(TypeEffects.NotACreature(card));
     }
 }

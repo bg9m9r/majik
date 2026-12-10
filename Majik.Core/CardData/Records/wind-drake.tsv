@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wind Drake	hash	7c0f977fffa09b2f	
+Wind Drake	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Drake 2/2
+Wind Drake	1	family:combat-keyword(flying)	Flying

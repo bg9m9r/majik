@@ -2,11 +2,13 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -109,14 +111,14 @@ public static class HarshScrutinyFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target opponent", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Opponent()),
             },
             EffectFactory: chosen =>
             {
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Harsh Scrutiny: reveal → caster picks creature → discard → scry 1", () =>
+                    new Effect("Harsh Scrutiny: reveal → caster picks creature → discard → scry 1", async _ =>
                     {
                         // CR 608.2b — illegal-target check. The cast flow's
                         // own pass catches most of these; guard defensively.
@@ -140,23 +142,11 @@ public static class HarshScrutinyFactory
                         ICard? pick = null;
                         if (creatures.Count > 0)
                         {
-                            if (agent != null)
-                            {
-                                pick = agent
-                                    .ChooseFromHandAsync(victim, creatures, BotIntent.HandHate)
-                                    .GetAwaiter().GetResult();
-                                if (pick == null
-                                    || pick.Zone != ZoneType.Hand
-                                    || !pick.HasType(CardType.Creature)
-                                    || !ReferenceEquals(pick.Owner, victim))
-                                {
-                                    pick = creatures[0];
-                                }
-                            }
-                            else
-                            {
-                                pick = creatures[0];
-                            }
+                            pick = agent != null
+                                ? await AgentDecisions.Of(agent)
+                                    .FromHandAsync(caster, creatures, BotIntent.HandHate, handOf: victim)
+                                    .ConfigureAwait(false)
+                                : creatures[0];
                         }
 
                         // CR 701.16 — "That player discards that card."
@@ -169,21 +159,21 @@ public static class HarshScrutinyFactory
                             pick.SetZone(ZoneType.Graveyard);
                         }
 
-                        // CR 701.20 — "Scry 1." The caster looks at the top
-                        // card and may bottom it. Decision via the agent's
-                        // ChooseScryDecisionAsync (ctx may be null in a v1
-                        // effect closure); with no agent the peeked card goes
+                        // CR 701.22 — "Scry 1." The caster looks at the top
+                        // card and may bottom it. Decision via the handed
+                        // agent (no view in a v1 effect closure); with no
+                        // agent the peeked card goes
                         // to the bottom (pre-agent default). Empty library →
                         // peek is empty → no-op.
                         var peeked = ScryAction.Peek(caster, ScryAmount);
-                        if (peeked.Count > 0)
+                        if (!ScryAction.NothingToSee(caster, ScryAmount, peeked))
                         {
                             ScryAction.ScryDecision decision;
                             if (agent != null)
                             {
-                                decision = agent
-                                    .ChooseScryDecisionAsync(null, peeked)
-                                    .GetAwaiter().GetResult();
+                                decision = await EffectQuestions
+                                    .ScryAsync(Majik.Core.Decisions.AgentDecisions.Of(agent), caster, null, peeked, default)
+                                    .ConfigureAwait(false);
                             }
                             else
                             {
@@ -191,7 +181,7 @@ public static class HarshScrutinyFactory
                                     ToBottom: peeked.ToList(),
                                     TopOrder: Array.Empty<ICard>());
                             }
-                            ScryAction.Apply(caster, peeked.Count, decision);
+                            ScryAction.Apply(caster, ScryAmount, decision);
                         }
                     }),
                 };

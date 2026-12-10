@@ -1,0 +1,6 @@
+card	line	proved by	text
+Vivid Crag	hash	b7ea10a97b9ed039	
+Vivid Crag	0	-	(no mana cost) Land
+Vivid Crag	1	-	This land enters tapped with two charge counters on it.
+Vivid Crag	2	family:tap-for-mana(R)	{T}: Add {R}.
+Vivid Crag	3	-	{T}, Remove a charge counter from this land: Add one mana of any color.

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Wandering Fumarole	hash	5e4c08cd04c91b9c	
+Wandering Fumarole	0	-	(no mana cost) Land
+Wandering Fumarole	1	family:enters-tapped(this)	This land enters tapped.
+Wandering Fumarole	2	family:tap-for-mana(U or R)	{T}: Add {U} or {R}.
+Wandering Fumarole	3	-	{2}{U}{R}: Until end of turn, this land becomes a 1/4 blue and red Elemental creature with "{0}: Switch this creature's power and toughness until end of turn." It's still a land.

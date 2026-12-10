@@ -27,10 +27,16 @@ public sealed class RepeatingDelayedTriggeredAbility : DelayedTriggeredAbility
         object source,
         Player controller,
         ITriggerCondition condition,
+        About about,
         IEnumerable<ITarget>? targets = null,
         IEnumerable<IEffect>? effects = null,
         Func<bool>? interveningIf = null)
-        : base(source, controller, condition, targets, effects, interveningIf)
+        : base(source, controller, condition, about, targets, effects, interveningIf)
     {
     }
+
+    /// <summary>False for one with a longer duration ("until your next turn,
+    /// whenever …"): whatever creates it unregisters it when that ends
+    /// (CR 603.7b, 611.2a).</summary>
+    public bool ExpiresAtCleanup { get; init; } = true;
 }

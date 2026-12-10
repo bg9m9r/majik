@@ -11,6 +11,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,20 +36,20 @@ namespace Majik.Core.Tests.CardData;
 /// <para>The fix mirrors the Festival-Crasher / Expedition Map seam: an
 /// effects-aware <c>Create(Player, ContinuousEffectsService?)</c> overload the
 /// source generator dispatches in the production routed build threads
-/// <c>effects.EventBus</c> into <see cref="AdditionalCost.Sacrifice(Permanent,
-/// IEventBus?)"/> so the self-sacrifice cost publishes a
+/// <c>effects.EventBus</c> into <see cref="AdditionalCost.Sacrifice(Permanent)"/> so the self-sacrifice cost publishes a
 /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) crediting the
 /// cost-payer. The single-arg overload stays bus-less (publish-nothing legacy
 /// posture) for shape / dispatcher tests.</para>
 /// </summary>
 public class ArtifactBaubleSacrificeBusTests
 {
-    private static (EventBus bus, ContinuousEffectsService effects, List<PermanentSacrificedEvent> seen) Wired()
+    private readonly TestGame _game = new();
+    private (IEventBus bus, ContinuousEffectsService effects, List<PermanentSacrificedEvent> seen) Wired()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
-        return (bus, new ContinuousEffectsService(bus), seen);
+        return (bus, _game.Services.Effects, seen);
     }
 
     private static AdditionalCost SacCost(Artifact bauble) =>
@@ -59,23 +60,22 @@ public class ArtifactBaubleSacrificeBusTests
 
     public static IEnumerable<object[]> BaubleFactories => new[]
     {
-        new object[] { "Traveler's Amulet", (System.Func<Player, ContinuousEffectsService, Artifact>)((o, e) => TravelersAmuletFactory.Create(o, e)) },
-        new object[] { "Wayfarer's Bauble", (System.Func<Player, ContinuousEffectsService, Artifact>)((o, e) => WayfarersBaubleFactory.Create(o, e)) },
-        new object[] { "Renegade Map",      (System.Func<Player, ContinuousEffectsService, Artifact>)((o, e) => RenegadeMapFactory.Create(o, e)) },
+        new object[] { "Traveler's Amulet" },
+        new object[] { "Wayfarer's Bauble" },
+        new object[] { "Renegade Map" },
     };
 
     [Theory]
     [MemberData(nameof(BaubleFactories))]
     public void EffectsAwareOverload_ThreadsBus_SacCostPublishes(
-        string name, System.Func<Player, ContinuousEffectsService, Artifact> create)
+        string name)
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var (bus, effects, seen) = Wired();
 
-        var bauble = create(alice, effects);
+        var bauble = (Artifact)_game.Game.CreateCard(alice, name);
         bauble.Name.Should().Be(name);
-        alice.Zones.Battlefield.AddCard(bauble);
-        bauble.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bauble);
 
         // Pay only the sacrifice cost in isolation (the bus-bearing one).
         SacCost(bauble).Pay(alice);
@@ -90,18 +90,16 @@ public class ArtifactBaubleSacrificeBusTests
     [Theory]
     [MemberData(nameof(BaubleFactories))]
     public void ShapeOnlyOverload_StaysBusLess_NoPublish(
-        string name, System.Func<Player, ContinuousEffectsService, Artifact> create)
+        string name)
     {
-        _ = create; // shape-only path uses the single-arg overload below
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
+        var alice = _game.Alice;
+        var bus = UnconnectedBus();
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
 
         // Single-arg overload — no bus threaded (legacy publish-nothing posture).
         var bauble = (Artifact)Majik.Core.CardData.NamedCardFactory.Create(name, alice);
-        alice.Zones.Battlefield.AddCard(bauble);
-        bauble.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bauble);
 
         SacCost(bauble).Pay(alice);
 
@@ -124,30 +122,27 @@ public class ArtifactBaubleSacrificeBusTests
     // the seam aristocrat payoffs (Mayhem Devil, It That Betrays) read.
     // ------------------------------------------------------------------
 
-    private static Land BasicForest(Player owner)
+    private Land BasicForest(Player owner)
     {
         var forest = new Land("Forest",
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { CardSubtype.Forest });
-        forest.SetOwner(owner);
-        owner.Zones.Library.AddCard(forest);
-        forest.SetZone(ZoneType.Library);
+        _game.Place(owner, forest, ZoneType.Library);
         return forest;
     }
 
     [Theory]
     [MemberData(nameof(BaubleFactories))]
     public void ResolveClosure_WhenBusWired_SacrificesSelf_AndPublishes(
-        string name, System.Func<Player, ContinuousEffectsService, Artifact> create)
+        string name)
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var (_, effects, seen) = Wired();
         BasicForest(alice); // a candidate so the search half of the closure runs
 
-        var bauble = create(alice, effects);
+        var bauble = (Artifact)_game.Game.CreateCard(alice, name);
         bauble.Name.Should().Be(name);
-        alice.Zones.Battlefield.AddCard(bauble);
-        bauble.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bauble);
 
         // Resolve the ability DIRECTLY (costs NOT pre-paid), so the bauble is
         // still on the battlefield when the resolve closure runs — this is the
@@ -166,23 +161,31 @@ public class ArtifactBaubleSacrificeBusTests
     [Theory]
     [MemberData(nameof(BaubleFactories))]
     public void ResolveClosure_ShapeOnly_StaysBusLess_NoPublish(
-        string name, System.Func<Player, ContinuousEffectsService, Artifact> create)
+        string name)
     {
-        _ = create; // shape-only path uses the single-arg overload below
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
+        var alice = _game.Alice;
+        var bus = UnconnectedBus();
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
         BasicForest(alice);
 
         var bauble = (Artifact)Majik.Core.CardData.NamedCardFactory.Create(name, alice);
-        alice.Zones.Battlefield.AddCard(bauble);
-        bauble.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bauble);
 
         var tutor = bauble.Abilities.OfType<ActivatedAbility>().Single();
         tutor.Resolve();
 
         bauble.Zone.Should().Be(ZoneType.Graveyard, "the resolve closure still sacrifices the bauble");
         seen.Should().BeEmpty("no bus was threaded into the single-arg overload");
+    }
+
+    /// <summary>A bus this game does not publish to: another game's. The "bus-less
+    /// build" cases watched a bus nothing was connected to, and still do. In a game
+    /// the sacrifice itself is announced on the game's bus (CR 701.16a), which the
+    /// other cases here prove.</summary>
+    private static IEventBus UnconnectedBus()
+    {
+        using var other = new TestGame();
+        return other.Services.EventBus;
     }
 }

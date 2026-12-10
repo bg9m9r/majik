@@ -1,0 +1,4 @@
+card	line	proved by	text
+Glistener Elf	hash	d489499960970d2c	
+Glistener Elf	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Phyrexian Elf Warrior 1/1
+Glistener Elf	1	family:infect(this)	Infect

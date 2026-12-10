@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -19,22 +20,21 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class SacrificeFilteredCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Land DesertLand(string name)
     {
         var l = new Land(name, subtypes: new[] { CardSubtype.Desert })
         { Owner = _alice, Controller = _alice };
-        l.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(l);
+        _game.Place(_alice, l);
         return l;
     }
 
     private Land PlainLand(string name)
     {
         var l = new Land(name) { Owner = _alice, Controller = _alice };
-        l.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(l);
+        _game.Place(_alice, l);
         return l;
     }
 
@@ -42,16 +42,14 @@ public class SacrificeFilteredCostTests
     {
         var c = new Creature(name, "", 1, 1) { Owner = _alice, Controller = _alice };
         c.MarkAsToken();
-        c.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(c);
+        _game.Place(_alice, c);
         return c;
     }
 
     private Creature NontokenCreature(string name)
     {
         var c = new Creature(name, "{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        c.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(c);
+        _game.Place(_alice, c);
         return c;
     }
 

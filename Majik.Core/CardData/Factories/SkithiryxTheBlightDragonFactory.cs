@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{B}: gains Haste until end of turn (CR 702.10 / 613.1f)</b>: wired
 ///   as an <see cref="ActivatedAbility"/> with a single
 ///   <see cref="ManaCostCost"/> <c>{B}</c>. Resolution registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> "Haste" on Skithiryx's
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> "Haste" on Skithiryx's
 ///   own <see cref="Creature.ActiveEffects"/> (Layer 6 keyword grant,
 ///   expires at cleanup per CR 514.2). The summoning-sickness gate
 ///   (CR 302.1) reads the post-Layer-6 effective keyword set, so the
@@ -100,7 +100,7 @@ public static class SkithiryxTheBlightDragonFactory
         // {B}: Skithiryx, the Blight Dragon gains haste until end of turn.
         // CR 702.10 — Haste; CR 613.1f Layer 6 keyword grant; CR 514.2 EOT
         // expiry. Activated ability, regular speed, any number of times per
-        // turn. Resolution registers a GrantKeywordUntilEndOfTurnEffect on the
+        // turn. Resolution registers a AbilityEffects.GrantUntilEndOfTurn on the
         // creature's own ActiveEffects so the summoning-sickness gate (CR 302.1,
         // which reads the post-Layer-6 effective keyword set) sees Haste once
         // it resolves. The current printing has NO static Haste — it is bought
@@ -125,7 +125,7 @@ public static class SkithiryxTheBlightDragonFactory
             {
                 var subject = (ctx.Source as Creature) ?? card;
                 subject.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(subject, "Haste"));
+                    AbilityEffects.GrantUntilEndOfTurn(subject, "Haste"));
                 return ValueTask.CompletedTask;
             });
 

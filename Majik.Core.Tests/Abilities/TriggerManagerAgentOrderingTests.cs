@@ -5,9 +5,9 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -19,17 +19,12 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class TriggerManagerAgentOrderingTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public TriggerManagerAgentOrderingTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-    }
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _triggers => _game.Services.Triggers;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task DrainAsync_UsesAgentOrder_WithinSameController()
@@ -101,10 +96,7 @@ public class TriggerManagerAgentOrderingTests
 
     private TriggeredAbility MakeTrigger(Player controller)
     {
-        var src = new Creature($"S-{Guid.NewGuid()}", "1G", 2, 2)
-        {
-            Owner = controller, Zone = ZoneType.Battlefield,
-        };
+        var src = _game.Place(controller, new Creature($"S-{Guid.NewGuid()}", "1G", 2, 2));
         var ability = new TriggeredAbility(src, controller, Triggers.OnEnterBattlefieldSelf(src));
         _triggers.RegisterTriggeredAbility(ability);
         return ability;
@@ -116,6 +108,5 @@ public class TriggerManagerAgentOrderingTests
         _triggers.EvaluateTriggers(new CardMovedEvent(src, ZoneType.Hand, ZoneType.Battlefield));
     }
 
-    private GameContext NewContext() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+    private GameContext NewContext() => _game.Context();
 }

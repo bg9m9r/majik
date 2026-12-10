@@ -1,0 +1,4 @@
+card	line	proved by	text
+Zhur-Taa Swine	hash	222c1d15e8101267	
+Zhur-Taa Swine	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R}{G} Creature — Boar 5/4
+Zhur-Taa Swine	1	family:zone-ability(hand;{1}{R}{G};Discard this card)	Bloodrush — {1}{R}{G}, Discard this card: Target attacking creature gets +5/+4 until end of turn.

@@ -3,7 +3,7 @@ using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Costs;
-using Majik.Core.Players;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Costs;
@@ -15,8 +15,11 @@ namespace Majik.Core.Tests.Costs;
 /// <see cref="PayXLifeAdditionalCost"/>, and pays X as mana only when its
 /// mana cost has {X}. Real games: Majik.Core.Api.Tests PayXLifeInAGameTests.
 /// </summary>
+[Trait("Category", "Guard")]
 public class PayXLifeAdditionalCostClassTests
 {
+    private readonly TestGame _game = new();
+
     private static readonly Regex ClassWording = new(
         @"as an additional cost to cast this spell, pay x life", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -29,6 +32,7 @@ public class PayXLifeAdditionalCostClassTests
         var repo = new EmbeddedCardRepository();
         var cls = repo.Search(null, false, int.MaxValue)
             .Where(c => c.OracleText is { } o && ClassWording.IsMatch(o))
+            .Where(c => !Majik.Core.Tests.CardData.RefreshedCards.IsRefused(c))
             .OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
         cls.Select(c => c.Name).Should().Contain(new[] { "Toxic Deluge", "Vicious Rivalry", "Bond of Agony", "Fix What's Broken" });
 
@@ -36,7 +40,7 @@ public class PayXLifeAdditionalCostClassTests
         foreach (var card in cls)
         {
             var ok = NamedSpellDefinitions.TryGet(card.Name, out var build);
-            var def = ok ? build(new SpellBindContext(card, new Player("A", 20), x => x, null, null)) : null;
+            var def = ok ? build(new SpellBindContext(card, _game.Alice, x => x, null, null)) : null;
             var carries = def is { HasVariableX: true }
                 && def.AdditionalCostsOrEmpty.OfType<PayXLifeAdditionalCost>().Any()
                 && def.XInManaCost == card.ManaCost!.Contains("{X}", StringComparison.Ordinal);
@@ -50,7 +54,8 @@ public class PayXLifeAdditionalCostClassTests
     [Fact]
     public void PayingXLife_NeedsXLife_AndZeroIsAlwaysPayable()
     {
-        var p = new Player("A", 3);
+        var p = _game.Alice;
+        p.SetLifeTotal(3);
         var cost = new PayXLifeAdditionalCost();
 
         cost.SetX(0);

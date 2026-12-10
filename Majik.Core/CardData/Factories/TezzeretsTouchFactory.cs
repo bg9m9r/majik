@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///       preserved). The Layer-4 Creature grant drives
 ///       <see cref="ContinuousEffectsService"/>'s creature-row upgrade so the
 ///       artifact gets a P/T row to receive the set-base below.
-///     - <see cref="AuraSetBasePTEffect"/> — Layer 7b (CR 613.7b): sets the
+///     - <see cref="Majik.Core.Effects.PtEffects.AuraSetBasePt"/> — Layer 7b (CR 613.7b): sets the
 ///       enchanted artifact's base power/toughness to 5/5.
 ///   Both read <see cref="Permanent.AttachedTo"/> dynamically (no fixed
 ///   target), so a control/attachment change tracks correctly. Unlike the
@@ -138,32 +138,36 @@ public sealed class TezzeretsTouchFactory
         if (effects != null)
         {
             effects.Register(new AuraAnimateArtifactEffect(card));
-            effects.Register(new AuraSetBasePTEffect(card, BasePower, BaseToughness));
+            effects.Register(PtEffects.AuraSetBasePt(card, BasePower, BaseToughness));
         }
 
         // -----------------------------------------------------------------
         // LTB return — "When enchanted artifact is put into a graveyard,
         // return that card to its owner's hand." (CR 603.6b / 700.4)
         //
-        // Latch the last-known bearer so the return still resolves after the
-        // aura detaches: the artifact dying detaches the aura before/as it
-        // LTBs, so AttachedTo can be null by the time the effect resolves.
+        // Latch the last-known bearer for the resolving effect: the aura is
+        // unattached once the artifact has left (CR 603.10a).
         // -----------------------------------------------------------------
-        Permanent? lastBearer = null;
+        ICard? lastBearer = null;
 
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var ltbCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
-            var bearer = card.AttachedTo;
-            if (bearer == null) return false;
-            if (!ReferenceEquals(e.Card, bearer)) return false;
-            if (e.ToZone != ZoneType.Graveyard) return false;
-            lastBearer = bearer; // latch for the resolving effect
+            if (e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return false;
+            if (!e.LeftWithAttached(card)) return false;
+            lastBearer = e.ArrivedCard; // "return that card" (latched for the resolving effect)
+            if (e.ArrivedCard is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
         var ltbEffect = Effect.WithContext(
             $"{CardName} — return enchanted artifact to its owner's hand",
-            rc => ReturnToOwnersHand(lastBearer ?? card.AttachedTo, ResolvingGame.Zones(rc, zoneService)));
+            rc =>
+            {
+                // CR 400.7 — a card that has left the graveyard is a new object.
+                if (rc.TriggeringObject is { Card: var named } && !rc.TriggeringCardIsStillThatCard(named, ZoneType.Graveyard))
+                    return;
+                ReturnToOwnersHand(lastBearer ?? card.AttachedTo, ResolvingGame.Zones(rc, zoneService));
+            });
 
         var ltbTrigger = new TriggeredAbility(
             source: card,
@@ -205,7 +209,7 @@ public sealed class TezzeretsTouchFactory
     /// graveyard). No-op if the bearer is unknown or no longer in a graveyard
     /// (CR 603.10c — the object may have moved before the return resolves).
     /// </summary>
-    private static void ReturnToOwnersHand(Permanent? bearer, ZoneService? zoneService)
+    private static void ReturnToOwnersHand(ICard? bearer, ZoneService? zoneService)
     {
         if (bearer == null) return;
         if (bearer.Zone != ZoneType.Graveyard) return;
@@ -234,7 +238,7 @@ public sealed class TezzeretsTouchFactory
 /// <see cref="Permanent.AttachedTo"/> slot dynamically; does NOT expire at
 /// end of turn (the static body persists while attached). The Layer-4
 /// Creature grant drives <see cref="ContinuousEffectsService"/>'s creature-row
-/// upgrade so <see cref="AuraSetBasePTEffect"/> has a P/T row to land on.
+/// upgrade so <see cref="Majik.Core.Effects.PtEffects.AuraSetBasePt"/> has a P/T row to land on.
 /// </summary>
 public sealed class AuraAnimateArtifactEffect : StaticAbilityEffect
 {
@@ -268,63 +272,4 @@ public sealed class AuraAnimateArtifactEffect : StaticAbilityEffect
         // Artifact (and any other) type.
         chars.Types.Add(CardType.Creature);
     }
-}
-
-/// <summary>
-/// CR 613.7b — Layer 7b set-base-P/T effect for Tezzeret's Touch. While the
-/// aura is on the battlefield AND attached to an artifact, the enchanted
-/// artifact's base power and toughness become the supplied values (5/5).
-/// Reads the aura's <see cref="Permanent.AttachedTo"/> slot dynamically and
-/// does NOT expire at end of turn. Overrides <see cref="AppliesTo(Permanent)"/>
-/// so the effect is selected during the pre-upgrade <c>applicable</c> filter
-/// (the artifact is not yet a creature row at that point), mirroring
-/// <see cref="ManlandCycleBecomesPTEffect"/>.
-/// </summary>
-public sealed class AuraSetBasePTEffect : StaticAbilityEffect
-{
-    private readonly Permanent _aura;
-
-    /// <summary>CR 613.7b — base power the enchanted artifact becomes.</summary>
-    public int NewPower { get; }
-
-    /// <summary>CR 613.7b — base toughness the enchanted artifact becomes.</summary>
-    public int NewToughness { get; }
-
-    public AuraSetBasePTEffect(Permanent aura, int power, int toughness)
-    {
-        _aura = aura ?? throw new ArgumentNullException(nameof(aura));
-        NewPower = power;
-        NewToughness = toughness;
-    }
-
-    public override Layer Layer => Layer.PT_SetBase;
-
-    public override Permanent? Source => _aura;
-
-    public override bool IsActive() =>
-        _aura.Zone == ZoneType.Battlefield
-        && _aura.AttachedTo != null
-        && _aura.AttachedTo.Zone == ZoneType.Battlefield;
-
-    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
-
-    public override bool AppliesTo(Permanent permanent) =>
-        _aura.AttachedTo != null && ReferenceEquals(permanent, _aura.AttachedTo);
-
-    public override void Apply(CreatureCharacteristics chars)
-    {
-        chars.Power = NewPower;
-        chars.Toughness = NewToughness;
-    }
-
-    /// <summary>
-    /// Sim-only: reconstruct an identical <see cref="AuraSetBasePTEffect"/> bound to
-    /// <paramref name="clonedSource"/> (the aura) for the search-sandbox clone.
-    /// AppliesTo reads the cloned aura's AttachedTo dynamically (remapped by RelinkReferences).
-    /// preserves: NewPower, NewToughness; aura → clonedSource.
-    /// </summary>
-    internal override ContinuousEffect? CloneForSim(
-        Permanent clonedSource,
-        System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-        => new AuraSetBasePTEffect(clonedSource, NewPower, NewToughness);
 }

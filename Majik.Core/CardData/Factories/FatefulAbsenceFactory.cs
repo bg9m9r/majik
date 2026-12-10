@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -39,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target creature or planeswalker</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/>
 ///   with a single 1..1 "target creature or planeswalker"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks
+///   <see cref="TargetRequest"/>. The live target filter walks
 ///   every player's battlefield, yielding cards with
 ///   <see cref="CardType.Creature"/> or <see cref="CardType.Planeswalker"/>
 ///   (CR 700.4 — a permanent may have multiple card types). The bot's
@@ -122,21 +123,16 @@ public static class FatefulAbsenceFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every creature /
-                    // planeswalker on any battlefield. Removal intent in the
-                    // bot's ranker pushes opponent permanents up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                            || c.HasType(CardType.Planeswalker))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or planeswalker",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                || c.HasType(CardType.Planeswalker))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -173,7 +169,7 @@ public static class FatefulAbsenceFactory
                             // create one Clue token under that controller.
                             if (controller is not null)
                             {
-                                TokenFactory.CreateClue(controller, zoneService);
+                                Majik.Core.Primitives.Fx.Investigate(controller, zoneService);
                             }
                         }),
                 };

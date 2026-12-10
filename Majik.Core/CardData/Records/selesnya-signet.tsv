@@ -1,0 +1,4 @@
+card	line	proved by	text
+Selesnya Signet	hash	f2815d6e56905377	
+Selesnya Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Selesnya Signet	1	family:pay-and-tap-for-mana(1;GW)	{1}, {T}: Add {G}{W}.

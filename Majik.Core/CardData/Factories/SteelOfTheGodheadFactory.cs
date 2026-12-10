@@ -25,13 +25,13 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="AuraSpellDefinitionBuilder"/> — same as
 ///   <see cref="SentinelsEyesFactory"/> / <see cref="CripplingBlightFactory"/>.
 /// - <b>Colour-conditional static +1/+1 (+ lifelink) boost</b> via
-///   <see cref="AttachedColorConditionalBoostEffect"/> — the colour-gated
-///   sibling of <see cref="AttachedBoostEffect"/>. The gate reads the
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedColorBoost"/> — the colour-gated
+///   sibling of <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>. The gate reads the
 ///   enchanted creature's effective colour (CR 105.3 / 613.1e) so a creature
 ///   that is BOTH white and blue gets +2/+2 (both clauses apply
 ///   independently, CR 613) plus lifelink and can't-be-blocked.
 /// - <b>"Can't be blocked" (blue clause)</b> via a predicate-mode
-///   <see cref="CombatRestrictionEffect"/> — same combat-restriction surface
+///   <c>RuleEffects.Cant</c> — same combat-restriction surface
 ///   as <see cref="BlightedAgentFactory"/>, but the predicate gates on
 ///   "is the enchanted creature AND is currently blue" so the restriction
 ///   tracks re-attachment and colour changes (CR 509.1c).
@@ -93,12 +93,12 @@ public static class SteelOfTheGodheadFactory
             // while the enchanted creature is white. The keyword grant is a
             // SEPARATE Layer-6 effect so it surfaces through EffectiveKeywords
             // (which stops at Layer 6); the P/T bump rides Layer 7c.
-            continuousEffects.Register(new AttachedColorConditionalBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedColorBoost(
                 source: card,
                 requiredColor: ManaColor.White,
                 power: PowerBoost,
                 toughness: ToughnessBoost));
-            continuousEffects.Register(new AttachedColorConditionalBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedColorBoost(
                 source: card,
                 requiredColor: ManaColor.White,
                 grantedKeywords: WhiteGrantedKeywords,
@@ -106,7 +106,7 @@ public static class SteelOfTheGodheadFactory
 
             // CR 613 — blue clause: +1/+1 while the enchanted creature is blue.
             // (Both clauses apply independently — a W+U creature gets +2/+2.)
-            continuousEffects.Register(new AttachedColorConditionalBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedColorBoost(
                 source: card,
                 requiredColor: ManaColor.Blue,
                 power: PowerBoost,
@@ -116,17 +116,13 @@ public static class SteelOfTheGodheadFactory
             // restriction gating on the enchanted creature being blue, so it
             // tracks re-attachment and colour changes. IsActiveGate ties the
             // restriction to the aura being on the battlefield AND attached.
-            continuousEffects.Register(new CombatRestrictionEffect(
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
                 CombatRestriction.CannotBeBlocked,
-                predicate: c =>
+                c =>
                     ReferenceEquals(card.AttachedTo, c)
                     && (c.ActiveEffects?.EffectiveColors(c)
-                        ?? CardColors.GetColors(c)).Contains(ManaColor.Blue),
-                isActiveGate: () =>
-                    card.Zone == Majik.Core.Zones.ZoneType.Battlefield
-                    && card.AttachedTo is { Zone: Majik.Core.Zones.ZoneType.Battlefield },
-                expiresAtEndOfTurn: false,
-                staticSource: card));
+                        ?? CardColors.GetColors(c)).Contains(ManaColor.Blue)));
         }
 
         return card;

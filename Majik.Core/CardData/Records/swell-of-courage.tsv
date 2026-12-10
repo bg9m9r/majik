@@ -1,0 +1,5 @@
+card	line	proved by	text
+Swell of Courage	hash	41c581b95104a808	
+Swell of Courage	0	-	{3}{W}{W} Instant
+Swell of Courage	1	-	Creatures you control get +2/+2 until end of turn.
+Swell of Courage	2	family:reinforce(X;{X}{W}{W})	Reinforce X—{X}{W}{W}

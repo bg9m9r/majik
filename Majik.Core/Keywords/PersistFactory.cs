@@ -79,11 +79,11 @@ public static class PersistFactory
         // 2. Death trigger (CR 702.79). Mirrors UndyingFactory with the
         //    counter polarity flipped (+1/+1 → -1/-1).
         // ----------------------------------------------------------------
-        var effect = new Effect("Persist — return to battlefield with -1/-1 counter", () =>
+        var effect = Effect.WithContext("Persist — return to battlefield with -1/-1 counter", ctx =>
         {
             // Guard: creature must still be in graveyard (replacement
             // effects could have moved it elsewhere — unusual but legal).
-            if (source.Zone != ZoneType.Graveyard) return;
+            if (!ctx.SourceIsStillThatCard(source, ZoneType.Graveyard)) return;
 
             var cardOwner = source.Owner;
             if (cardOwner == null) return;
@@ -101,15 +101,6 @@ public static class PersistFactory
             // not apply to this return yet; that class is tracked separately.
             if (source.Zone != ZoneType.Battlefield) return;
 
-            // CR 121.2 — counters left the battlefield when the creature
-            // died. Clear the bag so the second death after a Persist
-            // return accurately reflects the new (now-counter-bearing)
-            // state and the interveningIf correctly suppresses re-trigger.
-            foreach (var entry in source.Counters.All.ToList())
-            {
-                source.Counters.Remove(entry.Key, entry.Value);
-            }
-
             // Persist grant: one -1/-1 counter (CR 702.79b). Routed via
             // CountersService for replacement-bus symmetry with Undying /
             // Modular (Hardened-Scales-equivalent infra placeholder).
@@ -117,10 +108,6 @@ public static class PersistFactory
             // deck build), so counter replacements apply in a real game (#3929).
             CountersService.Add(source, CounterType.MinusOneMinusOne, 1,
                 replacements ?? ZoneServiceRegistry.Get(cardOwner)?.Replacements);
-
-            // Permanent ETB bookkeeping — re-stamp summoning-sickness /
-            // entry timestamp (same as UndyingFactory).
-            source.MarkEnteredBattlefield();
         });
 
         var deathTrigger = new TriggeredAbility(
@@ -128,7 +115,7 @@ public static class PersistFactory
             controller: controller,
             condition: Triggers.OnDies(source),
             effects: new IEffect[] { effect },
-            interveningIf: () => source.Counters.Count(CounterType.MinusOneMinusOne) == 0,
+            interveningIfFor: firing => firing.SourceView(source).Status.Counters.Count(CounterType.MinusOneMinusOne) == 0,
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Persist" };
 
         source.AddAbility(deathTrigger);

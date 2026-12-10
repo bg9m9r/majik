@@ -1,0 +1,22 @@
+{
+  "name": "Hoard Robber",
+  "manaCost": "{1}{B}",
+  "types": ["Creature"],
+  "subtypes": ["Tiefling", "Rogue"],
+  "power": 1,
+  "toughness": 3,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "whenever_this_deals_combat_damage_to_a_player"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

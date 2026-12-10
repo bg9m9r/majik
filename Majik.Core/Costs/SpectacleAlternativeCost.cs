@@ -26,6 +26,9 @@ public sealed class SpectacleAlternativeCost : IAlternativeCost
 {
     private readonly IReadOnlyList<Player> _opponents;
 
+    /// <summary>The players whose life loss opens this cost.</summary>
+    internal IReadOnlyList<Player> Opponents => _opponents;
+
     public string Description => $"Spectacle {AlternativeManaCost}";
 
     /// <summary>The spectacle cost (e.g. {R} for Skewer the Critics).</summary>
@@ -44,16 +47,16 @@ public sealed class SpectacleAlternativeCost : IAlternativeCost
     }
 
     /// <summary>
-    /// Legal iff (a) the card is in the caster's hand (CR 601.2 zone rule),
-    /// and (b) any opponent of the caster has lost life this turn
+    /// Legal iff any opponent of the caster has lost life this turn
     /// (CR 702.118a). The <paramref name="caster"/> argument is unused for
     /// opponent enumeration because the constructor takes the resolved
     /// opponent list — callers (binder/dispatcher) know the game shape and
     /// pass only the relevant non-caster players.
     /// </summary>
-    public bool CanCastFor(ICard card, Player caster)
+    public bool CanCastFor(ICard card, Player caster) => ConditionsHold(card, caster);
+
+    public bool ConditionsHold(ICard card, Player caster)
     {
-        if (card.Zone != ZoneType.Hand) return false;
         if (!ReferenceEquals(card.Owner, caster)) return false;
         foreach (var opp in _opponents)
         {

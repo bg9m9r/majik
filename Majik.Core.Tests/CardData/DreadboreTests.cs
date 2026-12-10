@@ -9,6 +9,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,8 +37,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DreadboreTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -45,7 +48,7 @@ public class DreadboreTests
     [Fact]
     public void Dreadbore_IsSorcery_AtCostBR()
     {
-        var card = DreadboreFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Dreadbore");
 
         card.Name.Should().Be("Dreadbore");
         card.ManaCost.Should().Be("{B}{R}");
@@ -115,8 +118,7 @@ public class DreadboreTests
             Owner = _bob,
             Controller = _bob,
         };
-        _bob.Zones.Battlefield.AddCard(pw);
-        pw.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, pw);
 
         Resolve(pw);
 
@@ -139,8 +141,7 @@ public class DreadboreTests
             Owner = _bob,
             Controller = _bob,
         };
-        _bob.Zones.Battlefield.AddCard(artifact);
-        artifact.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, artifact);
 
         Resolve(artifact);
 
@@ -156,8 +157,7 @@ public class DreadboreTests
 
         // Simulate the target leaving the battlefield before resolution.
         _bob.Zones.Battlefield.RemoveCard(creature);
-        creature.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(creature);
+        _game.Place(_bob, creature, ZoneType.Graveyard);
 
         Resolve(creature);
 
@@ -176,7 +176,7 @@ public class DreadboreTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { targetToken } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen))
         {
@@ -184,13 +184,12 @@ public class DreadboreTests
         }
     }
 
-    private static Creature NewControlledCreature(Player owner, string name, string cost)
+    private Creature NewControlledCreature(Player owner, string name, string cost)
     {
         var c = new Creature(name, cost, 1, 1);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 }

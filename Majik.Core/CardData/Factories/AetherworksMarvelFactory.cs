@@ -141,19 +141,22 @@ public static class AetherworksMarvelFactory
         // case fires after Marvel has already transitioned.
         // ----------------------------------------------------------------
         var deathCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) =>
+            (e, ability) =>
             {
                 if (e.FromZone != ZoneType.Battlefield) return false;
                 if (e.ToZone != ZoneType.Graveyard) return false;
-                if (!IsPermanentType(e.Card)) return false;
-                return ReferenceEquals(e.Card.Controller, card.Controller);
+                if (!IsPermanentType(e.DepartedCard)) return false;
+                // "you control": the source's controller now (CR 603.2, 109.5); for Marvel's own
+                // death, the one it had as it left (CR 603.10a).
+                var you = ReferenceEquals(e.DepartedCard, card) ? e.LkiController ?? owner : Triggers.You(ability, owner);
+                return ReferenceEquals(e.LkiController, you);
             });
 
-        var deathEffect = new Effect(
+        var deathEffect = Effect.WithContext(
             $"{CardName}: controller gains {{E}} (a permanent died)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card); // CR 603.10a, 109.5: its controller as it died
                 controller.GainEnergy(EnergyPerDeath);
             });
 

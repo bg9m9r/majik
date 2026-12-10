@@ -1,0 +1,5 @@
+card	line	proved by	text
+Heron-Blessed Geist	hash	e4b2c2d67f0518a6	
+Heron-Blessed Geist	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Spirit 3/3
+Heron-Blessed Geist	1	family:combat-keyword(flying)	Flying
+Heron-Blessed Geist	2	family:zone-ability(graveyard;{3}{W};Exile this card from your graveyard)	{3}{W}, Exile this card from your graveyard: Create two 1/1 white Spirit creature tokens with flying. Activate only if you control an enchantment and only as a sorcery.

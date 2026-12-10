@@ -20,9 +20,9 @@ namespace Majik.Core.Effects;
 ///   separately as a <see cref="Majik.Core.Abilities.TriggeredAbility"/>).
 ///
 /// ## Implementation
-/// The static half of Dress Down is exactly Humility's
-/// <see cref="LoseAllAbilitiesEffect"/> plus a per-creature Layer 7b
-/// <see cref="BecomesPTEffect"/>. While Dress Down is on the battlefield,
+/// The static half of Dress Down is, per creature, an
+/// <see cref="AbilityEffects.LoseAll"/> (layer 6) plus a Layer 7b
+/// <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/>. While Dress Down is on the battlefield,
 /// every creature in the battlefield's candidate pool loses its abilities
 /// AND has its base P/T overwritten to 1/1. When Dress Down leaves the
 /// battlefield (sacrifice on end step, removal in response, etc.) all
@@ -34,9 +34,7 @@ namespace Majik.Core.Effects;
 /// creature on the battlefield at Dress Down ETB time. Creatures that
 /// enter the battlefield AFTER Dress Down are NOT scoped by this v1 wiring
 /// — extending coverage to later-entering creatures would require a
-/// CardMovedEvent watcher that grows the pool on creature ETB. This
-/// matches the conservative scoping of Humility's existing
-/// <see cref="LoseAllAbilitiesEffect"/>, which also accepts a static pool.
+/// CardMovedEvent watcher that grows the pool on creature ETB (#3773).
 ///
 /// The lifecycle mirrors <see cref="RetypeLandsStaticEffect"/> and
 /// <see cref="TorporOrbStaticEffect"/>: subscribe to
@@ -50,8 +48,8 @@ public sealed class DressDownStaticEffect
     private readonly IEventBus? _eventBus;
     private readonly Func<IEnumerable<Creature>> _creaturePoolSource;
     private readonly Action<CardMovedEvent> _handler;
-    private LoseAllAbilitiesEffect? _loseAbilities;
-    private readonly List<BecomesPTEffect> _ptEffects = new();
+    private readonly List<DefinedEffect> _loseAbilities = new();
+    private readonly List<DefinedEffect> _ptEffects = new();
     private bool _attached;
 
     /// <summary>
@@ -84,7 +82,7 @@ public sealed class DressDownStaticEffect
     }
 
     /// <summary>Whether the Layer 6 + Layer 7b effects are currently registered.</summary>
-    public bool IsActive => _loseAbilities != null;
+    public bool IsActive => _loseAbilities.Count > 0 || _ptEffects.Count > 0;
 
     /// <summary>
     /// Subscribe to zone-move events and register the effects if the source
@@ -119,7 +117,7 @@ public sealed class DressDownStaticEffect
     private void Sync()
     {
         var shouldBeActive = _source.Zone == ZoneType.Battlefield;
-        if (shouldBeActive && _loseAbilities == null)
+        if (shouldBeActive && !IsActive)
         {
             // Snapshot the creature pool at ETB time (CR 613.6 candidate set).
             var pool = _creaturePoolSource().ToList();
@@ -127,15 +125,19 @@ public sealed class DressDownStaticEffect
             // Layer 6 — ability-removing effect (CR 613.6). One instance
             // covers every creature in the pool via the default
             // "applies to all" predicate.
-            _loseAbilities = new LoseAllAbilitiesEffect(_source, pool);
-            _effects.Register(_loseAbilities);
+            foreach (var creature in pool)
+            {
+                var strip = AbilityEffects.LoseAll(creature);
+                _effects.Register(strip);
+                _loseAbilities.Add(strip);
+            }
 
             // Layer 7b — per-creature set-base P/T to 1/1 (CR 613.7b).
             // BecomesPTEffect is target-keyed (ReferenceEquals), so one
             // instance per creature in the pool.
             foreach (var creature in pool)
             {
-                var pt = new BecomesPTEffect(creature, 1, 1);
+                var pt = PtEffects.BecomesPt(creature, 1, 1);
                 _effects.Register(pt);
                 _ptEffects.Add(pt);
             }
@@ -148,11 +150,11 @@ public sealed class DressDownStaticEffect
 
     private void Unregister()
     {
-        if (_loseAbilities != null)
+        foreach (var strip in _loseAbilities)
         {
-            _effects.Unregister(_loseAbilities);
-            _loseAbilities = null;
+            _effects.Unregister(strip);
         }
+        _loseAbilities.Clear();
         foreach (var pt in _ptEffects)
         {
             _effects.Unregister(pt);

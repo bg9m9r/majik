@@ -102,13 +102,13 @@ public static class LotusCobraFactory
         // resolution. Colour is selected by the optional callback; when
         // absent or returning a non-coloured pip, Green is used.
         // ----------------------------------------------------------------
-        var landfallEffect = new Effect(
+        var landfallEffect = Effect.WithContext(
             $"{CardName}: landfall — add one mana of any color",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var chosen = colorPicker?.Invoke() ?? DefaultColor;
-                controller.AddManaToPool(BuildOneManaOfColor(chosen));
+                controller.AddManaToPool(BuildOneManaOfColor(chosen), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var landfallTrigger = new TriggeredAbility(
@@ -133,15 +133,6 @@ public static class LotusCobraFactory
     /// </summary>
     public static ManaCost BuildOneManaOfColor(ManaColor color)
     {
-        var pip = color switch
-        {
-            ManaColor.White => "W",
-            ManaColor.Blue => "U",
-            ManaColor.Black => "B",
-            ManaColor.Red => "R",
-            ManaColor.Green => "G",
-            _ => "G",
-        };
-        return ManaCost.Parse(pip);
+        return ManaCost.OneOf(color);
     }
 }

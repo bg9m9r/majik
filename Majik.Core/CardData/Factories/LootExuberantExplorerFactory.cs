@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
@@ -165,9 +166,9 @@ public static class LootExuberantExplorerFactory
     /// <see cref="ZoneServiceRegistry.Get"/> is consulted, falling back to
     /// raw zone manipulation.</param>
     /// <param name="agent">Optional explicit agent that owns the "you may"
-    /// pick decision. When null, falls back to <see cref="ResolutionContext.Agent"/>
-    /// then <see cref="AgentRegistry.Get"/>; when no agent is registered
-    /// either, picks the first eligible candidate (deterministic pre-agent
+    /// pick decision. When null, asks through the
+    /// resolution's decisions (<c>ResolutionContext.Decisions</c>); when nobody
+    /// answers, picks the first eligible candidate (deterministic pre-agent
     /// posture).</param>
     public static async ValueTask ResolveAsync(
         Player caster,
@@ -201,16 +202,13 @@ public static class LootExuberantExplorerFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            agent ??= ctx.AgentFor(caster);
-            if (agent != null)
+            var decisions = agent is null ? ctx.Decisions : AgentDecisions.Of(agent);
+            if (decisions.IsSeated(caster))
             {
-                pick = await agent.ChooseLibraryPickAsync(
-                        ctx.Game,
-                        candidates,
-                        $"creature card with mana value {landCount} or less to put onto the battlefield")
+                pick = await decisions.FromLookedAtAsync(
+                    caster, ctx.Game, peeked, candidates,
+                    $"creature card with mana value {landCount} or less to put onto the battlefield", ctx.Ct)
                     .ConfigureAwait(false);
-                // Defensive: agent must pick from the offered candidates.
-                if (pick != null && !candidates.Contains(pick)) pick = null;
             }
             else
             {
@@ -233,7 +231,6 @@ public static class LootExuberantExplorerFactory
                 caster.Zones.Battlefield.AddCard(pick);
                 pick.SetZone(ZoneType.Battlefield);
                 pick.SetController(caster);
-                if (pick is Permanent perm) perm.MarkEnteredBattlefield();
             }
         }
 
@@ -253,7 +250,6 @@ public static class LootExuberantExplorerFactory
             foreach (var c in remainder)
             {
                 library.AddCard(c);
-                c.SetZone(ZoneType.Library);
             }
         }
     }

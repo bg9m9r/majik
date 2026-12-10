@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -71,9 +72,6 @@ namespace Majik.Core.CardData.Factories;
 ///   effect prevented for a given opponent, because <see cref="Player.LoseLife"/>
 ///   returns no committed-loss amount. Same primitive-level posture as the rest
 ///   of the lose-life/gain-life drain family (Blood Artist / Dominator Drone).
-/// - <b>Hybrid / Phyrexian black pips</b>: devotion reads the pure-{B} pip
-///   field only (no hybrid / Phyrexian buckets yet) — the shared devotion gap
-///   documented on <see cref="NykthosShrineToNyxFactory.ComputeDevotionToColor"/>.
 /// </summary>
 [CardName("Gray Merchant of Asphodel")]
 public static class GrayMerchantOfAsphodelFactory
@@ -138,7 +136,7 @@ public static class GrayMerchantOfAsphodelFactory
             $"{CardName}: each opponent loses X (devotion to black); you gain that much life",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var x = NykthosShrineToNyxFactory.ComputeDevotionToColor(
                     controller, ManaColor.Black);
                 if (x <= 0) return ValueTask.CompletedTask; // CR 119.4 — losing 0 life is not losing life.
@@ -146,13 +144,13 @@ public static class GrayMerchantOfAsphodelFactory
                 var lifeLost = 0;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(x);
+                    Fx.LoseLife(opp, x);
                     lifeLost += x;
                 }
 
                 // CR 119.3 — "you gain life equal to the life lost this way" is
                 // a separate life-change event from the losses.
-                if (lifeLost > 0) controller.GainLife(lifeLost);
+                if (lifeLost > 0) Fx.GainLife(controller, lifeLost);
                 return ValueTask.CompletedTask;
             });
 

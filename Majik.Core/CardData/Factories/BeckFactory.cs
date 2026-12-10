@@ -158,6 +158,7 @@ public static class BeckFactory
                     var delayed = new RepeatingDelayedTriggeredAbility(
                         source: caster,
                         controller: caster,
+                        about: About.NoObject,
                         condition: Triggers.OnAnyCreatureEntersBattlefield(),
                         effects: new IEffect[] { drawEffect });
 
@@ -175,12 +176,6 @@ public static class BeckFactory
     /// </summary>
     private static void DrawOne(Player player)
     {
-        var top = player.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            player.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(player, top);
+        Fx.DrawCards(player, 1);
     }
 }

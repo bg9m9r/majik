@@ -5,9 +5,9 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// (<see cref="NoChangeDetector"/>), each with a category and reason
 /// (<see cref="NoChangeEntry"/>). The gate fails on a signature not listed here
 /// (a new card that does nothing when the bot uses it). A listed one that no
-/// longer occurs fails in a local run (remove it), so the list only shrinks on
-/// purpose; in CI it warns while its item is open and main pushes list it on one
-/// rolling item (#4199, <see cref="GateAllowListPolicy"/>).
+/// longer occurs warns while its item is open and fails as stale once it is
+/// closed, locally and in CI alike; main pushes list it on one rolling item
+/// (#4199, <see cref="GateAllowListPolicy"/>).
 ///
 /// <para>Regenerate it with one command (Release, as CI runs the gate):
 /// <c>MAJIK_UPDATE_NOCHANGE_ALLOWLIST=1 dotnet test Majik.Bot.Tests -c Release --filter "Category=FullGameGate"</c>.
@@ -20,56 +20,33 @@ public static class NoChangeAllowList
 {
     private static NoChangeEntry Defect(int issue, string reason) => new(NoChangeCategory.Defect, issue, reason);
     private static NoChangeEntry LegitimateNoOp(string reason) => new(NoChangeCategory.LegitimateNoOp, null, reason);
-    private static NoChangeEntry Undiagnosed() => new(NoChangeCategory.Undiagnosed, 3661, "not yet diagnosed");
+    private static NoChangeEntry Undiagnosed(string reason = "not yet diagnosed") => new(NoChangeCategory.Undiagnosed, 3661, reason);
 
     public static readonly IReadOnlyDictionary<string, NoChangeEntry> Entries = new Dictionary<string, NoChangeEntry>(StringComparer.Ordinal)
     {
         ["NoChange|Activation|Aether Vial"] = Undiagnosed(),
         ["NoChange|Activation|Artist's Talent"] = Undiagnosed(),
-        ["NoChange|Activation|Basking Broodscale"] = Defect(3896, "the bot adapts a creature that already has +1/+1 counters (CR 701.46a)"),
-        ["NoChange|Activation|Blade of the Bloodchief"] = Undiagnosed(),
-        ["NoChange|Activation|Cori-Steel Cutter"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
         ["NoChange|Activation|Dalkovan Encampment"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
+        ["NoChange|Activation|Demolition Field"] = Defect(4292, "the bot aims a second Demolition Field at the land its first one already targets; the second has no legal target on resolution (CR 608.2b)"),
         ["NoChange|Activation|Eldrazi Displacer"] = Defect(3860, "a flickered token comes back from exile (CR 111.8), so displacing an untapped token ends where it began"),
-        ["NoChange|Activation|Emperor of Bones"] = Defect(3896, "the bot adapts a creature that already has +1/+1 counters (CR 701.46a)"),
         ["NoChange|Activation|Engineered Explosives"] = Defect(4036, "the bot activates it at 0 charge counters when no nonland permanent has mana value 0"),
-        ["NoChange|Activation|Ghost Quarter"] = Defect(3899, "two Ghost Quarters target the same land; the second finds it gone at resolution (CR 608.2b)"),
-        ["NoChange|Activation|Grist, the Hunger Tide"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
         ["NoChange|Activation|Mistrise Village"] = Defect(3897, "a permission or 'this turn' trigger the gate does not see, or the engine does not register"),
-        ["NoChange|Activation|Nahiri, the Harbinger"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
-        ["NoChange|Activation|Psychic Frog"] = Undiagnosed(),
-        ["NoChange|Activation|Shadowspear"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
-        ["NoChange|Activation|Shifting Woodland"] = Defect(3682, "its target card (Emrakul, the Promised End) was exiled in response by Relic of Progenitus, and the ability resolved with no legal target instead of not resolving (CR 608.2b)"),
-        ["NoChange|Activation|Skateboard"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
-        ["NoChange|Activation|Teferi, Time Raveler"] = Defect(3898, "a loyalty or costless activation resolves with no change; to diagnose"),
+        ["NoChange|Activation|Psychic Frog"] = Undiagnosed("not yet diagnosed; no gate game reached it on 2026-12-08"),
+        ["NoChange|Activation|Shadowspear"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b); no gate game reached it on 2026-12-08, Umezawa's Jitte still shows the defect"),
         ["NoChange|Activation|Umezawa's Jitte"] = Defect(3895, "the bot re-equips the Equipment to the creature already wearing it (CR 701.3b)"),
-        ["NoChange|Activation|World Breaker"] = Undiagnosed(),
-        ["NoChange|Cast|Disrupting Shoal"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Fatal Push"] = Defect(3899, "the bot aims it at a creature with mana value above the limit (its own Archon of Cruelty), so it does nothing on resolution (CR 608.2b)"),
-        ["NoChange|Cast|Flare of Denial"] = Defect(4107, "the bot counters a spell that can't be countered (Cavern of Souls, CR 701.5b)"),
         ["NoChange|Cast|Flashback"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
         ["NoChange|Cast|Force of Despair"] = Undiagnosed(),
-        ["NoChange|Cast|Force of Negation"] = Defect(3553, "the spell template binds 'target spell' for 'target noncreature spell', so the bot aims it at a creature spell and the effect does nothing (the factory definition is unused, #3617)"),
         ["NoChange|Cast|Inquisition of Kozilek"] = Undiagnosed(),
         ["NoChange|Cast|Kozilek's Command"] = Defect(3899, "X too small for the modes and targets the bot chooses, so they do nothing; to diagnose"),
-        ["NoChange|Cast|Kozilek's Return"] = Undiagnosed(),
-        ["NoChange|Cast|March of Otherworldly Light"] = Defect(3899, "X chosen below the target's mana value, so it does nothing on resolution (CR 608.2b)"),
+        ["NoChange|Cast|March of Otherworldly Light"] = Defect(3899, "X chosen below the target's mana value, so it does nothing on resolution (CR 608.2b); no gate game reached it on 2026-12-08, the target choice still ignores X"),
         ["NoChange|Cast|March of Reckless Joy"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
-        ["NoChange|Cast|March of Wretched Sorrow"] = Undiagnosed(),
-        ["NoChange|Cast|Nourishing Shoal"] = Undiagnosed(),
         ["NoChange|Cast|Prismatic Ending"] = Undiagnosed(),
-        ["NoChange|Cast|Pyroclasm"] = Undiagnosed(),
-        ["NoChange|Cast|Shatterskull Smashing"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
-        ["NoChange|Cast|Stern Scolding"] = Defect(3899, "aimed at a creature spell with power and toughness above 2: the factory does not limit the target as it is cast (#4046)"),
+        ["NoChange|Cast|Pyroclasm"] = Defect(3899, "the bot casts it with no creature on the battlefield, so it deals no damage"),
+        ["NoChange|Cast|Shatterskull Smashing"] = Defect(3899, "X is above 0 and a creature is on the board, but the bot's target pick for the 'up to two' request is empty (TargetPolicy picks nothing for a minimum of 0 over an empty candidate pool, #3900), so it does nothing"),
         ["NoChange|Cast|Suppression Ray"] = Defect(3899, "cast with X = 0 or no target, so it does nothing; to diagnose"),
-        ["NoChange|Cast|Supreme Verdict"] = Undiagnosed(),
-        ["NoChange|Cast|Thraben Charm"] = Defect(3656, "modal spell bound with no effects"),
         ["NoChange|Cast|Violent Outburst"] = Undiagnosed(),
-        ["NoChange|Cast|Wrath of the Skies"] = Undiagnosed(),
-        ["NoChange|Reversed|Drown in the Loch"] = Defect(3900, "the bot chooses a mode with no legal target; the cast is reversed (CR 601.2c)"),
-        ["NoChange|Reversed|Kappa Cannoneer"] = Defect(3902, "improvise taps a source that also pays the mana; reversed with 'Cannot activate mana ability'"),
-        ["NoChange|Reversed|Kozilek's Command"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
-        ["NoChange|Reversed|Searing Blaze"] = Defect(3900, "the bot targets a player who controls no creature, so the second target can't be chosen and the cast is reversed (CR 601.2c)"),
-        ["NoChange|Reversed|Witherbloom Charm"] = Defect(3900, "the bot chooses a mode or target the engine did not offer"),
+        ["NoChange|Cast|Wrath of the Skies"] = Defect(3899, "its resolution-time 'pay any amount of energy' prompt is answered by the bot's spell X rule (0 once the mana is spent), so it destroys only mana value 0; no gate game reached it on 2026-12-08, the prompt is still the X prompt"),
+        ["NoChange|Reversed|Kozilek's Command"] = Defect(3902, "paying with an Eldrazi Spawn sacrifice mana ability is reversed with 'Cannot activate mana ability'; the modes and targets it picks are the engine's (#3900); no gate game reached it on 2026-12-08, not shown fixed"),
     };
 }

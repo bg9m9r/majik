@@ -1,0 +1,6 @@
+card	line	proved by	text
+Rupture Spire	hash	ea700d87598da852	
+Rupture Spire	0	-	(no mana cost) Land
+Rupture Spire	1	family:enters-tapped(this)	This land enters tapped.
+Rupture Spire	2	-	When this land enters, sacrifice it unless you pay {1}.
+Rupture Spire	3	family:tap-for-mana(any color)	{T}: Add one mana of any color.

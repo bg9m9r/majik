@@ -10,6 +10,8 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 /// <summary>
 /// CR 720 ("Controlling Another Player") — the ControlPlayer primitive.
@@ -25,6 +27,8 @@ using Xunit;
 /// </summary>
 public class ControlPlayerTests
 {
+    private readonly TestGame _game = new();
+
     // -----------------------------------------------------------------
     // Registry / agent-map routing (unit)
     // -----------------------------------------------------------------
@@ -32,8 +36,8 @@ public class ControlPlayerTests
     [Fact]
     public void Registry_NoGrant_EffectiveDecisionMakerIsThePlayerThemselves()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var reg = new ControlPlayerRegistry();
 
         reg.HasActiveControl.Should().BeFalse();
@@ -44,8 +48,8 @@ public class ControlPlayerTests
     [Fact]
     public void Registry_GrantThenConsume_RoutesControlledPlayerToController()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var reg = new ControlPlayerRegistry();
 
         // CR 720.1 — Alice gains control of Bob's next turn.
@@ -79,7 +83,7 @@ public class ControlPlayerTests
     [Fact]
     public void Registry_CannotControlSelf()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var reg = new ControlPlayerRegistry();
 
         reg.GrantControl(controller: alice, controlled: alice);
@@ -90,8 +94,8 @@ public class ControlPlayerTests
     [Fact]
     public void AgentMap_WhenControlActive_IndexerReturnsControllersAgent()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var aliceAgent = new DeterministicBotAgent();
         var bobAgent = new DeterministicBotAgent();
         var reg = new ControlPlayerRegistry();
@@ -133,30 +137,20 @@ public class ControlPlayerTests
     [Fact]
     public async Task ControlledTurn_ControllersAgentPlaysControlledPlayersLand()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
-        var tracker = new LandDropTracker();
 
         // Bob (the controlled player) has a land in hand.
         var bobsLand = NamedCardFactory.Create("Mountain", bob);
-        bobsLand.SetZone(ZoneType.Hand);
-        bob.Zones.Hand.AddCard(bobsLand);
+        _game.Place(bob, bobsLand, ZoneType.Hand);
 
         foreach (var p in players)
         {
             for (var i = 0; i < 5; i++)
             {
                 var c = NamedCardFactory.Create("Mountain", p);
-                p.Zones.Library.AddCard(c);
-                c.SetZone(ZoneType.Library);
+                _game.Place(p, c, ZoneType.Library);
             }
         }
 
@@ -165,27 +159,15 @@ public class ControlPlayerTests
         var aliceAgent = new PlayActivePlayersLandAgent();
         var bobAgent = new AlwaysPassAgent();
 
-        var reg = new ControlPlayerRegistry();
-        var baseAgents = new Dictionary<Player, IPlayerAgent>
-        {
-            [alice] = aliceAgent,
-            [bob] = bobAgent,
-        };
-        var controlAware = new ControlAwareAgentMap(baseAgents, reg);
-
-        var driver = new TurnDriver(
-            players, controlAware, stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            eventBus: bus,
-            landDropTracker: tracker,
-            controlRegistry: reg);
+        var reg = _game.Services.ControlPlayers;
+        _game.SetAgent(alice, aliceAgent);
+        _game.SetAgent(bob, bobAgent);
 
         // CR 720.1 — Alice gains control of Bob's next turn.
         reg.GrantControl(controller: alice, controlled: bob);
 
         // Run Bob's (controlled) turn.
-        await driver.RunTurnAsync(bob, turnNumber: 2);
+        await _game.RunTurnAsync(bob);
 
         // Alice's agent drove Bob's priority — it was invoked, and Bob's own
         // pass-only agent was never asked for a priority decision on Bob's
@@ -219,52 +201,34 @@ public class ControlPlayerTests
     [Fact]
     public async Task ControlReverts_BobsNextOwnTurn_BobsAgentDecidesAgain()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
-        var tracker = new LandDropTracker();
 
         foreach (var p in players)
         {
             for (var i = 0; i < 8; i++)
             {
                 var c = NamedCardFactory.Create("Mountain", p);
-                p.Zones.Library.AddCard(c);
-                c.SetZone(ZoneType.Library);
+                _game.Place(p, c, ZoneType.Library);
             }
         }
 
         var aliceAgent = new PlayActivePlayersLandAgent();
         var bobAgent = new AlwaysPassAgent();
-        var reg = new ControlPlayerRegistry();
-        var controlAware = new ControlAwareAgentMap(
-            new Dictionary<Player, IPlayerAgent> { [alice] = aliceAgent, [bob] = bobAgent },
-            reg);
-
-        var driver = new TurnDriver(
-            players, controlAware, stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            eventBus: bus,
-            landDropTracker: tracker,
-            controlRegistry: reg);
+        var reg = _game.Services.ControlPlayers;
+        _game.SetAgent(alice, aliceAgent);
+        _game.SetAgent(bob, bobAgent);
 
         reg.GrantControl(controller: alice, controlled: bob);
-        await driver.RunTurnAsync(bob, turnNumber: 2);
+        await _game.RunTurnAsync(bob);
         // During the controlled turn Bob's own agent is never solicited —
         // every Bob-seat lookup rerouted to Alice.
         bobAgent.PriorityCalls.Should().Be(0);
 
         // Bob's NEXT own turn — no grant pending, so Bob makes his own
         // decisions again (CR 720.1 — control lasts a single turn).
-        await driver.RunTurnAsync(bob, turnNumber: 4);
+        await _game.RunTurnAsync(bob, turn: 4);
 
         // CR 720.1 — control has reverted: Bob's agent is now the one
         // solicited for Bob's priority. (Alice's agent is still legitimately
@@ -285,7 +249,7 @@ public class ControlPlayerTests
     /// decision. ScriptedAgent / DeterministicBotAgent are both sealed, so
     /// composition is the only seam.
     /// </summary>
-    private abstract class DelegatingAgent : IPlayerAgent
+    private abstract class DelegatingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         protected readonly DeterministicBotAgent Inner = new();
 
@@ -316,9 +280,9 @@ public class ControlPlayerTests
             GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => Inner.OrderTriggersAsync(ctx, mine, ct);
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Inner.ChooseManaSourcesAsync(ctx, cost, ct);
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Inner.ChoosePaymentAsync(ctx, cost, ct);
 
         public Task<CombatPlan> DeclareAttackersAsync(
             GameContext ctx, IReadOnlyList<Majik.Core.Cards.Permanent> eligibleAttackers, CancellationToken ct = default)

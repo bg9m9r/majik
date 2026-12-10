@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -136,7 +137,7 @@ public static class HurkylsRecallFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target player", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             },
             EffectFactory: p =>
             {
@@ -170,7 +171,7 @@ public static class HurkylsRecallFactory
         // every battlefield (an owned artifact may be controlled by — and on
         // the battlefield of — an opponent). Snapshot first so bouncing one (a
         // zone move) doesn't disturb enumeration (mirrors Echoing Truth).
-        var toBounce = allPlayers
+        var toBounce = ApnapOrdering.PlayersThisTurn(allPlayers)
             .SelectMany(pl => pl.Zones.Battlefield.GetCards())
             .OfType<Permanent>()
             .Where(perm => perm.HasType(CardType.Artifact)

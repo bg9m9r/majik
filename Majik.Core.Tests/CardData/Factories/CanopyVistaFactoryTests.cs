@@ -190,7 +190,7 @@ public class CanopyVistaFactoryTests
     [Fact]
     public void CanopyVista_Create_ThrowsOnNullOwner()
     {
-        var act = () => CanopyVistaFactory.Create(null!);
+        var act = () => CanopyVistaFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

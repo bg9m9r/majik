@@ -1,0 +1,5 @@
+card	line	proved by	text
+Mask of Memory	hash	ac14255973a65096	
+Mask of Memory	0	-	{2} Artifact — Equipment
+Mask of Memory	1	-	Whenever equipped creature deals combat damage to a player, you may draw two cards. If you do, discard a card.
+Mask of Memory	2	family:equip({1})	Equip {1}

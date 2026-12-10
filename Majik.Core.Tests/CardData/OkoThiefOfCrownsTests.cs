@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -175,6 +176,7 @@ public class OkoThiefOfCrownsTests
         // The single-arg path passes no battlefieldResolver; the +1 effect
         // no-ops but the loyalty change still applies (CR 606.3).
         var oko = OkoThiefOfCrownsFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(oko);
 
         var plus1 = oko.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
@@ -192,47 +194,30 @@ public class OkoThiefOfCrownsTests
     {
         // Current oracle: exchange control of target artifact/creature YOU
         // control and target creature an OPPONENT controls with power 3 or
-        // less. Alice controls Sol Ring (artifact she controls); Bob controls
-        // a 1/1 Goblin (power 1 ≤ 3).
-        var solRing = new Artifact("Sol Ring", "{1}");
-        solRing.SetOwner(_alice);
-        solRing.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(solRing);
-        solRing.SetZone(ZoneType.Battlefield);
-
-        var goblin = new Creature("Goblin Recruit", "{R}", 1, 1,
-            subtypes: new[] { CardSubtype.Goblin });
-        goblin.SetOwner(_bob);
-        goblin.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(goblin);
-        goblin.SetZone(ZoneType.Battlefield);
-
-        // PROD ROUTED PATH: single-arg factory, no captured resolver. The -5
-        // reads the player list off the live resolution context.
-        var oko = OkoThiefOfCrownsFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(oko);
-        oko.SetZone(ZoneType.Battlefield);
-        // Bump loyalty so -5 is legal (4 + 5 → 9, well above 5).
-        oko.AddLoyalty(5);
-
+        // less. A real game: the exchange is two of the game's control effects.
+        var game = new TestGame();
+        var (alice, bob) = (game.Alice, game.Bob);
+        var splitter = (Permanent)game.Place(alice, "Bonesplitter");
+        var lions = (Creature)game.Place(bob, "Savannah Lions");
+        var oko = (Planeswalker)game.Place(alice, "Oko, Thief of Crowns");
+        oko.AddLoyalty(2);
         var minus5 = oko.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -5);
-        minus5.CanActivate().Should().BeTrue();
-        await ResolveLoyaltyAsync(minus5, GameFor(_alice, _alice, _bob));
 
-        oko.Loyalty.Should().Be(4, "9 - 5");
+        game.Script(alice).QueueTargets([splitter]);
+        game.Script(alice).QueueTargets([lions]);
+        await game.ActAsync(alice, new PriorityAction.ActivateLoyaltyAbility(minus5, []));
+        await game.ResolveAsync();
 
-        // Sol Ring now sits on Bob's battlefield + Goblin on Alice's.
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(solRing);
-        _bob.Zones.Battlefield.GetCards().Should().Contain(solRing);
-        _bob.Zones.Battlefield.GetCards().Should().NotContain(goblin);
-        _alice.Zones.Battlefield.GetCards().Should().Contain(goblin);
+        oko.Loyalty.Should().Be(1, "4 + 2 - 5");
+        alice.Zones.Battlefield.GetCards().Should().NotContain(splitter).And.Contain(lions);
+        bob.Zones.Battlefield.GetCards().Should().NotContain(lions).And.Contain(splitter);
 
         // Controllers are flipped; ownership is unchanged (CR 110.2).
-        solRing.Controller.Should().BeSameAs(_bob);
-        goblin.Controller.Should().BeSameAs(_alice);
-        solRing.Owner.Should().BeSameAs(_alice);
-        goblin.Owner.Should().BeSameAs(_bob);
+        splitter.Controller.Should().BeSameAs(bob);
+        lions.Controller.Should().BeSameAs(alice);
+        splitter.Owner.Should().BeSameAs(alice);
+        lions.Owner.Should().BeSameAs(bob);
     }
 
     [Fact]

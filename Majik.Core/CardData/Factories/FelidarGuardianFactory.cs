@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -37,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Flash keyword marker (CR 702.8).
 /// - <b>ETB triggered ability</b> (CR 603.6a): single 0..1
 ///   <see cref="TargetRequest"/> "another target permanent you control"
-///   with a live <c>CandidateGatherer</c> that walks the controller's
+///   with a live target filter that walks the controller's
 ///   battlefield for any <see cref="Permanent"/> other than Felidar
 ///   Guardian itself. <see cref="BotIntent.Protection"/>.
 ///   On resolve: re-checks the target is still a controller-side
@@ -120,29 +121,17 @@ public static class FelidarGuardianFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "another target permanent you control",
-            MinTargets: 0,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Protection,
-            // CR 109.5 / CR 608.2b — controller-scoped gather, "another"
-            // rider drops Felidar Guardian itself. Any permanent type
-            // qualifies (artifact / creature / enchantment / land /
-            // planeswalker / battle) — the "permanent" filter passes
-            // anything under Permanent.
-            CandidateGatherer: ctx => owner.Zones.Battlefield.GetCards()
-                .OfType<Permanent>()
-                .Where(p => !ReferenceEquals(p, card))
-                .Where(p => ReferenceEquals(p.Controller, owner))
-                .Cast<object>()
-                .ToList());
+        var targetRequest = TargetRequest.For(
+            TargetSpec.Target("another target permanent you control", min: 0, max: 1),
+            BotIntent.Protection,
+            bringsItsPool: true);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName} — exile another target permanent you control, then return it",
-            rc =>
+            async rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
+                var you = rc.You(card);
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
                 if (chosen.Count == 0 || chosen[0].Count == 0) return; // "may" → declined
@@ -152,7 +141,7 @@ public static class FelidarGuardianFactory
                 if (ReferenceEquals(target, card)) return;
                 // CR 608.2b — resolution-time legality re-check.
                 if (target.Zone != ZoneType.Battlefield) return;
-                if (!ReferenceEquals(target.Controller, owner)) return;
+                if (!ReferenceEquals(target.Controller, you)) return;
 
                 // CR 701.21 — Exile. Prefer ZoneService when supplied.
                 if (zonesInPlay != null)
@@ -173,15 +162,19 @@ public static class FelidarGuardianFactory
 
                 if (zonesInPlay != null)
                 {
-                    zonesInPlay.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, owner);
+                    // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                    // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                    // enters, choose") is asked.
+                    await zonesInPlay.MoveCardAsync(target, ZoneType.Exile, ZoneType.Battlefield, rc, you)
+                        .ConfigureAwait(false);
                 }
                 else
                 {
                     var returnOwner = target.Owner ?? owner;
                     returnOwner.Zones.Exile.RemoveCard(target);
-                    owner.Zones.Battlefield.AddCard(target);
+                    you.Zones.Battlefield.AddCard(target);
                     target.SetZone(ZoneType.Battlefield);
-                    target.SetController(owner);
+                    target.SetController(you);
                 }
             });
 

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Strangling Spores	hash	0d9475bc4c700286	
+Strangling Spores	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Instant
+Strangling Spores	1	family:target-creature-gets(-3/-3)	Target creature gets -3/-3 until end of turn.

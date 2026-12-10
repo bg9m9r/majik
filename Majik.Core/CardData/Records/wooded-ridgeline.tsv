@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wooded Ridgeline	hash	8421fec00ea9a775	
+Wooded Ridgeline	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Forest
+Wooded Ridgeline	1	family:enters-tapped(this)	This land enters tapped.

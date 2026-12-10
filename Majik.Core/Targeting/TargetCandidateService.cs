@@ -12,17 +12,16 @@ namespace Majik.Core.Targeting;
 /// <para>
 /// It is the FALLBACK pool used by <see cref="TargetCollection"/> ONLY when a
 /// card ships no machine-readable candidates (its <c>TargetRequest</c> resolves
-/// to an empty pool). Bespoke <c>CandidateGatherer</c>s (color / controller /
+/// to an empty pool). Bespoke target filters (color / controller /
 /// power-toughness / mana-value filters) win and are never consulted here.
 /// </para>
 ///
 /// <para>
-/// For coarse exotic predicates ("creature with power 1 or less") the category
-/// pool is intentionally broad (all creatures); the precise per-card rule is
-/// enforced by the CR 608.2b resolution recheck in
-/// <see cref="Majik.Core.Services.StackResolver"/> via the category-derived
-/// <see cref="BuildLegalityPredicate"/>. The UI may highlight a hair more than
-/// strictly legal; resolution is never illegal.
+/// The riders the description states ("tapped", "power or toughness 1 or
+/// less", "nonblack", "you control") filter the pool. The CR 608.2b
+/// resolution recheck judges a target against this same pool, evaluated as
+/// the spell or ability resolves (<see cref="StillMeetsTextReadRequest"/>,
+/// #4403), so the choice and the recheck cannot drift.
 /// </para>
 /// </summary>
 public static partial class TargetCandidateService
@@ -54,9 +53,14 @@ public static partial class TargetCandidateService
 
         if (NamesAnyTarget(d)) return TargetCategory.AnyTarget;
 
-        // "target artifact, creature, or planeswalker" (Bedevil): every
-        // listed type, not only the first combination the checks below see.
-        if (PermanentTypes(d) != null) return TargetCategory.PermanentTypes;
+        // #4908 — a list of permanents ("artifact, creature, or planeswalker",
+        // "creature or Vehicle", "land or nonblack creature") is each of its
+        // alternatives, read as a phrase of its own. The two bare pairs with a
+        // category of their own keep it.
+        if (PermanentAlternatives(d) is { } alternatives && !IsBarePairWithItsOwnCategory(d))
+            return alternatives.Count > 0 && alternatives.All(a => Classify(a) != TargetCategory.None)
+                ? TargetCategory.PermanentTypes
+                : TargetCategory.None;
 
         // "noncreature artifact" names no creature.
         var hasCreature = System.Text.RegularExpressions.Regex.IsMatch(d, @"(?<!non)(?<!non-)creature");
@@ -79,7 +83,25 @@ public static partial class TargetCandidateService
         if (d.Contains("artifact")) return TargetCategory.Artifact;
         if (d.Contains("enchantment")) return TargetCategory.Enchantment;
         if (d.Contains("land")) return TargetCategory.Land;
+        // #4369 — CR 205.3: a target named by its subtype alone ("target
+        // Forest", "another target Elf", "target attacking Assembly-Worker")
+        // is a permanent with that subtype (SubtypeRider).
+        if (SubtypeRider(d) != null) return TargetCategory.Permanent;
         return TargetCategory.None;
+    }
+}
+
+public static partial class TargetCandidateService
+{
+    /// <summary>"creature or planeswalker" and "artifact or enchantment", with
+    /// nothing said of either alternative alone.</summary>
+    private static bool IsBarePairWithItsOwnCategory(string d)
+    {
+        var phrase = ControllerSuffix.Replace(LeadingQuantifier.Replace(TargetNounPhrase(d), string.Empty), string.Empty);
+        var parts = ListSeparator.Split(phrase).Select(p => Singular(p.Trim())).ToList();
+        return parts.Count == 2
+            && (parts.ToHashSet().SetEquals(new[] { "creature", "planeswalker" })
+                || parts.ToHashSet().SetEquals(new[] { "artifact", "enchantment" }));
     }
 }
 
@@ -120,7 +142,10 @@ public enum TargetCategory
     /// "target spell or ability" (CR 115.1, 113.3). Which kinds qualify is
     /// read from the description.</summary>
     StackObject,
-    /// <summary>"target artifact, creature, or planeswalker", "target
-    /// artifact or creature": a permanent of any listed type (CR 115.1).</summary>
+    /// <summary>A list of permanents, "target artifact, creature, or
+    /// planeswalker", "target creature or Vehicle", "target land or nonblack
+    /// creature": a legal target of any one alternative, each read as a
+    /// phrase of its own (CR 115.1,
+    /// <see cref="TargetCandidateService.PermanentAlternatives"/>).</summary>
     PermanentTypes,
 }

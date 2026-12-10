@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   ChooseSubtype agent prompt yet). The choice is exposed via
 ///   <see cref="GetChosenType(Creature)"/> for tests/introspection.
 /// - <b>Static "Creatures of the chosen type your opponents control get
-///   -1/-1"</b>: wired via <see cref="LordStaticEffect"/> with
+///   -1/-1"</b>: wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>opponentsOnly: true</c> and <c>power: -1, toughness: -1</c>.
 ///   Layer 7c (CR 613.7c — P/T modifications). The effect's
 ///   <see cref="ContinuousEffect.IsActive"/> already gates on the
@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   replacement; v1 captures it eagerly at factory-build time.
 ///   Observationally equivalent in the current ETB pipeline (same note
 ///   as Cavern of Souls and Pithing Needle).
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; its <see cref="ContinuousEffect.IsActive"/> check
 ///   short-circuits when Plague Engineer isn't on the battlefield, so
@@ -69,28 +69,6 @@ public static class PlagueEngineerFactory
     public const string Cost = "{2}{B}";
     public const int Power = 2;
     public const int Toughness = 2;
-
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // CavernOfSoulsFactory. Keyed by the Creature instance so flickers
-    // (which produce a new object) get a fresh choice.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Creature, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
-    // #4142 — the live game's choice, made as the card enters.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Creature, CreatureTypeChoice>
-        _liveChoice = new();
-
-    /// <summary>#4148 — a simulated copy of a Plague Engineer knows the type it
-    /// named: the copy's own choice object (rebound to the copy's card).</summary>
-    internal static void CarryOver(Card original, Card copy, Majik.Core.Simulation.SimRebinder rebinder)
-    {
-        if (original is Creature o && copy is Creature c && _liveChoice.TryGetValue(o, out var choice))
-            _liveChoice.AddOrUpdate(c, (CreatureTypeChoice)rebinder.Rebind(choice)!);
-    }
 
     /// <summary>
     /// #4142 — the live game's Plague Engineer. CR 614.12: as it enters, its
@@ -107,12 +85,11 @@ public static class PlagueEngineerFactory
         var s = ctx.Services;
         var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
         var choice = new CreatureTypeChoice(card);
-        _liveChoice.Add(card, choice);
         s.Replacements.Register(new ChooseCreatureTypeReplacement(card, choice, s.Players, againstOpponents: true, s.Zones));
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
-            var debuff = new LordStaticEffect(
+            var debuff = PtEffects.Lord(
                 source: card, matchingSubtype: chosen, power: -1, toughness: -1,
                 grantedKeywords: null, includeSelf: false, opponentsOnly: true);
             s.Effects.Register(debuff);
@@ -135,7 +112,7 @@ public static class PlagueEngineerFactory
     /// Construct a fully-wired Plague Engineer. When
     /// <paramref name="continuousEffects"/> AND
     /// <paramref name="typeChooser"/> are both supplied, the ETB choice
-    /// is resolved eagerly and a <see cref="LordStaticEffect"/> with
+    /// is resolved eagerly and a <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
     /// <c>opponentsOnly: true</c> and <c>power: -1, toughness: -1</c> is
     /// registered against the layers service. Either being null skips
     /// effect registration (the card shape + Deathtouch are always
@@ -175,7 +152,7 @@ public static class PlagueEngineerFactory
             // observationally equivalent in the current ETB pipeline
             // (mirrors Cavern of Souls / Pithing Needle).
             var chosen = typeChooser(owner);
-            _chosenType.Add(card, new ChoiceBox { Value = chosen });
+            CreatureTypes.Write(card, chosen);
 
             if (continuousEffects != null)
             {
@@ -185,7 +162,7 @@ public static class PlagueEngineerFactory
                 // controller is captured by LordStaticEffect at register
                 // time (control-change re-eval is a follow-up — same
                 // caveat as OpponentArtifactActivatedSuppressionEffect).
-                continuousEffects.Register(new LordStaticEffect(
+                continuousEffects.Register(PtEffects.Lord(
                     source: card,
                     matchingSubtype: chosen,
                     power: -1,
@@ -207,7 +184,6 @@ public static class PlagueEngineerFactory
     public static CardSubtype? GetChosenType(Creature plagueEngineer)
     {
         ArgumentNullException.ThrowIfNull(plagueEngineer);
-        if (_liveChoice.TryGetValue(plagueEngineer, out var live)) return live.Subtype;
-        return _chosenType.TryGetValue(plagueEngineer, out var box) ? box.Value : null;
+        return CreatureTypes.WrittenOn(plagueEngineer);
     }
 }

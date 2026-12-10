@@ -290,6 +290,7 @@ public class UginTheSpiritDragonFactoryTests
     public void Ugin_Plus2_NoResolverWired_LoyaltyStillTicksUp()
     {
         var ugin = UginTheSpiritDragonFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(ugin);
 
         var plus2 = ugin.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +2);

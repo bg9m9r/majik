@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>ICard.Abilities</c> reflects the printed Battle cry line and Scryfall
 ///   keyword parsing matches.
 /// - A <see cref="Triggers.OnAttackSelf"/> <see cref="TriggeredAbility"/>
-///   that, on resolution, registers a <see cref="PumpUntilEndOfTurnEffect"/>
+///   that, on resolution, registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///   of +1/+0 (CR 514.2 cleanup expiry) on every OTHER attacking creature.
 ///   The "each other attacking creature" set is read from the supplied
 ///   <paramref name="attackingCreaturesSource"/> closure (the engine doesn't
@@ -79,12 +79,12 @@ public static class GoblinWardriverFactory
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         // Base shape from the embedded JSON definition (Creature — Goblin
         // Warrior, {R}{R}, 2/2).
@@ -112,7 +112,7 @@ public static class GoblinWardriverFactory
                     // Each creature computes P/T from its own service; without
                     // one the grant silently no-ops.
                     if (atk.ActiveEffects == null) continue;
-                    atk.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(atk, 1, 0));
+                    atk.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(atk, 1, 0));
                 }
             });
 

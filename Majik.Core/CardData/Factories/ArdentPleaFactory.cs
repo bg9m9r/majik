@@ -103,14 +103,14 @@ public static class ArdentPleaFactory
     public static Enchantment Create(
         Player owner,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource,
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource,
         Func<ICard, bool>? willCast = null,
         Action<CascadeAction.CascadeResult>? onCascadeResolved = null)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         // Base shape (name / Enchantment / {1}{W}{U}) from the embedded JSON.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);

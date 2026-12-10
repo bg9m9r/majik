@@ -1,0 +1,36 @@
+{
+  "properties": {
+    "ability": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "permanentId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "produces": {
+      "type": "string"
+    },
+    "spendsPermanent": {
+      "type": "boolean"
+    },
+    "unitKeys": {
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "permanentId",
+    "ability",
+    "produces",
+    "unitKeys",
+    "spendsPermanent"
+  ],
+  "type": "object"
+}

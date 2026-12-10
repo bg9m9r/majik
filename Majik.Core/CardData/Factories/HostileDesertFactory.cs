@@ -26,9 +26,9 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="ExileLandCardFromGraveyardCost"/>, CR 602.1 / 118.4).
 ///
 /// On resolution (CR 602 — ordinary activated ability, uses the stack) the
-/// animate effect registers a <see cref="ManlandCycleAnimateEffect"/> (Layer 4
+/// animate effect registers a <see cref="TypeEffects.Animation"/> (Layer 4
 /// — add Creature type + Elemental subtype; printed Land type stays, CR 613.1c
-/// "It's still a land") and a <see cref="ManlandCycleBecomesPTEffect"/>
+/// "It's still a land") and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (Layer 7b — set base P/T 3/4), both flagged
 /// <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
@@ -107,14 +107,12 @@ public static class HostileDesertFactory
 
                 // Layer 4 — add Creature type + Elemental subtype. Printed
                 // Land type stays ("it's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Elemental },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Elemental }));
 
                 // Layer 7b — set base P/T 3/4.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

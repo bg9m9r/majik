@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
@@ -9,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -125,13 +127,13 @@ public static class PrismariCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — no target (self-only surveil + draw).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Draw),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Draw),
             // Mode 1 — 1 or 2 "any targets" (variable). When this mode is
             // CHOSEN, cast-flow validation enforces ≥1 target; when not
             // chosen, MinTargets=0 prevents the unchosen slot from gating.
-            new TargetRequest("any target", 0, Mode1MaxTargets, Array.Empty<object>(), BotIntent.Burn),
+            TargetRequest.For(TargetSpec.Target("any target", min: 0, max: Mode1MaxTargets), BotIntent.Burn),
             // Mode 2 — target nonland permanent (bounce). Disperse-style.
-            new TargetRequest("target nonland permanent", 0, 1, Array.Empty<object>(), BotIntent.Bounce),
+            TargetRequest.For(TargetSpec.Target("target nonland permanent", min: 0, max: 1), BotIntent.Bounce),
         };
 
         return new SpellDefinition(
@@ -188,15 +190,14 @@ public static class PrismariCharmFactory
             // back to all-to-graveyard when no agent is registered, same as
             // LibrarySpellFactory.SurveilSelfSpell).
             var peeked = SurveilAction.Peek(caster, SurveilCount);
-            if (peeked.Count > 0)
+            if (!SurveilAction.NothingToSee(caster, SurveilCount, peeked))
             {
                 SurveilAction.SurveilDecision decision;
-                var agent = ctx.AgentFor(caster);
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(caster))
                 {
                     // TODO: remove sync-over-async once IEffect.Execute becomes
                     // async (same posture as LibrarySpellFactory.SurveilSelfSpell).
-                    decision = (await agent.ChooseSurveilDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    decision = await ctx.Decisions.SurveilAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {
@@ -240,7 +241,7 @@ public static class PrismariCharmFactory
 
     /// <summary>"Any target" — Player / Creature / Planeswalker.</summary>
     private static bool IsLegalAnyTarget(object live) =>
-        live is Player || live is Creature || live is Planeswalker;
+        live is Player || live is Creature || live is Permanent walker && walker.IsEffectivePlaneswalker();
 
     // -----------------------------------------------------------------------
     // Mode 2: return target nonland permanent to its owner's hand

@@ -1,4 +1,5 @@
 using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -144,7 +145,7 @@ public static class BristlebudFarmerFactory
             $"{CardName}: create {EtbFoodCount} Food tokens",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 for (var i = 0; i < EtbFoodCount; i++)
                 {
                     // CR 111.10 — Food token. ZoneService (when wired) fires
@@ -180,20 +181,18 @@ public static class BristlebudFarmerFactory
             "and may put a permanent card into hand",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // "you may sacrifice a Food" — v1 takes the line whenever a
                 // Food is available (CR 116.1b decline = shared Food-prompt
                 // gap). The SacrificeAFoodCost picks + sacrifices the first
                 // Food the controller controls.
                 var foodCost = new UnderworldCookbookFactory.SacrificeAFoodCost();
-                if (!foodCost.CanPay(controller))
+                if (!Majik.Core.Primitives.ResolutionPayment.PayChosen(controller, foodCost))
                 {
                     // No Food → "if you do" fails; mill + recur don't happen.
                     return;
                 }
-
-                foodCost.Pay(controller);
 
                 // "If you do, mill three cards. You may put a permanent card
                 // from among them into your hand." (CR 701.13b mill = top N
@@ -211,6 +210,7 @@ public static class BristlebudFarmerFactory
                     label: "Permanent card to put into hand",
                     pickedDestination: ZoneType.Hand,
                     restDestination: ZoneType.Graveyard,
+                    reveals: false,
                     sourceTag: Slug).ConfigureAwait(false);
             });
 
@@ -219,7 +219,8 @@ public static class BristlebudFarmerFactory
             controller: owner,
             condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { attackEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Bristlebud Farmer: sacrifice a Food and mill three?", BotIntent.None));
 
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);

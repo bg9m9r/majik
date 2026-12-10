@@ -30,18 +30,25 @@ public sealed class SplitCardCastCost : IFaceCastCost
 
     public string Description => Fused ? $"Fuse {Spec.FusedCost}" : $"Cast {Spec.Right.Name}";
 
-    public ManaCost AlternativeManaCost => Fused ? Spec.FusedCost : Spec.Right.Cost;
+    public ManaCost AlternativeManaCost =>
+        WithoutPayingManaCost ? ManaCost.Zero : Fused ? Spec.FusedCost : Spec.Right.Cost;
+
+    /// <summary>The right half as an effect casts it without paying its mana
+    /// cost (CR 118.9a).</summary>
+    public bool WithoutPayingManaCost { get; init; }
 
     // A split card's halves share a type in every card the engine has; a
     // fused cast is a sorcery-speed cast when either half is a sorcery.
     public bool IsSorcerySpeed => Spec.Right.IsSorcery || (Fused && Spec.Left.IsSorcery);
 
-    public bool CanCastFor(ICard card, Player caster) =>
+    // CR 709.3 — a half is cast from any zone its card may be cast from; which
+    // zone is CastFrom's question (CR 601.3), which also keeps a fused cast
+    // (CR 702.102a) to the hand.
+    public bool CanCastFor(ICard card, Player caster) => ConditionsHold(card, caster);
+
+    public bool ConditionsHold(ICard card, Player caster) =>
         card is not null && caster is not null
         && Spec.Is(card)
-        // CR 702.102a — fuse: only from the hand. A right half is cast from
-        // the hand here (other zones' permissions use their own costs).
-        && card.Zone == ZoneType.Hand
         && ReferenceEquals(card.Owner, caster);
 
     /// <inheritdoc/>

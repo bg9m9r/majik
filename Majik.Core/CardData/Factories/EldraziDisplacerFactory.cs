@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -152,21 +153,7 @@ public static class EldraziDisplacerFactory
             sorcerySpeed: false,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // "another target creature" — every creature on any
-                    // battlefield except Eldrazi Displacer itself
-                    // (CR 115.5b).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => !ReferenceEquals(c, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("another target creature"), BotIntent.Bounce, bringsItsPool: true),
             });
 
         card.AddAbility(ability);
@@ -208,21 +195,8 @@ public static class EldraziDisplacerFactory
         // CR 614 — "return it to the battlefield ... under its owner's
         // control". Owner-routed so a control-swapped creature goes back to
         // its true owner (CR 108.3).
-        if (zones != null)
-        {
-            zones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
-        }
-        else
-        {
-            targetOwner.Zones.Exile.RemoveCard(target);
-            targetOwner.Zones.Battlefield.AddCard(target);
-            target.SetZone(ZoneType.Battlefield);
-        }
+        // "tapped": the status it enters with (CR 110.5b).
+        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(target, targetOwner, zones);
         target.SetController(targetOwner);
-
-        // "tapped" — the returned permanent enters tapped. Tap() throws if
-        // already tapped, so guard (a freshly-returned object is untapped,
-        // but the ZoneService re-entry posture leaves tap state untouched).
-        if (!target.IsTapped) target.Tap();
     }
 }

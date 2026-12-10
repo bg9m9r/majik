@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -154,9 +155,10 @@ public static class ElvishReclaimerFactory
 
                 if (candidates.Count > 0)
                 {
-                    var agent = ctx.AgentFor(controller);
-                    ICard? pick = agent != null
-                        ? (await agent.ChooseLibraryPickAsync(ctx: ctx.Game, candidates, "land card").ConfigureAwait(false))
+                    ICard? pick = ctx.Decisions.IsSeated(controller)
+                        ? (await ctx.Decisions.SearchLibraryAsync(
+                            controller, ctx.Game, candidates,
+                            "land card", ctx.Ct).ConfigureAwait(false))
                         : candidates[0];
 
                     if (pick != null)
@@ -171,24 +173,12 @@ public static class ElvishReclaimerFactory
                         if (zones != null)
                         {
                             await zones.MoveCardToAsync(
-                                pick, ZoneType.Battlefield, ctx, controller: controller)
+                                pick, ZoneType.Battlefield, ctx, controller: controller, entersTapped: true)
                                 .ConfigureAwait(false);
                         }
                         else
                         {
-                            controller.Zones.Library.RemoveCard(pick);
-                            controller.Zones.Battlefield.AddCard(pick);
-                            pick.SetZone(ZoneType.Battlefield);
-                            pick.SetController(controller);
-                        }
-
-                        // "...put it onto the battlefield tapped." Apply the
-                        // tapped rider after the move (CR 614 — the land has
-                        // entered; tap it now). Distinct from Knight of the
-                        // Reliquary, whose tutored land enters untapped.
-                        if (pick is Permanent perm && !perm.IsTapped)
-                        {
-                            perm.Tap();
+                            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, controller, zones: null);
                         }
                     }
                 }

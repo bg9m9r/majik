@@ -1,0 +1,4 @@
+card	line	proved by	text
+Krark-Clan Grunt	hash	211201356c1a0bc1	
+Krark-Clan Grunt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Goblin Warrior 2/2
+Krark-Clan Grunt	1	PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	Sacrifice an artifact: This creature gets +1/+0 and gains first strike until end of turn.

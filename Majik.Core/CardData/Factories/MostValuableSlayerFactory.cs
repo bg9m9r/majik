@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -32,14 +33,14 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Attack trigger (CR 508.1 / 603.1)</b> — fires on
 ///   <see cref="AttackersDeclaredEvent"/> when this card's controller is the
 ///   attacking player ("Whenever you attack" — CR 508.1 / 109.5). The triggering
-///   <see cref="Majik.Core.Combat.Combat"/> is captured off the matched event
+///   <see cref="Majik.Core.Combat.CombatState"/> is captured off the matched event
 ///   (CR 603.2 — the ability is associated with the event that triggered it) so
 ///   the resolve body can read the declared attackers.
 /// - <b>"Target attacking creature gets +1/+0 and gains first strike until end of
 ///   turn." (CR 613.7c Layer 7c + CR 613.1c Layer 6 / CR 514.2)</b> — on
 ///   resolution the chosen attacking creature gets a
-///   <see cref="PumpUntilEndOfTurnEffect"/> (+1/+0) and a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> ("First Strike"), both
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+1/+0) and a
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> ("First Strike"), both
 ///   registered on the game-wide <see cref="ContinuousEffectsService"/> and both
 ///   self-expiring in the cleanup step (CR 514.2). Same pump + keyword-grant
 ///   machinery Enduring Courage applies to its ETB target.
@@ -112,13 +113,13 @@ public static class MostValuableSlayerFactory
     /// automatically. May be null — the trigger is still attached to the card
     /// shape.</param>
     /// <param name="attackTargetResolver">Closure returning the "target attacking
-    /// creature" given the live <see cref="Majik.Core.Combat.Combat"/>. May be
+    /// creature" given the live <see cref="Majik.Core.Combat.CombatState"/>. May be
     /// null — defaults to the first declared attacker the controller controls.</param>
     public static Creature Create(
         Player owner,
         ContinuousEffectsService? continuousEffects,
         TriggerManager? triggers,
-        Func<Majik.Core.Combat.Combat, Creature?>? attackTargetResolver = null)
+        Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -131,7 +132,7 @@ public static class MostValuableSlayerFactory
         // Capture the combat from the triggering event so the resolve body can
         // read the declared attackers (CR 603.2 — a triggered ability is
         // associated with the specific event that triggered it).
-        Majik.Core.Combat.Combat? capturedCombat = null;
+        Majik.Core.Combat.CombatState? capturedCombat = null;
 
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
         {
@@ -150,7 +151,7 @@ public static class MostValuableSlayerFactory
             {
                 var combat = capturedCombat;
                 capturedCombat = null;
-                ResolveAttackTrigger(attackTrigger, combat, card, owner, ResolvingGame.Effects(rc, continuousEffects), attackTargetResolver);
+                ResolveAttackTrigger(attackTrigger, combat, card, rc.You(card), ResolvingGame.Effects(rc, continuousEffects), attackTargetResolver);
             });
 
         attackTrigger = new TriggeredAbility(
@@ -163,11 +164,7 @@ public static class MostValuableSlayerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target attacking creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target attacking creature")),
             });
 
         card.AddAbility(attackTrigger);
@@ -178,15 +175,14 @@ public static class MostValuableSlayerFactory
 
     private static void ResolveAttackTrigger(
         TriggeredAbility? attackTrigger,
-        Majik.Core.Combat.Combat? combat,
+        Majik.Core.Combat.CombatState? combat,
         Creature card,
-        Player owner,
+        Player controller,
         ContinuousEffectsService? effects,
-        Func<Majik.Core.Combat.Combat, Creature?>? attackTargetResolver)
+        Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver)
     {
         if (effects == null) return; // shape-only path — nothing to register.
         if (combat == null) return;
-        var controller = card.Controller ?? owner;
 
         var target = ResolveTarget(attackTrigger, combat, controller, attackTargetResolver);
         if (target == null) return;
@@ -199,17 +195,17 @@ public static class MostValuableSlayerFactory
         target.ActiveEffects ??= effects;
 
         // CR 613.7c (Layer 7c) — +1/+0 until end of turn.
-        effects.Register(new PumpUntilEndOfTurnEffect(target, PowerBonus, ToughnessBonus));
+        effects.Register(PtEffects.PumpUntilEndOfTurn(target, PowerBonus, ToughnessBonus));
 
         // CR 613.1c (Layer 6) / CR 702.7 — gains First Strike until end of turn.
-        effects.Register(new GrantKeywordUntilEndOfTurnEffect(target, GrantedFirstStrike));
+        effects.Register(AbilityEffects.GrantUntilEndOfTurn(target, GrantedFirstStrike));
     }
 
     private static Creature? ResolveTarget(
         TriggeredAbility? attackTrigger,
-        Majik.Core.Combat.Combat combat,
+        Majik.Core.Combat.CombatState combat,
         Player controller,
-        Func<Majik.Core.Combat.Combat, Creature?>? attackTargetResolver)
+        Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver)
     {
         // CR 115 — honour an explicit target if the trigger was dispatched with
         // one (ChosenTargets[0][0] is the agent-picked attacking creature).
@@ -226,17 +222,17 @@ public static class MostValuableSlayerFactory
             ?? DefaultAttackTarget(combat, controller);
     }
 
-    private static Creature? DefaultAttackTarget(Majik.Core.Combat.Combat combat, Player controller)
+    private static Creature? DefaultAttackTarget(Majik.Core.Combat.CombatState combat, Player controller)
     {
         // v1 fallback "target attacking creature" — first declared attacker the
         // controller controls (same closure-injection posture as Inti, Seneschal
         // of the Sun's reflexive +1/+1-counter target).
-        foreach (var atk in combat.Attackers)
+        foreach (var atk in combat.AttackingCreatures())
         {
             // CR 508 — Attacker.Creature is Permanent-typed (animated manlands
             // may attack); this v1 fallback targets a real attacking CREATURE
             // card, so an animated-land attacker is skipped here.
-            if (atk?.Creature is not Creature creature) continue;
+            if (atk is not Creature creature) continue;
             if (ReferenceEquals(creature.Controller, controller)) return creature;
         }
         return null;

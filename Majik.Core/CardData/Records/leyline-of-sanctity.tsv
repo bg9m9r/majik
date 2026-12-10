@@ -1,0 +1,5 @@
+card	line	proved by	text
+Leyline of Sanctity	hash	7ec718d1b391e5aa	
+Leyline of Sanctity	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W}{W} Enchantment
+Leyline of Sanctity	1	UncalledOverloadCardsHToLInAGameTests.ALeyline_InTheOpeningHand_MayBeginOnTheBattlefield	If this card is in your opening hand, you may begin the game with it on the battlefield.
+Leyline of Sanctity	2	UncalledOverloadCardsHToLInAGameTests.LeylineOfSanctity_YouHaveHexproof	You have hexproof.

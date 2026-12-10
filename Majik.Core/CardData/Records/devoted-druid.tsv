@@ -1,0 +1,5 @@
+card	line	proved by	text
+Devoted Druid	hash	ba03524855557b90	
+Devoted Druid	0	-	{1}{G} Creature — Elf Druid 0/2
+Devoted Druid	1	family:tap-for-mana(G)	{T}: Add {G}.
+Devoted Druid	2	-	Put a -1/-1 counter on this creature: Untap this creature.

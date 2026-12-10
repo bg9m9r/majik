@@ -11,6 +11,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -199,19 +200,13 @@ public static class TheUnderworldCookbookFactory
                 AdditionalCost.Tap(card),
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { returnEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: owner.Zones.Graveyard.GetCards()
-                        .Where(c => c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature card in your graveyard")),
             });
 
         card.AddAbility(ability);
@@ -232,7 +227,7 @@ public static class TheUnderworldCookbookFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, controller, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

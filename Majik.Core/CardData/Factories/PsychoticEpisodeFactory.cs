@@ -5,6 +5,7 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -96,7 +97,7 @@ public static class PsychoticEpisodeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target player", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             },
             EffectFactory: chosen =>
             {
@@ -105,7 +106,7 @@ public static class PsychoticEpisodeFactory
                 {
                     new Effect(
                         "Psychotic Episode: reveal hand + top of library → controller picks → bottom of library",
-                        () => Resolve(raw, chooserAgent, eventBus)),
+                        ctx => ResolveAsync(raw, chooserAgent is { } supplied && ctx.Agent is null ? ctx with { Agent = supplied } : ctx, null, eventBus)),
                 };
             });
     }
@@ -114,65 +115,10 @@ public static class PsychoticEpisodeFactory
     /// Shared resolution body (used by both the factory
     /// <see cref="BuildSpellDefinition"/> and the prod
     /// <see cref="RevealHandTopBottomChosenTemplate"/>). The
-    /// <paramref name="chooserAgent"/> is the SPELL CONTROLLER's agent — the
-    /// cross-player choice over the target player's revealed cards.
+    /// chooser is the SPELL CONTROLLER (<see cref="ResolutionContext.Controller"/>):
+    /// the cross-player choice over the target player's revealed cards, asked
+    /// of the controller's seat (#3795).
     /// </summary>
-    internal static void Resolve(object? target, IPlayerAgent? chooserAgent, IEventBus? eventBus)
-    {
-        // CR 608.2b — a single illegal target → the spell does nothing.
-        if (target is not Player victim) return;
-
-        // CR 701.16 — "Target player reveals their hand and the top card of
-        // their library." Reveal the whole hand…
-        using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
-
-        // …and the top card of the library (library index 0 is the top).
-        var top = victim.Zones.Library.GetCards().FirstOrDefault();
-        if (top is not null)
-        {
-            eventBus?.Publish(new CardRevealedEvent(top, victim, ZoneType.Library, CardName));
-        }
-
-        // CR 700.2 — "You choose a card revealed this way." The candidate pile
-        // is the hand ∪ {top of library}; any card qualifies (no filter).
-        var candidates = victim.Zones.Hand.GetCards().ToList();
-        if (top is not null) candidates.Add(top);
-        if (candidates.Count == 0) return;
-
-        // CR 608.2g — "you" = the spell's CONTROLLER (the target player's
-        // opponent), so the choice runs through the CONTROLLER's agent, not
-        // the target player's. Deterministic first-revealed fallback when no
-        // agent is supplied (hand-order, then the library top).
-        ICard? pick = candidates[0];
-        if (chooserAgent != null)
-        {
-            var chosen = chooserAgent
-                .ChooseFromHandAsync(victim, candidates, BotIntent.HandHate)
-                .GetAwaiter().GetResult();
-            // Guard a misbehaving agent: the pick must be one of the revealed
-            // cards still owned by the target and still in hand or on top of
-            // library.
-            if (chosen != null
-                && candidates.Contains(chosen)
-                && ReferenceEquals(chosen.Owner, victim)
-                && (chosen.Zone == ZoneType.Hand || chosen.Zone == ZoneType.Library))
-            {
-                pick = chosen;
-            }
-        }
-
-        // CR 701.21 — "That player puts the chosen card on the bottom of their
-        // library." Pull it from wherever it was revealed (hand or library
-        // top) and append to the library (AddCard appends = bottom).
-        if (pick.Zone == ZoneType.Hand)
-        {
-            victim.Zones.Hand.RemoveCard(pick);
-        }
-        else
-        {
-            victim.Zones.Library.RemoveCard(pick);
-        }
-        victim.Zones.Library.AddCard(pick);
-        pick.SetZone(ZoneType.Library);
-    }
+    internal static ValueTask ResolveAsync(object? target, ResolutionContext ctx, Player? chooser, IEventBus? eventBus) =>
+        RevealHandTopBottomChosenTemplate.ResolveAsync(target, ctx, chooser, eventBus, CardName);
 }

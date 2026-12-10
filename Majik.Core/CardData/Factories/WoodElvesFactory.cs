@@ -101,7 +101,7 @@ public static class WoodElvesFactory
             $"{CardName}: search library for a Forest card, put onto battlefield, then shuffle",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return TutorForestToBattlefieldAsync(controller, ctx);
             });
 
@@ -144,7 +144,11 @@ public static class WoodElvesFactory
             var zones = ZoneServiceRegistry.Get(player);
             if (zones != null)
             {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
+                // #4710 — the awaited move: a Forest with a choice as it enters
+                // (Murmuring Bosk's reveal, a shock land's 2 life; CR 614.1c)
+                // asks the searcher.
+                await zones.MoveCardAsync(pick, ZoneType.Library, ZoneType.Battlefield, ctx, player)
+                    .ConfigureAwait(false);
             }
             else
             {
@@ -152,8 +156,6 @@ public static class WoodElvesFactory
                 player.Zones.Battlefield.AddCard(pick);
                 pick.SetZone(ZoneType.Battlefield);
                 pick.SetController(player);
-                if (pick is Permanent perm)
-                    perm.MarkEnteredBattlefield();
             }
         }
 

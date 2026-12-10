@@ -2,10 +2,12 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -94,15 +96,13 @@ public static class DemolitionFieldFactory
         ActivatedAbility? destroyAbility = null;
         var destroyEffect = new Effect(
             $"{CardName}: destroy target nonbasic land an opponent controls; that land's controller then you may tutor a basic to battlefield",
-            () =>
+            async ctx =>
             {
                 if (destroyAbility == null) return;
 
-                // Self-sacrifice — Field of Ruin posture
-                // (AdditionalCost.Sacrifice is a stub today; the cost was
-                // declared at activation, the visible zone-move catches up
-                // here ahead of the destroy / tutor steps).
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 // Destroy half — gate the chosen target (CR 608.2b —
                 // illegal target → that half does nothing for that target;
@@ -128,10 +128,10 @@ public static class DemolitionFieldFactory
                 // "you" (the activator). Each is a separate "may" search.
                 if (destroyedLandController != null)
                 {
-                    TutorBasicLandToBattlefield(destroyedLandController);
+                    await TutorBasicLandToBattlefieldAsync(ctx, destroyedLandController).ConfigureAwait(false);
                 }
 
-                TutorBasicLandToBattlefield(land.Controller ?? owner);
+                await TutorBasicLandToBattlefieldAsync(ctx, land.Controller ?? owner).ConfigureAwait(false);
             });
 
         destroyAbility = new ActivatedAbility(
@@ -141,16 +141,12 @@ public static class DemolitionFieldFactory
             {
                 new ManaCostCost("{2}"),
                 AdditionalCost.Tap(land),
+                new SacrificeSelfCost(land),
             },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonbasic land an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target nonbasic land an opponent controls"), BotIntent.Removal),
             });
 
         land.AddAbility(destroyAbility);
@@ -165,7 +161,7 @@ public static class DemolitionFieldFactory
     /// then shuffle the library (CR 701.20a). Declined / empty-candidate
     /// searches still trigger the shuffle.
     /// </summary>
-    private static void TutorBasicLandToBattlefield(Player player)
+    private static async ValueTask TutorBasicLandToBattlefieldAsync(ResolutionContext ctx, Player player)
     {
         if (player == null) return;
 
@@ -176,13 +172,11 @@ public static class DemolitionFieldFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            var agent = AgentRegistry.Get(player);
-            pick = agent != null
-                ? agent.ChooseLibraryPickAsync(
-                        ctx: null,
-                        candidates,
-                        "basic land card")
-                    .GetAwaiter().GetResult()
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, null, candidates,
+                    "basic land card", ctx.Ct)
+                    .ConfigureAwait(false)
                 : candidates[0];
         }
 
@@ -204,18 +198,6 @@ public static class DemolitionFieldFactory
         // CR 701.20a — a search effect shuffles the searched library even
         // if nothing was found.
         LibraryShuffle.ShuffleLibrary(player, "Demolition Field tutor");
-    }
-
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 
     private static void DestroyToOwnersGraveyard(ICard card)

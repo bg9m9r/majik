@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -48,8 +49,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Card.ManaCostValue"/> + the target spell's own chosen
 ///   <see cref="Card.PendingCastX"/>, CR 202.3) and the spell is countered iff
 ///   that value equals the declared X. A target whose mana value differs from X
-///   at resolution time is treated as an illegal target — the effect does
-///   nothing for it (CR 608.2b) and the spell stays on the stack.
+///   is still a legal target ("if its mana value is X" is a condition of the
+///   effect, not the target): nothing is countered and the spell stays on the stack.
 ///   Uncounterable spells survive (CR 701.5b — honoured by
 ///   <see cref="OracleSpellBinder.RemoveFromStack"/>).
 ///
@@ -128,7 +129,7 @@ public static class DisruptingShoalFactory
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: true,
-            TargetRequests: new[] { new TargetRequest("target spell with mana value X", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Spell()) },
             EffectFactory: chosen =>
             {
                 var x = chosen.X ?? 0;
@@ -153,6 +154,12 @@ public static class DisruptingShoalFactory
                         OracleSpellBinder.CounterSpell(stack, spell);
                     }),
                 };
-            });
+            })
+        {
+            // Counters only a spell whose mana value is X: with X known, the
+            // spell a bot aims at (the opponent's topmost counterable one) has it.
+            WouldChangeSomething = static probe => probe.X is not { } x
+                || AlternativeCostXPolicy.AimedManaValue(probe.Ctx, probe.Caster) == x,
+        };
     }
 }

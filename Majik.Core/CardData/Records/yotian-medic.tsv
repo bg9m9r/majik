@@ -1,0 +1,4 @@
+card	line	proved by	text
+Yotian Medic	hash	aa4e2c4dfb0090e5	
+Yotian Medic	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Cleric Soldier 1/4
+Yotian Medic	1	family:combat-keyword(lifelink)	Lifelink

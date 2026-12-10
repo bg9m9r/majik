@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 using Instant = Majik.Core.Cards.Instant;
 using Land = Majik.Core.Cards.Land;
@@ -41,7 +42,7 @@ public class InquisitionOfKozilekTests
             triggers: null, eventBus: bus, zones: null);
         def.Should().NotBeNull("Inquisition of Kozilek should bind");
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob } }, ManaPayment.Empty);
+            new[] { new object[] { _bob } }, PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
     }
 

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Llanowar Elves	hash	851bb1e117da2043	
+Llanowar Elves	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Elf Druid 1/1
+Llanowar Elves	1	family:tap-for-mana(G)	{T}: Add {G}.

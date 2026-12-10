@@ -59,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"That spell can't be countered"</b> (CR 701.5b / 106.4) — IMPLEMENTED
 ///   via the same per-slot provenance-reaction seam Boseiju, Who Shelters All
 ///   uses. Each any-color <see cref="ManaAbility"/> carries a
-///   <see cref="Majik.Core.Abilities.ManaAbility.ProvenanceReaction"/>; when the
+///   <see cref="Majik.Core.Abilities.ManaAbility.Rider"/>; when the
 ///   <see cref="Majik.Core.Costs.ManaPaymentResolver"/> consumes one of those
 ///   units to pay a cost, it fires the reaction with the object the mana was
 ///   spent on. The <see cref="Majik.Core.Mana.SpendRestriction"/> already gates
@@ -79,19 +79,6 @@ public static class CavernOfSoulsFactory
 {
     public const string CardName = "Cavern of Souls";
 
-    // Per-card chosen type stored alongside the land. CR 614.12-shaped
-    // ETB choice: the value is set as part of the ETB replacement;
-    // engine-side we capture it at factory-build time. The retrieval API
-    // is the static GetChosenType so the choice doesn't leak as a public
-    // mutable property on Land (this is the only card with the concept
-    // today; if more "choose a creature type" cards land — Coat of Arms,
-    // Door of Destinies — extract into a shared Component).
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Land, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct a Cavern of Souls with no ETB type choice resolved.
     /// Suitable for card-shape / dispatcher tests; the chosen-type slot
@@ -100,6 +87,24 @@ public static class CavernOfSoulsFactory
     /// </summary>
     public static Land Create(Player owner) =>
         Create(owner, typeChooser: null);
+
+    /// <summary>
+    /// #4160 — the land as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters (<see cref="CreatureTypeChoice.AskAsItEnters"/>);
+    /// its restricted mana reads that choice when it is spent (CR 106.4).
+    /// </summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var land = Create(ctx.Owner, typeChooser: null);
+        Majik.Core.Effects.CreatureTypeChoice.AskAsItEnters(ctx, land);
+        return land;
+    }
+
+    private static bool IsOfChosenType(ICard card, Land land) =>
+        Majik.Core.Effects.CreatureTypes.WrittenOn(land) is { } written
+            ? card.HasSubtype(written)
+            : Majik.Core.Effects.CreatureTypes.IsOfChosenType(card, land);
 
     /// <summary>
     /// Construct a Cavern of Souls and resolve the printed ETB type
@@ -113,7 +118,7 @@ public static class CavernOfSoulsFactory
     /// the chosen-type slot stays empty (still legal — the {T}: Add one
     /// mana of any color ability still produces mana, just without the
     /// spend-restriction enforcement when that lands).</param>
-    public static Land Create(Player owner, Func<Player, CardSubtype>? typeChooser)
+    internal static Land Create(Player owner, Func<Player, CardSubtype>? typeChooser)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -127,7 +132,7 @@ public static class CavernOfSoulsFactory
             // sequencing for "as ~ enters, choose ..." lands, this can
             // move into a replacement effect that fires from the ETB
             // event (same migration path Pithing Needle has queued).
-            _chosenType.Add(land, new ChoiceBox { Value = typeChooser(owner) });
+            Majik.Core.Effects.CreatureTypes.Write(land, typeChooser(owner));
         }
 
         // ----------------------------------------------------------------
@@ -154,15 +159,12 @@ public static class CavernOfSoulsFactory
         //   than vanilla mana — Lightning Bolt still gets rejected).
         //   The uncounterable rider is deferred — see class xmldoc.
         // ----------------------------------------------------------------
-        var chosenType = _chosenType.TryGetValue(land, out var box) ? (CardSubtype?)box.Value : null;
-        var restriction = chosenType.HasValue
-            ? new SpendRestriction(
-                $"creature spell of the chosen type ({chosenType.Value})",
-                spell => spell.Card.HasType(CardType.Creature)
-                         && spell.Card.HasSubtype(chosenType.Value))
-            : new SpendRestriction(
-                "creature spell",
-                spell => spell.Card.HasType(CardType.Creature));
+        // #4160 — the chosen type is read when the mana is spent: the type
+        // chosen as this land entered the battlefield in a game (CR 614.12), or
+        // the one given at construction.
+        var restriction = new SpendRestriction(
+            "creature spell of the chosen type",
+            spell => spell.Card.HasType(CardType.Creature) && IsOfChosenType(spell.Card, land));
 
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
         {
@@ -181,7 +183,7 @@ public static class CavernOfSoulsFactory
             // uncounterable. SpellCastFlow reads PendingCastUncounterable onto
             // Spell.CannotBeCountered (then clears) right after it builds the
             // spell at CR 601.2h. Strictly per-pip / per-spell.
-            mana.ProvenanceReaction = MarkUncounterableIfCreatureSpell;
+            mana.Rider = new Majik.Core.Mana.ManaRider("that spell can't be countered", MarkUncounterableIfCreatureSpell);
 
             land.AddAbility(mana);
         }
@@ -217,6 +219,6 @@ public static class CavernOfSoulsFactory
     public static CardSubtype? GetChosenType(Land cavern)
     {
         ArgumentNullException.ThrowIfNull(cavern);
-        return _chosenType.TryGetValue(cavern, out var box) ? box.Value : null;
+        return Majik.Core.Effects.CreatureTypes.WrittenOn(cavern);
     }
 }

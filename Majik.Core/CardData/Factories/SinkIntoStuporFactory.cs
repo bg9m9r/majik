@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -156,46 +157,31 @@ public static class SinkIntoStuporFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target spell or nonland permanent an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    CandidateGatherer: ctx =>
-                    {
-                        var pool = new List<object>();
-
-                        // Opponent-controlled spells on the stack.
-                        if (stack != null)
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target spell or nonland permanent an opponent controls",
+                        static view =>
                         {
-                            foreach (var obj in stack.GetAll())
+                            var pool = new List<object>();
+                            foreach (var obj in view.Game.Stack.GetAll())
                             {
-                                if (obj is ISpell sp
-                                    && !ReferenceEquals(sp.Controller, caster))
+                                if (obj is ISpell sp && !ReferenceEquals(sp.Controller, view.Viewer))
                                 {
                                     pool.Add(sp);
                                 }
                             }
-                        }
-
-                        // Opponent-controlled nonland permanents on the
-                        // battlefield. Lands are excluded — printed text
-                        // is "nonland permanent".
-                        foreach (var p in ctx.AllPlayers)
-                        {
-                            if (ReferenceEquals(p, caster)) continue;
-                            foreach (var perm in p.Zones.Battlefield
-                                .GetCards()
-                                .OfType<Permanent>())
+                            foreach (var p in view.Game.AllPlayers)
                             {
-                                if (perm.HasType(CardType.Land)) continue;
-                                pool.Add(perm);
+                                if (ReferenceEquals(p, view.Viewer)) continue;
+                                foreach (var perm in p.Zones.Battlefield.GetCards().OfType<Permanent>())
+                                {
+                                    if (perm.HasType(CardType.Land)) continue;
+                                    pool.Add(perm);
+                                }
                             }
-                        }
-
-                        return pool;
-                    }),
+                            return pool;
+                        }),
+                    BotIntent.Bounce),
             },
             EffectFactory: p =>
             {

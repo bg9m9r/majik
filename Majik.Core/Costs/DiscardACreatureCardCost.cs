@@ -42,7 +42,7 @@ public sealed class DiscardACreatureCardCost : IChooseCardToDiscardCost
 
     /// <inheritdoc/>
     public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
-        player?.Zones.Hand.GetCards().Where(c => c.HasType(CardType.Creature)).ToList() ?? new List<ICard>();
+        player?.Zones.Hand.GetCards().Where(c => CurrentTypes.HasType(c, CardType.Creature)).ToList() ?? new List<ICard>();
 
     /// <inheritdoc/>
     public string Description => "discard a creature card";

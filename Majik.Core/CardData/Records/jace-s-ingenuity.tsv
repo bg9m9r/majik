@@ -1,0 +1,4 @@
+card	line	proved by	text
+Jace's Ingenuity	hash	acda3833db915585	
+Jace's Ingenuity	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U}{U} Instant
+Jace's Ingenuity	1	family:draw-cards(3)	Draw three cards.

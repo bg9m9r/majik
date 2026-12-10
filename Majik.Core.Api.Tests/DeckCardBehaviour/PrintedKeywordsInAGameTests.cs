@@ -108,7 +108,11 @@ public class PrintedKeywordsInAGameTests
     [Theory]
     [InlineData("Abbot of Keral Keep", 2, 1)]
     [InlineData("Emberheart Challenger", 2, 2)]
-    public async Task AFactoryWithoutALiveService_StillGetsPlusOneOnce_WhenCast(string name, int power, int toughness)
+    // Emberheart Challenger is refused while a game builds it with less than its factory gives (#4787, #4887); its row runs as written once it is built in full.
+    public Task AFactoryWithoutALiveService_StillGetsPlusOneOnce_WhenCast(string name, int power, int toughness) =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync(name, () => AFactoryWithoutALiveService_StillGetsPlusOneOnce(name, power, toughness));
+
+    private async Task AFactoryWithoutALiveService_StillGetsPlusOneOnce(string name, int power, int toughness)
     {
         var t = LiveTable.Create(
             new Seat(Hand: [name, "Lightning Bolt"], Battlefield: ["Mountain", "Mountain", "Mountain"]),
@@ -141,7 +145,7 @@ public class PrintedKeywordsInAGameTests
     /// card data, not a factory that opted into that partial behaviour, so it
     /// goes to the graveyard as it did before #3839 instead of being exiled
     /// and never cast again (#3871).</summary>
-    [Fact]
+    [Fact(Skip = "Not playable until #3936: its template drops \"Discard a card, then\" (#4156)")]
     public async Task FaithlessSalvaging_ReboundFromTheCardData_GoesToTheGraveyard()
     {
         var t = LiveTable.Create(

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Prairie Stream	hash	57e425f92217736f	
+Prairie Stream	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Plains Island
+Prairie Stream	1	family:enters-tapped-unless-basic-lands(2)	This land enters tapped unless you control two or more basic lands.

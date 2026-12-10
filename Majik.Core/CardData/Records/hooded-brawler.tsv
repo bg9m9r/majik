@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hooded Brawler	hash	5c127fc8e2668c4e	
+Hooded Brawler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Snake Warrior 3/2
+Hooded Brawler	1	LinesBesideArmyTokenAndExertInAGameTests.ExertedAsItAttacks_ItGetsThePrintedBonusUntilEndOfTurn	You may exert this creature as it attacks. When you do, it gets +2/+2 until end of turn.

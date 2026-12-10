@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -87,7 +88,7 @@ public class SternScoldingTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -115,7 +116,7 @@ public class SternScoldingTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -143,15 +144,16 @@ public class SternScoldingTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
-        await _flow.CastAsync(
+        // CR 601.2c: a 3/3 is no legal target as the spell is cast (#4046), so
+        // the cast is reversed and nothing happens to it.
+        var cast = () => _flow.CastAsync(
             _alice, card,
             SternScoldingFactory.BuildSpellDefinition(o => o, _stack),
             agent, ctx, alternativeCost: null);
-
-        _resolver.ResolveTop(_stack);
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not a legal target*");
 
         bobCreature.Zone.Should().NotBe(ZoneType.Graveyard,
             because: "Stern Scolding does not counter a 3/3 creature spell (both P and T > 2)");
@@ -170,7 +172,7 @@ public class SternScoldingTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         // CR 601.2c: the target is already illegal when the spell is cast, so

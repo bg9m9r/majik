@@ -3,7 +3,9 @@ using Majik.Core.Api;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
+using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -16,11 +18,6 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class PromptFanOutTests
 {
-    private static RemoteAgent Seat(GameFacade facade, string field) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
-
     [Fact]
     public async Task ALaterObserver_GetsTheFullPayload_EvenIfAnEarlierObserverAnsweredSynchronously()
     {
@@ -28,8 +25,8 @@ public class PromptFanOutTests
         var facade = GameFacade.Create("Alice", "Bob", deck, deck.Select(_ => (ICard)new Land("Mountain")).ToList());
         var land = new Land("Forest");
         land.SetOwner(facade.Alice); land.SetController(facade.Alice);
-        facade.Alice.Zones.Hand.AddCard(land); land.SetZone(Majik.Core.Zones.ZoneType.Hand);
-        var alice = Seat(facade, "_aliceAgent");
+        facade.Place(facade.Alice, land, ZoneType.Hand);
+        var alice = facade.AliceAgent();
 
         var answered = 0;
         using var first = facade.SubscribePrompts(p =>
@@ -52,7 +49,7 @@ public class PromptFanOutTests
 
         await facade.StartAsync();
 
-        var prompt = await seenBySecond.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var prompt = await seenBySecond.Task.WaitAsync(HangGuard.Bound);
         prompt.ExpectedKinds.Should().Contain(nameof(PassPriorityCommand));
         prompt.LegalActions.Should().NotBeNull("the payload is captured before anyone can answer the prompt");
         prompt.LegalActions!.PlayableLandIds.Should().Contain(land.InstanceId);
@@ -72,8 +69,8 @@ public class PromptFanOutTests
         {
             var deck = Enumerable.Range(0, 20).Select(_ => (ICard)new Land("Forest")).ToList();
             var facade = GameFacade.Create("Alice", "Bob", deck, deck.ToList());
-            var alice = Seat(facade, "_aliceAgent");
-            var bob = Seat(facade, "_bobAgent");
+            var alice = facade.AliceAgent();
+            var bob = facade.BobAgent();
             var observed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var started = 0;
             using var sub = facade.SubscribePrompts(p =>
@@ -85,7 +82,7 @@ public class PromptFanOutTests
             });
 
             await facade.StartAsync();
-            if (!await observed.Task.WaitAsync(TimeSpan.FromSeconds(10))) settledEarly++;
+            if (!await observed.Task.WaitAsync(HangGuard.Bound)) settledEarly++;
         }
         settledEarly.Should().Be(0, "SubmitAsync must not be released by the pulse of the prompt it answered");
     }

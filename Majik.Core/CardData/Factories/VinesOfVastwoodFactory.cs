@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -14,12 +15,11 @@ namespace Majik.Core.CardData.Factories;
 /// <summary>
 /// Named-card factory for Vines of Vastwood (Zendikar, {G}).
 ///
-/// Instant. Oracle text:
+/// Instant. Oracle text (Scryfall, verified):
 ///   "Kicker {G} (You may pay an additional {G} as you cast this spell.)
-///    Choose target creature an opponent doesn't control. That creature
-///    can't be the target of spells or abilities your opponents control
-///    this turn. If this spell was kicked, that creature gets +4/+4 until
-///    end of turn."
+///    Target creature can't be the target of spells or abilities your
+///    opponents control this turn. If this spell was kicked, that creature
+///    gets +4/+4 until end of turn."
 ///
 /// ## Implemented (v1)
 /// - Instant card with printed mana cost {G}. CR 702.33 — Kicker is
@@ -32,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 /// - "Kicker" keyword marker attached via <see cref="CardDefBuilder.WithKeyword"/>
 ///   for shape observability (same posture as Burst Lightning's kicker shape).
 /// - <see cref="BuildDefinition"/> wires the resolve body:
-///   1..1 "target creature an opponent doesn't control"
+///   1..1 "target creature"
 ///   <see cref="TargetRequest"/>. On resolve:
 ///   1. CR 608.2b — if the target isn't a Creature on the battlefield, the
 ///      whole effect no-ops.
@@ -41,11 +41,11 @@ namespace Majik.Core.CardData.Factories;
 ///      The engine's printed oracle wording resolves through
 ///      <see cref="Majik.Core.Targeting.TargetLegality"/>, which honours
 ///      the Hexproof keyword. Registered as a
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 ///      <see cref="Creature.ActiveEffects"/>.
 ///   3. If the spell was kicked (read via <see cref="Card.WasKicked"/> on
 ///      the passed-in card reference, CR 702.33b — checked at resolve
-///      time), additionally register a <see cref="PumpUntilEndOfTurnEffect"/>
+///      time), additionally register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///      (+4, +4) on the same target.
 ///
 /// <para>The Hexproof grant is a slight strengthening of the printed
@@ -54,14 +54,9 @@ namespace Majik.Core.CardData.Factories;
 /// opponents' permanents), which is exactly what Vines' "can't be the
 /// target of spells or abilities your opponents control" expresses.</para>
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Target-selection controller predicate</b>: the
-///   <see cref="TargetRequest.Description"/> conveys "creature an
-///   opponent doesn't control" but the engine's structural target
-///   filtering does not enforce control predicates from the description
-///   string. Callers (tests, bot) supply legal candidates per the
-///   description; the resolve body still no-ops on illegal targets via
-///   the standard CR 608.2b guard.
+/// #4369 — the request said "target creature an opponent doesn't
+/// control", a restriction not on the printed card ("Target creature"):
+/// any creature is a legal target (CR 115.1).
 /// </summary>
 [CardName("Vines of Vastwood")]
 public static class VinesOfVastwoodFactory
@@ -109,12 +104,12 @@ public static class VinesOfVastwoodFactory
 
     /// <summary>
     /// Build the resolve <see cref="SpellDefinition"/>. Single 1..1
-    /// "target creature an opponent doesn't control" request. On
+    /// "target creature" request. On
     /// resolution:
     /// <list type="bullet">
     /// <item>If the target is no longer a <see cref="Creature"/> on the
     ///   battlefield, the whole effect no-ops (CR 608.2b).</item>
-    /// <item>Otherwise register a <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+    /// <item>Otherwise register a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
     ///   granting <see cref="GrantedHexproof"/> until end of turn — this
     ///   delivers the printed "can't be target of opponents' spells or
     ///   abilities this turn" clause via the engine's existing Hexproof
@@ -122,7 +117,7 @@ public static class VinesOfVastwoodFactory
     ///   (CR 702.11b).</item>
     /// <item>If the spell was kicked (<see cref="Card.WasKicked"/> on
     ///   <paramref name="card"/>, CR 702.33b — checked at resolve), also
-    ///   register a <see cref="PumpUntilEndOfTurnEffect"/>(+4, +4).</item>
+    ///   register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+4, +4).</item>
     /// </list>
     /// </summary>
     /// <param name="card">The cast card instance — the resolve body
@@ -138,11 +133,7 @@ public static class VinesOfVastwoodFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature an opponent doesn't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -160,7 +151,7 @@ public static class VinesOfVastwoodFactory
     private static void Resolve(object raw, bool wasKicked)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
@@ -168,7 +159,7 @@ public static class VinesOfVastwoodFactory
         // your opponents control". Registered as a Layer-6 keyword grant with
         // EOT expiry (CR 514.2).
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedHexproof));
 
         // CR 702.33b — "If this spell was kicked" is sampled at resolve time.
         // KickerAdditionalCost.Pay stamps Card.WasKicked at cast-announcement;
@@ -176,7 +167,7 @@ public static class VinesOfVastwoodFactory
         if (wasKicked)
         {
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, KickedPumpAmount, KickedPumpAmount));
+                PtEffects.PumpUntilEndOfTurn(target, KickedPumpAmount, KickedPumpAmount));
         }
     }
 }

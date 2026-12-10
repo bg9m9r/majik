@@ -5,7 +5,9 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -21,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Exile target nonland permanent</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/>
 ///   with a single 1..1 "target nonland permanent" <see cref="TargetRequest"/>.
-///   The live <c>CandidateGatherer</c> walks every player's battlefield,
+///   The live target filter walks every player's battlefield,
 ///   yielding permanents whose card-type set does NOT include
 ///   <see cref="CardType.Land"/> (CR 305 — Lands are a card type, not a
 ///   subtype, so the filter rejects e.g. Dryad Arbor too).
@@ -86,20 +88,15 @@ public static class AnguishedUnmakingFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonland permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every nonland permanent
-                    // on any battlefield. Removal intent in the bot's
-                    // ranker pushes opponent permanents up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => !c.HasType(CardType.Land))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonland permanent",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => !c.HasType(CardType.Land))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -138,7 +135,7 @@ public static class AnguishedUnmakingFactory
                             // half fizzles on an illegal target (printed
                             // wording is two consecutive sentences with no
                             // conditional gate).
-                            caster.LoseLife(CasterLifeLoss);
+                            Fx.LoseLife(caster, CasterLifeLoss);
                         }),
                 };
             });

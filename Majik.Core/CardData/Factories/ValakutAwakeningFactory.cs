@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -160,7 +161,6 @@ public static class ValakutAwakeningFactory
                         // Append = BOTTOM of library (top is index 0 — see
                         // Fx.DrawCards, which draws the first card).
                         caster.Zones.Library.AddCard(card);
-                        card.SetZone(ZoneType.Library);
                         bottomedCount++;
                     }
 
@@ -183,25 +183,25 @@ public static class ValakutAwakeningFactory
         var hand = caster.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return Array.Empty<ICard>();
 
-        var agent = ctx.AgentFor(caster);
-        if (agent == null) return Array.Empty<ICard>();
+        if (!ctx.Decisions.IsSeated(caster)) return Array.Empty<ICard>();
 
         try
         {
             // "Any number": zero up to the whole hand. Not the London-mulligan
             // bottom prompt, which demands exactly its count (a remote seat
             // would have had to bottom its whole hand).
-            var chosen = await agent.ChooseAsync(
-                    ctx.Game!,
+            var chosen = await ctx.Decisions.Ask(DeclarativeChoice.Of(
+                    caster,
+                    ctx.Game,
                     new ChoiceRequest(
                         ChoiceKind.PickN,
                         $"{CardName}: put any number of cards from your hand on the bottom of your library",
                         Min: 0,
                         Max: hand.Count,
-                        Candidates: hand.Cast<object>().ToList()),
+                        Candidates: hand.Cast<object>().ToList())),
                     ctx.Ct)
                 .ConfigureAwait(false);
-            return chosen?.OfType<ICard>().ToList() ?? (IReadOnlyList<ICard>)Array.Empty<ICard>();
+            return chosen.Cast<ICard>().ToList();
         }
         catch
         {

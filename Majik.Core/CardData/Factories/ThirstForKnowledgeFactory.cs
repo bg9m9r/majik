@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -96,16 +97,7 @@ public static class ThirstForKnowledgeFactory
                 // flags the player for the SBA loss (CR 704.5b) and
                 // short-circuits the remaining draws.
                 // ----------------------------------------------------------
-                for (var i = 0; i < DrawCount; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                await Fx.DrawCardsAsync(caster, DrawCount, ctx).ConfigureAwait(false);
 
                 // ----------------------------------------------------------
                 // CR 701.16 + the printed "unless" rider — "discard two
@@ -163,20 +155,14 @@ public static class ThirstForKnowledgeFactory
             return null;
         }
 
-        if (agent != null)
-        {
-            var pick = await agent.ChooseFromHandAsync(caster, hand, BotIntent.Discard).ConfigureAwait(false);
-            if (pick != null && pick.Zone == ZoneType.Hand)
-            {
-                return pick;
-            }
-            // null = decline. The discard here is mandatory; fall through to
-            // the deterministic pick so the rules-effect stays observable.
-        }
-
         // Deterministic default: prefer an artifact (lose one card, not
         // two), else the last card in hand (mirrors FaithlessLooting).
-        return hand.FirstOrDefault(IsArtifact) ?? hand[^1];
+        var otherwise = hand.FirstOrDefault(IsArtifact) ?? hand[^1];
+        return agent != null
+            ? await AgentDecisions.Of(agent)
+                .FromHandAsync(caster, hand, BotIntent.Discard, otherwise: otherwise)
+                .ConfigureAwait(false)
+            : otherwise;
     }
 
     private static void Discard(Player caster, ICard card)

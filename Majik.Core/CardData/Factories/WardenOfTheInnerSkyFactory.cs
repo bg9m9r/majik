@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
@@ -169,13 +170,12 @@ public static class WardenOfTheInnerSkyFactory
                 // when an agent is registered, all-bottom default otherwise
                 // (same body as Stormwing Entity's ETB scry).
                 var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (peeked.Count == 0) return;
+                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
-                var agent = ctx.AgentFor(controller);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                    decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
                         .ConfigureAwait(false);
                 }
                 else
@@ -186,7 +186,7 @@ public static class WardenOfTheInnerSkyFactory
                         TopOrder: Array.Empty<ICard>());
                 }
 
-                ScryAction.Apply(controller, peeked.Count, decision);
+                ScryAction.Apply(controller, ScryAmount, decision);
             });
 
         var activated = new ActivatedAbility(

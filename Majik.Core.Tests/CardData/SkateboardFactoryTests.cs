@@ -21,8 +21,8 @@ namespace Majik.Core.Tests.CardData;
 /// - NamedCardFactory dispatch.
 /// - ETB trigger present + taps the chosen target permanent.
 /// - ETB trigger no-op when target has left the battlefield (CR 608.2b).
-/// - Static +1/+0 boost via <see cref="AttachedBoostEffect"/> (Layer 7c).
-/// - Haste grant on equipped creature via <see cref="GrantAbilityEffect"/>
+/// - Static +1/+0 boost via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> (Layer 7c).
+/// - Haste grant on equipped creature via <c>AbilityEffects</c>
 ///   (Layer 6); revoked on detach.
 /// - Shape-only path: Haste marker lives on the Skateboard card itself.
 /// - Equip {1} activated ability shape.

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -52,6 +53,10 @@ public static class ScorchingDragonfireFactory
     public static Instant Create(Player owner) =>
         (Instant)CardDefRuntime.Build(Define(), owner);
 
+    /// <summary>The live game's cast (#3979): the card's own definition, so its replacement rider is registered on the casting game's bus (before this the cast bound a generic template, which has no rider).</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Replacements);
+
     /// <summary>
     /// Build the resolve-time <see cref="SpellDefinition"/>. Single 1..1
     /// "target creature or planeswalker" request; on resolution the chosen
@@ -77,19 +82,16 @@ public static class ScorchingDragonfireFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature or planeswalker",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal,
-                    // Agent-prompt: every creature + planeswalker on the
-                    // battlefield across all players (CR 302 / CR 306).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                                 || c.HasType(CardType.Planeswalker))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or planeswalker",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                     || c.HasType(CardType.Planeswalker))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {

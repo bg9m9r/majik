@@ -129,12 +129,14 @@ internal static class BotDeckSideboards
                 "Brotherhood's End",
             },
 
-            // Goryo's Vengeance (Esper reanimator) — discard, counters, GY hate.
+            // Goryo's Vengeance (Esper reanimator) — counters, removal, GY hate.
             ["GoryoVengeance"] = new[]
             {
-                "Thoughtseize", "Thoughtseize",
-                "Force of Negation", "Force of Negation",
-                "Prismatic Ending", "Prismatic Ending",
+                "Force of Negation",
+                "Prismatic Ending",
+                "Plague Engineer", "Plague Engineer",
+                "Sheoldred's Edict",
+                "Get Lost",
                 "Fatal Push", "Fatal Push",
                 "Surgical Extraction", "Surgical Extraction",
                 "Faerie Macabre", "Faerie Macabre",
@@ -142,12 +144,13 @@ internal static class BotDeckSideboards
                 "Dispel",
             },
 
-            // Living End (Temur cascade) — free counters, GY hate, sweeper hate.
+            // Living End (Temur cascade) — GY, artifact + creature answers. What is
+            // added for #4982 is a land or has mana value 3 or more, so cascade passes it.
             ["LivingEnd"] = new[]
             {
-                "Force of Negation", "Force of Negation",
-                "Subtlety", "Subtlety",
-                "Endurance", "Endurance",
+                "Boseiju, Who Endures", "Boseiju, Who Endures",
+                "Brotherhood's End", "Brotherhood's End",
+                "Sentinel of the Nameless City", "Sentinel of the Nameless City",
                 "Faerie Macabre", "Faerie Macabre",
                 "Force of Vigor", "Force of Vigor",
                 "Brazen Borrower", "Brazen Borrower",
@@ -175,8 +178,9 @@ internal static class BotDeckSideboards
             // Grixis Reanimator — discard, counters, removal, GY hate.
             ["GrixisReanimator"] = new[]
             {
-                "Thoughtseize", "Thoughtseize",
-                "Fatal Push", "Fatal Push",
+                "Thoughtseize",
+                "Sheoldred's Edict", "Sheoldred's Edict",
+                "Plague Engineer",
                 "Counterspell", "Counterspell",
                 "Surgical Extraction", "Surgical Extraction",
                 "Abrade", "Abrade",
@@ -185,16 +189,17 @@ internal static class BotDeckSideboards
                 "Blood Moon",
             },
 
-            // Dimir Midrange — counters, removal, discard, GY hate.
+            // Dimir Midrange — counters, removal, sweepers, GY hate.
             ["DimirMidrange"] = new[]
             {
-                "Counterspell", "Counterspell",
+                "Counterspell",
                 "Mystical Dispute", "Mystical Dispute",
-                "Fatal Push", "Fatal Push",
+                "Sheoldred's Edict", "Sheoldred's Edict",
                 "Go for the Throat", "Go for the Throat",
-                "Thoughtseize", "Thoughtseize",
+                "Plague Engineer", "Plague Engineer",
                 "Surgical Extraction", "Surgical Extraction",
                 "Damnation", "Damnation",
+                "Toxic Deluge",
                 "Dispel",
             },
 
@@ -225,12 +230,13 @@ internal static class BotDeckSideboards
                 "Nature's Claim", "Nature's Claim",
             },
 
-            // Esper Blink (UWB value) — free interaction, discard, answers.
+            // Esper Blink (UWB value) — free interaction, removal, answers.
             ["EsperBlink"] = new[]
             {
-                "Solitude", "Solitude",
+                "Plague Engineer", "Plague Engineer",
                 "Subtlety", "Subtlety",
-                "Thoughtseize", "Thoughtseize",
+                "Sheoldred's Edict",
+                "Get Lost",
                 "Prismatic Ending", "Prismatic Ending",
                 "Force of Negation", "Force of Negation",
                 "Rest in Peace", "Rest in Peace",
@@ -238,12 +244,13 @@ internal static class BotDeckSideboards
                 "Dovin's Veto", "Dovin's Veto",
             },
 
-            // Sultai Midrange (BUG) — counters, removal, free elementals + GY hate.
+            // Sultai Midrange (BUG) — counters, removal, artifact/enchantment + GY hate.
             ["SultaiMidrange"] = new[]
             {
                 "Force of Negation", "Force of Negation",
-                "Subtlety", "Subtlety",
-                "Endurance", "Endurance",
+                "Nature's Claim", "Nature's Claim",
+                "Endurance",
+                "Plague Engineer",
                 "Fatal Push", "Fatal Push",
                 "Go for the Throat", "Go for the Throat",
                 "Veil of Summer", "Veil of Summer",
@@ -254,10 +261,10 @@ internal static class BotDeckSideboards
             // Mono-Black Midrange (Necrodominance) — discard, edicts, GY hate.
             ["MonoBlackMidrange"] = new[]
             {
-                "Thoughtseize", "Thoughtseize",
+                "Plague Engineer", "Plague Engineer",
                 "Duress", "Duress",
                 "Sheoldred's Edict", "Sheoldred's Edict",
-                "Fatal Push", "Fatal Push",
+                "Pithing Needle", "Pithing Needle",
                 "Go for the Throat", "Go for the Throat",
                 "Toxic Deluge", "Toxic Deluge",
                 "Leyline of the Void", "Leyline of the Void",
@@ -267,7 +274,7 @@ internal static class BotDeckSideboards
             // Azorius Blink (UW flicker) — counters, removal, sweepers, hate.
             ["AzoriusBlink"] = new[]
             {
-                "Path to Exile", "Path to Exile",
+                "Get Lost", "Get Lost",
                 "Prismatic Ending", "Prismatic Ending",
                 "Counterspell", "Counterspell",
                 "Dovin's Veto", "Dovin's Veto",
@@ -277,10 +284,10 @@ internal static class BotDeckSideboards
                 "Disenchant", "Disenchant",
             },
 
-            // Azorius Control (UW) — counters, sweepers, free pitch, hate.
+            // Azorius Control (UW) — counters, sweepers, removal, hate.
             ["AzoriusControl"] = new[]
             {
-                "Solitude", "Solitude",
+                "Get Lost", "Get Lost",
                 "Subtlety", "Subtlety",
                 "Dovin's Veto", "Dovin's Veto",
                 "Mystical Dispute", "Mystical Dispute",
@@ -294,33 +301,33 @@ internal static class BotDeckSideboards
             // Boros Land Destruction (RW prison) — moon effects + answers.
             ["BorosLandDestruction"] = new[]
             {
-                "Blood Moon", "Blood Moon",
+                "Blood Moon",
                 "Magus of the Moon", "Magus of the Moon",
                 "Path to Exile", "Path to Exile",
                 "Deflecting Palm", "Deflecting Palm",
                 "Smash to Smithereens", "Smash to Smithereens",
                 "Rest in Peace", "Rest in Peace",
                 "Wear // Tear", "Wear // Tear",
-                "Brotherhood's End",
+                "Brotherhood's End", "Brotherhood's End",
             },
 
-            // Rhinos (Temur cascade) — free counters, GY + artifact hate.
+            // Rhinos (Temur cascade) — GY + artifact hate, sweepers. What is added
+            // for #4982 is a land or has mana value 3 or more, so cascade passes it.
             ["Rhinos"] = new[]
             {
-                "Force of Negation", "Force of Negation",
-                "Subtlety", "Subtlety",
-                "Endurance", "Endurance",
+                "Endurance", "Endurance", "Endurance",
+                "Brotherhood's End", "Brotherhood's End",
                 "Force of Vigor", "Force of Vigor",
                 "Mystic Snake", "Mystic Snake",
                 "Brazen Borrower", "Brazen Borrower",
                 "Veil of Summer", "Veil of Summer",
-                "Boseiju, Who Endures",
+                "Boseiju, Who Endures", "Boseiju, Who Endures",
             },
 
             // Domain Zoo (5c aggro) — removal, hate, free pitch elementals.
             ["DomainZoo"] = new[]
             {
-                "Leyline Binding", "Leyline Binding",
+                "Wear // Tear", "Wear // Tear",
                 "Path to Exile", "Path to Exile",
                 "Solitude", "Solitude",
                 "Endurance", "Endurance",
@@ -328,32 +335,6 @@ internal static class BotDeckSideboards
                 "Veil of Summer", "Veil of Summer",
                 "Get Lost", "Get Lost",
                 "Tear Asunder",
-            },
-
-            // Gruul Broodscale (RG combo) — artifact/enchantment hate + dig protection.
-            ["GruulBroodscale"] = new[]
-            {
-                "Force of Vigor", "Force of Vigor",
-                "Nature's Claim", "Nature's Claim",
-                "Abrade", "Abrade",
-                "Veil of Summer", "Veil of Summer",
-                "Endurance", "Endurance",
-                "Pick Your Poison", "Pick Your Poison",
-                "Boseiju, Who Endures", "Boseiju, Who Endures",
-                "Blood Moon",
-            },
-
-            // Eldrazi Broodscale (colorless combo) — colorless answers + hate.
-            ["EldraziBroodscale"] = new[]
-            {
-                "Warping Wail", "Warping Wail",
-                "Dismember", "Dismember",
-                "Ceremonious Rejection", "Ceremonious Rejection",
-                "Walking Ballista",
-                "Haywire Mite", "Haywire Mite",
-                "Soul-Guide Lantern", "Soul-Guide Lantern",
-                "Pithing Needle", "Pithing Needle",
-                "Chalice of the Void", "Chalice of the Void",
             },
 
             // Azorius Lotus Belcher (WU artifact-combo control) — extra free /

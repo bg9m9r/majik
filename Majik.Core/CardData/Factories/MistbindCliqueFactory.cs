@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -46,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 /// counts as a Faerie for Spellstutter Sprite / Scion of Oona purposes.
 ///
 /// ## Target gathering at choose time
-/// The <see cref="TargetRequest.CandidateGatherer"/> enumerates all players
+/// The target filter enumerates all players
 /// in the game from <see cref="GameContext.AllPlayers"/>. The bot can
 /// rationally pick an opponent — Mistbind's tap-all-lands ETB is a
 /// classic UB Faeries upkeep-tempo play.
@@ -64,7 +65,7 @@ public static class MistbindCliqueFactory
     /// ETB triggered ability is attached but not registered. Suitable for
     /// shape / dispatcher tests; the ETB effect can still be driven
     /// manually via <see cref="TriggeredAbility.SetChosenTargets"/> +
-    /// <see cref="IEffect.Execute"/>.
+    /// <see cref="IEffect.ExecuteAsync"/>.
     /// </summary>
     public static Creature Create(Player owner) =>
         Create(owner, triggers: null);
@@ -108,9 +109,9 @@ public static class MistbindCliqueFactory
         TriggeredAbility? etb = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Mistbind Clique — tap all lands target player controls (CR 701.20)",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -133,7 +134,7 @@ public static class MistbindCliqueFactory
                     .ToList();
                 foreach (var land in lands)
                 {
-                    if (!land.IsTapped) land.Tap();
+                    Majik.Core.Primitives.Fx.Tap(land, rc.You(card));
                 }
             });
 
@@ -146,18 +147,7 @@ public static class MistbindCliqueFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // No specialised intent — bot's player-targeting picker
-                    // defaults to choosing an opponent for a tempo-negative
-                    // effect like "tap all your lands".
-                    Intent: BotIntent.None,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Player(), bringsItsPool: true),
             });
 
         card.AddAbility(etb);

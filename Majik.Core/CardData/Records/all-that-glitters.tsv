@@ -1,0 +1,5 @@
+card	line	proved by	text
+All That Glitters	hash	fa9dfbed9afa9066	
+All That Glitters	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Enchantment — Aura
+All That Glitters	1	AuraSpellsInAGameTests.AllThatGlitters_OnAnOpponentsCreature_CountsItsControllersPermanents, AuraSpellsInAGameTests.AllThatGlitters_PumpsPerArtifactAndEnchantment	Enchant creature
+All That Glitters	2	AuraSpellsInAGameTests.AllThatGlitters_OnAnOpponentsCreature_CountsItsControllersPermanents, AuraSpellsInAGameTests.AllThatGlitters_PumpsPerArtifactAndEnchantment	Enchanted creature gets +1/+1 for each artifact and/or enchantment you control.

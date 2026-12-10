@@ -30,7 +30,7 @@ namespace Majik.Core.Game;
 /// This type backs each registry's store with an
 /// <see cref="System.Threading.AsyncLocal{T}"/> scope installed for the
 /// duration of a game's driver run (see
-/// <see cref="GameRegistryScope.PushForGame"/>), mirroring
+/// <see cref="Majik.Core.Game.Game.EnterScope"/>), mirroring
 /// <see cref="LogicalClockScope"/>. The AsyncLocal flows across every
 /// <c>await</c> continuation the engine hits, so every effect closure that
 /// resolves the active store — on whatever threadpool thread the

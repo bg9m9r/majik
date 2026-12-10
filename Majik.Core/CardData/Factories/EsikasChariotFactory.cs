@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -20,12 +21,8 @@ namespace Majik.Core.CardData.Factories;
 ///   "Crew 4."
 ///
 /// ## Implemented (v1)
-/// - Shell: <see cref="Creature"/> with <see cref="CardType.Artifact"/>
-///   additively stamped (CR 301.1 / 302.1 — the "Artifact Vehicle"
-///   multi-type pattern; vehicles are modelled as Creature shells with
-///   <c>BasePower</c>/<c>BaseToughness</c> = 4/4 so <see cref="CardData.Vehicles.CrewAction"/>
-///   can register a one-turn <see cref="Majik.Core.Effects.VehicleCrewEffect"/>
-///   that ships the 4/4 into the working <see cref="Majik.Core.Effects.CreatureCharacteristics"/>).
+/// - An artifact that is not a creature until crewed (CR 301.7); its printed
+///   4/4 applies while it is one.
 ///   Legendary supertype + Vehicle subtype attached.
 /// - <b>ETB trigger</b> (CR 603.1 / 603.6a): "When Esika's Chariot enters,
 ///   create two 2/2 green Cat creature tokens." Wired via
@@ -38,21 +35,19 @@ namespace Majik.Core.CardData.Factories;
 ///    target token you control." Wired via <see cref="Triggers.OnAttackSelf"/>.
 ///   The copy snapshots the target token's copiable values (name, P/T,
 ///   subtypes, keyword names) into a fresh <see cref="TokenFactory.CreateOnBattlefield"/>
-///   token, mirroring the v1 lossy <see cref="Majik.Core.Effects.CopyEffect"/>
+///   token, mirroring the v1 lossy <see cref="Majik.Core.Effects.CopyEffects"/>
 ///   semantics already used by Splinter Twin. Targeting is selector-driven
 ///   (deterministic auto-pick on the single-arg dispatcher path; production
 ///   callers supply a <c>Func&lt;Player, Creature?&gt;</c> picker to scope
 ///   to "target token you control").
-/// - <b>Crew 4</b> (CR 702.122): surfaced via <see cref="CrewCost"/> so
-///   callers route through <see cref="CardData.Vehicles.CrewAction.Crew"/>.
-///   Crew is structural data on this factory (no activated ability surface
-///   yet — the engine's <c>CrewAction</c> is invoked directly by tests /
-///   bots, same shape as the rest of the vehicle MVP).
+/// - <b>Crew 4</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
+///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
+///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
 /// ## Targeting (CR 115.1)
 /// - <b>"copy of TARGET token you control"</b>: the attack trigger declares
 ///   a 1..1 <see cref="Majik.Core.Players.Agents.TargetRequest"/> with a live
-///   CandidateGatherer scoping to the controller's token permanents, so the
+///   target filter scoping to the controller's token permanents, so the
 ///   choice routes through the shared prod targeting seam
 ///   (<see cref="TriggerManager.PutPendingTriggersOnStackAsync"/> →
 ///   <see cref="Majik.Core.Targeting.TargetCollection.CollectAsync"/> →
@@ -66,12 +61,7 @@ namespace Majik.Core.CardData.Factories;
 ///   token's P/T + keywords are snapshotted at resolve time. If the
 ///   targeted token's characteristics change later (counters, lord
 ///   anthems), the copy does NOT track them — aligns with existing
-///   <see cref="Majik.Core.Effects.CopyEffect"/> v1 lossiness.
-/// - <b>Vehicle-as-non-creature off the battlefield</b>: the shell is a
-///   <see cref="Creature"/>, so non-battlefield zone inspections see a
-///   "creature card" type that the printed face doesn't have until
-///   crewed. This is the same v1 simplification used by every other
-///   Vehicle modelled today (see <see cref="CardData.Vehicles.CrewActionTests"/>).
+///   <see cref="Majik.Core.Effects.CopyEffects"/> v1 lossiness.
 /// </summary>
 [CardName("Esika's Chariot")]
 public static class EsikasChariotFactory
@@ -90,7 +80,7 @@ public static class EsikasChariotFactory
     /// scoped to the chariot's controller. Suitable for dispatcher / shape
     /// tests.
     /// </summary>
-    public static Creature Create(Player owner) =>
+    public static Artifact Create(Player owner) =>
         Create(owner, zoneService: null, eventBus: null, triggers: null, copyTargetPicker: null);
 
     /// <summary>
@@ -105,7 +95,7 @@ public static class EsikasChariotFactory
     /// attack-trigger resolution to choose which token-creature the
     /// chariot's controller controls becomes the copy target.
     /// </summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         ZoneService? zoneService,
         IEventBus? eventBus,
@@ -114,19 +104,14 @@ public static class EsikasChariotFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Esika's Chariot is an Artifact (Vehicle). The
-        // base Creature constructor only registers CardType.Creature, so
-        // additively flag the Artifact type for HasType-based lookups
-        // (mirrors Wurmcoil Engine's multi-type shape).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -138,7 +123,7 @@ public static class EsikasChariotFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create two 2/2 Cat creature tokens",
-            rc => CreateTwoCatTokens(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateTwoCatTokens(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -156,7 +141,7 @@ public static class EsikasChariotFactory
         //    copy of target token you control."
         //
         // CR 115.1 — "target token you control" is a true TARGET. Declaring
-        // a 1..1 <see cref="TargetRequest"/> (with a live CandidateGatherer
+        // a 1..1 <see cref="TargetRequest"/> (with a live target filter
         // enumerating the controller's token creatures) routes the choice
         // through the shared prod targeting seam
         // (TriggerManager.PutPendingTriggersOnStackAsync →
@@ -171,7 +156,7 @@ public static class EsikasChariotFactory
         var attackEffect = Effect.WithContext(
             $"{CardName}: create a token that's a copy of target token you control",
             ctx => CreateCopyOfTargetToken(
-                controller: card.Controller ?? owner,
+                controller: ctx.You(card),
                 trigger: attackTrigger,
                 picker: copyTargetPicker,
                 zones: ResolvingGame.Zones(ctx, zoneService)));
@@ -219,23 +204,20 @@ public static class EsikasChariotFactory
     /// still scopes "you control" correctly) and restricted to token
     /// permanents (CR 111.10). MinTargets/MaxTargets = 1.
     /// </summary>
-    private static TargetRequest BuildCopyTargetRequest(Creature card, Player owner)
+    private static TargetRequest BuildCopyTargetRequest(Permanent card, Player owner)
     {
-        return new TargetRequest(
-            Description: "target token you control",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            CandidateGatherer: _ =>
-            {
-                var ctrl = card.Controller ?? owner;
-                if (ctrl == null) return Array.Empty<object>();
-                return ctrl.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
-                    .Where(c => c.IsToken && ReferenceEquals(c.Controller, ctrl))
-                    .Cast<object>()
-                    .ToList();
-            });
+        return TargetRequest.For(
+            TargetSpec.Matching(
+                "target token you control",
+                static view => {
+                    var ctrl = view.Viewer;
+                    if (ctrl == null) return Array.Empty<object>();
+                    return ctrl.Zones.Battlefield.GetCards()
+                        .OfType<Creature>()
+                        .Where(c => c.IsToken && ReferenceEquals(c.Controller, ctrl))
+                        .Cast<object>()
+                        .ToList();
+                }));
     }
 
     /// <summary>
@@ -260,7 +242,7 @@ public static class EsikasChariotFactory
     ///
     /// V1 copies are lossy snapshots (CR 706.2 copiable values approximated
     /// to name + base P/T + subtypes + keyword names), mirroring
-    /// <see cref="Majik.Core.Effects.CopyEffect"/>.
+    /// <see cref="Majik.Core.Effects.CopyEffects"/>.
     ///
     /// <para><c>internal</c> so other "copy of target token you control"
     /// factories reuse the identical mechanic verbatim — e.g.
@@ -293,6 +275,8 @@ public static class EsikasChariotFactory
 
         var spec = new TokenFactory.TokenSpec(
             Name: target.Name,
+            DefinedPowerToughness: target.CharacteristicPowerToughness,
+            OwnModifier: target.PowerToughnessModifier,
             Power: target.BasePower,
             Toughness: target.BaseToughness,
             Subtypes: target.Subtypes.ToList(),

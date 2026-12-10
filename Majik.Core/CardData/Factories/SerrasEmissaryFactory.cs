@@ -1,6 +1,8 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -39,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   on the Emissary's zone / current controller.
 /// - <b>Creatures half — "...and creatures you control have protection from
 ///   the chosen card type"</b> — a Layer-6
-///   <see cref="GrantAbilityToGroupStaticEffect"/> granting a
+///   <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/> granting a
 ///   <see cref="ProtectionAbility"/> (the chosen type's plural quality) to
 ///   every creature the controller controls, with live membership; the
 ///   existing creature-side protection seams
@@ -67,11 +69,19 @@ public static class SerrasEmissaryFactory
     {
         CardType.Artifact, CardType.Creature, CardType.Enchantment,
         CardType.Instant, CardType.Land, CardType.Planeswalker, CardType.Sorcery,
+        CardType.Kindred,
     };
 
     /// <summary>Shape-only build (no live registries).</summary>
     public static Creature Create(Player owner) =>
         Create(owner, continuousEffects: null, replacements: null, triggers: null, eventBus: null);
+
+    /// <summary>The real game's build (#4006): its enters ability puts the player's damage shield (CR 615) on the bus of the game it resolves in; before this the deck build passed nothing and the shield was never made. The creatures' protection, a continuous effect, is not wired here (follow-up item).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Create(ctx.Owner, continuousEffects: null, replacements: null, triggers: null, eventBus: ctx.Services.EventBus);
+    }
 
     /// <summary>
     /// Fully wired build. <paramref name="continuousEffects"/> backs the
@@ -80,7 +90,7 @@ public static class SerrasEmissaryFactory
     /// type trigger; <paramref name="eventBus"/> the group-grant + player-static
     /// LTB teardown. Any may be null (the clause is skipped).
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ContinuousEffectsService? continuousEffects,
         ReplacementBus? replacements,
@@ -144,7 +154,9 @@ public static class SerrasEmissaryFactory
         if (controller == null) return;
 
         var chosen = await ChooseTypeAsync(controller, ctx).ConfigureAwait(false);
-        Grant(card, token, chosen, continuousEffects, replacements, eventBus);
+        // #4006 — the player's damage shield goes on the bus of the game the
+        // ability resolves in (a simulated copy's, not the live game's).
+        Grant(card, token, chosen, continuousEffects, ResolvingGame.Replacements(ctx) ?? replacements, eventBus);
     }
 
     /// <summary>CR 702.16 — apply both halves of Serra's Emissary's protection
@@ -177,9 +189,9 @@ public static class SerrasEmissaryFactory
                 card,
                 continuousEffects,
                 eventBus,
-                scope: p => p is Creature && ReferenceEquals(p.Controller, card.Controller),
-                abilityFactory: _ => new IAbility[] { new ProtectionAbility(quality) },
-                membershipProvider: () => ControllerBattlefieldCreatures(card));
+                ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
+                GrantedAbility.Protection(quality),
+                () => ControllerBattlefieldCreatures(card));
             lifecycle.Attach();
         }
     }
@@ -187,8 +199,7 @@ public static class SerrasEmissaryFactory
     private static async System.Threading.Tasks.ValueTask<CardType> ChooseTypeAsync(
         Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
-        if (agent == null || ctx.Game == null) return CardType.Creature;
+        if (ctx.Game == null || !ctx.Decisions.IsSeated(controller)) return CardType.Creature;
 
         var req = new ChoiceRequest(
             ChoiceKind.PickOne,
@@ -196,9 +207,9 @@ public static class SerrasEmissaryFactory
             Min: 1, Max: 1,
             Candidates: ChoosableTypes.Cast<object>().ToList());
 
-        var picked = await agent.ChooseAsync(ctx.Game, req, ctx.Ct).ConfigureAwait(false);
-        if (picked != null && picked.Count > 0 && picked[0] is CardType t) return t;
-        return CardType.Creature;
+        var picked = await ctx.Decisions.Ask(DeclarativeChoice.Of(controller, ctx.Game, req), ctx.Ct)
+            .ConfigureAwait(false);
+        return (CardType)picked[0];
     }
 
     private static IEnumerable<Permanent> ControllerBattlefieldCreatures(Creature emissary)
@@ -223,6 +234,7 @@ public static class SerrasEmissaryFactory
         CardType.Planeswalker => "planeswalkers",
         CardType.Instant => "instants",
         CardType.Sorcery => "sorceries",
+        CardType.Kindred => "kindreds",
         _ => type.ToString().ToLowerInvariant() + "s",
     };
 }

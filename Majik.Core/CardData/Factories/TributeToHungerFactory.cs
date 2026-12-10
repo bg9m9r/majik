@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -73,11 +74,7 @@ public static class TributeToHungerFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target opponent",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Opponent(), BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -94,15 +91,15 @@ public static class TributeToHungerFactory
                             // they control, whoever owns it (the shared sacrifice
                             // choice; the first eligible one with no agent).
                             var pick = await SacrificeChoice.ChooseAsync(rc, opponent,
-                                c => c is Creature, "Choose a creature to sacrifice")
-                                .ConfigureAwait(false) as Creature;
+                                SacrificeChoice.IsCreature, "Choose a creature to sacrifice")
+                                .ConfigureAwait(false);
 
                             if (pick == null) return; // no creatures → no-op
 
                             // Capture toughness BEFORE sacrifice — the permanent
                             // will no longer be accessible as a battlefield object
                             // after the zone move (CR 701.16).
-                            var toughness = pick.Toughness;
+                            var toughness = pick.GetEffectiveToughness();
 
                             // CR 701.16 — sacrifice: bypasses Indestructible /
                             // regeneration (unlike "destroy").

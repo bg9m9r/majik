@@ -120,9 +120,15 @@ public sealed class OpeningHandRevealAddManaTrigger
             // Defensive: skip if the card somehow left the hand mid-loop.
             if (card.Zone != ZoneType.Hand) continue;
 
-            var answer = await agent.ChooseOptionalAsync(
-                $"Reveal {card.Name} from your opening hand?",
-                BotIntent.Ramp, card.Name);
+            var answer = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(new Majik.Core.Decisions.YesNo(
+                evt.Player,
+                new Majik.Core.Decisions.DecisionContext(
+                    Majik.Core.Decisions.DecisionReason.May,
+                    $"Reveal {card.Name} from your opening hand?")
+                {
+                    Intent = BotIntent.Ramp,
+                    SourceName = card.Name,
+                }));
 
             if (!answer) continue;
 
@@ -149,21 +155,23 @@ public sealed class OpeningHandRevealAddManaTrigger
         // first-upkeep trigger but targeting PreCombatMain instead).
         var condition = Triggers.OnStepBegin(revealer, StepStateType.PreCombatMain);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{sourceCard.Name}: add {manaPayload} (opening-hand reveal rider, CR 103.6)",
-            () =>
+            rc =>
             {
+                var you = rc.YouOf(revealer);
                 // CR 605.1a — mana abilities resolve; the controller
                 // receives the mana immediately. Parse once inside the
                 // closure rather than at schedule time so the cost object
                 // is never stale even if future code adjusts the mana
                 // payload (currently it's always a constant string).
-                revealer.AddManaToPool(ManaCost.Parse(manaPayload));
+                you.AddManaToPool(ManaCost.Parse(manaPayload), rc.ManaSource(sourceCard as Card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         delayed = new DelayedTriggeredAbility(
             source: sourceCard,
             controller: revealer,
+            about: About.NoObject,
             condition: condition,
             effects: new IEffect[] { effect });
 

@@ -182,10 +182,8 @@ public sealed partial class ManaPaymentResolver
     /// <summary>#4094 — the mana in <paramref name="pool"/> that is restricted
     /// (CR 106.4): what it holds beyond <paramref name="unrestricted"/>, the
     /// payer's floating mana that carries no restriction.</summary>
-    internal static ManaPool RestrictedPart(ManaPool pool, ManaPool unrestricted) =>
-        pool.RemoveColored(white: unrestricted.White, blue: unrestricted.Blue, black: unrestricted.Black,
-            red: unrestricted.Red, green: unrestricted.Green,
-            generic: unrestricted.Generic - unrestricted.Colorless, colorless: unrestricted.Colorless);
+    internal static ManaCounts RestrictedPart(ManaCounts pool, ManaCounts unrestricted) =>
+        pool.Remove(unrestricted);
 
     private static IEnumerable<IReadOnlyList<(int Source, IManaAbility Ability)>> Choose(
         IReadOnlyList<(int Source, IReadOnlyList<IManaAbility> Abilities)> costed, int size)
@@ -222,8 +220,8 @@ public sealed partial class ManaPaymentResolver
     /// abilities, charging the mana an ability costs (<see cref="CostedPlans"/>).
     /// The legal-action offer's check.
     /// </summary>
-    internal static PaymentCheck CheckPayFromAbilities(ManaPool pool, IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost,
-        ManaPool? unrestricted = null)
+    internal static PaymentSearchAnswer CheckPayFromAbilities(ManaCounts pool, IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost,
+        ManaCounts? unrestricted = null)
     {
         if (!AnyCostsMana(options)) return CheckPayFrom(pool, Outputs(options), cost);
         // #4094 — a chosen ability's cost is paid only from floating mana with
@@ -237,11 +235,11 @@ public sealed partial class ManaPaymentResolver
             foreach (var target in plan.Targets)
             {
                 var check = CheckPayFrom(plan.Costed.Count == 0 ? pool : forCosts, outputs, target);
-                if (check == PaymentCheck.Pays) return PaymentCheck.Pays;
-                unknown |= check == PaymentCheck.Unknown;
+                if (check == PaymentSearchAnswer.Pays) return PaymentSearchAnswer.Pays;
+                unknown |= check == PaymentSearchAnswer.Unknown;
             }
         }
-        return unknown ? PaymentCheck.Unknown : PaymentCheck.CannotPay;
+        return unknown ? PaymentSearchAnswer.Unknown : PaymentSearchAnswer.CannotPay;
     }
 
     public bool AutoPayDeclinesOnlyForLastLife(Players.Player payer, ManaCost cost)
@@ -254,7 +252,7 @@ public sealed partial class ManaPaymentResolver
             && TrySelectSourcesAllowing(payer, cost, a => CostsLastLife(a, payer) && !a.CostSacrificesOrDiscards, out _);
     }
 
-    internal static ManaPool? PoolAfter(ManaPool pool, IEnumerable<IManaAbility> abilities) =>
+    internal static ManaCounts? PoolAfter(ManaCounts pool, IEnumerable<IManaAbility> abilities) =>
         PoolAfter(pool, pool, abilities);
 
     /// <summary>
@@ -265,7 +263,7 @@ public sealed partial class ManaPaymentResolver
     /// and the unrestricted mana the abilities make; mana restricted to a
     /// spell is kept for the spell.
     /// </summary>
-    internal static ManaPool? PoolAfter(ManaPool pool, ManaPool unrestricted, IEnumerable<IManaAbility> abilities)
+    internal static ManaCounts? PoolAfter(ManaCounts pool, ManaCounts unrestricted, IEnumerable<IManaAbility> abilities)
     {
         var list = abilities as IReadOnlyList<IManaAbility> ?? abilities.ToList();
         var costedSources = list.Where(a => a.ExtraCost?.Mana is not null).Select(a => (0, a)).ToList();
@@ -282,12 +280,16 @@ public sealed partial class ManaPaymentResolver
             if (Feeds(ability, costedSources)) forCosts = forCosts.Add(ability.ManaGenerated);
             else spellOnly = spellOnly.Add(ability.ManaGenerated);
         }
-        return forCosts.AddColored(white: spellOnly.White, blue: spellOnly.Blue, black: spellOnly.Black, red: spellOnly.Red,
-            green: spellOnly.Green, generic: spellOnly.Generic - spellOnly.Colorless, colorless: spellOnly.Colorless);
+        return forCosts.Add(spellOnly);
     }
 
     internal static bool CouldActivate(IManaAbility ability)
     {
+        // CR 605.1a, 602.5 — a mana ability a static says can't be activated is not a source,
+        // whatever it costs: this branch skips CanActivate, so it asks the restriction itself.
+        if (Majik.Core.Rules.ActivatedAbilityRestrictions.IsManaAbilityRestricted(ability)) return false;
+        // CR 602.5b — nor is one that has had its activation this turn.
+        if (ability.IsUsedUpThisTurn) return false;
         if (ability.ExtraCost?.Mana is not null)
             return ability.Source is not Permanent p || (!p.IsTapped && p.Zone == Zones.ZoneType.Battlefield);
         try { return ability.CanActivate(); }
@@ -310,7 +312,7 @@ public sealed partial class ManaPaymentResolver
     /// activations will pay it (<see cref="PoolAfter"/>). Null when none pays.
     /// </summary>
     private static List<IManaAbility>? PickWithCostedAbilities(
-        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaPool pool, ManaPool unrestricted, ManaCost cost)
+        IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCounts pool, ManaCounts unrestricted, ManaCost cost)
     {
         var spellOnly = ManaCost.FromPool(RestrictedPart(pool, unrestricted));
         foreach (var plan in CostedPlans(options, cost, everySource: true, spellOnly))

@@ -144,13 +144,13 @@ public static class HydroidKrasisFactory
         // same X for the ETB counters when Hydroid enters (this trigger
         // resolves first, above the creature spell on the stack).
         // ----------------------------------------------------------------
-        var castEffect = new Effect(
+        var castEffect = Effect.WithContext(
             $"{CardName}: gain half X life and draw half X cards, round down (CR 601.2i)",
-            () =>
+            rc =>
             {
-                var x = card.PendingCastX ?? 0;
+                var x = rc.SourceView(card).Cast.PendingCastX ?? 0;
                 var half = x / 2; // floor(X / 2)
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 if (half > 0)
                 {
                     Fx.GainLife(controller, half);

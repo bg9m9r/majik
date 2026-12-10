@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -195,11 +196,12 @@ public static class BrotherhoodsEndFactory
                 () =>
                 {
                     var seen = new HashSet<Permanent>();
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var perm in pl.Zones.Battlefield.GetCards()
                                      .OfType<Permanent>()
-                                     .Where(c => c is Creature || c is Planeswalker)
+                                     // CR 205.1b / 613.1d — by current type (#4348).
+                                     .Where(c => c.IsEffectivelyCreature() || c.IsEffectivePlaneswalker())
                                      .ToList())
                         {
                             if (!seen.Add(perm)) continue;
@@ -236,7 +238,7 @@ public static class BrotherhoodsEndFactory
                 () =>
                 {
                     var seen = new HashSet<Permanent>();
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var perm in pl.Zones.Battlefield.GetCards()
                                      .OfType<Permanent>()

@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -33,13 +34,12 @@ public class PriorityAfterCastTests
         {
             var mountain = new Land("Mountain", supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { CardSubtype.Mountain });
             mountain.SetOwner(facade.Bob); mountain.ChangeController(facade.Bob);
-            mountain.SetZone(ZoneType.Battlefield);
             OracleManaBinder.BindBasicLandMana(mountain, facade.Bob);
-            facade.Bob.Zones.Battlefield.AddCard(mountain);
+            facade.Place(facade.Bob, mountain, ZoneType.Battlefield);
             mountains.Add(mountain);
             var bolt = new Instant("Lightning Bolt", "{R}");
             bolt.SetOwner(facade.Bob); bolt.SetController(facade.Bob);
-            facade.Bob.Zones.Hand.AddCard(bolt); bolt.SetZone(ZoneType.Hand);
+            facade.Place(facade.Bob, bolt, ZoneType.Hand);
             bolts.Add(bolt);
         }
 
@@ -67,7 +67,7 @@ public class PriorityAfterCastTests
             if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
         });
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         casts.Should().Be(2, "Bob casts both Bolts in Alice's turn");
         facade.Alice.LifeTotal.Should().Be(14, "both Bolts resolved");

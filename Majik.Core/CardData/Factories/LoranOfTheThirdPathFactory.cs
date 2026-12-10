@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -137,18 +138,10 @@ public static class LoranOfTheThirdPathFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target artifact or enchantment",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: GatherDestroyTargets(owner).Cast<object>().ToList(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("up to one target artifact or enchantment", min: 0),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);
@@ -175,33 +168,13 @@ public static class LoranOfTheThirdPathFactory
             effects: new IEffect[] { drawEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Draw,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, ctx.Self))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Opponent(), BotIntent.Draw, bringsItsPool: true),
             });
 
         card.AddAbility(draw);
 
         return card;
     }
-
-    /// <summary>
-    /// Snapshot the controller-visible legal-target set for the ETB destroy at
-    /// trigger-creation time. Production callers refresh via
-    /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
-    /// </summary>
-    private static IReadOnlyList<ICard> GatherDestroyTargets(Player owner) =>
-        owner.Zones.Battlefield.GetCards()
-            .Where(c => c.HasType(CardType.Artifact)
-                     || c.HasType(CardType.Enchantment))
-            .ToList();
 
     /// <summary>
     /// Resolve the ETB destroy. "Up to one" — zero chosen targets is a clean

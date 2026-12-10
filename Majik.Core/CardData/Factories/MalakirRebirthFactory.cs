@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -60,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 ///         creature" single-target dependency, CR 608.2b/608.2c).</item>
 ///       <item><b>Grant the dies-trigger until end of turn</b> (CR 514.2 /
 ///         CR 613.1f) — register a self-sourced
-///         <see cref="GrantAbilityEffect"/> on the target creature's
+///         <see cref="Majik.Core.Effects.AbilityEffects"/> grant on the target creature's
 ///         <see cref="Creature.ActiveEffects"/> that adds a
 ///         <see cref="TriggeredAbility"/> over <see cref="Triggers.OnDies"/>
 ///         (the same Battlefield → Graveyard self condition +
@@ -77,7 +78,7 @@ namespace Majik.Core.CardData.Factories;
 /// is a permanent intrinsic ability. Malakir Rebirth grants a one-shot,
 /// until-end-of-turn "when this dies, return it tapped under its owner's
 /// control" trigger with no counter — so the grant uses
-/// <see cref="GrantAbilityEffect"/> (expiresAtEndOfTurn) rather than
+/// <see cref="Majik.Core.Effects.AbilityEffects"/> grant (expiresAtEndOfTurn) rather than
 /// <see cref="Majik.Core.Keywords.PersistFactory"/>, but reuses Persist's
 /// validated death-trigger wiring (OnDies + {Battlefield, Graveyard}
 /// active zones so the trigger survives the death zone-move).
@@ -99,7 +100,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="Majik.Core.Keywords.PersistFactory"/> — the death-trigger
 ///   wiring this factory mirrors (OnDies + dual active zones + graveyard →
 ///   battlefield return body).
-/// - <see cref="ApostlesBlessingFactory"/> — EOT <see cref="GrantAbilityEffect"/>
+/// - <see cref="ApostlesBlessingFactory"/> — EOT <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   registered on a target creature's <see cref="Creature.ActiveEffects"/>.
 /// - <see cref="AgadeemsAwakeningFactory"/> — companion ZNR black MDFC
 ///   spell // land pair (JSON-loaded identity + code-attached MdfcState).
@@ -170,12 +171,7 @@ public static class MalakirRebirthFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Protection),
             },
             EffectFactory: chosen =>
             {
@@ -227,14 +223,12 @@ public static class MalakirRebirthFactory
         }
 
         // CR 119.3 — "You lose 2 life."
-        caster.LoseLife(LifeLoss);
+        Fx.LoseLife(caster, LifeLoss);
 
         // CR 514.2 / CR 613.1f — grant the dies-trigger until end of turn.
-        var grant = new GrantAbilityEffect(
-            source: creature,
-            target: creature,
-            ability: BuildReturnTappedDeathTrigger(creature, zoneService),
-            expiresAtEndOfTurn: true);
+        var grant = AbilityEffects.Gains(
+            creature, GrantedAbility.Of(BuildReturnTappedDeathTrigger(creature, zoneService),
+                "When this creature dies, return it to the battlefield tapped under its owner's control."));
         creature.ActiveEffects.Register(grant);
         // Sync immediately so the trigger is on the creature's Abilities list
         // (and thus observable by the TriggerManager) on the same priority
@@ -273,7 +267,7 @@ public static class MalakirRebirthFactory
             {
                 // Guard: creature must still be in the graveyard at resolution
                 // (a later effect could have moved it elsewhere — CR 608.2).
-                if (creature.Zone != ZoneType.Graveyard) return;
+                if (!rc.SourceIsStillThatCard(creature, ZoneType.Graveyard)) return;
 
                 var cardOwner = creature.Owner;
                 if (cardOwner == null) return;
@@ -281,14 +275,8 @@ public static class MalakirRebirthFactory
                 // CR 701.20 — graveyard → battlefield under its owner's
                 // control. ZoneService-routed when supplied so ETB triggers
                 // fire (CR 603.6a); raw-zone fallback otherwise.
-                Fx.ReturnFromGraveyardToBattlefield(creature, cardOwner, ResolvingGame.Zones(rc, zoneService));
-
-                // "tapped" (CR 701.20). Tap after the move so the permanent is
-                // on the battlefield.
-                if (creature.Zone == ZoneType.Battlefield)
-                {
-                    Fx.Tap(creature);
-                }
+                // "tapped": the status it enters with (CR 110.5b).
+                Fx.ReturnFromGraveyardToBattlefield(creature, cardOwner, ResolvingGame.Zones(rc, zoneService), entersTapped: true);
             });
 
         return new TriggeredAbility(

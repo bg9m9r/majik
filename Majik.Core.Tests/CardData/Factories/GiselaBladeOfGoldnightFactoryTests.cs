@@ -144,9 +144,9 @@ public class GiselaBladeOfGoldnightFactoryTests
         var bobsCreature = new Creature("src", "{R}", 5, 5)
             { Owner = _bob, Controller = _bob };
 
-        // 5 damage → ceil(5/2) = 3.
+        // 5 damage: ceil(5/2) = 3 prevented, 2 dealt.
         bus.Apply(new DamageIntent(bobsCreature, 5, TargetPlayer: _alice) { IsCombatDamage = true })!
-            .Amount.Should().Be(3);
+            .Amount.Should().Be(2);
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public class GiselaBladeOfGoldnightFactoryTests
         var alicesCreature = new Creature("blocker", "{W}", 3, 3)
             { Owner = _alice, Controller = _alice };
 
-        // 4 damage → ceil(4/2) = 2.
+        // 4 damage: 2 prevented, 2 dealt.
         bus.Apply(new DamageIntent(bobsCreature, 4, TargetCreature: alicesCreature) { IsCombatDamage = true })!
             .Amount.Should().Be(2);
     }
@@ -176,19 +176,20 @@ public class GiselaBladeOfGoldnightFactoryTests
         var alicesWalker = new Planeswalker("Elspeth", "{2}{W}{W}", 4)
             { Owner = _alice, Controller = _alice };
 
-        // 3 damage → ceil(3/2) = 2.
+        // 3 damage: ceil(3/2) = 2 prevented, 1 dealt.
         bus.Apply(new DamageIntent(bobsCreature, 3, TargetPlaneswalker: alicesWalker))!
-            .Amount.Should().Be(2);
+            .Amount.Should().Be(1);
     }
 
     [Theory]
-    [InlineData(1, 1)]   // ceil(1/2) = 1
-    [InlineData(2, 1)]   // ceil(2/2) = 1
-    [InlineData(3, 2)]   // ceil(3/2) = 2
-    [InlineData(4, 2)]   // ceil(4/2) = 2
-    [InlineData(5, 3)]   // ceil(5/2) = 3
-    [InlineData(7, 4)]   // ceil(7/2) = 4
-    [InlineData(10, 5)]  // ceil(10/2) = 5
+    // ceil(N/2) is prevented, floor(N/2) is dealt.
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    [InlineData(3, 1)]
+    [InlineData(4, 2)]
+    [InlineData(5, 2)]
+    [InlineData(7, 3)]
+    [InlineData(10, 5)]
     public void HalvingClause_RoundsUp(int incoming, int expected)
     {
         var bus = new ReplacementBus();

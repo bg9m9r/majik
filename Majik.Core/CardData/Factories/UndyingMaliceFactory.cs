@@ -7,6 +7,8 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -40,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="BuildDefinition"/> wires a single 1..1 "target creature"
 ///   <see cref="TargetRequest"/>. On resolve (CR 608.2b illegal-target guard
 ///   first), <see cref="Resolve(object)"/> registers a self-sourced
-///   <see cref="GrantAbilityEffect"/> (CR 613.1f Layer-6 ability grant) that
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant (CR 613.1f Layer-6 ability grant) that
 ///   adds the death-trigger to the target, expiring at end of turn
 ///   (CR 514.2). Self-sourced (source == the granted creature) so the grant
 ///   survives the spell card leaving the stack — same posture as
@@ -83,11 +85,7 @@ public static class UndyingMaliceFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -115,11 +113,9 @@ public static class UndyingMaliceFactory
         // CR 613.1f — Layer-6 ability grant. Self-sourced (the granted creature
         // is the effect source) so the grant outlives the spell card leaving
         // the stack; expires at end of turn (CR 514.2).
-        var grant = new GrantAbilityEffect(
-            source: target,
-            target: target,
-            ability: BuildDeathTrigger(target),
-            expiresAtEndOfTurn: true);
+        var grant = AbilityEffects.Gains(
+            target, GrantedAbility.Of(BuildDeathTrigger(target),
+                "When this creature dies, return it to the battlefield tapped under its owner's control with a +1/+1 counter on it."));
         target.ActiveEffects.Register(grant);
         // Materialise the grant on the same priority window so the death-trigger
         // is attached immediately (CR 700.2a).
@@ -137,47 +133,27 @@ public static class UndyingMaliceFactory
     {
         // CR 700.4 — "dies" = Battlefield → Graveyard for this creature.
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
-            ReferenceEquals(e.Card, source)
+            ReferenceEquals(e.DepartedCard, source)
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             "Undying Malice — return to battlefield tapped with a +1/+1 counter",
-            () =>
+            ctx =>
             {
                 // Guard: creature must still be in the graveyard (a replacement
                 // could have moved it first; rare).
-                if (source.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(source, ZoneType.Graveyard)) return;
 
                 var owner = source.Owner;
                 if (owner == null) return;
 
                 // Return to the battlefield under its owner's control.
-                owner.Zones.Graveyard.RemoveCard(source);
-                owner.Zones.Battlefield.AddCard(source);
-                source.SetZone(ZoneType.Battlefield);
-                source.SetController(owner);
-
-                // CR 121.2 — counters left the battlefield when the creature
-                // died. Clear the bag so the +1/+1 counter is the only one.
-                foreach (var entry in source.Counters.All.ToList())
-                {
-                    source.Counters.Remove(entry.Key, entry.Value);
-                }
+                // "tapped": the status it enters with (CR 110.5b).
+                Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(source, owner, Majik.Core.Services.ZoneServiceRegistry.Get(owner));
 
                 // One +1/+1 counter (the granted ability's text).
-                source.Counters.Add(CounterType.PlusOnePlusOne, 1);
-
-                // "tapped" — return it tapped. Guard against an already-tapped
-                // state (a fresh graveyard object is untapped, but Tap() throws
-                // if already tapped, so stay defensive).
-                if (!source.IsTapped)
-                {
-                    source.Tap();
-                }
-
-                // ETB bookkeeping (re-stamp entry timestamp for the legend rule).
-                source.MarkEnteredBattlefield();
+                CountersService.Add(source, CounterType.PlusOnePlusOne, 1);
             });
 
         // No intervening-if — Undying Malice returns the creature

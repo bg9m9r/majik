@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Combat math through Compute</b>: same gap as Karn's animate-
-///   artifact (<see cref="KarnAnimateArtifactEffect"/>). Until
+///   artifact (<see cref="TypeEffects.AddType"/>). Until
 ///   <see cref="ContinuousEffectsService.Compute(Permanent)"/> upgrades
 ///   to <see cref="CreatureCharacteristics"/> when Layer 4 grants
 ///   <see cref="CardType.Creature"/>, the 2/2 doesn't surface for combat
@@ -175,32 +175,10 @@ public static class MutavaultFactory
         var token = Create(controller, effects);
         token.MarkAsToken();
 
-        // Tokens enter the battlefield directly (CR 111.6) — sentinel
-        // "from Library" pattern mirrors TokenFactory.CreateOnBattlefield
-        // so ZoneService.MoveCardTo's from-zone check passes and
-        // CardMovedEvent fires for downstream subscribers.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            token.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(token);
-        }
-
-        // CR 614.1c — "create a tapped …": tap after the move so the
-        // CardMovedEvent fired untapped; the resulting permanent state
-        // is tapped, which is what matters for subsequent SBAs / mana
-        // ability legality (Land.CanTapForMana returns false).
-        if (tapped)
-        {
-            token.Tap();
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        // CR 110.5b — "create a tapped …" is the status it enters with.
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: tapped);
 
         return token;
     }
@@ -229,29 +207,9 @@ public sealed class MutavaultAnimateEffect : ContinuousEffect
     /// <summary>The permanent being animated.</summary>
     public Permanent Target => _target;
 
-    /// <summary>
-    /// The set of creature subtypes the engine currently models. Used to
-    /// approximate "every creature type" — see the
-    /// <see cref="MutavaultFactory"/> class xmldoc for the v1 simplification.
-    /// The list is the source of truth: when <see cref="CardSubtype"/>
-    /// grows new creature subtypes, append them here.
-    /// </summary>
-    public static readonly IReadOnlyList<CardSubtype> EveryCreatureType = new[]
-    {
-        CardSubtype.Human, CardSubtype.Dryad, CardSubtype.Phyrexian, CardSubtype.Elf,
-        CardSubtype.Goblin, CardSubtype.Dragon, CardSubtype.Angel, CardSubtype.Demon,
-        CardSubtype.Zombie, CardSubtype.Beast, CardSubtype.Bird, CardSubtype.Cat,
-        CardSubtype.Dog, CardSubtype.Elemental, CardSubtype.Bear, CardSubtype.Insect,
-        CardSubtype.Spirit, CardSubtype.Warrior, CardSubtype.Wizard, CardSubtype.Cleric,
-        CardSubtype.Rogue, CardSubtype.Knight, CardSubtype.Soldier, CardSubtype.Shaman,
-        CardSubtype.Halfling, CardSubtype.Citizen, CardSubtype.Orc, CardSubtype.Archer,
-        CardSubtype.Army, CardSubtype.Advisor, CardSubtype.Incarnation, CardSubtype.Lhurgoyf,
-        CardSubtype.Kor, CardSubtype.Artificer, CardSubtype.Ooze, CardSubtype.Avatar,
-        CardSubtype.Wurm, CardSubtype.Nightmare, CardSubtype.Rhino, CardSubtype.Giant,
-        CardSubtype.Dauthi, CardSubtype.Monkey, CardSubtype.Pirate, CardSubtype.Scout,
-        CardSubtype.Illusion, CardSubtype.Nymph,
-        CardSubtype.Eldrazi, CardSubtype.Spawn, CardSubtype.Scion,
-    };
+    /// <summary>Every creature type (CR 205.3m, "all creature types"): the shared
+    /// set in <see cref="CreatureTypes"/>, derived from the card data.</summary>
+    public static IReadOnlyList<CardSubtype> EveryCreatureType => CreatureTypes.AllSubtypes;
 
     public override Layer Layer => Layer.Type;
 

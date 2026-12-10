@@ -1,0 +1,5 @@
+card	line	proved by	text
+Bonesplitter	hash	c3b3a2f139f46e9b	
+Bonesplitter	0	-	{1} Artifact — Equipment
+Bonesplitter	1	-	Equipped creature gets +2/+0.
+Bonesplitter	2	family:equip({1})	Equip {1}

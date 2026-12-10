@@ -7,6 +7,8 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Damage;
 
@@ -18,18 +20,19 @@ namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Damage;
 /// </summary>
 public class SpellDamageEventTests
 {
+    private readonly TestGame _game = new();
     private static ChosenSpellParams Targeting(object target) =>
         new(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     [Fact]
     public void DamageCreatureSpell_PublishesDamageDealt_WithSpellType()
     {
-        var caster = new Player("Caster", 20);
-        var target = new Creature("victim", "", 4, 4);
-        var bus = new EventBus();
+        var caster = _game.Alice;
+        var target = _game.Place(_game.Bob, new Creature("victim", "", 4, 4));
+        var bus = _game.Services.EventBus;
         var events = new List<DamageDealtEvent>();
         bus.Subscribe<DamageDealtEvent>(events.Add);
 
@@ -51,9 +54,9 @@ public class SpellDamageEventTests
     [Fact]
     public void DamagePlayerSpell_PublishesDamageDealt_TargetIsPlayer()
     {
-        var caster = new Player("Caster", 20);
-        var victim = new Player("Victim", 20);
-        var bus = new EventBus();
+        var caster = _game.Alice;
+        var victim = _game.Bob;
+        var bus = _game.Services.EventBus;
         var events = new List<DamageDealtEvent>();
         bus.Subscribe<DamageDealtEvent>(events.Add);
 
@@ -74,7 +77,7 @@ public class SpellDamageEventTests
     [Fact]
     public void DamageSpell_NoBus_DoesNotThrow_AndDoesNotEmit()
     {
-        var target = new Creature("victim", "", 4, 4);
+        var target = _game.Place(_game.Bob, new Creature("victim", "", 4, 4));
         var spell = DamageSpellFactory.DamageCreatureSpell(2, _ => target);
 
         var action = () =>

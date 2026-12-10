@@ -25,9 +25,9 @@ namespace Majik.Core.CardData.Factories;
 /// sticks around. Structurally it fuses three established shapes:
 ///
 /// - the JSON-driven Aura identity + static
-///   <see cref="AttachedBoostEffect"/> boost/keyword-grant posture of
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> boost/keyword-grant posture of
 ///   <see cref="RancorFactory"/> / <see cref="DaybreakCoronetFactory"/>;
-/// - the parameterised Ward {N} grant via <see cref="GrantAbilityEffect"/>
+/// - the parameterised Ward {N} grant via <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   + <see cref="KeywordAbility"/>("Ward", arg) of
 ///   <see cref="LavaspurBootsFactory"/>;
 /// - the "exile target nonland permanent an opponent controls until this
@@ -54,12 +54,12 @@ namespace Majik.Core.CardData.Factories;
 ///   under its owner's control (CR 110.2). Two
 ///   <see cref="TriggeredAbility"/> instances are attached.
 /// - <b>Static "+1/+0 and has lifelink"</b> — a single
-///   <see cref="AttachedBoostEffect"/> carrying the Layer 7c +1/+0 pump and
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying the Layer 7c +1/+0 pump and
 ///   the Layer 6 Lifelink grant (CR 613). Reads
 ///   <see cref="Permanent.AttachedTo"/> dynamically and gates on the aura
 ///   being on the battlefield AND attached (its <c>IsActive</c> check).
 /// - <b>"and ward {2}"</b> (CR 702.21) — a Layer-6
-///   <see cref="GrantAbilityEffect"/> projecting a parameterised
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant projecting a parameterised
 ///   <see cref="KeywordAbility"/>("Ward", arg: 2) onto the live enchanted
 ///   creature, mirroring <see cref="LavaspurBootsFactory"/>. Ward is a marker
 ///   keyword across the engine; the parameterised grant projects the {2}
@@ -165,7 +165,7 @@ public static class ShelteredByGhostsFactory
         {
             // CR 613 — single AttachedBoostEffect carries the Layer 7c +1/+0
             // pump and the Layer 6 Lifelink grant.
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerBoost,
                 toughness: ToughnessBoost,
@@ -174,12 +174,7 @@ public static class ShelteredByGhostsFactory
             // CR 702.21 — grant Ward {2} as a parameterised marker keyword
             // (CR 613.1f, Layer 6). Mirrors Lavaspur Boots; reads
             // AttachedTo at sync time so re-attach transfers the grant.
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility(
-                        "Ward", bearer, bearer.Controller ?? owner, arg: WardAmount)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Ward", WardAmount)));
         }
 
         return card;

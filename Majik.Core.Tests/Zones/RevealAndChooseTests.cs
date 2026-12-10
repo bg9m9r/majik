@@ -11,6 +11,8 @@ using Majik.Core.Random;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Zones;
 
@@ -29,7 +31,8 @@ namespace Majik.Core.Tests.Zones;
 [Collection(nameof(StaticRegistryCollection))]
 public class RevealAndChooseTests : IDisposable
 {
-    private readonly Player _alice;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     public RevealAndChooseTests()
     {
@@ -39,7 +42,6 @@ public class RevealAndChooseTests : IDisposable
         EventBusRegistry.Clear();
         EventBusRegistry.SetDefault(null);
         GameRandomRegistry.SetDefault(new GameRandom(seed: 0));
-        _alice = new Player("Alice");
     }
 
     public void Dispose()
@@ -51,7 +53,7 @@ public class RevealAndChooseTests : IDisposable
         EventBusRegistry.SetDefault(null);
     }
 
-    private sealed class RecordingAgent : IPlayerAgent
+    private sealed class RecordingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int CallCount { get; private set; }
         public IReadOnlyList<ICard>? LastRevealed { get; private set; }
@@ -83,7 +85,7 @@ public class RevealAndChooseTests : IDisposable
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotImplementedException();
@@ -117,7 +119,7 @@ public class RevealAndChooseTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = null };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -134,15 +136,13 @@ public class RevealAndChooseTests : IDisposable
     {
         var i1 = Inst("Counterspell", _alice);
         var i2 = Inst("Shock", _alice);
-        _alice.Zones.Library.AddCard(i1);
-        i1.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(i2);
-        i2.SetZone(ZoneType.Library);
+        _game.Place(_alice, i1, ZoneType.Library);
+        _game.Place(_alice, i2, ZoneType.Library);
 
         var agent = new RecordingAgent { PickToReturn = null };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -162,15 +162,13 @@ public class RevealAndChooseTests : IDisposable
     {
         var bear = Creat("Bear", _alice);
         var bolt = Inst("Bolt", _alice);
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(bear);
-        bear.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
+        _game.Place(_alice, bear, ZoneType.Library);
 
         var agent = new RecordingAgent { PickToReturn = bear };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -190,10 +188,8 @@ public class RevealAndChooseTests : IDisposable
         // Two eligible permanents; the ctx agent returns the SECOND one.
         var bearA = Creat("Bear A", _alice);
         var bearB = Creat("Bear B", _alice);
-        _alice.Zones.Library.AddCard(bearB); // bottom
-        bearB.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(bearA); // top
-        bearA.SetZone(ZoneType.Library);
+        _game.Place(_alice, bearB, ZoneType.Library); // bottom
+        _game.Place(_alice, bearA, ZoneType.Library); // top
 
         // No agent in the registry — only on the context — so honouring the
         // pick proves the ctx.Agent path was taken.
@@ -204,7 +200,7 @@ public class RevealAndChooseTests : IDisposable
         var result = await RevealAndChoose.RevealTopAndChooseAsync(
             ctx, _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
-            sourceTag: "test");
+            sourceTag: "test", reveals: false);
 
         result.Should().BeSameAs(bearB, "the ctx.Agent's non-first choice must be honoured");
         ctxAgent.CallCount.Should().Be(1);
@@ -216,13 +212,12 @@ public class RevealAndChooseTests : IDisposable
     public void RevealTopAndChoose_OptionalAgentDeclines_AllToRestDestination()
     {
         var bear = Creat("Bear", _alice);
-        _alice.Zones.Library.AddCard(bear);
-        bear.SetZone(ZoneType.Library);
+        _game.Place(_alice, bear, ZoneType.Library);
 
         var agent = new RecordingAgent { PickToReturn = null };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -239,12 +234,10 @@ public class RevealAndChooseTests : IDisposable
         var bolt = Inst("Bolt", _alice);
         var bear = Creat("Bear", _alice);
         // Library reads top→bottom in AddCard order — bolt is on top.
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(bear);
-        bear.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
+        _game.Place(_alice, bear, ZoneType.Library);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -260,17 +253,15 @@ public class RevealAndChooseTests : IDisposable
     {
         var bolt = Inst("Bolt", _alice);
         var bear = Creat("Bear", _alice);
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(bear);
-        bear.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
+        _game.Place(_alice, bear, ZoneType.Library);
 
         // Agent returns the bolt (not eligible because IsPermanent excludes
         // instants) — helper defensively coerces to decline.
         var agent = new RecordingAgent { PickToReturn = bolt };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -285,13 +276,12 @@ public class RevealAndChooseTests : IDisposable
     public void RevealTopAndChoose_LibrarySmallerThanCount_RevealsWhatsThere()
     {
         var bear = Creat("Bear", _alice);
-        _alice.Zones.Library.AddCard(bear);
-        bear.SetZone(ZoneType.Library);
+        _game.Place(_alice, bear, ZoneType.Library);
 
         var agent = new RecordingAgent { PickToReturn = bear };
         AgentRegistry.Set(_alice, agent);
 
-        var result = RevealAndChoose.RevealTopAndChoose(
+        var result = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");
@@ -306,21 +296,19 @@ public class RevealAndChooseTests : IDisposable
     {
         var bear = Creat("Bear", _alice);
         var bolt = Inst("Bolt", _alice);
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(bear);
-        bear.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
+        _game.Place(_alice, bear, ZoneType.Library);
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var observed = new List<CardMovedEvent>();
         bus.Subscribe<CardMovedEvent>(observed.Add);
-        var zones = new ZoneService(bus);
+        var zones = _game.Services.Zones;
         ZoneServiceRegistry.Set(_alice, zones);
 
         var agent = new RecordingAgent { PickToReturn = bear };
         AgentRegistry.Set(_alice, agent);
 
-        _ = RevealAndChoose.RevealTopAndChoose(
+        _ = SyncLibrary.RevealTopAndChoose(
             _alice, count: 4, IsPermanent, optional: true,
             "permanent", ZoneType.Hand, ZoneType.Graveyard,
             sourceTag: "test");

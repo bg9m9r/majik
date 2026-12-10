@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -277,7 +278,7 @@ public class MoxDiamondFactoryTests
     /// pick returns the supplied forest. Proves the Mox Diamond replacement
     /// genuinely awaits the agent.
     /// </summary>
-    private sealed class DeferredDiscardAgent : IPlayerAgent
+    private sealed class DeferredDiscardAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly TaskCompletionSource<bool> _yesNo =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -293,7 +294,7 @@ public class MoxDiamondFactoryTests
             return _yesNo.Task;
         }
 
-        public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
+        public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
             => Task.FromResult<ICard?>(_landPick);
 
         // Unused surface.
@@ -304,7 +305,7 @@ public class MoxDiamondFactoryTests
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotSupportedException();

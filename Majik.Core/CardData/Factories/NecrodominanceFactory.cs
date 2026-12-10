@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -285,22 +286,21 @@ public static class NecrodominanceFactory
             async (ResolutionContext ctx) =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var controller = card.Controller;
-                if (controller == null) return;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = ctx.You(card);
 
-                var agent = ctx.AgentFor(controller);
-                if (agent == null) return; // No decider → pay nothing (CR 119.1 — optional).
+                if (!ctx.Decisions.IsSeated(controller)) return; // No decider → pay nothing (CR 119.1 — optional).
 
-                var requested = await agent
-                    .ChooseXAsync(ctx.Game!, card, ctx.Ct)
+                var requested = await ctx.Decisions
+                    .XAsync(controller, ctx.Game, card, ctx.Ct)
                     .ConfigureAwait(false);
 
                 // CR 119.4 — clamp to the life the controller can actually
                 // pay; a negative request (mis-behaving agent) pays nothing.
                 var amount = Math.Clamp(requested, 0, controller.LifeTotal);
-                if (amount <= 0) return;
+                if (!Majik.Core.Rules.LifePayment.CanPay(controller, amount) || amount <= 0) return;
 
-                controller.LoseLife(amount);            // CR 119.1c — paying life is losing it.
+                Fx.PayLife(controller, amount);            // CR 119.1c — paying life is losing it.
                 Fx.DrawCards(controller, amount);       // CR 120 — draw that many.
             });
 

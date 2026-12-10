@@ -30,8 +30,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Two mana abilities ({T}: Add {W} / {T}: Add {B}) + animate ability +
 ///   a printed attack-trigger shape.
-/// - Animate registers a <see cref="ManlandCycleAnimateEffect"/> +
-///   <see cref="ManlandCycleBecomesPTEffect"/>:
+/// - Animate registers a <see cref="TypeEffects.Animation"/> +
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>:
 ///     * Adds Creature type + Nightmare subtype on Layer 4.
 ///     * Records 1/4 base P/T on Layer 7b.
 ///     * Both expire at end of turn.
@@ -145,21 +145,11 @@ public class RestlessFortressTests
 
         var trigger = land.Abilities.OfType<TriggeredAbility>().Single();
 
-        // CR 508.1f — run the condition so the resolved effect captures the
-        // defender (Bob). The condition captures the defender off the live
-        // CreatureAttacksEvent then resolution drains them. We construct a
-        // dummy Creature attacker for the event's typed Attacker slot; the
-        // factory captures the defender regardless of attacker identity (a
-        // land can only attack once animated, CR 508.1a — same v1 posture as
-        // the rest of the Restless / manland cycle).
-        var dummyAttacker = new Creature("dummy", "{0}", 1, 1);
-        var ev = new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(
-            attacker: dummyAttacker,
-            defendingPlayerOrPlaneswalker: _bob);
+        var ev = new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(land, _bob);
 
-        trigger.Condition.Matches(ev, trigger);
+        trigger.IsTriggered(ev).Should().BeTrue();
 
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.Resolve();
 
         _bob.LifeTotal.Should().Be(18, "defending player loses 2 life");
         _alice.LifeTotal.Should().Be(22, "you gain 2 life");
@@ -185,14 +175,11 @@ public class RestlessFortressTests
         dfc.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(dfc);
 
-        var dummyAttacker = new Creature("dummy", "{0}", 1, 1);
-        var ev = new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(
-            attacker: dummyAttacker,
-            defendingPlayerOrPlaneswalker: dfc);
+        var ev = new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(land, dfc);
 
-        trigger.Condition.Matches(ev, trigger);
+        trigger.IsTriggered(ev).Should().BeTrue();
 
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.Resolve();
 
         _bob.LifeTotal.Should().Be(18,
             "defending player (the effective planeswalker's controller) loses 2 life");

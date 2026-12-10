@@ -1,0 +1,4 @@
+card	line	proved by	text
+Mind Sculpt	hash	5209cc852ce95147	
+Mind Sculpt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Sorcery
+Mind Sculpt	1	family:mill(target opponent;7)	Target opponent mills seven cards.

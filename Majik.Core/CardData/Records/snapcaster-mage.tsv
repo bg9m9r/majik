@@ -1,0 +1,5 @@
+card	line	proved by	text
+Snapcaster Mage	hash	dd6b7670a3aa04a3	
+Snapcaster Mage	0	-	{1}{U} Creature — Human Wizard 2/1
+Snapcaster Mage	1	family:flash(this)	Flash
+Snapcaster Mage	2	-	When this creature enters, target instant or sorcery card in your graveyard gains flashback until end of turn. The flashback cost is equal to its mana cost.

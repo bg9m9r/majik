@@ -17,6 +17,7 @@ using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -98,7 +99,7 @@ public class VinesOfVastwoodFactoryTests
     [Fact]
     public async Task NotKicked_TargetGainsHexproofEOT_NoPump()
     {
-        // Bob's bear is the target — "creature an opponent doesn't control".
+        // Bob's bear is the target — "target creature" (any creature).
         var bear = BuildBear(_bob);
 
         await CastAndResolve(bear, kicked: false);
@@ -122,7 +123,7 @@ public class VinesOfVastwoodFactoryTests
 
         // Alice is the bear's opponent. Hexproof blocks Alice from
         // targeting the bear.
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
         TargetLegality.IsLegal(spec, bear, caster: _alice).Should().BeFalse(
             because: "Hexproof grants the printed 'can't be target of opponents' spells' clause");
 
@@ -162,7 +163,7 @@ public class VinesOfVastwoodFactoryTests
         bear.GetPower().Should().Be(2);
         bear.GetToughness().Should().Be(2);
         svc.Compute(bear).Keywords.Contains("Hexproof").Should().BeFalse(
-            "GrantKeywordUntilEndOfTurnEffect expires at cleanup (CR 514.2)");
+            "AbilityEffects.GrantUntilEndOfTurn expires at cleanup (CR 514.2)");
     }
 
     // ── Fizzle ────────────────────────────────────────────────────────────────
@@ -212,7 +213,7 @@ public class VinesOfVastwoodFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(

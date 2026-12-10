@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="StormbreathDragonFactory"/> (Haste).
 /// - <b>"Hazoret can't attack or block unless you have one or fewer cards
 ///   in hand" (CR 508.1c / CR 509.1c)</b>: two predicate-mode
-///   <see cref="CombatRestrictionEffect"/> instances
+///   <c>RuleEffects.Cant</c> instances
 ///   (<see cref="CombatRestriction.CannotAttack"/> +
 ///   <see cref="CombatRestriction.CannotBlock"/>), each scoped to Hazoret
 ///   itself (the predicate matches only when the queried creature IS
@@ -158,7 +158,7 @@ public static class HazoretTheFerventFactory
         // "Hazoret can't attack or block unless you have one or fewer cards
         // in hand." CR 508.1c (attack) + CR 509.1c (block).
         //
-        // Predicate-mode CombatRestrictionEffect, self-scoped: the
+        // Predicate-mode RuleEffects.Cant, self-scoped: the
         // predicate matches only when the queried creature IS Hazoret, and
         // only while the controller holds >= 2 cards ("unless one or fewer"
         // == "while two or more"). The hand size is read live every
@@ -171,7 +171,7 @@ public static class HazoretTheFerventFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            bool LockedForCombat(Creature queried)
+            bool LockedForCombat(Permanent queried)
             {
                 if (!ReferenceEquals(queried, card)) return false; // self-scoped
                 var ctrl = card.Controller;
@@ -179,21 +179,15 @@ public static class HazoretTheFerventFactory
                 return ctrl.Zones.Hand.GetCards().Count() >= HandSizeLockThreshold;
             }
 
-            bool OnBattlefield() => card.Zone == ZoneType.Battlefield;
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
+                CombatRestriction.CannotAttack,
+                LockedForCombat));
 
-            continuousEffects.Register(new CombatRestrictionEffect(
-                restriction: CombatRestriction.CannotAttack,
-                predicate: LockedForCombat,
-                isActiveGate: OnBattlefield,
-                expiresAtEndOfTurn: false,
-                staticSource: card));
-
-            continuousEffects.Register(new CombatRestrictionEffect(
-                restriction: CombatRestriction.CannotBlock,
-                predicate: LockedForCombat,
-                isActiveGate: OnBattlefield,
-                expiresAtEndOfTurn: false,
-                staticSource: card));
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
+                CombatRestriction.CannotBlock,
+                LockedForCombat));
         }
 
         // ----------------------------------------------------------------

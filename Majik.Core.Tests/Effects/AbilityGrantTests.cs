@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Effects;
@@ -17,7 +18,7 @@ namespace Majik.Core.Tests.Effects;
 /// <summary>
 /// CR 613.1f — Layer 6 ability-grant subsystem coverage.
 ///
-/// <see cref="GrantAbilityEffect"/> projects a full <see cref="IAbility"/>
+/// <c>AbilityEffects</c> projects a full <see cref="IAbility"/>
 /// onto a target permanent's <see cref="Card.Abilities"/> list while the
 /// grant's source is on the battlefield. Tests cover:
 ///
@@ -25,9 +26,9 @@ namespace Majik.Core.Tests.Effects;
 ///    and detaches when the source LTBs (CR 613.6e).
 /// 2. A triggered-ability grant is visible on the bearer's Abilities list
 ///    while active.
-/// 3. <see cref="LoseAllAbilitiesEffect"/> over the bearer revokes any
+/// 3. <see cref="AbilityEffects.LoseAll"/> over the bearer revokes any
 ///    granted abilities through the layer compute pass (CR 613.6 / 613.8).
-/// 4. <see cref="LoseAllAbilitiesEffect"/> over the GRANT SOURCE suppresses
+/// 4. <see cref="AbilityEffects.LoseAll"/> over the GRANT SOURCE suppresses
 ///    the grant via the source-stripped pipeline (the same path that
 ///    suppresses lord pumps from a Humility'd lord).
 /// 5. Sword of Fire and Ice equipped to a creature: the equipped creature
@@ -38,23 +39,19 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class AbilityGrantTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void GrantAbility_AddsAbilityToBearer_WhileSourceOnBattlefield()
     {
-        var svc = new ContinuousEffectsService();
-        var source = new Enchantment("Source", "1W")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = _game.Services.Effects;
+        var source = _game.Place(_alice, new Enchantment("Source", "1W"));
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var grant = new GrantAbilityEffect(source, bear, new ProtectionAbility("red"));
+        source.AttachTo(bear);
+        var grant = AbilityEffects.AttachedHas(source, GrantedAbility.Protection("red"));
         svc.Register(grant);
 
         // Drive the compute pass so the grant lifecycle reconciles.
@@ -64,7 +61,7 @@ public class AbilityGrantTests
             "the grant projected ProtectionAbility('red') onto the bearer");
 
         // Source LTBs → grant must drop.
-        source.Zone = ZoneType.Graveyard;
+        _game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Graveyard);
         svc.Compute(bear);
         svc.Prune();
 
@@ -75,26 +72,19 @@ public class AbilityGrantTests
     [Fact]
     public void GrantAbility_AddsTriggeredAbilityToBearerAbilitiesList()
     {
-        var svc = new ContinuousEffectsService();
-        var source = new Enchantment("Source", "1W")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = _game.Services.Effects;
+        var source = _game.Place(_alice, new Enchantment("Source", "1W"));
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
         bool fired = false;
-        var grant = new GrantAbilityEffect(
-            source,
-            targetSelector: () => bear,
-            abilityFactory: bearer => new TriggeredAbility(
+        source.AttachTo(bear);
+        var grant = AbilityEffects.AttachedHas(source, GrantedAbility.Triggered("test trigger",
+            bearer => new TriggeredAbility(
                 source: bearer,
                 controller: _alice,
                 condition: new EventTriggerCondition<CombatDamageDealtEvent>(
                     (e, _) => { fired = true; return ReferenceEquals(e.Source, bearer); }),
-                effects: Array.Empty<IEffect>()));
+                effects: Array.Empty<IEffect>())));
 
         svc.Register(grant);
         svc.Compute(bear);
@@ -110,27 +100,18 @@ public class AbilityGrantTests
     [Fact]
     public void GrantAbility_RemovedWhenLoseAllAbilitiesEffectTargetsBearer()
     {
-        var svc = new ContinuousEffectsService();
-        var source = new Enchantment("Source", "1W")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = _game.Services.Effects;
+        var source = _game.Place(_alice, new Enchantment("Source", "1W"));
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var grant = new GrantAbilityEffect(source, bear, new ProtectionAbility("red"));
+        source.AttachTo(bear);
+        var grant = AbilityEffects.AttachedHas(source, GrantedAbility.Protection("red"));
         svc.Register(grant);
         svc.Compute(bear);
         Protection.HasProtectionFromColor(bear, ManaColor.Red).Should().BeTrue();
 
         // Drop Humility on the bearer.
-        var humility = new Enchantment("Humility", "2WW")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
-        svc.Register(new LoseAllAbilitiesEffect(humility, new[] { bear }));
+        svc.Register(AbilityEffects.LoseAll(bear));
 
         // Re-compute → grant is revoked because the target creature has been
         // stripped (CR 613.6: ability-removing effects strip everything).
@@ -145,28 +126,20 @@ public class AbilityGrantTests
     [Fact]
     public void GrantAbility_SuppressedWhenSourceIsStripped()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         // Source is a creature so the existing Humility source-stripping
         // pipeline can suppress it (HashSet<Creature>).
-        var sourceLord = new Creature("Mythic Granter", "2W", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var sourceLord = _game.Place(_alice, new Creature("Mythic Granter", "2W", 2, 2));
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        svc.Register(new GrantAbilityEffect(sourceLord, bear, new ProtectionAbility("red")));
+        sourceLord.AttachTo(bear);
+        svc.Register(AbilityEffects.AttachedHas(sourceLord, GrantedAbility.Protection("red")));
         svc.Compute(bear);
         Protection.HasProtectionFromColor(bear, ManaColor.Red).Should().BeTrue();
 
         // Humility'd lord can no longer produce continuous effects (CR 613.8).
-        var humility = new Enchantment("Humility", "2WW")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
-        svc.Register(new LoseAllAbilitiesEffect(humility, new[] { sourceLord, bear }));
+        svc.Register(AbilityEffects.LoseAll(sourceLord));
+        svc.Register(AbilityEffects.LoseAll(bear));
 
         svc.Compute(bear);
         Protection.HasProtectionFromColor(bear, ManaColor.Red).Should().BeFalse(
@@ -176,13 +149,10 @@ public class AbilityGrantTests
     [Fact]
     public void SwordOfFireAndIce_Equipped_GrantsProtectionFromRedAndBlue()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         var sword = SwordOfFireAndIceFactory.Create(_alice, svc, triggers: null);
-        sword.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, sword);
 
         sword.AttachTo(bear);
 
@@ -207,35 +177,23 @@ public class AbilityGrantTests
     [Fact]
     public void LayerSix_NativeFlyingPlusGrantedFlying_ThenLoseAllAbilities_ResultsInZeroAbilities()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
-        var source = new Enchantment("Wings", "1W")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield, ActiveEffects = svc,
-        };
+        var source = _game.Place(_alice, new Enchantment("Wings", "1W"));
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
         bear.AddAbility(new KeywordAbility("Flying", bear, _alice));
 
-        // Granted Flying via Layer-6 GrantAbilityEffect (carries a
+        // Granted Flying via Layer-6 grant (carries a
         // KeywordAbility marker so it shows up on Abilities + Keywords).
-        svc.Register(new GrantAbilityEffect(
-            source,
-            targetSelector: () => bear,
-            abilityFactory: bearer => new KeywordAbility("Flying", bearer, _alice)));
+        source.AttachTo(bear);
+        svc.Register(AbilityEffects.AttachedHas(source, GrantedAbility.Keyword("Flying")));
 
         svc.Compute(bear);
         bear.Abilities.OfType<KeywordAbility>().Should().HaveCount(2,
             "native Flying + granted Flying both present on the bearer");
 
         // Drop Humility-class strip on the bearer.
-        var humility = new Enchantment("Humility", "2WW")
-        {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-        };
-        svc.Register(new LoseAllAbilitiesEffect(humility, new[] { bear }));
+        svc.Register(AbilityEffects.LoseAll(bear));
 
         var chars = svc.Compute(bear);
 

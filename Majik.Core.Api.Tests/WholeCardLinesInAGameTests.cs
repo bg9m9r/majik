@@ -360,6 +360,7 @@ public partial class FactorySpellsInAGameTests
             {
                 offered.AddRange((p.ChoiceOptions ?? []).Select(o => o.Label));
                 offered.AddRange((p.Candidates ?? []).Select(c => c.Name));
+                offered.AddRange(FactorySpellsInAGameTests.Offered(p).Select(c => c.Name));
             }
         };
 
@@ -376,8 +377,6 @@ public partial class FactorySpellsInAGameTests
     // the second Grist in the graveyard as a creature card, and the Bears,
     // and not the Bolt. On the battlefield it is not a creature.
     [Fact]
-    // Line 1 (the 1/1 Insect off the battlefield) is not claimed: in hand and
-    // on the stack Grist must also be a Legendary Planeswalker Creature (#4171).
     [Validates("Grist, the Hunger Tide", 4)]
     public async Task Grist_MinusFive_CountsCreatureCards_AGristInTheGraveyardIsOne()
     {

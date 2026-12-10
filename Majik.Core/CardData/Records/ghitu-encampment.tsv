@@ -1,0 +1,6 @@
+card	line	proved by	text
+Ghitu Encampment	hash	1e3913c1514cddd3	
+Ghitu Encampment	0	-	(no mana cost) Land
+Ghitu Encampment	1	family:enters-tapped(this)	This land enters tapped.
+Ghitu Encampment	2	family:tap-for-mana(R)	{T}: Add {R}.
+Ghitu Encampment	3	-	{1}{R}: This land becomes a 2/1 red Warrior creature with first strike until end of turn. It's still a land.

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -33,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildDefinition"/> declares a single 1..1 "target
 ///   creature or planeswalker" <see cref="TargetRequest"/> (Intent:
 ///   <see cref="BotIntent.Removal"/>) with a live
-///   <see cref="TargetRequest.CandidateGatherer"/> that enumerates
+///   target filter that enumerates
 ///   every creature + planeswalker on the battlefield across all players.
 ///   On resolution the targeted permanent is destroyed via
 ///   <see cref="OracleSpellBinder.MoveToGraveyard"/> (CR 701.7) iff it
@@ -94,23 +95,16 @@ public static class BitterTriumphFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer (agent-prompt MVP). All creatures +
-                    // planeswalkers on the battlefield across every
-                    // player — HeuristicBotAgent.Score handles the
-                    // ownership flip so opponent permanents rank ahead
-                    // of own permanents for Removal intent.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                            || c.HasType(CardType.Planeswalker))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or planeswalker",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                || c.HasType(CardType.Planeswalker))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

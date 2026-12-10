@@ -3,10 +3,12 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -145,7 +147,7 @@ public static class HivespineWolverineFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
@@ -179,52 +181,38 @@ public static class HivespineWolverineFactory
             targetRequests: new[]
             {
                 // Slot 0 — mode 0: target creature you control.
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 0; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: ctx => (ctx.Self ?? owner)
-                        .Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you control",
+                        static view => view.Viewer.Zones.Battlefield.GetCards()
+                            .OfType<Creature>()
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0),
+                    BotIntent.Buff,
+                    printedMinTargets: 1,
+                    modeIndex: 0),
                 // Slot 1 — mode 1: target creature token (any controller; CR 111).
-                new TargetRequest(
-                    Description: "target creature token",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 1; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => c.IsToken)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature token", min: 0, max: 1),
+                    BotIntent.Removal,
+                    printedMinTargets: 1,
+                    modeIndex: 1,
+                    bringsItsPool: true),
                 // Slot 2 — mode 2: target artifact or enchantment (any controller).
-                new TargetRequest(
-                    Description: "target artifact or enchantment",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 2; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 2,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or enchantment",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact)
+                                     || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Removal,
+                    printedMinTargets: 1,
+                    modeIndex: 2),
             });
 
         card.AddAbility(etbTrigger);
@@ -251,18 +239,17 @@ public static class HivespineWolverineFactory
             return recorded;
         }
 
-        var agent = ctx.AgentFor(controller);
-        if (agent == null) return defaultMode;
+        if (!ctx.Decisions.IsSeated(controller)) return defaultMode;
 
         try
         {
-            var pick = await agent.ChooseModeAsync(
-                    ctx.Game!,
+            var pick = await ctx.Decisions.ModeAsync(
+                    controller, ctx.Game,
                     modes: Modes,
-                    modeIntents: ModeIntents)
+                    intents: ModeIntents)
                 .ConfigureAwait(false);
 
-            if (pick >= 0 && pick < Modes.Count) return pick;
+            return pick;
         }
         catch
         {
@@ -297,7 +284,7 @@ public static class HivespineWolverineFactory
         // CR 608.2b — illegal-on-resolution check (still a battlefield creature).
         if (target.Zone != ZoneType.Battlefield) return;
 
-        target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+        CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
     }
 
     /// <summary>
@@ -309,7 +296,9 @@ public static class HivespineWolverineFactory
     /// </summary>
     private static void ExecuteFight(Creature self, TriggeredAbility etb, ResolutionContext ctx)
     {
-        Creature? token = ChosenAt(etb, slot: ModeFight) as Creature;
+        // #4602 — the requirement offers every creature token, an animated
+        // noncreature token too (CR 205.1b, 613.1d): not a class test.
+        Permanent? token = ChosenAt(etb, slot: ModeFight) as Permanent;
 
         token ??= (ctx.Game?.AllPlayers ?? Array.Empty<Player>())
             .SelectMany(p => p.Zones.Battlefield.GetCards())
@@ -321,7 +310,7 @@ public static class HivespineWolverineFactory
         // CR 608.2b — both fighters must still be battlefield creatures and the
         // target must still be a token, or the fight does nothing.
         if (self.Zone != ZoneType.Battlefield) return;
-        if (token.Zone != ZoneType.Battlefield || !token.IsToken) return;
+        if (token.Zone != ZoneType.Battlefield || !token.IsToken || !token.IsEffectivelyCreature()) return;
 
         // CR 701.12a — simultaneous mutual damage (Fx snapshots both powers).
         Fx.Fight(self, token);

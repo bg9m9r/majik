@@ -38,8 +38,12 @@ public static class OfferedPriorityActions
 
         if (dto.PlayableLandIds.Count > 0)
         {
+            // Hand, plus wherever an effect permits a land from: the top of
+            // the library, a graveyard, exile (PlayPermissions.Lands, #4946).
             var landsById = self.Zones.Hand.GetCards()
-                .Concat(self.Zones.Exile.GetCards())
+                .Concat(self.Zones.Library.GetCards().Take(1))
+                .Concat(self.Zones.Graveyard.GetCards())
+                .Concat(ctx.AllPlayers.SelectMany(p => p.Zones.Exile.GetCards()))
                 .GroupBy(c => c.InstanceId).ToDictionary(g => g.Key, g => g.First());
             foreach (var id in dto.PlayableLandIds)
                 if (landsById.TryGetValue(id, out var land)) result.Add(new PriorityAction.PlayLand(land));
@@ -63,6 +67,7 @@ public static class OfferedPriorityActions
         var objects = self.Zones.Hand.GetCards()
             .Concat(self.Zones.Graveyard.GetCards())
             .Concat(self.Zones.Exile.GetCards())
+            .Concat(self.Zones.Command.GetCards())
             .Concat(ctx.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()))
             .GroupBy(c => c.InstanceId).ToDictionary(g => g.Key, g => g.First());
         foreach (var reference in dto.ActivatableAbilities)

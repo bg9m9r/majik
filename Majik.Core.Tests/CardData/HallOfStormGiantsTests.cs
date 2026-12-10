@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -33,8 +34,8 @@ namespace Majik.Core.Tests.CardData;
 /// - Identity (Land, no supertype, name, owner/controller).
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Mana ability ({T}: Add {U}) + animate ability ({5}{U}).
-/// - Animate registers a <see cref="ManlandCycleAnimateEffect"/> +
-///   <see cref="ManlandCycleBecomesPTEffect"/>:
+/// - Animate registers a <see cref="TypeEffects.Animation"/> +
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>:
 ///     * Adds Creature type + Giant subtype + Ward keyword on Layer 4.
 ///     * Records 7/7 base P/T on Layer 7b.
 ///     * Both expire at end of turn.
@@ -161,7 +162,7 @@ public class HallOfStormGiantsTests
         animate.Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         animateEffect.Should().NotBeNull();
         animateEffect!.Layer.Should().Be(Layer.Type);
@@ -170,7 +171,7 @@ public class HallOfStormGiantsTests
         animateEffect.Subtypes.Should().Contain(CardSubtype.Giant);
 
         var ptEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .SingleOrDefault(e => e.NewPower == 7 && e.NewToughness == 7);
         ptEffect.Should().NotBeNull();
         ptEffect!.Layer.Should().Be(Layer.PT_SetBase);
@@ -194,7 +195,7 @@ public class HallOfStormGiantsTests
         effects.ExpireEndOfTurn();
 
         GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
 

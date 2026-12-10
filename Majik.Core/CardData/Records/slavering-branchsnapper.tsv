@@ -1,0 +1,5 @@
+card	line	proved by	text
+Slavering Branchsnapper	hash	6cfe0ec122bf31b4	
+Slavering Branchsnapper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Lizard 7/6
+Slavering Branchsnapper	1	family:combat-keyword(trample)	Trample
+Slavering Branchsnapper	2	family:typecycling(Forestcycling;{2})	Forestcycling {2}

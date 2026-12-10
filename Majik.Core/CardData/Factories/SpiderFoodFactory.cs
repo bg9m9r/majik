@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -44,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   flying</b> — <see cref="BuildDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 0..1 target request
 ///   (CR 115.1a — "up to one" is optional, so zero chosen targets resolves as a
-///   clean no-op for the destroy half). The live <c>CandidateGatherer</c> walks
+///   clean no-op for the destroy half). The live target filter walks
 ///   every player's battlefield, yielding cards that are an artifact, an
 ///   enchantment, or a creature with Flying
 ///   (<see cref="CombatAbilities.HasFlying"/> — CR 702.9). The bot's
@@ -128,20 +129,16 @@ public static class SpiderFoodFactory
                 // 0..1 "up to one" optional destroy target (CR 115.1a). The
                 // base spell never gates the cast on a target — a Spider Food
                 // cast with no legal/chosen target still mints the Food.
-                new TargetRequest(
-                    Description: "up to one target artifact, enchantment, or creature with flying",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every artifact / enchantment
-                    // / flying-creature on any battlefield. Removal intent in the
-                    // bot's ranker pushes opponent permanents up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(IsLegalDestroyTarget)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to one target artifact, enchantment, or creature with flying",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(IsLegalDestroyTarget)
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

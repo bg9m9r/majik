@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -28,9 +29,9 @@ namespace Majik.Core.CardData.Factories;
 /// Shares the manland animate shape used by <see cref="RestlessBivouacFactory"/>:
 /// unconditional ETB-tapped (CR 614.1c), two mana abilities (one per colour,
 /// CR 605.1), and a {U}{R} animate-until-EOT <see cref="ActivatedAbility"/>
-/// whose resolution registers a <see cref="ManlandCycleAnimateEffect"/>
+/// whose resolution registers a <see cref="TypeEffects.Animation"/>
 /// (Layer 4 — add Creature + Elemental subtype + First Strike keyword) and a
-/// <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — set base P/T 2/1),
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base P/T 2/1),
 /// both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
 /// step) lifts the animation.
@@ -159,14 +160,13 @@ public static class RestlessSpireFactory
                 // Layer 4 — add Creature type + Elemental subtype + First
                 // Strike keyword. Printed Land type stays ("it's still a
                 // land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: new[] { "First Strike" },
                     subtypes: new[] { CardSubtype.Elemental },
-                    extraTypes: null));
+                    keywords: new[] { "First Strike" }));
 
                 // Layer 7b — set base P/T 2/1.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -192,16 +192,15 @@ public static class RestlessSpireFactory
             $"{CardName}: scry {ScryAmount}",
             async ctx =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = ctx.You(land);
                 var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (peeked.Count == 0) return;
+                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
-                var agent = ctx.AgentFor(controller);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {
@@ -211,7 +210,7 @@ public static class RestlessSpireFactory
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                ScryAction.Apply(controller, peeked.Count, decision);
+                ScryAction.Apply(controller, ScryAmount, decision);
             });
 
         var attackTrigger = new TriggeredAbility(

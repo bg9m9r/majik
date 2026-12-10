@@ -6,7 +6,8 @@ namespace Majik.Core.Rules.Sba.Checks;
 
 /// <summary>
 /// CR 111.7 / 704.5d — a token in a zone other than the battlefield ceases
-/// to exist. This is a state-based action.
+/// to exist. This is a state-based action. So does a copy of a card in a zone
+/// other than the stack or the battlefield (CR 704.5e, 707.12).
 ///
 /// <para>A dying / leaving token may MOMENTARILY exist in its destination
 /// zone (graveyard, exile, hand, library) so that "dies" / "leaves the
@@ -37,7 +38,9 @@ public sealed class TokensCeaseToExistCheck : IStateBasedActionCheck
 
     public string Name => "TokensCeaseToExist";
 
-    public bool Execute(SbaContext ctx)
+    public ValueTask<bool> ExecuteAsync(SbaContext ctx) => ValueTask.FromResult(Execute(ctx));
+
+    private static bool Execute(SbaContext ctx)
     {
         var anyExecuted = false;
         foreach (var player in ctx.Players)
@@ -48,11 +51,12 @@ public sealed class TokensCeaseToExistCheck : IStateBasedActionCheck
                 // Snapshot — RemoveCard mutates the underlying list.
                 foreach (var card in zone.GetCards())
                 {
-                    if (card is not Permanent { IsToken: true }) continue;
+                    var copy = card is Card { IsCardCopy: true } && zoneType != ZoneType.Stack;
+                    if (!copy && card is not Permanent { IsToken: true }) continue;
 
                     zone.RemoveCard(card);
                     ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
-                        $"Token {card.Name} ceases to exist"));
+                        copy ? $"Copy of {card.Name} ceases to exist" : $"Token {card.Name} ceases to exist"));
                     anyExecuted = true;
                 }
             }

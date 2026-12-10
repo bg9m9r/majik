@@ -54,16 +54,99 @@ public sealed class GameContext
     public Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? SpellDefinitions { get; init; }
 
     /// <summary>
-    /// The game's cast path for an effect that lets a player cast a card
-    /// without paying its mana cost while it resolves (cascade, CR 702.85a).
-    /// Casts the card through the same flow as a cast from priority (CR 601.2):
-    /// the card is cast from exile, the player makes the spell's choices, no
-    /// mana is paid for its mana cost, and any {X} is 0 (CR 107.3b). Returns
-    /// true when the spell is put on the stack; false when it can't be cast
-    /// or the player backs out, in which case the card stays in exile. Null
+    /// The game's cast path for an effect that lets a player cast a card while
+    /// it resolves (cascade, CR 702.85a; the copy of a card, CR 707.12). The
+    /// cast goes through the same dispatcher and steps as a cast with priority
+    /// (CR 601.2): the player picks a way to cast it, makes the spell's choices
+    /// and pays what the <see cref="EffectCast"/> leaves to be paid. Returns
+    /// true when the spell is put on the stack; false when it can't be cast or
+    /// the player backs out, in which case the card stays where it was. Null
     /// outside the priority loop.
     /// </summary>
-    public Func<Player, Majik.Core.Cards.ICard, CancellationToken, Task<bool>>? CastWithoutPayingManaCost { get; init; }
+    public Func<Player, Majik.Core.Cards.ICard, EffectCast, CancellationToken, Task<bool>>? CastWhileResolving { get; init; }
+
+    /// <summary>
+    /// Why <see cref="CastWhileResolving"/> could not cast the card now, or
+    /// null: the dry run of every way it could be cast. An effect asks it
+    /// before offering the cast, so a player is never asked about a cast the
+    /// game would reverse. Null outside the priority loop.
+    /// </summary>
+    public Func<Player, Majik.Core.Cards.ICard, EffectCast, string?>? WhyNotCastWhileResolving { get; init; }
+
+    /// <summary>
+    /// #4156 — true in a real game (set by the priority loop): a card that
+    /// <see cref="Majik.Core.CardData.CardImplementation.IsPlayable(Majik.Core.Cards.ICard, out string?)"/>
+    /// refuses is not cast, by a player or by an effect. False in a bare
+    /// context (unit tests that drive one subsystem).
+    /// </summary>
+    public bool RefusesUnimplementedCards { get; init; }
+
+    /// <summary>
+    /// CR 602.2b / 732.1 — the player announcing a (non-mana) activated or loyalty
+    /// ability right now, from its targets through its X value, while nothing has
+    /// been paid yet. A player's prompts in this window can be cancelled
+    /// (<c>CancelCastCommand</c>): the activation is rewound and the same
+    /// priority prompt returns. Null at every other time, so resolution-time
+    /// and triggered-ability prompts never offer the cancel. Set by the
+    /// dispatchers through <see cref="BeginActivation"/>.
+    /// </summary>
+    public Player? ActivatingPlayer { get; private set; }
+
+    /// <summary>Marks <paramref name="activator"/> as announcing an activation
+    /// until the returned scope is disposed (see <see cref="ActivatingPlayer"/>).</summary>
+    /// <summary>CR 508.1 — the attack declaration <see cref="Self"/> is being
+    /// asked for, when that is the question; null at every other time.</summary>
+    public Majik.Core.Combat.AttackRequest? AttackDeclaration { get; private init; }
+
+    /// <summary>CR 509.1 — the block declaration <see cref="Self"/> is being
+    /// asked for, when that is the question; null at every other time.</summary>
+    public Majik.Core.Combat.BlockRequest? BlockDeclaration { get; private init; }
+
+    /// <summary>This view, asking for <paramref name="declaration"/>.</summary>
+    public GameContext Declaring(Majik.Core.Combat.AttackRequest declaration) =>
+        Copy(Self, CurrentPhase, declaration, null);
+
+    /// <inheritdoc cref="Declaring(Majik.Core.Combat.AttackRequest)"/>
+    public GameContext Declaring(Majik.Core.Combat.BlockRequest declaration) =>
+        Copy(Self, CurrentPhase, null, declaration);
+
+    private GameContext Copy(Player self, StepStateType? step,
+        Majik.Core.Combat.AttackRequest? attack, Majik.Core.Combat.BlockRequest? block) =>
+        new(self, AllPlayers, ActivePlayer, TurnNumber, step, Stack, LandPlayAvailable, TurnState)
+        {
+            SpellDefinitions = SpellDefinitions,
+            CastWhileResolving = CastWhileResolving,
+            WhyNotCastWhileResolving = WhyNotCastWhileResolving,
+            RefusesUnimplementedCards = RefusesUnimplementedCards,
+            AttackDeclaration = attack,
+            BlockDeclaration = block,
+        };
+
+    /// <summary>CR 506 — the combat being fought in <see cref="Self"/>'s game
+    /// (<see cref="Game.Combat"/>); null when no creature is attacking.</summary>
+    public Majik.Core.Combat.CombatState? Combat => Self.Game?.Combat;
+
+    public IDisposable BeginActivation(Player activator)
+    {
+        ActivatingPlayer = activator;
+        return new ActivationScope(this);
+    }
+
+    private sealed class ActivationScope(GameContext owner) : IDisposable
+    {
+        public void Dispose() => owner.ActivatingPlayer = null;
+    }
+
+    /// <summary>
+    /// CR 601.2 / 602.2b / 732.1 — <paramref name="player"/> is announcing a
+    /// spell (it is on the stack as being cast) or an activated ability, so the
+    /// proposal can still be reversed: its modes, targets and X come before any
+    /// cost is paid, and backing out rewinds nothing. Resolution-time and
+    /// triggered-ability choices are outside this window.
+    /// </summary>
+    internal bool IsAnnouncing(Player player) =>
+        Stack.BeingCast.Any(c => ReferenceEquals(c.Caster, player))
+        || ReferenceEquals(ActivatingPlayer, player);
 
     // Memoized opponent set. The accessor sits on the MCTS legality hot path
     // (LegalActionEnumerator enumerates it per candidate action), so the prior
@@ -83,7 +166,8 @@ public sealed class GameContext
 
     /// <summary>
     /// CR 102.1 / 102.4 — every other player still in the game (not
-    /// <see cref="Self"/> and not <see cref="Players.Player.HasLost"/>). A player
+    /// <see cref="Self"/> and not <see cref="Players.Player.HasLost"/>), in
+    /// APNAP order (CR 101.4). A player
     /// is never their own opponent, and a player who has left the game is no
     /// longer an opponent. Used by context-aware activation predicates and
     /// effects that need the opponent set at the choice point without a captured
@@ -108,15 +192,10 @@ public sealed class GameContext
                 return _opponentsCache;
             }
 
-            var opponents = new List<Player>(AllPlayers.Count);
-            for (int i = 0; i < AllPlayers.Count; i++)
-            {
-                var p = AllPlayers[i];
-                if (!ReferenceEquals(p, Self) && !p.HasLost)
-                {
-                    opponents.Add(p);
-                }
-            }
+            // CR 101.4 — in APNAP order, the one order the engine puts
+            // players in (ApnapOrdering): an "each opponent" read from here
+            // asks and acts active player first, then in turn order.
+            var opponents = Majik.Core.Services.ApnapOrdering.Opponents(this, Self);
 
             _opponentsCache = opponents;
             _opponentsCacheLostCount = lostCount;
@@ -133,11 +212,14 @@ public sealed class GameContext
     {
         ArgumentNullException.ThrowIfNull(self);
         if (ReferenceEquals(self, Self)) return this;
-        return new GameContext(self, AllPlayers, ActivePlayer, TurnNumber, CurrentPhase, Stack, LandPlayAvailable, TurnState)
-        {
-            SpellDefinitions = SpellDefinitions,
-            CastWithoutPayingManaCost = CastWithoutPayingManaCost,
-        };
+        return Copy(self, CurrentPhase, null, null);
+    }
+
+    /// <summary>The same view of the game once <paramref name="step"/> has begun.</summary>
+    public GameContext AtStep(StepStateType step)
+    {
+        if (CurrentPhase == step) return this;
+        return Copy(Self, step, AttackDeclaration, BlockDeclaration);
     }
 
     public GameContext(

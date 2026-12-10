@@ -31,13 +31,13 @@ namespace Majik.Core.CardData.Factories;
 ///   does not yet express the static boost / equip / graveyard-return shapes,
 ///   so those are layered on here.
 /// - <b>Static "equipped creature gets +1/+2"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (P/T modification, CR 613
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (P/T modification, CR 613
 ///   Layer 7c). The effect reads <see cref="Permanent.AttachedTo"/>
 ///   dynamically, so re-equipping transfers the boost without re-registration.
 ///   Identical shape to <see cref="BonesplitterFactory"/> /
 ///   <see cref="SwordOfFireAndIceFactory"/>, differing only in magnitude
 ///   (+1/+2). Gated on the Sword being on the battlefield AND attached
-///   (<see cref="AttachedBoostEffect.IsActive"/>).
+///   (<see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>).
 /// - <b>Equip {2}</b> — activated ability (CR 702.6) via the
 ///   <see cref="EquipActivatedAbility"/> primitive. Sorcery-speed gate
 ///   (CR 117.1a / 307.5), "creature you control" target gathering
@@ -147,7 +147,7 @@ public static class SwordOfTheMeekFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 2));
         }
 
         // --------------------------------------------------------------
@@ -156,8 +156,7 @@ public static class SwordOfTheMeekFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 
@@ -189,17 +188,11 @@ public static class SwordOfTheMeekFactory
                 if (enteringCreature == null) return;
 
                 // CR 603.6d — re-check zone at resolution.
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                // "You may" — consult the agent when wired; else auto-accept.
-                if (agent != null)
-                {
-                    var yes = await agent.ChooseOptionalAsync(
-                        "Return Sword of the Meek from graveyard and attach it?",
-                        BotIntent.Reanimate, CardName).ConfigureAwait(false);
-                    if (!yes) return;
-                }
+                // CR 603.5 — "you may" is asked by the trigger itself as it resolves
+                // (OptionalTriggerBinder, #4141); a no never reaches this body.
 
                 if (zoneServiceInPlay != null)
                 {

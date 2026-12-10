@@ -15,6 +15,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -67,11 +68,6 @@ public class InferenceMaskingTests
             Strategy: "mcts",
             RandomSeed: 7,
             MaxMctsIterations: 80,
-            // 60 s budget so the deterministic iteration cap (80) governs the
-            // search depth, never the wall clock — a low budget made the
-            // masking invariant machine-timing-dependent and flaky on slow
-            // (CI) hosts.
-            MaxMctsBudgetMs: 60_000,
             OpponentArchetype: null,
             InferOpponentArchetype: true);
 
@@ -99,8 +95,9 @@ public class InferenceMaskingTests
     /// </summary>
     private static PublicGame BuildPublicIdenticalGame(string[] realOppHand)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 3);
+        var game = new TestGame(bob: new(Life: 3));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Searched seat: two ready 2/2 attackers (dominant board, lethal vs Bob @ 3).
         var bears = new List<Creature>();
@@ -108,7 +105,7 @@ public class InferenceMaskingTests
         {
             var c = new Creature($"Bear{n}", "{1}{G}", 2, 2);
             c.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(c);
+            game.Place(alice, c);
             c.ClearSummoningSickness();
             bears.Add(c);
         }
@@ -118,22 +115,22 @@ public class InferenceMaskingTests
         // attackers) plus a card in the graveyard. These are the inference INPUT.
         var revealed = new Creature("Goblin Guide", "{R}", 2, 2);
         revealed.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(revealed);
-        bob.Zones.GetZone(ZoneType.Graveyard).AddCard(Build("Lightning Bolt", bob));
+        game.Place(bob, revealed);
+        game.Place(bob, Build("Lightning Bolt", bob), ZoneType.Graveyard);
 
         // Opponent's REAL hidden hand — the ONLY thing that differs between A and B.
         foreach (var n in realOppHand)
-            bob.Zones.Hand.AddCard(Build(n, bob));
+            game.Place(bob, Build(n, bob), ZoneType.Hand);
 
         // Identical libraries (hidden, padded so the engine doesn't draw-lose).
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         var ctx = SearchTestCtx.AtCombat(alice, bob);
@@ -147,49 +144,43 @@ public class InferenceMaskingTests
     /// </summary>
     private static (GameContext ctx, Player self) BuildPriorityGame(string[] realOppHand)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         foreach (var _ in Enumerable.Range(0, 2))
         {
             var land = new Land("Forest");
             land.ChangeOwner(alice);
-            alice.Zones.Battlefield.AddCard(land);
+            game.Place(alice, land);
         }
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(bear);
+        game.Place(alice, bear, ZoneType.Hand);
 
         // Opponent PUBLIC cards — IDENTICAL across both games (the inference input).
         var revealed = new Creature("Goblin Guide", "{R}", 2, 2);
         revealed.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(revealed);
-        bob.Zones.GetZone(ZoneType.Graveyard).AddCard(Build("Lightning Bolt", bob));
+        game.Place(bob, revealed);
+        game.Place(bob, Build("Lightning Bolt", bob), ZoneType.Graveyard);
 
         // Opponent's REAL hidden hand — the ONLY per-game difference.
         foreach (var n in realOppHand)
-            bob.Zones.Hand.AddCard(Build(n, bob));
+            game.Place(bob, Build(n, bob), ZoneType.Hand);
 
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest");
             f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest");
             g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var ctx = new GameContext(
-            self: alice,
-            allPlayers: new[] { alice, bob },
-            activePlayer: alice,
-            turnNumber: 3,
-            currentPhase: StepStateType.PreCombatMain,
-            stack: stack);
+        game.SetTurn(alice, StepStateType.PreCombatMain, 3);
+        var ctx = game.Context(alice);
 
         return (ctx, alice);
     }
@@ -223,7 +214,7 @@ public class InferenceMaskingTests
         var g1 = BuildPublicIdenticalGame(realOppHand: new[] { "Lightning Bolt", "Lightning Bolt", "Goblin Guide" });
         var g2 = BuildPublicIdenticalGame(realOppHand: new[] { "Island", "Island", "Island" });
         var cfg = new BotConfig("Burn", Strategy: "mcts", RandomSeed: 7,
-            MaxMctsIterations: 80, MaxMctsBudgetMs: 60_000, InferOpponentArchetype: true);
+            MaxMctsIterations: 80, InferOpponentArchetype: true);
 
         var a1 = new SearchStrategy(cfg).PickAttackers(g1.ctx, g1.self, g1.eligible);
         var a2 = new SearchStrategy(cfg).PickAttackers(g2.ctx, g2.self, g2.eligible);
@@ -245,7 +236,7 @@ public class InferenceMaskingTests
         // 400 ms per-world wall under full-suite CPU contention — truncating
         // the two runs asymmetrically and flaking the equality.
         var cfg = new BotConfig("Burn", Strategy: "mcts", RandomSeed: 7,
-            MaxMctsIterations: 80, MaxMctsBudgetMs: 60_000, InferOpponentArchetype: true);
+            MaxMctsIterations: 80, InferOpponentArchetype: true);
 
         var p1 = new SearchStrategy(cfg).PickPriorityAction(ctx1, self1);
         var p2 = new SearchStrategy(cfg).PickPriorityAction(ctx2, self2);

@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -61,10 +62,12 @@ public static class StaticPrisonFactory
             $"{CardName}: sacrifice it unless you pay {{E}}",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = ctx.You(card);
                 // CR 701.17a — only a permanent on the battlefield can be
                 // sacrificed; once it has left there is nothing to keep.
-                if (card.Zone == ZoneType.Battlefield && !await PaysToKeep(ctx, controller).ConfigureAwait(false))
+                if (ctx.SourceIsStillThatPermanent(card) && !await PaysToKeep(ctx, controller).ConfigureAwait(false)
+                    && ctx.SourceIsStillThatPermanent(card))
                     Sacrifice(card, controller, ResolvingGame.EventBus(ctx, eventBus));
             });
 
@@ -91,19 +94,19 @@ public static class StaticPrisonFactory
     /// one its players are seated in), so the move is announced there.</summary>
     private static void Sacrifice(Enchantment card, Player controller, IEventBus? bus)
     {
-        if (bus != null) Fx.Sacrifice(card, controller, bus);
-        else Fx.Sacrifice(card);
+        // CR 701.21a — only if the controller still controls it (#4225).
+        Fx.SacrificeIfYouControl(card, controller);
     }
 
     private static async ValueTask<bool> PaysToKeep(ResolutionContext ctx, Player controller)
     {
         if (controller.EnergyCounters < KeepCost) return false;
-        var agent = ctx.AgentFor(controller);
-        // No decision-maker: keep it when affordable. The game-context prompt
-        // reaches a person (the intent-only overload is decided by a default
-        // heuristic and never asks one).
-        var pay = agent == null || await agent.ChooseYesNoAsync(
-            ctx.Game, $"Pay {{E}} to keep {CardName}? If you don't, sacrifice it.", CardName, ctx.Ct).ConfigureAwait(false);
+        // No decision-maker: keep it when affordable. The intent says what
+        // paying keeps: the removal (the exiled card stays exiled). {E} is not
+        // yet a cost the shared payment carries (#3992).
+        var pay = !ctx.Decisions.IsSeated(controller) || await ctx.Decisions.MayAsync(
+            controller, ctx.Game, $"Pay {{E}} to keep {CardName}? If you don't, sacrifice it.",
+            BotIntent.Removal, CardName, ctx.Ct).ConfigureAwait(false);
         return pay && controller.PayEnergy(KeepCost);
     }
 }

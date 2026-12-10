@@ -4,6 +4,8 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -117,13 +119,13 @@ public static class FalkenrathNobleFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            return e.Card.HasType(CardType.Creature);
+            return e.LkiHasType(CardType.Creature);
         });
 
         TriggeredAbility? diesTrigger = null;
-        var drainEffect = new Effect(
+        var drainEffect = Effect.WithContext(
             $"{CardName}: target player loses 1 life + controller gains 1 life",
-            () =>
+            rc =>
             {
                 // #3883 — the player chosen for the trigger's target (CR
                 // 603.3d); a test's explicit resolver wins. The deck build
@@ -131,9 +133,10 @@ public static class FalkenrathNobleFactory
                 var target = targetResolver?.Invoke();
                 if (target == null && diesTrigger is { ChosenTargets: [[Player chosen, ..], ..] })
                     target = chosen;
-                target?.LoseLife(DrainAmount);
-                // CR 109.5 — "you" is the ability's controller.
-                (card.Controller ?? owner).GainLife(GainAmount);
+                if (target is not null) Fx.LoseLife(target, DrainAmount);
+                // CR 109.5, 603.10a — "you" is the ability's controller (the
+                // one the source had as it died), not the source's owner.
+                Fx.GainLife(rc.You(card), GainAmount);
             });
 
         diesTrigger = new TriggeredAbility(
@@ -148,13 +151,7 @@ public static class FalkenrathNobleFactory
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    CandidateGatherer: ctx => ctx.AllPlayers.Cast<object>().ToList()),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.Burn, bringsItsPool: true),
             });
 
         card.AddAbility(diesTrigger);

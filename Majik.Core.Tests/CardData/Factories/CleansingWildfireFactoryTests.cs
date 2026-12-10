@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -12,6 +13,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -115,7 +117,7 @@ public class CleansingWildfireFactoryTests : IDisposable
             currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain,
             stack: stack);
 
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(bobIsland);
         candidates.Should().Contain(aliceMountain, "no 'opponent' restriction — own lands are legal");
@@ -137,7 +139,7 @@ public class CleansingWildfireFactoryTests : IDisposable
         alice.Zones.Library.AddCard(topCard);
 
         var def = CleansingWildfireFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -164,7 +166,7 @@ public class CleansingWildfireFactoryTests : IDisposable
         alice.Zones.Library.AddCard(topCard);
 
         var def = CleansingWildfireFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -193,7 +195,7 @@ public class CleansingWildfireFactoryTests : IDisposable
         alice.Zones.Library.AddCard(aliceCard);
 
         var def = CleansingWildfireFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -222,7 +224,7 @@ public class CleansingWildfireFactoryTests : IDisposable
         bob.Zones.Library.AddCard(mountain);
 
         var def = CleansingWildfireFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -232,7 +234,7 @@ public class CleansingWildfireFactoryTests : IDisposable
     }
 
     [Fact]
-    public void CleansingWildfire_Resolve_CompensationSearch_NoAgent_NoSearch()
+    public void CleansingWildfire_Resolve_CompensationSearch_NoAgent_TakesTheFirstBasic()
     {
         var alice = new Player("Alice", 20);
         var bob = new Player("Bob", 20);
@@ -245,11 +247,11 @@ public class CleansingWildfireFactoryTests : IDisposable
         bob.Zones.Library.AddCard(mountain);
 
         var def = CleansingWildfireFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         island.Zone.Should().Be(ZoneType.Graveyard);
-        mountain.Zone.Should().NotBe(ZoneType.Battlefield, "no agent → default decline → no search");
+        mountain.Zone.Should().Be(ZoneType.Battlefield, "with no agent a search takes the first card it can find");
     }
 }

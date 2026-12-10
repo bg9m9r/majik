@@ -12,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -63,11 +64,11 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ClassState.OnLevelUp"/> hook's published event.
 ///
 /// - <b>Level 3 — creature-token anthem</b> (CR 613.7c): "Creature tokens you
-///   control get +2/+2." A <see cref="LordStaticEffect"/> with
+///   control get +2/+2." A <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>matchingSubtype: null</c> + <c>tokensOnly: true</c> (CR 111 — only
 ///   token creatures), scoped to the source's controller — the same shape as
 ///   <see cref="IntangibleVirtueFactory"/>, only +2/+2 instead of +1/+1 and
-///   no granted keyword. Because <see cref="LordStaticEffect"/> is sealed and
+///   no granted keyword. Because <see cref="Majik.Core.Effects.PtEffects.Lord"/> is sealed and
 ///   exposes no level predicate, the anthem is REGISTERED on the
 ///   <see cref="ContinuousEffectsService"/> the moment the Class reaches level
 ///   3 (via the level-up hook), not gated up-front — keeping the well-tested,
@@ -75,12 +76,6 @@ namespace Majik.Core.CardData.Factories;
 ///   never decrease), so a once-registered level-3 anthem stays correct.
 ///
 /// ## Deferred (v1 gaps — shared with the Class / token families)
-/// - <b>"One or more tokens … enter" true batch semantics</b>: CR 603.3b says
-///   a single instance of "whenever one or more … enter" triggers once for a
-///   batch of simultaneous enters. v1 fires on the first qualifying token-ETB
-///   and relies on the once-per-turn flag for the rest, which yields the same
-///   single-draw-per-turn outcome the card prints. A real batched-enter event
-///   awaits an engine-wide simultaneous-ETB grouping primitive.
 /// - <b>Copy of a NONCREATURE token</b>: "target token you control" includes
 ///   Treasure / Food / Clue tokens. The copy snapshot (name + base P/T +
 ///   subtypes + keywords + colours) is creature-shaped, so the target request
@@ -179,7 +174,7 @@ public static class CaretakersTalentFactory
         // ----------------------------------------------------------------
         var firedThisTurn = false;
 
-        var drawCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var drawCondition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
         {
             if (firedThisTurn) return false;                         // CR 603.2c — once each turn
             if (e.ToZone != ZoneType.Battlefield) return false;     // entering the battlefield
@@ -216,8 +211,8 @@ public static class CaretakersTalentFactory
         // Level-up activated abilities — CR 716.4 (sequential), sorcery speed
         // (CR 716.3). Mirrors ArtistsTalentFactory / BanditsTalentFactory.
         // ----------------------------------------------------------------
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 2));
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 3));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 2, CardName));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 3, CardName));
 
         // ----------------------------------------------------------------
         // Level 2 — "When this Class becomes level 2, create a token that's a
@@ -233,7 +228,7 @@ public static class CaretakersTalentFactory
 
         var copyEffect = Effect.WithContext(
             $"{CardName}: create a token that's a copy of target token you control",
-            rc => CreateCopyOfTargetToken(card.Controller ?? owner, copyTrigger, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateCopyOfTargetToken(rc.You(card), copyTrigger, ResolvingGame.Zones(rc, zoneService)));
 
         copyTrigger = new TriggeredAbility(
             source: card,
@@ -263,34 +258,12 @@ public static class CaretakersTalentFactory
         ArgumentNullException.ThrowIfNull(continuousEffects);
 
         card.ActiveEffects = continuousEffects;
-        continuousEffects.Register(new LordStaticEffect(
+        continuousEffects.Register(PtEffects.Lord(
             source: card,
             matchingSubtype: null,
             power: AnthemBonus,
             toughness: AnthemBonus,
             tokensOnly: true));
-    }
-
-    /// <summary>
-    /// Build the "Level up to <paramref name="targetLevel"/>" sorcery-speed
-    /// activated ability (CR 716.3 / 716.4). Mirrors
-    /// <see cref="ArtistsTalentFactory"/>.
-    /// </summary>
-    private static ActivatedAbility BuildLevelUpAbility(
-        Enchantment card, Player owner, ClassState classState, int targetLevel)
-    {
-        var cost = classState.CostFor(targetLevel);
-
-        var effect = new Effect(
-            $"{CardName}: level up to {targetLevel}",
-            () => classState.LevelUpTo(targetLevel));
-
-        return new ActivatedAbility(
-            source: card,
-            controller: owner,
-            costs: new ICost[] { new ManaCostCost(cost) },
-            effects: new IEffect[] { effect },
-            sorcerySpeed: true);
     }
 
     /// <summary>
@@ -303,21 +276,18 @@ public static class CaretakersTalentFactory
     /// </summary>
     private static TargetRequest BuildCopyTargetRequest(Enchantment card, Player owner)
     {
-        return new TargetRequest(
-            Description: "target token you control",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            CandidateGatherer: _ =>
-            {
-                var ctrl = card.Controller ?? owner;
-                if (ctrl == null) return Array.Empty<object>();
-                return ctrl.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
-                    .Where(c => c.IsToken && ReferenceEquals(c.Controller, ctrl))
-                    .Cast<object>()
-                    .ToList();
-            });
+        return TargetRequest.For(
+            TargetSpec.Matching(
+                "target token you control",
+                static view => {
+                    var ctrl = view.Viewer;
+                    if (ctrl == null) return Array.Empty<object>();
+                    return ctrl.Zones.Battlefield.GetCards()
+                        .Creatures()
+                        .Where(c => c.IsToken && ReferenceEquals(c.Controller, ctrl))
+                        .Cast<object>()
+                        .ToList();
+                }));
     }
 
     /// <summary>

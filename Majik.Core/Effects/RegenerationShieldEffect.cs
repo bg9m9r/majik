@@ -8,13 +8,19 @@ namespace Majik.Core.Effects;
 /// damage, and remove it from combat. Single-use (OneShot=true).
 ///
 /// "Remove from combat" semantics (CR 701.15c): the regenerated permanent is
-/// dropped from the live combat-membership registry
-/// (<see cref="Majik.Core.Combat.CombatMembershipRegistry"/>) so an in-combat
+/// removed from the game's combat
+/// (<see cref="Majik.Core.Combat.CombatState"/>) so an in-combat
 /// target gate (Eiganjo, Seat of the Empire's channel) stops treating it as a
 /// legal "attacking or blocking creature".
 /// </summary>
-public sealed class RegenerationShieldEffect : IReplacementEffect<DestroyIntent>
+public sealed class RegenerationShieldEffect : IReplacementEffect<DestroyIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _target;
+
+    public DestroyIntent? Preview(DestroyIntent intent, IReadOnlyList<object> history) => null;
+
+    public string? Instead(DestroyIntent intent) => "it is regenerated";
+
     private readonly Permanent _target;
 
     public RegenerationShieldEffect(Permanent target)
@@ -30,12 +36,14 @@ public sealed class RegenerationShieldEffect : IReplacementEffect<DestroyIntent>
 
     public DestroyIntent? Replace(DestroyIntent intent, IReadOnlyList<object> history)
     {
-        if (!_target.IsTapped) _target.Tap();
-        if (_target is Creature c) c.ClearDamage();
-        // CR 701.15c — remove the regenerated permanent from combat via the live
-        // combat-membership registry's per-creature removal hook (combat for the
-        // rest of the attackers/blockers continues).
-        Majik.Core.Combat.CombatMembershipRegistryProvider.Current.RemoveFromCombat(_target);
+        // CR 701.19a — "its controller taps it".
+        Majik.Core.Primitives.Fx.Tap(_target, _target.Controller);
+        // CR 701.15a — remove all damage marked on it; any permanent's creature
+        // body (#4352: a land animated into a creature regenerates too).
+        _target.ClearMarkedDamage();
+        // CR 701.19c, 506.4 — a creature that regenerates is removed from
+        // combat (combat for the rest of the attackers/blockers continues).
+        Majik.Core.Combat.CombatStatus.RemoveFromCombat(_target);
         return null;
     }
 }

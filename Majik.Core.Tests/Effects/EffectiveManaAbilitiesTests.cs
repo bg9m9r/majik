@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -8,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -21,7 +23,8 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class EffectiveManaAbilitiesTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     /// <summary>
     /// Baseline: a printed Forest with no Layer 4 effects active. The
@@ -32,14 +35,11 @@ public class EffectiveManaAbilitiesTests
     [Fact]
     public void Forest_PrintedG_NoOverride_ReturnsG()
     {
-        var svc = new ContinuousEffectsService();
-        var forest = new Land(
+        var svc = _game.Services.Effects;
+        var forest = _game.Place(_game.Alice, new Land(
             "Forest",
             supertypes: new[] { CardSupertype.Basic },
-            subtypes: new[] { CardSubtype.Forest })
-        {
-            Zone = ZoneType.Battlefield,
-        };
+            subtypes: new[] { CardSubtype.Forest }));
         forest.ChangeController(_alice);
         OracleManaBinder.BindBasicLandMana(forest, _alice);
 
@@ -52,7 +52,7 @@ public class EffectiveManaAbilitiesTests
 
     /// <summary>
     /// Blood Moon analogue: a printed Forest is in scope of a
-    /// <see cref="SetSubtypesEffect"/> rewriting its land subtypes to
+    /// <see cref="TypeEffects.SetLandTypes"/> rewriting its land subtypes to
     /// {Mountain}. CR 305.6 — the printed {G} ability is replaced by
     /// the Mountain's {R} ability. Confirms the override fully filters
     /// the printed ability out (no leakage of both colours).
@@ -60,26 +60,20 @@ public class EffectiveManaAbilitiesTests
     [Fact]
     public void Forest_UnderBloodMoonLikeSetSubtypes_ReturnsR_Not_G()
     {
-        var svc = new ContinuousEffectsService();
-        var forest = new Land(
+        var svc = _game.Services.Effects;
+        var forest = _game.Place(_game.Alice, new Land(
             "Forest",
             supertypes: new[] { CardSupertype.Basic },
-            subtypes: new[] { CardSubtype.Forest })
-        {
-            Zone = ZoneType.Battlefield,
-        };
+            subtypes: new[] { CardSubtype.Forest }));
         forest.ChangeController(_alice);
         OracleManaBinder.BindBasicLandMana(forest, _alice);
 
         // Source stand-in for the Blood-Moon-equivalent enchantment.
         // The Layer 4 effect is registered on the same service the
-        // helper consults — scope picks out only the Forest under test.
-        var source = new Land("Source") { Zone = ZoneType.Battlefield };
-        svc.Register(new SetSubtypesEffect(
-            source,
-            scope: p => ReferenceEquals(p, forest),
-            category: LandSubtypes.All,
-            newSubtypes: new HashSet<CardSubtype> { CardSubtype.Mountain }));
+        // helper consults — the filter picks out only the Forest under test.
+        var source = _game.Place(_game.Alice, new Land("Source"));
+        svc.Register(TypeEffects.SetLandTypes(
+            source, Selector.Permanents(ObjectFilter.Is(CardSubtype.Forest)), [CardSubtype.Mountain]));
 
         var abilities = EffectiveManaAbilities.For(forest, svc);
 
@@ -104,11 +98,8 @@ public class EffectiveManaAbilitiesTests
     [Fact]
     public void Land_WithoutRetyping_PreservesPrintedAbilities()
     {
-        var svc = new ContinuousEffectsService();
-        var crypt = new Land("Mishra's Workshop")
-        {
-            Zone = ZoneType.Battlefield,
-        };
+        var svc = _game.Services.Effects;
+        var crypt = _game.Place(_game.Alice, new Land("Mishra's Workshop"));
         crypt.ChangeController(_alice);
         // Hand-attach a custom printed mana ability — {T}: Add {C}{C}{C}.
         // This stands in for any nonbasic land's bespoke mana ability;

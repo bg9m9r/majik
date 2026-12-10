@@ -1,0 +1,4 @@
+card	line	proved by	text
+Moorish Cavalry	hash	9e691863b7c5e945	
+Moorish Cavalry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W}{W} Creature — Human Knight 3/3
+Moorish Cavalry	1	family:combat-keyword(trample)	Trample

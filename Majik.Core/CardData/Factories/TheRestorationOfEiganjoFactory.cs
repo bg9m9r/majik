@@ -119,7 +119,6 @@ public static class TheRestorationOfEiganjoFactory
             Colors = "W",
             ColorIdentity = "W",
             Keywords = "",
-            Legalities = "",
         };
         SagaBinder.Bind(saga, entity, effects: null, zones: zoneService,
             triggers: triggers, eventBus: eventBus);

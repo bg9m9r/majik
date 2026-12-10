@@ -45,6 +45,9 @@ public static class FlashbackOracleParser
     private static readonly Regex SacrificePart = new(
         @"^sacrifice\s+a\s+(?:plains|island|swamp|mountain|forest|wastes?)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // #4700 — Cabal Therapy.
+    private static readonly Regex SacrificeCreaturePart = new(
+        @"^sacrifice\s+a\s+creature$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex TapCreaturesPart = new(
         @"^tap\s+(?<n>one|two|three|four|five|\d+)\s+untapped\s+white\s+creatures\s+you\s+control$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -76,11 +79,17 @@ public static class FlashbackOracleParser
         // rest ("Pay 3 life", "Discard X cards", ...) is reported, so a
         // caller does not offer a flashback with a cost it would not charge.
         var tapWhiteCreatures = 0;
+        var sacrificeCreature = false;
         var unsupported = new List<string>();
         foreach (var raw in costText.Split(','))
         {
             var part = raw.Trim();
             if (part.Length == 0 || ManaPart.IsMatch(part) || SacrificePart.IsMatch(part)) continue;
+            if (SacrificeCreaturePart.IsMatch(part))
+            {
+                sacrificeCreature = true;
+                continue;
+            }
             var tap = TapCreaturesPart.Match(part);
             if (tap.Success)
             {
@@ -93,6 +102,7 @@ public static class FlashbackOracleParser
         return new FlashbackDescriptor(manaCost, sacrificeBasicLand, costText)
         {
             TapUntappedWhiteCreatures = tapWhiteCreatures,
+            SacrificeACreature = sacrificeCreature,
             UnsupportedCost = unsupported.Count == 0 ? null : string.Join(", ", unsupported),
         };
     }
@@ -144,6 +154,9 @@ public sealed record FlashbackDescriptor(
     /// <summary>"Tap N untapped white creatures you control" (Battle
     /// Screech): N, or 0 when the cost has no such part.</summary>
     public int TapUntappedWhiteCreatures { get; init; }
+
+    /// <summary>"Sacrifice a creature" (Cabal Therapy).</summary>
+    public bool SacrificeACreature { get; init; }
 
     /// <summary>Parts of the cost this parser does not understand ("Pay 3
     /// life", "Discard X cards"), or null. A caller must not offer the

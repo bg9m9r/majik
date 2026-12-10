@@ -1,0 +1,5 @@
+card	line	proved by	text
+Kavu Predator	hash	f264187f68754f58	
+Kavu Predator	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Kavu 2/2
+Kavu Predator	1	UncalledOverloadCardsHToLInAGameTests.KavuPredator_Tramples, family:combat-keyword(trample)	Trample
+Kavu Predator	2	UncalledOverloadCardsHToLInAGameTests.KavuPredator_GrowsByTheLifeAnOpponentGains_NotYours	Whenever an opponent gains life, put that many +1/+1 counters on this creature.

@@ -5,6 +5,7 @@ using Majik.Core.Combat;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -69,21 +70,10 @@ public static class PlummetFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature with flying",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every creature with Flying
-                    // on any battlefield. Removal intent in the bot's ranker
-                    // pushes the opponent's biggest flying threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => CombatAbilities.HasFlying(c))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature with flying"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -96,11 +86,11 @@ public static class PlummetFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
                             // CR 702.9 — Flying: target must still have Flying
                             // at resolution (e.g. could have lost it via
-                            // LoseKeywordEffect).
+                            // AbilityEffects.AttachedLoses).
                             if (!CombatAbilities.HasFlying(target)) return;
 
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)

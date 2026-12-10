@@ -1,0 +1,4 @@
+card	line	proved by	text
+Woodland Chasm	hash	6e108f1b62b6d96f	
+Woodland Chasm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Snow Land — Swamp Forest
+Woodland Chasm	1	family:enters-tapped(this)	This land enters tapped.

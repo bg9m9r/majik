@@ -1,3 +1,4 @@
+using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Domain.ValueObjects;
 using Majik.Core.Game;
@@ -11,7 +12,7 @@ namespace Majik.Core.Abilities;
 /// <summary>
 /// Represents an activated ability on the stack.
 /// </summary>
-public class ActivatedAbility : IActivatedAbility
+public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 {
     private ResolutionState _resolutionState;
     private readonly List<ITarget> _targets = new();
@@ -20,14 +21,13 @@ public class ActivatedAbility : IActivatedAbility
 
     // Deferred targeting (Rule 602.2b): target requests are declared at
     // construction time; chosen targets are stored after the activating
-    // player's agent responds during AbilityActivationFlow.ActivateAsync.
-    private IReadOnlyList<IReadOnlyList<object>> _chosenTargets =
-        Array.Empty<IReadOnlyList<object>>();
+    // player's agent responds during ActivationPipeline
+    // (_held, below: each as the object it was when chosen).
 
     // GAP 2 (per-activation variable-X ledger) — the X chosen by the
-    // activating player's agent during AbilityActivationFlow / the TurnDriver
+    // activating player's agent during ActivationPipeline / the TurnDriver
     // dispatcher. Null = no {X} in cost / not yet chosen. Reset per activation
-    // (mirror _chosenTargets) so a re-activation that doesn't choose X cannot
+    // (mirror the chosen targets) so a re-activation that doesn't choose X cannot
     // reuse a stale value.
     private int? _chosenX;
 
@@ -38,7 +38,7 @@ public class ActivatedAbility : IActivatedAbility
     // SpellDefinition.DamageDivision). The spec is declared at construction
     // time; the chosen per-target split is recorded after the activating
     // player's agent responds at dispatch time (CR 601.2d, right after
-    // ChosenTargets — TurnDriver/GameFacade DispatchActivate + DispatchLoyalty),
+    // ChosenTargets — TurnDriver DispatchActivate + DispatchLoyalty),
     // then threaded into ResolutionContext.DamageDivision at resolve time. Null
     // until prompted (or when the ability deals no divided damage).
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
@@ -55,6 +55,71 @@ public class ActivatedAbility : IActivatedAbility
 
     internal void SetActivatedFrom(Guid abilityId) => ActivatedFromId = abilityId;
 
+    /// <summary>
+    /// CR 613.1f / 607.2a — set when this ability is one an object has because
+    /// an effect gives it "all activated abilities of" another card (Agatha's
+    /// Soul Cauldron): the ability's text as the bearer has it, the card it
+    /// came from and the permanent that grants it. Null for an object's own
+    /// abilities. Display only; carried onto the object an activation puts on
+    /// the stack.
+    /// </summary>
+    public GrantedAbilityOrigin? GrantedFrom { get; private set; }
+
+    /// <summary>Record where this granted ability came from (see
+    /// <see cref="GrantedFrom"/>). Returns this ability.</summary>
+    public ActivatedAbility MarkGrantedFrom(GrantedAbilityOrigin origin)
+    {
+        GrantedFrom = origin ?? throw new ArgumentNullException(nameof(origin));
+        return this;
+    }
+
+    /// <summary>
+    /// The ability's printed name where it has one ("Crew 2"), for showing it to
+    /// a player. Null: described by whoever shows it. Display only.
+    /// </summary>
+    public string? Label { get; init; }
+
+    /// <summary>
+    /// CR 702 — the keyword this ability is, when it is a keyword ability built
+    /// from the card's printed keyword line ("Unearth", "Cycling",
+    /// "Swampcycling"): <see cref="Majik.Core.Keywords.ZoneKeywords"/>. Null
+    /// for any other ability.
+    /// </summary>
+    public string? KeywordName { get; init; }
+
+    /// <summary>
+    /// CR 701.27f — for the object an activation put on the stack, how many
+    /// times its source had transformed then; null when the source has one face.
+    /// </summary>
+    public int? SourceTransformsWhenActivated { get; internal set; }
+
+    /// <summary>
+    /// CR 113.7a / 602.2 — the object of the source card whose ability was
+    /// activated, taken before the costs: a source sacrificed to pay for it is
+    /// still the object the ability is about, read through
+    /// <see cref="ResolutionContext.SourceView"/>. An effect on "this
+    /// permanent" tells it from a later object of the same card with
+    /// <see cref="ResolutionContext.SourceIsStillThatPermanent"/> (CR 400.7).
+    /// </summary>
+    public ObjectRef? SourceObject { get; internal set; }
+
+    /// <summary>What this activation's cost sacrificed.</summary>
+    internal Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; set; }
+
+    /// <summary>The attacking creature this activation's cost returned to its
+    /// owner's hand (ninjutsu, CR 702.49c).</summary>
+    internal Majik.Core.Costs.ReturnedAttacker? CostReturn { get; set; }
+
+    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects
+    {
+        get
+        {
+            if (SourceObject is { } source) yield return source;
+            if (CostSacrifice is { } sacrificed) yield return sacrificed.Object;
+            foreach (var target in _held.Objects) yield return target;
+        }
+    }
+
     public Player Controller { get; }
     public DateTime Timestamp { get; }
     public object Source { get; }
@@ -65,7 +130,7 @@ public class ActivatedAbility : IActivatedAbility
 
     /// <summary>
     /// Targeting requests the activating player's agent must satisfy during
-    /// <see cref="AbilityActivationFlow.ActivateAsync"/> (Rule 602.2b).
+    /// <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> (Rule 602.2b).
     /// Empty when the ability needs no targets.
     /// </summary>
     public IReadOnlyList<TargetRequest> TargetRequests { get; }
@@ -84,7 +149,7 @@ public class ActivatedAbility : IActivatedAbility
     /// <see cref="IsSorcerySpeed"/> rider: this carries an arbitrary
     /// predicate (Metalcraft, Delirium, "you control a Forest", a hand-size
     /// check, …). <see cref="Rules.ActionValidator"/> and
-    /// <see cref="Services.AbilityActivator"/> reject the activation when it
+    /// <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> reject the activation when it
     /// returns false. Null ⇒ no extra gate (always activatable, subject to
     /// the usual timing rules). Re-evaluated on every call so the condition
     /// reflects current state.
@@ -152,13 +217,13 @@ public class ActivatedAbility : IActivatedAbility
     /// should read from here, not from the legacy <see cref="Targets"/>
     /// collection.
     /// </summary>
-    public IReadOnlyList<IReadOnlyList<object>> ChosenTargets => _chosenTargets;
+    public IReadOnlyList<IReadOnlyList<object>> ChosenTargets => _held.Chosen;
 
     /// <summary>
     /// GAP 2 — the X chosen by the activating player's agent for a variable-X
     /// ({X}-cost) activated ability. Parallel to <see cref="ChosenTargets"/>:
     /// populated by <see cref="SetChosenX"/> during activation
-    /// (<see cref="Game.AbilityActivationFlow.ActivateAsync"/> + the live
+    /// (<see cref="Majik.Core.Game.Activating.ActivationPipeline"/> + the live
     /// <c>TurnDriver</c> dispatcher), then surfaced to resolution effects via
     /// <see cref="ResolutionContext.ChosenX"/>. Null when the cost has no {X}
     /// or the agent has not yet chosen — effects treat null as 0
@@ -173,7 +238,7 @@ public class ActivatedAbility : IActivatedAbility
     /// construction (the activated-ability analogue of
     /// <see cref="TriggeredAbility.DamageDivision"/> and
     /// <see cref="SpellDefinition.DamageDivision"/>). The live driver's
-    /// dispatcher (TurnDriver / GameFacade DispatchActivate + DispatchLoyalty)
+    /// dispatcher (TurnDriver DispatchActivate + DispatchLoyalty)
     /// spots it, prompts the activating player's agent for the per-target split
     /// right after targets are chosen (CR 601.2d), and records the answer via
     /// <see cref="SetChosenDamageDivision"/>. Null ⇒ the ability deals no
@@ -185,7 +250,7 @@ public class ActivatedAbility : IActivatedAbility
     /// CR 601.2d / CR 119.4 — the per-target division announced by the
     /// activating player's agent for this ability's <see cref="DamageDivision"/>.
     /// Populated by <see cref="SetChosenDamageDivision"/> at dispatch time
-    /// (mirrored onto the stack copy by <see cref="Services.AbilityActivator"/>),
+    /// (mirrored onto the stack copy by <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>),
     /// then threaded into <see cref="ResolutionContext.DamageDivision"/> at
     /// resolution. Null when no division was prompted (no spec, no agent, or an
     /// empty target slot) — the resolution effect falls back to its own even
@@ -218,12 +283,56 @@ public class ActivatedAbility : IActivatedAbility
     public bool RebindSafe { get; init; }
 
     /// <summary>
+    /// The definition this ability was made from (<see cref="Majik.Core.Definitions.FrameDef"/>),
+    /// when its card is a definition card; null for an ability built by an old route. The
+    /// ability holds the record and its card, never a closure over a factory's locals.
+    /// </summary>
+    public Majik.Core.Layers.AbilityDef? Definition { get; init; }
+
+    /// <summary>CR 602.5b — "Activate only once each turn": once for each
+    /// object that has the ability (CR 400.7). The one mechanism for that
+    /// rider: card code keeps no per-turn lock of its own (guard:
+    /// OnceEachTurnLockGuardTests).</summary>
+    public bool OnceEachTurn { get; init; }
+
+    /// <summary>How often a turn a <see cref="OnceEachTurn"/> ability may be
+    /// activated now, where an effect changes "once" ("can boast twice during
+    /// each of your turns rather than once"). Asked about the object that has
+    /// the ability, so it captures nothing. Null: once.</summary>
+    public Func<Cards.Card, int>? TimesEachTurn { get; init; }
+
+    /// <summary>CR 602.5b — the object that has the ability has used this
+    /// turn's activations of it.</summary>
+    internal bool IsUsedUpOnTurn(int turn) =>
+        OnceEachTurn && Source is Cards.Card card
+        && card.TimesActivatedOnTurn(UseKey, turn) >= (TimesEachTurn?.Invoke(card) ?? 1);
+
+    /// <summary>CR 602.5b — an activation on turn <paramref name="turn"/>.</summary>
+    internal void CountUseOnTurn(int turn)
+    {
+        if (OnceEachTurn && Source is Cards.Card card) card.NoteActivatedOnTurn(UseKey, turn);
+    }
+
+    // An ability an effect grants is made again whenever the grant changes, so
+    // it is told apart by where it comes from, not by its instance.
+    private string UseKey =>
+        GrantedFrom is { } granted ? $"{granted.FromCardId}:{granted.Text}" : Label ?? Id.ToString();
+
+    /// <summary>
     /// CR 113.6 / 602.1 — the zone the ability is activated from when its text
     /// says so but no cost names the zone ("Return this card from your
     /// graveyard to the battlefield": Scrapheap Scrounger). Null: the zone a
     /// cost names, else the battlefield (<see cref="ActivationZone.Of"/>).
     /// </summary>
     public Majik.Core.Zones.ZoneType? ActivatedFrom { get; init; }
+
+    /// <summary>
+    /// CR 113.6 — a second zone the ability works from, beside
+    /// <see cref="ActivatedFrom"/>: commander ninjutsu works from the hand and
+    /// from the command zone (CR 702.49d). Null: one zone only
+    /// (<see cref="ActivationZone.WorksFrom"/>).
+    /// </summary>
+    public Majik.Core.Zones.ZoneType? AlsoActivatedFrom { get; init; }
 
     /// <summary>
     /// #3981 — what the ability's resolution acts on, for a player choosing
@@ -238,13 +347,41 @@ public class ActivatedAbility : IActivatedAbility
     public Func<GameContext, bool>? WouldChangeSomething { get; init; }
 
     /// <summary>
-    /// #4219 — graveyard hate: the ability's only effect exiles cards from
+    /// Like <see cref="WouldChangeSomething"/>, but reads the ability's own
+    /// <see cref="Source"/> (passed in) instead of capturing a card in a
+    /// closure, so it stays true to the permanent that has the ability after
+    /// <see cref="RebindTo"/> re-homes it (Agatha's Soul Cauldron grants Adapt
+    /// to a creature that already has +1/+1 counters: the gate must read the
+    /// bearer, not the exiled card). Carried over by <see cref="RebindTo"/>.
+    /// </summary>
+    public Func<GameContext, object, bool>? WouldChangeSourceSomething { get; init; }
+
+    /// <summary>
+    /// #4219 - graveyard hate: the ability's only effect exiles cards from
     /// graveyards (Relic of Progenitus, Tormod's Crypt, Nihil Spellbomb). Not a
     /// rule; the bots hold such an ability until there is a graveyard threat
     /// (<see cref="Majik.Core.Players.Agents.GraveyardHateActivationPolicy"/>).
     /// Preserved across <see cref="RebindTo"/>.
     /// </summary>
     public bool ExilesGraveyardCards { get; init; }
+
+    /// <summary>
+    /// True for the stack object of a loyalty ability whose cost raised its
+    /// planeswalker's loyalty (CR 606.4: a "+N" ability). That cost, paid as the
+    /// ability is put on the stack, is a change in itself even when the effect
+    /// does nothing (Karn's +1 with no artifact to animate), so the activation
+    /// is not a no-change one.
+    /// </summary>
+    public bool RaisedLoyaltyAsCost { get; init; }
+
+    /// <summary>
+    /// False when the ability declares (<see cref="WouldChangeSomething"/> or
+    /// <see cref="WouldChangeSourceSomething"/>) that resolving it now would
+    /// change nothing. Not a rule: activating stays legal (CR 602.2).
+    /// </summary>
+    public bool WouldChangeAnythingNow(GameContext ctx) =>
+        (WouldChangeSomething is null || WouldChangeSomething(ctx))
+        && (WouldChangeSourceSomething is null || WouldChangeSourceSomething(ctx, Source));
 
     public ActivatedAbility(
         object source,
@@ -310,7 +447,7 @@ public class ActivatedAbility : IActivatedAbility
     /// Used by the copy machinery to mirror a SOURCE permanent's printed
     /// activated abilities onto the COPY so the copy can activate them as its
     /// own (the stack object is sourced from the copy via
-    /// <see cref="Services.AbilityActivator"/>).
+    /// <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>).
     ///
     /// STAGE 1 — COSTS re-home. Each <see cref="AdditionalCost"/> whose captured
     /// permanent is reference-equal to this ability's own <see cref="Source"/>
@@ -352,15 +489,11 @@ public class ActivatedAbility : IActivatedAbility
                 })
                 : null,
             effects: _effects.Count > 0 ? _effects : null,
-            // STAGE 1 (gatherer) — re-home each "... you control"-scoped
-            // candidate gatherer onto the NEW controller so a re-sourced
-            // "target creature YOU control" request gathers the bearer's
-            // controller's board, not the exiled card owner's
-            // (agatha-mother-of-runes-style-candidate-gatherer-controller-rebind).
-            // Requests with a static pool or a non-rebindable closure pass
-            // through unchanged (RebindController no-ops).
+            // A target spec reads "you" from whoever is choosing (CR 109.5),
+            // so a re-sourced "target creature you control" offers the new
+            // controller's board with the requests as they are.
             targetRequests: TargetRequests.Count > 0
-                ? TargetRequests.Select(r => r.RebindController(newController)).ToList()
+                ? TargetRequests
                 : null,
             sorcerySpeed: IsSorcerySpeed,
             canActivateCheck: _canActivateCheck,
@@ -371,19 +504,54 @@ public class ActivatedAbility : IActivatedAbility
             // declarative SPEC carries over (not the per-activation _chosenDamageDivision).
             damageDivision: DamageDivision)
         {
-            ExilesGraveyardCards = ExilesGraveyardCards,
+            Label = Label,
+            KeywordName = KeywordName,
             ActivatedFrom = ActivatedFrom,
+            OnceEachTurn = OnceEachTurn,
+            TimesEachTurn = TimesEachTurn,
+            AlsoActivatedFrom = AlsoActivatedFrom,
+            WouldChangeSourceSomething = WouldChangeSourceSomething,
+            ExilesGraveyardCards = ExilesGraveyardCards,
+            RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
+            Definition = Definition,
         };
 
     /// <summary>
     /// Store the targets chosen by the activating player's agent. Called by
-    /// <see cref="AbilityActivationFlow.ActivateAsync"/> after the agent
+    /// <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> after the agent
     /// responds to each <see cref="TargetRequest"/>.
     /// </summary>
-    public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen)
+    public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen) => _held = HeldTargets.Take(chosen);
+
+    /// <summary>CR 602.2b / 400.7 — the object an activation puts on the stack
+    /// has the targets chosen for it, each as the object it was when chosen
+    /// (before the costs were paid).</summary>
+    internal void KeepTargetsOf(ActivatedAbility activated) => _held = activated._held;
+
+    /// <summary>CR 732.1 — an action that puts back the targets, X and division
+    /// this ability holds now, for an activation that is reversed.</summary>
+    internal Action RestoreChoicesAsNow()
     {
-        _chosenTargets = chosen ?? Array.Empty<IReadOnlyList<object>>();
+        var (held, x, division) = (_held, _chosenX, _chosenDamageDivision);
+        return () => (_held, _chosenX, _chosenDamageDivision) = (held, x, division);
     }
+
+    // CR 400.7 — each chosen target as the object it was when chosen.
+    private HeldTargets _held = HeldTargets.None;
+
+    /// <summary>
+    /// CR 608.2b (#4601) — this ability's targets still legal as it resolves,
+    /// per slot, and whether it resolves at all: each target must still be the
+    /// object that was chosen (a card that changed zones is a new object,
+    /// CR 400.7, <see cref="HeldTarget"/>) and is judged by its requirement's
+    /// <see cref="TargetRequest.Spec"/> through <see cref="TargetEvaluator"/>,
+    /// the evaluation it was chosen from, for this ability's controller (a
+    /// rider that stopped holding or hexproof, shroud or protection gained in
+    /// response makes it illegal, CR 115.4). If it has targets and all are
+    /// illegal it does not resolve; otherwise it acts on the legal ones only.
+    /// </summary>
+    private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game) =>
+        TargetEvaluator.Recheck(TargetRequests, _held, game, new TargetChooser(Controller, Source));
 
     /// <summary>
     /// GAP 2 — record the X chosen for this activation (CR 601.2e analogue for
@@ -399,15 +567,13 @@ public class ActivatedAbility : IActivatedAbility
     /// <summary>
     /// CR 601.2d / CR 119.4 — record the per-target damage division announced by
     /// the activating player's agent for this ability's <see cref="DamageDivision"/>.
-    /// Called by the live dispatcher (TurnDriver / GameFacade DispatchActivate +
-    /// DispatchLoyalty) right after target collection, before the ability is put
+    /// Called by the activation stages (CR 601.2d) right after the targets are
+    /// chosen, before the ability is put
     /// on the stack; threaded into <see cref="ResolutionContext.DamageDivision"/>
     /// at resolution. Null clears any prior split (no-op fallback to even split).
     /// </summary>
     public void SetChosenDamageDivision(IReadOnlyList<Game.DamageAllocation>? chosen) =>
         _chosenDamageDivision = chosen;
-
-    public void Resolve() => ResolveAsync(null, null).GetAwaiter().GetResult();
 
     /// <summary>
     /// PLAN 01 — resolve the ability's effects (CR 608) on the async path.
@@ -415,7 +581,6 @@ public class ActivatedAbility : IActivatedAbility
     /// <see cref="Controller"/> + <see cref="ChosenTargets"/> and the
     /// resolver-supplied <paramref name="agent"/> / <paramref name="game"/> /
     /// <paramref name="ct"/>, then awaits each effect in declaration order.
-    /// The synchronous <see cref="Resolve"/> is a thin shim over this.
     /// </summary>
     public async ValueTask ResolveAsync(
         IPlayerAgent? agent,
@@ -433,7 +598,7 @@ public class ActivatedAbility : IActivatedAbility
         // permanent) so effects can read "their source" generically off the
         // context (CR 113.7) rather than capturing a specific permanent.
         var rc = ResolutionContext.For(
-            Controller, agent, game, _chosenTargets, ct, source: Source as Cards.Permanent,
+            Controller, agent, game, _held.Chosen, ct, source: Source as Cards.Permanent,
             chosenX: _chosenX)
             with
             {
@@ -442,7 +607,21 @@ public class ActivatedAbility : IActivatedAbility
                 // ResolutionContext.DamageDivision instead of an even-split
                 // fallback. Null on a non-divided ability / no-agent path.
                 DamageDivision = _chosenDamageDivision,
+                SourceTransformsWhenActivated = SourceTransformsWhenActivated,
+                SourceObject = SourceObject,
+                CostSacrifice = CostSacrifice,
+                CostReturn = CostReturn,
             };
+
+        // CR 608.2b (#4601) — every target illegal: the ability does not
+        // resolve; otherwise its effects see only the targets still legal.
+        var recheck = RecheckTargets(game);
+        if (!recheck.Resolves)
+        {
+            _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
+            return;
+        }
+        if (!ReferenceEquals(recheck.Legal, _held.Chosen)) rc = rc with { ChosenTargets = recheck.Legal };
 
         // Attribute any counter performed during this ability's resolution to
         // its controller — "a spell or ability you control counters a spell"

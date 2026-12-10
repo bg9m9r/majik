@@ -46,9 +46,9 @@ namespace Majik.Core.CardData.Factories;
 ///   removes it). On resolution the effect snapshots the controller's
 ///   battlefield creatures and registers two riders on each:
 ///     <ul>
-///       <li><see cref="PumpUntilEndOfTurnEffect"/>(+1, 0) — CR 613.1c
+///       <li><see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, 0) — CR 613.1c
 ///           Layer 7c +P/+T, EOT cleanup via CR 514.2.</li>
-///       <li><see cref="GrantKeywordUntilEndOfTurnEffect"/>("Haste") —
+///       <li><see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Haste") —
 ///           CR 613.1c Layer 6 keyword grant, EOT cleanup.</li>
 ///     </ul>
 ///   Same effect shape as <see cref="ViolentOutburstFactory.ApplyPumpAndHaste"/>;
@@ -66,38 +66,11 @@ namespace Majik.Core.CardData.Factories;
 /// up the pump/haste (the resolution snapshot is one-shot per CR 608.2 —
 /// same caveat as Violent Outburst).
 ///
-/// ## Kicker / WasKicked lifecycle caveat (v1)
-/// <see cref="Majik.Core.Game.SpellCastFlow"/> appends a cleanup effect
-/// that clears <see cref="Card.WasKicked"/> after the spell's printed
-/// body runs. For a Creature spell the "printed body" is empty (the
-/// card just moves to battlefield via the post-resolution zone hook),
-/// so the cleanup runs <em>before</em> the ETB trigger resolves —
-/// meaning the ETB's read of <c>card.WasKicked</c> would see <c>false</c>
-/// in a full SpellCastFlow round-trip. The intervening-if check
-/// (CR 603.4) is evaluated at trigger-announce, which fires off
-/// <see cref="CardMovedEvent"/> immediately after the battlefield move
-/// (which itself happens after the cleanup) — same window.
-///
-/// <para>Bushwhacker tests exercise the kicked branch by pre-stamping
-/// <see cref="Card.SetWasKicked"/> on a hand-built card and either firing
-/// the trigger directly OR driving the card through
-/// <see cref="Services.ZoneService.MoveCard"/> so
-/// <see cref="CardMovedEvent"/> publishes with the flag still set. The
-/// production fix is to mirror the kicker stamp onto a battlefield-exit-
-/// scoped sentinel (same shape as <see cref="Card.WasCastFromHand"/> which
-/// is cleared by <see cref="Services.ZoneService"/> on Battlefield → any
-/// transition, not during spell cleanup). Until that mirror lands, the
-/// kicker cleanup timing is a known v1 gap for creature-with-kicker
-/// (Bushwhacker is the first such factory; Burst Lightning is unaffected
-/// because instant resolution runs the printed body inline before the
-/// cleanup).</para>
-///
-/// ## Deferred (v1 gaps)
-/// - <b>Kicker cleanup timing for creature ETBs</b> — see above.
-/// - <b>Tokens entering after resolution</b>: the pump/haste snapshot is
-///   one-shot per CR 608.2; tokens or creatures that enter the battlefield
-///   after this trigger resolves do NOT pick up the rider. Matches
-///   Violent Outburst's posture.
+/// ## Reading "kicked"
+/// CR 400.7d / 702.33e — the permanent keeps how the spell that became it was
+/// cast (<see cref="ObjectState.CarryOver"/>); the ability reads it through
+/// <see cref="ResolutionContext.SourceView"/>, so it also resolves if
+/// Bushwhacker has left by then (CR 608.2h).
 /// </summary>
 [CardName("Goblin Bushwhacker")]
 public static class GoblinBushwhackerFactory
@@ -157,16 +130,16 @@ public static class GoblinBushwhackerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: creatures you control get +{PumpPower}/+{PumpToughness} and gain {GrantedKeyword} until end of turn",
-            () =>
+            rc =>
             {
                 // CR 603.4 — second-pass intervening-if. Defensive
                 // re-check at resolution mirrors Field of the Dead's
                 // resolution-time re-check pattern.
-                if (card is not Card concrete || !concrete.WasKicked) return;
+                if (card is not Card concrete || !rc.SourceView(concrete).Cast.WasKicked) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 ApplyPumpAndHaste(controller);
             });
 
@@ -177,7 +150,7 @@ public static class GoblinBushwhackerFactory
             effects: new IEffect[] { etbEffect },
             // CR 603.4 — queue-time intervening-if. False at announce =
             // the trigger doesn't go on the stack at all.
-            interveningIf: () => card is Card c && c.WasKicked,
+            interveningIfFor: firing => card is Card c && firing.SourceView(c).Cast.WasKicked,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(etbTrigger);
@@ -203,8 +176,8 @@ public static class GoblinBushwhackerFactory
     /// rider to every creature <paramref name="controller"/> controls at
     /// the moment this effect runs. CR 608.2 — snapshot at resolution
     /// time. CR 613.1c — Layer 6 (keyword grant) + Layer 7c (+P/+T).
-    /// CR 514.2 — EOT cleanup via <see cref="PumpUntilEndOfTurnEffect"/>'s
-    /// + <see cref="GrantKeywordUntilEndOfTurnEffect"/>'s expiry flags.
+    /// CR 514.2 — EOT cleanup via <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>'s
+    /// + <see cref="AbilityEffects.GrantUntilEndOfTurn"/>'s expiry flags.
     /// </summary>
     public static void ApplyPumpAndHaste(Player controller)
     {
@@ -214,7 +187,7 @@ public static class GoblinBushwhackerFactory
         // side effects don't disturb enumeration. Same posture as
         // Violent Outburst / Pyroclasm.
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         foreach (var creature in creatures)
@@ -227,11 +200,11 @@ public static class GoblinBushwhackerFactory
 
             // CR 613.1c Layer 7c — +1/+0 pump.
             creature.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
 
             // CR 613.1c Layer 6 — keyword grant: Haste (CR 702.10).
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
         }
     }
 }

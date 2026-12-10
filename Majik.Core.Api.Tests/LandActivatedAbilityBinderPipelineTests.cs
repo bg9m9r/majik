@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -91,7 +92,9 @@ public class LandActivatedAbilityBinderPipelineTests
 
     /// <summary>Run the ability's TargetRequests through the real collection
     /// pipeline with the given agent, stamp ChosenTargets, then execute the
-    /// effect — the path AbilityActivator drives in prod.</summary>
+    /// effect — the path ActivationPipeline drives in prod. Nothing here
+    /// answers a facade seat's prompt, so a question that reaches one (a seat
+    /// whose agent was not replaced) fails instead of waiting for ever.</summary>
     private static void CollectAndExecute(
         ActivatedAbility ability, GameContext ctx, IPlayerAgent? agent)
     {
@@ -100,13 +103,12 @@ public class LandActivatedAbilityBinderPipelineTests
         ability.SetChosenTargets(collected);
         foreach (var e in ability.Effects)
             e.ExecuteAsync(ResolutionContext.For(ctx.Self, agent, ctx, null))
-                .GetAwaiter().GetResult();
+                .AsTask().WaitAsync(TimeSpan.FromSeconds(30)).GetAwaiter().GetResult();
     }
 
     private static void OnBattlefield(GameFacade facade, Land land)
     {
-        facade.Alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Alice, land, ZoneType.Battlefield);
     }
 
     // ======================================================================
@@ -185,7 +187,7 @@ public class LandActivatedAbilityBinderPipelineTests
         // Ensure the hand is non-empty so the "no cards in hand" restriction blocks.
         var inHand = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
         inHand.SetOwner(alice);
-        alice.Zones.Hand.AddCard(inHand); inHand.SetZone(ZoneType.Hand);
+        facade.Place(alice, inHand, ZoneType.Hand);
 
         var draw = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -224,12 +226,12 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var mine = new Creature("Bear", "{G}", 2, 2, null, new[] { CardSubtype.Bear });
         mine.SetOwner(alice); mine.SetController(alice);
-        alice.Zones.Battlefield.AddCard(mine); mine.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, mine, ZoneType.Battlefield);
 
         // Bob's creature must NOT get a counter ("you control").
         var theirs = new Creature("Ogre", "{R}", 3, 3, null, new[] { CardSubtype.Ogre });
         theirs.SetOwner(facade.Bob); theirs.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(theirs); theirs.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, theirs, ZoneType.Battlefield);
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -264,7 +266,7 @@ public class LandActivatedAbilityBinderPipelineTests
         foreach (var c in new[] { first, second })
         {
             c.SetOwner(alice); c.SetController(alice);
-            alice.Zones.Battlefield.AddCard(c); c.SetZone(ZoneType.Battlefield);
+            facade.Place(alice, c, ZoneType.Battlefield);
         }
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
@@ -363,23 +365,13 @@ public class LandActivatedAbilityBinderPipelineTests
     [Fact]
     public void Prod_RamunapRuins_BindsNonSelfSacrificeADesertFilteredCost()
     {
-        var repo = new FakeCardRepo();
-        repo.Add("Ramunap Ruins", "Land — Desert", oracleText: RamunapRuinsOracle, colors: "");
-        var land = new Land("Ramunap Ruins", null, null);
-
-        var (facade, live) = BuildThroughProd(land, repo);
-        ((Permanent)live).SetOwner(facade.Alice);
-        ((Permanent)live).SetController(facade.Alice);
-        OnBattlefield(facade, land);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var live = game.Place(alice, "Ramunap Ruins");
 
         // A SECOND Desert under Alice's control — the cost should be payable by
         // sacrificing it (it is a Desert) rather than only the source land.
-        var otherDesert = new Land("Desert Outpost",
-            null, new[] { CardSubtype.Desert });
-        otherDesert.SetOwner(facade.Alice);
-        otherDesert.SetController(facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(otherDesert);
-        otherDesert.SetZone(ZoneType.Battlefield);
+        var otherDesert = (Land)game.Place(alice, "Sunscorched Desert");
 
         var damageAbility = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -393,19 +385,18 @@ public class LandActivatedAbilityBinderPipelineTests
 
         // The cost is payable, and paying it (agent pre-picking the OTHER Desert)
         // sacrifices that Desert and publishes the aristocrat event.
-        var seen = new List<PermanentSacrificedEvent>();
-        facade.EventBus.Subscribe<PermanentSacrificedEvent>(seen.Add);
+        var seen = game.Record<PermanentSacrificedEvent>();
 
-        sacCost.CanPay(facade.Alice).Should().BeTrue();
+        sacCost.CanPay(alice).Should().BeTrue();
         sacCost.Target = otherDesert;
-        sacCost.Pay(facade.Alice);
+        sacCost.Pay(alice);
 
         otherDesert.Zone.Should().Be(ZoneType.Graveyard,
             "the chosen Desert is sacrificed — a non-self typed sacrifice");
         live.Zone.Should().Be(ZoneType.Battlefield,
             "the source land is NOT sacrificed when another Desert pays the cost");
         seen.Should().ContainSingle().Which.Should().Match<PermanentSacrificedEvent>(
-            ev => ev.SacrificedCard == otherDesert && ev.SacrificingPlayer == facade.Alice);
+            ev => ev.SacrificedCard == otherDesert && ev.SacrificingPlayer == alice);
     }
 
     // ======================================================================
@@ -460,9 +451,7 @@ public class LandActivatedAbilityBinderPipelineTests
         OnBattlefield(facade, live);
         foreach (var filler in facade.Alice.Zones.Library.GetCards().Where(c => c.Name == "Forest").Take(7).ToList())
         {
-            facade.Alice.Zones.Library.RemoveCard(filler);
-            facade.Alice.Zones.Graveyard.AddCard(filler);
-            filler.SetZone(ZoneType.Graveyard);
+            facade.Place(facade.Alice, filler, ZoneType.Graveyard);
         }
 
         var bobLifeBefore = facade.Bob.LifeTotal;
@@ -503,7 +492,7 @@ public class LandActivatedAbilityBinderPipelineTests
         foreach (var a in new[] { art1, art2 })
         {
             a.SetOwner(alice);
-            alice.Zones.Graveyard.AddCard(a); a.SetZone(ZoneType.Graveyard);
+            facade.Place(alice, a, ZoneType.Graveyard);
         }
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
@@ -538,12 +527,17 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var bobLand = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain });
         bobLand.SetOwner(facade.Bob); bobLand.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(bobLand); bobLand.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, bobLand, ZoneType.Battlefield);
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.TargetRequests.Count > 0);
         ability.TargetRequests.Should().ContainSingle()
             .Which.Description.Should().Be("target land");
+
+        // "Its controller may search": Bob is asked, and declines.
+        var bobAgent = new ScriptedAgent();
+        bobAgent.QueueYesNo(false);
+        facade.ReplaceAgent(facade.Bob.Id, bobAgent);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bobLand });
@@ -570,14 +564,14 @@ public class LandActivatedAbilityBinderPipelineTests
         // A BASIC land is NOT a legal target (nonbasic-only); a nonbasic IS.
         var basic = new Land("Island", new[] { CardSupertype.Basic }, new[] { CardSubtype.Island });
         basic.SetOwner(facade.Bob); basic.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(basic); basic.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, basic, ZoneType.Battlefield);
         var nonbasic = new Land("Mishra's Factory", null, null);
         nonbasic.SetOwner(facade.Bob); nonbasic.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(nonbasic); nonbasic.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, nonbasic, ZoneType.Battlefield);
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.TargetRequests.Count > 0);
-        var candidates = ability.TargetRequests[0].CandidateGatherer!(Ctx(facade));
+        var candidates = ability.TargetRequests[0].CandidatesIn(Ctx(facade));
         candidates.Should().Contain(nonbasic);
         candidates.Should().NotContain(basic, "a basic land is not a legal target for a 'nonbasic land' destroy");
     }
@@ -620,14 +614,14 @@ public class LandActivatedAbilityBinderPipelineTests
         {
             var l = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain });
             l.SetOwner(facade.Bob); l.SetController(facade.Bob);
-            facade.Bob.Zones.Battlefield.AddCard(l); l.SetZone(ZoneType.Battlefield);
+            facade.Place(facade.Bob, l, ZoneType.Battlefield);
         }
         ability.CanActivateNow(Ctx(facade)).Should().BeFalse("only three opponent lands");
 
         // 4th opponent land → gate OPEN.
         var fourth = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain });
         fourth.SetOwner(facade.Bob); fourth.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(fourth); fourth.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, fourth, ZoneType.Battlefield);
         ability.CanActivateNow(Ctx(facade)).Should().BeTrue(
             "an opponent now controls four or more lands");
     }
@@ -650,7 +644,7 @@ public class LandActivatedAbilityBinderPipelineTests
         {
             var l = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
             l.SetOwner(facade.Alice); l.SetController(facade.Alice);
-            facade.Alice.Zones.Battlefield.AddCard(l); l.SetZone(ZoneType.Battlefield);
+            facade.Place(facade.Alice, l, ZoneType.Battlefield);
         }
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
@@ -683,11 +677,11 @@ public class LandActivatedAbilityBinderPipelineTests
         // Give Bob a library with a basic land + a nonbasic target on board.
         var bobLibBasic = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain });
         bobLibBasic.SetOwner(facade.Bob);
-        facade.Bob.Zones.Library.AddCard(bobLibBasic); bobLibBasic.SetZone(ZoneType.Library);
+        facade.Place(facade.Bob, bobLibBasic, ZoneType.Library);
 
         var bobNonbasic = new Land("Mishra's Factory", null, null);
         bobNonbasic.SetOwner(facade.Bob); bobNonbasic.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(bobNonbasic); bobNonbasic.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, bobNonbasic, ZoneType.Battlefield);
 
         var aliceBfBefore = facade.Alice.Zones.Battlefield.GetCards()
             .OfType<Land>().Count(l => l.HasSupertype(CardSupertype.Basic));
@@ -793,12 +787,12 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var mine = new Creature("Bear", "{G}", 2, 2, null, new[] { CardSubtype.Bear });
         mine.SetOwner(alice); mine.SetController(alice);
-        alice.Zones.Battlefield.AddCard(mine); mine.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, mine, ZoneType.Battlefield);
 
         // Bob's creature must NOT gain the keywords ("Creatures you control").
         var theirs = new Creature("Ogre", "{R}", 3, 3, null, new[] { CardSubtype.Ogre });
         theirs.SetOwner(facade.Bob); theirs.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(theirs); theirs.SetZone(ZoneType.Battlefield);
+        facade.Place(facade.Bob, theirs, ZoneType.Battlefield);
 
         var ability = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -981,8 +975,7 @@ public class LandActivatedAbilityBinderPipelineTests
         var attacker = new Creature("Bear", "{1}{G}", 2, 2);
         attacker.SetOwner(alice);
         attacker.SetController(alice);
-        alice.Zones.Battlefield.AddCard(attacker);
-        attacker.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, attacker, ZoneType.Battlefield);
 
         triggers.EvaluateTriggers(
             new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(attacker, facade.Bob));
@@ -1023,8 +1016,7 @@ public class LandActivatedAbilityBinderPipelineTests
         var attacker = new Creature("Bear", "{1}{G}", 2, 2);
         attacker.SetOwner(alice);
         attacker.SetController(alice);
-        alice.Zones.Battlefield.AddCard(attacker);
-        attacker.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, attacker, ZoneType.Battlefield);
 
         triggers.EvaluateTriggers(
             new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(attacker, facade.Bob));
@@ -1048,8 +1040,7 @@ public class LandActivatedAbilityBinderPipelineTests
 
         // The sacrificed tokens are off the battlefield (CR 701.16). SBA 704.5d
         // (CR 111.7) then removes them entirely — they cease to exist.
-        var sba = new Majik.Core.Rules.StateBasedActions(
-            facade.EventBus, null, triggers);
+        var sba = facade.Game.Services.StateBasedActions;
         sba.CheckStateBasedActions(
             new[] { alice, facade.Bob },
             alice.Zones.Battlefield.GetCards());
@@ -1105,7 +1096,7 @@ public class LandActivatedAbilityBinderPipelineTests
         {
             var legend = new Creature($"Legend{i}", "{G}", 1, 1,
                 supertypes: new[] { CardSupertype.Legendary }) { Owner = alice, Controller = alice };
-            alice.Zones.Battlefield.AddCard(legend);
+            facade.Place(alice, legend, ZoneType.Battlefield);
         }
         var effective = dyn.EffectiveCost(alice);
         effective.Generic.Should().Be(0, "{1}{G} reduced by 2 legendary creatures, clamped at 0");
@@ -1144,11 +1135,11 @@ public class LandActivatedAbilityBinderPipelineTests
         // (a basic Swamp) he may fetch onto the battlefield.
         var bobNonbasic = new Land("Steam Vents", null, new[] { CardSubtype.Island, CardSubtype.Mountain });
         bobNonbasic.SetOwner(bob); bobNonbasic.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bobNonbasic); bobNonbasic.SetZone(ZoneType.Battlefield);
+        facade.Place(bob, bobNonbasic, ZoneType.Battlefield);
 
         var bobSwamp = new Land("Swamp", new[] { CardSupertype.Basic }, new[] { CardSubtype.Swamp });
         bobSwamp.SetOwner(bob);
-        bob.Zones.Library.AddCard(bobSwamp); bobSwamp.SetZone(ZoneType.Library);
+        facade.Place(bob, bobSwamp, ZoneType.Library);
 
         var channel = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<DiscardSelfCost>().Any());
@@ -1158,19 +1149,14 @@ public class LandActivatedAbilityBinderPipelineTests
 
         // Bob's agent accepts the optional search and picks the basic Swamp
         // (ScriptedAgent.ChooseLibraryPickAsync returns candidates[0]).
-        AgentRegistry.Set(bob, new ScriptedAgent());
+        var bobAgent = new ScriptedAgent();
+        bobAgent.QueueYesNo(true);
+        facade.ReplaceAgent(bob.Id, bobAgent);
 
-        try
-        {
-            // Alice's agent chooses the target (Bob's nonbasic land).
-            var aliceAgent = new ScriptedAgent();
-            aliceAgent.QueueTargets(new object[] { bobNonbasic });
-            CollectAndExecute(channel, Ctx(facade), aliceAgent);
-        }
-        finally
-        {
-            AgentRegistry.Remove(bob);
-        }
+        // Alice's agent chooses the target (Bob's nonbasic land).
+        var aliceAgent = new ScriptedAgent();
+        aliceAgent.QueueTargets(new object[] { bobNonbasic });
+        CollectAndExecute(channel, Ctx(facade), aliceAgent);
 
         bob.Zones.Graveyard.GetCards().Should().Contain(bobNonbasic,
             "the targeted nonbasic land is destroyed");
@@ -1195,40 +1181,29 @@ public class LandActivatedAbilityBinderPipelineTests
 
         var bobNonbasic = new Land("Steam Vents", null, new[] { CardSubtype.Island, CardSubtype.Mountain });
         bobNonbasic.SetOwner(bob); bobNonbasic.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bobNonbasic); bobNonbasic.SetZone(ZoneType.Battlefield);
+        facade.Place(bob, bobNonbasic, ZoneType.Battlefield);
 
-        // Bob's library has NO basic-land-TYPE card to find — the search reveals
-        // no eligible candidate, so nothing is fetched (CR 701.20a — declining /
-        // finding nothing is legal, the library still shuffles). This exercises
-        // the optional half's no-fetch branch without a crash.
+        var bobSwamp = new Land("Swamp", new[] { CardSupertype.Basic }, new[] { CardSubtype.Swamp });
+        bobSwamp.SetOwner(bob);
+        facade.Place(bob, bobSwamp, ZoneType.Library);
+
         var channel = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<DiscardSelfCost>().Any());
 
-        var bobBattlefieldBefore = bob.Zones.Battlefield.GetCards().Count();
         var libBefore = bob.Zones.Library.GetCards().Count();
 
-        AgentRegistry.Set(bob, new ScriptedAgent());
-        try
-        {
-            var aliceAgent = new ScriptedAgent();
-            aliceAgent.QueueTargets(new object[] { bobNonbasic });
-            CollectAndExecute(channel, Ctx(facade), aliceAgent);
-        }
-        finally
-        {
-            AgentRegistry.Remove(bob);
-        }
+        var bobAgent = new ScriptedAgent();
+        bobAgent.QueueYesNo(false);
+        facade.ReplaceAgent(bob.Id, bobAgent);
+
+        var aliceAgent = new ScriptedAgent();
+        aliceAgent.QueueTargets(new object[] { bobNonbasic });
+        CollectAndExecute(channel, Ctx(facade), aliceAgent);
 
         bob.Zones.Graveyard.GetCards().Should().Contain(bobNonbasic,
             "the targeted nonbasic land is still destroyed");
-        // Bob's battlefield gained nothing (the destroyed land left, nothing
-        // fetched) — net effect: no basic-land-type card entered.
-        bob.Zones.Battlefield.GetCards().OfType<Land>()
-            .Count(l => l.HasSupertype(CardSupertype.Basic)).Should().Be(0,
-            "no basic-land-type card was available to fetch");
-        // The library is still shuffled (CR 701.20a) but the count is unchanged
-        // when nothing is fetched.
-        bob.Zones.Library.GetCards().Count().Should().Be(libBefore);
+        bob.Zones.Library.GetCards().Count().Should().Be(libBefore, "Bob declined the search");
+        bob.Zones.Battlefield.GetCards().Should().NotContain(bobSwamp);
     }
 
     // ======================================================================
@@ -1244,32 +1219,24 @@ public class LandActivatedAbilityBinderPipelineTests
     [Fact]
     public void Prod_TreasureVault_SacCost_PublishesPermanentSacrificedEvent()
     {
-        var repo = new FakeCardRepo();
-        repo.Add("Treasure Vault", "Artifact Land", oracleText: TreasureVaultOracle, colors: "");
-        var land = new Land("Treasure Vault", null, null);
-
-        var (facade, live) = BuildThroughProd(land, repo);
-        // The sacrifice cost gates on Controller == payer (CR 701.16a); ensure the
-        // live land is owned/controlled by Alice on her battlefield.
-        ((Permanent)live).SetOwner(facade.Alice);
-        ((Permanent)live).SetController(facade.Alice);
-        OnBattlefield(facade, land);
-
-        var seen = new List<PermanentSacrificedEvent>();
-        facade.EventBus.Subscribe<PermanentSacrificedEvent>(seen.Add);
+        // The land is built the way a deck card is, in a game; the game announces the sacrifice.
+        var game = new TestGame();
+        var alice = game.Alice;
+        var live = game.Place(alice, "Treasure Vault");
+        var seen = game.Record<PermanentSacrificedEvent>();
 
         var sacCost = live.Abilities.OfType<ActivatedAbility>()
             .SelectMany(a => a.Costs)
             .OfType<AdditionalCost>()
             .Single(c => c.CostType == AdditionalCostType.Sacrifice);
 
-        // Pay the self-sacrifice leg in isolation — the bus-bearing cost.
-        sacCost.Pay(facade.Alice);
+        // Pay the self-sacrifice leg in isolation.
+        sacCost.Pay(alice);
 
         live.Zone.Should().Be(ZoneType.Graveyard);
         seen.Should().ContainSingle().Which.Should().Match<PermanentSacrificedEvent>(
             ev => ev.SacrificedCard == live
-                && ev.SacrificingPlayer == facade.Alice
+                && ev.SacrificingPlayer == alice
                 && !ev.WasToken);
     }
 }

@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -39,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <item><b>{X}, {T}: becomes a copy of target nontoken artifact you control
 ///   with mana value X</b> — an <see cref="ActivatedAbility"/> (CR 602, uses
 ///   the stack) whose resolution registers a
-///   <see cref="CopyCharacteristicsEffect"/> with
+///   <see cref="CopyEffects"/> with
 ///   <c>expiresAtEndOfTurn: false</c> — the copy is PERMANENT (CR 707.2 /
 ///   613.2 Layer 1; it lasts as long as this land stays on the battlefield,
 ///   the same posture as <see cref="ThespiansStageFactory"/>). The copy source
@@ -67,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## v1 posture (inherited from the copy infra)
 /// The copied characteristics surface through
 /// <see cref="ContinuousEffectsService.Compute(Permanent)"/> with the same
-/// known gaps documented on <see cref="CopyCharacteristicsEffect"/> — name /
+/// known gaps documented on <see cref="CopyEffects"/> — name /
 /// mana cost / supertypes / colour and non-keyword abilities are recorded but
 /// not fully surfaced. Type line, subtypes, and keyword abilities DO apply
 /// through Compute. Because the copy effect rewrites only the characteristics
@@ -100,7 +101,7 @@ public static class TheMycosynthGardensFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">Continuous-effects service the
-    /// "becomes a copy of target artifact" <see cref="CopyCharacteristicsEffect"/>
+    /// "becomes a copy of target artifact" <see cref="CopyEffects"/>
     /// is registered on. May be null — the ability still resolves but no copy
     /// effect is recorded.</param>
     /// <param name="xValueProvider">Sampled at copy-ability resolution + by the
@@ -128,7 +129,7 @@ public static class TheMycosynthGardensFactory
         //
         // CR 602 — ordinary activated ability (uses the stack). The chosen
         // target artifact on the controller's battlefield is copied in place
-        // PERMANENTLY via CopyCharacteristicsEffect (expiresAtEndOfTurn:
+        // PERMANENTLY via CopyEffects (expiresAtEndOfTurn:
         // false, CR 707.2 / 613.2 Layer 1).
         // ----------------------------------------------------------------
         ActivatedAbility? copyAbility = null;
@@ -159,8 +160,7 @@ public static class TheMycosynthGardensFactory
                 // the battlefield (expiresAtEndOfTurn: false). The copy effect
                 // rewrites only the characteristics row, never land.Abilities,
                 // so this land keeps its own mana + copy ability instances.
-                effectsInPlay.Register(new CopyCharacteristicsEffect(
-                    land, source, expiresAtEndOfTurn: false));
+                CopyEffects.RegisterCopy(effectsInPlay, land, source);
             });
 
         copyAbility = new ActivatedAbility(
@@ -170,14 +170,12 @@ public static class TheMycosynthGardensFactory
             effects: new IEffect[] { copyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nontoken artifact you control with mana value X",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    CandidateGatherer: _ => TargetArtifacts(
-                        land.Controller ?? owner, xValueProvider?.Invoke() ?? 0)),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nontoken artifact you control with mana value X",
+                        xValueProvider,
+                        static (view, x) => TargetArtifacts(view.Viewer, x?.Invoke() ?? 0)),
+                    BotIntent.None),
             });
 
         land.AddAbility(copyAbility);

@@ -8,6 +8,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -30,7 +31,8 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class FinalityCounterTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void FinalityCounterType_Exists_AndIsNamedFinality()
@@ -42,15 +44,12 @@ public class FinalityCounterTests
     [Fact]
     public void CreatureWithFinalityCounter_OnLethalDamage_GoesToExile_NotGraveyard()
     {
-        var eventBus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(eventBus, rep);
-        var sba = new StateBasedActions(eventBus, zones);
+        var rep = _game.Services.Replacements;
+        var sba = _game.Services.StateBasedActions;
         FinalityCounterReplacement.Register(rep);
 
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2);
+        _game.Place(_alice, bear);
         bear.Counters.Add(CounterType.Finality, 1);
 
         bear.TakeDamage(5);
@@ -64,15 +63,12 @@ public class FinalityCounterTests
     [Fact]
     public void CreatureWithoutFinalityCounter_OnLethalDamage_GoesToGraveyard()
     {
-        var eventBus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(eventBus, rep);
-        var sba = new StateBasedActions(eventBus, zones);
+        var rep = _game.Services.Replacements;
+        var sba = _game.Services.StateBasedActions;
         FinalityCounterReplacement.Register(rep);
 
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2);
+        _game.Place(_alice, bear);
 
         bear.TakeDamage(5);
         sba.CheckStateBasedActions(new[] { _alice }, new ICard[] { bear });
@@ -88,13 +84,12 @@ public class FinalityCounterTests
         // Sacrifice / destroy / SBA all funnel through ZoneService.MoveCard
         // with a Battlefield → Graveyard intent. Direct call here mirrors
         // the sacrifice path (CR 701.16).
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(eventBus: null, replacements: rep);
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
         FinalityCounterReplacement.Register(rep);
 
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2);
+        _game.Place(_alice, bear);
         bear.Counters.Add(CounterType.Finality, 1);
 
         zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard, _alice);
@@ -106,13 +101,12 @@ public class FinalityCounterTests
     [Fact]
     public void MultipleFinalityCounters_StillRedirectOnce_ToExile()
     {
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(eventBus: null, replacements: rep);
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
         FinalityCounterReplacement.Register(rep);
 
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2);
+        _game.Place(_alice, bear);
         bear.Counters.Add(CounterType.Finality, 3);
 
         zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard, _alice);
@@ -123,13 +117,12 @@ public class FinalityCounterTests
     [Fact]
     public void OtherCounters_AlongsideFinality_StillRedirect()
     {
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(eventBus: null, replacements: rep);
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
         FinalityCounterReplacement.Register(rep);
 
-        var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = new Creature("Bear", "{1}{G}", 2, 2);
+        _game.Place(_alice, bear);
         bear.Counters.Add(CounterType.PlusOnePlusOne, 2);
         bear.Counters.Add(CounterType.Finality, 1);
 
@@ -143,7 +136,7 @@ public class FinalityCounterTests
     {
         // E.g. graveyard → exile (theoretical), library → graveyard (mill).
         // The replacement only fires on Battlefield → Graveyard.
-        var rep = new ReplacementBus();
+        var rep = _game.Services.Replacements;
         FinalityCounterReplacement.Register(rep);
 
         var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
@@ -158,7 +151,7 @@ public class FinalityCounterTests
     [Fact]
     public void Register_IsIdempotent_OnSameBus()
     {
-        var rep = new ReplacementBus();
+        var rep = _game.Services.Replacements;
         var first = FinalityCounterReplacement.Register(rep);
         var second = FinalityCounterReplacement.Register(rep);
 

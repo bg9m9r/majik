@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -116,12 +117,12 @@ public static class PiaAndKiranNalaarFactory
         // additively stamp Artifact (CR 111.1 — Thopter tokens are artifact
         // creatures; the token shell is Creature-only).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create two 1/1 colourless Thopter tokens (flying)",
-            () =>
+            rc =>
             {
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: ThopterTokenName,
@@ -180,11 +181,7 @@ public static class PiaAndKiranNalaarFactory
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         card.AddAbility(damageAbility);

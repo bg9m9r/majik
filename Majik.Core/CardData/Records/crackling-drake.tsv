@@ -1,0 +1,6 @@
+card	line	proved by	text
+Crackling Drake	hash	5aafd60048893f6e	
+Crackling Drake	0	-	{U}{U}{R}{R} Creature — Drake */4
+Crackling Drake	1	family:combat-keyword(flying)	Flying
+Crackling Drake	2	-	Crackling Drake's power is equal to the total number of instant and sorcery cards you own in exile and in your graveyard.
+Crackling Drake	3	family:enters-draw(1)	When this creature enters, draw a card.

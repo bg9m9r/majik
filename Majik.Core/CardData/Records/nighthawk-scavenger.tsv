@@ -1,0 +1,5 @@
+card	line	proved by	text
+Nighthawk Scavenger	hash	a1907cad30d627dd	
+Nighthawk Scavenger	0	-	{1}{B}{B} Creature — Vampire Rogue 1+*/3
+Nighthawk Scavenger	1	family:combat-keyword(flying;deathtouch;lifelink)	Flying, deathtouch, lifelink
+Nighthawk Scavenger	2	-	Nighthawk Scavenger's power is equal to 1 plus the number of card types among cards in your opponents' graveyards.

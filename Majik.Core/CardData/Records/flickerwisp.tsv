@@ -1,0 +1,5 @@
+card	line	proved by	text
+Flickerwisp	hash	96c4774741ec0397	
+Flickerwisp	0	-	{1}{W}{W} Creature — Elemental 3/1
+Flickerwisp	1	family:combat-keyword(flying)	Flying
+Flickerwisp	2	-	When this creature enters, exile another target permanent. Return that card to the battlefield under its owner's control at the beginning of the next end step.

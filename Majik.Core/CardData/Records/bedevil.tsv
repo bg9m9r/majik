@@ -1,0 +1,4 @@
+card	line	proved by	text
+Bedevil	hash	b46df13cfc776059	
+Bedevil	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B}{B}{R} Instant
+Bedevil	1	family:destroy-target(artifact or creature or planeswalker)	Destroy target artifact, creature, or planeswalker.

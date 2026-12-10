@@ -32,14 +32,14 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +2/+0"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c). The
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c). The
 ///   effect reads the source's <see cref="Permanent.AttachedTo"/>
 ///   dynamically, so re-equipping transfers the boost without
 ///   re-registration. Mirrors <see cref="LavaspurBootsFactory"/> /
 ///   <see cref="SwordOfFireAndIceFactory"/>.
 /// - <b>"has first strike, vigilance, trample, and haste"</b>
 ///   (CR 702.7 / 702.20 / 702.19 / 702.10) — four Layer-6
-///   <see cref="GrantAbilityEffect"/> instances (CR 613.1f) each
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances (CR 613.1f) each
 ///   re-projecting a fresh <see cref="KeywordAbility"/> onto the live
 ///   equipped creature. Each selector reads
 ///   <see cref="Permanent.AttachedTo"/> at sync time, so re-equipping
@@ -116,13 +116,13 @@ public static class SwordOfVengeanceFactory
         //  trample, and haste."
         // The boost + all four grants gate on the source being on the
         // battlefield AND attached (effect IsActive checks /
-        // GrantAbilityEffect selector reads card.AttachedTo at sync time).
+        // layer 6 grant selector reads card.AttachedTo at sync time).
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 0));
 
             // CR 702.7 / 702.20 / 702.19 / 702.10 — grant the four evergreen
             // combat keywords (CR 613.1f, Layer 6 ability-adding). Each grant
@@ -132,11 +132,7 @@ public static class SwordOfVengeanceFactory
             foreach (var keyword in GrantedKeywords)
             {
                 var kw = keyword; // capture per-iteration
-                continuousEffects.Register(new GrantAbilityEffect(
-                    source: card,
-                    targetSelector: () => card.AttachedTo,
-                    abilityFactory: bearer =>
-                        new KeywordAbility(kw, bearer, bearer.Controller ?? owner)));
+                continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword(kw)));
             }
         }
 
@@ -147,8 +143,7 @@ public static class SwordOfVengeanceFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

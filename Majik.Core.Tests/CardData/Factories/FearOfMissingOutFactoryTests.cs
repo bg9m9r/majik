@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Linq;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -193,7 +194,7 @@ public class FearOfMissingOutFactoryTests
         var chosen = ta.TargetRequests
             .Select(req =>
             {
-                var cands = req.CandidateGatherer?.Invoke(ctx) ?? req.LegalCandidates;
+                var cands = req.CandidatesIn(ctx);
                 // Prefer a tapped creature (so "untap target creature" is
                 // observable); fall back to the first candidate otherwise.
                 var pick = cands.FirstOrDefault(o => o is Creature { IsTapped: true })

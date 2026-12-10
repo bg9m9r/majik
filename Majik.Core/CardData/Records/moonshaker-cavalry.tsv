@@ -1,0 +1,5 @@
+card	line	proved by	text
+Moonshaker Cavalry	hash	83d60b34bb066158	
+Moonshaker Cavalry	0	-	{5}{W}{W}{W} Creature — Spirit Knight 6/6
+Moonshaker Cavalry	1	family:combat-keyword(flying)	Flying
+Moonshaker Cavalry	2	-	When this creature enters, creatures you control gain flying and get +X/+X until end of turn, where X is the number of creatures you control.

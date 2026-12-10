@@ -5,8 +5,10 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -140,26 +142,15 @@ public static class PulseOfMurasaFactory
         ArgumentNullException.ThrowIfNull(searchablePlayers);
         ArgumentNullException.ThrowIfNull(targetResolver);
 
-        // CR 700.6 — candidate pool: every creature/land card across all
-        // supplied graveyards. Production callers refresh this at cast time.
-        var candidates = searchablePlayers
-            .Where(p => p != null)
-            .SelectMany(p => p.Zones.Graveyard.GetCards())
-            .Where(IsLegalTarget)
-            .Cast<object>()
-            .ToList();
-
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature or land card in a graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: candidates,
-                    Intent: BotIntent.CardAdvantage),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature or land card in a graveyard"),
+                    BotIntent.CardAdvantage,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -231,6 +222,6 @@ public static class PulseOfMurasaFactory
 
         // CR 119.3 — "You gain 6 life." Unconditional; runs whether or not the
         // return resolved (the lifegain is not gated on a legal target).
-        caster.GainLife(LifeGain);
+        Fx.GainLife(caster, LifeGain);
     }
 }

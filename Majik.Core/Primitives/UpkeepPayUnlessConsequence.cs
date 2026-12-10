@@ -86,8 +86,72 @@ public static class UpkeepPayUnlessConsequence
         UnpaidConsequence ifUnpaid = UnpaidConsequence.ForgoBenefit,
         object? atStake = null)
     {
-        ArgumentNullException.ThrowIfNull(description);
+        ArgumentNullException.ThrowIfNull(consequence);
+        return Build(description, controller, cost, (_, _) => consequence(), promptText, intent, guard, source, ifUnpaid, atStake);
+    }
+
+    /// <summary>
+    /// As <see cref="Build(string, Player, ManaCost, Action, string?, BotIntent, Func{bool}?, ICard?, UnpaidConsequence, object?)"/>,
+    /// for a consequence that happens to "you" (#4225): it is given the
+    /// resolution and the player who was asked to pay, the resolving ability's
+    /// controller (CR 603.3a), so a stolen permanent's "sacrifice it" or
+    /// "it deals damage to you" falls on the player who controls the ability.
+    /// </summary>
+    public static IEffect Build(
+        string description,
+        Player controller,
+        ManaCost cost,
+        Action<ResolutionContext, Player> consequence,
+        string? promptText = null,
+        BotIntent intent = BotIntent.CostToDecline,
+        Func<bool>? guard = null,
+        ICard? source = null,
+        UnpaidConsequence ifUnpaid = UnpaidConsequence.ForgoBenefit,
+        object? atStake = null)
+    {
         ArgumentNullException.ThrowIfNull(controller);
+        // The player it was built for pays only when it is run by hand, with
+        // no resolving ability.
+        return Build(description, ctx => (Player?)ctx.Controller ?? controller, cost, consequence,
+            promptText, intent, guard, source, ifUnpaid, atStake);
+    }
+
+    /// <summary>
+    /// The same effect for a permanent's own "at the beginning of your
+    /// upkeep" ability (#4225). No player is given: "you" is read as the
+    /// ability resolves (<see cref="ResolutionContext.You"/>, CR 603.3a), so
+    /// the player who controls a stolen <paramref name="permanent"/> pays.
+    /// </summary>
+    public static IEffect Build(
+        string description,
+        ICard permanent,
+        ManaCost cost,
+        Action<ResolutionContext, Player> consequence,
+        string? promptText = null,
+        BotIntent intent = BotIntent.CostToDecline,
+        Func<bool>? guard = null,
+        ICard? source = null,
+        UnpaidConsequence ifUnpaid = UnpaidConsequence.ForgoBenefit,
+        object? atStake = null)
+    {
+        ArgumentNullException.ThrowIfNull(permanent);
+        return Build(description, ctx => ctx.You(permanent), cost, consequence,
+            promptText, intent, guard, source, ifUnpaid, atStake);
+    }
+
+    private static IEffect Build(
+        string description,
+        Func<ResolutionContext, Player> you,
+        ManaCost cost,
+        Action<ResolutionContext, Player> consequence,
+        string? promptText,
+        BotIntent intent,
+        Func<bool>? guard,
+        ICard? source,
+        UnpaidConsequence ifUnpaid,
+        object? atStake)
+    {
+        ArgumentNullException.ThrowIfNull(description);
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(consequence);
 
@@ -98,13 +162,18 @@ public static class UpkeepPayUnlessConsequence
             // CR 603.4 — re-check the printed intervening "if" at resolution.
             if (guard != null && !guard()) return;
 
+            // #4225 / CR 603.3a — "you" is the resolving ability's controller:
+            // the player who controlled the source when it triggered (a stolen
+            // Mana Vault's upkeep is paid by the player who controls it).
+            var payer = you(ctx);
+
             // #3948 — the question says what happens otherwise.
             var offer = ifUnpaid switch
             {
-                UnpaidConsequence.LoseGame => PaymentOffer.LoseUnless(controller, cost, source),
+                UnpaidConsequence.LoseGame => PaymentOffer.LoseUnless(payer, cost, source),
                 UnpaidConsequence.SacrificePermanent when atStake is ICard permanent
-                    => PaymentOffer.SacrificeUnless(controller, cost, permanent, source),
-                _ => new PaymentOffer(controller, cost, Array.Empty<Majik.Core.Costs.ICost>(),
+                    => PaymentOffer.SacrificeUnless(payer, cost, permanent, source),
+                _ => new PaymentOffer(payer, cost, Array.Empty<Majik.Core.Costs.ICost>(),
                     source ?? atStake as ICard, prompt, ifUnpaid, atStake, intent),
             };
             if (await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false))
@@ -115,7 +184,7 @@ public static class UpkeepPayUnlessConsequence
 
             // Declined / can't afford / no decision surface with no mana —
             // run the "if you don't" tail (lose / sacrifice / damage).
-            consequence();
+            consequence(ctx, payer);
         });
     }
 }

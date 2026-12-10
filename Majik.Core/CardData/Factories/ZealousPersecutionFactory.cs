@@ -31,9 +31,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildResolveEffect"/>): on resolution it snapshots the
 ///   battlefields (CR 608.2) and registers, until end of turn:
 ///     <ul>
-///       <li><see cref="PumpUntilEndOfTurnEffect"/>(+1, +1) on every creature
+///       <li><see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +1) on every creature
 ///           the spell's CONTROLLER controls;</li>
-///       <li><see cref="PumpUntilEndOfTurnEffect"/>(-1, -1) on every creature
+///       <li><see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -1) on every creature
 ///           any OTHER player controls (CR 102.1 — "your opponents").</li>
 ///     </ul>
 ///   Both riders are Layer 7c +P/+T modifications (CR 613.1c) that expire at
@@ -118,7 +118,7 @@ public static class ZealousPersecutionFactory
                         var delta = isController ? FriendlyPump : OpponentDebuff;
 
                         var creatures = pl.Zones.Battlefield.GetCards()
-                            .OfType<Creature>()
+                            .Creatures()
                             .ToList();
 
                         foreach (var creature in creatures)
@@ -134,7 +134,7 @@ public static class ZealousPersecutionFactory
                             // CR 613.1c Layer 7c — +P/+T modification; CR
                             // 514.2 — expires at the cleanup step.
                             creature.ActiveEffects.Register(
-                                new PumpUntilEndOfTurnEffect(creature, delta, delta));
+                                PtEffects.PumpUntilEndOfTurn(creature, delta, delta));
                         }
                     }
                 }),

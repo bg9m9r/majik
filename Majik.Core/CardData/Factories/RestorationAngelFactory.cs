@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -43,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Flash + Flying keyword markers (CR 702.8 / CR 702.9).
 /// - <b>ETB triggered ability</b> (CR 603.6a): single 0..1
 ///   <see cref="TargetRequest"/> "another target non-Angel creature you
-///   control" with a live <c>CandidateGatherer</c> that walks the
+///   control" with a live target filter that walks the
 ///   controller's battlefield for Creature permanents other than
 ///   Restoration Angel itself, filtering out anything with the Angel
 ///   subtype. <see cref="BotIntent.Protection"/> — the dominant use of
@@ -135,26 +136,14 @@ public static class RestorationAngelFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "another target non-Angel creature you control",
-            MinTargets: 0,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Protection,
-            // CR 109.5 / CR 608.2b — controller-scoped gather, "another"
-            // rider drops Restoration Angel itself, non-Angel filter
-            // drops every other Angel on Alice's side too.
-            CandidateGatherer: ctx => owner.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
-                .Where(c => !ReferenceEquals(c, card))
-                .Where(c => !c.HasSubtype(CardSubtype.Angel))
-                .Where(c => ReferenceEquals(c.Controller, owner))
-                .Cast<object>()
-                .ToList());
+        var targetRequest = TargetRequest.For(
+            TargetSpec.Target("another target non-Angel creature you control", min: 0, max: 1),
+            BotIntent.Protection,
+            bringsItsPool: true);
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — exile another target non-Angel creature you control, then return it",
-            rc => ResolveFlickerTrigger(etbTrigger, card, owner, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveFlickerTrigger(etbTrigger, card, rc.You(card), ResolvingGame.Zones(rc, zones)));
 
         etbTrigger = new TriggeredAbility(
             source: card,

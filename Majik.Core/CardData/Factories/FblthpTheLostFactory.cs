@@ -143,17 +143,18 @@ public static class FblthpTheLostFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: draw a card (2 if entered/cast from library)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 // CR 603.7c — if Fblthp is no longer on the battlefield
                 // (was destroyed/bounced before the trigger resolved) the
                 // draw still fires — ETB triggers use the stack-object's
                 // last-known zone (Battlefield at trigger time). The draw
                 // is correct regardless of current zone.
-                var fromLibrary = card.WasCastFromLibrary || card.WasPlacedFromLibrary;
+                var cast = rc.SourceView(card).Cast;
+                var fromLibrary = cast.WasCastFromLibrary || cast.WasPlacedFromLibrary;
                 Fx.DrawCards(controller, fromLibrary ? 2 : 1);
             });
 
@@ -197,9 +198,9 @@ public static class FblthpTheLostFactory
                 && ReferenceEquals(concrete.TargetObject, card));
         });
 
-        var shuffleEffect = new Effect(
+        var shuffleEffect = Effect.WithContext(
             $"{CardName}: shuffle self into owner's library",
-            () =>
+            ctx =>
             {
                 // CR 603.7c — idempotent: if Fblthp is already gone from
                 // the battlefield (the targeting spell resolved and destroyed
@@ -208,11 +209,10 @@ public static class FblthpTheLostFactory
                 // but the zone-move is skipped.
                 var ownerPlayer = card.Owner ?? owner;
 
-                if (card.Zone == ZoneType.Battlefield)
+                if (ctx.SourceIsStillThatPermanent(card))
                 {
                     ownerPlayer.Zones.Battlefield.RemoveCard(card);
                     ownerPlayer.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
                 }
 
                 // CR 701.20a — "shuffle Fblthp into its owner's library"

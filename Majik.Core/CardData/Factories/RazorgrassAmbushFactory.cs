@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -36,18 +37,8 @@ namespace Majik.Core.CardData.Factories;
 ///   back = "Razorgrass Field"); starts on the front face.
 /// - <b>"Target attacking or blocking creature"</b> — single 1..1
 ///   <see cref="TargetRequest"/> (Intent: <see cref="BotIntent.Removal"/>).
-///   The candidate gatherer is supplied by the caller via
-///   <paramref name="combatCreatureLookup"/>:
-///     <list type="bullet">
-///       <item>Production callers inject a delegate that reads
-///         <see cref="CombatManager.CurrentCombat"/> and returns all
-///         attacking creatures (from <see cref="Combat.Attackers"/>) plus
-///         all blocking creatures (from <see cref="Combat.GetAllBlockers"/>).</item>
-///       <item>Test callers inject the list directly — clean without
-///         mocking a global registry.</item>
-///       <item>When null is supplied the gatherer returns an empty list
-///         (shape-only / dispatcher path — no live combat).</item>
-///     </list>
+///   Its candidates are read from the printed phrase: the creatures
+///   attacking or blocking in the game's combat (CR 508.1k, 509.1g).
 ///   CR 608.2b — at resolution the target is re-checked: if it is no
 ///   longer in combat (not on the battlefield, not a Creature) the effect
 ///   is a no-op.
@@ -60,8 +51,6 @@ namespace Majik.Core.CardData.Factories;
 /// ## References
 /// - MDFC factory pair: <see cref="SunderingEruptionFactory"/> /
 ///   <see cref="VolcanicFissureFactory"/> (PR #1039).
-/// - Combat-creature injection: <see cref="SettleTheWreckageFactory"/>
-///   (attackerLookup parameter).
 /// - Painland-3 W back face: <see cref="SoporificSpringsFactory"/> /
 ///   <see cref="VolcanicFissureFactory"/> shape, mana swapped to {W}.
 /// </summary>
@@ -111,15 +100,9 @@ public static class RazorgrassAmbushFactory
     /// the effect label.</param>
     /// <param name="targetResolver">Maps the agent-supplied raw target
     /// token to the live engine object. Pass <c>o =&gt; o</c> for tests.</param>
-    /// <param name="combatCreatureLookup">Returns all attacking and
-    /// blocking creatures currently in combat. Production callers wire this
-    /// from <see cref="CombatManager.CurrentCombat"/>; test callers inject
-    /// a list directly. Passing null or a delegate that returns null / empty
-    /// is legal (shape-only / dispatcher path — no legal candidates).</param>
     public static SpellDefinition BuildDefinition(
         Player caster,
-        Func<object, object> targetResolver,
-        Func<IReadOnlyList<Creature>>? combatCreatureLookup = null)
+        Func<object, object> targetResolver)
     {
         ArgumentNullException.ThrowIfNull(caster);
         ArgumentNullException.ThrowIfNull(targetResolver);
@@ -129,23 +112,10 @@ public static class RazorgrassAmbushFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target attacking or blocking creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer: all attacking and blocking creatures
-                    // from the current combat. Injected by the caller so
-                    // the factory remains testable without a live game loop.
-                    CandidateGatherer: _ =>
-                    {
-                        if (combatCreatureLookup == null)
-                            return Array.Empty<object>();
-
-                        var pool = combatCreatureLookup() ?? Array.Empty<Creature>();
-                        return pool.Cast<object>().ToList();
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Target("target attacking or blocking creature"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -168,7 +138,7 @@ public static class RazorgrassAmbushFactory
     {
         // CR 608.2b — illegal-target re-check: only deal damage when the
         // resolved target is still a Creature on the battlefield.
-        if (resolved is not Creature target) return;
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // CR 119 — deal 3 damage to the target creature.
@@ -180,8 +150,5 @@ public static class RazorgrassAmbushFactory
     /// the game's own subsystems from the cast context.
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildDefinition(ctx.Caster, ctx.Resolver, () =>
-            Majik.Core.Combat.CombatMembershipRegistryProvider.Current.AttackingOrBlocking()
-                .OfType<Creature>()
-                .ToList());
+        BuildDefinition(ctx.Caster, ctx.Resolver);
 }

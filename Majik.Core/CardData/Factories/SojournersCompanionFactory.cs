@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -166,11 +167,10 @@ public static class SojournersCompanionFactory
                     return;
                 }
 
-                var agent = ctx.AgentFor(owner);
-                ICard? pick = agent != null
-                    ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                            candidates: candidates,
-                            kindLabel: "basic land card").ConfigureAwait(false))
+                ICard? pick = ctx.Decisions.IsSeated(owner)
+                    ? (await ctx.Decisions.SearchLibraryAsync(
+                        owner, ctx.Game, candidates,
+                        "basic land card", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];
 
                 if (pick != null)
@@ -181,19 +181,7 @@ public static class SojournersCompanionFactory
                     // Tap() on the shape-test path. Mirrors
                     // SearchSpellFactory.SearchLandToBattlefieldSpell.
                     var zones = ZoneServiceRegistry.Get(owner);
-                    if (zones != null)
-                    {
-                        zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, owner);
-                        if (pick is Permanent permRouted && !permRouted.IsTapped)
-                            permRouted.Tap();
-                    }
-                    else
-                    {
-                        owner.Zones.Library.RemoveCard(pick);
-                        owner.Zones.Battlefield.AddCard(pick);
-                        pick.SetZone(ZoneType.Battlefield);
-                        if (pick is Permanent { IsTapped: false } perm) perm.Tap();
-                    }
+                    ZoneService.PutOntoBattlefieldTapped(pick, owner, zones);
                 }
 
                 // CR 701.20a — shuffle after the search resolves.
@@ -209,7 +197,7 @@ public static class SojournersCompanionFactory
                 AdditionalCost.Tap(card),
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -222,7 +210,7 @@ public static class SojournersCompanionFactory
     /// CR 701.16 — move <paramref name="card"/> from the battlefield to its
     /// owner's graveyard. Idempotent. When <paramref name="eventBus"/> is
     /// supplied (prod effects-aware build) the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) crediting the
     /// cost-payer so aristocrat payoffs read the resolve-time sacrifice. Null
     /// bus = bare owner-routed move (legacy publish-nothing posture). In the
@@ -236,7 +224,7 @@ public static class SojournersCompanionFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

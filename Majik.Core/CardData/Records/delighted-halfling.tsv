@@ -1,0 +1,5 @@
+card	line	proved by	text
+Delighted Halfling	hash	ed2c6ea928e54ee9	
+Delighted Halfling	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Halfling Citizen 1/2
+Delighted Halfling	1	YawgmothRemainingLinesInAGameTests.DelightedHalfling_TapForC_AddsOneColourlessMana_AnySpellMayBePaidWithIt, family:tap-for-mana(C)	{T}: Add {C}.
+Delighted Halfling	2	YawgmothRemainingLinesInAGameTests.DelightedHalfling_ALegendarySpellPaidWithItsMana_CantBeCountered	{T}: Add one mana of any color. Spend this mana only to cast a legendary spell, and that spell can't be countered.

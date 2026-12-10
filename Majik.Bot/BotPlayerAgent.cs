@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Zones;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Bot;
@@ -48,6 +49,15 @@ public sealed class BotPlayerAgent : IPlayerAgent
         // API renames (behavior-preserving); FB1CharacterizationTests pins its
         // decisions and fails loudly on any behavioral drift. When FB1 is
         // consistently stomped, cut FB2 alongside it — old rungs stay.
+        // #4784 — the search plays two seats (design 5.4): at a table of more,
+        // a bot asked to search plays the heuristic, and says so.
+        if (config.Strategy == "mcts" && self.Game?.Players.Count is { } seats and > 2)
+        {
+            StrategyRefusal = $"The search strategy is not offered in a game of {seats} players: "
+                + "this seat plays the heuristic strategy.";
+            config = config with { Strategy = "heuristic" };
+            ReportRefusal(config.DecisionSink, StrategyRefusal);
+        }
         _strategy = config.Strategy switch
         {
             "heuristic"  => new HeuristicStrategy(config),
@@ -55,6 +65,24 @@ public sealed class BotPlayerAgent : IPlayerAgent
             "frozen-fb1" => new Majik.Bot.Frozen.FB1.HeuristicStrategy(config),
             _ => throw new ArgumentException($"Unknown strategy: {config.Strategy}", nameof(config)),
         };
+    }
+
+    /// <summary>Why this seat does not play the strategy it was asked for;
+    /// null when it does. For the caller to show.</summary>
+    public string? StrategyRefusal { get; }
+
+    private static void ReportRefusal(Diagnostics.IBotDecisionSink? sink, string refusal)
+    {
+        try
+        {
+            sink?.Record(new Diagnostics.BotDecision(
+                DecisionType: "Strategy",
+                Chosen: "heuristic",
+                ChosenScore: 0,
+                Alternatives: [],
+                Context: new Dictionary<string, string> { ["refusal"] = refusal }));
+        }
+        catch { /* observer fault must not abort engine */ }
     }
 
     /// <summary>
@@ -115,7 +143,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
         {
             var action = _strategy.PickPriorityAction(ctx, _self);
             _sacrificedByActivation = action is PriorityAction.ActivateAbility a
-                ? TargetPoolDefaults.SacrificedByCosts(a.Ability)
+                ? TargetPoolDefaults.SacrificedByCosts(a.Ability, _self)
                 : Array.Empty<Permanent>();
             return action;
         }, ct);
@@ -207,6 +235,65 @@ public sealed class BotPlayerAgent : IPlayerAgent
         CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickMode(ctx, _self, modes), ct);
 
+    /// <summary>
+    /// CR 601.2c / 700.2 (#3900) - the bot chooses only among the modes the
+    /// engine offers: one whose chosen targets have no legal pick
+    /// (<paramref name="unavailableReasons"/>) is never proposed to the
+    /// strategy, so a modal cast is not reversed for a mode with no target.
+    /// </summary>
+    public Task<int> ChooseModeAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+        => WrapAsync(() =>
+        {
+            var offered = BotModeChoice.Choosable(modes.Count, unavailableReasons);
+            if (offered.Count == 0 || offered.Count == modes.Count)
+                return _strategy.PickMode(ctx, _self, modes);
+            var best = _strategy.PickMode(ctx, _self, offered.Select(i => modes[i]).ToList());
+            return offered[Math.Clamp(best, 0, offered.Count - 1)];
+        }, ct);
+
+    /// <summary>The multi-mode twin of <see cref="ChooseModeAmongAsync"/>.</summary>
+    public Task<IReadOnlyList<int>> ChooseModesAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        int minModes,
+        int maxModes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+        => WrapAsync(() =>
+        {
+            var offered = WithinReachOfX(ctx, modes, minModes, BotModeChoice.Choosable(modes.Count, unavailableReasons));
+            if (offered.Count == 0 || offered.Count == modes.Count)
+                return BotModeChoice.FromBestMode(_strategy.PickMode(ctx, _self, modes), modes.Count, minModes);
+            var best = _strategy.PickMode(ctx, _self, offered.Select(i => modes[i]).ToList());
+            return BotModeChoice.FromOffered(best, offered, modes.Count, minModes);
+        }, ct);
+
+    /// <summary>
+    /// CR 601.2b-c — modes are named before X, so the engine offers a mode that
+    /// targets "with mana value X or less" whenever some X would do. The bot
+    /// leaves it alone when the X it can pay reaches no creature and the other
+    /// modes are enough, so that its cast is not reversed.
+    /// </summary>
+    private IReadOnlyList<int> WithinReachOfX(
+        GameContext ctx, IReadOnlyList<string> modes, int minModes, IReadOnlyList<int> offered)
+    {
+        bool BoundByX(int mode) => modes[mode].Contains("creature with mana value X or less", StringComparison.OrdinalIgnoreCase);
+        if (!offered.Any(BoundByX)) return offered;
+        if (ctx.Stack.BeingCast.LastOrDefault(c => ReferenceEquals(c.Caster, _self)) is not { } cast) return offered;
+        var x = Majik.Bot.Search.XCastRule.ChooseX(ctx, _self, cast.Card);
+        var reached = ctx.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Permanent>()
+            .Any(p => p.IsEffectivelyCreature() && Majik.Core.Rules.SpellManaValue.Of(p) <= x);
+        if (reached) return offered;
+        var others = offered.Where(mode => !BoundByX(mode)).ToList();
+        return others.Count >= Math.Max(1, minModes) ? others : offered;
+    }
+
     /// <summary>CR 700.2 — multi-mode pick: see <see cref="BotModeChoice"/>.</summary>
     public Task<IReadOnlyList<int>> ChooseModesAsync(
         GameContext ctx,
@@ -242,28 +329,33 @@ public sealed class BotPlayerAgent : IPlayerAgent
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
         => WrapAsync(() => _strategy.OrderTriggers(ctx, mine), ct);
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => WrapAsync(() => AnswerMana(ctx, cost, spend: null), ct);
-
     /// <summary>
     /// #4249 — CR 106.4 / 106.6 / 601.2g: the answer is decided under the
-    /// spend context the engine pays with (<see cref="ManaPaymentSubject.Spend"/>),
+    /// spend the engine pays with (<see cref="Majik.Core.Payments.TotalCost.Spend"/>),
     /// so mana the cost may not use is not counted. Cavern of Souls' coloured
     /// mana pays only a creature spell of the chosen type: for Ancient Stirrings
-    /// auto-pay cannot pay, and the bot names Cavern's {C} and Chromatic Star
-    /// instead of answering auto-pay and having the cast reversed.
+    /// the engine has no proposal, and the bot names Cavern's {C} and Chromatic
+    /// Star instead of returning the proposal and having the cast reversed.
     /// </summary>
-    public Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
-        => WrapAsync(() => AnswerMana(ctx, cost, subject.Spend), ct);
-
-    private ManaPayment AnswerMana(GameContext ctx, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend) =>
-        NameSourcesWhenAutoPayCannot(SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, cost), cost, spend), cost, spend);
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
+        => WrapAsync(() =>
+        {
+            var cost = request.Cost.Match;
+            Majik.Core.Mana.ManaSpendContext? spend = request.Cost.Spend;
+            // CR 601.2g-h — a source the cost itself taps or sacrifices makes
+            // no mana for it: naming it is no payment.
+            var spent = request.Context.Exclude;
+            var sources = NameSourcesWhenAutoPayCannot(
+                SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, request.Mana), cost, spend, spent), cost, spend, spent);
+            return request.OrBackOut(
+                sources.Count == 0 ? Majik.Core.Payments.PaymentAnswer.Proposed : request.AnswerFrom(sources));
+        }, ct);
 
     /// <summary>The floating mana <paramref name="spend"/> may use (all of it
     /// when no spend is stated).</summary>
-    private static ManaPool PoolFor(Player self, Majik.Core.Mana.ManaSpendContext? spend) =>
-        spend is { } s ? self.SpendablePool(s) : self.ManaPool;
+    private static ManaCounts PoolFor(Player self, Majik.Core.Mana.ManaSpendContext? spend) =>
+        spend is { } s ? self.SpendablePool(s) : self.ManaPool.Counts;
 
     /// <summary>
     /// #3673 — auto-pay (an empty answer) declines what the player must
@@ -275,34 +367,36 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// engine's resolver says they pay every pip with mana; otherwise auto-pay
     /// answers if it can (mana first, then life the bot survives), else the
     /// fewest untapped sources that can. The strategy's answer stands when
-    /// none can (the engine then reverses the cast, as for a person).</item>
+    /// none can; an answer the engine says cannot pay is then withdrawn
+    /// (<see cref="Majik.Core.Payments.PaymentRequest.OrBackOut"/>, #4610).</item>
     /// <item>#4115 — not when auto-pay declines because the sources that pay
     /// would cost the bot its last life: it does not name them (Prowess paid
     /// its last life to Fiery Islet for a spell).</item>
     /// </list>
     /// </summary>
-    private ManaPayment NameSourcesWhenAutoPayCannot(ManaPayment picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend)
+    private IReadOnlyList<ICard> NameSourcesWhenAutoPayCannot(
+        IReadOnlyList<ICard> picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend, ICard? spent)
     {
-        if (picked.IsCancelled) return picked;
         if (cost.PhyrexianPips.Count == 0) return picked;
         var resolver = Resolver(_self);
         // Kept only when they pay every pip with mana: sources that leave a pip
         // to life while auto-pay could pay it with mana (a Forest named for
         // {R/P} beside a Mountain) would spend life for nothing (#3885 review).
-        if (picked.Sources.Count > 0 && resolver.CanProduceFor(_self, cost, picked with { PhyrexianLife = Array.Empty<ManaColor>() }, spend)) return picked;
-        if (resolver.TryAutoSelectSources(_self, cost, out _, exclude: null, spend)) return ManaPayment.Empty;
-        return SourcesThatPay(_self, cost, spend) is { } named ? named : picked;
+        if (picked.Count > 0 && resolver.SourcesPay(_self, cost, picked, spend, phyrexianLife: Array.Empty<ManaColor>())) return picked;
+        if (resolver.CanAutoPay(_self, cost, spent, spend)) return Array.Empty<ICard>();
+        return SourcesThatPay(_self, cost, spend, spent) is { } named ? named : picked;
     }
 
     /// <summary>The fewest untapped sources whose mana, with the floating
     /// pool, pays <paramref name="cost"/> by the engine's resolver; null when
     /// none do. Tokens are tried last. Bounded: at most 12 sources are considered.</summary>
-    private static ManaPayment? SourcesThatPay(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null)
+    private static IReadOnlyList<ICard>? SourcesThatPay(
+        Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null, ICard? spent = null)
     {
         var resolver = Resolver(self);
         var layers = Layers(self);
         var sources = self.Zones.Battlefield.GetCards().OfType<Permanent>()
-            .Where(p => ReferenceEquals(p.Controller ?? p.Owner, self) && !p.IsTapped)
+            .Where(p => ReferenceEquals(p.Controller ?? p.Owner, self) && !p.IsTapped && !ReferenceEquals(p, spent))
             .Select(p => (Card: (ICard)p, Abilities: Majik.Core.Effects.EffectiveManaAbilities.For(p, layers)))
             // Never a source whose mana sacrifices or discards something other
             // than a source made to be spent (Phyrexian Tower, Wild Cantor).
@@ -321,8 +415,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
         {
             foreach (var combo in Combinations(sources, size))
             {
-                var payment = new ManaPayment(combo);
-                if (resolver.CanProduceFor(self, cost, payment, spend)) return payment;
+                if (resolver.SourcesPay(self, cost, combo, spend)) return combo;
             }
         }
         return null;
@@ -344,18 +437,20 @@ public sealed class BotPlayerAgent : IPlayerAgent
 
     /// <summary>Whether <paramref name="cost"/> can be paid now: the floating
     /// pool, auto-pay (which pays hybrid pips, #3718), or (for a Phyrexian
-    /// cost) named sources.</summary>
-    internal static bool CanPay(Player self, ManaCost cost) =>
-        self.ManaPool.CanPay(cost)
-        || Resolver(self).TryAutoSelectSources(self, cost, out _)
-        || Resolver(self).TrySelectSourcesAllowing(self, cost, MadeToBeSpent, out _)
-        || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(self, cost) is not null);
+    /// cost) named sources. With <paramref name="spend"/>, only mana that cost
+    /// may be paid with counts (CR 106.4: a restricted source's mana, #4259).</summary>
+    internal static bool CanPay(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null) =>
+        PoolFor(self, spend).CanPay(cost)
+        || Resolver(self).CanAutoPay(self, cost, exclude: null, spend)
+        || Resolver(self).SelectSourcesAllowing(self, cost, MadeToBeSpent, exclude: null, spend) is not null
+        || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(self, cost, spend) is not null);
 
     private static Majik.Core.Effects.ContinuousEffectsService? Layers(Player self) =>
         self.Zones.Battlefield.GetCards().OfType<Permanent>()
             .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
 
-    private static Majik.Core.Costs.ManaPaymentResolver Resolver(Player self) => new(Layers(self));
+    private static Majik.Core.Costs.ManaPaymentResolver Resolver(Player self) =>
+        new Majik.Core.Payments.PaymentContext(self, Layers(self)).Search;
 
     /// <summary>
     /// CR 601.2g — auto-pay never sacrifices a source (#3683), so when the
@@ -366,14 +461,13 @@ public sealed class BotPlayerAgent : IPlayerAgent
     /// card that sacrifices itself (Wild Cantor) or a cost that sacrifices
     /// another permanent (Phyrexian Tower) is never chosen here.
     /// </summary>
-    private ManaPayment SpendManaTokensIfNeeded(ManaPayment picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend)
+    private IReadOnlyList<ICard> SpendManaTokensIfNeeded(
+        IReadOnlyList<ICard> picked, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend, ICard? spent)
     {
-        if (picked.IsCancelled || picked.Sources.Count > 0 || PoolFor(_self, spend).CanPay(cost)) return picked;
-        var layers = _self.Zones.Battlefield.GetCards().OfType<Permanent>()
-            .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
-        var resolver = new Majik.Core.Costs.ManaPaymentResolver(layers);
-        if (resolver.TryAutoSelectSources(_self, cost, out _, exclude: null, spend)) return picked;
-        return resolver.TrySelectSourcesAllowing(_self, cost, MadeToBeSpent, out var named, exclude: null, spend) ? named : picked;
+        if (picked.Count > 0 || PoolFor(_self, spend).CanPay(cost)) return picked;
+        var resolver = Resolver(_self);
+        if (resolver.CanAutoPay(_self, cost, spent, spend)) return picked;
+        return resolver.SelectSourcesAllowing(_self, cost, MadeToBeSpent, spent, spend) ?? picked;
     }
 
     private static bool MadeToBeSpent(Majik.Core.Abilities.IManaAbility ability) =>
@@ -381,15 +475,20 @@ public sealed class BotPlayerAgent : IPlayerAgent
         && ability.Source is Permanent source
         && (source.IsToken || source is not Creature);
 
-    // Deferral animated-noncreature-as-combatant (4B) — the eligible lists are
-    // now Permanent-typed; IBotStrategy still keys off Creature, so project to
-    // the real-Creature subset (the heuristic strategy doesn't proactively swing
-    // animated manlands in v1 — the live engine still allows it).
+    // Current types, not the object class: a crewed Vehicle attacks and blocks
+    // like any creature (CR 301.7). The strategies do not yet swing or block with
+    // animated lands (the live engine allows it).
+    private static List<Permanent> Fighters(IReadOnlyList<Permanent> eligible) =>
+        eligible.Where(p => p.IsEffectivelyCreature() && !CurrentTypes.HasType(p, Majik.Core.Cards.Types.CardType.Land)).ToList();
+
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickAttackers(ctx, _self, eligibleAttackers.OfType<Creature>().ToList()), ct);
+        => WrapAsync(() => Majik.Bot.Combat.LegalAttacks.Ensure(
+            ctx, _strategy.PickAttackers(ctx, _self, Fighters(eligibleAttackers))), ct);
 
     public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickBlockers(ctx, _self, attackers.OfType<Creature>().ToList(), eligibleBlockers.OfType<Creature>().ToList()), ct);
+        => WrapAsync(() => Majik.Bot.Combat.LegalBlocks.Ensure(ctx, Majik.Bot.Combat.LegalBlocks.Ensure(
+            _strategy.PickBlockers(ctx, _self, attackers.Creatures().ToList(), Fighters(eligibleBlockers)),
+            attackers, eligibleBlockers)), ct);
 
     public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickScry(ctx, _self, peeked), ct);
@@ -397,41 +496,34 @@ public sealed class BotPlayerAgent : IPlayerAgent
     public Task<Majik.Core.Keywords.SurveilAction.SurveilDecision> ChooseSurveilDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
         => WrapAsync(() => _strategy.PickSurveil(ctx, _self, peeked), ct);
 
-    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
-        => WrapAsync(() => _strategy.PickLibraryCard(ctx, _self, candidates, kindLabel), ct);
+    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
+        => WrapAsync(
+            // A strategy may find nothing only where that is allowed (CR 608.2d).
+            () => _strategy.PickLibraryCard(ctx, _self, candidates, kindLabel)
+                ?? (optional ? null : candidates.FirstOrDefault()),
+            ct);
 
-    /// <summary>
-    /// CR 117.x / 605.1 — wire-shaped Yes/No prompt. Heuristic posture:
-    /// always accept. Shock-land "pay 2 life to enter untapped?" is the
-    /// only current caller and bots want to curve out, so paying is the
-    /// strictly better choice in nearly every game state (the alternative
-    /// is a tapped land, which delays the next-turn curve). Smarter
-    /// per-context overrides can land later (e.g. decline at low life
-    /// or under specific aggro pressure); the simple "yes" baseline keeps
-    /// the bot's mana on schedule and matches the way real ladder players
-    /// play untapped shocks by default.
-    /// </summary>
+    // #5179 — the three yes-or-no prompts and the declarative one below all
+    // answer by YesNoPolicy, each with what its signature carries.
     public Task<bool> ChooseYesNoAsync(
         GameContext? ctx,
         string question,
         string? sourceCardName,
         CancellationToken ct = default)
-        // CR 119.4 / 704.5a — a "pay N life" offer that would take the bot to
-        // 0 or less loses the game, so the bot declines it.
-        => WrapAsync(() => !Majik.Core.Players.Agents.BotLifePolicy.RefusesOffer(_self, question), ct);
+        => WrapAsync(() => YesNoPolicy.Accepts(_self, ctx, question, BotIntent.None, sourceCardName), ct);
 
     /// <summary>
     /// CR 118.3, 605.3a — a cost asked while a spell or ability resolves
     /// (Mana Leak's tax, a Pact, echo): answered on its merits by
     /// <see cref="PaymentOfferPolicy"/>; the mana is then named through
-    /// <see cref="ChooseManaSourcesAsync"/> as for any payment.
+    /// <see cref="ChoosePaymentAsync"/> as for any payment.
     /// </summary>
     public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
         => WrapAsync(() => PaymentOfferPolicy.ShouldPay(offer), ct);
 
     /// <summary>
-    /// PLAN 01 (Slice C) — declarative choice sink. Yes/No routes through this
-    /// bot's wire Yes/No posture (always accept); PickOne/PickN return the
+    /// PLAN 01 (Slice C) — declarative choice sink. Yes/No is answered by
+    /// <see cref="YesNoPolicy"/>; PickOne/PickN return the
     /// first candidate(s) (or decline when optional with no candidates),
     /// matching the bot's first-pick posture on bespoke pick prompts.
     /// </summary>
@@ -450,17 +542,31 @@ public sealed class BotPlayerAgent : IPlayerAgent
             // CR 701.34 — proliferate: the policy shared with the engine's bot.
             if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
                 return proliferateAnswer;
+            // What a tap cost taps: the policy shared by both bots.
+            if (TapCostPolicy.TryChoose(req, out var tapAnswer))
+                return tapAnswer;
             // A card discarded as a cost: the policy shared by both bots.
             if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
                 return discardAnswer;
             // Graveyard cards exiled as a cost: the policy shared by both bots.
             if (GraveyardExileCostPolicy.TryChoose(req, out var exileAnswer))
                 return exileAnswer;
+            // What pays part of a total cost (delve, improvise, convoke): the
+            // policy shared by both bots.
+            if (TotalCostPaymentPolicy.TryChoose(req, out var partAnswer))
+                return partAnswer;
+            // Which option of an "or" cost to pay: the policy shared by both bots.
+            if (CostOptionPolicy.TryChoose(req, out var optionAnswer))
+                return optionAnswer;
 
             // #3880 — a pick made for another player (Tasigur's opponent,
             // Gifts Ungiven's): the shared policy picks against them.
             if (Majik.Core.Players.Agents.PickForAnotherPlayer.TryChoose(req, out var againstThem))
                 return againstThem;
+
+            // #4784 — a choice of player at a table: the policy shared by both bots.
+            if (OpponentThreat.TryChoosePlayers(ctx, req, out var playerAnswer))
+                return playerAnswer;
 
             // CR 712.3 — MDFC face prompt: route the face choice through
             // MdfcFacePolicy (deliberate land-vs-spell pick) instead of the
@@ -482,14 +588,123 @@ public sealed class BotPlayerAgent : IPlayerAgent
                     .Cast<object>().ToList();
             }
 
-            if (req.Kind == ChoiceKind.YesNo)
+            // CR 401.4 — the top of its own library put back in any order
+            // (#5212): the cards it wants go on top. Another player's library
+            // (Architects of Will) keeps the order offered.
+            if (req.Kind == ChoiceKind.Order
+                && req.Intent.HasAny(BotIntent.LibraryReorder)
+                && candidates.Count > 1
+                && candidates.All(c => c is ICard { Zone: ZoneType.Library } card && card.Owner == _self))
             {
-                // Bot always accepts (mirrors the wire Yes/No posture above).
-                return candidates.Count > 0 ? new[] { candidates[0] } : new object[] { true };
+                return ScrySurveilPolicy.ReorderOwnTop(_self, candidates.Cast<ICard>().ToList())
+                    .Cast<object>().ToList();
             }
+
+            if (req.Kind == ChoiceKind.YesNo)
+                return YesNoPolicy.Answer(_self, ctx, req);
+            // A wish that also reaches face-up exile (CR 400.11b, 406.3): weigh both piles as a
+            // tutor does. The sideboard is listed first, so "first candidate" would never take the
+            // exiled card. A sideboard-only wish keeps the deck's authored order below.
+            if (req.Kind == ChoiceKind.PickOne
+                && req.Intent.HasAny(BotIntent.Tutor)
+                && candidates.All(c => c is ICard { Zone: ZoneType.Sideboard or ZoneType.Exile })
+                && candidates.Any(c => c is ICard { Zone: ZoneType.Exile }))
+            {
+                var pile = candidates.Cast<ICard>().ToList();
+                if (_strategy.PickLibraryCard(ctx, _self, pile, req.Description) is { } best)
+                    return new object[] { best };
+            }
+
             if (req.Optional && candidates.Count == 0)
                 return Array.Empty<object>();
             var take = Math.Max(req.Min, candidates.Count > 0 ? 1 : 0);
             return candidates.Take(Math.Min(take, candidates.Count)).ToList();
         }, ct);
+
+    // #4610 — the decision, held by BotBaselinePromptTests: at each prompt below the
+    // baseline answer IS this bot's answer. Several of them ask the bot again in a
+    // shape it has a policy for (ChooseAsync above, or the other card-name prompt).
+    // The picks that read nothing about the game are #5103. A new forward to
+    // BaselineAnswers needs its own row in that test.
+    //
+    //   player              the one player; at a table, OpponentThreat
+    //   damage division     split evenly (CR 601.2d: at least 1 each)
+    //   combat damage       lethal to each in order (CR 510.1)
+    //   colour              the first, white
+    //   replacement order   the order offered
+    //   explore, clash      the card stays on top
+    //   reveal from hand    reveals the first match
+    //   card name           the most threatening suggested name
+    //   yes or no, "may"    by the intent: yes to an upside, no to a cost
+    //   card from hand, battlefield, pile or revealed cards
+    //                       the first, taken also where it is optional
+    //   order from hand     as offered
+    //   sacrifice subset    the fewest required, at least one
+    //   split into piles    one card, then the rest
+    //   choose a pile       the first
+
+    public void NotifyActionReversed(string reason) { }
+
+    public Task<Player?> ChoosePlayerAsync(GameContext? ctx, IReadOnlyList<Player> candidates, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePlayerAsync(this, ctx, candidates, label, intent, ct);
+
+    public Task<IReadOnlyList<int>> ChooseDamageDivisionAsync(GameContext? ctx, ICard source, int totalDamage, IReadOnlyList<object> targets, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseDamageDivisionAsync(this, ctx, source, totalDamage, targets, ct);
+
+    public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(GameContext? ctx, Majik.Core.Combat.CombatDamageChoice choice, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCombatDamageAssignmentAsync(this, ctx, choice, ct);
+
+    public Task<ManaColor> ChooseColorAsync(GameContext? ctx, string sourceLabel, ManaColor fallback = ManaColor.White, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseColorAsync(this, ctx, sourceLabel, fallback, ct);
+
+    public Task<ICard?> ChooseRevealCardFromHandAsync(GameContext? ctx, IReadOnlyList<ICard> matching, string matchLabel, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseRevealCardFromHandAsync(this, ctx, matching, matchLabel, ct);
+
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, CardNameRequest request, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCardNameAsync(this, ctx, request, ct);
+
+    public Task<int> ChooseReplacementOrderAsync(GameContext ctx, IReadOnlyList<string> orders, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseReplacementOrderAsync(this, ctx, orders, ct);
+
+    public Task<bool> ChooseExploreKeepOnTopAsync(GameContext? ctx, ICard exploringCreature, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseExploreKeepOnTopAsync(this, ctx, exploringCreature, revealedCard, ct);
+
+    public Task<bool> ChooseClashTopOrBottomAsync(GameContext? ctx, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseClashTopOrBottomAsync(this, ctx, revealedCard, ct);
+
+    public Task<bool> ChooseYesNoAsync(string question, BotIntent intent, CancellationToken ct = default) =>
+        WrapAsync(() => YesNoPolicy.Accepts(_self, view: null, question, intent, sourceName: null), ct);
+
+    public Task<bool> ChooseOptionalAsync(string question, BotIntent intent, string? sourceCardName, CancellationToken ct = default) =>
+        WrapAsync(() => YesNoPolicy.Accepts(_self, view: null, question, intent, sourceCardName), ct);
+
+    public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromHandAsync(this, chooser, candidates, optional, intent, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseAndOrderFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, int count, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseAndOrderFromHandAsync(this, chooser, candidates, count, intent, ct);
+
+    public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromBattlefieldAsync(this, chooser, candidates, optional, intent, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseSubsetToSacrificeAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, int minCount, int maxCount, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseSubsetToSacrificeAsync(this, ctx, candidates, minCount, maxCount, intent, ct);
+
+    public Task<(IReadOnlyList<ICard> PileOne, IReadOnlyList<ICard> PileTwo)> SplitIntoPilesAsync(GameContext? ctx, IReadOnlyList<ICard> objects, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.SplitIntoPilesAsync(this, ctx, objects, intent, ct);
+
+    public Task<int> ChoosePileAsync(GameContext? ctx, IReadOnlyList<ICard> pileOne, IReadOnlyList<ICard> pileTwo, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePileAsync(this, ctx, pileOne, pileTwo, label, intent, ct);
+
+    public Task<ICard?> ChooseFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromPileAsync(this, chooser, candidates, pileLabel, optional, intent, ct);
+
+    public Task<ICard?> ChooseFromRevealedAsync(GameContext? ctx, IReadOnlyList<ICard> revealed, IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromRevealedAsync(this, ctx, revealed, eligible, optional, label, ct);
+
+    public bool WantsSynthesizedTargetCandidates => false;
+
+    public Majik.Core.Decisions.SeatKind Kind => Majik.Core.Decisions.SeatKind.Bot;
+
+    public bool RepromptsAfterReversal => false;
 }

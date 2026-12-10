@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -34,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   of Humans you control." Wired via
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/> with a single 1..1
 ///   <see cref="TargetRequest"/> ("target player or planeswalker"). The
-///   request's <see cref="TargetRequest.CandidateGatherer"/> surfaces every
+///   request's target filter surfaces every
 ///   live <see cref="Player"/> plus every <see cref="Planeswalker"/> on any
 ///   battlefield (CR 115.1 — creature targets are excluded), so the agent
 ///   only sees legal picks. On resolution the effect reads the trigger's
@@ -109,9 +110,9 @@ public static class KessigMalcontentsFactory
         // Planeswalker target converts to loyalty removal (CR 306.8).
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: deal damage to target player or planeswalker equal to the number of Humans you control",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -123,12 +124,12 @@ public static class KessigMalcontentsFactory
                 // no-op for any other resolved type (e.g. a creature via a
                 // redirect). Fx.DealDamageAny routes Planeswalker damage as
                 // loyalty removal (CR 306.8).
-                if (target is Player || target is Planeswalker)
+                if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                 {
                     // CR 608.2g — count Humans you control as the ability
                     // resolves. Kessig Malcontents is itself a Human and is
                     // on the battlefield by now, so it is included.
-                    var amount = CountHumansControlled(card.Controller ?? owner);
+                    var amount = CountHumansControlled(rc.You(card));
                     if (amount > 0)
                     {
                         Fx.DealDamageAny(target, amount);
@@ -145,25 +146,10 @@ public static class KessigMalcontentsFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    // Live candidate gatherer (agent-prompt MVP). CR 115.1 —
-                    // legal targets are players and planeswalkers only
-                    // (creatures excluded). Every live player plus every
-                    // planeswalker on any battlefield. The resolve-time
-                    // Player/Planeswalker gate (CR 608.2b) further validates.
-                    CandidateGatherer: ctx =>
-                    {
-                        var candidates = new List<object>(ctx.AllPlayers);
-                        candidates.AddRange(ctx.AllPlayers
-                            .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Planeswalker>());
-                        return candidates;
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Target("target player or planeswalker"),
+                    BotIntent.Burn,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);

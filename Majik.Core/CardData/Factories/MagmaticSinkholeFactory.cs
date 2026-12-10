@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -24,8 +25,8 @@ namespace Majik.Core.CardData.Factories;
 ///   code (UI, bot probes, action validator) can introspect the keyword.
 ///   The actual Delve mechanic (CR 702.66) lives in
 ///   <see cref="Majik.Core.Costs.DelveCost"/> + <see cref="SpellCastFlow"/>;
-///   callers cast Magmatic Sinkhole via the cast-flow's <c>delveCost</c>
-///   parameter when they want to substitute graveyard exiles for generic mana
+///   callers cast Magmatic Sinkhole through the cast flow's part-payment prompt (<c>TotalCostPayments</c>)
+///    when they want to substitute graveyard exiles for generic mana
 ///   — same wire-up as Murderous Cut / Treasure Cruise / Dig Through Time.
 /// - On-resolve "deals 5 damage to target creature or planeswalker" effect,
 ///   exposed via <see cref="BuildSpellDefinition"/>. Single 1..1 "target
@@ -80,19 +81,16 @@ public static class MagmaticSinkholeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature or planeswalker",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal,
-                    // Agent-prompt: every creature + planeswalker on the
-                    // battlefield across all players (CR 302 / CR 306).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                                 || c.HasType(CardType.Planeswalker))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or planeswalker",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                     || c.HasType(CardType.Planeswalker))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {

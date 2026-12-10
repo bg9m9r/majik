@@ -1,0 +1,48 @@
+{
+  "/cards/by-name": {
+    "post": {
+      "operationId": "GetCardsByName",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CardsByNameRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/CardDto"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "description": "OK"
+        },
+        "400": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardsError"
+              }
+            }
+          },
+          "description": "Bad Request"
+        },
+        "401": {
+          "description": "Unauthorized"
+        }
+      },
+      "tags": [
+        "Cards"
+      ]
+    }
+  }
+}

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -61,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///       target; resolution guards re-check membership).
 ///     - On resolve: register a noncreature-spell restriction against
 ///       the chosen player via
-///       <see cref="CastingRestrictions.AddNoncreatureSpellRestrictionForTurn"/>.
+///       <see cref="CastingRestrictions.AddNoncreatureSpellRestriction"/>.
 ///       The restriction is cleared at the START of the controller's
 ///       next turn (CR 514.2 — "until your next turn") via a long-lived
 ///       <see cref="TurnStartedEvent"/> handler. Same registry the
@@ -131,7 +132,52 @@ public static class HopeOfGhirapurFactory
     /// noncreature-spell restriction registry (start of the
     /// controller's next turn — CR 514.2).
     /// </summary>
-    public static Creature Create(Player owner, IEventBus? eventBus)
+    /// <summary>
+    /// Build Hope for a live game: its combat-damage tracker is wired to the game's bus while it is on
+    /// the battlefield (CR 604.2) and its restriction ends through the one "until your next turn"
+    /// duration (CR 611.2b, <see cref="ContinuousEffect.UntilNextTurnOf"/>).
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var built = Build(ctx.Owner, ctx.Services.Effects, ctx.Services.EventBus);
+        // The damage tracker is subscribed while Hope is on the battlefield; the set outlives the
+        // sacrifice (the ability reads it as it resolves).
+        ctx.WhileOnBattlefield(built.Card, () =>
+        {
+            ctx.Services.EventBus.Subscribe(built.OnDamage);
+            ctx.Services.EventBus.Subscribe(built.OnTurn);
+            return () =>
+            {
+                ctx.Services.EventBus.Unsubscribe(built.OnDamage);
+                ctx.Services.EventBus.Unsubscribe(built.OnTurn);
+            };
+        });
+        return built.Card;
+    }
+
+    internal static Creature Create(Player owner, IEventBus? eventBus)
+    {
+        var built = Build(owner, effects: null, eventBus);
+        if (eventBus != null)
+        {
+            eventBus.Subscribe(built.OnDamage);
+            eventBus.Subscribe(built.OnTurn);
+            // Legacy wiring (no game services): "until your next turn" is a bus subscription. A live game
+            // uses the duration primitive in the ability instead.
+            eventBus.Subscribe<TurnStartedEvent>(e =>
+            {
+                if (!ReferenceEquals(e.Player, owner)) return;
+                CastingRestrictions.ClearNoncreatureRestrictionForTurn();
+            });
+        }
+        return built.Card;
+    }
+
+    private sealed record HopeBuild(
+        Creature Card, Action<CombatDamageDealtEvent> OnDamage, Action<TurnStartedEvent> OnTurn);
+
+    private static HopeBuild Build(Player owner, ContinuousEffectsService? effects, IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -162,28 +208,15 @@ public static class HopeOfGhirapurFactory
         // ----------------------------------------------------------------
         var damagedThisTurn = new HashSet<Guid>();
 
-        if (eventBus != null)
+        Action<CombatDamageDealtEvent> onDamage = e =>
         {
-            eventBus.Subscribe<CombatDamageDealtEvent>(e =>
-            {
-                if (e.TargetPlayer == null) return;
-                if (!ReferenceEquals(e.Source, card)) return;
-                damagedThisTurn.Add(e.TargetPlayer.Id);
-            });
-
-            // CR 514.x — "this turn" set is per-turn. Clear at the start
-            // of every turn so the next combat round starts fresh.
-            eventBus.Subscribe<TurnStartedEvent>(_ => damagedThisTurn.Clear());
-
-            // CR 514.2 — "until your next turn" restriction clear. The
-            // restriction is cleared at the start of the controller's
-            // next turn; intermediate opponent turns leave it intact.
-            eventBus.Subscribe<TurnStartedEvent>(e =>
-            {
-                if (!ReferenceEquals(e.Player, owner)) return;
-                CastingRestrictions.ClearNoncreatureRestrictionForTurn();
-            });
-        }
+            if (e.TargetPlayer == null) return;
+            if (!ReferenceEquals(e.Source, card)) return;
+            damagedThisTurn.Add(e.TargetPlayer.Id);
+        };
+        // CR 514.x — "this turn" set is per-turn. Clear at the start
+        // of every turn so the next combat round starts fresh.
+        Action<TurnStartedEvent> onTurn = _ => damagedThisTurn.Clear();
 
         // ----------------------------------------------------------------
         // Activated ability — CR 602 / 601.3.
@@ -193,9 +226,9 @@ public static class HopeOfGhirapurFactory
         // ----------------------------------------------------------------
         ActivatedAbility? sacAbility = null;
 
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice self, target damaged player can't cast noncreature spells until your next turn",
-            () =>
+            rc =>
             {
                 // ---- Sacrifice self (CR 701.16) ----
                 if (card.Zone == ZoneType.Battlefield)
@@ -218,7 +251,10 @@ public static class HopeOfGhirapurFactory
                 // set is empty so the membership test fails).
                 if (!damagedThisTurn.Contains(chosen.Id)) return;
 
-                CastingRestrictions.AddNoncreatureSpellRestrictionForTurn(chosen);
+                CastingRestrictions.AddNoncreatureSpellRestriction(chosen);
+                // CR 611.2b — until its controller's next turn begins.
+                ResolvingGame.Effects(rc, effects)?.Register(RuleEffects.WhenItEnds(
+                    () => CastingRestrictions.RemoveNoncreatureSpellRestriction(chosen)).UntilNextTurnOf(card.Controller ?? owner));
             });
 
         sacAbility = new ActivatedAbility(
@@ -226,19 +262,22 @@ public static class HopeOfGhirapurFactory
             controller: owner,
             // CR 701.16a — pass the in-scope bus so paying the sac cost
             // publishes PermanentSacrificedEvent for aristocrat payoffs.
-            costs: new ICost[] { AdditionalCost.Sacrifice(card, eventBus) },
+            costs: new ICost[] { AdditionalCost.Sacrifice(card) },
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player who was dealt combat damage by Hope of Ghirapur this turn",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target player who was dealt combat damage by Hope of Ghirapur this turn",
+                        damagedThisTurn,
+                        static (view, damaged) => view.Game.AllPlayers
+                            .Where(p => damaged.Contains(p.Id))
+                            .Cast<object>()
+                            .ToList())),
             });
 
         card.AddAbility(sacAbility);
 
-        return card;
+        return new HopeBuild(card, onDamage, onTurn);
     }
 }

@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// (so the sacrificing player chooses among exactly that kind), or is listed
 /// below with its kind. Real games: Majik.Core.Api.Tests EdictInAGameTests.
 /// </summary>
+[Trait("Category", "Guard")]
 public class EdictClassTests(ITestOutputHelper output)
 {
     private static readonly Regex ClassWording = new(
@@ -44,6 +45,7 @@ public class EdictClassTests(ITestOutputHelper output)
         var spells = new EmbeddedCardRepository().Search(null, false, int.MaxValue)
             .Where(c => c.TypeLine is { } tl && (tl.Contains("Instant") || tl.Contains("Sorcery")))
             .Where(c => c.OracleText is { } o && ClassWording.IsMatch(o))
+            .Where(c => !RefreshedCards.IsRefused(c))
             .OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
 
         var notUnderstood = spells
@@ -98,6 +100,7 @@ public class EdictClassTests(ITestOutputHelper output)
         var spells = new EmbeddedCardRepository().Search(null, false, int.MaxValue)
             .Where(c => c.TypeLine is { } tl && (tl.Contains("Instant") || tl.Contains("Sorcery")))
             .Where(c => c.OracleText is { } o && ClassWording.IsMatch(o) && !o.Contains('•'))
+            .Where(c => !RefreshedCards.IsRefused(c))
             .OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
 
         var partial = spells

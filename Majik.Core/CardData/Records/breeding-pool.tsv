@@ -1,0 +1,4 @@
+card	line	proved by	text
+Breeding Pool	hash	ae4374ac8b53854e	
+Breeding Pool	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Forest Island
+Breeding Pool	1	family:pay-life-or-enters-tapped(2)	As this land enters, you may pay 2 life. If you don't, it enters tapped.

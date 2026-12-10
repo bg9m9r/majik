@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -243,31 +244,22 @@ public class EnduringVitalityFactoryTests
     }
 
     [Fact]
-    public void DiesTrigger_OnlyReturnsOnce_SecondDeathDoesNotReturn()
+    public async Task DiesTrigger_OnlyReturnsOnce_SecondDeathDoesNotReturn()
     {
-        var vitality = EnduringVitalityFactory.Create(
-            _alice, _effects, _bus, zoneService: null, allPlayersProvider: AllPlayers);
+        using var game = new TestGame();
+        var card = game.Enter(game.Alice, EnduringVitalityFactory.Create(
+            game.Alice, game.Services.Effects, game.Services.EventBus, game.Services.Zones, allPlayersProvider: null));
 
-        vitality.SetOwner(_alice);
-        vitality.SetController(_alice);
+        // First death: it was a creature, so it returns.
+        game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
+        card.Zone.Should().Be(ZoneType.Battlefield);
 
-        var diesTrigger = vitality.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.Condition is EventTriggerCondition<CardMovedEvent>);
+        // Second death, as a non-creature enchantment: the intervening if fails.
+        game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
 
-        // First death → return.
-        _alice.Zones.Graveyard.AddCard(vitality);
-        vitality.SetZone(ZoneType.Graveyard);
-        foreach (var effect in diesTrigger.Effects) effect.Execute();
-        vitality.Zone.Should().Be(ZoneType.Battlefield);
-
-        // Second death (now a non-creature enchantment) → intervening-if
-        // "if it was a creature" fails; it stays in the graveyard.
-        _alice.Zones.Battlefield.RemoveCard(vitality);
-        _alice.Zones.Graveyard.AddCard(vitality);
-        vitality.SetZone(ZoneType.Graveyard);
-        foreach (var effect in diesTrigger.Effects) effect.Execute();
-
-        vitality.Zone.Should().Be(ZoneType.Graveyard,
+        card.Zone.Should().Be(ZoneType.Graveyard,
             "once it has returned as a non-creature enchantment, dying again does not re-return it");
     }
 }

@@ -1,0 +1,7 @@
+card	line	proved by	text
+Restless Fortress	hash	fc9f6753b643e1f5	
+Restless Fortress	0	-	(no mana cost) Land
+Restless Fortress	1	family:enters-tapped(this)	This land enters tapped.
+Restless Fortress	2	family:tap-for-mana(W or B)	{T}: Add {W} or {B}.
+Restless Fortress	3	-	{2}{W}{B}: This land becomes a 1/4 white and black Nightmare creature until end of turn. It's still a land.
+Restless Fortress	4	-	Whenever this land attacks, defending player loses 2 life and you gain 2 life.

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Darksteel Reactor	hash	d24329c79cc8ee89	
+Darksteel Reactor	0	-	{4} Artifact
+Darksteel Reactor	1	family:indestructible(this)	Indestructible
+Darksteel Reactor	2	-	At the beginning of your upkeep, you may put a charge counter on this artifact.
+Darksteel Reactor	3	-	When this artifact has twenty or more charge counters on it, you win the game.

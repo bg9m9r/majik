@@ -1,0 +1,5 @@
+# #4467 — the funnels and layered reads that must use the raw member: symbol<TAB>file<TAB>reason.
+one player of several	Frozen/FB1/Combat/CombatSearch.cs	FB1 is the frozen two-player ladder opponent, patched only mechanically (#4784 leaves it)
+one player of several	Frozen/FB1/Evaluation/BoardEval.cs	FB1 is the frozen two-player ladder opponent, patched only mechanically (#4784 leaves it)
+one player of several	Frozen/FB1/Heuristic/ActivatedAbilityPolicy.cs	FB1 is the frozen two-player ladder opponent, patched only mechanically (#4784 leaves it)
+one player of several	Frozen/FB1/Heuristic/TargetPolicy.cs	FB1 is the frozen two-player ladder opponent, patched only mechanically (#4784 leaves it)

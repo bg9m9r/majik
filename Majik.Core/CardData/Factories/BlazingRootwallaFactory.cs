@@ -4,7 +4,6 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Players;
 
 namespace Majik.Core.CardData.Factories;
@@ -40,30 +39,15 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{R}: This creature gets +2/+0 until end of turn (CR 602 / CR 613.1f
 ///   Layer 7c)</b> — a self-pump <see cref="ActivatedAbility"/> with a single
 ///   <see cref="ManaCostCost"/> of {R} and no target declarations. On
-///   resolution it registers a <see cref="PumpUntilEndOfTurnEffect"/>(+2, 0)
+///   resolution it registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, 0)
 ///   on the card's <see cref="Creature.ActiveEffects"/>. When
 ///   <c>ActiveEffects</c> is null (shape-only path) the pump silently no-ops —
 ///   same posture as <see cref="WallOfFireFactory"/>'s {R}: +1/+0. Instant
 ///   speed (CR 602.5a default — no sorcery rider printed). The effect expires
 ///   at end of turn via <see cref="ContinuousEffectsService.ExpireEndOfTurn"/>
 ///   (CR 514.2).
-/// - <b>"Activate only once each turn" (CR 602.5e)</b> — an <c>int[1]{0}</c>
-///   per-turn lock folded into the ability's <c>canActivateCheck</c> gate,
-///   flipped to 1 by the resolve body and reset to 0 by a
-///   <see cref="TurnStartedEvent"/> handler (CR 500.1) when an event bus is
-///   supplied. Same lock shape as <see cref="HiredClawFactory"/>; folded into
-///   the activation gate rather than a cost because the cost here is plain
-///   mana.
-///
-/// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — the <see cref="NamedCardFactory"/> dispatch
-///   target. The pump ability is mounted with the once-per-turn lock active.
-///   Without an event bus the lock is never reset (acceptable for shape /
-///   single-turn scenarios — same posture as <see cref="HiredClawFactory"/> /
-///   <see cref="QuirionRangerFactory"/>).
-/// - <see cref="Create(Player, IEventBus?)"/> — wires the
-///   <see cref="TurnStartedEvent"/> reset so the once-per-turn lock reopens
-///   each turn in a real match.
+/// - <b>"Activate only once each turn" (CR 602.5b)</b> —
+///   <see cref="ActivatedAbility.OnceEachTurn"/>.
 /// </summary>
 [CardName("Blazing Rootwalla")]
 public static class BlazingRootwallaFactory
@@ -74,21 +58,7 @@ public static class BlazingRootwallaFactory
     public const int PowerBoost = 2;
     public const int ToughnessBoost = 0;
 
-    /// <summary>
-    /// Construct Blazing Rootwalla with no event-bus wiring — the
-    /// <see cref="NamedCardFactory"/> dispatch target. The {R}: +2/+0 pump is
-    /// attached with the once-per-turn lock active; the lock is never reset
-    /// without an event bus (suitable for shape / single-turn scenarios).
-    /// </summary>
-    public static Creature Create(Player owner) => Create(owner, eventBus: null);
-
-    /// <summary>
-    /// Construct Blazing Rootwalla with optional <see cref="TurnStartedEvent"/>
-    /// reset wiring. When <paramref name="eventBus"/> is supplied, the
-    /// once-per-turn activation lock is reset at the start of every turn
-    /// (CR 500.1) — mirrors <see cref="HiredClawFactory"/>.
-    /// </summary>
-    public static Creature Create(Player owner, IEventBus? eventBus)
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -98,43 +68,26 @@ public static class BlazingRootwallaFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // CR 602.5e — "Activate only once each turn." Closure shared between
-        // the activation gate and the TurnStartedEvent reset handler.
-        var usedThisTurn = new int[] { 0 };
-
         // CR 602 / CR 613.1f Layer 7c — "{R}: This creature gets +2/+0 until
         // end of turn." Plain self-pump activated ability (not a mana ability —
         // produces no mana; uses the stack). On resolution a
         // PumpUntilEndOfTurnEffect(+2, 0) is registered against
-        // card.ActiveEffects, and the once-per-turn lock is flipped. null
-        // ActiveEffects (shape-only path) = silent no-op (same posture as
-        // WallOfFireFactory).
+        // card.ActiveEffects. null ActiveEffects (shape-only path) = silent
+        // no-op (same posture as WallOfFireFactory).
         var pumpEffect = new Effect(
             $"{CardName}: +{PowerBoost}/+{ToughnessBoost} until end of turn ({{R}})",
-            () =>
-            {
-                card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PowerBoost, ToughnessBoost));
-
-                // CR 602.5e — record this turn's single permitted activation.
-                usedThisTurn[0] = 1;
-            });
+            () => card.ActiveEffects?.Register(
+                PtEffects.PumpUntilEndOfTurn(card, PowerBoost, ToughnessBoost)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,
             controller: owner,
             costs: new ICost[] { new ManaCostCost(PumpCost) },
-            effects: new IEffect[] { pumpEffect },
-            // CR 602.5e — gate closed once already activated this turn.
-            canActivateCheck: () => usedThisTurn[0] == 0));
-
-        // CR 500.1 — reset the per-turn activation lock at the start of each
-        // turn. Without an event bus the lock stays set after the first
-        // activation (acceptable for shape / single-turn tests).
-        if (eventBus != null)
+            effects: new IEffect[] { pumpEffect })
         {
-            eventBus.Subscribe<TurnStartedEvent>(_ => usedThisTurn[0] = 0);
-        }
+            // CR 602.5b — "Activate only once each turn."
+            OnceEachTurn = true,
+        });
 
         return card;
     }

@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Damage;
 
@@ -46,8 +47,8 @@ public sealed class ChooseAndFightTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature you control", 1, 1, Array.Empty<object>()),
-                new TargetRequest("target creature you don't control", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.CreatureYouControl()),
+                TargetRequest.For(TargetSpec.CreatureYouDontControl()),
             },
             EffectFactory: p =>
             {

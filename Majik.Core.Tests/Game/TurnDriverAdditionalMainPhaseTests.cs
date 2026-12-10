@@ -1,16 +1,12 @@
 using FluentAssertions;
-using Majik.Core.Abilities;
-using Majik.Core.CardData;
-using Majik.Core.Cards;
-using Majik.Core.Combat;
+
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -30,56 +26,29 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class TurnDriverAdditionalMainPhaseTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly StateBasedActions _sba;
-    private readonly PriorityManager _priority;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public TurnDriverAdditionalMainPhaseTests()
+    private Task RunTurnAsync()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
+        _game.SetAgent(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_bob, new DeterministicBotAgent());
+        return _game.RunTurnAsync(_alice, turn: 2);
     }
 
-    private TurnDriver NewDriver() => new TurnDriver(
-        players: new[] { _alice, _bob },
-        agents: new Dictionary<Player, IPlayerAgent>
-        {
-            [_alice] = new DeterministicBotAgent(),
-            [_bob] = new DeterministicBotAgent(),
-        },
-        stack: _stack,
-        zoneService: _zones,
-        triggerManager: _triggers,
-        stackResolver: _resolver,
-        stateBasedActions: _sba,
-        priorityManager: _priority,
-        combatFlow: new CombatFlow(_bus, _sba),
-        eventBus: _bus);
-
-    private static void SeedLibrary(Player p, int n)
+    private void SeedLibrary(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
-            var c = NamedCardFactory.Create("Mountain", p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, "Mountain", ZoneType.Library);
         }
     }
 
     [Fact]
     public async Task FollowedByMainGrant_InsertsExtraPostcombatMainAfterExtraCombat()
     {
-        using var scope = AdditionalCombatRegistryProvider.PushScope();
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);
 
@@ -101,7 +70,7 @@ public class TurnDriverAdditionalMainPhaseTests
             }
         });
 
-        await NewDriver().RunTurnAsync(_alice, turnNumber: 2);
+        await RunTurnAsync();
 
         // Two DeclareAttackers (the natural combat + the additional combat).
         steps.Count(s => s == StepStateType.DeclareAttackers).Should().Be(2,
@@ -125,7 +94,6 @@ public class TurnDriverAdditionalMainPhaseTests
     [Fact]
     public async Task CombatOnlyGrant_InsertsExtraCombatButNoExtraMain()
     {
-        using var scope = AdditionalCombatRegistryProvider.PushScope();
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);
 
@@ -143,7 +111,7 @@ public class TurnDriverAdditionalMainPhaseTests
             }
         });
 
-        await NewDriver().RunTurnAsync(_alice, turnNumber: 2);
+        await RunTurnAsync();
 
         steps.Count(s => s == StepStateType.DeclareAttackers).Should().Be(2,
             "the additional combat phase re-entered DeclareAttackers");

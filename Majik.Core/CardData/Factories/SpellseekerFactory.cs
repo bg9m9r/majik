@@ -90,7 +90,7 @@ public static class SpellseekerFactory
             $"{CardName}: tutor an instant/sorcery (mv ≤ 2) to hand",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 var candidates = controller.Zones.Library.GetCards()
                     .OfType<Card>()
@@ -104,7 +104,7 @@ public static class SpellseekerFactory
                 // LibrarySearch xmldoc).
                 var pick = await Majik.Core.Zones.LibrarySearch.PromptOnlyAsync(
                     ctx, controller, candidates,
-                    "instant or sorcery card with mana value 2 or less").ConfigureAwait(false);
+                    "instant or sorcery card with mana value 2 or less", revealReason: CardName).ConfigureAwait(false);
 
                 if (pick != null)
                 {

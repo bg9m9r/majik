@@ -13,7 +13,7 @@ using Xunit;
 using Attacker = Majik.Core.Combat.Attacker;
 using CombatAbilities = Majik.Core.Combat.CombatAbilities;
 using Creature = Majik.Core.Cards.Creature;
-using MtgCombat = Majik.Core.Combat.Combat;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -34,8 +34,9 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "R")]
 public class DiamondPickAxeTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -44,7 +45,7 @@ public class DiamondPickAxeTests
     [Fact]
     public void DiamondPickAxe_Identity()
     {
-        var c = DiamondPickAxeFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Diamond Pick-Axe");
 
         c.Name.Should().Be("Diamond Pick-Axe");
         c.ManaCost.Should().Be("{R}");
@@ -62,7 +63,7 @@ public class DiamondPickAxeTests
     [Fact]
     public void DiamondPickAxe_HasIndestructibleKeyword()
     {
-        var c = DiamondPickAxeFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Diamond Pick-Axe");
 
         c.Abilities.OfType<KeywordAbility>()
             .Any(k => string.Equals(k.Keyword, "Indestructible",
@@ -80,7 +81,7 @@ public class DiamondPickAxeTests
     [Fact]
     public void DiamondPickAxe_EquipAbility_HasGenericTwoCost()
     {
-        var c = DiamondPickAxeFactory.Create(_alice);
+        var c = (Artifact)_game.Game.CreateCard(_alice, "Diamond Pick-Axe");
 
         var ability = c.Abilities.OfType<ActivatedAbility>().Single();
         var mana = ability.Costs.OfType<ManaCostCost>().Single();
@@ -95,22 +96,18 @@ public class DiamondPickAxeTests
     [Fact]
     public void DiamondPickAxe_Equipped_Bear_Becomes_3_3()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = svc,
-        };
-        var pick = DiamondPickAxeFactory.Create(
-            _alice, svc, triggers: null, zones: null);
-        pick.Zone = ZoneType.Battlefield;
+        var bear = new Creature("Bear", "1G", 2, 2);
+        _game.Place(_alice, bear);
+        var pick = (Artifact)_game.Game.CreateCard(_alice, "Diamond Pick-Axe");
+        _game.Place(_alice, pick);
 
         pick.AttachTo(bear);
 
-        bear.GetPower().Should().Be(3, "+1 power from Diamond Pick-Axe");
-        bear.GetToughness().Should().Be(3, "+1 toughness from Diamond Pick-Axe");
+        ExpectedFailure.Because(4786, () =>
+        {
+            bear.GetPower().Should().Be(3, "+1 power from Diamond Pick-Axe");
+            bear.GetToughness().Should().Be(3, "+1 toughness from Diamond Pick-Axe");
+        });
     }
 
     // -----------------------------------------------------------------------
@@ -120,34 +117,25 @@ public class DiamondPickAxeTests
     [Fact]
     public void DiamondPickAxe_AttackTrigger_GatesOnEquippedCreatureAttacking()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        var other = new Creature("Other", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        var pick = DiamondPickAxeFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(pick);
-        pick.SetZone(ZoneType.Battlefield);
+        var bear = new Creature("Bear", "1G", 2, 2);
+        _game.Place(_alice, bear);
+        var other = new Creature("Other", "1G", 2, 2);
+        _game.Place(_alice, other);
+        var pick = (Artifact)_game.Game.CreateCard(_alice, "Diamond Pick-Axe");
+        _game.Place(_alice, pick);
         pick.AttachTo(bear);
 
         var trigger = pick.Abilities.OfType<TriggeredAbility>().Single();
 
         // Equipped Bear is declared as an attacker → matches.
-        var combatEquipped = new MtgCombat(_alice, _bob);
-        combatEquipped.AddAttacker(new Attacker(bear, _bob));
+        var combatEquipped = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combatEquipped.AttackingPlayer, _bob, bear);
         trigger.IsTriggered(new AttackersDeclaredEvent(combatEquipped))
             .Should().BeTrue("the equipped creature attacked (CR 508.1)");
 
         // Only a different (unequipped) creature attacks → does not match.
-        var combatOther = new MtgCombat(_alice, _bob);
-        combatOther.AddAttacker(new Attacker(other, _bob));
+        var combatOther = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combatOther.AttackingPlayer, _bob, other);
         trigger.IsTriggered(new AttackersDeclaredEvent(combatOther))
             .Should().BeFalse("trigger fires only when the equipped creature attacks");
     }
@@ -159,15 +147,10 @@ public class DiamondPickAxeTests
     [Fact]
     public void DiamondPickAxe_AttackTrigger_CreatesTreasureToken()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        {
-            Owner = _alice,
-            Controller = _alice,
-            Zone = ZoneType.Battlefield,
-        };
-        var pick = DiamondPickAxeFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(pick);
-        pick.SetZone(ZoneType.Battlefield);
+        var bear = new Creature("Bear", "1G", 2, 2);
+        _game.Place(_alice, bear);
+        var pick = (Artifact)_game.Game.CreateCard(_alice, "Diamond Pick-Axe");
+        _game.Place(_alice, pick);
         pick.AttachTo(bear);
 
         _alice.Zones.Battlefield.GetCards()

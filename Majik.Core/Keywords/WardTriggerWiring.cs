@@ -22,7 +22,7 @@ namespace Majik.Core.Keywords;
 /// Ward is a triggered ability (CR 702.21e). It fires off
 /// <see cref="TargetsChosenEvent"/> — which the live cast path
 /// (<c>SpellCastFlow</c>) and ability-activation path
-/// (<c>AbilityActivator</c>) publish once targets are locked (CR 601.2c) — when
+/// (<c>ActivationPipeline</c>) publish once targets are locked (CR 601.2c) — when
 /// (a) the targeting stack object is controlled by an OPPONENT of the warded
 /// permanent's controller (CR 102.1) and is of the matched kind
 /// (<see cref="WardTriggerKind"/> — "a spell" vs "a spell or ability"), and
@@ -163,7 +163,7 @@ public static class WardTriggerWiring
             controller: owner,
             condition: condition,
             effects: new IEffect[] { counterEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Ward" };
     }
 
     /// <summary>

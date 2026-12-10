@@ -4,6 +4,8 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -84,13 +86,8 @@ public static class SanguineBondFactory
         // ----------------------------------------------------------------
         // Lifegain → opponent-drain triggered ability — CR 119.3 / 603.6a.
         //   "Whenever you gain life, target opponent loses that much life."
-        // Captures the gain delta at trigger time (CR 603.2a) via a
-        // mutable last-amount holder that the LifeChangedEvent matcher
-        // writes through. The resolved effect reads it and applies the
-        // drain to the chosen target opponent.
+        // "That much" is the firing's own TriggeringAmount (CR 119.9).
         // ----------------------------------------------------------------
-        var lastGainAmount = new int[1]; // closure-mutable holder
-
         TriggeredAbility? trigger = null;
 
         var drainEffect = new Effect(
@@ -98,7 +95,7 @@ public static class SanguineBondFactory
             () =>
             {
                 if (trigger == null) return;
-                var amount = lastGainAmount[0];
+                var amount = trigger.TriggeringAmount ?? 0;
                 if (amount <= 0) return;
 
                 var chosen = trigger.ChosenTargets;
@@ -109,18 +106,10 @@ public static class SanguineBondFactory
                 if (ReferenceEquals(target, card.Controller)) return; // opponent only
                 if (target.HasLost) return; // CR 608.2b — already lost
 
-                target.LoseLife(amount);
+                Fx.LoseLife(target, amount);
             });
 
-        // Custom event matcher that writes the gain amount into the holder
-        // before delegating to the standard "you gained life" predicate.
-        var condition = new EventTriggerCondition<LifeChangedEvent>((e, _) =>
-        {
-            if (!ReferenceEquals(e.Player, card.Controller)) return false;
-            if (e.NewLife <= e.PreviousLife) return false;
-            lastGainAmount[0] = e.NewLife - e.PreviousLife;
-            return true;
-        });
+        var condition = Triggers.OnLifeGained(p => ReferenceEquals(p, card.Controller));
 
         trigger = new TriggeredAbility(
             source: card,
@@ -130,12 +119,7 @@ public static class SanguineBondFactory
             activeZones: new[] { Majik.Core.Zones.ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn),
+                TargetRequest.For(TargetSpec.Opponent(), BotIntent.Burn),
             });
 
         card.AddAbility(trigger);

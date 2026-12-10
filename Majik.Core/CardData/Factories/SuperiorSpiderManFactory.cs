@@ -40,21 +40,10 @@ namespace Majik.Core.CardData.Factories;
 ///           graveyard only, matching
 ///           <see cref="EntersAsCopyReplacement.CopyPool.GraveyardAny"/>'s
 ///           documented "any graveyard → controller's graveyard" posture).</item>
-///     <item>Registers a <see cref="CopyEffect"/> (Layer 1, CR 707.2) so the
-///           copy mirrors the source creature's printed P/T + keywords.</item>
-///     <item><b>"his name is Superior Spider-Man" (CR 706.3)</b> — name is NOT
-///           a copiable value our <see cref="CopyEffect"/> overwrites (it copies
-///           P/T + keywords only), so the printed name survives the copy with no
-///           extra rider needed.</item>
-///     <item><b>"he's a 4/4" (CR 706.3 / 613.7b)</b> — a Layer-7b
-///           <see cref="BecomesPTEffect"/>(4, 4) re-asserts 4/4 ON TOP of the
-///           Layer-1 copied P/T, so he is a 4/4 regardless of the copied
-///           creature's size.</item>
-///     <item><b>"Spider Human Hero in addition to its other types" (CR 706.3 /
-///           613.1d Layer 4)</b> — three <see cref="AddSubtypeEffect"/> riders
-///           (Spider, Human, Hero). The printed subtypes are already on the
-///           card; the riders keep them present under a future CopyEffect that
-///           mirrors subtypes (today CopyEffect handles P/T + keywords only).</item>
+///     <item>Becomes a copy of it (<see cref="CopyEffects.RegisterCopy"/>,
+///           CR 707.2), "except his name is Superior Spider-Man and he's a 4/4
+///           Spider Human Hero in addition to his other types", which is part of
+///           the copy effect (CR 707.9b).</item>
 ///     <item><b>"When you do, exile that card"</b> — the picked source card is
 ///           moved Graveyard → Exile via
 ///           <see cref="OracleSpellBinder.MoveToExile"/> as part of the
@@ -109,11 +98,8 @@ public static class SuperiorSpiderManFactory
         {
             replacements.Register(new MindSwapReplacement(card, effects));
 
-            // Plumb ContinuousEffects into the card so P/T / subtype reads
-            // consult the layer system (CR 613). The CopyEffect +
-            // BecomesPTEffect + AddSubtypeEffects registered by the
-            // replacement's Replace() callback are read back via
-            // Creature.GetPower/GetToughness / HasSubtype.
+            // Plumb ContinuousEffects into the card so characteristic reads
+            // consult the layer system (CR 613).
             card.ActiveEffects = effects;
         }
 
@@ -133,6 +119,9 @@ public static class SuperiorSpiderManFactory
     /// </summary>
     private sealed class MindSwapReplacement : IReplacementEffect<ZoneMoveIntent>
     {
+        // What it copies changes the object, not the move.
+        public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) => intent;
+
         private readonly Creature _card;
         private readonly ContinuousEffectsService _effects;
 
@@ -160,21 +149,16 @@ public static class SuperiorSpiderManFactory
             // unlike the printed-0/0 Clone family — he is intrinsically a 4/4).
             if (source == null) return intent;
 
-            // CR 707.2 — Layer 1 copy of the source creature's printed P/T +
-            // keywords. Name is NOT mirrored by CopyEffect, so "his name is
-            // Superior Spider-Man" (CR 706.3) holds with no extra rider.
-            _effects.Register(new CopyEffect(_card, source, ObjectTracking.NextBattlefieldObject));
-
-            // CR 706.3 / 613.7b — "he's a 4/4". Layer 7b re-asserts 4/4 ON TOP
-            // of the Layer-1 copied P/T, so the copied creature's size is
-            // overridden.
-            _effects.Register(new BecomesPTEffect(_card, 4, 4, ObjectTracking.NextBattlefieldObject));
-
-            // CR 706.3 / 613.1d Layer 4 — "Spider Human Hero in addition to its
-            // other types".
-            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Spider, ObjectTracking.NextBattlefieldObject));
-            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Human, ObjectTracking.NextBattlefieldObject));
-            _effects.Register(new AddSubtypeEffect(_card, CardSubtype.Hero, ObjectTracking.NextBattlefieldObject));
+            // CR 707.2, 707.9b — a copy of the card, "except his name is
+            // Superior Spider-Man and he's a 4/4 Spider Human Hero in addition
+            // to his other types". The entering permanent (CR 400.7).
+            CopyEffects.RegisterCopy(_effects, _card, source,
+                abilityRebind: CopyEffects.DefaultAbilityRebind,
+                tracking: ObjectTracking.NextBattlefieldObject,
+                except: new CopyExceptions(
+                    Name: _card.Name,
+                    PowerToughness: (4, 4),
+                    AddSubtypes: [CardSubtype.Spider, CardSubtype.Human, CardSubtype.Hero]));
 
             // "When you do, exile that card." — CR 614 rider: the source card is
             // exiled from its graveyard as a consequence of the copy.

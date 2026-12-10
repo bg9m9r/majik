@@ -1,0 +1,5 @@
+card	line	proved by	text
+Defiant Strike	hash	ac94d01051011913	
+Defiant Strike	0	-	{W} Instant
+Defiant Strike	1	family:target-creature-gets(+1/+0)	Target creature gets +1/+0 until end of turn.
+Defiant Strike	2	-	Draw a card.

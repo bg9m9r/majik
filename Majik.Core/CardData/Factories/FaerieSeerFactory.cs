@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -98,7 +99,7 @@ public static class FaerieSeerFactory
             $"{CardName}: scry {ScryAmount} (when this creature enters)",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return ExecuteScryAsync(controller, ctx);
             });
 
@@ -127,13 +128,12 @@ public static class FaerieSeerFactory
     private static async ValueTask ExecuteScryAsync(Player controller, ResolutionContext ctx)
     {
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
-        var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
                 .ConfigureAwait(false);
         }
         else
@@ -144,6 +144,6 @@ public static class FaerieSeerFactory
                 TopOrder: Array.Empty<ICard>());
         }
 
-        ScryAction.Apply(controller, peeked.Count, decision);
+        ScryAction.Apply(controller, ScryAmount, decision);
     }
 }

@@ -1,0 +1,23 @@
+{
+  "name": "Meticulous Artisan",
+  "manaCost": "{3}{R}",
+  "types": ["Creature"],
+  "subtypes": ["Djinn", "Artificer"],
+  "power": 3,
+  "toughness": 3,
+  "keywords": ["Prowess"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

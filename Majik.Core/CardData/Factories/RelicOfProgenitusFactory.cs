@@ -7,6 +7,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -116,11 +118,7 @@ public static class RelicOfProgenitusFactory
             effects: new IEffect[] { tapEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             }) { ExilesGraveyardCards = true };
 
         relic.AddAbility(tapAbility);
@@ -155,7 +153,7 @@ public static class RelicOfProgenitusFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     var graveyardCards = p.Zones.Graveyard.GetCards().ToList();
                     foreach (var card in graveyardCards)
@@ -167,13 +165,7 @@ public static class RelicOfProgenitusFactory
                 }
 
                 // Draw a card for the controller.
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    owner.MarkTriedToDrawFromEmptyLibrary();
-                    return ValueTask.CompletedTask;
-                }
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
                 return ValueTask.CompletedTask;
             });
 

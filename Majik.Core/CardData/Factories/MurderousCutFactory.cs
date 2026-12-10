@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -23,8 +24,8 @@ namespace Majik.Core.CardData.Factories;
 ///   code (UI, bot probes, action validator) can introspect the keyword.
 ///   The actual Delve mechanic (CR 702.66) lives in
 ///   <see cref="Majik.Core.Costs.DelveCost"/> + <see cref="SpellCastFlow"/>;
-///   callers cast Murderous Cut via the cast-flow's <c>delveCost</c>
-///   parameter when they want to substitute graveyard exiles for generic
+///   callers cast Murderous Cut through the cast flow's part-payment prompt (<c>TotalCostPayments</c>)
+///    when they want to substitute graveyard exiles for generic
 ///   mana — same wire-up as Treasure Cruise / Dig Through Time.
 /// - On-resolve "Destroy target creature" effect (CR 701.7), exposed via
 ///   <see cref="BuildSpellDefinition"/>. Single 1..1 target-creature
@@ -73,7 +74,7 @@ public static class MurderousCutFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -82,7 +83,7 @@ public static class MurderousCutFactory
                 {
                     new Effect("Murderous Cut: destroy target creature", () =>
                     {
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         // CR 608.2b — illegal-target check at resolution.
                         if (target.Zone != ZoneType.Battlefield) return;
                         // CR 701.7 — Destroy. Indestructible (CR 702.12) /

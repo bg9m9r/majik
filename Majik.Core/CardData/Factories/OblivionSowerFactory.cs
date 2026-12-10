@@ -2,75 +2,42 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
-using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
 /// Named-card factory for Oblivion Sower (Battle for Zendikar, {6}).
 ///
-/// Creature — Eldrazi 5/8. Oracle text (verified against Scryfall 2026-05-29):
+/// Creature — Eldrazi 5/8. Oracle text:
 ///   "When you cast this spell, target opponent exiles the top four cards of
 ///    their library, then you may put any number of land cards that player
 ///    owns from exile onto the battlefield under your control."
 ///
-/// ## Shape
-/// The base card shape (name / Creature — Eldrazi / {6} / 5/8) is
-/// materialised from the embedded JSON definition (<c>oblivion-sower.json</c>)
-/// via <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
-/// <see cref="CardDefinitionFactory.Build"/>. The single triggered ability is
-/// layered on here because the JSON <c>AbilityDefinition</c> schema does not
-/// express this "cast trigger → exile-N then conditional control-stealing
-/// put-onto-battlefield" effect yet (same posture as
-/// <see cref="ArdentPleaFactory"/>).
-///
-/// ## Implemented (v1)
-/// - <b>Cast trigger (CR 702.85-style "When you cast this spell")</b>: a
-///   <see cref="TriggeredAbility"/> over <see cref="SpellCastEvent"/> keyed on
-///   <c>ReferenceEquals(e.Spell.Card, card)</c>, with
-///   <see cref="TriggeredAbility.ActiveZones"/> = { Stack } so it fires while
-///   Oblivion Sower is on the stack as a spell (CR 601.2). Same shape as the
-///   Cascade analogues (<see cref="ArdentPleaFactory"/> / Bloodbraid Elf).
-/// - <b>Exile step (CR 701.21)</b>: the chosen target opponent exiles the top
-///   four cards of their library (Library → Exile raw zone move, mirroring
-///   <see cref="AmpedRaptorFactory.ResolveEtb"/>). Fewer than four if the
-///   library is short — "the top N cards" never throws.
-/// - <b>Land-steal step (CR 702.x put-onto-battlefield, CR 110.2 control)</b>:
-///   from the cards now in the opponent's exile, the controller "may put any
-///   number of land cards that player owns from exile onto the battlefield
-///   under your control." When a <see cref="ZoneService"/> is supplied the
-///   move funnels through <see cref="ZoneService.MoveCard"/> with the
-///   controller as the new controller — owner stays the opponent, controller
-///   becomes Oblivion Sower's controller (CR 110.2 — a permanent's owner is
-///   the player who started the game with it in their deck; its controller is
-///   set by the put-onto-battlefield effect). ETB triggers / replacements on
-///   the lands fire (CR 603.6a / CR 614). With no service the move falls back
-///   to raw zone manipulation (test path), still setting controller.
-///
-/// ## Choices (resolution-time)
-/// - <c>chooseLands</c>: from the land cards the opponent owns in exile (the
-///   four just exiled — and only those, see below), pick the subset to put
-///   onto the battlefield. "any number" — the default takes ALL eligible land
-///   cards; a custom picker returns the subset (empty = decline the "may",
-///   CR 605.1).
-/// - The eligible pool is restricted to the cards THIS resolution exiled
-///   (<see cref="Result.Exiled"/>) — the printed clause "land cards that
-///   player owns from exile" technically reads the whole exile zone, but
-///   scoping to the cards we just exiled matches the card's intent (the cards
-///   it just put there) and avoids stealing lands an unrelated effect parked
-///   in exile. This is the conservative reading every "put from exile" hook
-///   in this repo takes.
-///
-/// ## Single-arg dispatcher path
-/// <see cref="Create(Player)"/> attaches the trigger structurally with no
-/// opponent / service / picker wiring, so the trigger body is a no-op when
-/// invoked. Suitable for shape / <see cref="NamedCardFactory"/> dispatch tests.
-/// Production callers use the full overload and drive
-/// <see cref="ResolveCastTrigger"/>.
+/// The base shape comes from the embedded JSON definition; the cast trigger
+/// is added here.
+/// <list type="bullet">
+/// <item><b>Cast trigger</b> (CR 603.1): a triggered ability on the card's own
+/// <see cref="SpellCastEvent"/>, live on the stack. It carries a real "target
+/// opponent" request (CR 115.1, 603.3d), so at a table of three or more its
+/// controller chooses which opponent; with no legal target on resolution it
+/// does nothing (CR 608.2b).</item>
+/// <item><b>Exile</b> (CR 701.13 wording "exiles the top four cards"): the
+/// target's top four cards, or as many as the library has, through the zone
+/// service.</item>
+/// <item><b>Lands</b>: the controller chooses any number of the land cards
+/// that player owns in exile, none included (CR 608.2d). The printed text
+/// reads the whole exile zone, not only the four cards just exiled; a card
+/// exiled face down is not a land card (CR 406.3). Each
+/// chosen card enters under the controller's control; its owner does not
+/// change (CR 108.3, 110.2).</item>
+/// </list>
 /// </summary>
 [CardName("Oblivion Sower")]
 public static class OblivionSowerFactory
@@ -85,182 +52,79 @@ public static class OblivionSowerFactory
     public const int Toughness = 8;
     public const int ExileCount = 4;
 
-    /// <summary>
-    /// Outcome of the cast trigger. <see cref="Exiled"/> is every card the
-    /// opponent moved Library → Exile (top of library first).
-    /// <see cref="EligibleLands"/> is the subset of those that are land cards
-    /// (the "any number of land cards that player owns from exile" pool).
-    /// <see cref="Stolen"/> is the subset actually put onto the battlefield
-    /// under the controller's control.
-    /// </summary>
-    public sealed record Result(
-        IReadOnlyList<ICard> Exiled,
-        IReadOnlyList<ICard> EligibleLands,
-        IReadOnlyList<ICard> Stolen);
-
-    /// <summary>
-    /// Single-arg dispatcher path (used by <see cref="NamedCardFactory"/>).
-    /// Attaches the cast trigger structurally; the body is a no-op (no
-    /// opponent / service wired). No TriggerManager wiring.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, triggers: null, opponentSelector: null,
-            zoneService: null, chooseLands: null, onResolved: null);
-
-    /// <summary>
-    /// Fully-wired construction.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="triggers">TriggerManager to register the cast trigger
-    /// against. May be null — the trigger is still attached to the card
-    /// shape.</param>
-    /// <param name="opponentSelector">Closure returning the chosen "target
-    /// opponent" (CR 115 — target chosen as the trigger goes on the stack).
-    /// May be null — body is a no-op without a target.</param>
-    /// <param name="zoneService">Optional zone service. When supplied the
-    /// exile → battlefield move funnels through
-    /// <see cref="ZoneService.MoveCard"/> so ETB triggers / replacements on
-    /// the stolen lands fire (CR 603.6a / CR 614) and the control change is
-    /// applied.</param>
-    /// <param name="chooseLands">Picker invoked with the eligible land pile;
-    /// returns the subset to put onto the battlefield ("any number"). Default
-    /// = put all eligible lands. Empty subset declines the "may".</param>
-    /// <param name="onResolved">Receives the <see cref="Result"/> after the
-    /// trigger resolves. Tests use it to observe the resolution.</param>
-    public static Creature Create(
-        Player owner,
-        TriggerManager? triggers,
-        Func<Player?>? opponentSelector,
-        ZoneService? zoneService = null,
-        Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>>? chooseLands = null,
-        Action<Result>? onResolved = null)
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        // Base shape (name / Creature — Eldrazi / {6} / 5/8) from embedded JSON.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var built = CardDefinitionFactory.Build(definition, owner);
-        if (built is not Creature card)
+        if (BuiltCard.AsCreature(built) is not { } card)
         {
             throw new InvalidOperationException(
-                $"Expected '{CardName}' to materialise as a Creature but got "
-                + $"'{built.GetType().Name}'.");
+                $"Expected '{CardName}' to materialise as a Creature but got '{built.GetType().Name}'.");
         }
 
-        // ----------------------------------------------------------------
-        // CR 702.85-style cast trigger — "When you cast this spell, …".
-        // Keyed on ReferenceEquals(e.Spell.Card, card); ActiveZones =
-        // { Stack } so it is live while Oblivion Sower is on the stack as a
-        // spell. Same shape as the Cascade analogues.
-        // ----------------------------------------------------------------
-        var castEffect = Effect.WithContext(
-            $"{CardName} — target opponent exiles top {ExileCount}, then you may put any " +
-            "number of land cards that player owns from exile onto the battlefield under your control",
-            rc =>
-            {
-                var opponent = opponentSelector?.Invoke();
-                if (opponent == null) return; // no target → no-op (CR 608.2b)
-
-                var result = ResolveCastTrigger(
-                    controller: card.Controller ?? owner,
-                    opponent: opponent,
-                    zoneService: ResolvingGame.Zones(rc, zoneService),
-                    chooseLands: chooseLands);
-                onResolved?.Invoke(result);
-            });
-
-        var castTrigger = new TriggeredAbility(
+        card.AddAbility(new TriggeredAbility(
             source: card,
             controller: owner,
+            // CR 603.2 — "when you cast this spell": this card's own cast.
             condition: new EventTriggerCondition<SpellCastEvent>(
-                (e, _) => ReferenceEquals(e.Spell.Card, card)),
-            effects: new IEffect[] { castEffect },
-            activeZones: new[] { ZoneType.Stack });
-
-        card.AddAbility(castTrigger);
-        triggers?.RegisterTriggeredAbility(castTrigger);
+                static (e, ability) => ReferenceEquals(e.Spell.Card, ability.Source)),
+            effects: new IEffect[]
+            {
+                new Effect(
+                    $"{CardName} — target opponent exiles top {ExileCount}, then you may put any " +
+                    "number of land cards that player owns from exile onto the battlefield under your control",
+                    static rc => ResolveCastTriggerAsync(rc)),
+            },
+            activeZones: new[] { ZoneType.Stack },
+            targetRequests: new[]
+            {
+                TargetRequest.For(TargetSpec.Target("target opponent"), BotIntent.Mill),
+            }));
 
         return card;
     }
 
-    /// <summary>
-    /// Execute Oblivion Sower's cast-trigger body: <paramref name="opponent"/>
-    /// exiles the top four cards of their library, then <paramref name="controller"/>
-    /// may put any number of land cards the opponent owns (from those just
-    /// exiled) onto the battlefield under their control.
-    ///
-    /// Public so tests and bots can drive the resolution without going through
-    /// TriggerManager. Always exiles up to <see cref="ExileCount"/> cards
-    /// (fewer if the library is short, CR 701.21), then asks
-    /// <paramref name="chooseLands"/> which land cards to steal (default =
-    /// all eligible).
-    /// </summary>
-    public static Result ResolveCastTrigger(
-        Player controller,
-        Player opponent,
-        ZoneService? zoneService = null,
-        Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>>? chooseLands = null)
+    private static async ValueTask ResolveCastTriggerAsync(ResolutionContext rc)
     {
-        ArgumentNullException.ThrowIfNull(controller);
-        ArgumentNullException.ThrowIfNull(opponent);
-        chooseLands ??= static lands => lands;
+        var controller = rc.Controller;
+        // CR 608.2b — no opponent stands in for a target that is gone.
+        if (ContextOpponents.Target(rc.ChosenTargets, controller) is not { } opponent) return;
 
-        var library = opponent.Zones.Library;
-        var exile = opponent.Zones.Exile;
-
-        // CR 701.21 — opponent exiles the top N (or fewer if short).
-        var exiled = new List<ICard>(ExileCount);
-        for (int i = 0; i < ExileCount; i++)
+        // "exiles the top four cards of their library": fewer if it is short.
+        if (ResolvingGame.Services(rc)?.Zones is not { } zones) return;
+        foreach (var top in opponent.Zones.Library.GetCards().Take(ExileCount).ToList())
         {
-            var top = library.GetCards().FirstOrDefault();
-            if (top == null) break;
-
-            library.RemoveCard(top);
-            exile.AddCard(top);
-            exiled.Add(top);
+            await zones.MoveCardAsync(top, ZoneType.Library, ZoneType.Exile, rc).ConfigureAwait(false);
         }
 
-        // "land cards that player owns from exile" — scope to what we just
-        // exiled (the conservative reading; see class doc). CR 110.4a — land
-        // cards.
-        var eligibleLands = exiled.Where(c => c.HasType(CardType.Land)).ToList();
+        // "any number of land cards that player owns from exile": every land
+        // card of theirs in exile, whatever exiled it.
+        var lands = opponent.Zones.Exile.GetCards()
+            // CR 406.3 — a card exiled face down has no characteristics: not a land card.
+            .Where(c => c is not Card { IsExiledFaceDown: true })
+            .Where(c => ReferenceEquals(c.Owner, opponent) && CurrentTypes.HasType(c, CardType.Land))
+            .ToList();
+        if (lands.Count == 0 || rc.Game is null || !rc.Decisions.IsSeated(controller)) return;
 
-        // "you may put any number" — controller picks the subset (CR 605.1
-        // decline = empty).
-        var chosen = eligibleLands.Count == 0
-            ? Array.Empty<ICard>()
-            : (chooseLands(eligibleLands) ?? Array.Empty<ICard>());
+        var chosen = await rc.Decisions.Ask(DeclarativeChoice.Of(
+            controller,
+            rc.Game,
+            new ChoiceRequest(
+                Kind: ChoiceKind.PickN,
+                Description: $"{CardName}: put any number of these land cards onto the battlefield under your control",
+                Min: 0,
+                Max: lands.Count,
+                Candidates: lands.Cast<object>().ToList(),
+                Intent: BotIntent.Ramp,
+                Optional: true)),
+            rc.Ct).ConfigureAwait(false);
 
-        var stolen = new List<ICard>(chosen.Count);
-        foreach (var land in chosen)
+        foreach (var land in chosen.Cast<ICard>())
         {
-            // Defensive — only put cards the engine actually deemed eligible
-            // and that are still in exile (a mis-wired picker would otherwise
-            // route a card the rules never allowed).
-            if (!eligibleLands.Contains(land)) continue;
             if (land.Zone != ZoneType.Exile) continue;
-
-            // CR 110.2 — owner stays the opponent; controller becomes
-            // Oblivion Sower's controller. ZoneService.MoveCard sets the new
-            // controller on a Battlefield destination and fires ETB
-            // triggers / replacements (CR 603.6a / CR 614).
-            if (zoneService != null)
-            {
-                zoneService.MoveCard(land, ZoneType.Exile, ZoneType.Battlefield, controller);
-            }
-            else
-            {
-                exile.RemoveCard(land);
-                controller.Zones.Battlefield.AddCard(land);
-                land.SetController(controller);
-            }
-
-            stolen.Add(land);
+            await ZoneService.PutOntoBattlefieldAsync(land, controller, rc, zones).ConfigureAwait(false);
         }
-
-        return new Result(
-            Exiled: exiled,
-            EligibleLands: eligibleLands,
-            Stolen: stolen);
     }
 }

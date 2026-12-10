@@ -1,0 +1,7 @@
+card	line	proved by	text
+Phoenix of Ash	hash	4cc13516eca6d1ee	
+Phoenix of Ash	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{R} Creature — Phoenix 2/2
+Phoenix of Ash	1	family:combat-keyword(flying;haste)	Flying, haste
+Phoenix of Ash	2	-	{2}{R}: This creature gets +2/+0 until end of turn.
+Phoenix of Ash	3	CostsPaidWithCardsInAGameTests.PhoenixOfAsh_EscapesWithACounter_OnlyWhenItEscaped	Escape—{2}{R}{R}, Exile three other cards from your graveyard.
+Phoenix of Ash	4	CostsPaidWithCardsInAGameTests.PhoenixOfAsh_EscapesWithACounter_OnlyWhenItEscaped	This creature escapes with a +1/+1 counter on it.

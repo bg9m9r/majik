@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -158,7 +159,7 @@ public static class WeaponsManufacturingFactory
             rc =>
             {
                 // CR 113.7a — the ability resolves even if this enchantment has left (#3998).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateMunitionsToken(controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -246,31 +247,15 @@ public static class WeaponsManufacturingFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         token.AddAbility(ltbTrigger);
         triggers?.RegisterTriggeredAbility(ltbTrigger);
 
-        // Put the token onto the battlefield via the sentinel-library pattern
-        // shared by TokenFactory.CreateTreasure / CreateFood / CreateClue.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-
-        if (zoneService != null)
-        {
-            zoneService.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            token.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(token);
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zoneService);
 
         return token;
     }

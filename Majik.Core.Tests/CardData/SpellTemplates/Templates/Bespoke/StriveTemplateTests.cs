@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -48,10 +49,12 @@ public class StriveTemplateTests
     [InlineData("Strive — This spell costs {2}{W} more to cast for each target beyond the first.\nAny number of target creatures each get +1/+1 and gain indestructible until end of turn.")]
     // Kiora's Dismissal
     [InlineData("Strive — This spell costs {U} more to cast for each target beyond the first.\nReturn any number of target enchantments to their owners' hands.")]
-    public void Strive_MatchesFamily(string oracle)
+    public void Strive_GivesNoDefinition_ToPrintedTextNoTemplateReads(string oracle)
     {
+        // #4887 — no template reads "any number of target …": the wrapper
+        // used to bind these as spells that took targets and did nothing.
         FindStrive().TryBind(Ctx(oracle))
-            .Should().NotBeNull("the Strive family must bind on cards with the prefix");
+            .Should().BeNull("a spell whose text no template reads has no definition");
     }
 
     [Theory]
@@ -99,7 +102,7 @@ public class StriveTemplateTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { enemy } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects1 = def!.EffectFactory(p1);
         effects1.Count.Should().Be(1, "single-target Strive cast yields one inner effect");
@@ -134,7 +137,7 @@ public class StriveTemplateTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { t1, t2, t3 } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var effects3 = def!.EffectFactory(p3);
         effects3.Count.Should().Be(3, "three-target Strive cast yields three inner effects");
@@ -148,27 +151,26 @@ public class StriveTemplateTests
     }
 
     [Fact]
-    public void Strive_FallsBackToEmptyShell_WhenInnerDoesNotBind()
+    public void Strive_HasNoDefinition_WhenNoTemplateBindsItsText()
     {
-        // Strive prefix detected, but the post-strip text isn't a pattern
-        // any inner template covers. Must still bind (so the card loads)
-        // with a single any-number target slot.
+        // #4887 — the strive line is read, but no template reads the text
+        // under it. The wrapper used to give a definition that took targets
+        // and did nothing; a spell with no rules has no definition.
         var oracle =
             "Strive — This spell costs {2}{G} more to cast for each target beyond the first.\n" +
             "Some completely unrecognized effect happens here, no template will match.";
 
         var def = FindStrive().TryBind(Ctx(oracle));
-        def.Should().NotBeNull("Strive must always bind once the prefix is detected");
-        def!.TargetRequests.Should().HaveCount(1);
-        def.TargetRequests[0].MaxTargets.Should().Be(StriveTemplate.MaxTargets);
+        def.Should().BeNull("a spell that resolves and does nothing is not cast (CR 608.2)");
     }
 
     [Fact]
-    public void Strive_CardsBindThroughOracleSpellBinder()
+    public void AStriveCardNoTemplateReads_HasNoDefinition_ThroughOracleSpellBinder()
     {
-        // End-to-end: the same path ScryfallCardFactory uses must bind a
-        // Strive card. This guards against the Strive template falling out
-        // of the registry list.
+        // #4887 — the path ScryfallCardFactory uses. No template reads
+        // "any number of target creatures each get", so Aerial Formation was
+        // bound as a spell with targets and no effect; it now has no
+        // definition and is not castable.
         var entity = new CardEntity
         {
             Name = "Aerial Formation",
@@ -178,7 +180,6 @@ public class StriveTemplateTests
         };
         var def = OracleSpellBinder.Bind(
             entity, new Player("A", 20), _ => _, stack: null);
-        def.Should().NotBeNull(
-            "OracleSpellBinder must route Strive cards through StriveTemplate");
+        def.Should().BeNull();
     }
 }

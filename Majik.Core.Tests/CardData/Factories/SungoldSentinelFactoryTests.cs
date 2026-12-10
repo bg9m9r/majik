@@ -155,12 +155,12 @@ public class SungoldSentinelFactoryTests
 
         SungoldSentinelFactory.ResolveColorGrant(sentinel, ManaColor.Red, svc);
 
-        var spec = new TargetSpec("creature").Creatures();
+        var spec = new TargetTypeFilter("creature").Creatures();
         // CR 702.11e — an opponent's RED spell can't target it; a BLUE one can.
-        TargetLegality.IsLegal(spec, sentinel, _bob, sourceColor: "Red").Should().BeFalse();
-        TargetLegality.IsLegal(spec, sentinel, _bob, sourceColor: "Blue").Should().BeTrue();
+        TargetLegality.IsLegal(spec, sentinel, _bob, source: new Instant("Red probe", "{R}")).Should().BeFalse();
+        TargetLegality.IsLegal(spec, sentinel, _bob, source: new Instant("Blue probe", "{U}")).Should().BeTrue();
         // Controller can still target with any colour.
-        TargetLegality.IsLegal(spec, sentinel, _alice, sourceColor: "Red").Should().BeTrue();
+        TargetLegality.IsLegal(spec, sentinel, _alice, source: new Instant("Red probe", "{R}")).Should().BeTrue();
     }
 
     [Fact]
@@ -221,9 +221,9 @@ public class SungoldSentinelFactoryTests
         BlockLegality.CanBlock(redBlocker, sentinel, out _).Should().BeFalse();
         BlockLegality.CanBlock(blueBlocker, sentinel, out _).Should().BeTrue();
 
-        var spec = new TargetSpec("creature").Creatures();
-        TargetLegality.IsLegal(spec, sentinel, _bob, sourceColor: "Red").Should().BeFalse();
-        TargetLegality.IsLegal(spec, sentinel, _bob, sourceColor: "White").Should().BeTrue();
+        var spec = new TargetTypeFilter("creature").Creatures();
+        TargetLegality.IsLegal(spec, sentinel, _bob, source: new Instant("Red probe", "{R}")).Should().BeFalse();
+        TargetLegality.IsLegal(spec, sentinel, _bob, source: new Instant("White probe", "{W}")).Should().BeTrue();
     }
 
     // ── Coven gate wired as the live CanActivate predicate (CR 602.5c) ─────

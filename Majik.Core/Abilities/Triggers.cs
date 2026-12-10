@@ -47,7 +47,7 @@ public static class Triggers
     public static ITriggerCondition OnAnyCreatureEntersBattlefield()
     {
         return new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => e.ToZone == ZoneType.Battlefield && e.Card.HasType(CardType.Creature));
+            (e, _) => e.ToZone == ZoneType.Battlefield && CurrentTypes.HasType(e.Card, CardType.Creature));
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ public static class Triggers
     {
         return new EventTriggerCondition<CardMovedEvent>(
             (e, _) => e.ToZone == ZoneType.Battlefield
-                   && e.Card.HasType(CardType.Creature)
+                   && CurrentTypes.HasType(e.Card, CardType.Creature)
                    && !ReferenceEquals(e.Card, self)
                    && ReferenceEquals(e.Card.Controller, controller));
     }
@@ -96,9 +96,51 @@ public static class Triggers
         }
 
         return new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, source)
+            (e, _) => ReferenceEquals(e.DepartedCard, source)
                       && e.FromZone == ZoneType.Battlefield
                       && e.ToZone == ZoneType.Graveyard);
+    }
+
+    /// <summary>
+    /// CR 701.43, 603.2 — "Whenever you exert a creature": the one exert
+    /// (<see cref="Majik.Core.Keywords.ExertAction"/>) announced a creature
+    /// exerted by <paramref name="source"/>'s controller, this one or another.
+    /// An exerted land (Arena of Glory) is not a creature.
+    /// </summary>
+    public static ITriggerCondition OnYouExertACreature(Permanent source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new EventTriggerCondition<Majik.Core.Events.KeywordActionEvent>((e, _) =>
+            e.Action == Majik.Core.Keywords.KeywordActionFamilies.Exert
+            && ReferenceEquals(e.Player, source.Controller)
+            && e.Objects.OfType<Permanent>().Any(p => CurrentTypes.HasType(p, CardType.Creature)));
+    }
+
+    /// <summary>
+    /// CR 603.7c / 603.10a — "when that creature dies", for a delayed triggered
+    /// ability: one of the objects <paramref name="about"/> names is put into a
+    /// graveyard from the battlefield. The same card back on the battlefield is
+    /// another creature (CR 400.7), and its death is not this event.
+    /// </summary>
+    public static ITriggerCondition OnDies(About about)
+    {
+        ArgumentNullException.ThrowIfNull(about);
+        return new EventTriggerCondition<CardMovedEvent>(
+            (e, _) => about.IsAbout(e)
+                      && e.FromZone == ZoneType.Battlefield
+                      && e.ToZone == ZoneType.Graveyard);
+    }
+
+    /// <summary>"When this dies, if it was a creature": <see cref="OnDies(ICard)"/>
+    /// reading the type it had as it left (CR 603.4, 603.10a).</summary>
+    public static ITriggerCondition OnDiesAsACreature(ICard source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new EventTriggerCondition<CardMovedEvent>(
+            (e, _) => ReferenceEquals(e.DepartedCard, source)
+                      && e.FromZone == ZoneType.Battlefield
+                      && e.ToZone == ZoneType.Graveyard
+                      && e.LkiHasType(Majik.Core.Cards.Types.CardType.Creature));
     }
 
     /// <summary>
@@ -120,7 +162,7 @@ public static class Triggers
 
         return new EventTriggerCondition<PermanentTappedEvent>((e, _) =>
             ReferenceEquals(e.CausedBy, controller)
-            && e.Permanent.HasType(CardType.Creature)
+            && CurrentTypes.HasType(e.Permanent, CardType.Creature)
             && e.Permanent.Controller != null
             && !ReferenceEquals(e.Permanent.Controller, controller));
     }
@@ -196,9 +238,10 @@ public static class Triggers
     /// </summary>
     public static ITriggerCondition OnNonCreatureSpellCastByController(Player controller)
     {
-        return new EventTriggerCondition<SpellCastEvent>((e, _) =>
-            ReferenceEquals(e.Spell.Controller, controller)
-            && !e.Spell.Card.HasType(Majik.Core.Cards.Types.CardType.Creature));
+        // "You" is the controller of the ability now (CR 109.5), not the player it was built for.
+        return new EventTriggerCondition<SpellCastEvent>((e, ability) =>
+            ReferenceEquals(e.Spell.Controller, You(ability, controller))
+            && !CurrentTypes.HasType(e.Spell.Card, Majik.Core.Cards.Types.CardType.Creature));
     }
 
     /// <summary>
@@ -233,7 +276,7 @@ public static class Triggers
     {
         return new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.ToZone == ZoneType.Battlefield
-            && e.Card.HasType(CardType.Land)
+            && CurrentTypes.HasType(e.Card, CardType.Land)
             && ReferenceEquals(e.Card.Controller, controller));
     }
 
@@ -249,20 +292,34 @@ public static class Triggers
     {
         return new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.ToZone == ZoneType.Battlefield
-            && e.Card.HasType(CardType.Artifact)
+            && CurrentTypes.HasType(e.Card, CardType.Artifact)
             && ReferenceEquals(e.Card.Controller, controller));
     }
 
     /// <summary>CR 500 — "At the beginning of your upkeep / end step / draw
     /// step, …" trigger. Fires on StepStartedEvent matching the requested
-    /// phase, restricted to <paramref name="controller"/>'s own turns.</summary>
+    /// step, on the turns of the player the ability's "you" is (#4225): the
+    /// current controller of its source permanent as the step begins (CR 108.4,
+    /// 110.2), so a stolen permanent's "your upkeep" happens on the thief's
+    /// upkeep. <paramref name="controller"/> is used only when the source is
+    /// not a permanent on the battlefield (a card in a graveyard or hand) and
+    /// for a delayed trigger, whose "you" is fixed when it is created (CR
+    /// 603.7d).</summary>
     public static ITriggerCondition OnStepBegin(
         Player controller, Majik.Core.StateMachine.StepStateType step)
     {
-        return new EventTriggerCondition<Majik.Core.Events.StepStartedEvent>((e, _) =>
+        return new EventTriggerCondition<Majik.Core.Events.StepStartedEvent>((e, ability) =>
             e.StepType == step
-            && ReferenceEquals(e.Player, controller));
+            && ReferenceEquals(e.Player, You(ability, controller)));
     }
+
+    /// <summary>#4225 — "you" for <paramref name="ability"/> now: its source
+    /// permanent's controller (CR 108.4); once it has left the battlefield, the
+    /// player who controlled it as it left (CR 603.10a: a condition that looks
+    /// back at what left with it judges "you control" by that player, #5248);
+    /// else <paramref name="builtFor"/>.</summary>
+    internal static Player You(ITriggeredAbility? ability, Player builtFor) =>
+        (ability as TriggeredAbility)?.ControllerNow() ?? builtFor;
 
     /// <summary>
     /// CR 119.3 — "Whenever you gain life, …" trigger. Fires on
@@ -274,8 +331,8 @@ public static class Triggers
     public static ITriggerCondition OnLifeGainedByPlayer(Player player)
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
-        return new EventTriggerCondition<LifeChangedEvent>((e, _) =>
-            ReferenceEquals(e.Player, player) && e.NewLife > e.PreviousLife);
+        // "You" is the ability's controller as the life is gained (CR 109.5).
+        return OnLifeGained((p, ability) => ReferenceEquals(p, You(ability, player)));
     }
 
     /// <summary>
@@ -290,9 +347,36 @@ public static class Triggers
     public static ITriggerCondition OnLifeGainedByOpponent(Player controller)
     {
         if (controller == null) throw new ArgumentNullException(nameof(controller));
-        return new EventTriggerCondition<LifeChangedEvent>((e, _) =>
-            !ReferenceEquals(e.Player, controller) && e.NewLife > e.PreviousLife);
+        return OnLifeGained((p, ability) => !ReferenceEquals(p, You(ability, controller)));
     }
+
+    /// <summary>"Whenever [a player] gains life" (CR 119.9: once for each gain),
+    /// the amount stamped as <see cref="TriggeredAbility.TriggeringAmount"/>.</summary>
+    internal static ITriggerCondition OnLifeGained(Func<Player?, bool> who) =>
+        OnLifeGained((p, _) => who(p));
+
+    private static ITriggerCondition OnLifeGained(Func<Player?, ITriggeredAbility, bool> who) =>
+        new EventTriggerCondition<LifeChangedEvent>((e, ability) =>
+        {
+            if (e.NewLife <= e.PreviousLife || !who(e.Player, ability)) return false;
+            (ability as TriggeredAbility)?.SetTriggeringAmount(e.NewLife - e.PreviousLife);
+            return true;
+        });
+
+    /// <summary>"Whenever [a player] loses life" (CR 119.3), the player and the
+    /// amount stamped as <see cref="TriggeredAbility.TriggeringPlayer"/> and
+    /// <see cref="TriggeredAbility.TriggeringAmount"/>.</summary>
+    internal static ITriggerCondition OnLifeLost(Func<Player?, bool> who) =>
+        new EventTriggerCondition<LifeChangedEvent>((e, ability) =>
+        {
+            if (e.NewLife >= e.PreviousLife || !who(e.Player)) return false;
+            if (ability is TriggeredAbility fired)
+            {
+                fired.SetTriggeringPlayer(e.Player);
+                fired.SetTriggeringAmount(e.PreviousLife - e.NewLife);
+            }
+            return true;
+        });
 
     /// <summary>
     /// CR 701.42 — "Whenever you surveil, …" trigger. Fires on
@@ -391,7 +475,7 @@ public static class Triggers
         if (controller == null) throw new ArgumentNullException(nameof(controller));
         return new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
             !ReferenceEquals(e.SacrificingPlayer, controller)
-            && (ofType is null || e.SacrificedCard.HasType(ofType.Value)));
+            && (ofType is null || CurrentTypes.HasType(e.SacrificedCard, ofType.Value)));
     }
 
     /// <summary>
@@ -418,7 +502,7 @@ public static class Triggers
     public static ITriggerCondition OnAnyPlayerSacrifices(CardType? ofType = null)
     {
         return new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
-            ofType is null || e.SacrificedCard.HasType(ofType.Value));
+            ofType is null || CurrentTypes.HasType(e.SacrificedCard, ofType.Value));
     }
 
     /// <summary>
@@ -430,9 +514,10 @@ public static class Triggers
     /// <paramref name="type"/>. Used by Animation Module's "may pay {1} →
     /// Servo token" rider (CR 603.1) and the broader counters-matter
     /// payoff family (Conclave Mentor, Winding Constrictor's symmetric
-    /// rider). Fires once per <see cref="Majik.Core.Services.CountersService.Add"/>
-    /// call regardless of count — the printed "one or more" floor is
-    /// implicit (the service only publishes the event when amount &gt; 0).
+    /// rider). Fires once per <see cref="CounterAddedEvent"/> regardless of
+    /// count — one per <see cref="Majik.Core.Services.CountersService.Add"/>
+    /// call, and one per kind a permanent enters with (CR 122.6). The printed
+    /// "one or more" floor is implicit (published only when amount &gt; 0).
     /// </summary>
     public static ITriggerCondition OnCounterAddedToPermanentYouControl(
         Player controller, Majik.Core.Counters.CounterType type)

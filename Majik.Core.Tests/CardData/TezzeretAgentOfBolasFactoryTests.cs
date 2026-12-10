@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -76,6 +77,7 @@ public class TezzeretAgentOfBolasFactoryTests
         }
 
         var tezz = TezzeretAgentOfBolasFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(tezz);
         var plus1 = tezz.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == +1);
         plus1.Activate();
 
@@ -132,6 +134,7 @@ public class TezzeretAgentOfBolasFactoryTests
             targetArtifactResolver: () => new Permanent[] { rock },
             targetPlayerResolver: null,
             effects: effects);
+        _alice.Zones.Battlefield.AddCard(tezz);
 
         var minus1 = tezz.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -1);
         minus1.Activate();
@@ -165,6 +168,7 @@ public class TezzeretAgentOfBolasFactoryTests
             targetArtifactResolver: () => new Permanent[] { rock },
             targetPlayerResolver: null,
             effects: null);
+        _alice.Zones.Battlefield.AddCard(tezz);
 
         var minus1 = tezz.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -1);
         minus1.Activate();
@@ -190,8 +194,9 @@ public class TezzeretAgentOfBolasFactoryTests
         var tezz = TezzeretAgentOfBolasFactory.Create(
             _alice,
             targetArtifactResolver: null,
-            targetPlayerResolver: () => new[] { _bob },
+            targetPlayerResolver: () => _bob,
             effects: null);
+        _alice.Zones.Battlefield.AddCard(tezz);
 
         var minus4 = tezz.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -4);
         tezz.AddLoyalty(1); // 3 → 4 so -4 is legal.
@@ -207,6 +212,7 @@ public class TezzeretAgentOfBolasFactoryTests
     public void Tezzeret_Minus4_NoResolver_IsLegalNoOp()
     {
         var tezz = TezzeretAgentOfBolasFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(tezz);
         tezz.AddLoyalty(1); // 3 → 4
 
         var minus4 = tezz.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -4);
@@ -247,7 +253,7 @@ public class TezzeretAgentOfBolasFactoryTests
 
         var tezz = TezzeretAgentOfBolasFactory.Create(_alice);
         var minus1 = tezz.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -1);
-        var candidates = minus1.TargetRequests[0].CandidateGatherer!(ContextResolve.Game(_alice, _alice, _bob));
+        var candidates = minus1.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob));
 
         candidates.Should().Contain(rock, "any battlefield artifact is a legal target");
         candidates.Should().NotContain(bear, "a non-artifact creature is not a legal target");

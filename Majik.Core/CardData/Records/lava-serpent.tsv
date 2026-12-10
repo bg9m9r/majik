@@ -1,0 +1,5 @@
+card	line	proved by	text
+Lava Serpent	hash	2f0438f14b409d96	
+Lava Serpent	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{R} Creature — Elemental Serpent 5/5
+Lava Serpent	1	family:combat-keyword(haste)	Haste
+Lava Serpent	2	family:cycling({2})	Cycling {2}

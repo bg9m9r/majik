@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -142,18 +143,9 @@ public static class FaerieMacabreFactory
             effects: new IEffect[] { exileEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to two target cards in graveyards",
-                    MinTargets: 0,
-                    MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>(),
-                    // CR 115.1 — any card in any graveyard. Without a
-                    // gatherer the request had no candidates, so the
-                    // ability was activated with no targets and did nothing.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Graveyard.GetCards())
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("up to two target cards in graveyards", min: 0, max: 2),
+                    bringsItsPool: true),
             }) { ExilesGraveyardCards = true };
 
         card.AddAbility(exileAbility);

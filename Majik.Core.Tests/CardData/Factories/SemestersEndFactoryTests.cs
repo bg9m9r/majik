@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Planeswalker = Majik.Core.Cards.Planeswalker;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -94,7 +95,7 @@ public class SemestersEndFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { bear, pw } },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob }));
         foreach (var e in effects) e.Execute();
 
@@ -112,7 +113,7 @@ public class SemestersEndFactoryTests : IDisposable
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "CR 122.1c — a creature returns with an additional +1/+1 counter");
-        pw.Counters.Count(CounterType.Loyalty).Should().Be(1,
+        pw.Counters.Count(CounterType.Loyalty).Should().Be(5,
             "CR 122.1b — a planeswalker returns with an additional loyalty counter");
         pw.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }

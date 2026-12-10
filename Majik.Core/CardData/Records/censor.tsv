@@ -1,0 +1,5 @@
+card	line	proved by	text
+Censor	hash	2e477e87e7450b7b	
+Censor	0	-	{1}{U} Instant
+Censor	1	-	Counter target spell unless its controller pays {1}.
+Censor	2	family:cycling({U})	Cycling {U}

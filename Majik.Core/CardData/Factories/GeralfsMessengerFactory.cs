@@ -6,7 +6,9 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -138,7 +140,7 @@ public static class GeralfsMessengerFactory
                 // CR 608.2b — illegal slot type at resolution → clean no-op.
                 if (etbTrigger.ChosenTargets[0][0] is not Player target) return;
 
-                target.LoseLife(LifeLossAmount);
+                Fx.LoseLife(target, LifeLossAmount);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -150,11 +152,7 @@ public static class GeralfsMessengerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Opponent()),
             });
 
         card.AddAbility(etbTrigger);

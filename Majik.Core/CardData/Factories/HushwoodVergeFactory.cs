@@ -97,7 +97,7 @@ public static class HushwoodVergeFactory
                 // at least one permanent with subtype Forest or Plains.
                 // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
                 // with the Forest or Plains subtype qualifies.
-                return owner.Zones.Battlefield.GetCards()
+                return (land.Controller ?? owner).Zones.Battlefield.GetCards()
                     .Any(c => c.HasSubtype(CardSubtype.Forest)
                            || c.HasSubtype(CardSubtype.Plains));
             }));

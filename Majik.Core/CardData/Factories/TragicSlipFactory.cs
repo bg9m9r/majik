@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -29,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///      is treated as inactive (base clause applies). Same posture as
 ///      <see cref="FatalPushFactory.IsRevoltActive"/>.
 ///   3. Amount = Morbid ? -13/-13 : -1/-1 — register a
-///      <see cref="PumpUntilEndOfTurnEffect"/> on the target's
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on the target's
 ///      <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at EOT).
 ///      Same Layer 7c pump shape as <see cref="DisfigureFactory"/>; the
 ///      Morbid magnitude is just the conditional value supplied to the same
@@ -85,19 +86,7 @@ public static class TragicSlipFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: enumerate every creature live; the
-                    // bot ranks via Removal intent. Mirrors DisfigureFactory.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -110,7 +99,7 @@ public static class TragicSlipFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             // CR 700.6 — Morbid: "a creature died this turn."
@@ -123,7 +112,7 @@ public static class TragicSlipFactory
                             // null (shape tests) → silent no-op.
                             if (target.ActiveEffects == null) return;
                             target.ActiveEffects.Register(
-                                new PumpUntilEndOfTurnEffect(target, amount, amount));
+                                PtEffects.PumpUntilEndOfTurn(target, amount, amount));
                         }),
                 };
             });

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Thraben Inspector	hash	9f09d7e759115b6f	
+Thraben Inspector	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Human Soldier 1/2
+Thraben Inspector	1	PredefinedTokenCardsInAGameTests.AnInspectorThatEnters_Investigates, family:investigate(you;1;this enters)	When this creature enters, investigate.

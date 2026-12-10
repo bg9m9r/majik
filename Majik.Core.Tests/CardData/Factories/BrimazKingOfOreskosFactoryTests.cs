@@ -11,7 +11,9 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -28,11 +30,13 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class BrimazKingOfOreskosFactoryTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Brimaz_IsLegendaryWhiteCatSoldier_3_4_WithVigilance()
     {
-        var alice = new Player("Alice", 20);
-        var card = BrimazKingOfOreskosFactory.Create(alice);
+        var alice = _game.Alice;
+        var card = (Creature)_game.Game.CreateCard(alice, "Brimaz, King of Oreskos");
 
         card.Should().BeOfType<Creature>();
         card.Name.Should().Be("Brimaz, King of Oreskos");
@@ -49,8 +53,8 @@ public class BrimazKingOfOreskosFactoryTests
     [Fact]
     public void Brimaz_HasAttackTriggerAndBlockTrigger()
     {
-        var alice = new Player("Alice", 20);
-        var card = BrimazKingOfOreskosFactory.Create(alice);
+        var alice = _game.Alice;
+        var card = (Creature)_game.Game.CreateCard(alice, "Brimaz, King of Oreskos");
 
         card.Abilities.OfType<TriggeredAbility>()
             .Count(t => t.Condition is EventTriggerCondition<CreatureAttacksEvent>)
@@ -63,24 +67,18 @@ public class BrimazKingOfOreskosFactoryTests
     [Fact]
     public void OnAttack_CreatesOneCatSoldierTokenAttacking()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var combat = new CombatManager(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var brimaz = BrimazKingOfOreskosFactory.Create(alice, triggers, combat, zones: null);
-        alice.Zones.Battlefield.AddCard(brimaz);
-        brimaz.SetZone(ZoneType.Battlefield);
+        var brimaz = (Creature)_game.Game.CreateCard(alice, "Brimaz, King of Oreskos");
+        _game.Place(alice, brimaz);
         brimaz.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(brimaz, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, brimaz);
         bus.Publish(new CreatureAttacksEvent(brimaz, bob));
 
         ResolveTriggers(triggers, stack, alice);
@@ -97,43 +95,30 @@ public class BrimazKingOfOreskosFactoryTests
         CombatAbilities.HasVigilance(token).Should().BeTrue("token has vigilance");
         CardColors.GetColors(token).Should().Contain(ManaColor.White);
 
-        combat.CurrentCombat!.Attackers.Select(a => a.Creature).Should().Contain(token,
-            "the token enters attacking");
+        LiveAttack.DefenderOf(token).Should().BeSameAs(bob, "the token enters attacking");
     }
 
     [Fact]
     public void OnBlock_CreatesTokenBlockingTheSameAttacker()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var sba = new Majik.Core.Rules.StateBasedActions(bus);
-        var combat = new CombatManager(bus, sba);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         // Bob attacks with an Ogre; Alice's Brimaz blocks it.
         var ogre = new Creature("Ogre", "{2}{R}", 3, 3) { Owner = bob, Controller = bob };
-        ogre.SetZone(ZoneType.Battlefield);
+        _game.Place(bob, ogre);
         ogre.ClearSummoningSickness();
 
-        var brimaz = BrimazKingOfOreskosFactory.Create(alice, triggers, combat, zones: null);
-        alice.Zones.Battlefield.AddCard(brimaz);
-        brimaz.SetZone(ZoneType.Battlefield);
+        var brimaz = (Creature)_game.Game.CreateCard(alice, "Brimaz, King of Oreskos");
+        _game.Place(alice, brimaz);
         brimaz.ClearSummoningSickness();
 
-        combat.StartCombat(bob);
-        combat.DeclareAttackers(bob, new[]
-        {
-            new AttackerDeclaration(ogre, targetPlayer: alice),
-        });
-        var ogreAttacker = combat.CurrentCombat!.Attackers.Single();
-
-        combat.DeclareBlockers(alice, new[]
-        {
-            new BlockerDeclaration(brimaz, ogreAttacker),
-        });
+        LiveAttack.Declare(bob, alice, ogre);
+        LiveAttack.Block(brimaz, ogre);
 
         // CR 509.1h — the per-blocker event the production CombatFlow publishes.
         bus.Publish(new CreatureBlocksEvent(brimaz, ogre));
@@ -149,15 +134,16 @@ public class BrimazKingOfOreskosFactoryTests
         var token = tokens[0];
 
         // The token is blocking the SAME attacker Brimaz blocked.
-        ogreAttacker.Blockers.Select(b => b.Creature).Should().Contain(token,
-            "the token blocks that creature (CR 509.1h)");
+        _game.Game.Combat!.Blocks.Should().ContainSingle(
+            b => !b.Declared && b.Blocker == token.Ref && b.Attacker == ogre.Ref,
+            "the token blocks that creature (CR 509.4)");
         token.IsTapped.Should().BeFalse("blocking does not tap");
     }
 
     [Fact]
     public void Brimaz_DispatchesThroughNamedFactory()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var card = NamedCardFactory.Create("Brimaz, King of Oreskos", alice);
 
         card.Should().NotBeNull();

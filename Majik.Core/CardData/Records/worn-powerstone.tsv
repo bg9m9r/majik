@@ -1,0 +1,5 @@
+card	line	proved by	text
+Worn Powerstone	hash	ef290d74c55f9eed	
+Worn Powerstone	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Worn Powerstone	1	family:enters-tapped(this)	This artifact enters tapped.
+Worn Powerstone	2	family:tap-for-mana(CC)	{T}: Add {C}{C}.

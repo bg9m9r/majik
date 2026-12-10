@@ -9,7 +9,9 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -71,13 +73,9 @@ namespace Majik.Core.CardData.Factories;
 ///   continuously, CR 613.6).
 ///
 /// ## Implemented (Ninjutsu + Stun untap)
-/// - <b>Ninjutsu {1}{U}{B} (CR 702.49).</b> Kaito carries a
-///   <see cref="NinjutsuAbility"/> marker recording the printed ninjutsu mana
-///   cost ({1}{U}{B}). The reusable <see cref="NinjutsuAction.Execute"/>
-///   primitive performs the special action: return an unblocked attacker the
-///   caster controls to hand (CR 702.49e / CR 506.4) and put Kaito onto the
-///   battlefield from hand tapped and attacking the same defender
-///   (CR 702.49b/d, via <see cref="Majik.Core.Combat.CombatManager.AddTappedAndAttackingToken"/>).
+/// - <b>Ninjutsu {1}{U}{B} (CR 702.49).</b> Bound from the printed keyword
+///   line by <c>KeywordBinder</c> (<see cref="Majik.Core.Keywords.Ninjutsu"/>),
+///   like every card with ninjutsu; nothing here.
 /// - <b>Stun-counter untap replacement (CR 122.1g).</b> The −2 puts two stun
 ///   counters on the target; the untap step (in <c>TurnDriver.UntapStep</c>)
 ///   now removes one stun counter INSTEAD of untapping a permanent that has
@@ -98,7 +96,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the #2305 instance-swap seam).
 /// - <b>Emblem anthem (CR 114 / 613.7c).</b> The +1 emblem's continuous
 ///   "Ninjas you control get +1/+1" is now AUTO-REGISTERED live as an
-///   <see cref="EmblemAnthemEffect"/> into the per-game service at emblem
+///   <see cref="Majik.Core.Effects.PtEffects.EmblemAnthem"/> into the per-game service at emblem
 ///   creation (when the service is wired), so the Layer-7c boost flows through
 ///   Compute + combat in a real match — no longer merely structural.
 /// - <b>"Can't be attacked the turn it enters."</b> Kaito's printed ability
@@ -111,8 +109,7 @@ namespace Majik.Core.CardData.Factories;
 ///   P/T surfaces through Compute, Kaito's runtime instance is a
 ///   <see cref="Planeswalker"/>, not a <see cref="Creature"/>. The entire
 ///   combat subsystem — eligible-attacker gathering
-///   (<c>TurnDriver.RunCombat</c> + <c>CombatManager.GetValidAttackers</c>
-///   both <c>.OfType&lt;Creature&gt;()</c>), the <c>Attacker</c>/<c>Blocker</c>
+///   (<c>TurnDriver.RunCombat</c>, <c>.OfType&lt;Creature&gt;()</c>), the <c>Attacker</c>/<c>Blocker</c>
 ///   declarations, and damage assignment — is keyed on <see cref="Creature"/>
 ///   C# instances, so an animated planeswalker can never be DECLARED as an
 ///   attacker or blocker. Closing this needs creature↔planeswalker re-classing
@@ -126,8 +123,6 @@ public static class KaitoBaneOfNightmaresFactory
 {
     public const string CardName = "Kaito, Bane of Nightmares";
     public const string Slug = "kaito-bane-of-nightmares";
-    /// <summary>CR 702.49 — Kaito's printed ninjutsu mana cost ({1}{U}{B}).</summary>
-    public const string NinjutsuCost = "{1}{U}{B}";
     public const int StartingLoyalty = 4;
     public const int Plus1Loyalty = +1;
     public const int ZeroLoyalty = 0;
@@ -201,13 +196,6 @@ public static class KaitoBaneOfNightmaresFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var kaito = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
 
-        // -- Ninjutsu {1}{U}{B} (CR 702.49) ---------------------------------
-        // Marker carrying the ninjutsu mana cost. The special action (return
-        // an unblocked attacker to hand, put Kaito onto the battlefield tapped
-        // and attacking) is performed by NinjutsuAction.Execute; this marker
-        // exposes the cost + keeps Kaito discoverable as a Ninjutsu carrier.
-        kaito.AddAbility(new NinjutsuAbility(kaito, NinjutsuCost, owner));
-
         // -- +1: You get an emblem with "Ninjas you control get +1/+1." -----
         // CR 606 (loyalty) + CR 114 (emblem) + CR 613.7c (the anthem). Mints
         // the emblem in the controller's command zone and, when a per-game
@@ -228,7 +216,7 @@ public static class KaitoBaneOfNightmaresFactory
 
             if (effectsInPlay != null)
             {
-                var anthem = new EmblemAnthemEffect(
+                var anthem = PtEffects.EmblemAnthem(
                     controller: controller,
                     matchingSubtype: CardSubtype.Ninja,
                     power: 1,
@@ -278,7 +266,7 @@ public static class KaitoBaneOfNightmaresFactory
         // TAP target is a real target chosen by the activating player's agent:
         // the ability declares a TargetRequest (gathering every battlefield
         // creature — "target creature" is unrestricted, CR 115.4), the loyalty
-        // dispatch path (TurnDriver.DispatchLoyalty → CandidateGatherer →
+        // dispatch path (TurnDriver.DispatchLoyalty → target filter →
         // agent.ChooseTargetsAsync → SetChosenTargets) prompts for it, and the
         // effect taps the CHOSEN permanent read off the ResolutionContext
         // (CR 602.2b / 608.2g). The captured tapTargetResolver is the legacy
@@ -290,18 +278,16 @@ public static class KaitoBaneOfNightmaresFactory
         // Candidates are gathered live at activation (every battlefield
         // creature, any controller) so the target reflects board state when the
         // ability is put on the stack.
-        var tapRequest = new TargetRequest(
-            Description: "Tap target creature",
-            MinTargets: 1, // "Tap target creature" — a mandatory single target.
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Permanent>()
-                .Where(c => c.HasType(CardType.Creature))
-                .Cast<object>()
-                .ToList());
+        var tapRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Tap target creature",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .OfType<Permanent>()
+                    .Where(c => c.HasType(CardType.Creature))
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         kaito.AddAbility(new LoyaltyAbility(
             kaito,
@@ -327,8 +313,8 @@ public static class KaitoBaneOfNightmaresFactory
                     if (!target.HasType(CardType.Creature)) return default;
 
                     // CR 701.20a (tap) + CR 122.1c (stun counters).
-                    Fx.Tap(target);
-                    target.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                    Fx.Tap(target, kaito.Controller ?? owner);
+                    CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
                     return default;
                 }),
             },

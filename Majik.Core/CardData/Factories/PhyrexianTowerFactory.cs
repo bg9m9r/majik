@@ -74,7 +74,7 @@ public static class PhyrexianTowerFactory
         // {T}, Sacrifice a creature: Add {B}{B}
         // Additional-cost ManaAbility — CR 605.1 still applies.
         // ----------------------------------------------------------------
-        var sacrificeCost = new SacrificeAnotherCreatureCost(land, eventBus);
+        var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(land, eventBus);
         land.AddAbility(new PhyrexianTowerManaAbility(land, owner, sacrificeCost));
 
         return land;
@@ -106,7 +106,7 @@ public sealed class PhyrexianTowerManaAbility : ManaAbility
             controller: controller,
             manaGenerated: ManaCost.Parse("BB"),
             canActivateCheck: () => !source.IsTapped && sacrificeCost.CanPay(controller),
-            additionalCostPayer: p => sacrificeCost.Pay(p))
+            additionalCostPayer: ManaAbilityCosts.Pays(sacrificeCost))
     {
         SacrificeChoice = sacrificeCost;
         CostSacrificesOrDiscards = true;

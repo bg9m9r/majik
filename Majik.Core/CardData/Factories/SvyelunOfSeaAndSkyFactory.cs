@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using System;
 using System.Linq;
 using Majik.Core.Abilities;
@@ -47,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   empty SBA per CR 704.5b) — same draw shape as
 ///   <see cref="GlintSleeveSiphonerFactory"/>.
 /// - <b>Ward {1} grant (CR 702.21)</b>: "Other Merfolk you control have ward
-///   {1}." Wired via <see cref="LordStaticEffect"/> granting the
+///   {1}." Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting the
 ///   <c>"Ward"</c> keyword marker to other controller-Merfolk
 ///   (<c>matchingSubtype: Merfolk, includeSelf: false, allPlayers: false</c>).
 ///   Same keyword-marker posture as every printed-ward card in the pool
@@ -62,7 +63,7 @@ namespace Majik.Core.CardData.Factories;
 ///   {1}. The grant flips <see cref="Creature.HasEffectiveKeyword"/>("Ward")
 ///   so discovery / future enforcement see it; the {1} cost is not yet
 ///   consulted.
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone changes;
 ///   its <see cref="ContinuousEffect.IsActive"/> short-circuits when Svyelun
 ///   isn't on the battlefield so the grant lifts (same posture as Merfolk
@@ -151,22 +152,12 @@ public static class SvyelunOfSeaAndSkyFactory
         // controller draws one card (library-top move; empty library flags
         // the draw-from-empty SBA per CR 704.5b).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: draw a card (attack trigger, CR 508.1f / 120.2)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 704.5b — drawing from an empty library is tracked via
-                    // the SBA, resolved when the player next receives priority.
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                }
-                else
-                {
-                    Fx.CompleteDraw(controller, top);
-                }
+                var controller = rc.You(card);
+                Fx.DrawCards(controller, 1);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -203,20 +194,12 @@ public static class SvyelunOfSeaAndSkyFactory
         if (continuousEffects != null)
         {
             var wardGrant = new GrantAbilityToGroupLifecycle(
-                source: card,
-                layers: continuousEffects,
-                eventBus: eventBus,
-                scope: p => !ReferenceEquals(p, card)
-                            && p is Creature cr
-                            && cr.HasSubtype(CardSubtype.Merfolk)
-                            && ReferenceEquals(p.Controller, card.Controller),
-                abilityFactory: member => new IAbility[]
-                {
-                    // CR 702.21 — Ward {1} keyword marker (arg: 1).
-                    new KeywordAbility(
-                        "Ward", member, member.Controller ?? owner, arg: WardAmount),
-                },
-                membershipProvider: () => ControllerBattlefield(card));
+                card,
+                continuousEffects,
+                eventBus,
+                ObjectFilter.Other & ObjectFilter.Is(CardSubtype.Merfolk) & ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
+                GrantedAbility.Keyword("Ward", WardAmount),
+                () => ControllerBattlefield(card));
             wardGrant.Attach();
         }
 

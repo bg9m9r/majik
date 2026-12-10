@@ -150,7 +150,7 @@ public static class GildedGooseFactory
             $"{CardName}: create a Food token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zones));
             });
 
@@ -262,7 +262,7 @@ public static class GildedGooseFactory
                 throw new InvalidOperationException(
                     $"Cannot pay {Description}: no eligible Food to sacrifice.");
 
-            SacrificeCostHelper.Sacrifice(player, pick, null);
+            SacrificeCostHelper.Sacrifice(player, pick);
         }
 
         private static bool IsEligible(Permanent p, Player player) =>
@@ -303,7 +303,7 @@ public sealed class GildedGooseManaAbility : ManaAbility
             // CR 605.1 — {T} is the self-tap (tapsAsCost defaults true via
             // this overload); gate on untapped + a Food available to sac.
             canActivateCheck: () => !source.IsTapped && sacrificeCost.CanPay(controller),
-            additionalCostPayer: p => sacrificeCost.Pay(p))
+            additionalCostPayer: ManaAbilityCosts.Pays(sacrificeCost))
     {
         SacrificeChoice = sacrificeCost;
         CostSacrificesOrDiscards = true;

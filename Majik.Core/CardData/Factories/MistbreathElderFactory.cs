@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -85,10 +86,10 @@ public static class MistbreathElderFactory
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
 
-        var upkeepEffect = Effect.WithContext(
+        var upkeepEffect = new Effect(
             $"{CardName}: return another creature you control (+1/+1 counter) "
             + "or you may return this creature",
-            rc => ResolveUpkeep(card, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveUpkeepAsync(card, ResolvingGame.Zones(rc, zoneService)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -107,7 +108,7 @@ public static class MistbreathElderFactory
     /// CR 603.1 — resolve the upkeep trigger. Exposed for tests / bots. See the
     /// class remarks for the full "if you do / otherwise" branch (CR 603.6e).
     /// </summary>
-    public static void ResolveUpkeep(Creature card, ZoneService? zoneService)
+    public static async ValueTask ResolveUpkeepAsync(Creature card, ZoneService? zoneService)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller;
@@ -115,30 +116,27 @@ public static class MistbreathElderFactory
 
         // "another creature you control" (CR 109.5 — self-excluded).
         var others = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => !ReferenceEquals(c, card))
             .Cast<ICard>()
             .ToList();
 
-        var agent = AgentRegistry.Get(controller);
+        var decisions = PlayerDecisions.Of(controller);
 
         if (others.Count > 0)
         {
             // Mandatory return — the agent only chooses WHICH (CR 701.20).
-            ICard? chosen = others[0];
-            if (agent != null)
-            {
-                chosen = agent
-                    .ChooseFromBattlefieldAsync(controller, others, BotIntent.Bounce)
-                    .GetAwaiter().GetResult()
-                    ?? others[0];
-            }
+            var chosen = decisions.IsSeated(controller)
+                ? await decisions
+                    .FromBattlefieldAsync(controller, others, BotIntent.Bounce)
+                    .ConfigureAwait(false)
+                : others[0];
 
             Fx.BounceToHand(chosen, zoneService);
 
             // "If you do, put a +1/+1 counter on this creature." (CR 122.1c)
             if (card.Zone == ZoneType.Battlefield)
-                card.Counters.Add(CounterType.PlusOnePlusOne);
+                CountersService.Add(card, CounterType.PlusOnePlusOne);
 
             return;
         }
@@ -147,12 +145,12 @@ public static class MistbreathElderFactory
         // (CR 603.6e otherwise-branch; CR 701.20.) Reached only when the
         // controller controls no other creature.
         bool bounceSelf = true; // deterministic default: bounce self.
-        if (agent != null)
+        if (decisions.IsSeated(controller))
         {
-            bounceSelf = agent
-                .ChooseOptionalAsync(
-                    $"{CardName}: return it to your hand?", BotIntent.Bounce, CardName)
-                .GetAwaiter().GetResult();
+            bounceSelf = await decisions
+                .MayAsync(
+                    controller, null, $"{CardName}: return it to your hand?", BotIntent.Bounce, CardName)
+                .ConfigureAwait(false);
         }
 
         if (bounceSelf) Fx.BounceToHand(card, zoneService);

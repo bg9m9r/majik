@@ -9,6 +9,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -24,7 +26,8 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class SpendRestrictionProvenanceGateTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Creature MakeEldrazi(string name, string cost)
         => new(name, manaCost: cost, power: 4, toughness: 4,
@@ -55,7 +58,7 @@ public class SpendRestrictionProvenanceGateTests
             land, _alice, ManaCost.Parse("CC"),
             canActivateCheck: null,
             spendRestriction: eldraziRestriction));
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
         return land;
     }
 
@@ -70,7 +73,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("2"),
-            new ManaPayment(new ICard[] { temple }),
+            new ICard[] { temple },
             spentOn: grizzly, out _, out _);
 
         success.Should().BeFalse("Eldrazi Temple's {C}{C} only pays Eldrazi spells (CR 106.4)");
@@ -88,7 +91,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("2"),
-            new ManaPayment(new ICard[] { temple }),
+            new ICard[] { temple },
             spentOn: eldrazi, out _, out _);
 
         success.Should().BeTrue("Eldrazi Temple's {C}{C} pays an Eldrazi spell");
@@ -106,7 +109,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("2"),
-            new ManaPayment(new ICard[] { temple }),
+            new ICard[] { temple },
             spentOn: null, out _, out _);
 
         success.Should().BeFalse("Eldrazi-only colorless mana can't pay an ability cost");
@@ -121,13 +124,13 @@ public class SpendRestrictionProvenanceGateTests
         // and a {1} cost (the resolver's greedy pick selects the single-{C}
         // ability for a generic-only cost).
         var temple = EldraziTempleFactory.Create(_alice);
-        temple.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, temple);
         var resolver = new ManaPaymentResolver();
 
         var spell = new Sorcery("Lava Spike", manaCost: "1");
         var success = resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { temple }),
+            new ICard[] { temple },
             spentOn: spell, out _, out _);
 
         success.Should().BeTrue("the unrestricted {T}: Add {C} ability pays any {1} spell");
@@ -143,7 +146,7 @@ public class SpendRestrictionProvenanceGateTests
     public void SunkenCitadel_DoubleMana_OnAnySpell_IsRejected_NotTapped()
     {
         var citadel = SunkenCitadelFactory.Create(_alice, ManaColor.Green, replacements: null);
-        citadel.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, citadel);
         // Untap — the JSON identity / production path may enter tapped; for the
         // gate test we want the source available.
         if (((Permanent)citadel).IsTapped) ((Permanent)citadel).Untap();
@@ -153,7 +156,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("GG"),
-            new ManaPayment(new ICard[] { citadel }),
+            new ICard[] { citadel },
             spentOn: spell, out _, out _);
 
         success.Should().BeFalse("Sunken Citadel's double-mana pays no spell (land abilities only, CR 106.4)");
@@ -169,7 +172,7 @@ public class SpendRestrictionProvenanceGateTests
     public void Boseiju_ManaSpentOnInstant_FlagsCardUncounterable()
     {
         var boseiju = BoseijuWhoSheltersAllFactory.Create(_alice);
-        boseiju.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, boseiju);
         var resolver = new ManaPaymentResolver();
 
         var bolt = new Instant("Lightning Bolt", manaCost: "1");
@@ -177,7 +180,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { boseiju }),
+            new ICard[] { boseiju },
             spentOn: bolt, out _, out _);
 
         success.Should().BeTrue("Boseiju's {C} pays the {1} instant cost");
@@ -189,14 +192,14 @@ public class SpendRestrictionProvenanceGateTests
     public void Boseiju_ManaSpentOnSorcery_FlagsCardUncounterable()
     {
         var boseiju = BoseijuWhoSheltersAllFactory.Create(_alice);
-        boseiju.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, boseiju);
         var resolver = new ManaPaymentResolver();
 
         var divination = new Sorcery("Divination", manaCost: "1");
 
         resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { boseiju }),
+            new ICard[] { boseiju },
             spentOn: divination, out _, out _);
 
         divination.PendingCastUncounterable.Should().BeTrue(
@@ -209,14 +212,14 @@ public class SpendRestrictionProvenanceGateTests
         // The rider is instant/sorcery-only; a creature spell paid with Boseiju
         // mana is NOT marked uncounterable.
         var boseiju = BoseijuWhoSheltersAllFactory.Create(_alice);
-        boseiju.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, boseiju);
         var resolver = new ManaPaymentResolver();
 
         var bear = new Creature("Grizzly Bears", manaCost: "1", power: 2, toughness: 2);
 
         resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { boseiju }),
+            new ICard[] { boseiju },
             spentOn: bear, out _, out _);
 
         bear.PendingCastUncounterable.Should().BeFalse(
@@ -237,7 +240,7 @@ public class SpendRestrictionProvenanceGateTests
         // Choose "Goblin"; pay a Goblin creature's cost from Cavern's any-color
         // mana → it pays (restriction satisfied) AND is marked uncounterable.
         var cavern = CavernOfSoulsFactory.Create(_alice, _ => CardSubtype.Goblin);
-        cavern.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, cavern);
         var resolver = new ManaPaymentResolver();
 
         var goblin = new Creature("Goblin Guide", manaCost: "R", power: 2, toughness: 2,
@@ -246,7 +249,7 @@ public class SpendRestrictionProvenanceGateTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("R"),
-            new ManaPayment(new ICard[] { cavern }),
+            new ICard[] { cavern },
             spentOn: goblin, out _, out _);
 
         success.Should().BeTrue("Cavern's any-color mana pays a chosen-type creature spell");
@@ -262,14 +265,14 @@ public class SpendRestrictionProvenanceGateTests
         // (the rider keys off the chosen-type-creature spend the same predicate
         // gates — here the broader "creature spell" stand-in).
         var cavern = CavernOfSoulsFactory.Create(_alice);
-        cavern.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, cavern);
         var resolver = new ManaPaymentResolver();
 
         var bear = new Creature("Grizzly Bears", manaCost: "G", power: 2, toughness: 2);
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("G"),
-            new ManaPayment(new ICard[] { cavern }),
+            new ICard[] { cavern },
             spentOn: bear, out _, out _);
 
         success.Should().BeTrue();
@@ -284,15 +287,20 @@ public class SpendRestrictionProvenanceGateTests
         // rider (printed oracle: the rider is on the any-color ability only).
         // The {C} pays a generic pip on a creature spell but never marks it.
         var cavern = CavernOfSoulsFactory.Create(_alice, _ => CardSubtype.Goblin);
-        cavern.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, cavern);
         var resolver = new ManaPaymentResolver();
 
         var goblin = new Creature("Goblin Piledriver", manaCost: "1", power: 1, toughness: 2,
             supertypes: null, subtypes: new[] { CardSubtype.Goblin });
 
+        // The {C} is made first (CR 605.3a): a payment naming Cavern for this
+        // spell would use its other ability (#4384).
+        new Majik.Core.Services.ManaAbilityActivator().ActivateManaAbility(
+            cavern.Abilities.OfType<Majik.Core.Abilities.IManaAbility>().Single(a => a.ManaGenerated.Colorless == 1),
+            _alice);
+
         var success = resolver.Pay(
-            _alice, ManaCost.Parse("1"),
-            new ManaPayment(new ICard[] { cavern }),
+            _alice, ManaCost.Parse("1"), System.Array.Empty<Majik.Core.Cards.ICard>(),
             spentOn: goblin, out _, out _);
 
         success.Should().BeTrue("the unrestricted {C} pays a {1} generic pip");

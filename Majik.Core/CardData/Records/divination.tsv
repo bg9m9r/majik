@@ -1,0 +1,4 @@
+card	line	proved by	text
+Divination	hash	6a5a584cc6979bf9	
+Divination	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Sorcery
+Divination	1	family:draw-cards(2)	Draw two cards.

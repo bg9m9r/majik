@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -127,26 +128,28 @@ public class ExsanguinateTests
     }
 
     // -----------------------------------------------------------------------
-    // Production binding — the seed oracle text resolves through the live
-    // OracleSpellBinder (NOT just the factory helper). This is the path the
-    // real cast flow takes: cards are resolved AT CAST TIME BY NAME via the
-    // binder registry, so a working factory helper is meaningless unless a
-    // template binds the printed text to it.
+    // Production binding — the definition the real cast flow uses: the card's
+    // own, found by name in NamedSpellDefinitions (the factory declares
+    // Definition(SpellBindContext)). A builder nothing in a game calls would
+    // prove nothing.
     // -----------------------------------------------------------------------
 
     [Fact]
     public void ProductionBinder_BindsSeedOracleText_AndDrains()
     {
-        var def = OracleSpellBinder.Bind(
+        // #3741 — the cast path asks the card for its own definition, by name,
+        // before any text template.
+        NamedSpellDefinitions.TryGet("Exsanguinate", out var definition).Should().BeTrue();
+        var def = definition(new Majik.Core.CardData.SpellTemplates.SpellBindContext(
             new CardEntity
             {
                 Name = "Exsanguinate",
                 ManaCost = "{X}{B}{B}",
                 OracleText = "Each opponent loses X life. You gain life equal to the life lost this way.",
             },
-            _alice, raw => raw, null);
+            _alice, raw => raw, Effects: null, Stack: null));
 
-        def.Should().NotBeNull("the binder must recognise Exsanguinate's printed text");
+        def.Should().NotBeNull("Exsanguinate has a definition for a game");
         def!.HasVariableX.Should().BeTrue("{X}{B}{B} is an X-spell — the cast flow must prompt for X");
         def.TargetRequests.Should().BeEmpty("\"each opponent\" is global, not a chosen target (CR 109.5)");
 
@@ -155,7 +158,7 @@ public class ExsanguinateTests
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: 4,
             Targets: System.Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 

@@ -12,6 +12,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -36,20 +38,19 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// </summary>
 public class BalefulMasteryFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
 
     public BalefulMasteryFactoryTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // -----------------------------------------------------------------------
@@ -59,7 +60,7 @@ public class BalefulMasteryFactoryTests
     [Fact]
     public void Create_HasInstantShape_Black_AtCost3B()
     {
-        var card = BalefulMasteryFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Baleful Mastery");
 
         card.Name.Should().Be("Baleful Mastery");
         card.HasType(CardType.Instant).Should().BeTrue();
@@ -116,14 +117,12 @@ public class BalefulMasteryFactoryTests
         // assert he does NOT draw it (printed cost path).
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         { Owner = _bob, Controller = _bob };
-        bears.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bears);
+        _game.Place(_bob, bears);
 
         var bobTop = new Card("Lightning Bolt", "{R}");
         bobTop.AddCardType(CardType.Instant);
         bobTop.SetOwner(_bob);
-        bobTop.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(bobTop);
+        _game.Place(_bob, bobTop, ZoneType.Library);
 
         await CastAndResolve(bears, alternativeCostPaid: false);
 
@@ -141,8 +140,7 @@ public class BalefulMasteryFactoryTests
     {
         var pw = new Planeswalker("Liliana of the Veil", "{1}{B}{B}", 3)
         { Owner = _bob, Controller = _bob };
-        pw.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(pw);
+        _game.Place(_bob, pw);
 
         await CastAndResolve(pw, alternativeCostPaid: false);
 
@@ -159,15 +157,13 @@ public class BalefulMasteryFactoryTests
     {
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         { Owner = _bob, Controller = _bob };
-        bears.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bears);
+        _game.Place(_bob, bears);
 
         // Bob (the opponent) has a card on top of his library to draw.
         var bobTop = new Card("Lightning Bolt", "{R}");
         bobTop.AddCardType(CardType.Instant);
         bobTop.SetOwner(_bob);
-        bobTop.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(bobTop);
+        _game.Place(_bob, bobTop, ZoneType.Library);
 
         await CastAndResolve(bears, alternativeCostPaid: true);
 
@@ -188,22 +184,18 @@ public class BalefulMasteryFactoryTests
         // effects happen, the opponent's draw included.
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         { Owner = _bob, Controller = _bob };
-        bears.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bears);
+        _game.Place(_bob, bears);
         // It leaves after the spell is cast, before it resolves (a target
         // already gone at cast is illegal: the cast is reversed, CR 601.2c).
         _bus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(_ =>
         {
-            _bob.Zones.Battlefield.RemoveCard(bears);
-            bears.SetZone(ZoneType.Graveyard);
-            _bob.Zones.Graveyard.AddCard(bears);
+            _game.Place(_bob, bears, ZoneType.Graveyard);
         });
 
         var bobTop = new Card("Lightning Bolt", "{R}");
         bobTop.AddCardType(CardType.Instant);
         bobTop.SetOwner(_bob);
-        bobTop.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(bobTop);
+        _game.Place(_bob, bobTop, ZoneType.Library);
 
         await CastAndResolve(bears, alternativeCostPaid: true);
 
@@ -221,13 +213,12 @@ public class BalefulMasteryFactoryTests
 
     private async Task CastAndResolve(object target, bool alternativeCostPaid)
     {
-        var card = BalefulMasteryFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Baleful Mastery");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);

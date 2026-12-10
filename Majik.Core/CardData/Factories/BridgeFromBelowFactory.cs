@@ -116,13 +116,13 @@ public static class BridgeFromBelowFactory
             if (e.ToZone != ZoneType.Graveyard) return false;
 
             // Creature, nontoken
-            if (!e.Card.HasType(CardType.Creature)) return false;
-            if (e.Card is Permanent perm && perm.IsToken) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
+            if (e.DepartedCard is Permanent perm && perm.IsToken) return false;
 
             // Into BRIDGE controller's graveyard — "your graveyard" in
             // the printed text references Bridge's controller.
-            return ReferenceEquals(e.Card.Owner, owner)
-                || ReferenceEquals(e.Card.Controller, owner);
+            // "Your graveyard" is the owner's (CR 400.3), whoever controlled the creature.
+            return ReferenceEquals(e.ArrivedCard.Owner, owner);
         });
 
         var zombieEffect = Effect.WithContext(
@@ -157,19 +157,18 @@ public static class BridgeFromBelowFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
 
             // Into an OPPONENT's graveyard — owner is not Bridge's
             // controller.
-            return !ReferenceEquals(e.Card.Owner, owner)
-                && !ReferenceEquals(e.Card.Controller, owner);
+            return !ReferenceEquals(e.ArrivedCard.Owner, owner);
         });
 
-        var exileEffect = new Effect(
+        var exileEffect = Effect.WithContext(
             "Bridge from Below: exile this from controller's graveyard",
-            () =>
+            ctx =>
             {
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
                 owner.Zones.Graveyard.RemoveCard(card);
                 owner.Zones.Exile.AddCard(card);

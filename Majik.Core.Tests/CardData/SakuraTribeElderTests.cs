@@ -8,6 +8,8 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -77,19 +79,13 @@ public class SakuraTribeElderTests
         // (NamedCardFactory.Create(name, owner, effects)) — threads
         // effects.EventBus to Fx.Sacrifice(perm, player, bus) so the event
         // now fires. This drives the card EXACTLY as prod does.
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
-
-        var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
-        bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<Majik.Core.Events.PermanentSacrificedEvent>();
 
         // Prod dispatch path: GameFacade.BuildDeckCard → NamedCardFactory
         // .Create(name, owner, effects) → effects-aware overload.
-        var built = NamedCardFactory.Create("Sakura-Tribe Elder", _alice, effects);
-        built.Should().BeOfType<Creature>();
-        var elder = (Creature)built;
-        _alice.Zones.Battlefield.AddCard(elder);
-        elder.SetZone(ZoneType.Battlefield);
+        var elder = (Creature)game.Place(alice, "Sakura-Tribe Elder");
 
         var sac = elder.Abilities.OfType<ActivatedAbility>().Single();
         sac.Resolve();
@@ -97,8 +93,8 @@ public class SakuraTribeElderTests
         captured.Should().ContainSingle(
             "the prod effects-aware dispatch threads the bus so the self-sacrifice "
             + "publishes PermanentSacrificedEvent (CR 701.16a)")
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(elder);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
+        alice.Zones.Graveyard.GetCards().Should().Contain(elder);
         elder.Zone.Should().Be(ZoneType.Graveyard);
     }
 
@@ -266,7 +262,7 @@ public class SakuraTribeElderTests
         shuffles.Should().Contain(e => e.Reason == "sakura-tribe-elder");
     }
 
-    private sealed class EmptyPromptRecordingAgent : global::Majik.Core.Players.Agents.IPlayerAgent
+    private sealed class EmptyPromptRecordingAgent : Majik.TestSupport.StubAgent, global::Majik.Core.Players.Agents.IPlayerAgent
     {
         public int Calls { get; private set; }
         public IReadOnlyList<ICard>? LastCandidates { get; private set; }
@@ -275,7 +271,7 @@ public class SakuraTribeElderTests
         public Task<ICard?> ChooseLibraryPickAsync(
             global::Majik.Core.Game.GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
         {
             Calls++;
@@ -292,7 +288,7 @@ public class SakuraTribeElderTests
         public Task<int> ChooseXAsync(global::Majik.Core.Game.GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<int> ChooseModeAsync(global::Majik.Core.Game.GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<global::Majik.Core.Cards.BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<global::Majik.Core.Abilities.ITriggeredAbility>> OrderTriggersAsync(global::Majik.Core.Game.GameContext ctx, IReadOnlyList<global::Majik.Core.Abilities.ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<global::Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(global::Majik.Core.Game.GameContext ctx, global::Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(global::Majik.Core.Game.GameContext ctx, global::Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<global::Majik.Core.Players.Agents.CombatPlan> DeclareAttackersAsync(global::Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<global::Majik.Core.Players.Agents.BlockPlan> DeclareBlockersAsync(global::Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<global::Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(global::Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotImplementedException();

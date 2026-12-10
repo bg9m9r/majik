@@ -1,14 +1,10 @@
 using FluentAssertions;
-using Majik.Core.Abilities;
-using Majik.Core.CardData;
-using Majik.Core.Combat;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 /// <summary>
@@ -17,6 +13,8 @@ using Xunit;
 /// </summary>
 public class TurnStateTests
 {
+    private readonly TestGame _game = new();
+
     // -----------------------------------------------------------------------
     // Pure unit tests — TurnState in isolation
     // -----------------------------------------------------------------------
@@ -25,7 +23,7 @@ public class TurnStateTests
     public void RecordCreatureDied_IncrementsGlobalAndPerControllerCounters()
     {
         var ts = new TurnState();
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         ts.RecordCreatureDied(alice);
 
@@ -37,7 +35,7 @@ public class TurnStateTests
     public void RecordPermanentLeftBattlefield_IncrementsGlobalAndPerControllerCounters()
     {
         var ts = new TurnState();
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
 
         ts.RecordPermanentLeftBattlefield(bob);
 
@@ -99,7 +97,7 @@ public class TurnStateTests
     public void RevoltActive_FalseUntilAPermanentLeaves()
     {
         var ts = new TurnState();
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         ts.RevoltActive(alice).Should().BeFalse();
 
@@ -112,8 +110,8 @@ public class TurnStateTests
     public void RecordCardDrawn_IncrementsPerPlayerCount()
     {
         var ts = new TurnState();
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         ts.RecordCardDrawn(alice);
         ts.RecordCardDrawn(alice);
@@ -127,7 +125,7 @@ public class TurnStateTests
     public void Reset_ClearsAllCounters()
     {
         var ts = new TurnState();
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         ts.RecordCreatureDied(alice);
         ts.RecordPermanentLeftBattlefield(alice);
@@ -147,7 +145,7 @@ public class TurnStateTests
     public void RecordCreatureDied_NullController_OnlyIncrementsGlobalCounter()
     {
         var ts = new TurnState();
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         ts.RecordCreatureDied(null);
 
@@ -159,8 +157,8 @@ public class TurnStateTests
     public void MultipleCreatureDeaths_AccumulateCorrectly()
     {
         var ts = new TurnState();
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         ts.RecordCreatureDied(alice);
         ts.RecordCreatureDied(alice);
@@ -175,63 +173,40 @@ public class TurnStateTests
     // Integration tests — TurnDriver wires the counters
     // -----------------------------------------------------------------------
 
-    private static (TurnDriver driver, Player alice, Player bob) BuildDriver(IEventBus bus)
+    /// <summary>The turn tally of the game's own driver.</summary>
+    private sealed record LiveTurn(TurnState TurnState);
+
+    /// <summary>The game with libraries to draw from.</summary>
+    private (LiveTurn driver, Player alice, Player bob) SeedGame()
     {
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var zones = new ZoneService(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Seed minimal libraries so the turn can run through draw step.
-        foreach (var p in players)
+        foreach (var p in _game.Players)
         {
             for (var i = 0; i < 5; i++)
             {
-                var c = NamedCardFactory.Create("Mountain", p);
-                p.Zones.Library.AddCard(c);
-                c.SetZone(ZoneType.Library);
+                _game.Place(p, "Mountain", ZoneType.Library);
             }
         }
 
-        var driver = new TurnDriver(
-            players,
-            new Dictionary<Player, IPlayerAgent>
-            {
-                [alice] = new DeterministicBotAgent(),
-                [bob] = new DeterministicBotAgent()
-            },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
-            landDropTracker: null,
-            eventBus: bus);
+        _game.SetAgent(alice, new DeterministicBotAgent());
+        _game.SetAgent(bob, new DeterministicBotAgent());
 
-        return (driver, alice, bob);
+        return (new LiveTurn(_game.Context(alice).TurnState!), alice, bob);
     }
 
     [Fact]
     public void CreatureDying_IncrementsTurnStateCount()
     {
-        var bus = new EventBus();
-        var (driver, alice, _) = BuildDriver(bus);
+        var (driver, alice, _) = SeedGame();
 
         // Place a bear on Alice's battlefield.
-        var bear = new Majik.Core.Cards.Creature("Bear", "1G", 2, 2)
-        {
-            Owner = alice,
-            Zone = ZoneType.Battlefield
-        };
-        bear.SetController(alice);
-        alice.Zones.Battlefield.AddCard(bear);
+        var bear = _game.Place(alice, new Majik.Core.Cards.Creature("Bear", "1G", 2, 2));
 
-        // Manually publish a CardMovedEvent (battlefield → graveyard) which
-        // is exactly what ZoneService emits when the card leaves.
-        bus.Publish(new CardMovedEvent(bear, ZoneType.Battlefield, ZoneType.Graveyard));
+        // The bear dies: the zone service announces battlefield → graveyard.
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         driver.TurnState.CreaturesDiedThisTurn.Should().Be(1);
         driver.TurnState.CreaturesDiedByController(alice).Should().Be(1);
@@ -242,18 +217,11 @@ public class TurnStateTests
     [Fact]
     public void NonCreaturePermanentLeaving_DoesNotIncrementCreatureCounter()
     {
-        var bus = new EventBus();
-        var (driver, alice, _) = BuildDriver(bus);
+        var (driver, alice, _) = SeedGame();
 
-        var artifact = new Majik.Core.Cards.Artifact("Sword", "2")
-        {
-            Owner = alice,
-            Zone = ZoneType.Battlefield
-        };
-        artifact.SetController(alice);
-        alice.Zones.Battlefield.AddCard(artifact);
+        var artifact = _game.Place(alice, new Majik.Core.Cards.Artifact("Sword", "2"));
 
-        bus.Publish(new CardMovedEvent(artifact, ZoneType.Battlefield, ZoneType.Graveyard));
+        _game.Services.Zones.MoveCard(artifact, ZoneType.Battlefield, ZoneType.Graveyard);
 
         driver.TurnState.CreaturesDiedThisTurn.Should().Be(0, "artifacts are not creatures");
         driver.TurnState.PermanentsLeftBattlefieldThisTurn.Should().Be(1);
@@ -263,24 +231,17 @@ public class TurnStateTests
     [Fact]
     public async Task TurnState_ResetsAtTurnBegin()
     {
-        var bus = new EventBus();
-        var (driver, alice, bob) = BuildDriver(bus);
+        var (driver, alice, bob) = SeedGame();
 
         // Simulate some events from a "previous turn".
-        bus.Publish(new CardMovedEvent(
-            new Majik.Core.Cards.Creature("Bear", "1G", 2, 2)
-            {
-                Owner = alice,
-                Zone = ZoneType.Battlefield
-            },
-            ZoneType.Battlefield,
-            ZoneType.Graveyard));
+        var bear = _game.Place(alice, new Majik.Core.Cards.Creature("Bear", "1G", 2, 2));
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         driver.TurnState.CreaturesDiedThisTurn.Should().Be(1);
 
         // Now start a fresh turn — TurnDriver.RunTurnAsync calls TurnState.Reset()
         // before processing any steps.
-        await driver.RunTurnAsync(bob, turnNumber: 2);
+        await _game.RunTurnAsync(bob, turn: 2);
 
         driver.TurnState.CreaturesDiedThisTurn.Should().Be(0,
             "TurnState.Reset() is called at the start of each RunTurnAsync");
@@ -291,12 +252,11 @@ public class TurnStateTests
     [Fact]
     public void CardDrawn_IncrementsTurnStateDrawCounter()
     {
-        var bus = new EventBus();
-        var (driver, alice, _) = BuildDriver(bus);
+        var (driver, alice, _) = SeedGame();
 
         // Simulate a card-draw event.
         var card = new Majik.Core.Cards.Creature("Bear", "1G", 2, 2) { Owner = alice };
-        bus.Publish(new CardDrawnEvent(card, alice));
+        _game.Services.EventBus.Publish(new CardDrawnEvent(card, alice));
 
         driver.TurnState.CardsDrawnByPlayer(alice).Should().Be(1);
     }

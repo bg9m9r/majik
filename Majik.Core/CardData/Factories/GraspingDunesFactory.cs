@@ -8,6 +8,8 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -59,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 ///       <see cref="AdditionalCost.Sacrifice"/> payment is a no-op stub; v1
 ///       sacrifices self), same posture as Ifnir Deadlands / Ramunap Ruins.</item>
 ///     <item>Puts one -1/-1 counter (CR 122) on the chosen creature via
-///       <see cref="Fx.PlaceCounter"/>. Subsequent SBAs (CR 704.5q — a creature
+///       <see cref="Majik.Core.Services.CountersService.Add"/>. Subsequent SBAs (CR 704.5q — a creature
 ///       with toughness 0 or less is put into its owner's graveyard) are the
 ///       engine's responsibility once the counter lands.</item>
 ///   </list>
@@ -128,14 +130,14 @@ public static class GraspingDunesFactory
                 if (sacAbility.ChosenTargets.Count == 0) return;
                 if (sacAbility.ChosenTargets[0].Count == 0) return;
 
-                if (sacAbility.ChosenTargets[0][0] is not Creature target) return;
+                if (sacAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (!target.HasType(CardType.Creature)) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
                 // CR 122 — put one -1/-1 counter on the target creature.
                 // Grasping Dunes targets ANY creature (no "an opponent
                 // controls" restriction), so there is no controller guard.
-                Fx.PlaceCounter(target, CounterType.MinusOneMinusOne, CounterCount);
+                CountersService.Add(target, CounterType.MinusOneMinusOne, CounterCount);
             });
 
         sacAbility = new ActivatedAbility(
@@ -150,12 +152,7 @@ public static class GraspingDunesFactory
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal),
             },
             sorcerySpeed: true);
 

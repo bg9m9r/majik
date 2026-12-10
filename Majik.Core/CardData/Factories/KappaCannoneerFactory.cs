@@ -66,7 +66,7 @@ namespace Majik.Core.CardData.Factories;
 ///        ("you control" wording, CR 109.5).
 ///   On resolution: add a <see cref="CounterType.PlusOnePlusOne"/>
 ///   counter to Kappa (CR 122.1c) and register an EOT-expiring
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/> scoped to Kappa
 ///   (CR 702.x / CR 509.1c) when a
 ///   <see cref="ContinuousEffectsService"/> is supplied (the
@@ -198,7 +198,7 @@ public static class KappaCannoneerFactory
         // target of a spell or ability an opponent controls, counter it
         // unless its controller pays {4}." Wired off the shared
         // WardTriggerWiring helper from the bound WardEffect; it fires on the
-        // live TargetsChosenEvent (SpellCastFlow / AbilityActivator) and
+        // live TargetsChosenEvent (SpellCastFlow / ActivationPipeline) and
         // counters via the live ResolutionContext stack (CR 608 / 701.5b).
         // ----------------------------------------------------------------
         card.AddAbility(new KeywordAbility("Ward", card, owner));
@@ -221,7 +221,7 @@ public static class KappaCannoneerFactory
         //
         // Effect:
         //   - Add 1 PlusOnePlusOne counter to Kappa (CR 122.1c).
-        //   - Register EOT-expiring CombatRestrictionEffect (CannotBe-
+        //   - Register EOT-expiring RuleEffects.Cant (CannotBe-
         //     Blocked, target = Kappa) when a continuous-effects service
         //     is supplied; no-op on the shape-only path.
         //
@@ -252,10 +252,10 @@ public static class KappaCannoneerFactory
                 // expiresAtEndOfTurn pipeline (CR 514.2).
                 if (continuousEffectsInPlay != null)
                 {
-                    continuousEffectsInPlay.Register(new CombatRestrictionEffect(
+                    continuousEffectsInPlay.Register(RuleEffects.Cant(
                         CombatRestriction.CannotBeBlocked,
                         target: card,
-                        expiresAtEndOfTurn: true));
+                        untilEndOfTurn: true));
                 }
             });
 

@@ -18,6 +18,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -133,20 +134,20 @@ public class PhyrexiasCoreBinderTests
     [Fact]
     public async Task TypedSacrifice_PhyrexiasCore_PromptsControllerForArtifact_AndSacrificesTheChoice()
     {
-        var alice = new Player("Alice", 20);
-        var (bus, seen) = Wired();
-        var effects = new ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var seen = game.Record<PermanentSacrificedEvent>();
 
-        var land = BindPhyrexiasCore(alice, effects, bus);
+        var land = game.Place(alice, "Phyrexia's Core");
 
         // Two artifacts Alice controls — the controller must choose (CR 700.6).
-        var mindStone = ArtifactCard("Mind Stone", alice);
-        var manaVault = ArtifactCard("Mana Vault", alice);
+        var mindStone = (Permanent)game.Place(alice, "Mind Stone");
+        var manaVault = (Permanent)game.Place(alice, "Mana Vault");
 
         var ability = land.Abilities.OfType<ActivatedAbility>().Single();
         var agent = new RecordingArtifactSacAgent(pick: manaVault);
 
-        await SacrificeCostPrompt.ChooseSacrificesAsync(alice, ability, agent, Ctx(alice));
+        await SacrificeCostPrompt.ChooseSacrificesAsync(alice, ability, agent, game.Context(alice));
 
         agent.ChooseCalls.Should().Be(1, "two eligible artifacts means the controller must be prompted (CR 700.6)");
         agent.OfferedCandidates.Should().HaveCount(2);

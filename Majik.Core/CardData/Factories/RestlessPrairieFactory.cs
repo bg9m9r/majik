@@ -26,8 +26,8 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="RestlessRidgelineFactory"/>: unconditional ETB-tapped
 /// (CR 614.1c), two mana abilities (one per colour, CR 605.1), and a
 /// {2}{G}{W} animate-until-EOT <see cref="ActivatedAbility"/> whose resolution
-/// registers a <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add
-/// Creature + Llama subtype) and a <see cref="ManlandCycleBecomesPTEffect"/>
+/// registers a <see cref="TypeEffects.Animation"/> (Layer 4 — add
+/// Creature + Llama subtype) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (Layer 7b — set base P/T 3/3), both flagged
 /// <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="TargetRequest"/>. On resolution it snapshots the controller's
 /// battlefield creatures at that moment (CR 608.2 — effects resolve against
 /// current game state), excludes the source land itself ("other"), and
-/// registers a +1/+1 <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c,
+/// registers a +1/+1 <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c,
 /// CR 613.7c, ExpiresAtEndOfTurn — CR 514.2) on each. Creatures that enter
 /// after resolution do NOT get the buff (same one-shot-snapshot posture as
 /// <see cref="ViolentOutburstFactory.ApplyPumpAndHaste"/>).
@@ -158,14 +158,12 @@ public static class RestlessPrairieFactory
                 // Layer 4 — add Creature type + Llama subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Llama },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Llama }));
 
                 // Layer 7b — set base P/T 3/3.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -201,16 +199,16 @@ public static class RestlessPrairieFactory
                 var effectsInPlay = ResolvingGame.Effects(ctx, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
 
-                var controller = land.Controller ?? owner;
+                var controller = ctx.You(land);
                 var others = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Where(c => !ReferenceEquals(c, land))
                     .ToList();
 
                 foreach (var creature in others)
                 {
                     // CR 613.7c — +1/+1 with CR 514.2 end-of-turn expiry.
-                    effectsInPlay.Register(new PumpUntilEndOfTurnEffect(
+                    effectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(
                         creature, PumpPower, PumpToughness));
                 }
             });

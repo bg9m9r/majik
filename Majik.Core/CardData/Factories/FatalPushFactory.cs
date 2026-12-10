@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -105,12 +106,7 @@ public static class FatalPushFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -123,7 +119,8 @@ public static class FatalPushFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            // CR 205.1b / 613.1d — a creature by current type (#4348).
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             // CR 702.104a — Revolt is active iff a

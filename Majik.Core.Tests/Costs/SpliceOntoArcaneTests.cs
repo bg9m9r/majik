@@ -13,6 +13,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -27,17 +29,16 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class SpliceOntoArcaneTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SpliceOntoArcaneTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -107,15 +108,14 @@ public class SpliceOntoArcaneTests
             "CR 205.3k — Through the Breach prints as Instant — Arcane");
     }
 
-    // ── CanPay / Pay primitives ──────────────────────────────────────
+    // ── Legality, and its mana in the total (CR 601.2f-h) ────────────
 
     [Fact]
     public void CanPay_HappyPath_TargetIsArcane_SplicedInHand_ManaAvailable()
     {
         var goryos = GoryosVengeanceFactory.Create(_alice);
         var dr = DesperateRitualFactory.Create(_alice);
-        dr.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(dr);
+        _game.Place(_alice, dr, ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("{1}{R}"));
 
         var cost = DesperateRitualFactory.BuildSpliceCost(goryos, dr);
@@ -133,8 +133,7 @@ public class SpliceOntoArcaneTests
         nonArcane.SetController(_alice);
 
         var dr = DesperateRitualFactory.Create(_alice);
-        dr.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(dr);
+        _game.Place(_alice, dr, ZoneType.Hand);
         _alice.AddManaToPool(ManaCost.Parse("{1}{R}"));
 
         var cost = DesperateRitualFactory.BuildSpliceCost(nonArcane, dr);
@@ -148,8 +147,7 @@ public class SpliceOntoArcaneTests
     {
         var goryos = GoryosVengeanceFactory.Create(_alice);
         var dr = DesperateRitualFactory.Create(_alice);
-        dr.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(dr);
+        _game.Place(_alice, dr, ZoneType.Graveyard);
         _alice.AddManaToPool(ManaCost.Parse("{1}{R}"));
 
         var cost = DesperateRitualFactory.BuildSpliceCost(goryos, dr);
@@ -159,18 +157,18 @@ public class SpliceOntoArcaneTests
     }
 
     [Fact]
-    public void CanPay_InsufficientMana_ReturnsFalse()
+    public void TheSplicedTotal_IsNotPayable_ShortOfTheSpliceMana()
     {
         var goryos = GoryosVengeanceFactory.Create(_alice);
         var dr = DesperateRitualFactory.Create(_alice);
-        dr.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(dr);
-        // No mana in pool.
+        _game.Place(_alice, dr, ZoneType.Hand);
+        _alice.AddManaToPool(ManaCost.Parse("{1}{B}"));
 
         var cost = DesperateRitualFactory.BuildSpliceCost(goryos, dr);
 
-        cost.CanPay(_alice).Should().BeFalse(
-            "CR 702.46 — splice cost must be payable to splice");
+        TestPayments.CanPayCast(_alice, goryos).Should().BeTrue();
+        TestPayments.CanPayCast(_alice, goryos, cost).Should().BeFalse(
+            "CR 702.46a, 601.2f — the splice cost is added to the spell's total");
     }
 
     [Fact]
@@ -178,15 +176,14 @@ public class SpliceOntoArcaneTests
     {
         var goryos = GoryosVengeanceFactory.Create(_alice);
         var dr = DesperateRitualFactory.Create(_alice);
-        dr.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(dr);
-        _alice.AddManaToPool(ManaCost.Parse("{1}{R}"));
+        _game.Place(_alice, dr, ZoneType.Hand);
+        _alice.AddManaToPool(ManaCost.Parse("{2}{B}{R}"));
 
         var cost = DesperateRitualFactory.BuildSpliceCost(goryos, dr);
 
-        cost.Pay(_alice).Should().BeTrue();
+        TestPayments.PayCast(_alice, goryos, cost).Paid.Should().BeTrue();
 
-        _alice.ManaPool.IsEmpty.Should().BeTrue("splice mana fully drained");
+        _alice.ManaPool.IsEmpty.Should().BeTrue("{1}{B} and the splice {1}{R}, one total");
         dr.Zone.Should().Be(ZoneType.Hand,
             "CR 702.46a — the spliced card stays in the caster's hand");
         _alice.Zones.Hand.GetCards().Should().Contain(dr);
@@ -223,23 +220,18 @@ public class SpliceOntoArcaneTests
     [Fact]
     public async Task Cast_GoryosVengeance_WithSplicedDesperateRitual_PaysBothCostsAndFiresBothEffects()
     {
-        // Caster has {1}{B} for Goryo + {1}{R} for splice = pool gets
-        // {2}{B}{R}. We pre-load the splice mana into the pool (the
-        // additional-cost loop drains it) and pre-chose ManaPayment for
-        // the printed cost so the test doesn't need real mana sources.
+        // CR 601.2f — {1}{B} for Goryo's Vengeance and the splice {1}{R} are
+        // one total, paid from the floating mana.
         var goryos = GoryosVengeanceFactory.Create(_alice);
-        goryos.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(goryos);
+        _game.Place(_alice, goryos, ZoneType.Hand);
 
         var dr = DesperateRitualFactory.Create(_alice);
-        dr.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(dr);
+        _game.Place(_alice, dr, ZoneType.Hand);
 
-        // Splice mana — {1}{R}. Drained by SpliceOntoArcaneCost.Pay.
-        _alice.AddManaToPool(ManaCost.Parse("{1}{R}"));
+        _alice.AddManaToPool(ManaCost.Parse("{2}{B}{R}"));
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);
@@ -259,11 +251,12 @@ public class SpliceOntoArcaneTests
 
         var spell = await _flow.CastAsync(
             _alice, goryos, goryosDef, agent, ctx,
-            additionalCosts: new IAdditionalCost[] { splice });
+            additionalCosts: new IAdditionalCost[] { splice },
+            payment: CastPayment.InFlow(PaymentContext.For(_alice)));
 
-        // Splice mana drained at cast announcement.
+        // The whole total was paid as the spell was cast.
         _alice.ManaPool.IsEmpty.Should().BeTrue(
-            "splice cost {1}{R} drained from the pool during announcement");
+            "{2}{B}{R} was paid for the spell and its splice");
 
         // Goryo is on the stack; Desperate Ritual stays in hand.
         goryos.Zone.Should().Be(ZoneType.Stack);
@@ -283,15 +276,13 @@ public class SpliceOntoArcaneTests
     public async Task Cast_GoryosVengeance_WithoutSpliceRider_OnlyBaseSpellResolves()
     {
         var goryos = GoryosVengeanceFactory.Create(_alice);
-        goryos.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(goryos);
+        _game.Place(_alice, goryos, ZoneType.Hand);
 
         var dr = DesperateRitualFactory.Create(_alice);
-        dr.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(dr);
+        _game.Place(_alice, dr, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);
@@ -323,20 +314,18 @@ public class SpliceOntoArcaneTests
         // Arcane subtype gate, so SpellCastFlow's CR 601.2g pre-check
         // throws — no mana mutation, no zone movement.
         var bl = BurstLightningFactory.Create(_alice);
-        bl.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bl);
+        _game.Place(_alice, bl, ZoneType.Hand);
         bl.HasSubtype(CardSubtype.Arcane).Should().BeFalse(
             "Burst Lightning is not an Arcane spell");
 
         var dr = DesperateRitualFactory.Create(_alice);
-        dr.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(dr);
+        _game.Place(_alice, dr, ZoneType.Hand);
 
         _alice.AddManaToPool(ManaCost.Parse("{1}{R}"));
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);

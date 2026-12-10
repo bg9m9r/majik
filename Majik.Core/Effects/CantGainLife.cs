@@ -11,14 +11,21 @@ namespace Majik.Core.Effects;
 /// trigger, lifelink) reaches <see cref="Player.GainLife"/>, which applies the
 /// game's replacement bus.
 /// </summary>
-public sealed class CantGainLife : IReplacementEffect<LifeGainIntent>, IEndOfTurnExpirable
+public sealed class CantGainLife : IReplacementEffect<LifeGainIntent>, IEndOfTurnExpirable, IReplacementSource
 {
+    /// <inheritdoc />
+    public Majik.Core.Cards.ICard? Source { get; }
+
+    /// <summary>"Can't gain life" (CR 614.17, 119.7).</summary>
+    public bool IsProhibition => true;
+
     private readonly Func<Player, bool> _covers;
 
     /// <param name="covers">The players who can't gain life (null: every player).</param>
     /// <param name="untilEndOfTurn">True for "this turn" (CR 514.2): dropped in the cleanup step.</param>
-    public CantGainLife(Func<Player, bool>? covers = null, bool untilEndOfTurn = false)
+    public CantGainLife(Func<Player, bool>? covers = null, bool untilEndOfTurn = false, Majik.Core.Cards.ICard? source = null)
     {
+        Source = source;
         _covers = covers ?? (_ => true);
         ExpiresAtEndOfTurn = untilEndOfTurn;
     }
@@ -43,7 +50,7 @@ public sealed class CantGainLife : IReplacementEffect<LifeGainIntent>, IEndOfTur
     {
         ArgumentNullException.ThrowIfNull(bus);
         ArgumentNullException.ThrowIfNull(source);
-        var effect = new CantGainLife(_ => source.Zone == ZoneType.Battlefield);
+        var effect = new CantGainLife(_ => source.Zone == ZoneType.Battlefield, source: source);
         bus.Register(effect);
         return () => bus.Unregister(effect);
     }

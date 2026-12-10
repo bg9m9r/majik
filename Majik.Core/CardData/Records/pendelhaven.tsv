@@ -1,0 +1,5 @@
+card	line	proved by	text
+Pendelhaven	hash	9981dd427b18e2e6	
+Pendelhaven	0	-	(no mana cost) Legendary Land
+Pendelhaven	1	family:tap-for-mana(G)	{T}: Add {G}.
+Pendelhaven	2	-	{T}: Target 1/1 creature gets +1/+2 until end of turn.

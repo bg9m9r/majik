@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -34,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 /// - 3/1 Creature — Human Survivor at printed cost {1}{B}, owner / controller
 ///   wired.
 /// - <b>"This creature can't be blocked by Glimmers" (CR 509.1b / 702.x
-///   evasion)</b> — a <see cref="CantBeBlockedExceptByEffect"/> registered on
+///   evasion)</b> — a <c>RuleEffects.BlockableOnlyBy</c> registered on
 ///   the supplied <see cref="ContinuousEffectsService"/>, with the source's
 ///   <see cref="Creature.ActiveEffects"/> wired to that same service so
 ///   <see cref="Majik.Core.Combat.BlockLegality.CanBlock"/> consults it. The
@@ -124,7 +125,7 @@ public static class CynicalLonerFactory
         // ----------------------------------------------------------------
         // "This creature can't be blocked by Glimmers." — CR 509.1b.
         // BlockLegality.CanBlock walks the ATTACKER's Creature.ActiveEffects
-        // for every active CantBeBlockedExceptByEffect, so the source must read
+        // for every active RuleEffects.BlockableOnlyBy, so the source must read
         // the same service the effect is registered against. The allowed-blocker
         // predicate accepts a would-be blocker iff it is NOT a Glimmer (the
         // complement of "can't be blocked by Glimmers").
@@ -132,9 +133,9 @@ public static class CynicalLonerFactory
         if (continuousEffects != null)
         {
             card.ActiveEffects = continuousEffects;
-            continuousEffects.Register(new CantBeBlockedExceptByEffect(
+            continuousEffects.Register(RuleEffects.BlockableOnlyBy(
                 source: card,
-                predicate: blocker => !BlockerIsGlimmer(blocker)));
+                blocker => !BlockerIsGlimmer(blocker)));
         }
 
         // ----------------------------------------------------------------
@@ -149,7 +150,8 @@ public static class CynicalLonerFactory
         // ----------------------------------------------------------------
         var survivalEffect = new Effect(
             $"{CardName}: Survival — may search library for a card → graveyard, then shuffle",
-            ctx => ResolveSurvivalAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
+            // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+            ctx => ResolveSurvivalAsync(card, ctx.You(card), ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var survivalTrigger = new TriggeredAbility(
             source: card,
@@ -187,20 +189,22 @@ public static class CynicalLonerFactory
         // has left (CR 608.2h), so a source that has left still resolves.
         if (card.Zone == ZoneType.Battlefield && !card.IsTapped) return;
 
-        var controller = card.Controller ?? owner;
+        // CR 603.3a (#4225): `owner` here is the player the trigger passes,
+        // the resolving ability's controller (ctx.You(card)).
+        var controller = owner;
         var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);
 
-        var agent = ctx.AgentFor(controller);
 
         // CR 117.x / 605.1 — "you may". With no decision-maker the optional
         // action defaults to being declined, but the library is still shuffled
         // only if the search is actually performed. Here a declined "may" does
         // NOT search and does NOT shuffle (no search effect happened at all —
         // CR 701.18 / 701.20a only fire when the search instruction is taken).
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            var wantsTo = await agent
-                .ChooseYesNoAsync(ctx.Game, "Survival — search your library for a card to mill?", CardName, ctx.Ct)
+            var wantsTo = await ctx.Decisions
+                .MayAsync(controller, ctx.Game, "Survival — search your library for a card to mill?",
+                    BotIntent.Tutor, CardName, ctx.Ct)
                 .ConfigureAwait(false);
             if (!wantsTo) return;
         }

@@ -7,6 +7,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Random;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -50,7 +51,7 @@ public sealed class BotCallbackEngineFlowTests
         facade.ReplaceBobAgent(new BotPlayerAgent(facade.Bob, new BotConfig("BorosEnergy", RandomSeed: 2, DecisionSink: sink), thinking));
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 6, rng: new GameRandom(21));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(60));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         Task<bool>[] all;
         lock (scheduled) all = scheduled.ToArray();

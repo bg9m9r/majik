@@ -2,10 +2,13 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -124,14 +127,14 @@ public static class ThoughtseizeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target player", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             },
             EffectFactory: chosen =>
             {
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Thoughtseize: reveal → caster picks nonland → discard → 2 life", () =>
+                    new Effect("Thoughtseize: reveal → caster picks nonland → discard → 2 life", async _ =>
                     {
                         // CR 608.2b — illegal-target check (target player
                         // left the game, etc.). The cast-flow's own pass
@@ -162,23 +165,11 @@ public static class ThoughtseizeFactory
                         ICard? pick = null;
                         if (nonland.Count > 0)
                         {
-                            if (agent != null)
-                            {
-                                pick = agent
-                                    .ChooseFromHandAsync(victim, nonland, BotIntent.HandHate)
-                                    .GetAwaiter().GetResult();
-                                if (pick == null
-                                    || pick.Zone != ZoneType.Hand
-                                    || pick.HasType(CardType.Land)
-                                    || !ReferenceEquals(pick.Owner, victim))
-                                {
-                                    pick = nonland[0];
-                                }
-                            }
-                            else
-                            {
-                                pick = nonland[0];
-                            }
+                            pick = agent != null
+                                ? await AgentDecisions.Of(agent)
+                                    .FromHandAsync(caster, nonland, BotIntent.HandHate, handOf: victim)
+                                    .ConfigureAwait(false)
+                                : nonland[0];
                         }
 
                         // CR 701.16 — "That player discards that card."
@@ -196,7 +187,7 @@ public static class ThoughtseizeFactory
                         // CR 119.3 — "You lose 2 life." Always runs as
                         // part of the same resolution, regardless of
                         // whether a card was actually discarded.
-                        caster.LoseLife(LifeLoss);
+                        Fx.LoseLife(caster, LifeLoss);
                     }),
                 };
             });

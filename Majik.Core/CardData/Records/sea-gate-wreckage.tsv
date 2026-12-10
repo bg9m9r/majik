@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sea Gate Wreckage	hash	58e00e17d12b5af7	
+Sea Gate Wreckage	0	-	(no mana cost) Land
+Sea Gate Wreckage	1	family:tap-for-mana(C)	{T}: Add {C}.
+Sea Gate Wreckage	2	-	{2}{C}, {T}: Draw a card. Activate only if you have no cards in hand.

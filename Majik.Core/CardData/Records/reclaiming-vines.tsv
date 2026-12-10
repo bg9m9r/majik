@@ -1,0 +1,4 @@
+card	line	proved by	text
+Reclaiming Vines	hash	33d731f194739aa6	
+Reclaiming Vines	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Sorcery
+Reclaiming Vines	1	family:destroy-target(artifact or enchantment or land)	Destroy target artifact, enchantment, or land.

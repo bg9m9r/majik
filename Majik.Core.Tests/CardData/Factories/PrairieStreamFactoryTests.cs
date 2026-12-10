@@ -197,7 +197,7 @@ public class PrairieStreamFactoryTests
     [Fact]
     public void PrairieStream_Create_ThrowsOnNullOwner()
     {
-        var act = () => PrairieStreamFactory.Create(null!);
+        var act = () => PrairieStreamFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

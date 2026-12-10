@@ -1,3 +1,4 @@
+using Majik.Core.Payments;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -11,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -32,9 +34,10 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class ManaPaymentFailureAfterProductionTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private Land LyingLand()
     {
@@ -43,7 +46,7 @@ public class ManaPaymentFailureAfterProductionTests
         land.SetOwner(_alice); land.SetController(_alice);
         land.AddAbility(new ManaAbility(land, _alice, () => ManaCost.Parse("{G}"),
             printedManaGenerated: ManaCost.Parse("{R}")));
-        _alice.Zones.Battlefield.AddCard(land); land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land); 
         return land;
     }
 
@@ -57,7 +60,7 @@ public class ManaPaymentFailureAfterProductionTests
         var resolver = new ManaPaymentResolver(null, _bus);
 
         var ok = resolver.Pay(_alice, ManaCost.Parse("{R}"),
-            new ManaPayment(new ICard[] { land }));
+            new ICard[] { land });
 
         ok.Should().BeFalse();
         land.IsTapped.Should().BeTrue("the mana ability resolved; it is not undone");
@@ -68,32 +71,33 @@ public class ManaPaymentFailureAfterProductionTests
     }
 
     [Fact]
-    public async Task ACastWhosePaymentFailsAfterProduction_IsReversed_AndTheManaStaysFloating()
+    public async Task ACastWhosePaymentFailsAfterProduction_IsReversed_AndTheManaAbilityWithIt()
     {
         var land = LyingLand();
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(_bus), _bus);
+        var stack = _game.Services.Stack;
+        var flow = new SpellCastFlow(stack, _game.Services.Zones, _bus);
         var bolt = new Instant("Shock", "{R}");
         bolt.SetOwner(_alice); bolt.SetController(_alice);
-        bolt.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
         var casts = 0;
         _bus.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(_ => casts++);
         var def = new SpellDefinition(Array.Empty<string>(), false, Array.Empty<TargetRequest>(),
             _ => Array.Empty<IEffect>());
         var resolver = new ManaPaymentResolver(null, _bus);
-        var payment = new ManaPayment(new ICard[] { land });
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
+        var agent = new ScriptedAgent();
+        agent.QueueManaFrom(land);
 
-        var act = () => flow.CastAsync(_alice, bolt, def, new ScriptedAgent(), ctx,
-            preChosenMana: payment,
-            payManaCost: c => resolver.Pay(_alice, c, payment));
+        var act = () => flow.CastAsync(_alice, bolt, def, agent, ctx,
+            payment: CastPayment.Asked(resolver.Context(_alice)));
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*mana payment failed*");
         bolt.Zone.Should().Be(ZoneType.Hand);
         _alice.Zones.Hand.GetCards().Should().Contain(bolt);
         stack.IsEmpty.Should().BeTrue();
         casts.Should().Be(0);
-        land.IsTapped.Should().BeTrue();
-        _alice.ManaPool.Green.Should().Be(1);
+        // CR 732.1 — a tap-only mana ability is taken back with the cast.
+        land.IsTapped.Should().BeFalse();
+        _alice.ManaPool.Total.Should().Be(0);
     }
 }

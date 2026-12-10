@@ -43,27 +43,21 @@ namespace Majik.Core.CardData.Factories;
 ///   captured off the matched event into <c>pendingCreature</c> (CR 603.7e —
 ///   the anaphoric "it" refers to the object whose entry caused the trigger).
 ///   On resolution the captured creature gets a Layer-7c
-///   <see cref="PumpUntilEndOfTurnEffect"/> (+2/+0) and a Layer-6
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> ("Haste"), both registered
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+2/+0) and a Layer-6
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> ("Haste"), both registered
 ///   on the supplied game-wide <see cref="ContinuousEffectsService"/> and both
 ///   self-expiring in the cleanup step (CR 514.2). The Haste grant lifts
 ///   summoning sickness so the freshly-entered creature can attack / tap this
 ///   turn (CR 702.10b). Same pump/haste-grant machinery Legion Warboss applies
 ///   to its begin-combat token.
 ///
-/// - <b>Dies → return as an enchantment (CR 603.6c / 700.4 / 701.20 / 205.2 /
-///   613.1d)</b>: identical shape to <see cref="EnduringVitalityFactory"/> — a
-///   <see cref="TriggeredAbility"/> over <see cref="Triggers.OnDies"/> with
-///   <c>activeZones = {Battlefield, Graveyard}</c> so the trigger survives the
-///   death zone-move. On resolution the card is returned from the graveyard to
-///   the battlefield under its owner's control
-///   (<see cref="Fx.ReturnFromGraveyardToBattlefield"/>) and a captured
-///   <c>hasReturned</c> flag flips true, gating a
-///   <see cref="Layer4TypeStripEffect"/> that strips
-///   <see cref="CardType.Creature"/> ("It's an enchantment. (It's not a
-///   creature.)"). The intervening-if "if it was a creature" is satisfied on
-///   the first death (still a creature) and fails on a subsequent death once it
-///   has already returned as a non-creature enchantment.
+/// - <b>Dies → return as an enchantment (CR 603.4, 603.10a, 205.1a, 613.1d)</b>:
+///   a <see cref="TriggeredAbility"/> over <see cref="Triggers.OnDiesAsACreature"/>,
+///   which reads the type the card had as it left, with
+///   <c>activeZones = {Battlefield, Graveyard}</c>. On resolution the card
+///   returns under its owner's control and <see cref="TypeEffects.NotACreature"/>
+///   is registered on the object it returned as: it ends when that object leaves
+///   (CR 400.7), and a death as an enchantment returns nothing.
 ///
 /// ## Deferred (v1 gaps)
 ///
@@ -114,11 +108,9 @@ public static class EnduringCourageFactory
     /// card shape.</param>
     /// <param name="continuousEffects">Game-wide layers service. When supplied,
     /// (a) the ETB trigger's resolution registers the +2/+0 pump + Haste grant
-    /// on the entering creature against this service, and (b) the
-    /// <see cref="Layer4TypeStripEffect"/> backing "It's an enchantment. (It's
-    /// not a creature.)" is registered (gated OFF until the dies trigger returns
-    /// the card). When null, neither continuous effect is modelled (shape-only
-    /// path used by identity / trigger-shape tests).</param>
+    /// on the entering creature against this service, and (b) the returned card's
+    /// "It's an enchantment" effect is registered on it. A resolving game gives
+    /// its own service.</param>
     /// <param name="zoneService">When supplied, the dies trigger's graveyard →
     /// battlefield return routes through <see cref="ZoneService.MoveCard"/> so
     /// ETB triggers fire (CR 603.6a); raw-zone fallback otherwise.</param>
@@ -181,14 +173,14 @@ public static class EnduringCourageFactory
 
                 // CR 613.7c (Layer 7c) — +2/+0 until end of turn.
                 continuousEffectsInPlay.Register(
-                    new PumpUntilEndOfTurnEffect(target, PowerBonus, ToughnessBonus));
+                    PtEffects.PumpUntilEndOfTurn(target, PowerBonus, ToughnessBonus));
 
                 // CR 613.1c (Layer 6) — gains Haste until end of turn, and
                 // CR 702.10b — Haste lifts summoning sickness so the entering
                 // creature can attack / tap this turn. HasHaste reads the
                 // computed keyword set off this service.
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, "Haste"));
+                    AbilityEffects.GrantUntilEndOfTurn(target, "Haste"));
                 target.HasSummoningSickness = false;
             });
 
@@ -201,12 +193,6 @@ public static class EnduringCourageFactory
         card.AddAbility(enterTrigger);
         triggers?.RegisterTriggeredAbility(enterTrigger);
 
-        // Captured "the card has returned and is now a non-creature
-        // enchantment" flag. Flipped true by the dies trigger after the return;
-        // read by both the Layer-4 type-strip predicate and the dies trigger's
-        // intervening-if re-check.
-        var hasReturned = false;
-
         // ----------------------------------------------------------------
         // "When Enduring Courage dies, if it was a creature, return it to the
         //  battlefield under its owner's control. It's an enchantment. (It's
@@ -216,30 +202,24 @@ public static class EnduringCourageFactory
         var diesTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: Triggers.OnDies(card),
+            condition: Triggers.OnDiesAsACreature(card),
             effects: new IEffect[]
             {
                 Majik.Core.Abilities.Effect.WithContext(
                     $"{CardName}: dies — if it was a creature, return it as a (non-creature) enchantment",
-                    ctx => ReturnAsEnchantment(card, ResolvingGame.Zones(ctx, zoneService), ref hasReturned)),
+                    ctx =>
+                    {
+                        if (ctx.SourceIsStillThatCard(card, ZoneType.Graveyard))
+                            ReturnAsEnchantment(card, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Effects(ctx, continuousEffects));
+                    }),
             },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);
 
-        // ----------------------------------------------------------------
-        // Layer 4 type-strip backing "It's an enchantment. (It's not a
-        // creature.)" — CR 205.2 / 613.1d. Registered up-front but gated OFF
-        // by the captured hasReturned flag, so the card is a normal creature
-        // until the dies trigger returns it. Same machinery / rationale as
-        // EnduringVitalityFactory.
-        // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
             card.ActiveEffects = continuousEffects;
-            continuousEffects.Register(new Layer4TypeStripEffect(
-                source: card,
-                predicate: () => hasReturned));
         }
 
         return card;
@@ -248,20 +228,14 @@ public static class EnduringCourageFactory
     /// <summary>
     /// Resolve the dies trigger: if the card was a creature when it died,
     /// return it from the graveyard to the battlefield under its owner's
-    /// control and flip <paramref name="hasReturned"/> so the Layer-4
-    /// type-strip engages. Exposed for direct invocation by tests.
+    /// control as an enchantment. Exposed for direct invocation by tests.
     /// </summary>
     public static void ReturnAsEnchantment(
         Creature card,
         ZoneService? zoneService,
-        ref bool hasReturned)
+        ContinuousEffectsService? effects)
     {
         ArgumentNullException.ThrowIfNull(card);
-
-        // CR 603.4 — intervening "if": only return if it was still a creature
-        // when it died. Once it has already returned as a (non-creature)
-        // enchantment, a subsequent death fails this check, so it stays put.
-        if (hasReturned) return;
 
         // CR 608.2 — the card must still be in the graveyard at resolution.
         if (card.Zone != ZoneType.Graveyard) return;
@@ -273,9 +247,8 @@ public static class EnduringCourageFactory
         Fx.ReturnFromGraveyardToBattlefield(card, owner, zoneService);
         if (card.Zone != ZoneType.Battlefield) return;
 
-        // CR 205.2 / 613.1d — from now on "It's an enchantment. (It's not a
-        // creature.)" The Layer4TypeStripEffect registered at construction
-        // reads this flag and strips the Creature type on every Compute pass.
-        hasReturned = true;
+        // CR 205.1a, 613.1d, 611.2a — "It's an enchantment. (It's not a
+        // creature.)": an effect on the object it returned as, until it leaves.
+        effects?.Register(TypeEffects.NotACreature(card));
     }
 }

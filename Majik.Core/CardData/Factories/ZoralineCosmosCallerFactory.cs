@@ -12,6 +12,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -102,6 +103,17 @@ public static class ZoralineCosmosCallerFactory
         Create(owner, triggers: null, zoneService: null,
             replacements: null, eventBus: null);
 
+    /// <summary>The real game's build (#4006): finality counters (CR 122.1m) are a rule of the game once a card can put them, registered on the game's bus when the card is built and kept after it leaves; the counters it puts go through the bus of the game they are put in (CountersService).</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus =>
+        {
+            FinalityCounterReplacement.Register(bus);
+            return Create(ctx.Owner, triggers: null, zoneService: null, replacements: null, eventBus: null);
+        });
+    }
+
     /// <summary>
     /// Construct Zoraline with optional engine plumbing. Each dependency is
     /// independent:
@@ -119,7 +131,7 @@ public static class ZoralineCosmosCallerFactory
     ///   triggers.</item>
     /// </list>
     /// </summary>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         TriggerManager? triggers,
         ZoneService? zoneService,
@@ -148,7 +160,7 @@ public static class ZoralineCosmosCallerFactory
         // ----------------------------------------------------------------
         var batLifegainEffect = new Effect(
             $"{CardName}: you gain 1 life (a Bat you control attacked)",
-            () => owner.GainLife(1));
+            () => Fx.GainLife(owner, 1));
 
         var batAttackTrigger = new TriggeredAbility(
             source: card,
@@ -230,12 +242,12 @@ public static class ZoralineCosmosCallerFactory
         ZoneService? zoneService, ReplacementBus? replacements,
         IEventBus? eventBus, ResolutionContext ctx)
     {
-        var controller = zoraline.Controller ?? owner;
+        var controller = ctx.You(zoraline);
         var manaCost = ManaCost.Parse(ReflexiveManaCost);
 
         // A null agent (raw shape path) means no decision surface — treat as
         // "did not pay" so nothing triggers (clean no-op).
-        if (Majik.Core.Primitives.ResolutionPayment.AgentFor(controller, ctx) == null) return;
+        if (ctx.DecisionsOf(controller) is null) return;
 
         // CR 601.2b — both halves, through the one resolution payment (#3952):
         // asked only when the mana (pool and untapped sources, CR 605.3a) and
@@ -292,16 +304,14 @@ public static class ZoralineCosmosCallerFactory
 
     /// <summary>CR 115.1 — "target nonland permanent card with mana value 3 or
     /// less from your graveyard".</summary>
-    private static TargetRequest GraveyardTargetRequest(Player controller) => new(
-        Description: "target nonland permanent card with mana value 3 or less in your graveyard",
-        MinTargets: 1,
-        MaxTargets: 1,
-        LegalCandidates: Array.Empty<object>(),
-        Intent: BotIntent.Reanimate | BotIntent.CardAdvantage,
-        CandidateGatherer: _ => controller.Zones.Graveyard.GetCards()
-            .Where(IsEligible)
-            .Cast<object>()
-            .ToList());
+    private static TargetRequest GraveyardTargetRequest(Player controller) => TargetRequest.For(
+        TargetSpec.Matching(
+            "target nonland permanent card with mana value 3 or less in your graveyard",
+            static view => view.Viewer.Zones.Graveyard.GetCards()
+                .Where(IsEligible)
+                .Cast<object>()
+                .ToList()),
+        BotIntent.Reanimate | BotIntent.CardAdvantage);
 
     /// <summary>
     /// "Nonland permanent card with mana value 3 or less" — CR 110.4a /

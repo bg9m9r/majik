@@ -1,0 +1,5 @@
+card	line	proved by	text
+Silvergill Adept	hash	2eae7c10ea4c2a91	
+Silvergill Adept	0	-	{1}{U} Creature — Merfolk Wizard 2/1
+Silvergill Adept	1	-	As an additional cost to cast this spell, reveal a Merfolk card from your hand or pay {3}.
+Silvergill Adept	2	family:enters-draw(1)	When this creature enters, draw a card.

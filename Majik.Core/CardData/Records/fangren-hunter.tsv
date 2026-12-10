@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fangren Hunter	hash	65ea519b570b7ea3	
+Fangren Hunter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G}{G} Creature — Beast 4/4
+Fangren Hunter	1	family:combat-keyword(trample)	Trample

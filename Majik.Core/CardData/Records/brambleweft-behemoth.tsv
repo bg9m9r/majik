@@ -1,0 +1,4 @@
+card	line	proved by	text
+Brambleweft Behemoth	hash	083abba8e16051a9	
+Brambleweft Behemoth	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Elemental 6/6
+Brambleweft Behemoth	1	family:combat-keyword(trample)	Trample

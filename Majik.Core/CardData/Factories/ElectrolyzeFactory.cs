@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -93,12 +94,7 @@ public static class ElectrolyzeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn),
+                TargetRequest.For(TargetSpec.Target("any target", min: 1, max: 2), BotIntent.Burn),
             },
             EffectFactory: chosen =>
             {
@@ -141,15 +137,7 @@ public static class ElectrolyzeFactory
                         // CR 121.1 — top-of-library draw. Empty library flags
                         // the player for the SBA loss check (CR 704.5b),
                         // mirroring IzzetCharmFactory.
-                        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            caster.MarkTriedToDrawFromEmptyLibrary();
-                        }
-                        else
-                        {
-                            Fx.CompleteDraw(caster, top);
-                        }
+                        Fx.DrawCards(caster, 1);
                     }),
                 };
             });
@@ -217,7 +205,7 @@ public static class ElectrolyzeFactory
     {
         if (live is Player) return true;
         if (live is Creature) return true;
-        if (live is Planeswalker) return true;
+        if (live is Permanent walker && walker.IsEffectivePlaneswalker()) return true;
         return false;
     }
 }

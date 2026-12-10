@@ -1,0 +1,5 @@
+card	line	proved by	text
+Bounding Wolf	hash	be5aabeba4882e67	
+Bounding Wolf	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Wolf 3/2
+Bounding Wolf	1	family:flash(this)	Flash
+Bounding Wolf	2	family:combat-keyword(reach)	Reach

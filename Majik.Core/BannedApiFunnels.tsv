@@ -1,0 +1,156 @@
+# #4467 — the funnels and layered reads that must use the raw member: symbol<TAB>file<TAB>reason.
+Card.ZoneChangeCount	Cards/Card.cs	the incarnation counter: the zone setter bumps it, Card.Ref and the simulation copy read it (CR 400.7)
+Creature.BasePower	Cards/Creature.cs	the declaring class: construction and Power with no layer service
+Creature.BaseToughness	Cards/Creature.cs	the declaring class: construction and Toughness with no layer service
+Creature.TakeDamage(int)	Cards/Creature.cs	Creature.MarkDamage override
+ICard.HasSubtype(CardSubtype)	Cards/CurrentTypes.cs	CurrentTypes.HasSubtype
+ICard.HasType(CardType)	Cards/CurrentTypes.cs	CurrentTypes.HasType: a card that is not a permanent on the battlefield
+Card.CardTypes	Cards/Permanent.cs	IsEffectivelyCreature with no layer service
+Card.Subtypes	Cards/Permanent.cs	GetEffectiveSubtypes with no layer service
+CounterCollection.Add(CounterType, int)	Cards/Permanent.cs	status carried to a simulation copy or the face-up card (CR 708.8)
+CounterCollection.Clear()	Cards/Permanent.cs	new object on a zone change and turning face up (CR 400.7, 708.8)
+Permanent.Tap(Player?)	Cards/Permanent.cs	Permanent.Tap() calls Tap(causedBy)
+Permanent.ReverseTap()	Payments/ProducedMana.cs	a reversed mana payment is not an untap (CR 732.1)
+Permanent.HoldTapped()	Combat/Declarations/Declaration.cs	an attacker is tapped while the attack's costs are paid (CR 508.1f)
+Permanent.ReverseTap()	Combat/Declarations/Declaration.cs	a reversed declaration is not an untap (CR 732.1)
+Permanent.MarkDamage(int)	Cards/Planeswalker.cs	Planeswalker.MarkDamage override calls its base
+Card.CardTypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
+Card.Subtypes	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
+Creature.BasePower	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
+Creature.BaseToughness	Effects/ContinuousEffectsService.cs	the layer system seeds from printed values (CR 613.1)
+Permanent.MarkDamage(int)	Effects/DamageFunnel.cs	DamageFunnel
+Planeswalker.MarkDamage(int)	Effects/DamageFunnel.cs	DamageFunnel
+Player.LifeTotal.set	Players/Player.cs	Player.SetLifeTotal, itself banned
+Player.PoisonCounters.set	Players/Player.cs	the player's own counter store and simulation copy
+CounterCollection.Remove(CounterType, int)	Services/CountersService.cs	CountersService.Remove: the counter funnel
+Permanent.Tap(Player?)	Primitives/Fx.cs	Fx.Tap
+Permanent.Untap()	Primitives/Fx.cs	Fx.Untap
+ICard.HasSubtype(CardSubtype)	Events/CardMovedEvent.cs	CardMovedEvent.LkiHasSubtype: a move with no snapshot
+ICard.HasType(CardType)	Events/CardMovedEvent.cs	CardMovedEvent.LkiHasType: a move with no snapshot
+Player.GainLife(int)	Primitives/Fx.cs	Fx.GainLife
+Player.LoseLife(int)	Primitives/Fx.cs	Fx.LoseLife
+CounterCollection.Add(CounterType, int)	Services/CountersService.cs	CountersService.Add: the counter funnel
+CounterCollection.Clear()	Services/CountersService.cs	CountersService.RemoveAll: the counter funnel
+CounterCollection.Add(CounterType, int)	Services/EntryCounters.cs	counters a permanent enters with, replacements applied (CR 614.1c)
+Player.CommitCounters(CounterType, int)	Services/PlayerCountersService.cs	PlayerCountersService.Add: the player counter funnel
+Permanent.EnterTapped()	Services/ZoneService.cs	the zone pipeline (CR 614.1c)
+Permanent.ReverseTap()	Services/ZoneService.cs	an entry that did not happen leaves no tapped status
+new Player	Game/GameBuilder.cs	GameBuilder is the entry point: it seats the players of a game
+new EventBus	Game/GameBuilder.cs	GameBuilder composes a game's services
+new ReplacementBus	Game/GameBuilder.cs	GameBuilder composes a game's services
+new ContinuousEffectsService	Game/GameBuilder.cs	GameBuilder composes a game's services
+new Stack	Game/GameBuilder.cs	GameBuilder composes a game's services
+new TriggerManager	Game/GameBuilder.cs	GameBuilder composes a game's services
+new ZoneService	Game/GameBuilder.cs	GameBuilder composes a game's services
+new StateBasedActions	Game/GameBuilder.cs	GameBuilder composes a game's services
+new StackResolver	Game/GameBuilder.cs	GameBuilder composes a game's services
+new CombatFlow	Game/GameBuilder.cs	GameBuilder composes a game's services
+new PriorityManager	Game/GameBuilder.cs	GameBuilder composes a game's services
+new GameServices	Game/GameBuilder.cs	GameBuilder composes a game's services
+Player.AttachGame(Game)	Game/Game.cs	a Game, which only GameBuilder makes, seats its own players
+new GameDriver	Game/Game.cs	Game.Drive: the driver of a built game, over its own services
+new GameDriver	Simulation/SandboxGame.cs	the driver of the copy GameBuilder.BuildCopy made, over its own services
+new TurnDriver	Game/GameDriver.cs	the game's driver makes its turn driver from the game's services
+new PriorityLoop	Game/TurnDriver.cs	one priority round over the driver's services (CR 117)
+new Player	Players/Player.cs	Player.CloneEmpty: the cloner's copy of a seated player, called by GameBuilder.BuildCopy
+new Stack	Stack/Stack.cs	Stack.CloneFrom: the cloner's list of the copied spells, called by GameBuilder.BuildCopy
+new ReplacementBus	CardData/CardBuildContext.cs	ReplacementsWhileOnBattlefield collects a card's effects in a bus that serves no game
+GameRegistryScope.PushForGame(AttackRestrictionRegistry?)	Game/GameRegistryScope.cs	the parameterless overload of the same class (#4519 deletes both)
+new GameDriver	Game/GameDriver.cs	the driver's own constructors chain to each other
+new PriorityManager	Game/PriorityManager.cs	the class's own constructors chain to each other
+one player of several	Players/Agents/IPlayerAgent.cs	the default answer to a choose-player prompt when an agent returns none of the candidates
+one player of several	Game/GameDriver.cs	a hand-opened game starts on the first seat
+one player of several	Game/TurnManager.cs	the first turn goes to the first seat (CR 103.1: the seats are given in starting order)
+one player of several	Game/SpellSupport.cs	the one seat of a detached game built to read spell definitions
+one player of several	Simulation/GameStateCloner.cs	a per-game value read off any seat
+ICard.CardTypes	Cards/CurrentTypes.cs	CurrentTypes.Types: a card that is not a permanent on the battlefield
+ICard.Subtypes	Cards/CurrentTypes.cs	CurrentTypes.Subtypes: a card that is not a permanent on the battlefield
+class test: Creature	CardData/BuiltCard.cs	definition building: the class a card was built as, asked of a card that is not in a game (no layers apply, CR 613)
+class test: Land	CardData/BuiltCard.cs	definition building: the class a card was built as, asked of a card that is not in a game (no layers apply, CR 613)
+class test: Planeswalker	CardData/BuiltCard.cs	definition building: the class a card was built as, asked of a card that is not in a game (no layers apply, CR 613)
+class test: Artifact	CardData/BuiltCard.cs	definition building: the class a card was built as, asked of a card that is not in a game (no layers apply, CR 613)
+class test: Enchantment	CardData/BuiltCard.cs	definition building: the class a card was built as, asked of a card that is not in a game (no layers apply, CR 613)
+Card.PrintedCardTypes	CardData/AdditiveLandSubtypeBinder.cs	the scope of a layer 4 effect ("each land"): it cannot read the pass it is part of (CR 613.8), so it reads the printed types; a data selector after #4589
+Card.PrintedSubtypes	CardData/OracleActivatedAbilityBinder.cs	a token that is a copy of a creature: copiable values (CR 707.2)
+Card.PrintedSubtypes	Keywords/OffspringAbility.cs	offspring's token is a copy of the creature: copiable values (CR 707.2, 702.175a)
+Card.PrintedSubtypes	Tokens/TokenFactory.cs	a token that is a copy of a token (populate): copiable values (CR 707.2, 701.36a)
+Card.PrintedCardTypes	Tokens/TokenFactory.cs	a token that is a copy of a token (populate): copiable values (CR 707.2, 701.36a)
+Card.PrintedCardTypes	CardData/PrintedCharacteristics.cs	the definition builder: sets a built card's printed types from the card data (CR 205)
+Card.PrintedSubtypes	CardData/PrintedCharacteristics.cs	the definition builder: sets a built card's printed subtypes from the card data (CR 205)
+class test: Planeswalker	Cards/Card.cs	the card model: a Planeswalker object keeps loyalty in its own field, any other class takes the transient loyalty body (CR 712.8e)
+class test: Planeswalker	Effects/CopyEffects.cs	the card model: which object needs a transient loyalty body to copy a planeswalker back face (CR 707.2, 712.8e)
+Card.PrintedCardTypes	Effects/CopyEffects.cs	copiable values (CR 707.2)
+Card.PrintedSubtypes	Effects/CopyEffects.cs	copiable values (CR 707.2)
+class test: Creature	Effects/ContinuousEffect.cs	the layer pass: dispatch to an effect's creature-row overload, and the same class as the fast answer for a later layer (CR 613.1); goes with the legacy evaluation (#4597)
+class test: Creature	Effects/ContinuousEffectsService.cs	the layer pass: a creature row is seeded from the object's class and stripped sources are keyed by it (CR 613.1); goes with the legacy evaluation (#4597)
+class test: Planeswalker	Effects/DamageFunnel.cs	DamageFunnel: damage to a Planeswalker object removes loyalty through its own class (CR 120.3c)
+Card.Subtypes	Effects/EffectiveManaAbilities.cs	the printed side of a comparison: a land has the mana ability of a basic land type it has now and does not print (CR 305.6)
+new Timestamp	Game/TimestampAuthority.cs	the game's one timestamp authority: the only place a CR 613.7 timestamp is made (#4585)
+Card.TakeStamp(Timestamp)	Game/TimestampAuthority.cs	the timestamp authority orders the stamps of objects that entered at once (CR 613.7m)
+AgentRegistry.Store.Agents	Decisions/DecisionChannel.cs	the channel reads who is seated, to ask them and judge the answer
+AgentRegistry.Store.Agents	Players/Agents/AgentRegistry.cs	the registry itself: Get hands the agent out through the channel
+new AgentDecider	Decisions/DecisionChannel.cs	DeciderOf: the channel makes the decider whose answers it judges
+IDecider.Decide<TAnswer>(Decision<TAnswer>, CancellationToken)	Decisions/DecisionChannel.cs	the one call of a decider, followed by Check
+IAdditionalCost.Pay(Player)	Costs/DiscardACardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/DiscardACardOrPayLifeAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/DiscardACardOrPayManaAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/DiscardACreatureCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/EscalateDiscardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/PrintedAdditionalCosts.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/SacrificeAnArtifactOrDiscardCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Costs/SacrificeCreatureOrDiscardCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
+IAdditionalCost.Pay(Player)	Payments/Payment.cs	Payment.Execute pays the components of a TotalCost, once the whole plan is validated (CR 601.2h)
+IBusAwareCost.Pay(Player, IEventBus)	Payments/Payment.cs	Payment.Execute pays the parts of a TotalCost, on the game's bus (CR 602.2b, 701.21)
+ICost.Pay(Player)	Payments/Payment.cs	Payment.Execute pays the parts of a TotalCost, once the whole plan is validated (CR 602.2b, 601.2h)
+IAlternativeCost.PayAtCast(ICard, Player)	Payments/Payment.cs	Payment.Execute pays the alternative cost (CR 118.9)
+ManaPool.Remove(IEnumerable<ManaUnit>)	Payments/Payment.cs	Payment works out on a copy of the pool which units pay a plan
+Player.SpendFor(ManaCost, ManaSpendContext)	Payments/Payment.cs	Payment.Execute spends the mana of the plan (CR 601.2h)
+Player.SpendUnits(IReadOnlyList<ManaUnit>, ICard?)	Payments/Payment.cs	Payment.Execute spends the units the plan names (CR 106.6)
+new ManaPaymentResolver	Payments/PaymentContext.cs	PaymentContext.Search: Payment's own source search
+ManaPool.Remove(IEnumerable<ManaUnit>)	Players/Player.cs	the only writer of a pool: the spends Payment calls
+Player.PayManaUnderSpendContext(ManaCost, ManaSpendContext)	Players/Player.cs	PayMana is PayManaUnderSpendContext with no context; both are banned elsewhere
+Stack.Push(IStackObject)	Stack/OntoTheStack.cs	CR 601.2c, 603.3d, 707.10: the one way onto the stack, which announces the object's targets (#5300); casts, activations, the trigger drain and SpellCopier call it
+PlayerDecisions.AgentOf(Player)	Abilities/ResolutionContext.cs	ResolutionContext.AgentFor and Decisions themselves
+ResolutionContext.AgentFor(Player)	Abilities/ResolutionContext.cs	ResolutionContext.AgentFor and Decisions themselves
+IPlayerAgent.ChooseAndOrderFromHandAsync(Player, IReadOnlyList<ICard>, int, BotIntent, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseAsync(GameContext, ChoiceRequest, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseCardNameAsync(GameContext?, CardNameRequest, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseCardNameAsync(GameContext?, IReadOnlyList<string>, string, string, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseCardsToBottomAsync(GameContext, IReadOnlyList<ICard>, int, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseClashTopOrBottomAsync(GameContext?, ICard, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseColorAsync(GameContext?, string, ManaColor, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseCombatDamageAssignmentAsync(GameContext?, CombatDamageChoice, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseDamageDivisionAsync(GameContext?, ICard, int, IReadOnlyList<object>, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseExploreKeepOnTopAsync(GameContext?, ICard, ICard, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseFromBattlefieldAsync(Player, IReadOnlyList<ICard>, bool, BotIntent, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseFromHandAsync(Player, IReadOnlyList<ICard>, bool, BotIntent, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseFromPileAsync(Player, IReadOnlyList<ICard>, string, bool, BotIntent, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseFromRevealedAsync(GameContext?, IReadOnlyList<ICard>, IReadOnlyList<ICard>, bool, string, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseLibraryPickAsync(GameContext?, IReadOnlyList<ICard>, string, bool, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseModeAmongAsync(GameContext, IReadOnlyList<string>, IReadOnlyList<string?>, IReadOnlyList<BotIntent>?, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseModeAsync(GameContext, IReadOnlyList<string>, IReadOnlyList<BotIntent>?, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseModesAmongAsync(GameContext, IReadOnlyList<string>, int, int, IReadOnlyList<string?>, IReadOnlyList<BotIntent>?, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseModesAsync(GameContext, IReadOnlyList<string>, int, int, IReadOnlyList<BotIntent>?, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseMulliganAsync(GameContext, IReadOnlyList<ICard>, int, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseOptionalAsync(string, BotIntent, string?, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChoosePaymentAsync(GameContext, PaymentRequest, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChoosePileAsync(GameContext?, IReadOnlyList<ICard>, IReadOnlyList<ICard>, string, BotIntent, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChoosePlayerAsync(GameContext?, IReadOnlyList<Player>, string, BotIntent, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChoosePriorityActionAsync(GameContext, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseReplacementOrderAsync(GameContext, IReadOnlyList<string>, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseRevealCardFromHandAsync(GameContext?, IReadOnlyList<ICard>, string, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseScryDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseSubsetToSacrificeAsync(GameContext?, IReadOnlyList<ICard>, int, int, BotIntent, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseSurveilDecisionAsync(GameContext?, IReadOnlyList<ICard>, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseTargetsAsync(GameContext, TargetRequest, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseToPayAsync(GameContext?, PaymentOffer, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseXAsync(GameContext, ICard, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseYesNoAsync(GameContext?, string, string?, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.ChooseYesNoAsync(string, BotIntent, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.DeclareAttackersAsync(GameContext, IReadOnlyList<Permanent>, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.DeclareBlockersAsync(GameContext, IReadOnlyList<Permanent>, IReadOnlyList<Permanent>, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.OrderTriggersAsync(GameContext, IReadOnlyList<ITriggeredAbility>, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+IPlayerAgent.SplitIntoPilesAsync(GameContext?, IReadOnlyList<ICard>, BotIntent, CancellationToken)	Decisions/AgentDecider.cs	the adapter: the one place a prompt method answers a decision (#4613)
+AgentRegistry.Get(Player)	Decisions/PlayerDecisions.cs	the by-hand path of a player of no game, and the agent of a seat for code not yet moved (#4613, step 8.6)
+PtEffects.PumpUntilEndOfTurn(Permanent, int, int)	Definitions/Effects/ModifyPt.cs	the one node that builds a definition's pump (L5, #4623 R11): the leaf files may grow
+AbilityEffects.GrantUntilEndOfTurn(Permanent, string, ObjectTracking)	Definitions/Effects/GrantKeywords.cs	the one node that builds a definition's keyword grant (L5, #4623 R11): the leaf files may grow

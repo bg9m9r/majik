@@ -37,18 +37,18 @@ namespace Majik.Core.CardData.Factories;
 /// keyword-strip activated ability.
 ///
 /// - <b>Static "equipped creature gets +3/+0 and has trample and lifelink"</b>
-///   — two <see cref="AttachedBoostEffect"/> instances:
+///   — two <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> instances:
 ///     - +3/+0 P/T boost (CR 613 Layer 7c) — reads
 ///       <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping
 ///       transfers the boost without re-registration.
 ///     - Granted "Trample" + "Lifelink" (CR 613.1c — Layer 6 ability
-///       addition) via a parallel <see cref="AttachedBoostEffect"/> with
+///       addition) via a parallel <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> with
 ///       <c>grantedKeywords</c> registered at <see cref="Layer.Abilities"/>.
 ///       <see cref="Majik.Core.Combat.CombatAbilities.HasTrample"/> /
 ///       <see cref="Majik.Core.Combat.CombatAbilities.HasLifelink"/> read the
 ///       keyword markers off the equipped creature's working set.
 ///   Both gate on the Warhammer being on the battlefield AND attached
-///   (see <see cref="AttachedBoostEffect.IsActive"/>).
+///   (see <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>).
 /// - <b>Equip {3}</b> — activated ability (CR 702.6) via the shared
 ///   <see cref="EquipActivatedAbility"/> primitive with the Puresteel
 ///   zero-equip cost-provider hook for cycle parity. Sorcery-speed gate +
@@ -116,10 +116,10 @@ public static class LoxodonWarhammerFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 3, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 3, toughness: 0));
 
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     source: card,
                     power: 0,
                     toughness: 0,
@@ -134,8 +134,7 @@ public static class LoxodonWarhammerFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

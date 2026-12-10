@@ -63,7 +63,7 @@ namespace Majik.Core.CardData.Factories;
 ///   restriction at combat block validation. Flagged in
 ///   <see cref="CreateDroneToken"/>'s xmldoc as deferred — same posture
 ///   as Inkmoth Nexus' Infect marker (keyword on the card; mechanic
-///   pipeline not wired). When a CombatRestrictionEffect for
+///   pipeline not wired). When a RuleEffects.Cant for
 ///   "can only block flying" lands (parallels Kappa's CannotBeBlocked
 ///   restriction effect), the Drone token picks up the rider for free.
 /// - <b>Token colour identity</b>: explicit empty
@@ -156,7 +156,7 @@ public static class PinnacleEmissaryFactory
             $"{CardName}: create 1/1 colourless Drone artifact creature token with flying (whenever you cast an artifact spell)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateDroneToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -186,7 +186,7 @@ public static class PinnacleEmissaryFactory
     ///     <see cref="TokenFactory.TokenSpec.Keywords"/>; the
     ///     restriction rider is documented but deferred. When the
     ///     restriction primitive lands (parallels Kappa Cannoneer's
-    ///     <c>CombatRestrictionEffect</c> family) the Drone picks up
+    ///     <c>RuleEffects.Cant</c> family) the Drone picks up
     ///     the rider for free.</item>
     ///   <item>Token colour identity is colourless (explicit empty
     ///     <see cref="TokenFactory.TokenSpec.Colors"/> = <c>[]</c>).</item>

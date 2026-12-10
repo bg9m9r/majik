@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -212,7 +213,7 @@ public class PathToExileTests : IDisposable
         recording.LastLabel.Should().Be("basic land card");
 
         // CR 701.20a — library still shuffled despite zero pick.
-        shuffles.Should().Contain(e => e.Reason == "path-to-exile");
+        shuffles.Should().Contain(e => e.Reason == "search:Path to Exile");
     }
 
     /// <summary>
@@ -220,14 +221,14 @@ public class PathToExileTests : IDisposable
     /// to assert that the engine prompts the agent even on empty
     /// candidates (the silent-no-op regression).
     /// </summary>
-    private sealed class RecordingPickAgent : IPlayerAgent
+    private sealed class RecordingPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int Calls { get; private set; }
         public IReadOnlyList<ICard>? LastCandidates { get; private set; }
         public string? LastLabel { get; private set; }
 
         public Task<ICard?> ChooseLibraryPickAsync(
-            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default)
         {
             Calls++;
@@ -243,7 +244,7 @@ public class PathToExileTests : IDisposable
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotSupportedException();
@@ -289,7 +290,7 @@ public class PathToExileTests : IDisposable
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);
@@ -311,10 +312,10 @@ public class PathToExileTests : IDisposable
     /// whose tutor we want to decline; other prompts go to Alice's
     /// <see cref="ScriptedAgent"/>.
     /// </summary>
-    private sealed class DecliningPickAgent : IPlayerAgent
+    private sealed class DecliningPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
-            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
 
@@ -334,7 +335,7 @@ public class PathToExileTests : IDisposable
             => throw new NotSupportedException();
         public Task<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => throw new NotSupportedException();

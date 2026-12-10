@@ -7,32 +7,31 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
 public class CombatRestrictionEffectTests
 {
-    private static (Player owner, Creature c) MakeCreature(string name, int pow = 2, int tou = 2)
+    private readonly TestGame _game = new();
+
+    // The blocker sits across the table; everything else is Alice's. A placed
+    // creature has no summoning sickness, so it can attack and block.
+    private (Player owner, Creature c) MakeCreature(string name, int pow = 2, int tou = 2)
     {
-        var owner = new Player(name + "Owner", 20);
-        var card = new Creature(name, "", pow, tou, subtypes: new[] { CardSubtype.Bear });
-        card.SetOwner(owner);
-        card.SetController(owner);
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-        // No summoning sickness so it can attack/block.
-        card.ClearSummoningSickness();
+        var owner = name == "Blocker" ? _game.Bob : _game.Alice;
+        var card = _game.Place(owner, new Creature(name, "", pow, tou, subtypes: new[] { CardSubtype.Bear }));
         return (owner, card);
     }
 
     [Fact]
     public void HasRestriction_TargetedEffect_AppliesOnlyToTarget()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var (_, a) = MakeCreature("A");
         var (_, b) = MakeCreature("B");
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, a));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, a));
 
         svc.HasRestriction(a, CombatRestriction.CannotBlock).Should().BeTrue();
         svc.HasRestriction(b, CombatRestriction.CannotBlock).Should().BeFalse();
@@ -41,11 +40,11 @@ public class CombatRestrictionEffectTests
     [Fact]
     public void HasRestriction_MassEffect_AppliesToEveryCreature()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var (_, a) = MakeCreature("A");
         var (_, b) = MakeCreature("B");
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, target: null));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, target: null));
 
         svc.HasRestriction(a, CombatRestriction.CannotBlock).Should().BeTrue();
         svc.HasRestriction(b, CombatRestriction.CannotBlock).Should().BeTrue();
@@ -54,10 +53,10 @@ public class CombatRestrictionEffectTests
     [Fact]
     public void HasRestriction_DistinctRestrictions_DoNotCrossContaminate()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var (_, a) = MakeCreature("A");
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, a));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, a));
 
         svc.HasRestriction(a, CombatRestriction.CannotBlock).Should().BeTrue();
         svc.HasRestriction(a, CombatRestriction.CannotAttack).Should().BeFalse();
@@ -67,10 +66,10 @@ public class CombatRestrictionEffectTests
     [Fact]
     public void HasRestriction_ExpiresAtEndOfTurn()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var (_, a) = MakeCreature("A");
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, a));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, a));
         svc.HasRestriction(a, CombatRestriction.CannotBlock).Should().BeTrue();
 
         svc.ExpireEndOfTurn();
@@ -80,7 +79,7 @@ public class CombatRestrictionEffectTests
     [Fact]
     public void CombatValidator_CanBlock_FalseWhenCannotBlockEffectActive()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var (defender, blocker) = MakeCreature("Blocker");
         var (attackerOwner, attackerCreature) = MakeCreature("Attacker");
         var attacker = new Attacker(attackerCreature, defender);
@@ -88,14 +87,14 @@ public class CombatRestrictionEffectTests
         var v = new CombatValidator(svc);
         v.CanBlock(blocker, attacker, defender).Should().BeTrue(); // baseline
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, blocker));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, blocker));
         v.CanBlock(blocker, attacker, defender).Should().BeFalse();
     }
 
     [Fact]
     public void CombatValidator_CanBlock_FalseWhenAttackerHasCannotBeBlocked()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var (defender, blocker) = MakeCreature("Blocker");
         var (_, attackerCreature) = MakeCreature("Attacker");
         var attacker = new Attacker(attackerCreature, defender);
@@ -103,20 +102,20 @@ public class CombatRestrictionEffectTests
         var v = new CombatValidator(svc);
         v.CanBlock(blocker, attacker, defender).Should().BeTrue();
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotBeBlocked, attackerCreature));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotBeBlocked, attackerCreature));
         v.CanBlock(blocker, attacker, defender).Should().BeFalse();
     }
 
     [Fact]
     public void CombatValidator_CanAttack_FalseWhenCannotAttackEffectActive()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var (active, attacker) = MakeCreature("Attacker");
 
         var v = new CombatValidator(svc);
         v.CanAttack(attacker, active).Should().BeTrue();
 
-        svc.Register(new CombatRestrictionEffect(CombatRestriction.CannotAttack, attacker));
+        svc.Register(RuleEffects.Cant(CombatRestriction.CannotAttack, attacker));
         v.CanAttack(attacker, active).Should().BeFalse();
     }
 }

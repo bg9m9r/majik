@@ -32,12 +32,12 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"This creature has first strike during your turn." (CR 613.1f / CR
 ///   611.2c).</b> A conditional Layer 6 (ability-adding) keyword static,
 ///   implemented via the reusable
-///   <see cref="WhileControllersTurnKeywordStaticEffect"/> — the Layer 6 keyword
-///   sibling of <see cref="WhileControllersTurnPumpEffect"/> (Skophos Reaver's
+///   <see cref="AbilityEffects.HasDuringYourTurn"/> — the Layer 6 keyword
+///   sibling of <see cref="Majik.Core.Effects.PtEffects.DuringYourTurn"/> (Skophos Reaver's
 ///   "during your turn, +2/+0"). The "First strike" grant appears the instant
 ///   the active player becomes this creature's controller (CR 500.1) and lifts
 ///   the instant the turn passes; the gate lives in
-///   <see cref="WhileControllersTurnKeywordStaticEffect.AppliesTo"/> so
+///   <see cref="AbilityEffects.HasDuringYourTurn.AppliesTo"/> so
 ///   <see cref="ContinuousEffectsService.Prune"/> never permanently drops it.
 ///   <see cref="Majik.Core.Combat.CombatAbilities.HasFirstStrike"/> reads the
 ///   granted keyword off the computed working set when an effects service is
@@ -124,12 +124,7 @@ public static class RazorkinNeedleheadFactory
         if (effects != null)
         {
             card.ActiveEffects = effects;
-            effects.Register(new WhileControllersTurnKeywordStaticEffect(
-                card,
-                OwnTurnKeyword,
-                isControllersTurn: () =>
-                    effects.ActivePlayer != null
-                    && ReferenceEquals(effects.ActivePlayer, card.Controller)));
+            effects.Register(AbilityEffects.HasDuringYourTurn(card, OwnTurnKeyword));
         }
 
         // ----------------------------------------------------------------
@@ -142,14 +137,12 @@ public static class RazorkinNeedleheadFactory
         // drawer). No "first draw is free" exception, unlike Orcish
         // Bowmasters — every opponent draw fires, so no per-step counter.
         // ----------------------------------------------------------------
-        var pendingTarget = new Player?[] { null };
-
-        var drawCondition = new EventTriggerCondition<CardDrawnEvent>((e, _) =>
+        var drawCondition = new EventTriggerCondition<CardDrawnEvent>((e, ability) =>
         {
             var drawer = e.Player;
             if (drawer == null) return false;
             if (ReferenceEquals(drawer, card.Controller ?? owner)) return false;
-            pendingTarget[0] = drawer;
+            (ability as TriggeredAbility)?.SetTriggeringPlayer(drawer);
             return true;
         });
 
@@ -159,12 +152,11 @@ public static class RazorkinNeedleheadFactory
             condition: drawCondition,
             effects: new IEffect[]
             {
-                new Effect(
+                Effect.WithContext(
                     $"{CardName}: deal {DamagePerOpponentDraw} damage to the drawing opponent",
-                    () =>
+                    rc =>
                     {
-                        var target = pendingTarget[0];
-                        pendingTarget[0] = null;
+                        var target = rc.TriggeringPlayer; // this firing's "them" (CR 603.2c)
                         if (target == null) return;
                         // CR 119.3 — 1 damage to the drawing opponent. Routed
                         // through Fx.DealDamage(player) → Player.LoseLife so

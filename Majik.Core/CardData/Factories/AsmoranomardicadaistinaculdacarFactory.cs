@@ -2,11 +2,13 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -141,6 +143,10 @@ public static class AsmoranomardicadaistinaculdacarFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
+        // CR 118.9 — the discard-gated {B/R}: the card says it has one, and
+        // the cast options read it from the card.
+        card.SetPrintedDiscardedThisTurnCost(AlternativeManaCost);
+
         // ----------------------------------------------------------------
         // ETB trigger (CR 603.6a):
         //   "When Asmoranomardicadaistinaculdacar enters, you may search
@@ -151,7 +157,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
             $"{CardName}: tutor {TutorTargetName} -> hand, then shuffle",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return TutorCookbookToHandAsync(controller, ctx);
             });
 
@@ -180,7 +186,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
                 if (sacAbility != null
                     && sacAbility.ChosenTargets.Count > 0
                     && sacAbility.ChosenTargets[0].Count > 0
-                    && sacAbility.ChosenTargets[0][0] is Creature target)
+                    && sacAbility.ChosenTargets[0][0] is Permanent target && target.IsEffectivelyCreature())
                 {
                     // CR 119.3 — the target creature is the SOURCE of the
                     // damage and the recipient: it deals 6 to itself.
@@ -195,12 +201,7 @@ public static class AsmoranomardicadaistinaculdacarFactory
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal),
             });
 
         card.AddAbility(sacAbility);
@@ -262,15 +263,14 @@ public static class AsmoranomardicadaistinaculdacarFactory
         bool IsTarget(ICard c) =>
             string.Equals(c.Name, TutorTargetName, StringComparison.Ordinal);
 
-        var agent = ctx.AgentFor(player);
-
         var candidates = player.Zones.Library.GetCards().Where(IsTarget).ToList();
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        $"{TutorTargetName} to put into your hand")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, candidates,
+                    $"{TutorTargetName} to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

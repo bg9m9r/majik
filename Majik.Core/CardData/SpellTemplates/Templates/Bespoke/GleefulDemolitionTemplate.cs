@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -99,17 +100,15 @@ public sealed class GleefulDemolitionTemplate : ISpellTemplate
 
         // CR 115.1 — one "target artifact". Live gatherer: every artifact on
         // every battlefield (CR 301).
-        var targetRequest = new TargetRequest(
-            "target artifact",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: ctx => ctx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .Where(c => c.HasType(CardType.Artifact))
-                .Cast<object>()
-                .ToList());
+        var targetRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "target artifact",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .Where(c => c.HasType(CardType.Artifact))
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
@@ -117,8 +116,9 @@ public sealed class GleefulDemolitionTemplate : ISpellTemplate
             TargetRequests: new[] { targetRequest },
             EffectFactory: p => new IEffect[]
             {
-                new Effect("Gleeful Demolition: destroy target artifact (+ own-artifact Goblins)", () =>
+                Effect.WithContext("Gleeful Demolition: destroy target artifact (+ own-artifact Goblins)", rc =>
                 {
+                    var youPlayer = rc.YouOf(caster);
                     if (p.Targets.Count == 0 || p.Targets[0].Count == 0) return;
                     var resolved = resolver(p.Targets[0][0]);
 
@@ -131,7 +131,7 @@ public sealed class GleefulDemolitionTemplate : ISpellTemplate
                     // controller BEFORE the destroy mutates zones. The whole
                     // spell is one resolution; the past-tense condition reads
                     // the artifact's controller as it exists at resolution start.
-                    var controlledByCaster = ReferenceEquals(target.Controller, caster);
+                    var controlledByCaster = ReferenceEquals(target.Controller, youPlayer);
 
                     // CR 701.7 — Destroy. Indestructible (CR 702.12) /
                     // regeneration (CR 701.15) honoured by the Destroy-reason
@@ -140,7 +140,7 @@ public sealed class GleefulDemolitionTemplate : ISpellTemplate
 
                     if (controlledByCaster)
                     {
-                        CreateGoblinTokens(caster, zones);
+                        CreateGoblinTokens(youPlayer, zones);
                     }
                 }),
             });

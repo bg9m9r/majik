@@ -1,10 +1,12 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -77,17 +79,7 @@ public static class FadingHopeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Bounce, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -105,7 +97,7 @@ public static class FadingHopeFactory
     {
         // CR 608.2b — target must still be a creature on the battlefield, or
         // neither the bounce nor the scry happens.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         var targetOwner = target.Owner;
@@ -139,13 +131,12 @@ public static class FadingHopeFactory
         if (manaValue <= 3)
         {
             var peeked = ScryAction.Peek(caster, 1);
-            if (peeked.Count > 0)
+            if (!ScryAction.NothingToSee(caster, 1, peeked))
             {
-                var agent = ctx.AgentFor(caster);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(caster))
                 {
-                    decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                    decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
                         .ConfigureAwait(false);
                 }
                 else
@@ -154,7 +145,7 @@ public static class FadingHopeFactory
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                ScryAction.Apply(caster, peeked.Count, decision);
+                ScryAction.Apply(caster, 1, decision);
             }
         }
     }

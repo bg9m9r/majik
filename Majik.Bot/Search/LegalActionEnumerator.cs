@@ -30,23 +30,6 @@ internal static class LegalActionEnumerator
     /// INCLUDING Pass. Pure enumeration — no scoring. Single source of truth
     /// shared by PriorityPolicy (which scores these) and the bot search.
     /// </summary>
-    /// <summary>
-    /// CR 601.2c — a spell can be cast only if its required targets exist (for
-    /// a modal spell: enough modes have them). Uses the engine's own
-    /// definition and feasibility check, the one the live legal-actions list
-    /// uses, so the bot stops proposing casts the engine can only rewind.
-    /// With no definition resolver (a bare test context) every spell passes.
-    /// An instant or sorcery the dispatcher has no definition for is not
-    /// proposed (CR 608.2: casting it would do nothing).
-    /// </summary>
-    private static bool TargetsExist(ICard card, Player self, GameContext ctx)
-    {
-        if (Majik.Core.Game.SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
-        return ctx.SpellDefinitions?.Invoke(card, self) is not { } definition
-            || (Majik.Core.Targeting.TargetFeasibility.HasLegalTargets(definition, ctx)
-                && Majik.Core.Players.Agents.TargetPoolDefaults.HasOpposingStackTarget(definition, ctx));
-    }
-
     public static IReadOnlyList<PriorityAction> ForPriority(GameContext ctx, Player self)
     {
         // #3673 — the bot chooses among the actions the ENGINE offers: the
@@ -87,18 +70,28 @@ internal static class LegalActionEnumerator
                 case PriorityAction.CastSpell cast when GivenUp(cast) is not null:
                     if (!cheapestGiveUp.Contains(cast)) continue;
                     if (!BotAimsIt(cast.Card, self, ctx)) continue;
+                    // #4318 — nor a free cast whose effect is empty now.
+                    if (IsEmptyCast(ctx, self, cast)) continue;
                     break;
                 case PriorityAction.CastSpell cast when cast.MdfcBackFace != true:
                     if (!BotAimsIt(cast.Card, self, ctx)) continue;
                     // #3961 — not for an X that does nothing (a Walking
                     // Ballista at X = 0 dies; a Chalice at 0 locks nothing).
                     if (cast.AlternativeCost is null && XCastRule.WastesTheCard(ctx, self, cast.Card)) continue;
+                    // #4318 / #3899 — not a spell whose effect is empty now (a
+                    // sweeper with nothing to sweep, X damage at X = 0).
+                    if (IsEmptyCast(ctx, self, cast)) continue;
                     break;
                 // #3981 — not an activation whose resolution would change
                 // nothing now (the gate's no-change rule, applied before
                 // choosing): the ability declares what it acts on.
                 case PriorityAction.ActivateAbility { Ability: ActivatedAbility idle }
-                    when idle.WouldChangeSomething is { } acts && !acts(ctx):
+                    when !idle.WouldChangeAnythingNow(ctx):
+                    continue;
+                // #3898 — nor a loyalty ability whose "you may ... when you do"
+                // the bot would decline: only its cost would remain.
+                case PriorityAction.ActivateLoyaltyAbility { Ability: LoyaltyAbility optional }
+                    when !optional.WouldChangeAnythingNow(ctx):
                     continue;
                 // CR 701.34 — an ability that only proliferates is offered only
                 // when it is worth its cost (ProliferateActivationPolicy): never
@@ -122,6 +115,19 @@ internal static class LegalActionEnumerator
         }
         return result;
     }
+
+    /// <summary>
+    /// #4318 — a cast whose effect is empty now (<see cref="EmptySpellRule"/>).
+    /// A suspend is not judged: the spell is cast turns later, from exile.
+    /// </summary>
+    private static bool IsEmptyCast(GameContext ctx, Player self, PriorityAction.CastSpell cast) =>
+        cast.AlternativeCost is not Majik.Core.Costs.SuspendAlternativeCost
+        && EmptySpellRule.DoesNothing(ctx, self, cast.Card, free: cast.AlternativeCost is not null,
+            // CR 107.3b � an alternative cost whose exiled card defines X (a Shoal).
+            freeX: cast.AlternativeCost is Majik.Core.Costs.PrintedAlternativeCost printed
+                ? Majik.Core.Players.Agents.AlternativeCostXPolicy.XFor(
+                    printed, cast.Card, ctx.SpellDefinitions?.Invoke(cast.Card, self), ctx, self)
+                : null);
 
     /// <summary>The card an evoke or pitch cost exiles from hand, if any.</summary>
     private static ICard? GivenUp(PriorityAction.CastSpell cast) => cast.AlternativeCost switch
@@ -151,53 +157,6 @@ internal static class LegalActionEnumerator
             .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
 
     // ── Helpers (same semantics as PriorityPolicy's private equivalents) ────────
-
-    /// <summary>
-    /// Affordability check for an activated ability — symmetric with spell
-    /// casting (CR 602.2 / 116.2a).
-    ///
-    /// <para>
-    /// The mana portion of the cost is checked against
-    /// <paramref name="manaAvailable"/> (= <see cref="UntappedManaSources"/>),
-    /// which includes both floating mana and untapped tappable sources.  This
-    /// matches the approximation used for spell casting and mirrors how
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> auto-taps sources to
-    /// pay mana costs at resolution.
-    /// </para>
-    ///
-    /// <para>
-    /// Non-mana costs (e.g. <c>{T}</c>, sacrifice, pay-life) keep their
-    /// existing <see cref="ICost.CanPay"/> check, which evaluates the actual
-    /// game-state condition (untapped + not summoning-sick for tap costs,
-    /// controller match for sacrifice, sufficient life for pay-life).
-    /// </para>
-    ///
-    /// <para>
-    /// Like <see cref="ApproxCmc"/>, this is colour-blind — it does not
-    /// verify that the available mana can satisfy the colour requirement.
-    /// The anti-spin memos and the engine's action-validator handle the rare
-    /// case where a colour mismatch prevents the cost from actually being paid
-    /// at resolution.
-    /// </para>
-    /// </summary>
-    internal static bool CanAffordAbility(IActivatedAbility ability, Player self, int manaAvailable)
-    {
-        foreach (var cost in ability.Costs)
-        {
-            if (cost is Majik.Core.Costs.ManaCostCost manaCostCost)
-            {
-                // Mana portion: affordable by tapping — same model as casting.
-                if (manaCostCost.Cost.CheapestTotal > manaAvailable)
-                    return false;
-            }
-            else if (!cost.CanPay(self))
-            {
-                // Non-mana cost: tap, sacrifice, pay-life, etc.
-                return false;
-            }
-        }
-        return true;
-    }
 
     /// <summary>
     /// Converted mana cost via the engine's parser. Matches the convention

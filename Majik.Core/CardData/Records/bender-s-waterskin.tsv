@@ -1,0 +1,5 @@
+card	line	proved by	text
+Bender's Waterskin	hash	fdf3b36106e7ac8a	
+Bender's Waterskin	0	-	{3} Artifact
+Bender's Waterskin	1	-	Untap this artifact during each other player's untap step.
+Bender's Waterskin	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

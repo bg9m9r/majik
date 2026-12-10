@@ -1,0 +1,4 @@
+card	line	proved by	text
+Obelisk of Bant	hash	046415533d02654d	
+Obelisk of Bant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Obelisk of Bant	1	family:tap-for-mana(G or W or U)	{T}: Add {G}, {W}, or {U}.

@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
@@ -69,11 +70,7 @@ public static class RapidHybridizationFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -84,7 +81,7 @@ public static class RapidHybridizationFactory
                         $"{CardName}: destroy target creature + create 3/3 Frog Lizard token",
                         () =>
                         {
-                            if (raw is not Creature target) return;
+                            if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                             // CR 608.2b — resolution-time legality check.
                             if (target.Zone != ZoneType.Battlefield) return;

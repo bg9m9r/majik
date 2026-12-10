@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -155,7 +156,6 @@ public static class WitchsCottageFactory
 
                 owner.Zones.Graveyard.RemoveCard(target);
                 owner.Zones.Library.InsertCardAt(0, target);
-                target.SetZone(ZoneType.Library);
             });
 
         etb = new TriggeredAbility(
@@ -172,11 +172,7 @@ public static class WitchsCottageFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target creature card in your graveyard")),
             });
 
         land.AddAbility(etb);
@@ -193,6 +189,6 @@ public static class WitchsCottageFactory
     /// after retype effects, etc.).
     /// </summary>
     private static int CountOtherSwamps(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Count(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Swamp));
 }

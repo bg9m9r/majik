@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="MasterOfEtheriumFactory.CountArtifactsControlled"/> helper,
 ///   CR 109.5 "you control").
 /// - <b>Resolve — +2/+1 until end of turn</b>: registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2, +1) on the Exemplar's own
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +1) on the Exemplar's own
 ///   <see cref="Creature.ActiveEffects"/> (Layer 7c CR 613.1g; expiry
 ///   CR 514.2). When <see cref="Creature.ActiveEffects"/> is null (shape-only
 ///   tests with no live
@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///   artifacts, it also gains first strike until end of turn." (CR 702.7).
 ///   Read as a SEPARATE conditional within the same resolving ability, not a
 ///   second intervening-if: when the artifact count is &gt;= 3 a parallel
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("First strike", Layer 6
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("First strike", Layer 6
 ///   CR 613.1c) is registered on the same ActiveEffects. The three-or-more
 ///   set is a superset of the one-or-more set, so first strike is only ever
 ///   granted alongside the +2/+1.
@@ -123,10 +123,10 @@ public static class ToolcraftExemplarFactory
         // control gate is enforced at resolution (the pump is self-targeted,
         // no TargetRequest).
         // ----------------------------------------------------------------
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: at beginning of combat, if you control an artifact, "
                 + $"gets +{PumpPower}/+{PumpToughness}; with 3+ artifacts also gains first strike (until end of turn)",
-            () =>
+            rc =>
             {
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — no-op, mirroring Plated Geopede.
@@ -135,7 +135,8 @@ public static class ToolcraftExemplarFactory
                 // CR 603.4 — intervening-if rechecked on resolution. Count
                 // artifacts the controller controls (CR 109.5). Self does NOT
                 // count: Toolcraft Exemplar is a creature, not an artifact.
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = rc.You(card);
                 var artifacts = MasterOfEtheriumFactory.CountArtifactsControlled(controller);
 
                 // "if you control an artifact" — at least one.
@@ -144,7 +145,7 @@ public static class ToolcraftExemplarFactory
                 // "this creature gets +2/+1 until end of turn" (Layer 7c,
                 // CR 613.1g; expiry CR 514.2).
                 card.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
 
                 // "If you control three or more artifacts, it also gains
                 // first strike until end of turn." (CR 702.7 — Layer 6 keyword
@@ -152,7 +153,7 @@ public static class ToolcraftExemplarFactory
                 if (artifacts >= FirstStrikeThreshold)
                 {
                     card.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(card, "First strike"));
+                        AbilityEffects.GrantUntilEndOfTurn(card, "First strike"));
                 }
             });
 

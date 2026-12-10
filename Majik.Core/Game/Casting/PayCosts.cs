@@ -1,0 +1,50 @@
+using System.Collections.Immutable;
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Costs;
+using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Effects;
+using Majik.Core.Events;
+using Majik.Core.Game.Proposals;
+using Majik.Core.Payments;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
+
+namespace Majik.Core.Game.Casting;
+
+/// <summary>CR 601.2h for a spell (<see cref="PayCostsStage{TProposal,TContext}"/>),
+/// and what the spell keeps of its payment.</summary>
+internal sealed class PayCosts : PayCostsStage<CastProposal, CastStageContext>, ICastStage
+{
+    /// <summary>The dry run: 601.2g's has shown the total can be paid.</summary>
+    public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context) => proposal;
+
+    protected override void Paid(CastProposal proposal, PaymentReceipt receipt)
+    {
+        if (proposal.Payment is not { } payment) return;
+        StampWhatWasSpent(proposal, receipt);
+        payment.WhenPaid?.Invoke(receipt);
+    }
+
+    /// <summary>What the spell, and the permanent it becomes, knows about its
+    /// payment: the colours spent (CR 702.44b, "{R}{R} was spent") and whether
+    /// its madness cost was paid (CR 702.35c).</summary>
+    private static void StampWhatWasSpent(CastProposal proposal, PaymentReceipt receipt)
+    {
+        if (proposal.Card is not Card card) return;
+        card.SetPendingCastColorCounts(receipt.ColorCounts);
+        if (proposal.Alternative is ExileCastAlternativeCost
+            && card.RuntimeExileCastIsMadness
+            && ReferenceEquals(card.RuntimeExileCastAllowedCaster, proposal.Caster))
+        {
+            card.MarkCastForMadness(proposal.X);
+        }
+        else
+        {
+            card.ClearCastForMadness();
+        }
+    }
+}

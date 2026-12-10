@@ -72,6 +72,15 @@ public class CostReductionAbility : IAbility
     /// CR 702.41), or null. <see cref="Abilities.KeywordEnforcement"/> reads it.</summary>
     public string? KeywordName { get; init; }
 
+    /// <summary>CR 601.2f — the reduction depends on the spell's chosen
+    /// targets, so its total is priced per target.</summary>
+    public bool ReadsTargets { get; init; }
+
+    /// <summary>CR 118.7 — the colour of mana the amount takes off ("costs {U}
+    /// less for each ..."), or null for generic mana. What the cost does not
+    /// require of that colour comes off its generic part (CR 118.7b-c).</summary>
+    public ManaColor? Color { get; init; }
+
     public CostReductionAbility(int perInstance, Func<ICard, bool> predicate, string description)
     {
         if (perInstance <= 0) throw new ArgumentOutOfRangeException(nameof(perInstance));
@@ -112,7 +121,7 @@ public class CostReductionAbility : IAbility
     }
 
     public static CostReductionAbility AffinityFor(CardType type) =>
-        new(1, c => c.HasType(type), $"Affinity for {type.ToString().ToLowerInvariant()}s") { KeywordName = "Affinity" };
+        new(1, c => CurrentTypes.HasType(c, type), $"Affinity for {type.ToString().ToLowerInvariant()}s") { KeywordName = "Affinity" };
 }
 
 /// <summary>
@@ -302,9 +311,10 @@ public static class CostReduction
     /// <summary>
     /// CR 107.3a / 601.2f — the largest X, from <paramref name="upTo"/> down
     /// to 0, whose TOTAL cost (<see cref="TotalCost"/> with that X: every tax,
-    /// reduction and minimum applied) <paramref name="canPay"/> accepts; null
-    /// when not even X = 0 can be paid. The one way a player who chooses X by
-    /// rule (the bot) sizes it, so the X chosen is never reversed at payment.
+    /// reduction and minimum applied) <paramref name="canPay"/> accepts, among
+    /// the X the spell may be announced with (<see cref="IsXAllowed"/>); null
+    /// when none is. The one way a player who chooses X by rule (the bot) sizes
+    /// it, so the X chosen is never reversed.
     /// </summary>
     public static int? LargestAffordableX(
         ICard card,
@@ -317,7 +327,60 @@ public static class CostReduction
     {
         ArgumentNullException.ThrowIfNull(canPay);
         for (var x = Math.Max(0, upTo); x >= 0; x--)
-            if (canPay(TotalCost(card, caster, allPlayers, alternative, additional, xValue: x))) return x;
+            if (IsXAllowed(card, caster, x, alternative)
+                && canPay(TotalCost(card, caster, allPlayers, alternative, additional, xValue: x))) return x;
+        return null;
+    }
+
+    /// <summary>
+    /// CR 601.2e — whether no "can't cast" effect forbids the spell once
+    /// <paramref name="x"/> is announced for it: a mana-value restriction (Void
+    /// Winnower, Sanctum Prelate) reads the X. The test the cast itself applies.
+    /// True for a card with no {X} in its cost: an X asked of it is not part of
+    /// casting it.
+    /// </summary>
+    public static bool IsXAllowed(ICard card, Player caster, int x, IAlternativeCost? alternative = null)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(caster);
+        return !ManaCost.Parse(card.ManaCost ?? "").HasX
+            || Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, CastFaces.For(card, alternative), x) is null;
+    }
+
+    /// <summary>
+    /// #4437 — CR 601.3a: the smallest X the cast may be announced with, or null
+    /// when no X passes and it can't be begun. A "can't cast" effect does not
+    /// stop a proposal that a choice made in it could satisfy: here X
+    /// (CR 601.2b), part of the mana value on the stack (CR 202.3e). The card is
+    /// read as it reads now, which is the spell being cast. Each X is asked of
+    /// the same gate the cast applies once it is announced (CR 601.2e).
+    /// </summary>
+    internal static int? LeastAllowedX(ICard card, Player caster, IAlternativeCost? alternative = null)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(caster);
+        bool Allows(int x) => Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, face: null, x) is null;
+
+        // CR 107.3b — a cost may declare X itself (a Shoal): no other choice.
+        if (alternative is IAlternativeCostWithX declared) return Allows(declared.X) ? declared.X : null;
+        if (Allows(0)) return 0;
+
+        // Another X changes nothing unless the mana cost has {X} (202.3e) and
+        // the cost being paid lets the caster choose it (107.3a/b). Suspending
+        // asks whether the card could be cast from hand (CR 702.62a).
+        if (card is not Card { ManaCostValue.XSymbols: > 0 } spell
+            || !Majik.Core.Game.SpellX.IsAnnounced(definition: null, TotalCost(
+                spell, caster, allPlayers: null,
+                alternative is SuspendAlternativeCost ? null : alternative, face: spell.CastFace)))
+        {
+            return null;
+        }
+
+        // Two past the highest value any effect names, only parity still varies
+        // with X, so no larger X can be the first allowed one.
+        var highest = Majik.Core.Rules.CastingRestrictions.HighestRestrictedManaValue + 2;
+        for (var x = 1; x <= highest; x++)
+            if (Allows(x)) return x;
         return null;
     }
 
@@ -373,22 +436,30 @@ public static class CostReduction
             return partPayment.PayPartOf(locked);
         }
         // A face cast (a half, an adventure, a back face) starts from the
-        // face's own mana cost, which the card now reads as.
-        var start = alternative is null or IFaceCastCost
+        // face's own mana cost, which the card now reads as; one cast without
+        // paying it starts from nothing (CR 118.9).
+        var paysFace = alternative is null or IFaceCastCost { WithoutPayingManaCost: false };
+        var start = paysFace
             ? ManaCost.Parse(card.ManaCost ?? "")
-            : alternative.AlternativeManaCost;
+            : alternative!.AlternativeManaCost;
         // CR 107.3 / 601.2f — once X is chosen the total includes it. An
         // alternative cost with no {X} ignores it; the spell's own cost adds it
         // even where the engine's cost string omits the {X} (as it always did).
         // Each {X} symbol is paid with X (CR 107.3): WithXPaid charges X per
         // symbol the cost counts ({X}{X} with X = 2 adds four).
-        if (xValue is { } x && (start.HasX || alternative is null or IFaceCastCost)) start = start.WithXPaid(Math.Max(0, x));
-        start = KickerAdditionalCost.AddManaPaidWithSpell(start, additional);
-        // CR 601.2f — an "or pay {N}" additional cost paid with mana adds it
-        // to the total, which the mana payment pays (lands included).
+        if (xValue is { } x && (start.HasX || paysFace)) start = start.WithXPaid(Math.Max(0, x));
+        // CR 601.2f, 118.8 — each additional cost's mana (a kicker, an "or
+        // pay {N}" paid with mana) joins the total, which the one mana
+        // payment pays (lands included).
         if (additional != null)
             foreach (var orMana in additional.OfType<IAddsManaToTotalCost>())
                 if (orMana.ManaAddedToTotal(caster, card) is { } mana) start = start.Combine(mana);
+        // CR 903.8 / 118.9d — the commander tax: an additional cost the game
+        // itself adds to a cast from the command zone, whatever way it is cast.
+        // Stated here, in the one total, so that the cast, the offer and every
+        // bound on X read the same amount.
+        if (caster.Game?.Commanders.TaxOn(card, caster) is > 0 and var tax)
+            start = start.Combine(ManaCost.Parse("{" + tax + "}"));
         var paidReduction = 0;
         if (additional != null)
             foreach (var reduces in additional.OfType<IReducesTotalCost>())
@@ -466,6 +537,12 @@ public static class CostReduction
         // CR 601.2f — a reduction paid for with an additional cost (a March's
         // exiled cards) joins the other reductions.
         var totalReduction = Math.Max(0, paidReduction);
+        Dictionary<ManaColor, int>? coloured = null;
+        void Reduce(ManaColor? color, int amount)
+        {
+            if (color is not { } of) totalReduction += amount;
+            else (coloured ??= [])[of] = coloured.GetValueOrDefault(of) + amount;
+        }
         if (reducers.Count > 0)
         {
             var battlefield = caster.Zones.Battlefield.GetCards().ToList();
@@ -481,7 +558,7 @@ public static class CostReduction
                     // caster-only roster and Opponents is empty (the reducer
                     // sees no opponent board, contributes per its own logic).
                     reducerContext ??= new ReducerContext(caster, allPlayers);
-                    totalReduction += Math.Max(0, r.ContextReducer(reducerContext.Value));
+                    Reduce(r.Color, Math.Max(0, r.ContextReducer(reducerContext.Value)));
                     continue;
                 }
 
@@ -492,7 +569,7 @@ public static class CostReduction
                     // Domain is computed against the caster's battlefield
                     // and may dwarf the printed generic; floor-at-zero is
                     // enforced below.
-                    totalReduction += Math.Max(0, r.TotalReducer(caster));
+                    Reduce(r.Color, Math.Max(0, r.TotalReducer(caster)));
                     continue;
                 }
 
@@ -501,7 +578,7 @@ public static class CostReduction
                 // battlefield); excluding by InstanceId is defensive.
                 var count = battlefield.Count(c =>
                     c.InstanceId != card.InstanceId && r.Predicate(c));
-                totalReduction += count * r.PerInstance;
+                Reduce(r.Color, count * r.PerInstance);
             }
         }
 
@@ -511,14 +588,15 @@ public static class CostReduction
         // Reducer permanent itself doesn't need to exclude — the spell being
         // cast is on the stack, not the battlefield. Folds into the same
         // floor-at-zero bucket as the printed reducers below.
-        foreach (var perm in caster.Zones.Battlefield.GetCards())
+        // The caster's floating reductions (a resolved "until your next turn"
+        // effect) join them.
+        foreach (var red in caster.Zones.Battlefield.GetCards()
+            .SelectMany(perm => perm.Abilities.OfType<SpellCostReductionAbility>())
+            .Concat(caster.SpellCostReductions))
         {
-            foreach (var red in perm.Abilities.OfType<SpellCostReductionAbility>())
-            {
-                if (!red.Predicate(card)) continue;
-                var delta = red.Reduction(card, caster);
-                if (delta > 0) totalReduction += delta;
-            }
+            if (!red.Predicate(card)) continue;
+            var delta = red.Reduction(card, caster);
+            if (delta > 0) totalReduction += delta;
         }
 
         var totalIncrease = 0;
@@ -544,8 +622,23 @@ public static class CostReduction
             }
         }
 
+        // CR 118.7b-c — coloured reductions take their colour's symbols; the
+        // rest of each joins the generic reduction.
+        int Take(ManaColor color, int required)
+        {
+            var amount = coloured?.GetValueOrDefault(color) ?? 0;
+            totalReduction += Math.Max(0, amount - required);
+            return Math.Max(0, required - amount);
+        }
+        var white = Take(ManaColor.White, cost.White);
+        var blue = Take(ManaColor.Blue, cost.Blue);
+        var black = Take(ManaColor.Black, cost.Black);
+        var redLeft = Take(ManaColor.Red, cost.Red);
+        var green = Take(ManaColor.Green, cost.Green);
+
         var newGeneric = Math.Max(0, cost.Generic + totalIncrease - totalReduction);
         var result = cost.WithGeneric(newGeneric);
+        if (coloured != null) result = result.WithPlainPips(result.Generic, white, blue, black, redLeft, green);
 
         // CR 601.2f — a minimum (Trinisphere) applies to the total last, after
         // every increase and reduction. Once X is chosen it has been folded in

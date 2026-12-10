@@ -1,0 +1,26 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+
+namespace Fixture;
+
+public static class Factory
+{
+    // Another card's controller is "its controller", not "you": left alone, and not a site.
+    public static TriggeredAbility Build(Creature card, Creature target, Player owner) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            new Effect("not me", () => (target.Controller ?? owner).LoseLife(1)),
+        });
+
+    // Not a triggered ability.
+    public static OtherAbility Other(Creature card, Player owner) =>
+        new OtherAbility(card, owner, effects: new IEffect[]
+        {
+            new Effect("other", () => (card.Controller ?? owner).LoseLife(1)),
+        });
+
+    // Outside the effects of a triggered ability: the condition and the intervening-if are not resolution.
+    public static TriggeredAbility Gate(Creature card, Player owner) =>
+        new TriggeredAbility(card, owner, interveningIf: () => (card.Controller ?? owner) != null);
+}

@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -38,9 +39,9 @@ namespace Majik.Core.CardData.Factories;
 ///   for (a) the target being a live <see cref="Creature"/> on the battlefield
 ///   (CR 608.2b), and (b) the target NOT being Oliphaunt itself ("another").
 ///   On a legal target:
-///   - Registers <see cref="PumpUntilEndOfTurnEffect"/>(+2, 0) on the
+///   - Registers <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, 0) on the
 ///     target's <see cref="Creature.ActiveEffects"/> (CR 613.1g Layer 7c).
-///   - Registers <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample") on
+///   - Registers <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Trample") on
 ///     the same service (CR 613.1c Layer 6 / CR 514.2).
 ///   When <see cref="Creature.ActiveEffects"/> is null (shape-only test path),
 ///   both registrations are no-ops.
@@ -144,7 +145,7 @@ public static class OliphantFactory
         //     battlefield (CR 608.2b illegal-target fizzle);
         //   - no-ops if the target is Oliphaunt itself ("another" rider);
         //   - otherwise registers PumpUntilEndOfTurnEffect(+2, 0) +
-        //     GrantKeywordUntilEndOfTurnEffect("Trample") on the target's
+        //     AbilityEffects.GrantUntilEndOfTurn("Trample") on the target's
         //     ActiveEffects (null → no-op, shape-only path).
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
@@ -160,7 +161,7 @@ public static class OliphantFactory
                 var raw = chosen[0][0];
 
                 // CR 608.2b — target must still be a Creature on the battlefield.
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
                 // "Another" — Oliphaunt cannot target itself.
@@ -173,11 +174,11 @@ public static class OliphantFactory
 
                 // CR 613.1g Layer 7c — +2/+0 until end of turn.
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, AttackPumpPower, AttackPumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(target, AttackPumpPower, AttackPumpToughness));
 
                 // CR 613.1c Layer 6 / CR 702.19 — grant Trample until end of turn.
                 target.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, "Trample"));
+                    AbilityEffects.GrantUntilEndOfTurn(target, "Trample"));
             });
 
         attackTrigger = new TriggeredAbility(
@@ -188,21 +189,10 @@ public static class OliphantFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CombatTrick,
-                    // Live candidate gatherer — another creature the controller
-                    // controls on the battlefield (not Oliphaunt itself, CR 109.5
-                    // "another").
-                    CandidateGatherer: ctx => (card.Controller ?? owner).Zones.Battlefield
-                        .GetCards()
-                        .OfType<Creature>()
-                        .Where(c => !ReferenceEquals(c, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("another target creature you control"),
+                    BotIntent.CombatTrick,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(attackTrigger);

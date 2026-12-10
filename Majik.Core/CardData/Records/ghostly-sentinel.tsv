@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ghostly Sentinel	hash	9ff355d7f3ad7416	
+Ghostly Sentinel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Kor Spirit 3/3
+Ghostly Sentinel	1	family:combat-keyword(flying;vigilance)	Flying, vigilance

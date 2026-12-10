@@ -1,10 +1,12 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -56,9 +58,6 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - <b>Opponent-chooses sac prompt UI</b>: agent receives the full
 ///   creature/planeswalker list. Portal decision panel wiring deferred.
-/// - <b>Multi-opponent targeting</b>: "target opponent" limits the trigger to
-///   exactly one chosen opponent. In multiplayer the caster picks which
-///   opponent to target; v1 test fixtures target a single opponent directly.
 ///
 /// CR references: 702.9 (Flying), 603.1 / 603.6a (triggered abilities),
 /// 508.1f (attack trigger), 701.16 (sacrifice), 701.8 (discard), 119.3
@@ -126,20 +125,16 @@ public static class ArchonOfCrueltyFactory
         TriggeredAbility? attackTrigger = null;
 
         IEffect BuildEffect(Func<TriggeredAbility?> getTrigger, string label) =>
-            Effect.WithContext(
+            new Effect(
                 $"{CardName}: {label} — target opponent sacs creature/planeswalker, discards, loses {LifeSwing}; you draw, gain {LifeSwing}",
-                rc => ResolveTriggerBody(getTrigger(), card, owner, targetAgent, ResolvingGame.EventBus(rc, eventBus)));
+                rc => ResolveTriggerBodyAsync(getTrigger(), rc.You(card), targetAgent, ResolvingGame.EventBus(rc, eventBus)));
 
         // ----------------------------------------------------------------
         // ETB trigger — "Whenever this creature enters, …"
         // CR 603.1 / CR 603.6a. Fires on CardMovedEvent → Battlefield for
         // this card specifically.
         // ----------------------------------------------------------------
-        var targetRequest = new TargetRequest(
-            Description: "target opponent",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>());
+        var targetRequest = TargetRequest.For(TargetSpec.Opponent());
 
         etbTrigger = new TriggeredAbility(
             source: card,
@@ -173,22 +168,20 @@ public static class ArchonOfCrueltyFactory
     }
 
     // --- Trigger body (CR 701.16 / 701.8 / 119.3 / 120.1) -----------------
-    private static void ResolveTriggerBody(
+    private static async ValueTask ResolveTriggerBodyAsync(
         TriggeredAbility? trigger,
-        Creature card,
-        Player owner,
+        Player controller,
         IPlayerAgent? targetAgent,
         IEventBus? eventBus)
     {
-        var controller = card.Controller ?? owner;
         var opponent = ResolveTargetOpponent(trigger);
         if (opponent is null) return; // no target chosen → no-op
 
         // Step 1: opponent sacrifices a creature or planeswalker (CR 701.16).
-        SacrificeCreatureOrPlaneswalker(opponent, targetAgent, eventBus);
+        await SacrificeCreatureOrPlaneswalkerAsync(opponent, targetAgent, eventBus).ConfigureAwait(false);
 
         // Step 2: opponent discards a card (CR 701.8).
-        OpponentDiscards(opponent, targetAgent);
+        await OpponentDiscardsAsync(opponent, targetAgent).ConfigureAwait(false);
 
         // Step 3: opponent loses 3 life (CR 119.3).
         Fx.LoseLife(opponent, LifeSwing);
@@ -211,7 +204,7 @@ public static class ArchonOfCrueltyFactory
         return trigger.ChosenTargets[0][0] as Player;
     }
 
-    private static void SacrificeCreatureOrPlaneswalker(
+    private static async ValueTask SacrificeCreatureOrPlaneswalkerAsync(
         Player opponent,
         IPlayerAgent? targetAgent,
         IEventBus? eventBus)
@@ -220,12 +213,12 @@ public static class ArchonOfCrueltyFactory
         // with CardType.Creature OR CardType.Planeswalker controlled by opponent.
         // CR 701.21a — every such permanent the opponent controls, whoever owns it.
         var sacCandidates = SacrificeChoice.Eligible(opponent,
-                c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
+                SacrificeChoice.IsCreatureOrPlaneswalker)
             .Cast<ICard>()
             .ToList();
         if (sacCandidates.Count == 0) return; // no-op for this step only.
 
-        var sacPick = PickSacrificeTarget(opponent, sacCandidates, targetAgent);
+        var sacPick = await PickSacrificeTargetAsync(opponent, sacCandidates, targetAgent).ConfigureAwait(false);
         // CR 701.16 — sacrifice bypasses Indestructible (CR 702.12) and
         // regeneration (CR 701.15). CR 701.16a — the opponent (the permanent's
         // controller) is the sacrificing player. With a bus, publish a
@@ -234,7 +227,7 @@ public static class ArchonOfCrueltyFactory
         // fall back to the bare publish-nothing overload (legacy posture).
         if (eventBus != null)
         {
-            Fx.Sacrifice(sacPick, opponent, eventBus);
+            Fx.Sacrifice(sacPick);
         }
         else
         {
@@ -242,45 +235,29 @@ public static class ArchonOfCrueltyFactory
         }
     }
 
-    private static ICard PickSacrificeTarget(
+    private static async ValueTask<ICard> PickSacrificeTargetAsync(
         Player opponent,
         List<ICard> sacCandidates,
         IPlayerAgent? targetAgent)
     {
         if (targetAgent == null) return sacCandidates[0];
 
-        var pick = targetAgent
-            .ChooseFromBattlefieldAsync(opponent, sacCandidates, BotIntent.Sacrifice)
-            .GetAwaiter().GetResult();
-
-        if (pick == null
-            || pick.Zone != ZoneType.Battlefield
-            || (!pick.HasType(CardType.Creature) && !pick.HasType(CardType.Planeswalker))
-            || !ReferenceEquals(pick.Controller, opponent))
-        {
-            return sacCandidates[0];
-        }
-        return pick;
+        return await AgentDecisions.Of(targetAgent)
+            .FromBattlefieldAsync(opponent, sacCandidates, BotIntent.Sacrifice)
+            .ConfigureAwait(false);
     }
 
-    private static void OpponentDiscards(Player opponent, IPlayerAgent? targetAgent)
+    private static async ValueTask OpponentDiscardsAsync(Player opponent, IPlayerAgent? targetAgent)
     {
         // CR 701.8 — opponent chooses what to discard.
         var hand = opponent.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return;
 
-        ICard discardPick;
-        if (targetAgent != null)
-        {
-            var pick = targetAgent
-                .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
-            discardPick = (pick != null && pick.Zone == ZoneType.Hand) ? pick : hand[0];
-        }
-        else
-        {
-            discardPick = hand[0];
-        }
+        var discardPick = targetAgent != null
+            ? await AgentDecisions.Of(targetAgent)
+                .FromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
+                .ConfigureAwait(false)
+            : hand[0];
 
         opponent.Zones.Hand.RemoveCard(discardPick);
         opponent.Zones.Graveyard.AddCard(discardPick);

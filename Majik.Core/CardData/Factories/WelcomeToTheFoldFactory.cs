@@ -1,3 +1,4 @@
+using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -5,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -45,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the gain-control toughness gate is the madness X
 ///   (<see cref="Card.MadnessCastX"/>); otherwise it is the printed 2. When the
 ///   chosen creature's toughness is within the gate, register a permanent
-///   <see cref="ControlChangeEffect"/> (Mind-Control-style, CR 613.2) on the
+///   <see cref="ControlEffects"/> (Mind-Control-style, CR 613.2) on the
 ///   live <see cref="ContinuousEffectsService"/> — the same primitive the
 ///   declarative <c>gain_control</c> verb's permanent path uses
 ///   (<c>ControlSpellFactory.GainControlSpell</c>). CR 608.2b — an illegal /
@@ -112,17 +114,30 @@ public static class WelcomeToTheFoldFactory
         ArgumentNullException.ThrowIfNull(resolver);
         ArgumentNullException.ThrowIfNull(effects);
 
+        return Build(caster, resolver, effects);
+    }
+
+    /// <summary>
+    /// The spell in a game (CR 608.2). The control change registers on the
+    /// resolving game's continuous effects (CR 613.2).
+    /// </summary>
+    public static SpellDefinition Definition(SpellBindContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return Build(ctx.Caster, ctx.Resolver, ctx.Effects);
+    }
+
+    private static SpellDefinition Build(
+        Player caster,
+        Func<object, object> resolver,
+        ContinuousEffectsService? built)
+    {
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal),
             },
             EffectFactory: chosen => new IEffect[]
             {
@@ -130,7 +145,10 @@ public static class WelcomeToTheFoldFactory
                     $"{CardName}: gain control of target creature within the (madness-X-widened) toughness gate",
                     rc =>
                     {
-                        ResolveFromContext(caster, chosen, resolver, effects, rc);
+                        // Outside a game there is nothing to register the
+                        // control change on.
+                        if (ResolvingGame.Effects(rc, built) is { } effects)
+                            ResolveFromContext(caster, chosen, resolver, effects, rc);
                         return ValueTask.CompletedTask;
                     }),
             });
@@ -182,12 +200,12 @@ public static class WelcomeToTheFoldFactory
         // CR 608.2b — illegal-on-resolution checks: must still be a creature on
         // the battlefield. "if its toughness is N or less" (CR 702.35c) reads
         // the creature's effective toughness (CR 208.3).
-        if (live is not Creature creature) return;
+        if (live is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Battlefield) return;
         if (creature.GetEffectiveToughness() > gate) return;
 
         // CR 613.2 — permanent (Mind-Control-style) control change. Same
         // primitive ControlSpellFactory.GainControlSpell installs.
-        effects.Register(new ControlChangeEffect(creature, caster));
+        effects.Register(ControlEffects.Gain(creature, caster));
     }
 }

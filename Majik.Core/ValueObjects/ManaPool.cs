@@ -1,344 +1,156 @@
+using System.Collections.Immutable;
+using Majik.Core.Mana;
+
 namespace Majik.Core.ValueObjects;
 
 /// <summary>
-/// Value object representing a player's mana pool.
-/// Immutable and validated.
+/// A player's mana pool (CR 106.4): the list of the units of mana in it
+/// (<see cref="ManaUnit"/>), and nothing else. Every number about the pool is
+/// counted from the list when asked; none is stored. Immutable: a change is a
+/// new pool, made by <see cref="Players.Player"/> when mana is added
+/// (<see cref="Players.Player.AddManaToPool"/>), spent
+/// (<see cref="Players.Player.PayManaUnderSpendContext"/>), taken back
+/// (CR 732.1) or emptied (CR 500.4).
+/// <para>A value with no identity of its own: two games never share a pool,
+/// only (until a copy binds its own, <see cref="Players.Player"/>) the units
+/// in it.</para>
 /// </summary>
-public class ManaPool : IEquatable<ManaPool>
+public readonly struct ManaPool : IEquatable<ManaPool>
 {
-    /// <summary>
-    /// Generic mana count. INCLUDES colorless mana (see <see cref="Colorless"/>):
-    /// colorless mana counts toward generic for total / generic-payment purposes
-    /// (CR 106.1c), and the colorless subset is tracked separately so a {C} pip
-    /// can demand it specifically (CR 107.4c).
-    /// </summary>
-    public int Generic { get; }
+    private readonly ImmutableArray<ManaUnit> _units;
 
-    /// <summary>
-    /// White mana count.
-    /// </summary>
-    public int White { get; }
+    /// <summary>The units, in the order they were added.</summary>
+    public ImmutableArray<ManaUnit> Units => _units.IsDefault ? ImmutableArray<ManaUnit>.Empty : _units;
 
-    /// <summary>
-    /// Blue mana count.
-    /// </summary>
-    public int Blue { get; }
+    private ManaPool(ImmutableArray<ManaUnit> units) => _units = units;
 
-    /// <summary>
-    /// Black mana count.
-    /// </summary>
-    public int Black { get; }
+    /// <summary>The pool with no mana.</summary>
+    public static ManaPool Empty => default;
 
-    /// <summary>
-    /// Red mana count.
-    /// </summary>
-    public int Red { get; }
-
-    /// <summary>
-    /// Green mana count.
-    /// </summary>
-    public int Green { get; }
-
-    /// <summary>
-    /// CR 106.1b — colorless mana count, a TAGGED SUBSET of <see cref="Generic"/>
-    /// (<c>Colorless &lt;= Generic</c> always). Colorless is a mana TYPE, not a
-    /// color: it is the only mana that can pay a {C} colorless pip (CR 107.4c),
-    /// yet it also pays generic {N} pips (CR 106.1c) — hence it lives inside the
-    /// Generic count. Sources like Eye of Ugin, Wastes and Karn's Bastion add to
-    /// this subset.
-    /// </summary>
-    public int Colorless { get; }
-
-    /// <summary>
-    /// Total mana in pool. Colorless is a subset of Generic — not added again.
-    /// </summary>
-    public int Total => Generic + White + Blue + Black + Red + Green;
-
-    /// <summary>
-    /// Whether the mana pool is empty.
-    /// </summary>
-    public bool IsEmpty => Total == 0;
-
-    private ManaPool(int generic, int white, int blue, int black, int red, int green, int colorless = 0)
+    /// <summary>A pool of <paramref name="units"/>.</summary>
+    public static ManaPool Of(IEnumerable<ManaUnit> units)
     {
-        if (generic < 0 || white < 0 || blue < 0 || black < 0 || red < 0 || green < 0 || colorless < 0)
-        {
-            throw new ArgumentException("Mana amounts cannot be negative");
-        }
-        if (colorless > generic)
-        {
-            // Colorless is a tagged subset of Generic (CR 106.1b) — it can never
-            // exceed it. A violation means a caller mis-bucketed colorless mana.
-            throw new ArgumentException("Colorless mana cannot exceed generic mana");
-        }
-
-        Generic = generic;
-        White = white;
-        Blue = blue;
-        Black = black;
-        Red = red;
-        Green = green;
-        Colorless = colorless;
+        ArgumentNullException.ThrowIfNull(units);
+        return new ManaPool(units.ToImmutableArray());
     }
 
-    /// <summary>
-    /// Create an empty mana pool.
-    /// </summary>
-    public static ManaPool Empty => new(0, 0, 0, 0, 0, 0);
+    public int White => Count(ManaColor.White);
+    public int Blue => Count(ManaColor.Blue);
+    public int Black => Count(ManaColor.Black);
+    public int Red => Count(ManaColor.Red);
+    public int Green => Count(ManaColor.Green);
 
-    /// <summary>
-    /// Add mana to the pool.
-    /// </summary>
-    public ManaPool Add(ManaCost manaCost)
+    /// <summary>CR 106.1b — the colorless mana: the only mana that pays a {C}
+    /// pip (CR 107.4c).</summary>
+    public int Colorless => Count(ManaColor.Colorless);
+
+    /// <summary>All the mana in the pool.</summary>
+    public int Total => Units.Length;
+
+    public bool IsEmpty => Units.IsEmpty;
+
+    /// <summary>How many units of <paramref name="color"/> the pool holds.</summary>
+    public int Count(ManaColor color)
     {
-        if (manaCost == null)
+        var n = 0;
+        foreach (var unit in Units)
         {
-            throw new ArgumentNullException(nameof(manaCost));
+            if (unit.Color == color) n++;
         }
-
-        return new ManaPool(
-            Generic + manaCost.Generic,
-            White + manaCost.White,
-            Blue + manaCost.Blue,
-            Black + manaCost.Black,
-            Red + manaCost.Red,
-            Green + manaCost.Green,
-            Colorless + manaCost.Colorless
-        );
+        return n;
     }
 
-    /// <summary>
-    /// Add generic mana to the pool.
-    /// </summary>
-    public ManaPool AddGeneric(int amount)
+    /// <summary>The pool's mana by type, whatever it may be spent on.</summary>
+    public ManaCounts Counts => CountOf(Units);
+
+    /// <summary>CR 106.6 — the mana <paramref name="spend"/> may use, by type:
+    /// the units whose restriction permits it.</summary>
+    public ManaCounts CountsFor(ManaSpendContext spend)
     {
-        if (amount < 0)
+        int w = 0, u = 0, b = 0, r = 0, g = 0, c = 0;
+        foreach (var unit in Units)
         {
-            throw new ArgumentException("Amount cannot be negative", nameof(amount));
+            if (!unit.CanSpendOn(spend)) continue;
+            Tally(unit.Color, ref w, ref u, ref b, ref r, ref g, ref c);
         }
-
-        return new ManaPool(Generic + amount, White, Blue, Black, Red, Green, Colorless);
+        return new ManaCounts(w, u, b, r, g, c);
     }
 
-    /// <summary>
-    /// Add colored mana to the pool. The optional <paramref name="generic"/>
-    /// restores plain generic units. The optional <paramref name="colorless"/>
-    /// restores colorless ({C}) units — colorless is a tagged subset of generic
-    /// (CR 106.1b), so each colorless unit bumps BOTH the generic count and the
-    /// colorless subset. Used by the
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> spend-restriction gate
-    /// to put back colorless mana it temporarily withheld (Karn, Legacy
-    /// Reforged).
-    /// </summary>
-    public ManaPool AddColored(int white = 0, int blue = 0, int black = 0, int red = 0, int green = 0, int generic = 0, int colorless = 0)
+    /// <summary>The mana in <paramref name="units"/> by type.</summary>
+    public static ManaCounts CountOf(IEnumerable<ManaUnit> units)
     {
-        if (white < 0 || blue < 0 || black < 0 || red < 0 || green < 0 || generic < 0 || colorless < 0)
+        int w = 0, u = 0, b = 0, r = 0, g = 0, c = 0;
+        foreach (var unit in units) Tally(unit.Color, ref w, ref u, ref b, ref r, ref g, ref c);
+        return new ManaCounts(w, u, b, r, g, c);
+    }
+
+    private static void Tally(ManaColor color, ref int w, ref int u, ref int b, ref int r, ref int g, ref int c)
+    {
+        switch (color)
         {
-            throw new ArgumentException("Mana amounts cannot be negative");
+            case ManaColor.White: w++; break;
+            case ManaColor.Blue: u++; break;
+            case ManaColor.Black: b++; break;
+            case ManaColor.Red: r++; break;
+            case ManaColor.Green: g++; break;
+            case ManaColor.Colorless: c++; break;
         }
-
-        return new ManaPool(
-            Generic + generic + colorless,
-            White + white,
-            Blue + blue,
-            Black + black,
-            Red + red,
-            Green + green,
-            Colorless + colorless
-        );
     }
 
-    /// <summary>
-    /// Return a copy of this pool with the given counts removed (clamped at
-    /// zero). Used by the
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> spend-restriction
-    /// gate (CR 106.4) to model "this restricted mana is unavailable for the
-    /// current spend" without mutating the real pool — the gate then checks
-    /// whether the remaining (spendable) mana still covers the cost. The
-    /// optional <paramref name="colorless"/> removes colorless ({C}) restricted
-    /// units (Karn, Legacy Reforged's "can't be spent to cast nonartifact
-    /// spells" {C}; CR 106.1b) — colorless is a tagged subset of generic, so
-    /// each removed colorless unit decrements BOTH the generic count and the
-    /// colorless subset.
-    /// </summary>
-    public ManaPool RemoveColored(int white = 0, int blue = 0, int black = 0, int red = 0, int green = 0, int generic = 0, int colorless = 0)
+    /// <summary>Whether the pool's mana pays <paramref name="cost"/>, counting
+    /// every unit: a cost with a spend (a spell, an ability) asks
+    /// <see cref="CountsFor"/> instead, which leaves out the mana that may not
+    /// be spent on it.</summary>
+    public bool CanPay(ManaCost? cost) => Counts.CanPay(cost);
+
+    /// <summary>This pool with <paramref name="units"/> added.</summary>
+    public ManaPool Add(IEnumerable<ManaUnit> units)
     {
-        if (white < 0 || blue < 0 || black < 0 || red < 0 || green < 0 || generic < 0 || colorless < 0)
+        ArgumentNullException.ThrowIfNull(units);
+        var added = Units.AddRange(units);
+        return added.Length == Units.Length ? this : new ManaPool(added);
+    }
+
+    /// <summary>This pool without <paramref name="units"/>: for each, one unit
+    /// equal to it leaves (interchangeable units compare equal). A unit the
+    /// pool does not hold is skipped.</summary>
+    public ManaPool Remove(IEnumerable<ManaUnit> units)
+    {
+        ArgumentNullException.ThrowIfNull(units);
+        var builder = Units.ToBuilder();
+        foreach (var unit in units)
         {
-            throw new ArgumentException("Mana amounts cannot be negative");
+            // The newest equal unit leaves, so a mana ability that is reversed
+            // takes back what it just added.
+            var at = builder.LastIndexOf(unit);
+            if (at >= 0) builder.RemoveAt(at);
         }
-
-        var newColorless = Math.Max(0, Colorless - colorless);
-        return new ManaPool(
-            Math.Max(0, Generic - generic - colorless),
-            Math.Max(0, White - white),
-            Math.Max(0, Blue - blue),
-            Math.Max(0, Black - black),
-            Math.Max(0, Red - red),
-            Math.Max(0, Green - green),
-            newColorless
-        );
+        return builder.Count == Units.Length ? this : Of(builder);
     }
 
-    /// <summary>
-    /// Remove mana from the pool (for paying costs).
-    /// Returns the new pool and whether the payment was successful.
-    /// CR 107.4e — a hybrid pip is paid by one mana of a matching half: the
-    /// pool pays the first of <see cref="ManaCost.HybridResolutions"/> it can.
-    /// </summary>
-    public (ManaPool NewPool, bool Success) Pay(ManaCost cost)
+    /// <summary>This pool with only the units <paramref name="keep"/> accepts.</summary>
+    public ManaPool Where(Func<ManaUnit, bool> keep)
     {
-        if (cost == null)
-        {
-            throw new ArgumentNullException(nameof(cost));
-        }
-
-        // CR 107.4f — the pool pays a Phyrexian pip with mana of its colour;
-        // paying one with life is the payment's choice, made before the pool is
-        // asked (ManaPaymentResolver: ManaCost.PayPhyrexian).
-        cost = cost.PayPhyrexian(Array.Empty<ManaColor>());
-        foreach (var plain in cost.HybridResolutions())
-        {
-            if (CanPayPlain(plain)) return (PayPlain(plain), true);
-        }
-        return (this, false);
+        ArgumentNullException.ThrowIfNull(keep);
+        var kept = Units.RemoveAll(u => !keep(u));
+        return kept.Length == Units.Length ? this : Of(kept);
     }
 
-    /// <summary>Pays a cost with no hybrid pip; the caller checked <see cref="CanPayPlain"/>.</summary>
-    private ManaPool PayPlain(ManaCost cost)
-    {
+    /// <summary>The same units in the same order.</summary>
+    public bool Equals(ManaPool other) => Units.SequenceEqual(other.Units);
 
-        // Colorless is a subset of Generic; track a "plain generic" remainder
-        // (generic units that are NOT colorless) so the {C}-pip spend and the
-        // generic-pip spend draw from the right pools.
-        var remainingColorless = Colorless;
-        var remainingPlainGeneric = Generic - Colorless;
-        var remainingWhite = White;
-        var remainingBlue = Blue;
-        var remainingBlack = Black;
-        var remainingRed = Red;
-        var remainingGreen = Green;
+    public override bool Equals(object? obj) => obj is ManaPool other && Equals(other);
 
-        // Pay colored mana (CR 601.2g — each colored pip needs its own color).
-        remainingWhite = Math.Max(0, remainingWhite - cost.White);
-        remainingBlue = Math.Max(0, remainingBlue - cost.Blue);
-        remainingBlack = Math.Max(0, remainingBlack - cost.Black);
-        remainingRed = Math.Max(0, remainingRed - cost.Red);
-        remainingGreen = Math.Max(0, remainingGreen - cost.Green);
+    public static bool operator ==(ManaPool left, ManaPool right) => left.Equals(right);
 
-        // CR 107.4c — pay each {C} colorless pip from colorless mana ONLY.
-        // CanPay already guaranteed enough colorless is present.
-        remainingColorless = Math.Max(0, remainingColorless - cost.Colorless);
-
-        // Generic pips remaining after the {C} pips (cost.Colorless) are already
-        // satisfied above (colorless is a subset of cost.Generic, CR 106.1c).
-        var genericNeeded = cost.Generic - cost.Colorless;
-
-        // Spend generic from: plain generic, then leftover colorless, then
-        // colored. (Leftover colorless can still pay a plain {N} pip.)
-        while (genericNeeded > 0 && remainingPlainGeneric > 0) { remainingPlainGeneric--; genericNeeded--; }
-        while (genericNeeded > 0 && remainingColorless > 0) { remainingColorless--; genericNeeded--; }
-        while (genericNeeded > 0 && remainingWhite > 0) { remainingWhite--; genericNeeded--; }
-        while (genericNeeded > 0 && remainingBlue > 0) { remainingBlue--; genericNeeded--; }
-        while (genericNeeded > 0 && remainingBlack > 0) { remainingBlack--; genericNeeded--; }
-        while (genericNeeded > 0 && remainingRed > 0) { remainingRed--; genericNeeded--; }
-        while (genericNeeded > 0 && remainingGreen > 0) { remainingGreen--; genericNeeded--; }
-
-        // Reassemble Generic = plain generic + remaining colorless (subset).
-        var newGeneric = remainingPlainGeneric + remainingColorless;
-        return new ManaPool(
-            newGeneric, remainingWhite, remainingBlue, remainingBlack,
-            remainingRed, remainingGreen, remainingColorless);
-    }
-
-    /// <summary>
-    /// Check if the pool can pay the given cost. CR 107.4e — a hybrid pip
-    /// needs one mana of a matching half (<see cref="ManaCost.HybridResolutions"/>).
-    /// </summary>
-    public bool CanPay(ManaCost cost)
-    {
-        if (cost == null)
-        {
-            return false;
-        }
-        cost = cost.PayPhyrexian(Array.Empty<ManaColor>()); // CR 107.4f — as Pay
-        foreach (var plain in cost.HybridResolutions())
-        {
-            if (CanPayPlain(plain)) return true;
-        }
-        return false;
-    }
-
-    /// <summary>Whether the pool pays a cost's plain pips (its hybrid pips are
-    /// resolved by the caller; its Phyrexian pips were made coloured pips).</summary>
-    private bool CanPayPlain(ManaCost cost)
-    {
-
-        // Check colored mana requirements (CR 601.2g).
-        if (White < cost.White || Blue < cost.Blue || Black < cost.Black || Red < cost.Red || Green < cost.Green)
-        {
-            return false;
-        }
-
-        // CR 107.4c — each {C} colorless pip can be paid ONLY by colorless mana.
-        // Generic / colored mana never substitutes for {C}. (cost.Colorless is a
-        // subset of cost.Generic, so it is also counted in the generic check.)
-        if (Colorless < cost.Colorless)
-        {
-            return false;
-        }
-
-        // Check total mana for the generic requirement. cost.Generic already
-        // INCLUDES the {C} pip count (colorless is a subset), so a single
-        // total-vs-(colored + generic) check covers both the {C} pips and the
-        // plain {N} pips. Colorless mana counts toward the total (CR 106.1c).
-        var totalAvailable = Total;
-        var coloredPaid = cost.White + cost.Blue + cost.Black + cost.Red + cost.Green;
-        var genericNeeded = cost.Generic;
-
-        return totalAvailable >= (coloredPaid + genericNeeded);
-    }
-
-    /// <summary>
-    /// Empty the mana pool (happens at end of steps/phases per Rule 500.4).
-    /// </summary>
-    public ManaPool EmptyPool()
-    {
-        return Empty;
-    }
-
-    public bool Equals(ManaPool? other)
-    {
-        if (other == null) return false;
-        return Generic == other.Generic &&
-               White == other.White &&
-               Blue == other.Blue &&
-               Black == other.Black &&
-               Red == other.Red &&
-               Green == other.Green &&
-               Colorless == other.Colorless;
-    }
-
-    public override bool Equals(object? obj)
-    {
-        return Equals(obj as ManaPool);
-    }
+    public static bool operator !=(ManaPool left, ManaPool right) => !left.Equals(right);
 
     public override int GetHashCode()
     {
-        return HashCode.Combine(Generic, White, Blue, Black, Red, Green, Colorless);
+        var hash = new HashCode();
+        foreach (var unit in Units) hash.Add(unit);
+        return hash.ToHashCode();
     }
 
-    public override string ToString()
-    {
-        var parts = new List<string>();
-        if (Generic > 0) parts.Add($"{Generic}");
-        if (Colorless > 0) parts.Add($"{Colorless}C");
-        if (White > 0) parts.Add($"{White}W");
-        if (Blue > 0) parts.Add($"{Blue}U");
-        if (Black > 0) parts.Add($"{Black}B");
-        if (Red > 0) parts.Add($"{Red}R");
-        if (Green > 0) parts.Add($"{Green}G");
-        return parts.Count > 0 ? string.Join("", parts) : "Empty";
-    }
+    public override string ToString() => Counts.ToString();
 }

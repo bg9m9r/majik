@@ -7,12 +7,13 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
 /// <summary>
 /// Root block search (Task 5): an Advance on a root carrying
-/// <see cref="SimState.PreDeclaredAttack"/> with the searched seat = DEFENDER
+/// <see cref="SimState.AttackersDeclared"/> with the searched seat = DEFENDER
 /// must surface the defender's DeclareBlockers decision against the REAL
 /// pre-declared attackers (InstanceId match) — not a re-derived attack.
 /// </summary>
@@ -20,28 +21,30 @@ public class BlockSearchAdvanceTests
 {
     private static (Player Alice, Player Bob, Creature Attacker, Creature Blocker) MidCombatBoard(int bobLife = 20)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", bobLife);
+        var game = new TestGame(bob: new(Life: bobLife));
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Alice's attack is already DECLARED live: attacker tapped.
         var attacker = new Creature("Hill Giant", "{3}{R}", 3, 3);
         attacker.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(attacker);
+        game.Place(alice, attacker);
         attacker.ClearSummoningSickness();
         attacker.Tap();
+        LiveAttack.Declare(alice, bob, attacker);
 
         // Bob has an untapped potential blocker.
         var blocker = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         blocker.ChangeOwner(bob);
-        bob.Zones.Battlefield.AddCard(blocker);
+        game.Place(bob, blocker);
         blocker.ClearSummoningSickness();
 
         foreach (var _ in Enumerable.Range(0, 15))
         {
             var f = new Land("Forest"); f.ChangeOwner(alice);
-            alice.Zones.GetZone(ZoneType.Library).AddCard(f);
+            game.Place(alice, f, ZoneType.Library);
             var g = new Land("Forest"); g.ChangeOwner(bob);
-            bob.Zones.GetZone(ZoneType.Library).AddCard(g);
+            game.Place(bob, g, ZoneType.Library);
         }
 
         return (alice, bob, attacker, blocker);
@@ -58,7 +61,7 @@ public class BlockSearchAdvanceTests
             turnNumber: 3,
             phase: PhaseStateType.Combat,
             searchedSeat: bob,                   // the DEFENDER
-            preDeclaredAttack: CombatResumeState.FromAttackers(new[] { attacker }, bob));
+            attackersDeclared: true);
 
         var sim = new EngineSimulator(ArchetypeWeights.ForArchetype("Burn"));
 
@@ -92,7 +95,7 @@ public class BlockSearchAdvanceTests
             turnNumber: 3,
             phase: PhaseStateType.Combat,
             searchedSeat: bob,
-            preDeclaredAttack: CombatResumeState.FromAttackers(new[] { attacker }, bob));
+            attackersDeclared: true);
 
         var sim = new EngineSimulator(ArchetypeWeights.ForArchetype("Burn"));
         var decision = sim.Advance(root, Array.Empty<SimMove>());

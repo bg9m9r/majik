@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -37,7 +38,12 @@ public sealed class CyclingAbility : IAbility
         if (controller == null) throw new ArgumentNullException(nameof(controller));
         if (Source.Zone != ZoneType.Hand) return false;
 
-        if (!controller.PayMana(Cost)) return false;
+        if (!Payment.PayFromPool(
+                TotalCost.OfMana(Cost, Mana.ManaSpendContext.ForAbilityCost(Source)),
+                PaymentContext.For(controller)).Paid)
+        {
+            return false;
+        }
 
         // Discard self.
         controller.Zones.Hand.RemoveCard(Source);
@@ -45,13 +51,8 @@ public sealed class CyclingAbility : IAbility
         Source.SetZone(ZoneType.Graveyard);
 
         // Draw one.
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            controller.TriedToDrawFromEmptyLibrary = true;
-            return true;
-        }
-        Fx.CompleteDraw(controller, top);
+        // CR 121.1, 614.1a, 704.5b — through the draw primitive.
+        Fx.DrawCards(controller, 1);
         return true;
     }
 }

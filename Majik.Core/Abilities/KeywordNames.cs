@@ -21,7 +21,7 @@ public static class KeywordNames
         "Shadow", "Cycling", "Echo", "Horsemanship", "Fading", "Kicker", "Multikicker",
         "Flashback", "Madness", "Fear", "Morph", "Megamorph", "Amplify", "Provoke", "Storm",
         "Affinity", "Entwine", "Modular", "Sunburst", "Bushido", "Soulshift", "Splice",
-        "Offering", "Ninjutsu", "Epic", "Convoke", "Dredge", "Transmute", "Bloodthirst",
+        "Offering", "Ninjutsu", "Commander ninjutsu", "Epic", "Convoke", "Dredge", "Transmute", "Bloodthirst",
         "Haunt", "Replicate", "Forecast", "Graft", "Recover", "Ripple", "Split second",
         "Suspend", "Vanishing", "Absorb", "Aura swap", "Delve", "Fortify", "Frenzy",
         "Gravestorm", "Poisonous", "Transfigure", "Champion", "Changeling", "Evoke",
@@ -41,7 +41,7 @@ public static class KeywordNames
         "For Mirrodin!", "Toxic", "Backup", "Bargain", "Craft", "Disguise", "Solved",
         "Plot", "Saddle", "Spree", "Freerunning", "Gift", "Offspring", "Impending",
         "Exhaust", "Max speed", "Start your engines!", "Harmonize", "Mobilize",
-        "Job select", "Tiered", "Station", "Warp", "Web-slinging", "Mayhem", "Firebending",
+        "Job select", "Tiered", "Station", "Warp", "Web-slinging", "Mayhem", "Firebending", "Sneak",
     };
 
     /// <summary>Every CR 702 keyword ability name, in its printed casing.</summary>
@@ -67,8 +67,11 @@ public static class KeywordNames
             printed = exact;
             return true;
         }
-        if ((k.EndsWith("cycling", StringComparison.OrdinalIgnoreCase) && !k.Contains(' '))
-            || k.Equals("Basic landcycling", StringComparison.OrdinalIgnoreCase))
+        // "Swampcycling", and with one more word of the quality: "Basic
+        // landcycling", "Artifact landcycling".
+        if (k.EndsWith("cycling", StringComparison.OrdinalIgnoreCase)
+            && k.Count(c => c == ' ') <= 1 && !k.EndsWith(" cycling", StringComparison.OrdinalIgnoreCase)
+            && k.All(c => char.IsLetter(c) || c == ' '))
         {
             printed = char.ToUpperInvariant(k[0]) + k[1..].ToLowerInvariant();
             return true;

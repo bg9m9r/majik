@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -40,13 +41,13 @@ namespace Majik.Core.CardData.Factories;
 ///   untapped (no-op if already untapped — CR 701.20a). When a
 ///   <see cref="ContinuousEffectsService"/> is wired, three end-of-turn-
 ///   expirable continuous effects are registered on it:
-///     - Layer 4 (<see cref="ManlandCycleAnimateEffect"/>) — adds
+///     - Layer 4 (<see cref="TypeEffects.Animation"/>) — adds
 ///       <see cref="CardType.Creature"/> + <see cref="CardSubtype.Elemental"/>.
 ///       The printed Land type stays ("It's still a land", CR 613.1c).
-///     - Layer 5 (<see cref="SetColorsEffect"/>) — sets the body's colour to
+///     - Layer 5 (<see cref="ColorEffects.SetColors"/>) — sets the body's colour to
 ///       red (CR 613.1e). Koth's red animate body unlike the manland cycle,
 ///       which still has no colour layer.
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base P/T
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base P/T
 ///       4/4 (CR 613.7b). Surfaces through
 ///       <see cref="ContinuousEffectsService.Compute(Permanent)"/>'s creature-
 ///       row upgrade driven by the Layer-4 Creature grant.
@@ -129,18 +130,16 @@ public static class KothOfTheHammerFactory
         // dispatch path prompts for it and the effect reads the chosen Mountain
         // off the ResolutionContext (slot 0) — falling back to the resolver on
         // the legacy direct-activation path.
-        var mountainRequest = new TargetRequest(
-            Description: "Untap target Mountain",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.None,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Land>()
-                .Where(l => l.HasSubtype(CardSubtype.Mountain))
-                .Cast<object>()
-                .ToList());
+        var mountainRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Untap target Mountain",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .OfType<Land>()
+                    .Where(l => l.HasSubtype(CardSubtype.Mountain))
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.None);
 
         koth.AddAbility(new LoyaltyAbility(
             koth,
@@ -158,27 +157,22 @@ public static class KothOfTheHammerFactory
                     if (mountain.Zone != Majik.Core.Zones.ZoneType.Battlefield) return default;
 
                     // Untap target Mountain (CR 701.20a — no-op if already untapped).
-                    if (mountain.IsTapped) mountain.Untap();
+                    Majik.Core.Primitives.Fx.Untap(mountain);
 
                     // Animate to a 4/4 red Elemental until EOT (CR 613). Printed
                     // Land type stays ("It's still a land").
                     if (continuousEffectsInPlay != null)
                     {
                         // Layer 4 — add Creature type + Elemental subtype.
-                        continuousEffectsInPlay.Register(new ManlandCycleAnimateEffect(
-                            mountain,
-                            keywords: Array.Empty<string>(),
-                            subtypes: new[] { CardSubtype.Elemental },
-                            extraTypes: null));
+                        continuousEffectsInPlay.Register(TypeEffects.Animation(
+                            mountain, subtypes: new[] { CardSubtype.Elemental }));
 
                         // Layer 5 — set colour to red (CR 613.1e).
-                        continuousEffectsInPlay.Register(new SetColorsEffect(
-                            mountain,
-                            scope: p => ReferenceEquals(p, mountain),
-                            colors: new[] { ManaColor.Red }));
+                        continuousEffectsInPlay.Register(ColorEffects.BecomesColors(
+                            mountain, new[] { ManaColor.Red }));
 
                         // Layer 7b — set base P/T to 4/4 (CR 613.7b).
-                        continuousEffectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                        continuousEffectsInPlay.Register(PtEffects.AnimatedBasePt(
                             mountain, AnimatedPower, AnimatedToughness));
                     }
 
@@ -200,7 +194,7 @@ public static class KothOfTheHammerFactory
 
             // Build "{R}" × mountains and add it to the controller's pool.
             var red = ManaCost.Parse(string.Concat(Enumerable.Repeat("{R}", mountains)));
-            controller.AddManaToPool(red);
+            controller.AddManaToPool(red, koth.Ref, Majik.Core.Mana.ManaDuration.Step);
         }));
 
         // -- −5: You get an emblem with "Mountains you control have '{T}: This

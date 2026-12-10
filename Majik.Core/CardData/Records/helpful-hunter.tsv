@@ -1,0 +1,4 @@
+card	line	proved by	text
+Helpful Hunter	hash	4abe18ca626ce65f	
+Helpful Hunter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Cat 1/1
+Helpful Hunter	1	family:enters-draw(1)	When this creature enters, draw a card.

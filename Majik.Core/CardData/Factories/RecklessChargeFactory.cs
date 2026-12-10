@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -23,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildSpellDefinition"/>) declares one 1..1 "target creature"
 ///   request. On resolution the targeted creature gains +3/+0 and the Haste
 ///   keyword until end of turn, registered as a
-///   <see cref="PumpUntilEndOfTurnEffect"/> + <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> + <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///   pair on the target's <see cref="Creature.ActiveEffects"/>
 ///   (CR 514.2 — both expire at the cleanup step).
 /// - Flashback alt-cost {2}{R} is exposed via <see cref="BuildFlashbackCost"/>
@@ -103,7 +104,7 @@ public static class RecklessChargeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -119,18 +120,18 @@ public static class RecklessChargeFactory
                         // chosen target is no longer a Creature (zone-change,
                         // type-loss, etc.) or has no live continuous-effects
                         // service wired, the spell does nothing.
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.ActiveEffects == null) return;
 
                         // CR 613.1c — Layer 7c +P/+T modification.
                         target.ActiveEffects.Register(
-                            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
                         // CR 613.1c (Layer 6) — keyword grant. Haste lifts
                         // summoning sickness for the rest of the turn
                         // (CR 702.10b — checked at attack-declaration).
                         target.ActiveEffects.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(target, GrantedKeyword));
+                            AbilityEffects.GrantUntilEndOfTurn(target, GrantedKeyword));
                     }),
                 };
             });

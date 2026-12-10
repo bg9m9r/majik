@@ -131,14 +131,15 @@ public class HellriderFactoryTests
     public void Hellrider_AttackTriggerEffect_DealsOneDamageToAttackedPlayer()
     {
         var c = HellriderFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(c);
         var trig = GetAttackTrigger(c);
 
         // A creature Alice controls attacks Bob.
         var attacker = MakeCreature(_alice);
-        trig.Condition.Matches(new CreatureAttacksEvent(attacker, _bob), trig)
+        trig.IsTriggered(new CreatureAttacksEvent(attacker, _bob))
             .Should().BeTrue();
 
-        foreach (var effect in trig.Effects) effect.Execute();
+        trig.Resolve();
 
         _bob.LifeTotal.Should().Be(19,
             "Hellrider deals 1 damage to the player the attacker is attacking (CR 119).");
@@ -148,6 +149,7 @@ public class HellriderFactoryTests
     public void Hellrider_AttackTriggerEffect_DealsOneDamageToAttackedPlaneswalker()
     {
         var c = HellriderFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(c);
         var trig = GetAttackTrigger(c);
 
         var pw = new Planeswalker("Liliana of the Veil", "{1}{B}{B}", 3);
@@ -157,10 +159,10 @@ public class HellriderFactoryTests
         _bob.Zones.Battlefield.AddCard(pw);
 
         var attacker = MakeCreature(_alice);
-        trig.Condition.Matches(new CreatureAttacksEvent(attacker, pw), trig)
+        trig.IsTriggered(new CreatureAttacksEvent(attacker, pw))
             .Should().BeTrue();
 
-        foreach (var effect in trig.Effects) effect.Execute();
+        trig.Resolve();
 
         pw.Loyalty.Should().Be(2,
             "1 damage to a planeswalker removes 1 loyalty (CR 306.7 / CR 120.3).");

@@ -14,7 +14,9 @@ using Spell = Majik.Core.Spells.Spell;
 using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -28,19 +30,17 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class TargetChoiceLegalityTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public TargetChoiceLegalityTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, zones, _bus);
-        _resolver = new StackResolver(_bus, zones);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     private GameContext Ctx(Player self) =>
@@ -57,7 +57,7 @@ public class TargetChoiceLegalityTests
     private TriggeredAbility BobsTrigger(Action onResolve)
     {
         var source = new Creature("Monastery Swiftspear", "{R}", 1, 2)
-        { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
+        { Owner = _bob, Controller = _bob };
         var trigger = new TriggeredAbility(source, _bob, Triggers.OnEnterBattlefieldSelf(source),
             effects: new IEffect[] { new Effect("prowess", onResolve) });
         _stack.Push(trigger);
@@ -66,9 +66,7 @@ public class TargetChoiceLegalityTests
 
     private Instant InAlicesHand(Instant card)
     {
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
-        return card;
+        return _game.Place(_alice, card, ZoneType.Hand);
     }
 
     [Fact]
@@ -79,7 +77,7 @@ public class TargetChoiceLegalityTests
         var counterspell = InAlicesHand(CounterspellFactory.Create(_alice));
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { trigger });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var cast = () => _flow.CastAsync(_alice, counterspell,
             CounterspellFactory.BuildSpellDefinition(o => o, _stack), agent, Ctx(_alice));
@@ -116,6 +114,34 @@ public class TargetChoiceLegalityTests
             .Should().BeFalse("a bot does not propose countering its own spell");
     }
 
+    // #4299 — CR 701.5b: an uncounterable spell is a legal target, but a bot never chooses to counter it.
+    [Fact]
+    public void Bot_DoesNotProposeACounterspell_WhenTheOnlyOpposingSpellCantBeCountered()
+    {
+        var spell = BobsSpell("Isamaru, Hound of Konda", "{W}");
+        ((Spell)spell).CannotBeCountered = true;
+        var definition = CounterspellFactory.BuildSpellDefinition(o => o, _stack);
+
+        TargetFeasibility.HasLegalTargets(definition, Ctx(_alice)).Should().BeTrue("it is a legal target");
+        TargetPoolDefaults.HasOpposingStackTarget(definition, Ctx(_alice))
+            .Should().BeFalse("countering a spell that can't be countered changes nothing");
+    }
+
+    [Fact]
+    public async Task Bot_AimsACounterspellAtTheCounterableSpell_NotAtTheUncounterableOneOnTop()
+    {
+        var counterable = BobsSpell("Shock", "{R}");
+        var uncounterable = BobsSpell("Isamaru, Hound of Konda", "{W}");
+        ((Spell)uncounterable).CannotBeCountered = true;
+        var counterspell = InAlicesHand(CounterspellFactory.Create(_alice));
+
+        var chosen = await TargetCollection.CollectAsync(
+            CounterspellFactory.BuildSpellDefinition(o => o, _stack).TargetRequests,
+            counterspell, Ctx(_alice), new HeuristicBotAgent(), throwOnInsufficient: true);
+
+        chosen.Should().ContainSingle().Which.Should().Equal(new object[] { counterable });
+    }
+
     [Fact]
     public async Task ConsignToMemory_TargetingATriggeredAbility_IsLegal_AnnouncesIt_AndCountersIt()
     {
@@ -126,7 +152,7 @@ public class TargetChoiceLegalityTests
         _bus.Subscribe<TargetsChosenEvent>(announced.Add);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { trigger });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, consign,
             ConsignToMemoryFactory.BuildSpellDefinition(o => o, _stack), agent, Ctx(_alice));
@@ -214,11 +240,7 @@ public class TargetChoiceLegalityTests
 
     private T OnBobsBattlefield<T>(T permanent) where T : Permanent
     {
-        permanent.SetOwner(_bob);
-        permanent.SetController(_bob);
-        permanent.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(permanent);
-        return permanent;
+        return _game.Place(_bob, permanent);
     }
 
     private Task<List<IReadOnlyList<object>>> CastWith(TargetRequest request, object pick, string verb = "cast",
@@ -297,7 +319,7 @@ public class TargetChoiceLegalityTests
     [Fact]
     public void AGraveyardCardPool_KeepsTheNamedTypesAndGraveyard()
     {
-        Card InGraveyard(Player p, Card c) { c.SetOwner(p); c.SetZone(ZoneType.Graveyard); p.Zones.Graveyard.AddCard(c); return c; }
+        Card InGraveyard(Player p, Card c) => _game.Place(p, c, ZoneType.Graveyard);
         var ritual = InGraveyard(_alice, new Instant("Desperate Ritual", "{1}{R}"));
         InGraveyard(_alice, new Land("Wooded Foothills"));
         InGraveyard(_bob, new Instant("Lightning Bolt", "{R}"));
@@ -354,20 +376,15 @@ public class TargetChoiceLegalityTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { forest });
         agent.QueueTargets(new object[] { bears });
-        var faults = new List<string>();
-        void Record(Exception e, string c) { if (c.Contains("Test Trigger")) faults.Add(c); }
-        EngineDiagnostics.Reported += Record;
-        try
-        {
-            var chosen = await TargetCollection.CollectAsync(
-                new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
-                card: null, Ctx(_alice), agent, labelSource: new Creature("Test Trigger", "{1}", 1, 1), chooser: _alice);
+        using var faults = EngineDiagnostics.Collect();
 
-            chosen.Should().ContainSingle().Which.Should().Equal(new object[] { bears },
-                "CR 603.3d — a trigger with a legal target gets one: the seat is asked again");
-            faults.Should().BeEmpty();
-        }
-        finally { EngineDiagnostics.Reported -= Record; }
+        var chosen = await TargetCollection.CollectAsync(
+            new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            card: null, Ctx(_alice), agent, labelSource: new Creature("Test Trigger", "{1}", 1, 1), chooser: _alice);
+
+        chosen.Should().ContainSingle().Which.Should().Equal(new object[] { bears },
+            "CR 603.3d — a trigger with a legal target gets one: the seat is asked again");
+        faults.Faults.Should().BeEmpty();
     }
 
     [Fact]
@@ -378,18 +395,14 @@ public class TargetChoiceLegalityTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { forest });
         agent.QueueTargets(new object[] { forest });
-        var faults = new List<string>();
-        void Record(Exception e, string c) { if (c.Contains("Second Trigger")) faults.Add(c); }
-        EngineDiagnostics.Reported += Record;
-        try
-        {
-            var chosen = await TargetCollection.CollectAsync(
-                new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
-                card: null, Ctx(_alice), agent, labelSource: new Creature("Second Trigger", "{1}", 1, 1), chooser: _alice);
+        using var faults = EngineDiagnostics.Collect();
 
-            chosen.Should().ContainSingle().Which.Should().Equal(new object[] { bears });
-            faults.Should().ContainSingle("a seat answering illegally twice is an engine-visible defect");
-        }
-        finally { EngineDiagnostics.Reported -= Record; }
+        var chosen = await TargetCollection.CollectAsync(
+            new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            card: null, Ctx(_alice), agent, labelSource: new Creature("Second Trigger", "{1}", 1, 1), chooser: _alice);
+
+        chosen.Should().ContainSingle().Which.Should().Equal(new object[] { bears });
+        faults.Faults.Should().ContainSingle("a seat answering illegally twice is an engine-visible defect")
+            .Which.Context.Should().Contain("Second Trigger");
     }
 }

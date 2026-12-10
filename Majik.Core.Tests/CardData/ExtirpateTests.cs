@@ -13,6 +13,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,26 +32,24 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ExtirpateTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ExtirpateTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     [Fact]
     public void Create_HasInstantShape_Black()
     {
-        var x = ExtirpateFactory.Create(_alice);
+        var x = (Instant)_game.Game.CreateCard(_alice, "Extirpate");
 
         x.Name.Should().Be("Extirpate");
         x.HasType(CardType.Instant).Should().BeTrue();
@@ -61,7 +61,7 @@ public class ExtirpateTests
     [Fact]
     public void Create_HasSplitSecondKeywordMarker()
     {
-        var x = ExtirpateFactory.Create(_alice);
+        var x = (Instant)_game.Game.CreateCard(_alice, "Extirpate");
 
         x.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Split second",
@@ -83,36 +83,30 @@ public class ExtirpateTests
         // Bob owns four Lightning Bolts split across his graveyard, hand,
         // and library. Extirpate (cast by Alice) names the graveyard Bolt
         // and should exile all four + shuffle Bob's library.
-        var x = ExtirpateFactory.Create(_alice);
-        x.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(x);
+        var x = (Instant)_game.Game.CreateCard(_alice, "Extirpate");
+        _game.Place(_alice, x, ZoneType.Hand);
 
         var graveBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
-        graveBolt.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(graveBolt);
+        _game.Place(_bob, graveBolt, ZoneType.Graveyard);
 
         var handBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
-        handBolt.SetZone(ZoneType.Hand);
-        _bob.Zones.Hand.AddCard(handBolt);
+        _game.Place(_bob, handBolt, ZoneType.Hand);
 
         var libBolt1 = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
-        libBolt1.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(libBolt1);
+        _game.Place(_bob, libBolt1, ZoneType.Library);
 
         var libBolt2 = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
-        libBolt2.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(libBolt2);
+        _game.Place(_bob, libBolt2, ZoneType.Library);
 
         // Decoy: a different-named card stays in Bob's hand to confirm we
         // don't sweep by type.
         var decoy = new Instant("Counterspell", "{U}{U}") { Owner = _bob, Controller = _bob };
-        decoy.SetZone(ZoneType.Hand);
-        _bob.Zones.Hand.AddCard(decoy);
+        _game.Place(_bob, decoy, ZoneType.Hand);
 
         var startingLife = _alice.LifeTotal;
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)graveBolt });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var graveyardCards = new ICard[] { graveBolt };
@@ -143,17 +137,15 @@ public class ExtirpateTests
         // Bob has a Swamp (basic land) in his graveyard. Targeting it
         // should abort the cast at EffectFactory time (CR 601.2c —
         // illegal target = cast rewound).
-        var x = ExtirpateFactory.Create(_alice);
-        x.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(x);
+        var x = (Instant)_game.Game.CreateCard(_alice, "Extirpate");
+        _game.Place(_alice, x, ZoneType.Hand);
 
         var swamp = NamedCardFactory.Create("Swamp", _bob);
-        swamp.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(swamp);
+        _game.Place(_bob, swamp, ZoneType.Graveyard);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)swamp });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var def = ExtirpateFactory.BuildDefinition(new ICard[] { swamp });
@@ -168,25 +160,21 @@ public class ExtirpateTests
     [Fact]
     public async Task CastWithOnlyOneCopy_ExilesJustThatCopy()
     {
-        var x = ExtirpateFactory.Create(_alice);
-        x.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(x);
+        var x = (Instant)_game.Game.CreateCard(_alice, "Extirpate");
+        _game.Place(_alice, x, ZoneType.Hand);
 
         var graveBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
-        graveBolt.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(graveBolt);
+        _game.Place(_bob, graveBolt, ZoneType.Graveyard);
 
         var otherCard = new Instant("Counterspell", "{U}{U}") { Owner = _bob, Controller = _bob };
-        otherCard.SetZone(ZoneType.Hand);
-        _bob.Zones.Hand.AddCard(otherCard);
+        _game.Place(_bob, otherCard, ZoneType.Hand);
 
         var libCard = new Instant("Brainstorm", "{U}") { Owner = _bob, Controller = _bob };
-        libCard.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(libCard);
+        _game.Place(_bob, libCard, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)graveBolt });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(

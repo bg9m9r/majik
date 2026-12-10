@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -19,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant card with printed mana cost {R}.
 /// - <see cref="BuildDefinition"/> wires the resolve effect:
 ///   1..1 "target creature" <see cref="TargetRequest"/>. On resolve:
-///   register a <see cref="PumpUntilEndOfTurnEffect"/>(+3, +3) on the
+///   register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3) on the
 ///   target creature's <see cref="Creature.ActiveEffects"/> (CR 514.2 —
 ///   "until end of turn"). CR 608.2b: if the target is no longer a
 ///   Creature on the battlefield at resolution, the effect no-ops.
@@ -49,7 +50,7 @@ public static class BruteForceFactory
     ///
     /// On resolve: validates the target is still a <see cref="Creature"/>
     /// on the Battlefield (CR 608.2b — illegal target → no-op). When
-    /// valid, registers a <see cref="PumpUntilEndOfTurnEffect"/>(+3, +3)
+    /// valid, registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3)
     /// on the target's <see cref="Creature.ActiveEffects"/> (CR 514.2 —
     /// expires in cleanup). When ActiveEffects is null (shape-only
     /// tests without a live <see cref="ContinuousEffectsService"/>), the
@@ -61,11 +62,7 @@ public static class BruteForceFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: p =>
             {
@@ -81,11 +78,11 @@ public static class BruteForceFactory
     private static void Resolve(object raw)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpAmount, PumpAmount));
+            PtEffects.PumpUntilEndOfTurn(target, PumpAmount, PumpAmount));
     }
 }

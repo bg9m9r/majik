@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -22,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// The "All artifacts have '…'" clause is a CR 613.1f Layer-6 group
 /// ability-grant of a TRIGGERED ability, wired via
 /// <see cref="GrantAbilityToGroupLifecycle"/> /
-/// <see cref="GrantAbilityToGroupStaticEffect"/>. This is the triggered
+/// <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/>. This is the triggered
 /// sibling of #2322 (Chromatic Lantern), which granted only activated / mana
 /// abilities to a group. The new piece is the live
 /// <see cref="TriggerManager"/> wiring: a group-granted triggered ability
@@ -152,9 +153,10 @@ public static class KatakiWarsWageFactory
                 kataki,
                 effects,
                 eventBus,
-                scope: p => p.HasType(CardType.Artifact),
-                abilityFactory: member => BuildUpkeepTax(member),
-                membershipProvider: membership,
+                ObjectFilter.Is(CardType.Artifact),
+                GrantedAbility.Triggered(
+                    "At the beginning of your upkeep, sacrifice this artifact unless you pay {1}.", static member => BuildUpkeepTax(member)[0]),
+                membership,
                 triggers: triggers);
             lifecycle.Attach();
         }
@@ -184,17 +186,11 @@ public static class KatakiWarsWageFactory
         // sacrificed. The legacy / shape-only sync path keeps "pay if able".
         var taxEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
             "Kataki: at upkeep, sacrifice this artifact unless you pay {1}",
-            bearerController,
+            bearer,
             ManaCost.Parse(UpkeepTax),
-            consequence: () =>
-            {
-                // Sacrifice — Battlefield -> Graveyard (CR 701.16). Raw zone
-                // move, same shape as StasisFactory's upkeep tail.
-                var payer = bearer.Controller ?? bearerController;
-                payer.Zones.Battlefield.RemoveCard(bearer);
-                payer.Zones.Graveyard.AddCard(bearer);
-                bearer.SetZone(ZoneType.Graveyard);
-            },
+            // CR 603.3a, 701.21a (#4225) — the ability's controller sacrifices
+            // the artifact, only if they still control it, through the zone service.
+            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(bearer, you),
             promptText: "Pay {1} to keep this artifact?",
             guard: () => bearer.Zone == ZoneType.Battlefield,
             ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,

@@ -46,9 +46,10 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Fx.DrawCards"/> (CR 120 / 614 — replacement-aware).
 ///
 /// ## Sequencing (CR 608.2 / APNAP 101.4)
-/// Each player discards as the iteration reaches them. The discards are
-/// independent (no shared zones) so iteration order is unobservable; the
-/// conditional draw is evaluated from whether the controller discarded.
+/// Each player chooses a card in APNAP order (CR 101.4,
+/// <see cref="EachPlayer.DiscardAsync"/>), then the cards are discarded
+/// together; the conditional draw is evaluated from whether the controller
+/// discarded.
 /// The body reads every player from the LIVE resolution context
 /// (<c>ctx.Game.AllPlayers</c>) at resolution — no captured player resolver, so
 /// it is correct on the production routed build (mirrors
@@ -112,11 +113,7 @@ public static class FanaticOfTheHarrowingFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: each player discards a card; if you discarded one this way, draw a card",
-            ctx =>
-            {
-                Resolve(ctx.Controller, ctx.Game?.AllPlayers, agent);
-                return ValueTask.CompletedTask;
-            });
+            ctx => ResolveAsync(ctx, agent));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -135,29 +132,31 @@ public static class FanaticOfTheHarrowingFactory
     // Resolution body — CR 701.8 (each player discards) + CR 603 conditional
     // rider (if YOU discarded this way, draw a card).
     // -----------------------------------------------------------------------
-    private static void Resolve(
-        Player controller,
-        IReadOnlyList<Player>? players,
+    private static async ValueTask ResolveAsync(
+        ResolutionContext rc,
         IPlayerAgent? agentOverride)
     {
-        if (players == null) return; // shape path — no live game.
+        if (rc.Game is null) return; // shape path — no live game.
+        var controller = rc.Controller;
+
+        // CR 101.4 — each player chooses a card of their hand in APNAP order
+        // ("of their choice": the affected player's own seat answers; the
+        // explicit test override first), then the cards are discarded
+        // together. CR 701.8c — an empty hand → no discard.
+        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+            rc,
+            EachPlayer.Of(rc),
+            (player, _) => EachPlayer.DiscardDecision(rc, player),
+            agentOverride is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agentOverride)).ConfigureAwait(false);
 
         var controllerDiscarded = false;
-
-        foreach (var pl in players)
+        foreach (var (player, pick) in chosen)
         {
-            if (pl == null) continue;
-
-            // The affected player's own agent drives "of their choice": the
-            // explicit test override first, otherwise the live per-seat agent
-            // registered in AgentRegistry (mirrors PlaguecrafterFactory).
-            var agent = agentOverride ?? AgentRegistry.Get(pl);
-
-            var discarded = DiscardOfTheirChoice(pl, agent);
-            if (discarded && ReferenceEquals(pl, controller))
-            {
-                controllerDiscarded = true;
-            }
+            if (pick is null || pick.Zone != ZoneType.Hand) continue;
+            player.Zones.Hand.RemoveCard(pick);
+            player.Zones.Graveyard.AddCard(pick);
+            pick.SetZone(ZoneType.Graveyard);
+            if (ReferenceEquals(player, controller)) controllerDiscarded = true;
         }
 
         // CR 603 — "If you discarded a card this way, draw a card." The draw is
@@ -166,35 +165,5 @@ public static class FanaticOfTheHarrowingFactory
         {
             Fx.DrawCards(controller, 1);
         }
-    }
-
-    /// <summary>
-    /// CR 701.8 — <paramref name="player"/> discards a card of their choice.
-    /// An empty hand → no discard (CR 701.8c). The discarding player chooses
-    /// (agent-driven, deterministic first-card fallback). Returns
-    /// <see langword="true"/> when a card was actually discarded.
-    /// </summary>
-    private static bool DiscardOfTheirChoice(Player player, IPlayerAgent? agent)
-    {
-        var hand = player.Zones.Hand.GetCards().ToList();
-        if (hand.Count == 0) return false; // can't discard.
-
-        ICard pick;
-        if (agent != null)
-        {
-            var chosen = agent
-                .ChooseFromHandAsync(player, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
-            pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
-        }
-        else
-        {
-            pick = hand[0];
-        }
-
-        player.Zones.Hand.RemoveCard(pick);
-        player.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-        return true;
     }
 }

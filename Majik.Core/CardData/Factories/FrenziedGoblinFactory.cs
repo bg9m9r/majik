@@ -6,6 +6,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -48,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"Target creature can't block this turn" (CR 509.1c)</b>: when the pay
 ///   succeeds AND the chosen target is still a <see cref="Creature"/> on the
 ///   battlefield (CR 608.2b illegal-target recheck), a
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBlock"/> is registered against the
 ///   target creature's <see cref="Creature.ActiveEffects"/>. The default
 ///   <c>expiresAtEndOfTurn: true</c> matches the printed "this turn" rider
@@ -112,7 +113,7 @@ public static class FrenziedGoblinFactory
             {
                 if (attackTrigger == null) return;
 
-                var triggerController = card.Controller ?? owner;
+                var triggerController = ctx.You(card);
 
                 // "You may pay {R}" — consult the controller's agent. Agent-less
                 // fallback: auto-pay if able (Mentor of the Meek posture).
@@ -138,7 +139,7 @@ public static class FrenziedGoblinFactory
                 // null (shape tests) the grant silently no-ops.
                 if (target.ActiveEffects == null) return;
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(CombatRestriction.CannotBlock, target));
+                    RuleEffects.Cant(CombatRestriction.CannotBlock, target));
             });
 
         attackTrigger = new TriggeredAbility(
@@ -149,17 +150,7 @@ public static class FrenziedGoblinFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             });
 
         card.AddAbility(attackTrigger);

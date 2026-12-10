@@ -5,10 +5,13 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Effects;
+using Majik.Core.Services;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -23,15 +26,16 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Covers:
 ///   - Identity (name, {G}{G}, 3/2, Avatar, green) + NamedCardFactory dispatch.
 ///   - Reach + Trample keyword markers (CR 702.17 / CR 702.19).
-///   - ETB trigger structure (single trigger, active on battlefield).
-///   - ETB body counts ONLY other creatures you control bearing a +1/+1
+///   - #4050: no enters trigger; the counters are a replacement (CR 614.1c).
+///   - The count is ONLY other creatures you control bearing a +1/+1
 ///     counter; non-counter creatures and the Avatar itself do not contribute;
 ///     an opponent's countered creature does not contribute.
 /// </summary>
 public class AvatarOfTheResoluteFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -40,7 +44,7 @@ public class AvatarOfTheResoluteFactoryTests
     [Fact]
     public void Avatar_Identity()
     {
-        var c = AvatarOfTheResoluteFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Avatar of the Resolute");
 
         c.Name.Should().Be("Avatar of the Resolute");
         c.ManaCost.Should().Be("{G}{G}");
@@ -67,7 +71,7 @@ public class AvatarOfTheResoluteFactoryTests
     [Fact]
     public void Avatar_HasReachAndTrampleMarkers()
     {
-        var c = AvatarOfTheResoluteFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Avatar of the Resolute");
 
         var keywords = c.Abilities.OfType<KeywordAbility>().ToList();
         keywords.Any(k => string.Equals(k.Keyword, "Reach", System.StringComparison.OrdinalIgnoreCase))
@@ -77,17 +81,16 @@ public class AvatarOfTheResoluteFactoryTests
     }
 
     [Fact]
-    public void Avatar_HasEtbTrigger()
+    public void Avatar_HasNoEntersTrigger()
     {
-        var c = AvatarOfTheResoluteFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Avatar of the Resolute");
 
-        var triggers = c.Abilities.OfType<TriggeredAbility>().ToList();
-        triggers.Should().HaveCount(1);
-        triggers[0].ActiveZones.Should().ContainSingle(z => z == ZoneType.Battlefield);
+        c.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "#4050: \"enters with ... counters\" is a replacement, not a trigger (CR 122.6, 614.1c)");
     }
 
     // -----------------------------------------------------------------------
-    // Dynamic enters-with-counters (CR 603.6a / CR 614.1d)
+    // Dynamic enters-with-counters (CR 614.1c, 614.12)
     // -----------------------------------------------------------------------
 
     private Creature StageCreature(Player controller, string name, int plusOneCounters)
@@ -95,20 +98,27 @@ public class AvatarOfTheResoluteFactoryTests
         var c = new Creature(name, "{1}{G}", power: 2, toughness: 2);
         c.SetOwner(controller);
         c.SetController(controller);
-        controller.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(controller, c);
         if (plusOneCounters > 0)
             c.Counters.Add(CounterType.PlusOnePlusOne, plusOneCounters);
         return c;
     }
 
-    [Fact]
-    public void Etb_CountsOnlyOtherCreaturesYouControlWithACounter()
+    /// <summary>Move the Avatar from the stack onto the battlefield through a
+    /// zone service carrying its replacement.</summary>
+    private Creature Enter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.Replacements;
+        var avatar = (Creature)_game.Game.CreateCard(_alice, "Avatar of the Resolute");
+        _game.Place(_alice, avatar, ZoneType.Stack);
+        _game.Services.Zones.MoveCard(avatar, ZoneType.Stack, ZoneType.Battlefield, _alice);
+        avatar.Zone.Should().Be(ZoneType.Battlefield);
+        return avatar;
+    }
 
+    [Fact]
+    public void EntersWith_ACounterForEachOtherCreatureYouControlWithACounter()
+    {
         // Two of Alice's creatures HAVE a +1/+1 counter (contribute).
         StageCreature(_alice, "Counter-A", plusOneCounters: 1);
         StageCreature(_alice, "Counter-B", plusOneCounters: 3);
@@ -117,41 +127,17 @@ public class AvatarOfTheResoluteFactoryTests
         // Bob controls a creature WITH a counter — not "you control", no contribution.
         StageCreature(_bob, "Opp-Counter", plusOneCounters: 2);
 
-        var avatar = AvatarOfTheResoluteFactory.Create(_alice, triggers);
-        avatar.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(avatar);
-
-        // Fire the ETB.
-        bus.Publish(new CardMovedEvent(avatar, ZoneType.Stack, ZoneType.Battlefield));
-
-        triggers.PendingCount.Should().Be(1);
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
-
-        avatar.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2,
-            "exactly the two OTHER creatures Alice controls that bear a +1/+1 counter contribute");
+        Enter().Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2,
+            "exactly the two OTHER creatures Alice controls that bear a +1/+1 counter contribute, and it has them as it enters");
     }
 
     [Fact]
-    public void Etb_NoOtherCounteredCreatures_NoCountersAdded()
+    public void NoOtherCounteredCreatures_EntersWithNone()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-
         // A vanilla creature without a counter does not contribute.
         StageCreature(_alice, "Vanilla", plusOneCounters: 0);
 
-        var avatar = AvatarOfTheResoluteFactory.Create(_alice, triggers);
-        avatar.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(avatar);
-
-        bus.Publish(new CardMovedEvent(avatar, ZoneType.Stack, ZoneType.Battlefield));
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
-
-        avatar.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
+        Enter().Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "no OTHER creature you control bears a +1/+1 counter -> enters as a vanilla 3/2");
     }
 }

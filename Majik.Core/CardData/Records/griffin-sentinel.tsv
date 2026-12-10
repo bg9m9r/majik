@@ -1,0 +1,5 @@
+card	line	proved by	text
+Griffin Sentinel	hash	7071e4ec93b3821f	
+Griffin Sentinel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Griffin 1/3
+Griffin Sentinel	1	family:combat-keyword(flying)	Flying
+Griffin Sentinel	2	family:combat-keyword(vigilance)	Vigilance

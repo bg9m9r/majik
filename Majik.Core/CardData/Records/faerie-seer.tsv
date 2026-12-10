@@ -1,0 +1,5 @@
+card	line	proved by	text
+Faerie Seer	hash	a51d2c7f60dc4056	
+Faerie Seer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Creature — Faerie Wizard 1/1
+Faerie Seer	1	family:combat-keyword(flying)	Flying
+Faerie Seer	2	family:scry(you;2;this enters)	When this creature enters, scry 2.

@@ -5,6 +5,7 @@ using Majik.Bot.Tests.Helpers;
 using Majik.Core.Cards;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.Core.Zones;
 
 namespace Majik.Bot.Tests;
 
@@ -119,7 +120,7 @@ public class PriorityPolicyTests
 
         var temper = new Instant("Fiery Temper", "1RR");
         temper.ChangeOwner(s.Self);
-        s.Self.Zones.Exile.AddCard(temper);
+        s.Self.Game!.Place(s.Self, temper, ZoneType.Exile);
         temper.GrantRuntimeExileCast(s.Self, Majik.Core.ValueObjects.ManaCost.Parse("{B}{R}"));
 
         var pol = new PriorityPolicy(ArchetypeWeights.Burn);
@@ -192,8 +193,8 @@ public class PriorityPolicyTests
         var s = new BotTestScenario();
         s.AddLandToBattlefield(s.Self, "Mountain1");
         s.AddLandToBattlefield(s.Self, "Mountain2");
-        var sorc = new Sorcery("Banefire", manaCost: "{X}{R}");
-        s.AddCardToHand(s.Self, sorc);
+        // A card the engine plays: a refused one would pass this test on any turn.
+        s.Game.Place(s.Self, "Lava Spike", ZoneType.Hand);
 
         // landPlayAvailable=false: opponent's turn.
         var oppCtx = new Majik.Core.Game.GameContext(

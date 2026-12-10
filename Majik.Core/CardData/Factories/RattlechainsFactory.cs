@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -29,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <list type="number">
 ///     <item>If a target was chosen and is still on the battlefield as a
 ///       Spirit controlled by Rattlechains' controller (CR 608.2b), a
-///       <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///       <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///       "Hexproof" is registered on the supplied
 ///       <see cref="ContinuousEffectsService"/>.</item>
 ///     <item>If no service is supplied (shape / unit tests) the effect is
@@ -135,7 +136,7 @@ public static class RattlechainsFactory
         // control gains hexproof until end of turn." (CR 603.6a + CR
         // 702.11.) 1..1 TargetRequest for the Spirit, resolution-time
         // legality re-check (CR 608.2b) before registering a Layer-6
-        // GrantKeywordUntilEndOfTurnEffect("Hexproof").
+        // AbilityEffects.GrantUntilEndOfTurn("Hexproof").
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
         var condition = Triggers.OnEnterBattlefieldSelf(card);
@@ -161,7 +162,7 @@ public static class RattlechainsFactory
                 if (continuousEffectsInPlay == null) return;
 
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, "Hexproof"));
+                    AbilityEffects.GrantUntilEndOfTurn(target, "Hexproof"));
             });
 
         etbTrigger = new TriggeredAbility(
@@ -173,12 +174,7 @@ public static class RattlechainsFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target Spirit you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection),
+                TargetRequest.For(TargetSpec.Target("target Spirit you control"), BotIntent.Protection),
             });
 
         card.AddAbility(etbTrigger);

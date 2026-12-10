@@ -6,6 +6,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -139,7 +140,7 @@ public static class ThingInTheIceFactory
 
         // CR 702.3 — Defender keyword marker (same posture as Electrostatic
         // Field / Wall of Fire).
-        card.AddAbility(new KeywordAbility("Defender", card, owner));
+        card.AddFrontFaceAbility(new KeywordAbility("Defender", card, owner));
 
         // CR 711 — attach the transform-DFC face-tracker. Starts on the front
         // face (Thing in the Ice); Transform() flips IsBackFace. The back-face
@@ -157,7 +158,7 @@ public static class ThingInTheIceFactory
         // on it." The factory is the materialisation point, so the "enters
         // with" replacement is applied up front by seeding the counter bag
         // (same direct-seed posture as Aether Hub / Gemstone Mine).
-        card.Counters.Add(IceCounter, StartingIceCounters);
+        CountersService.Add(card, IceCounter, StartingIceCounters);
 
         // CR 603.1 — "Whenever you cast an instant or sorcery spell, remove an
         // ice counter from this creature. Then if it has no ice counters on it,
@@ -184,7 +185,7 @@ public static class ThingInTheIceFactory
 
                 // CR 122.3 — remove one ice counter (CounterCollection.Remove
                 // never goes below zero).
-                card.Counters.Remove(IceCounter);
+                CountersService.Remove(card, IceCounter);
 
                 // CR 603.2c — the "Then if …" intervening clause. Transform
                 // only when no ice counters remain (CR 701.28). Flipping the
@@ -202,19 +203,16 @@ public static class ThingInTheIceFactory
             effects: new IEffect[] { castEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
-        card.AddAbility(trigger);
+        card.AddFrontFaceAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);
 
         // CR 603.1 / CR 701.10 — "When this creature transforms into Awoken
         // Horror, return all non-Horror creatures to their owners' hands."
         // Wired as the OnTransformed callback so the flip to back-face up
-        // fires the mass-bounce. The MdfcState setter overwrites OnTransformed
-        // to bump the continuous-effects generation; chain to that so both the
-        // cache invalidation and the bounce run on a flip.
-        var cesInvalidation = card.MdfcState.OnTransformed;
+        // fires the mass-bounce.
         card.MdfcState.OnTransformed = () =>
         {
-            cesInvalidation?.Invoke();
+            if (!card.MdfcState.IsBackFace) return;
 
             // CR 800.4 — "all" creatures means across every battlefield. Without
             // a resolver the player aggregate exposes no global player list at
@@ -225,7 +223,7 @@ public static class ThingInTheIceFactory
 
             // CR 201.2 — snapshot first so a bounce (a zone move) doesn't
             // disturb enumeration (mirrors the Echoing Truth pattern).
-            var toBounce = players
+            var toBounce = ApnapOrdering.PlayersThisTurn(players)
                 .SelectMany(p => p.Zones.Battlefield.GetCards())
                 .OfType<Creature>()
                 .Where(c => !c.HasSubtype(CardSubtype.Horror))

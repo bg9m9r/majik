@@ -1,0 +1,5 @@
+card	line	proved by	text
+Furycalm Snarl	hash	2fba0a9aae0df57f	
+Furycalm Snarl	0	-	(no mana cost) Land
+Furycalm Snarl	1	-	As this land enters, you may reveal a Mountain or Plains card from your hand. If you don't, this land enters tapped.
+Furycalm Snarl	2	family:tap-for-mana(R or W)	{T}: Add {R} or {W}.

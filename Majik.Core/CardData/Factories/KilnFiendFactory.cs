@@ -151,14 +151,14 @@ public static class KilnFiendFactory
 /// <summary>
 /// CR 613.7c — Kiln Fiend's pump. Layer 7c +3/+0 modification on the source
 /// creature, expiring at end of turn. Registered when the cast trigger
-/// resolves. Mirrors <see cref="ProwessPumpEffect"/> (+1/+1) but pumps
+/// resolves. Mirrors <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+1/+1) but pumps
 /// power only (+3/+0).
 /// </summary>
 public sealed class KilnFiendPumpEffect : ContinuousEffect
 {
-    private readonly Creature _target;
+    private readonly Permanent _target;
 
-    public KilnFiendPumpEffect(Creature target)
+    public KilnFiendPumpEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         Tracks(_target);
@@ -167,6 +167,8 @@ public sealed class KilnFiendPumpEffect : ContinuousEffect
     public override Layer Layer => Layer.PT_Modify;
     public override bool ExpiresAtEndOfTurn => true;
     public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
+    // #4352 — the target may be a land animated into a creature (CR 613.1d).
+    public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, _target);
     public override void Apply(CreatureCharacteristics chars)
     {
         chars.Power += KilnFiendFactory.PumpAmount;
@@ -183,7 +185,7 @@ public sealed class KilnFiendPumpEffect : ContinuousEffect
     internal override ContinuousEffect? CloneForSim(
         Permanent clonedSource,
         System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-        => clonedSource is Creature clonedCreature
+        => clonedSource is Permanent clonedCreature
             ? new KilnFiendPumpEffect(clonedCreature)
             : null;
 }

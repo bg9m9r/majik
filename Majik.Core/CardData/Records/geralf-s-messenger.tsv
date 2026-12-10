@@ -1,0 +1,6 @@
+card	line	proved by	text
+Geralf's Messenger	hash	5b07b5b0a4d4fd34	
+Geralf's Messenger	0	-	{B}{B}{B} Creature — Zombie 3/2
+Geralf's Messenger	1	family:enters-tapped(this)	This creature enters tapped.
+Geralf's Messenger	2	-	When this creature enters, target opponent loses 2 life.
+Geralf's Messenger	3	-	Undying

@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -87,20 +88,7 @@ public static class InfernalGraspFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every creature on any
-                    // battlefield. Removal intent pushes the opponent's
-                    // biggest threat up the bot's ranker.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -112,7 +100,7 @@ public static class InfernalGraspFactory
                         // CR 608.2e step 1 — Destroy target creature.
                         // CR 608.2b — resolution-time legality re-check; an
                         // illegal target makes this clause a no-op.
-                        if (resolved is Creature target && target.Zone == ZoneType.Battlefield)
+                        if (resolved is Permanent target && target.IsEffectivelyCreature() && target.Zone == ZoneType.Battlefield)
                         {
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) honoured via the

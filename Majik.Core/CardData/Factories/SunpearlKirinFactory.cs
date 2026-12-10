@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -36,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   markers — same wire-up shape as <see cref="RestorationAngelFactory"/>.
 /// - <b>ETB triggered ability</b> (CR 603.6a): single 0..1
 ///   <see cref="TargetRequest"/> "another target nonland permanent you
-///   control" with a live <c>CandidateGatherer</c> that walks the controller's
+///   control" with a live target filter that walks the controller's
 ///   battlefield for <see cref="Permanent"/>s that are NOT lands (CR 305) and
 ///   NOT Sunpearl Kirin itself ("other", CR 109.5). The 0..1 request models the
 ///   "up to one" rider — selecting zero targets is the printed "you may not"
@@ -103,25 +104,22 @@ public static class SunpearlKirinFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var targetRequest = new TargetRequest(
-            Description: "up to one other target nonland permanent you control",
-            MinTargets: 0,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Bounce,
-            // CR 109.5 / CR 305 / CR 608.2b — controller-scoped gather,
-            // "other" drops the Kirin itself, nonland filter drops lands.
-            CandidateGatherer: ctx => owner.Zones.Battlefield.GetCards()
-                .OfType<Permanent>()
-                .Where(p => !ReferenceEquals(p, card))
-                .Where(p => !p.HasType(CardType.Land))
-                .Where(p => ReferenceEquals(p.Controller, owner))
-                .Cast<object>()
-                .ToList());
+        var targetRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "up to one other target nonland permanent you control",
+                static view => (view.Viewer).Zones.Battlefield.GetCards()
+                    .OfType<Permanent>()
+                    .Where(p => !ReferenceEquals(p, view.SourceCard))
+                    .Where(p => !p.HasType(CardType.Land))
+                    .Where(p => ReferenceEquals(p.Controller, view.Viewer))
+                    .Cast<object>()
+                    .ToList(),
+                min: 0, max: 1),
+            BotIntent.Bounce);
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — return up to one other target nonland permanent you control to its owner's hand; if it was a token, draw a card",
-            rc => ResolveBounceTrigger(etbTrigger, card, owner, ResolvingGame.Zones(rc, zones)));
+            rc => ResolveBounceTrigger(etbTrigger, card, rc.You(card), ResolvingGame.Zones(rc, zones)));
 
         etbTrigger = new TriggeredAbility(
             source: card,

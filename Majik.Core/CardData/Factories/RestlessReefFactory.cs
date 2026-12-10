@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -22,8 +23,8 @@ namespace Majik.Core.CardData.Factories;
 ///    Whenever this land attacks, target player mills four cards."
 ///
 /// Same posture as the Worldwake / BFZ / OGW manland cycle
-/// (<see cref="ManlandCycleAnimateEffect"/> /
-/// <see cref="ManlandCycleBecomesPTEffect"/>) plus a per-card attack
+/// (<see cref="TypeEffects.Animation"/> /
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) plus a per-card attack
 /// trigger (mirrors <see cref="HiveOfTheEyeTyrantFactory"/>'s
 /// <see cref="Triggers.OnAttackSelf"/> shape). The restless lands' attack
 /// trigger is printed on the LAND ("Whenever this land attacks"), not gated
@@ -48,11 +49,11 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>{2}{U}{B}</c>. Resolution registers two end-of-turn-expirable
 ///   continuous effects against the supplied
 ///   <see cref="ContinuousEffectsService"/>:
-///     - Layer 4 (<see cref="ManlandCycleAnimateEffect"/>) — adds
+///     - Layer 4 (<see cref="TypeEffects.Animation"/>) — adds
 ///       <see cref="CardType.Creature"/>, the <see cref="CardSubtype.Shark"/>
 ///       subtype, and a Deathtouch keyword marker (CR 702.2). Printed Land
 ///       type stays ("It's still a land", CR 613.1c).
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T 4/4 (CR 613.7b).
 ///   Both carry <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> = true so
 ///   the cleanup-step expiry (CR 514.2) lifts the animation.
@@ -151,14 +152,13 @@ public static class RestlessReefFactory
 
                 // Layer 4 — add Creature type, Shark subtype, Deathtouch.
                 // Printed Land type stays ("it's still a land").
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: new[] { "Deathtouch" },
                     subtypes: new[] { CardSubtype.Shark },
-                    extraTypes: null));
+                    keywords: new[] { "Deathtouch" }));
 
                 // Layer 7b — set base P/T 4/4.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -199,11 +199,7 @@ public static class RestlessReefFactory
             effects: new IEffect[] { millEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             });
 
         land.AddAbility(attackTrigger);

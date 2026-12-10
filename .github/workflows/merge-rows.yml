@@ -1,0 +1,56 @@
+name: Merge generated tables into pull requests
+
+# #4897 — GitHub runs no merge driver, so a pull request whose rows neighbour rows
+# changed on main shows "conflicts with main" and cannot enter the merge queue.
+# After each push to main this merges main into every open pull request whose only
+# conflicts are in the tables .gitattributes gives merge=majik-rows
+# (tools/pr-refresh.sh --rows-only). It never force-pushes, never touches a pull
+# request with any other conflict, and never checks one out: the script, the merge
+# driver and the attributes are main's, so no pull-request code runs beside the
+# token.
+#
+# The push needs a user token: one made with GITHUB_TOKEN starts no CI or DCO run,
+# which would leave the pull request without its required checks. Repository secret
+# PR_REFRESH_TOKEN (else AUTOFIX_GH_PAT): a fine-grained token on this repository
+# with Contents read and write, and Workflows read and write (main's workflow
+# changes come in with the merge). A refused push fails this run.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One at a time; a push that arrives meanwhile queues one more run, which sees the
+# newest main.
+concurrency:
+  group: merge-rows
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  merge-rows:
+    # workflow_dispatch can name any branch; only main's copy may hold the token.
+    if: ${{ github.ref == 'refs/heads/main' && github.repository == 'Majik-Gaming/majik' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the merge bases of every open pull request
+          token: ${{ secrets.PR_REFRESH_TOKEN || secrets.AUTOFIX_GH_PAT }}
+
+      - name: Merge main into pull requests that conflict only in generated tables
+        env:
+          GH_TOKEN: ${{ github.token }} # reads the list of pull requests
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          # This repository's branches only: a fork's cannot be pushed to.
+          list=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
+            -q '.[] | select(.head.repo.full_name == .base.repo.full_name) | .head.ref')
+          [[ -n $list ]] || exit 0
+          mapfile -t branches <<<"$list"
+          tools/pr-refresh.sh --rows-only "${branches[@]}"

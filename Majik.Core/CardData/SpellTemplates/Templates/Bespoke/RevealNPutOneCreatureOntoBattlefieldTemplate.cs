@@ -66,6 +66,7 @@ public sealed class RevealNPutOneCreatureOntoBattlefieldTemplate : ISpellTemplat
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: _ => new IEffect[] { new Effect("RevealNPutOneCreatureOntoBattlefield", async ctx =>
         {
+            var you = ctx.YouOf(caster);
             // CR 701.15 — reveal top N, may put a creature card onto the
             // battlefield, rest to the bottom (lossy "any/random order"
             // collapses to reveal order — see class docs). Shared helper
@@ -74,13 +75,14 @@ public sealed class RevealNPutOneCreatureOntoBattlefieldTemplate : ISpellTemplat
             // muted) instead of auto-picking the first creature.
             await Majik.Core.Zones.RevealAndChoose.RevealTopAndChooseAsync(
                 ctx: ctx,
-                caster: caster,
+                caster: you,
                 count: n,
                 eligiblePredicate: c => c.HasType(CardType.Creature),
                 optional: true,
                 label: "Creature to put onto the battlefield",
                 pickedDestination: ZoneType.Battlefield,
                 restDestination: ZoneType.Library,
+                reveals: true,
                 sourceTag: $"reveal-{n}-put-creature-bf").ConfigureAwait(false);
         }) });
 }

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using FluentAssertions;
+using Majik.TestSupport;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -16,19 +17,20 @@ namespace Majik.Server.Tests;
 /// green against a stale contract and only breaks at runtime.
 ///
 /// This test pins the emitted contract to a snapshot checked into this repo
-/// (<c>Majik.Server.Tests/Snapshots/openapi.v1.json</c>). Any change that
-/// alters the contract fails CI here — at PR time, in one repo — until the
-/// snapshot is regenerated. Regenerating the snapshot is the cue to also run
-/// the portal's <c>npm run openapi</c> and ship the API change first under the
-/// api-first deploy ordering. See <c>majik.core/CLAUDE.md</c>.
+/// (<c>Majik.Server.Tests/Snapshots/openapi/</c>). Any change that alters the
+/// contract fails CI here — at PR time, in one repo — until the snapshot is
+/// regenerated. The snapshot is one file for each schema and each path, plus
+/// <c>document.json</c> for the rest, so that changes to different parts of the
+/// contract never meet in one file (#4898). See <c>majik.core/CLAUDE.md</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class OpenApiContractDriftTests : IClassFixture<WebApplicationFactory<Program>>
 {
     // Resolved relative to the source file so the snapshot is read from the
-    // repo working tree (not the copy under bin/), keeping "regenerate" a
-    // single in-place file write.
-    private static readonly string SnapshotPath = Path.Combine(
-        SourceDirectory(), "Snapshots", "openapi.v1.json");
+    // repo working tree (not the copy under bin/), keeping "regenerate" an
+    // in-place write.
+    private static readonly string SnapshotFolder = Path.Combine(
+        SourceDirectory(), "Snapshots", "openapi");
 
     private readonly WebApplicationFactory<Program> _factory;
 
@@ -41,34 +43,54 @@ public sealed class OpenApiContractDriftTests : IClassFixture<WebApplicationFact
     [Fact]
     public async Task EmittedOpenApiDocument_MatchesCommittedSnapshot()
     {
-        var emitted = await FetchEmittedContractAsync();
+        var emitted = Split(await FetchEmittedContractAsync());
 
-        // Regen escape hatch (mirrors MAJIK_REGEN_JSON_PARITY for the carddef
-        // golden digest): set MAJIK_REGEN_OPENAPI=1 to overwrite the committed
-        // snapshot with the freshly-normalized emitted document, then re-run
-        // without the flag to confirm green. Keeps "regenerate the snapshot" a
-        // single command (`MAJIK_REGEN_OPENAPI=1 dotnet test --filter
-        // EmittedOpenApiDocument_MatchesCommittedSnapshot`) instead of a manual
-        // curl-and-normalize. Never set in CI, so the gate still fails on
-        // unintended drift.
+        // MAJIK_REGEN_OPENAPI=1 rewrites the committed snapshot from the emitted
+        // document. Never set in CI, so the gate still fails on unintended drift.
         if (Environment.GetEnvironmentVariable("MAJIK_REGEN_OPENAPI") == "1")
         {
-            await File.WriteAllTextAsync(SnapshotPath, emitted);
-            return;
+            FolderSnapshot.Write(SnapshotFolder, emitted);
         }
 
-        File.Exists(SnapshotPath).Should().BeTrue(
-            $"the committed OpenAPI snapshot must exist at {SnapshotPath}. " +
-            RegenInstructions());
-
-        var committed = Normalize(JsonNode.Parse(
-            await File.ReadAllTextAsync(SnapshotPath))!);
-
-        emitted.Should().Be(
-            committed,
-            "the server's emitted OpenAPI contract drifted from the committed " +
-            "snapshot. " + RegenInstructions());
+        var differences = FolderSnapshot.Differences(SnapshotFolder, emitted);
+        differences.Should().BeEmpty(
+            $"the server's emitted OpenAPI contract drifted from {SnapshotFolder}. If the change is intended, " +
+            "regenerate with `MAJIK_REGEN_OPENAPI=1 tools/test-slot.sh -- dotnet test Majik.Server.Tests --filter " +
+            "\"FullyQualifiedName~OpenApiContractDriftTests\"` and review the diff");
     }
+
+    /// <summary>
+    /// The document as the snapshot's files: <c>schemas/&lt;name&gt;.json</c>,
+    /// <c>paths/&lt;path&gt;.json</c> and <c>document.json</c> with everything
+    /// else. Nothing of the document is left out, so any change to it changes a
+    /// file.
+    /// </summary>
+    private static IReadOnlyDictionary<string, string> Split(JsonObject document)
+    {
+        var files = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var schemas = (JsonObject)document["components"]!["schemas"]!;
+        foreach (var (name, schema) in schemas)
+        {
+            files.Add($"schemas/{name}.json", Serialize(schema!));
+        }
+
+        // The path is kept as the key inside the file; "/" cannot be in a name.
+        foreach (var (path, item) in (JsonObject)document["paths"]!)
+        {
+            files.Add(
+                $"paths/{path.Trim('/').Replace('/', '~')}.json",
+                Serialize(new JsonObject { [path] = item!.DeepClone() }));
+        }
+
+        ((JsonObject)document["components"]!).Remove("schemas");
+        document.Remove("paths");
+        files.Add("document.json", Serialize(document));
+        return files;
+    }
+
+    private static string Serialize(JsonNode node) =>
+        node.ToJsonString(new JsonSerializerOptions { WriteIndented = true, NewLine = "\n" }) + "\n";
 
     /// <summary>
     /// GET the exact document the portal consumes, then canonicalize it.
@@ -76,7 +98,7 @@ public sealed class OpenApiContractDriftTests : IClassFixture<WebApplicationFact
     /// reading the build-time document so the gate covers the same bytes the
     /// portal's <c>openapi:fetch</c> curl would receive.
     /// </summary>
-    private async Task<string> FetchEmittedContractAsync()
+    private async Task<JsonObject> FetchEmittedContractAsync()
     {
         using var client = _factory.CreateClient();
         var resp = await client.GetAsync("/openapi/v1.json");
@@ -86,30 +108,24 @@ public sealed class OpenApiContractDriftTests : IClassFixture<WebApplicationFact
     }
 
     /// <summary>
-    /// Deterministic serialization: recursively sort object keys and strip
-    /// fields that vary by host/build but are not part of the type contract.
+    /// Canonical form: object keys sorted recursively, and fields that vary by
+    /// host or build but are not part of the type contract removed.
     /// </summary>
-    private static string Normalize(JsonNode root)
+    private static JsonObject Normalize(JsonNode root)
     {
         // The `servers` block is the request host the document was generated
         // against (localhost under test, the Render URL in prod) — volatile,
         // not contractual.
-        if (root is JsonObject obj)
-        {
-            obj.Remove("servers");
+        var obj = (JsonObject)root;
+        obj.Remove("servers");
 
-            // `info.version` is a release stamp, not part of the type surface.
-            if (obj["info"] is JsonObject info)
-            {
-                info.Remove("version");
-            }
+        // `info.version` is a release stamp, not part of the type surface.
+        if (obj["info"] is JsonObject info)
+        {
+            info.Remove("version");
         }
 
-        var sorted = SortKeys(root);
-        return sorted.ToJsonString(new JsonSerializerOptions
-        {
-            WriteIndented = true,
-        });
+        return (JsonObject)SortKeys(obj);
     }
 
     private static JsonNode SortKeys(JsonNode node)
@@ -144,17 +160,6 @@ public sealed class OpenApiContractDriftTests : IClassFixture<WebApplicationFact
                 return node.DeepClone();
         }
     }
-
-    private static string RegenInstructions() =>
-        "OpenAPI contract changed — regenerate the snapshot, then run the " +
-        "portal client regen:\n" +
-        "  1. Update " + SnapshotPath + " with the emitted document.\n" +
-        "  2. In majik.portal, run `npm run openapi` to refresh the committed " +
-        "openapi.json and the generated typed client.\n" +
-        "  3. Ship the API change first (api-first deploy ordering).\n" +
-        "To capture the current document, run this test's serializer against " +
-        "GET /openapi/v1.json (see test source) or `curl " +
-        "${MAJIK_API}/openapi/v1.json`.";
 
     private static string SourceDirectory([System.Runtime.CompilerServices.CallerFilePath] string path = "") =>
         Path.GetDirectoryName(path)!;

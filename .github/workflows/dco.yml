@@ -17,10 +17,17 @@ jobs:
         with:
           fetch-depth: 0
       - name: Verify Signed-off-by on every commit
-        # Dependabot does not add a Signed-off-by trailer to its commits. Skip
-        # the check for it so its version-update PRs can satisfy the required
-        # `dco` status check (the job still runs and reports success).
-        if: ${{ github.actor != 'dependabot[bot]' }}
+        # Skipped for runs Dependabot triggers, so its PRs can always satisfy
+        # the required `dco` status check (the job still runs and reports
+        # success). Its commits carry their own Signed-off-by trailer, so they
+        # also pass when someone else pushes to its branch.
+        # Pull requests only. In a merge queue (`merge_group`) there is no pull
+        # request base or head (the range was empty and git's error was
+        # swallowed), and the commits are the squash commits GitHub builds;
+        # every pull request in the group passed this check before it could
+        # be queued. The step below reports that, so the required `dco` check
+        # is still reported on the queue's commit.
+        if: ${{ github.event_name == 'pull_request' && github.actor != 'dependabot[bot]' }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -35,3 +42,9 @@ jobs:
             exit 1
           fi
           echo "All commits signed off."
+      - name: Merge queue (checked on each pull request)
+        if: ${{ github.event_name == 'merge_group' }}
+        env:
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: |
+          echo "Merge group $QUEUE_REF - sign-off was checked on each pull request before it was queued."

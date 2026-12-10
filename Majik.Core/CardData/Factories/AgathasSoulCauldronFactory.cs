@@ -7,8 +7,10 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -47,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 ///   702.49): "creatures you control with +1/+1 counters on them have all
 ///   activated abilities of all creature cards exiled with Agatha's Soul
 ///   Cauldron." Wired via the Layer-6 group-grant primitive
-///   (<see cref="Majik.Core.Effects.GrantAbilityToGroupStaticEffect"/> /
+///   (<see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/> /
 ///   <see cref="Majik.Core.Effects.GrantAbilityToGroupLifecycle"/>):
 ///   <list type="bullet">
 ///     <item><b>scope</b> — every <see cref="Creature"/> the Cauldron
@@ -120,7 +122,8 @@ namespace Majik.Core.CardData.Factories;
 /// BATTLEFIELD (CR 112.6): the discard-self cost can never be paid from a
 /// battlefield bearer (the imprinted card is in EXILE; the bearer is not a card in
 /// hand to discard). The grant therefore emits NOTHING for such an ability —
-/// encoded EXPLICITLY in <see cref="IsHandZoneOnlyActivation"/>, so the correct
+/// encoded EXPLICITLY in <see cref="GrantedActivatedAbilities.WorksOffTheBattlefield"/> (which also leaves out
+/// graveyard-only abilities, CR 113.6), so the correct
 /// "never granted" outcome no longer relies on the accident that the Waker factory
 /// happens to leave the ability <see cref="ActivatedAbility.RebindSafe"/> = false.
 ///
@@ -274,20 +277,13 @@ public static class AgathasSoulCauldronFactory
                 cauldron,
                 effects,
                 eventBus,
-                // CR 613.1f scope: creatures the Cauldron controller controls
-                // that currently bear a +1/+1 counter.
-                scope: p => p is Creature
-                            && ReferenceEquals(p.Controller, cauldron.Controller)
-                            && p.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne) > 0,
-                abilityFactory: bearer => BuildGrantedAbilities(cauldron, bearer, lookup),
-                membershipProvider: membership,
-                // CR 702.49 — when the Cauldron LEAVES the battlefield, detach
-                // the imprint linkage: the imprinted cards STAY in exile (they
-                // do NOT return) but lose their back-link, so a client no longer
-                // renders them under the (now-gone) Cauldron and a fresh Cauldron
-                // does not pick them up. The grant itself is already revoked by
-                // the lifecycle before this fires.
-                onLeaveBattlefield: () => DetachImprints(cauldron));
+                ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl
+                    & ObjectFilter.HasCounters(Majik.Core.Counters.CounterType.PlusOnePlusOne),
+                GrantedAbility.ActivatedSet(
+                    "All activated abilities of all creature cards exiled with Agatha's Soul Cauldron.",
+                    bearer => BuildGrantedAbilities(cauldron, bearer, lookup)),
+                membership,
+                grantedFrom: () => LinkedCreatureCards(cauldron).Cast<object>().ToList());
             grantLifecycle.Attach();
         }
 
@@ -326,12 +322,10 @@ public static class AgathasSoulCauldronFactory
 
                 if (target.HasType(CardType.Creature))
                 {
-                    // CR 702.49 — imprint: record this creature card on the
-                    // Cauldron so the ability-grant static can reference it, and
-                    // set the card-side back-link to THIS Cauldron instance so a
-                    // client can render the exiled card under it.
-                    cauldron.AddImprinted(target);
-                    target.SetExiledWith(cauldron.InstanceId);
+                    // CR 607.2a — the card is exiled with this Cauldron: the
+                    // ability-grant static copies from it, and a client shows it
+                    // under the Cauldron.
+                    rc.RecordExiledWith(cauldron, target, imprinted: true);
 
                     // CR 611.2c — the set of granted abilities just changed
                     // (a new imprinted creature) although no member entered /
@@ -356,12 +350,15 @@ public static class AgathasSoulCauldronFactory
                         {
                             Effect.WithContext("Agatha's Soul Cauldron: +1/+1 counter on target creature you control", counterRc =>
                             {
+                                // CR 205.1b / 613.1d — the target is a creature by its
+                                // current types: an animated land qualifies (#4348).
                                 var recipient = (counterRc.ChosenTargets.Count > 0 && counterRc.ChosenTargets[0].Count > 0
-                                        ? counterRc.ChosenTargets[0][0] as Creature
+                                        && CurrentTypes.IsCreature(counterRc.ChosenTargets[0][0])
+                                        ? (Permanent)counterRc.ChosenTargets[0][0]
                                         : null)
                                     ?? (counterRc.Game is null ? legacyRecipient : null);
                                 if (recipient is null) return; // a chosen target was re-checked for legality (CR 608.2b)
-                                recipient.Counters.Add(
+                                CountersService.Add(recipient,
                                     Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
 
                                 // A creature that just GAINED its first counter newly
@@ -372,17 +369,14 @@ public static class AgathasSoulCauldronFactory
                         },
                         new[]
                         {
-                            new TargetRequest(
-                                Description: "target creature you control (+1/+1 counter)",
-                                MinTargets: 1,
-                                MaxTargets: 1,
-                                LegalCandidates: Array.Empty<object>(),
-                                Intent: BotIntent.Buff,
-                                // "creature you control" — the Cauldron controller's creatures.
-                                CandidateGatherer: ctx => controller.Zones.Battlefield.GetCards()
-                                    .OfType<Creature>()
-                                    .Cast<object>()
-                                    .ToList()),
+                            TargetRequest.For(
+                                TargetSpec.Matching(
+                                    "target creature you control (+1/+1 counter)",
+                                    static view => view.Viewer.Zones.Battlefield.GetCards()
+                                        .Creatures()
+                                        .Cast<object>()
+                                        .ToList()),
+                                BotIntent.Buff),
                         }), rc).ConfigureAwait(false);
                 }
             });
@@ -394,17 +388,14 @@ public static class AgathasSoulCauldronFactory
             effects: new IEffect[] { exileEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "exile target card from a graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    // "a graveyard" — any player's graveyard (CR 109 / 400.3).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Graveyard.GetCards())
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "exile target card from a graveyard",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Graveyard.GetCards())
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.None),
             });
 
         cauldron.AddAbility(tapAbility);
@@ -413,34 +404,12 @@ public static class AgathasSoulCauldronFactory
     }
 
     /// <summary>
-    /// Build the abilities granted to one <paramref name="bearer"/> by the
-    /// imprint static: for EACH creature card imprinted on
-    /// <paramref name="cauldron"/>, re-home that card's activated abilities to
-    /// the bearer (CR 613.1f / 605.1a). Two re-source-able binders run against
-    /// the imprinted card's oracle text:
-    /// <list type="bullet">
-    ///   <item><b>MANA abilities</b> — "{T}: Add …" via
-    ///     <see cref="OracleManaBinder.ParseTapManaCosts"/>; rebuilt as fresh
-    ///     <see cref="ManaAbility"/> instances sourced on the bearer.</item>
-    ///   <item><b>NON-mana activated abilities</b> — firebreathing / self-pump
-    ///     ("{cost}: This creature gets +X/+Y until end of turn"), self-keyword
-    ///     grants ("{cost}: This creature gains &lt;simple keyword&gt; until end
-    ///     of turn"), self-counter ("{cost}: Put a/N +1/+1 counter(s) on this
-    ///     creature"), regenerate-self ("{cost}: Regenerate this creature"),
-    ///     draw-a-card ("{cost}: Draw N cards"), gain-life ("{cost}: You gain N
-    ///     life"), pingers ("{cost}: This creature deals N damage to …"), and
-    ///     sacrifice-self pingers ("Sacrifice this creature: It deals N damage
-    ///     to …") via
-    ///     <see cref="OracleActivatedAbilityBinder.RebuildActivatedAbilities"/>;
-    ///     rebuilt as fresh <see cref="ActivatedAbility"/> instances whose cost
-    ///     taps/sacrifices the BEARER and whose effect references the BEARER
-    ///     ("this creature" = bearer).</item>
-    /// </list>
-    /// Every granted ability is sourced on the bearer, so it acts on the bearer
-    /// (taps/sacrifices/pumps the bearer; mana goes to the bearer-controller's
-    /// pool) — never the exiled card. Bespoke activated abilities the
-    /// <see cref="OracleActivatedAbilityBinder"/> can't soundly rebuild are
-    /// SKIPPED, not emitted broken (see its soundness boundary).
+    /// The abilities one <paramref name="bearer"/> has from the Cauldron: every
+    /// activated ability of every creature card exiled with it right now
+    /// (CR 613.1f / 607.2a), built by the shared
+    /// <see cref="GrantedActivatedAbilities"/> construction. Each is sourced on
+    /// the bearer, so it pays its costs with and acts as the bearer, and the
+    /// card's own name in its text means the bearer (CR 201.5).
     /// </summary>
     private static IReadOnlyList<IAbility> BuildGrantedAbilities(
         Artifact cauldron,
@@ -449,127 +418,22 @@ public static class AgathasSoulCauldronFactory
     {
         var controller = bearer.Controller ?? cauldron.Controller;
         if (controller == null) return Array.Empty<IAbility>();
-
-        var granted = new List<IAbility>();
-        foreach (var imprinted in cauldron.ImprintedCards)
-        {
-            // Only CREATURE cards exiled with the Cauldron grant abilities.
-            if (!imprinted.HasType(CardType.Creature)) continue;
-
-            var entity = oracleLookup(imprinted.Name);
-            var oracleText = entity?.OracleText;
-
-            // MANA slice — "{T}: Add …" re-homed to the bearer. (Mana abilities
-            // are IManaAbility, not ActivatedAbility, so they are NOT picked up
-            // by the RebindTo pass below; they keep their oracle-rebuild path,
-            // which reconstructs them soundly against the bearer.)
-            foreach (var manaCost in OracleManaBinder.ParseTapManaCosts(oracleText))
-            {
-                granted.Add(new ManaAbility(bearer, controller, manaCost));
-            }
-
-            // ----------------------------------------------------------------
-            // NON-mana activated abilities.
-            //
-            // STAGE 2/3 — PREFER re-homing the imprinted creature's REAL
-            // activated abilities via ActivatedAbility.RebindTo (CR 707.2): this
-            // covers WHATEVER abilities the card actually has, not just the
-            // oracle-parseable shapes, and reuses the real effect objects. It is
-            // only sound when the ability re-sources itself, which the
-            // ActivatedAbility.RebindSafe flag asserts (data-driven CardDef
-            // abilities, whose self-source verbs read ResolutionContext.Source).
-            // We rebind those and remember which oracle clauses they cover so the
-            // oracle-rebuild fallback below does not ALSO emit a duplicate.
-            // ----------------------------------------------------------------
-            var rebound = imprinted.Abilities
-                .OfType<ActivatedAbility>()
-                .Where(a => a is not IManaAbility && a.RebindSafe)
-                // CR 702.49 / CR 112.6 — a granted activated ability only
-                // FUNCTIONS where the bearer that has it can use it: a creature
-                // you control with a +1/+1 counter is on the BATTLEFIELD, so the
-                // grant can only confer abilities that function from the
-                // battlefield. An imprinted creature's HAND-ZONE-ONLY activated
-                // ability — cost = "Discard this card" (a DiscardSelfCost whose
-                // Self is the exiled card; CR 702.74a) — is intrinsically
-                // non-re-homeable: it can never be paid from a battlefield bearer
-                // (the card is in EXILE, not the bearer-controller's hand), and a
-                // re-homed copy pointed at the bearer is nonsensical (the bearer
-                // is not in hand to discard). Waker of Waves's "{1}{U}, Discard
-                // this card: …" is the canonical case. Exclude it EXPLICITLY here
-                // — the existing RebindSafe filter happens to drop it today only
-                // because the Waker factory leaves the ability RebindSafe=false,
-                // an accident this boundary no longer relies on.
-                .Where(a => !IsHandZoneOnlyActivation(a, imprinted))
-                .Select(a => a.RebindTo(bearer, controller))
-                .ToList();
-
-            var anyRebound = rebound.Count > 0;
-            granted.AddRange(rebound);
-
-            // FALLBACK — for imprinted creatures whose real abilities are NOT
-            // RebindSafe (bespoke [CardName]-factory closures that capture the
-            // exiled card) or that carry no engine-built abilities at all (e.g.
-            // a card loaded oracle-text-only), reconstruct the soundly-rebuildable
-            // non-mana shapes — firebreathing / pinger / sac-pinger — from oracle
-            // text, re-homed to the bearer. We only run this when RebindTo
-            // produced nothing for this card, so a CardDef creature is granted
-            // its real ability exactly once (no double-grant), while a bespoke /
-            // oracle-only creature still gets the parseable partial.
-            if (!anyRebound)
-            {
-                foreach (var ability in OracleActivatedAbilityBinder.RebuildActivatedAbilities(
-                             oracleText, bearer, controller))
-                {
-                    granted.Add(ability);
-                }
-            }
-        }
-        return granted;
+        return GrantedActivatedAbilities.For(
+            LinkedCreatureCards(cauldron), bearer, controller, cauldron, oracleLookup);
     }
 
     /// <summary>
-    /// CR 702.49 / CR 112.6 soundness boundary — true iff
-    /// <paramref name="ability"/> is a HAND-ZONE-ONLY activated ability of the
-    /// imprinted card (its cost includes "Discard this card", a
-    /// <see cref="DiscardSelfCost"/> whose <see cref="DiscardSelfCost.Self"/> is
-    /// <paramref name="imprinted"/> itself). Such an ability functions only from
-    /// the hand (CR 702.74a): the cost can never be paid by a battlefield bearer
-    /// (the imprinted card is in EXILE, and the bearer is not a card in the
-    /// controller's hand to discard), so the grant must emit NOTHING for it
-    /// rather than re-home an unpayable / nonsensical copy. This makes the
-    /// "never granted" outcome an EXPLICIT rules decision, not an accident of the
-    /// <see cref="ActivatedAbility.RebindSafe"/> filter. Waker of Waves's
-    /// "{1}{U}, Discard this card: …" is the canonical case.
+    /// CR 607.2a / 400.7 — the creature cards exiled with
+    /// <paramref name="cauldron"/> now: recorded by its {T} ability and still in
+    /// exile, linked to it.
     /// </summary>
-    private static bool IsHandZoneOnlyActivation(ActivatedAbility ability, ICard imprinted)
-        => ability.Costs
-            .OfType<DiscardSelfCost>()
-            .Any(c => ReferenceEquals(c.Self, imprinted));
-
-    /// <summary>
-    /// CR 702.49 leave-the-battlefield teardown for the imprint linkage. When
-    /// the Cauldron leaves the battlefield the exiled cards STAY in exile (they
-    /// do NOT return — leaving them where they are is correct), but they lose
-    /// their link to the Cauldron: clear each imprinted card's
-    /// <see cref="Card.ExiledWith"/> back-link, then clear the Cauldron's own
-    /// imprint list. After this, the cards are plain exile — no client renders
-    /// them under the gone Cauldron, and a fresh Cauldron (a different instance
-    /// with its own empty imprint list + its own per-instance grant) never
-    /// grants their abilities.
-    /// </summary>
-    private static void DetachImprints(Artifact cauldron)
-    {
-        foreach (var imprinted in cauldron.ImprintedCards)
-        {
-            imprinted.ClearExiledWith();
-        }
-        cauldron.ClearImprinted();
-    }
+    private static IReadOnlyList<ICard> LinkedCreatureCards(Artifact cauldron) =>
+        cauldron.CardsExiledWithThis.Where(c => c.HasType(CardType.Creature)).ToList();
 
     // Lazily-constructed embedded card pool: building it loads ~22k rows, so do
     // it once and only when a real (non-injected) lookup is actually needed.
     private static readonly Lazy<EmbeddedCardRepository> SharedRepo =
-        new(() => new EmbeddedCardRepository());
+        new(() => EmbeddedCardRepository.Shared);
 
     private static CardEntity? DefaultOracleLookup(string name)
         => SharedRepo.Value.GetByName(name);

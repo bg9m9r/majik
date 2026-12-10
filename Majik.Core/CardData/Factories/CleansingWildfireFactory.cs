@@ -9,6 +9,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -43,12 +44,9 @@ namespace Majik.Core.CardData.Factories;
 ///   restriction). On resolution the target land moves to its owner's
 ///   graveyard (CR 701.7b) iff it is still a land on the battlefield
 ///   (CR 608.2b — illegal target → that clause is a no-op).
-/// - <b>Optional basic-land compensation</b> — the controller of the destroyed
-///   land MAY search their library for a basic land card, put it onto the
-///   battlefield tapped, then shuffle (CR 701.19a / CR 701.20a). Offered only
-///   when the destroy step succeeded. Modelled as an optional agent prompt
-///   followed by a raw library tutor — same posture as
-///   <see cref="SunderingEruptionFactory"/>. Declining / no agent → no search.
+/// - <b>Optional basic-land compensation</b> — the land's controller may
+///   search for a basic land card and put it onto the battlefield tapped
+///   (<see cref="LandSearchRider"/>), also when the land is indestructible.
 /// - <b>Draw a card</b> — CR 608.2e left-to-right clause ordering: the caster
 ///   draws one card after the destroy + compensation clauses. The draw is
 ///   unconditional (not gated on the target being legal), routed through
@@ -76,9 +74,9 @@ public static class CleansingWildfireFactory
     /// Build the resolve-time <see cref="SpellDefinition"/> for Cleansing
     /// Wildfire. Single 1..1 "target land" request, no X. On resolution
     /// (CR 608.2e — left to right):
-    ///   1. Destroy the target land if still legal (CR 701.7b / CR 608.2b).
-    ///   2. The destroyed land's controller MAY tutor a basic land onto the
-    ///      battlefield tapped, then shuffle (CR 701.19a / CR 701.20a).
+    ///   1. Destroy the target land if still legal (CR 701.8 / CR 608.2b).
+    ///   2. Its controller may search for a basic land card, which enters
+    ///      tapped (<see cref="LandSearchRider"/>).
     ///   3. The caster draws a card (unconditional).
     /// </summary>
     /// <param name="caster">Cleansing Wildfire's controller; draws the card.</param>
@@ -94,18 +92,15 @@ public static class CleansingWildfireFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer: all land permanents across every player.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Land))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target land",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Land))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -113,124 +108,28 @@ public static class CleansingWildfireFactory
                 var resolved = targetResolver(raw);
                 return new IEffect[]
                 {
-                    Fx.Inline(
+                    new Effect(
                         $"{CardName}: destroy target land + compensation search + draw a card",
-                        () => Resolve(caster, resolved)),
+                        ctx => ResolveAsync(ctx, caster, resolved)),
                 };
             });
     }
 
-    private static void Resolve(Player caster, object resolved)
+    private static async ValueTask ResolveAsync(ResolutionContext ctx, Player caster, object resolved)
     {
-        // Step 1: Destroy target land (CR 701.7b / CR 608.2b).
-        Player? destroyedLandController = null;
+        // CR 701.8 — destroy target land; its controller may search for a
+        // basic land card, put it onto the battlefield tapped, then shuffle.
         if (resolved is Permanent target
             && target.Zone == ZoneType.Battlefield
             && target.HasType(CardType.Land))
         {
-            destroyedLandController = target.Controller ?? target.Owner;
-            DestroyToOwnersGraveyard(target);
+            await (LandSearchRider.BasicLandCard with { EntersTapped = true })
+                .DestroyThenSearchAsync(ctx, target, CardName)
+                .ConfigureAwait(false);
         }
 
-        // Step 2: Optional compensation search for the destroyed land's
-        // controller (only when the destroy step actually succeeded).
-        if (destroyedLandController != null)
-        {
-            OfferCompensationSearch(destroyedLandController);
-        }
-
-        // Step 3: Draw a card (CR 608.2e — unconditional, fires regardless of
-        // target legality). Routed through Fx.DrawCards so replacement effects
+        // Draw a card. Routed through Fx.DrawCards so replacement effects
         // (e.g. Dredge, CR 614) get a chance.
         Fx.DrawCards(caster, 1);
-    }
-
-    /// <summary>
-    /// CR 701.19a — the destroyed land's controller may search their library
-    /// for a basic land card, put it onto the battlefield tapped, then shuffle.
-    /// Prompt the controller's registered agent; declining or having no agent
-    /// is legal (no-op). Mirrors <see cref="SunderingEruptionFactory"/>.
-    /// </summary>
-    private static void OfferCompensationSearch(Player landController)
-    {
-        var agent = AgentRegistry.Get(landController);
-        if (agent == null)
-        {
-            // No agent registered → decline (deterministic fallback).
-            return;
-        }
-
-        bool wantsToSearch;
-        try
-        {
-            wantsToSearch = agent.ChooseOptionalAsync(
-                question: "Search your library for a basic land card and put it onto the battlefield tapped?",
-                intent: BotIntent.Ramp, CardName,
-                ct: default)
-                .GetAwaiter().GetResult();
-        }
-        catch
-        {
-            return; // Defensive: any agent failure → decline.
-        }
-
-        if (!wantsToSearch) return;
-
-        var candidates = landController.Zones.Library.GetCards()
-            .Where(c => Majik.Core.Cards.BasicLand.Is(c))
-            .ToList();
-
-        if (candidates.Count == 0)
-        {
-            // Nothing to find — shuffle still happens (CR 701.20a).
-            LibraryShuffle.ShuffleLibrary(landController, "cleansing-wildfire/compensation/empty");
-            return;
-        }
-
-        ICard? pick;
-        try
-        {
-            pick = agent.ChooseLibraryPickAsync(
-                ctx: null,
-                candidates: candidates,
-                kindLabel: "basic land card")
-                .GetAwaiter().GetResult();
-        }
-        catch
-        {
-            pick = null;
-        }
-
-        if (pick != null)
-        {
-            var zones = ZoneServiceRegistry.Get(landController);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, landController);
-                if (pick is Permanent perm && !perm.IsTapped) perm.Tap();
-            }
-            else
-            {
-                landController.Zones.Library.RemoveCard(pick);
-                landController.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                if (pick is Permanent { IsTapped: false } permRaw) permRaw.Tap();
-            }
-        }
-
-        // CR 701.20a — shuffle after the search, even when no card was picked.
-        LibraryShuffle.ShuffleLibrary(landController, "cleansing-wildfire/compensation");
-    }
-
-    /// <summary>CR 701.7b — move the destroyed land to its owner's graveyard.</summary>
-    private static void DestroyToOwnersGraveyard(Permanent target)
-    {
-        var owner = target.Owner;
-        if (owner == null) return;
-
-        var holder = target.Controller ?? owner;
-        holder.Zones.Battlefield.RemoveCard(target);
-        owner.Zones.Graveyard.AddCard(target);
-        target.SetZone(ZoneType.Graveyard);
     }
 }

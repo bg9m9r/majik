@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Mana;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -44,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   * the controller draws a card (CR 120) via <see cref="Fx.DrawCards"/>;
 ///   * the controller gains 1 life (CR 119.3) via <see cref="Fx.GainLife"/>;
 ///   * a +1/+1 counter is placed on Helga (CR 122 / CR 121.2) via
-///     <see cref="Fx.PlaceCounter"/>, routed through the replacement bus so
+///     <see cref="Majik.Core.Services.CountersService.Add"/>, routed through the replacement bus so
 ///     counter-doublers apply (CR 614.1c).
 /// Helga's own cast does NOT self-trigger: her SpellCastEvent fires while she is
 /// a creature spell on the stack, but her mana value is 3 (&lt; 4) so the
@@ -70,7 +71,7 @@ namespace Majik.Core.CardData.Factories;
 /// the restriction). The payment gate in
 /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> is live: it rides the
 /// restriction onto each produced colored unit (a
-/// <see cref="Majik.Core.Mana.ManaProvenanceSlot"/>) and withholds those units
+/// <see cref="Majik.Core.Mana.ManaUnit"/>) and withholds those units
 /// from any spend whose cast object the restriction doesn't satisfy — so Helga's
 /// mana can only pay creature spells with MV ≥ 4 or creature spells with {X} in
 /// their cost. Same gate as Ancient Ziggurat / Cavern of Souls.
@@ -168,11 +169,11 @@ public static class HelgaSkittishSeerFactory
             return ManaCost.Parse(e.Spell.Card.ManaCost).TotalValue >= ManaValueThreshold;
         });
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName} — draw a card, gain 1 life, and put a +1/+1 counter on Helga",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 120 — you draw a card.
                 Fx.DrawCards(controller, 1);
@@ -181,9 +182,9 @@ public static class HelgaSkittishSeerFactory
                 Fx.GainLife(controller, 1);
 
                 // CR 122 / CR 121.2 — put a +1/+1 counter on Helga. Routed
-                // through Fx.PlaceCounter so the replacement bus (Hardened
+                // through CountersService.Add so the replacement bus (Hardened
                 // Scales / Doubling Season) can adjust the amount (CR 614.1c).
-                Fx.PlaceCounter(card, CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(card, CounterType.PlusOnePlusOne, 1);
             });
 
         var trigger = new TriggeredAbility(

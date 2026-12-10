@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -25,13 +26,9 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="ShockFactory"/> exactly.
 ///
 /// The only thing distinguishing Tarfire from Shock is its type line:
-/// its printed line is "Kindred Instant — Goblin". CR 312 — <b>Kindred</b>
-/// (formerly "Tribal") is a card type that was removed from the game by the
-/// 2024 type-line errata; the seed type line no longer carries it, so the
-/// engine models Tarfire as a plain Instant (Tribal product decision — see
-/// the semantic-parity-tail PR). The Goblin creature SUBTYPE still rides on
-/// the non-creature card so Goblin-"matters" effects (e.g. Goblin
-/// Chieftain's cost bonus, name/subtype tutors) can see it. These are
+/// "Kindred Instant — Goblin" (CR 308). The Goblin creature type rides on the
+/// non-creature card so Goblin-"matters" effects (cost reductions, subtype
+/// tutors) can see it. These are
 /// pure card-shape concerns expressed in the embedded JSON
 /// (<c>tarfire.json</c>); they don't affect resolution.
 ///
@@ -80,7 +77,7 @@ public static class TarfireFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("any target", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             },
             EffectFactory: chosen =>
             {

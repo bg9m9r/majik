@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -132,7 +133,7 @@ public static class OblivionStoneFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     foreach (var perm in p.Zones.Battlefield.GetCards()
                                  .OfType<Permanent>()
@@ -142,7 +143,7 @@ public static class OblivionStoneFactory
                         // CR 121 — counters are markers, not a stacking
                         // resource for this card. Skip if already marked.
                         if (perm.Counters.Count(CounterType.Fate) > 0) continue;
-                        perm.Counters.Add(CounterType.Fate, 1);
+                        CountersService.Add(perm, CounterType.Fate, 1);
                     }
                 }
 
@@ -189,7 +190,7 @@ public static class OblivionStoneFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(stone, stone.Controller ?? owner, eventBusInPlay);
+                        Fx.Sacrifice(stone);
                     }
                     else
                     {
@@ -205,7 +206,7 @@ public static class OblivionStoneFactory
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
                 // Destroy pass — collect victims first, then mutate.
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     var victims = p.Zones.Battlefield.GetCards()
                         .OfType<Permanent>()
@@ -233,7 +234,7 @@ public static class OblivionStoneFactory
                         var fate = perm.Counters.Count(CounterType.Fate);
                         if (fate > 0)
                         {
-                            perm.Counters.Remove(CounterType.Fate, fate);
+                            CountersService.Remove(perm, CounterType.Fate, fate);
                         }
                     }
                 }
@@ -248,7 +249,7 @@ public static class OblivionStoneFactory
             {
                 new ManaCostCost("{5}"),
                 AdditionalCost.Tap(stone),
-                AdditionalCost.Sacrifice(stone, eventBus),
+                AdditionalCost.Sacrifice(stone),
             },
             effects: new IEffect[] { sweepEffect }));
 

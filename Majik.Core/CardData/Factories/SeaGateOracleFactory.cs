@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -119,26 +120,19 @@ public static class SeaGateOracleFactory
                 }
 
                 // Two cards available: let the agent (or fallback) choose.
-                var agent = ctx.AgentFor(owner);
-                ICard? chosen;
-                if (agent != null)
+                ICard chosen;
+                if (ctx.Decisions.IsSeated(owner))
                 {
                     // TODO: remove sync-over-async once IEffect.Execute becomes async.
-                    chosen = (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                        candidates: library,
-                        kindLabel: "card",
-                        ct: default).ConfigureAwait(false));
+                    chosen = (await ctx.Decisions.FromLookedAtAsync(
+                        owner, ctx.Game, library, library,
+                        "card", ctx.Ct, mayDecline: false).ConfigureAwait(false))!;
                 }
                 else
                 {
                     // Deterministic fallback: pick the top card (index 0).
                     chosen = library[0];
                 }
-
-                // Ensure the agent returned something valid; fall back to
-                // the top card if the agent returned null or an out-of-set card.
-                if (chosen == null || !library.Contains(chosen))
-                    chosen = library[0];
 
                 var other = library.First(c => !ReferenceEquals(c, chosen));
 
@@ -150,7 +144,6 @@ public static class SeaGateOracleFactory
                 // Move other → bottom of library (AddCard appends = bottom).
                 owner.Zones.Library.RemoveCard(other);
                 owner.Zones.Library.AddCard(other);   // re-append = bottom
-                other.SetZone(ZoneType.Library);
             });
 
         var etbTrigger = new TriggeredAbility(

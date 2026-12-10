@@ -1,0 +1,5 @@
+card	line	proved by	text
+Baron, Airship Kingdom	hash	12a6216f3e462dba	
+Baron, Airship Kingdom	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Town
+Baron, Airship Kingdom	1	family:enters-tapped(this)	This land enters tapped.
+Baron, Airship Kingdom	2	family:tap-for-mana(U or R)	{T}: Add {U} or {R}.

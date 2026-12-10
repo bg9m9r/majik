@@ -3,7 +3,9 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -117,14 +119,14 @@ public static class DiscipleOfTheVaultFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            return e.Card.HasType(CardType.Artifact);
+            return e.LkiHasType(CardType.Artifact);
         });
 
         TriggeredAbility? abilityHandle = null;
 
-        var loseLifeEffect = new Effect(
+        var loseLifeEffect = Effect.WithContext(
             $"{CardName}: target opponent loses 1 life",
-            () =>
+            rc =>
             {
                 if (abilityHandle == null) return;
                 if (abilityHandle.ChosenTargets.Count == 0
@@ -135,8 +137,8 @@ public static class DiscipleOfTheVaultFactory
                 // controller (the trigger reads "target opponent") and
                 // skip players already at <= 0 life (they'll be removed
                 // by SBAs anyway).
-                if (ReferenceEquals(chosen, owner)) return;
-                chosen.LoseLife(1);
+                if (ReferenceEquals(chosen, rc.You(card))) return;
+                Fx.LoseLife(chosen, 1);
             });
 
         var trigger = new TriggeredAbility(
@@ -147,12 +149,9 @@ public static class DiscipleOfTheVaultFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new Majik.Core.Players.Agents.TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: Majik.Core.Cards.BotIntent.LoseLife),
+                Majik.Core.Players.Agents.TargetRequest.For(
+                    TargetSpec.Target("target opponent"),
+                    Majik.Core.Cards.BotIntent.LoseLife),
             });
 
         abilityHandle = trigger;

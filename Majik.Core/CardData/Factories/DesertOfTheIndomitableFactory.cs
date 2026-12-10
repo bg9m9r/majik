@@ -49,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 ///   cycling resolve publishes <see cref="CardCycledEvent"/> (CR 702.32d)
 ///   so cycling-triggers fire.
 /// </summary>
-[CardName("Desert of the Fervent's sibling Desert of the Indomitable")]
+[CardName("Desert of the Indomitable")]
 public static class DesertOfTheIndomitableFactory
 {
     /// <summary>Cycling cost: {1}{G} (CR 702.32 — the printed cost).</summary>
@@ -81,7 +81,7 @@ public static class DesertOfTheIndomitableFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(
-            "Desert of the Fervent's sibling Desert of the Indomitable",
+            "Desert of the Indomitable",
             supertypes: null,
             subtypes: new[] { CardSubtype.Desert });
         land.SetOwner(owner);

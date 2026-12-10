@@ -115,17 +115,11 @@ public static class CreepingChillFactory
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 608.2b — re-check the zone at resolution.
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                // "You may exile it" — consult agent or auto-accept.
-                if (agent != null)
-                {
-                    var yes = (await agent.ChooseOptionalAsync(
-                        "Exile Creeping Chill to deal 3 to each opponent and gain 3 life?",
-                        BotIntent.LoseLife | BotIntent.Heal, CardName).ConfigureAwait(false));
-                    if (!yes) return;
-                }
+                // CR 603.5 — "you may exile it" is asked by the trigger itself
+                // as it resolves (OptionalTriggerBinder, #4141).
 
                 // Exile. ZoneService-routed when supplied so any future
                 // exile-watching trigger (Rest in Peace, Leyline of the
@@ -146,12 +140,12 @@ public static class CreepingChillFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the burn INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                ApplyBurnAndLifeGain(card.Controller ?? owner,
-                    ContextOpponents.Of(ctx, card.Controller ?? owner));
+                ApplyBurnAndLifeGain(ctx.You(card),
+                    ContextOpponents.Of(ctx, ctx.You(card)));
             });
 
         var millCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
-            ReferenceEquals(e.Card, card)
+            ReferenceEquals(e.ArrivedCard, card)
             && e.FromZone == ZoneType.Library
             && e.ToZone == ZoneType.Graveyard);
 
@@ -193,7 +187,7 @@ public static class CreepingChillFactory
     private static void ApplyBurnAndLifeGain(
         Player controller, IEnumerable<Player> opponents)
     {
-        foreach (var opp in opponents)
+        foreach (var opp in ApnapOrdering.PlayersThisTurn(opponents.ToList()))
         {
             if (ReferenceEquals(opp, controller)) continue;
             Fx.DealDamageAny(opp, Damage);

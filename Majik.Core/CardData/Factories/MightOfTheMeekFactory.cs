@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -110,19 +111,15 @@ public static class MightOfTheMeekFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff | BotIntent.CombatTrick,
-                    // Any creature on any battlefield is a legal target (a combat
-                    // trick may pump an opponent's blocker/attacker).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Buff | BotIntent.CombatTrick),
             },
             EffectFactory: chosen =>
             {
@@ -145,14 +142,14 @@ public static class MightOfTheMeekFactory
         Fx.DrawCards(caster, 1);
 
         // CR 608.2b — the target must still be a creature on the battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
         // "Target creature gains trample until end of turn" — UNCONDITIONAL.
         // CR 702.19 Trample; Layer 6 keyword grant, CR 514.2 EOT expiry.
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
 
         // "It also gets +1/+0 until end of turn if you control a Mouse."
         // CR 109.5 — "you control" = the spell's controller's battlefield.
@@ -164,7 +161,7 @@ public static class MightOfTheMeekFactory
         if (controlsMouse)
         {
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, ConditionalPumpPower, 0));
+                PtEffects.PumpUntilEndOfTurn(target, ConditionalPumpPower, 0));
         }
     }
 }

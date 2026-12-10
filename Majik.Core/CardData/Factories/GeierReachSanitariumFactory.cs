@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -22,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// Academy Ruins shell (declared in the embedded JSON), and the activated
 /// ability is the each-player draw-then-discard suite shared with Etched Oracle
 /// / Burning Inquiry — except the discard here is a normal (player-chosen, not
-/// "at random") discard, so it routes through <see cref="Fx.Discard"/> rather
+/// "at random") discard, so it routes through <see cref="DiscardChoice"/> rather
 /// than the per-game RNG. No new engine mechanic is required.
 ///
 /// ## Implemented (v1)
@@ -49,10 +50,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Fx.DrawCards"/>, so an empty library flags the SBA loss
 ///   (CR 704.5b) via <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/>.
 /// - <b>"...then discards a card"</b> (CR 701.16): a normal discard — the
-///   player chooses which card. v1 routes through <see cref="Fx.Discard"/>,
-///   which takes the deterministic first-card-in-hand pick (agent-driven
-///   choice is the same deferred gap as Faithless Looting / Liliana of the
-///   Veil). An empty hand discards nothing (CR 701.16a — discard up to one).
+///   player chooses which card. each player chooses through
+///   <see cref="EachPlayer.DiscardAsync"/> (CR 101.4). An empty hand discards nothing (CR 701.16a — discard up to one).
 /// - <b>APNAP order</b> (CR 101.4): "each player" effects resolve in APNAP
 ///   order. The effect reads every player off the live resolution context
 ///   (<c>ctx.Game.AllPlayers</c>) at resolution and iterates in that order —
@@ -61,10 +60,6 @@ namespace Majik.Core.CardData.Factories;
 ///   discards (#2551 land cleanup — no captured resolver, so correct on the
 ///   routed prod build).
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>Player-chosen discard</b>: <see cref="Fx.Discard"/> takes the
-///   first-card-in-hand deterministically rather than prompting the discarder;
-///   the same gap the rest of the discard family carries.
 /// </summary>
 [CardName("Geier Reach Sanitarium")]
 public static class GeierReachSanitariumFactory
@@ -102,7 +97,7 @@ public static class GeierReachSanitariumFactory
         // ----------------------------------------------------------------
         var effect = new Effect(
             $"{CardName}: each player draws a card, then discards a card",
-            ctx =>
+            async ctx =>
             {
                 // "Each player" — read every player from the LIVE game at
                 // resolution (ctx.Game.AllPlayers). No captured resolver, so
@@ -115,20 +110,15 @@ public static class GeierReachSanitariumFactory
                 // CR 121.1 — every player completes their draw before any
                 // discard, so the freshly-drawn card is itself eligible to be
                 // the discard.
-                foreach (var p in players)
+                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     if (p == null) continue;
                     Fx.DrawCards(p, DrawCount);
                 }
 
-                // CR 701.16 — then every player discards a card.
-                foreach (var p in players)
-                {
-                    if (p == null) continue;
-                    Fx.Discard(p, DiscardCount);
-                }
-
-                return ValueTask.CompletedTask;
+                // CR 701.8, 101.4 — then each player chooses a card of their
+                // hand in APNAP order, and the cards are discarded together.
+                await EachPlayer.DiscardAsync(ctx, EachPlayer.Of(ctx, players)).ConfigureAwait(false);
             });
 
         land.AddAbility(new ActivatedAbility(

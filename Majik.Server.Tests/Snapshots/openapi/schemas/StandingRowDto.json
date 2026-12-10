@@ -1,0 +1,38 @@
+{
+  "properties": {
+    "left": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "leftOnTurn": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
+    "place": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "playerId",
+    "place",
+    "left",
+    "leftOnTurn"
+  ],
+  "type": "object"
+}

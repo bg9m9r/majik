@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
@@ -110,9 +111,9 @@ public static class ThragtuskFactory
         //   "When this creature enters, you gain 5 life."
         // No targets — pure life-gain on the controller.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — you gain {LifeGain} life (CR 119.3)",
-            () => (card.Controller ?? owner).GainLife(LifeGain));
+            ctx => Fx.GainLife(ctx.You(card), LifeGain));
 
         var etb = new TriggeredAbility(
             source: card,
@@ -141,7 +142,8 @@ public static class ThragtuskFactory
             $"{CardName} — create a 3/3 green Beast creature token (CR 111.4)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller the card had as it left.
+                var controller = rc.You(card);
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Beast",
                     Power: TokenPower,

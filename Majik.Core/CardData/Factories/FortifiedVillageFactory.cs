@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -84,6 +85,13 @@ public static class FortifiedVillageFactory
     /// </summary>
     public static Land Create(Player owner) => Create(owner, replacements: null);
 
+    /// <summary>The real game's build (#4006): how this land enters (CR 614.1c, 614.12) is registered on the game's bus when the card is built; the binders do not read this wording, so before this it entered untapped in a game.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus));
+    }
+
     /// <summary>
     /// Construct Fortified Village. When <paramref name="replacements"/> is
     /// supplied the ETB "you may reveal a Forest or Plains; if you don't, it
@@ -92,7 +100,7 @@ public static class FortifiedVillageFactory
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="replacements">When supplied, the reveal-or-tapped ETB
     /// replacement is wired.</param>
-    public static Land Create(Player owner, ReplacementBus? replacements)
+    internal static Land Create(Player owner, ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -112,7 +120,7 @@ public static class FortifiedVillageFactory
         {
             replacements.Register(new ConditionalEntersTappedReplacement(
                 land,
-                entersUntappedIf: (controller, _) => TryRevealForestOrPlains(controller)));
+                entersUntappedIfAsync: (controller, _, ctx) => TryRevealForestOrPlains(controller, ctx)));
         }
 
         return land;
@@ -128,7 +136,7 @@ public static class FortifiedVillageFactory
     /// <returns><c>true</c> ⇒ land enters untapped (a Forest/Plains was
     /// revealed). <c>false</c> ⇒ enters tapped (no matching card in hand,
     /// declined, or no agent registered).</returns>
-    private static bool TryRevealForestOrPlains(Player controller)
+    private static async ValueTask<bool> TryRevealForestOrPlains(Player controller, ResolutionContext ctx)
     {
         // CR 701.16 — nothing to reveal ⇒ the optional can't be taken.
         // Enter tapped without prompting the agent.
@@ -136,8 +144,7 @@ public static class FortifiedVillageFactory
             .Any(c => c.HasSubtype(CardSubtype.Forest) || c.HasSubtype(CardSubtype.Plains));
         if (!hasMatch) return false;
 
-        var agent = AgentRegistry.Get(controller);
-        if (agent == null)
+        if (!ctx.Decisions.IsSeated(controller))
         {
             // No agent — default to declining (enter tapped), matching the
             // shape-only single-arg dispatcher posture.
@@ -148,11 +155,12 @@ public static class FortifiedVillageFactory
         {
             // Revealing a card you already hold is pure upside — classify
             // as CardAdvantage so heuristic bots reveal by default.
-            return agent.ChooseOptionalAsync(
+            return await ctx.Decisions.MayAsync(
+                controller, ctx.Game,
                 question: "Reveal a Forest or Plains card so this land enters untapped?",
                 intent: BotIntent.CardAdvantage, CardName,
-                ct: default)
-                .GetAwaiter().GetResult();
+                ct: ctx.Ct)
+                .ConfigureAwait(false);
         }
         catch
         {

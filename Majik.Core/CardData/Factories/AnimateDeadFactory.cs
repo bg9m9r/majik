@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -52,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>LTB trigger</b>: when Animate Dead leaves the battlefield, the
 ///   attached creature's controller sacrifices it (CR 701.16). v1
 ///   sacrifice = move to owner's graveyard.
-/// - <b>Static "-1/-0"</b>: <see cref="AttachedBoostEffect"/> at Layer 7c
+/// - <b>Static "-1/-0"</b>: <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c
 ///   (CR 613 Layer 7c). Reads <see cref="Permanent.AttachedTo"/>
 ///   dynamically — same shape as <see cref="ColossusHammerFactory"/>'s
 ///   "+10/+0".
@@ -139,7 +140,7 @@ public static class AnimateDeadFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: -1, toughness: 0));
+                PtEffects.AttachedBoost(card, power: -1, toughness: 0));
         }
 
         // -----------------------------------------------------------------
@@ -156,7 +157,7 @@ public static class AnimateDeadFactory
 
         var ltbEffect = Effect.WithContext(
             $"{CardName} — sacrifice attached creature on LTB (CR 701.16)",
-            rc => SacrificeAttached(card, ResolvingGame.Zones(rc, zoneService)));
+            rc => SacrificeAttached(rc.SourceView(card).Status.AttachedTo, ResolvingGame.Zones(rc, zoneService)));
 
         var ltbAbility = new TriggeredAbility(
             source: card,
@@ -187,7 +188,7 @@ public static class AnimateDeadFactory
     ///   2. The aura is attached to the just-reanimated creature
     ///      (<see cref="Permanent.AttachTo"/>) BEFORE the aura itself
     ///      enters the battlefield (CR 303.4f). This way the
-    ///      <see cref="AttachedBoostEffect"/>'s
+    ///      <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>'s
     ///      <see cref="Permanent.AttachedTo"/> read sees the bearer
     ///      already populated when the aura's
     ///      <see cref="CardMovedEvent"/> fires.
@@ -207,22 +208,9 @@ public static class AnimateDeadFactory
         ArgumentNullException.ThrowIfNull(aura);
         ArgumentNullException.ThrowIfNull(graveyardSources);
 
-        // CR 700.6 — collect creature cards across every player's
-        // graveyard so a single TargetRequest sees them all. The agent
-        // picks one; if no candidate exists, the spell is illegal at
-        // cast (CR 601.2c) — empty LegalCandidates list signals this.
-        var candidates = graveyardSources
-            .Where(p => p != null)
-            .SelectMany(p => p.Zones.Graveyard.GetCards())
-            .OfType<Creature>()
-            .Cast<object>()
-            .ToList();
-
-        var request = new TargetRequest(
-            Description: "target creature card in a graveyard",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: candidates);
+        var request = TargetRequest.For(
+                TargetSpec.Target("target creature card in a graveyard"),
+                bringsItsPool: true);
 
         var caster = aura.Controller ?? aura.Owner
             ?? throw new InvalidOperationException(
@@ -303,9 +291,8 @@ public static class AnimateDeadFactory
     /// (CR 603.10c — LTB sees the aura's last on-battlefield state, but
     /// the attached permanent may have moved before the sac resolves).
     /// </summary>
-    private static void SacrificeAttached(Enchantment aura, ZoneService? zoneService)
+    private static void SacrificeAttached(Permanent? bearer, ZoneService? zoneService)
     {
-        var bearer = aura.AttachedTo;
         if (bearer == null) return;
         if (bearer.Zone != ZoneType.Battlefield) return;
 

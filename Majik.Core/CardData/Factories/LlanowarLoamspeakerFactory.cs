@@ -35,9 +35,9 @@ namespace Majik.Core.CardData.Factories;
 ///   haste until end of turn. It's still a land." (CR 602 / CR 613)</b> — an
 ///   <see cref="ActivatedAbility"/> with a <see cref="TapCost"/> whose
 ///   resolution animates the chosen target land via the shared manland
-///   primitives: a <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add
+///   primitives: a <see cref="TypeEffects.Animation"/> (Layer 4 — add
 ///   Creature + Elemental subtype + Haste; printed Land type stays, CR 613.1c)
-///   and a <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — set base P/T
+///   and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base P/T
 ///   3/3), both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 ///   (CR 514.2 cleanup lifts the animation). Mirrors
 ///   <see cref="DestinySpinnerFactory"/>'s targeted land-animate (fixed 3/3 +
@@ -127,14 +127,13 @@ public static class LlanowarLoamspeakerFactory
 
                     // Layer 4 — add Creature + Elemental subtype + Haste.
                     // Printed Land type stays ("It's still a land").
-                    continuousEffectsInPlay.Register(new ManlandCycleAnimateEffect(
+                    continuousEffectsInPlay.Register(TypeEffects.Animation(
                         land,
-                        keywords: new[] { "Haste" },
                         subtypes: new[] { CardSubtype.Elemental },
-                        extraTypes: null));
+                        keywords: new[] { "Haste" }));
 
                     // Layer 7b — set base P/T to 3/3.
-                    continuousEffectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                    continuousEffectsInPlay.Register(PtEffects.AnimatedBasePt(
                         land, AnimatedPower, AnimatedToughness));
 
                     return; // "target land" — a single permanent.

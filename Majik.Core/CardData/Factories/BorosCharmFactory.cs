@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -33,17 +34,17 @@ namespace Majik.Core.CardData.Factories;
 /// Mode 1 — "permanents you control gain indestructible until end of turn":
 ///   Enumerates the caster's battlefield. For each <see cref="Creature"/>
 ///   with a live <see cref="ContinuousEffectsService"/> wired, registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Indestructible"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Indestructible"
 ///   (CR 613.1f Layer 6, expiring at cleanup CR 514.2). Non-creature
 ///   permanents (enchantments, lands, artifacts, planeswalkers) without a
 ///   live effects service are passed through — same limitation noted by
 ///   <see cref="SelflessSpiritFactory"/> which also uses
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>.
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>.
 ///
 /// Mode 2 — "target creature gains double strike until end of turn":
 ///   Mirrors <see cref="TemurBattleRageFactory"/>: resolves the target,
 ///   guards for a live <see cref="ContinuousEffect"/> service, and registers
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Double strike"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Double strike"
 ///   (CR 702.4 / CR 514.2).
 ///
 /// Pattern mirrors <see cref="IzzetCharmFactory"/> for the modal
@@ -115,11 +116,11 @@ public static class BorosCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — 4 damage to target player or planeswalker.
-            new TargetRequest("target player or planeswalker", 0, 1, Array.Empty<object>(), BotIntent.Burn),
+            TargetRequest.For(TargetSpec.Target("target player or planeswalker", min: 0, max: 1), BotIntent.Burn),
             // Mode 1 — no target (permanents you control).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Protection),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Protection),
             // Mode 2 — target creature gains double strike.
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.CombatTrick),
+            TargetRequest.For(TargetSpec.Target("target creature", min: 0, max: 1), BotIntent.CombatTrick),
         };
 
         return new SpellDefinition(
@@ -183,7 +184,7 @@ public static class BorosCharmFactory
 
             // CR 608.2b — only Player and Planeswalker are legal targets for
             // this mode; other types are a no-op.
-            if (resolved is Player || resolved is Planeswalker)
+            if (resolved is Player || resolved is Permanent walker && walker.IsEffectivePlaneswalker())
             {
                 deal(resolved, DamageAmount);
             }
@@ -211,13 +212,10 @@ public static class BorosCharmFactory
                 .ToList())
             {
                 ContinuousEffect grant = permanent is Creature creature
-                    ? new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible")
-                    : new GrantAbilityEffect(
-                        permanent, permanent,
-                        new KeywordAbility("Indestructible", permanent, caster),
-                        expiresAtEndOfTurn: true);
+                    ? AbilityEffects.GrantUntilEndOfTurn(creature, "Indestructible")
+                    : AbilityEffects.Gains(permanent, GrantedAbility.Keyword("Indestructible"));
                 continuousEffectsInPlay.Register(grant);
-                (grant as GrantAbilityEffect)?.Sync();
+                (grant as DefinedEffect)?.Sync();
             }
         });
 
@@ -239,7 +237,7 @@ public static class BorosCharmFactory
             // CR 608.2b — if the target is no longer a Creature or has no
             // live continuous-effects service wired, the spell is a no-op
             // (same guard as TemurBattleRageFactory).
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
 
             // Use the target's own ActiveEffects service if continuousEffects
             // was not supplied (mirrors TemurBattleRageFactory pattern).
@@ -248,6 +246,6 @@ public static class BorosCharmFactory
 
             // CR 613.1c Layer 6 — keyword grant: Double strike.
             svc.Register(
-                new GrantKeywordUntilEndOfTurnEffect(target, "Double strike"));
+                AbilityEffects.GrantUntilEndOfTurn(target, "Double strike"));
         });
 }

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -28,7 +29,8 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public class SummoningSicknessTapAbilityTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static void GiveHaste(Creature c)
         => c.AddAbility(new KeywordAbility("Haste", source: c, controller: c.Controller));
@@ -40,8 +42,7 @@ public class SummoningSicknessTapAbilityTests
     [Fact]
     public void ManaAbility_SummoningSickCreature_CannotActivate()
     {
-        var elves = LlanowarElvesFactory.Create(_alice);
-        elves.SetZone(ZoneType.Battlefield);
+        var elves = (Creature)_game.Enter(_alice, "Llanowar Elves");
         elves.HasSummoningSickness.Should().BeTrue("a creature enters with summoning sickness (CR 302.1).");
 
         var mana = elves.Abilities.OfType<ManaAbility>().Single();
@@ -53,8 +54,7 @@ public class SummoningSicknessTapAbilityTests
     [Fact]
     public void ManaAbility_SummoningSickCreatureWithHaste_CanActivate()
     {
-        var elves = LlanowarElvesFactory.Create(_alice);
-        elves.SetZone(ZoneType.Battlefield);
+        var elves = (Creature)_game.Enter(_alice, "Llanowar Elves");
         GiveHaste(elves);
 
         var mana = elves.Abilities.OfType<ManaAbility>().Single();
@@ -66,8 +66,7 @@ public class SummoningSicknessTapAbilityTests
     [Fact]
     public void ManaAbility_AfterSummoningSicknessClears_CanActivate()
     {
-        var elves = LlanowarElvesFactory.Create(_alice);
-        elves.SetZone(ZoneType.Battlefield);
+        var elves = (Creature)_game.Enter(_alice, "Llanowar Elves");
         elves.ClearSummoningSickness();
 
         var mana = elves.Abilities.OfType<ManaAbility>().Single();
@@ -82,10 +81,7 @@ public class SummoningSicknessTapAbilityTests
         // Wall of Roots shape: "Put a -0/-1 counter on this: Add {G}." The
         // activation cost does NOT include {T}, so CR 302.6 never applies —
         // it can be used the turn it enters.
-        var wall = new Creature("Wall of Roots", "{1}{G}", 0, 5);
-        wall.SetController(_alice);
-        wall.SetOwner(_alice);
-        wall.SetZone(ZoneType.Battlefield);
+        var wall = _game.Enter(_alice, new Creature("Wall of Roots", "{1}{G}", 0, 5));
         wall.HasSummoningSickness.Should().BeTrue();
 
         var noTap = new ManaAbility(
@@ -105,10 +101,7 @@ public class SummoningSicknessTapAbilityTests
     {
         // CR 302.6 is creature-only. A summoning-sick land taps for mana
         // the turn it enters.
-        var land = new Land("Forest");
-        land.SetController(_alice);
-        land.SetOwner(_alice);
-        land.SetZone(ZoneType.Battlefield);
+        var land = _game.Enter(_alice, new Land("Forest"));
         land.HasSummoningSickness.Should().BeTrue();
 
         var mana = new ManaAbility(
@@ -128,10 +121,7 @@ public class SummoningSicknessTapAbilityTests
     [Fact]
     public void TapCost_SummoningSickCreature_CannotPay()
     {
-        var creature = new Creature("Steel Overseer", "{2}", 1, 1);
-        creature.SetController(_alice);
-        creature.SetOwner(_alice);
-        creature.SetZone(ZoneType.Battlefield);
+        var creature = _game.Enter(_alice, new Creature("Steel Overseer", "{2}", 1, 1));
         creature.HasSummoningSickness.Should().BeTrue();
 
         var tap = AdditionalCost.Tap(creature);
@@ -143,10 +133,7 @@ public class SummoningSicknessTapAbilityTests
     [Fact]
     public void TapCost_SummoningSickCreatureWithHaste_CanPay()
     {
-        var creature = new Creature("Steel Overseer", "{2}", 1, 1);
-        creature.SetController(_alice);
-        creature.SetOwner(_alice);
-        creature.SetZone(ZoneType.Battlefield);
+        var creature = _game.Enter(_alice, new Creature("Steel Overseer", "{2}", 1, 1));
         GiveHaste(creature);
 
         var tap = AdditionalCost.Tap(creature);
@@ -158,10 +145,7 @@ public class SummoningSicknessTapAbilityTests
     [Fact]
     public void TapCost_AfterSummoningSicknessClears_CanPay()
     {
-        var creature = new Creature("Steel Overseer", "{2}", 1, 1);
-        creature.SetController(_alice);
-        creature.SetOwner(_alice);
-        creature.SetZone(ZoneType.Battlefield);
+        var creature = _game.Enter(_alice, new Creature("Steel Overseer", "{2}", 1, 1));
         creature.ClearSummoningSickness();
 
         var tap = AdditionalCost.Tap(creature);
@@ -174,10 +158,7 @@ public class SummoningSicknessTapAbilityTests
     public void TapCost_LandTap_Unaffected()
     {
         // CR 302.6 is creature-only — a fetch land taps the turn it enters.
-        var land = new Land("Wasteland");
-        land.SetController(_alice);
-        land.SetOwner(_alice);
-        land.SetZone(ZoneType.Battlefield);
+        var land = _game.Enter(_alice, new Land("Wasteland"));
         land.HasSummoningSickness.Should().BeTrue();
 
         var tap = AdditionalCost.Tap(land);

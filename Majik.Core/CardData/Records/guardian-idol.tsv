@@ -1,0 +1,6 @@
+card	line	proved by	text
+Guardian Idol	hash	5a54f9af091625f8	
+Guardian Idol	0	-	{2} Artifact
+Guardian Idol	1	family:enters-tapped(this)	This artifact enters tapped.
+Guardian Idol	2	family:tap-for-mana(C)	{T}: Add {C}.
+Guardian Idol	3	-	{2}: This artifact becomes a 2/2 Golem artifact creature until end of turn.

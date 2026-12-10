@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -122,7 +123,7 @@ public static class LembasFactory
             $"{CardName}: scry {ScryAmount}, then draw {DrawAmount} (when this artifact enters)",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return ExecuteScryThenDrawAsync(controller, ctx);
             });
 
@@ -148,26 +149,30 @@ public static class LembasFactory
         // library, not the controller's.
         // ----------------------------------------------------------------
         var capturedZones = zones;
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             $"{CardName}: its owner shuffles it into their library",
-            () =>
+            ctx =>
             {
                 var dest = card.Owner ?? owner;
 
-                if (capturedZones != null)
+                // CR 400.7 / 608.2b — a Lembas that has left the graveyard is a new
+                // object and stays where it is; its owner still shuffles.
+                if (ctx.SourceIsStillThatCard(card, ZoneType.Graveyard))
                 {
-                    capturedZones.MoveCard(
-                        card,
-                        ZoneType.Graveyard,
-                        ZoneType.Library,
-                        controller: null);
-                }
-                else
-                {
-                    // Raw zone manipulation — shape-only path.
-                    dest.Zones.Graveyard.RemoveCard(card);
-                    dest.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
+                    if (capturedZones != null)
+                    {
+                        capturedZones.MoveCard(
+                            card,
+                            ZoneType.Graveyard,
+                            ZoneType.Library,
+                            controller: null);
+                    }
+                    else
+                    {
+                        // Raw zone manipulation — shape-only path.
+                        dest.Zones.Graveyard.RemoveCard(card);
+                        dest.Zones.Library.AddCard(card);
+                    }
                 }
 
                 // CR 701.20 — shuffle the owner's library after the card lands.
@@ -199,13 +204,12 @@ public static class LembasFactory
     private static async ValueTask ExecuteScryThenDrawAsync(Player controller, ResolutionContext ctx)
     {
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count > 0)
+        if (!ScryAction.NothingToSee(controller, ScryAmount, peeked))
         {
-            var agent = ctx.AgentFor(controller);
             ScryAction.ScryDecision decision;
-            if (agent != null)
+            if (ctx.Decisions.IsSeated(controller))
             {
-                decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
                     .ConfigureAwait(false);
             }
             else
@@ -216,7 +220,7 @@ public static class LembasFactory
                     TopOrder: Array.Empty<ICard>());
             }
 
-            ScryAction.Apply(controller, peeked.Count, decision);
+            ScryAction.Apply(controller, ScryAmount, decision);
         }
 
         // CR 121.1 — draw AFTER the scry resolves. Routed through Fx.DrawCards

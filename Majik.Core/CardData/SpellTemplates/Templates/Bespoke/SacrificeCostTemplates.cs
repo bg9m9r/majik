@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -63,12 +64,12 @@ internal static class SacrificeCostHelpers
     /// such cost was paid (e.g. the spell was cast via a code path that
     /// bypassed the binder).
     /// </summary>
-    public static Creature? SacrificedCreature(ChosenSpellParams p)
+    public static SacrificeRecord? SacrificedCreature(ChosenSpellParams p)
     {
         foreach (var cost in p.AdditionalCostPaymentsOrEmpty)
         {
-            if (cost is SacrificeACreatureAdditionalCost sac && sac.Sacrificed is Creature c)
-                return c;
+            if (cost is SacrificeACreatureAdditionalCost { Sacrificed: not null, Record: { } record })
+                return record;
         }
         return null;
     }
@@ -109,12 +110,13 @@ public sealed class BloodForBonesTemplate : ISpellTemplate
     {
         if (!Detect(ctx.RawText, ctx.Text)) return null;
 
-        var caster = ctx.Caster;
+        var bound = ctx.Caster;
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("blood for bones", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext("blood for bones", rc =>
             {
+                var caster = rc.YouOf(bound);
                 var gy = caster.Zones.Graveyard.GetCards()
                     .OfType<Creature>()
                     .ToList();
@@ -168,9 +170,9 @@ public sealed class InfernalPlungeTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("add RRR", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext("add RRR", rc =>
             {
-                caster.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("RRR"));
+                rc.YouOf(caster).AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("RRR"), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }) },
             AdditionalCosts: new IAdditionalCost[] { new SacrificeACreatureAdditionalCost() });
     }
@@ -227,18 +229,18 @@ public sealed class FlingLikeTemplate : ISpellTemplate
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest(targetLabel, 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetLabel, 1, 1)) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
                 var sacrificed = SacrificeCostHelpers.SacrificedCreature(p);
-                return new IEffect[] { new Effect("fling-like damage", () =>
+                return new IEffect[] { Effect.WithContext("fling-like damage", rc =>
                 {
                     if (sacrificed == null) return;
-                    var dmg = sacrificed.Power;
+                    var dmg = sacrificed.View.Power;
                     if (dmg <= 0) return;
                     Majik.Core.Primitives.Fx.DealDamageAny(target, dmg);
-                    if (lifeGain) caster.GainLife(dmg);
+                    if (lifeGain) Fx.GainLife(rc.YouOf(caster), dmg);
                 }) };
             },
             AdditionalCosts: new IAdditionalCost[] { new SacrificeACreatureAdditionalCost() });
@@ -294,16 +296,16 @@ public sealed class IchorExplosionTemplate : ISpellTemplate
                 return new IEffect[] { new Effect("ichor explosion", () =>
                 {
                     if (sacrificed == null) return;
-                    var x = sacrificed.Power;
+                    var x = sacrificed.View.Power;
                     if (x <= 0) return;
                     foreach (var pl in p.AllPlayers ?? Array.Empty<Player>())
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                         {
                             if (c.ActiveEffects is not null)
                             {
                                 c.ActiveEffects.Register(
-                                    new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, -x, -x));
+                                    Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn(c, -x, -x));
                             }
                         }
                     }
@@ -360,20 +362,15 @@ public sealed class LifesLegacyTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var sacrificed = SacrificeCostHelpers.SacrificedCreature(p);
-                return new IEffect[] { new Effect("life's legacy", () =>
+                return new IEffect[] { new Effect("life's legacy", async rc =>
                 {
+                    var you = rc.YouOf(caster);
                     if (sacrificed == null) return;
-                    var n = sacrificed.Power;
-                    for (var i = 0; i < n; i++)
-                    {
-                        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null) break;
-                        Fx.CompleteDraw(caster, top);
-                    }
+                    await Fx.DrawCardsAsync(you, sacrificed.View.Power, rc).ConfigureAwait(false);
                     if (drawAndGain)
                     {
-                        var t = sacrificed.Toughness;
-                        if (t > 0) caster.GainLife(t);
+                        var t = sacrificed.View.Toughness;
+                        if (t > 0) Fx.GainLife(you, t);
                     }
                 }) };
             },
@@ -415,7 +412,7 @@ public sealed class TormentedThoughtsTemplate : ISpellTemplate
         var resolver = ctx.Resolver;
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -424,7 +421,7 @@ public sealed class TormentedThoughtsTemplate : ISpellTemplate
                 {
                     if (sacrificed == null) return;
                     if (target is not Player victim) return;
-                    var n = sacrificed.Power;
+                    var n = sacrificed.View.Power;
                     for (var i = 0; i < n; i++)
                     {
                         var hand = victim.Zones.Hand.GetCards().ToList();
@@ -481,7 +478,7 @@ public sealed class HatredTemplate : ISpellTemplate
         var caster = ctx.Caster;
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: true,
-            TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -493,14 +490,14 @@ public sealed class HatredTemplate : ISpellTemplate
                     // the cast flow) so we pay it here in the effect
                     // sequence. CR 601.2f timing is slightly off (cost
                     // should resolve before mana payment); v1 acceptable.
-                    new Effect($"pay {x} life", () => { if (x > 0) caster.LoseLife(x); }),
+                    new Effect($"pay {x} life", () => { if (x > 0) Fx.LoseLife(caster, x); }),
                     new Effect($"pump +{x}/+0", () =>
                     {
-                        if (target is not Creature c) return;
+                        if (target is not Permanent c || !c.IsEffectivelyCreature()) return;
                         if (x == 0) return;
                         if (c.ActiveEffects is null) return;
                         c.ActiveEffects.Register(
-                            new Majik.Core.Effects.PumpUntilEndOfTurnEffect(c, x, 0));
+                            Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn(c, x, 0));
                     })
                 };
             });
@@ -569,7 +566,7 @@ public sealed class KuldothaRebirthTemplate : ISpellTemplate
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => new IEffect[]
             {
-                new Effect("kuldotha rebirth: create three 1/1 red Goblins", () =>
+                Effect.WithContext("kuldotha rebirth: create three 1/1 red Goblins", rc =>
                 {
                     // CR 111 / CR 111.4 — three 1/1 red Goblin creature tokens.
                     var spec = new Majik.Core.Tokens.TokenFactory.TokenSpec(
@@ -581,7 +578,7 @@ public sealed class KuldothaRebirthTemplate : ISpellTemplate
                         Colors: new[] { Majik.Core.ValueObjects.ManaColor.Red });
 
                     for (var i = 0; i < TokenCount; i++)
-                        Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(spec, caster, zones);
+                        Majik.Core.Tokens.TokenFactory.CreateOnBattlefield(spec, rc.YouOf(caster), zones);
                 }),
             },
             // CR 601.2f — "As an additional cost to cast this spell, sacrifice

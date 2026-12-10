@@ -27,8 +27,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - <see cref="NamedCardFactory"/> dispatch + ability shape counts.
 /// - Two mana abilities ({T}: Add {W} / {T}: Add {U}).
 /// - Animate ability ({1}{W}{U}) registers a
-///   <see cref="ManlandCycleAnimateEffect"/> + a
-///   <see cref="ManlandCycleBecomesPTEffect"/>:
+///   <see cref="TypeEffects.Animation"/> + a
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>:
 ///     * Adds Creature + Bird subtype + Flying keyword on Layer 4.
 ///     * Records 2/3 base P/T on Layer 7b.
 ///     * Both expire at end of turn.

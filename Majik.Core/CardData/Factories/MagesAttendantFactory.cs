@@ -12,6 +12,7 @@ using Majik.Core.Spells;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -164,7 +165,7 @@ public static class MagesAttendantFactory
             $"{CardName}: create a 1/1 blue Wizard creature token with a sac-to-counter ability",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateWizardToken(controller, ResolvingGame.Zones(rc, zones), ResolvingGame.Stack(rc, stack), ResolvingGame.EventBus(rc, eventBus));
             });
 
@@ -233,24 +234,20 @@ public static class MagesAttendantFactory
             costs: new ICost[]
             {
                 new ManaCostCost(TokenActivationManaCost),
-                AdditionalCost.Sacrifice(token, eventBus),
+                AdditionalCost.Sacrifice(token),
             },
             effects: new IEffect[] { counterEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target noncreature spell",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // CR 601.2c — choose-time legality. Enumerate the live
-                    // stack and filter to spells whose card is NOT a creature.
-                    CandidateGatherer: ctx => ctx.Stack.GetAll()
-                        .OfType<ISpell>()
-                        .Where(s => s.Card != null && !s.Card.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target noncreature spell",
+                        static view => view.Game.Stack.GetAll()
+                            .OfType<ISpell>()
+                            .Where(s => s.Card != null && !s.Card.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Counter),
             });
 
         token.AddAbility(ability);

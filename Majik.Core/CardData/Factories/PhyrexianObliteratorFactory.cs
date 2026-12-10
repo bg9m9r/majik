@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -27,8 +28,8 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Damage-received trigger</b> (CR 603.1) wired over
 ///   <see cref="DamageDealtEvent"/> filtered to <c>TargetCard == this</c> —
 ///   the identical wiring style to <see cref="BorosReckonerFactory"/>.
-///   The triggering damage's amount and the source's controller are
-///   captured off the event (closure shared with the resolved effect). On
+///   The triggering damage's amount and the source's controller are the
+///   firing's own TriggeringAmount and TriggeringPlayer (CR 603.2). On
 ///   resolution the source's controller sacrifices that many permanents
 ///   of their choice (CR 701.16) — see <see cref="Sacrifice"/>.
 ///
@@ -114,33 +115,23 @@ public static class PhyrexianObliteratorFactory
         //   "Whenever a source deals damage to this creature, that source's
         //    controller sacrifices that many permanents of their choice."
         // Matches DamageDealtEvent (and its CombatDamageDealtEvent subclass)
-        // where TargetCard is this Obliterator. The amount and the source's
-        // controller are captured in closures shared with the resolved
-        // effect. The bus, when supplied, lets each sacrifice publish a
+        // where TargetCard is this Obliterator. "That many" and "that source's
+        // controller" are the firing's own TriggeringAmount and
+        // TriggeringPlayer. The bus, when supplied, lets each sacrifice publish a
         // PermanentSacrificedEvent (CR 701.16) so aristocrat payoffs fire.
         // ----------------------------------------------------------------
-        int capturedAmount = 0;
-        Player? sourceController = null;
-
-        var effect = Effect.WithContext(
-            $"{CardName}: source's controller sacrifices captured-amount permanents of their choice",
-            rc =>
+        var effect = new Effect(
+            $"{CardName}: source's controller sacrifices that many permanents of their choice",
+            async rc =>
             {
-                var amount = capturedAmount;
-                var chooser = sourceController;
-
-                // Clear captured state so a later fire can't reuse it.
-                capturedAmount = 0;
-                sourceController = null;
-
-                if (amount <= 0 || chooser is null) return;
-                Sacrifice(chooser, amount, ResolvingGame.EventBus(rc, eventBus));
+                if (rc.TriggeringAmount is not (> 0 and var amount) || rc.TriggeringPlayer is not { } chooser) return;
+                await SacrificeAsync(chooser, amount, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<DamageDealtEvent>((e, _) =>
+            condition: new EventTriggerCondition<DamageDealtEvent>((e, ability) =>
             {
                 if (e.TargetCard is not Creature recv) return false;
                 if (!ReferenceEquals(recv, card)) return false;
@@ -152,8 +143,11 @@ public static class PhyrexianObliteratorFactory
                 var controller = e.SourceCard?.Controller ?? e.SourcePlayer;
                 if (controller is null) return false;
 
-                capturedAmount = e.Amount;
-                sourceController = controller;
+                if (ability is TriggeredAbility fired)
+                {
+                    fired.SetTriggeringAmount(e.Amount);
+                    fired.SetTriggeringPlayer(controller);
+                }
                 return true;
             }),
             effects: new IEffect[] { effect },
@@ -172,9 +166,9 @@ public static class PhyrexianObliteratorFactory
     /// is available; deterministic first-permanent fallback otherwise. The
     /// count clamps to the number of permanents controlled (CR 701.16e).
     /// </summary>
-    private static void Sacrifice(Player chooser, int count, IEventBus? eventBus)
+    private static async ValueTask SacrificeAsync(Player chooser, int count, IEventBus? eventBus)
     {
-        var agent = AgentRegistry.Get(chooser);
+        var decisions = PlayerDecisions.Of(chooser);
 
         for (var i = 0; i < count; i++)
         {
@@ -186,7 +180,9 @@ public static class PhyrexianObliteratorFactory
                 .ToList();
             if (candidates.Count == 0) return; // CR 701.16e — nothing left.
 
-            var pick = PickSacrifice(chooser, candidates, agent);
+            var pick = decisions.IsSeated(chooser)
+                ? await decisions.FromBattlefieldAsync(chooser, candidates, BotIntent.Sacrifice).ConfigureAwait(false)
+                : candidates[0];
             // CR 701.16a — the chooser (the permanent's controller) is the
             // sacrificing player. Publish a PermanentSacrificedEvent when a
             // bus is supplied so aristocrat payoffs (It That Betrays, Mayhem
@@ -194,31 +190,12 @@ public static class PhyrexianObliteratorFactory
             // overload (legacy posture).
             if (eventBus != null)
             {
-                Fx.Sacrifice(pick, chooser, eventBus);
+                Fx.Sacrifice(pick);
             }
             else
             {
                 Fx.Sacrifice(pick);
             }
         }
-    }
-
-    private static ICard PickSacrifice(Player chooser, List<ICard> candidates, IPlayerAgent? agent)
-    {
-        if (agent is null) return candidates[0];
-
-        var pick = agent
-            .ChooseFromBattlefieldAsync(chooser, candidates, BotIntent.Sacrifice)
-            .GetAwaiter().GetResult();
-
-        // Validate the agent's pick is a live permanent the chooser still
-        // controls on the battlefield; otherwise fall back deterministically.
-        if (pick is null
-            || pick.Zone != ZoneType.Battlefield
-            || !ReferenceEquals(pick.Controller, chooser))
-        {
-            return candidates[0];
-        }
-        return pick;
     }
 }

@@ -1,10 +1,12 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -41,12 +43,8 @@ namespace Majik.Core.CardData.Factories;
 ///   greedily so shape tests have a stable observation.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>APNAP ordering</b> — v1 iterates the
-///   <see cref="Create(Player, TriggerManager?, Func{IReadOnlyList{Player}}?)"/>
-///   <c>allPlayersResolver</c>'s yield order. Full CR 101.4 APNAP
-///   turn-order resolution needs a
-///   <see cref="Majik.Core.Game.GameContext"/> handle, which factories
-///   don't carry; the v1 fixed order matches every other "each player"
+/// - none for the order: the players search in APNAP order (CR 101.4,
+///   <see cref="EachPlayer.Of(ResolutionContext, IReadOnlyList{Player}?)"/>), like every other
 ///   tutor factory (PathToExile-shape).
 /// - <b>Reveal events</b> — the picked basic lands move Library →
 ///   Battlefield without publishing a reveal event (same gap as
@@ -122,21 +120,20 @@ public static class VeteranExplorerFactory
         // ----------------------------------------------------------------
         var diesEffect = new Effect(
             $"{CardName}: each player may tutor up to two basic lands to battlefield, then shuffle",
-            ctx =>
+            async ctx =>
             {
-                // "Each player" — read every player from the LIVE game at
-                // resolution (ctx.Game.AllPlayers, CR 101.4 APNAP). No captured
-                // resolver, so correct on the routed prod build. With no live
-                // game reduce to the dying card's owner only (shape-test path).
-                var players = ctx.Game?.AllPlayers ?? new[] { owner };
-                foreach (var player in players)
+                // "Each player" — every player of the LIVE game at
+                // resolution, in APNAP order (CR 101.4): each searches, puts
+                // their lands onto the battlefield and shuffles in turn. No
+                // captured resolver, so correct on the routed prod build. With
+                // no live game reduce to the dying card's owner only
+                // (shape-test path).
+                foreach (var player in EachPlayer.Of(ctx, new[] { ctx.You(card) }))
                 {
-                    if (player == null) continue;
-                    TutorUpToTwoBasicsToBattlefield(player);
+                    await TutorUpToTwoBasicsToBattlefieldAsync(ctx, player).ConfigureAwait(false);
                     Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(player, "veteran-explorer");
                 }
 
-                return ValueTask.CompletedTask;
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -163,9 +160,8 @@ public static class VeteranExplorerFactory
     /// is taken twice — mirrors
     /// <see cref="AssassinsTrophyFactory.TutorBasicLandUntapped"/>.
     /// </summary>
-    private static void TutorUpToTwoBasicsToBattlefield(Player player)
+    private static async ValueTask TutorUpToTwoBasicsToBattlefieldAsync(ResolutionContext ctx, Player player)
     {
-        var agent = AgentRegistry.Get(player);
         for (var i = 0; i < MaxLandsPerPlayer; i++)
         {
             var candidates = player.Zones.Library.GetCards()
@@ -173,9 +169,11 @@ public static class VeteranExplorerFactory
                 .ToList();
             if (candidates.Count == 0) break;
 
-            ICard? pick = agent != null
-                ? agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card")
-                    .GetAwaiter().GetResult()
+            ICard? pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, null, candidates,
+                    "basic land card", ctx.Ct)
+                    .ConfigureAwait(false)
                 : candidates[0];
             // CR 701.19a — agent declining (null) is a legal "may" no-op;
             // stop tutoring further lands for this player when declined.
@@ -184,11 +182,7 @@ public static class VeteranExplorerFactory
             player.Zones.Library.RemoveCard(pick);
             player.Zones.Battlefield.AddCard(pick);
             pick.SetZone(ZoneType.Battlefield);
-            if (pick is Permanent perm)
-            {
-                perm.SetController(player);
-                perm.MarkEnteredBattlefield();
-            }
+            if (pick is Permanent perm) perm.SetController(player);
         }
     }
 

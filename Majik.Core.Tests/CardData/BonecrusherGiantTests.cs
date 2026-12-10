@@ -14,6 +14,8 @@ using Majik.Core.Services;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,13 +38,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BonecrusherGiantTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void BonecrusherGiant_IsCreature_Giant_4_3_AtCost2R()
     {
-        var bcg = BonecrusherGiantFactory.Create(_alice);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
 
         bcg.Name.Should().Be("Bonecrusher Giant");
         bcg.ManaCost.Should().Be("{2}{R}");
@@ -57,7 +60,7 @@ public class BonecrusherGiantTests
     [Fact]
     public void BonecrusherGiant_HasTargetedBySpellTrigger_OnlyOnBattlefield()
     {
-        var bcg = BonecrusherGiantFactory.Create(_alice);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
 
         var triggers = bcg.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1);
@@ -85,19 +88,17 @@ public class BonecrusherGiantTests
     [Fact]
     public void BonecrusherGiant_LiveWiring_SpellTargetingIt_SurfacesPendingTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var bcg = BonecrusherGiantFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(bcg);
-        bcg.SetZone(ZoneType.Battlefield);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
+        _game.Place(_alice, bcg);
 
         // Build a Lightning Bolt spell controlled by Bob targeting BCG.
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };
         var spell = new Majik.Core.Spells.Spell(bolt, _bob, new[] { Target.Permanent(bcg) });
 
-        // Simulate SpellCaster publishing the TargetsChosenEvent.
+        // Simulate CastPipeline publishing the TargetsChosenEvent.
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
 
         triggers.PendingCount.Should().Be(1,
@@ -107,13 +108,10 @@ public class BonecrusherGiantTests
     [Fact]
     public void BonecrusherGiant_TriggerResolves_Deals2ToSpellController()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
 
-        var bcg = BonecrusherGiantFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(bcg);
-        bcg.SetZone(ZoneType.Battlefield);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
+        _game.Place(_alice, bcg);
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };
         var spell = new Majik.Core.Spells.Spell(bolt, _bob, new[] { Target.Permanent(bcg) });
@@ -143,13 +141,10 @@ public class BonecrusherGiantTests
         // Per CR 115.6, "that spell's controller" is the player who cast
         // the spell. If Alice casts a spell targeting her own Bonecrusher,
         // the 2 damage is dealt to Alice.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
 
-        var bcg = BonecrusherGiantFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(bcg);
-        bcg.SetZone(ZoneType.Battlefield);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
+        _game.Place(_alice, bcg);
 
         var giantGrowth = new Instant("Giant Growth", "G") { Owner = _alice };
         var spell = new Majik.Core.Spells.Spell(giantGrowth, _alice, new[] { Target.Permanent(bcg) });
@@ -166,17 +161,14 @@ public class BonecrusherGiantTests
     {
         // A spell targeting some other permanent (not Bonecrusher Giant)
         // must not fire the trigger.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var bcg = BonecrusherGiantFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(bcg);
-        bcg.SetZone(ZoneType.Battlefield);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
+        _game.Place(_alice, bcg);
 
         var otherBear = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = _alice };
-        _alice.Zones.Battlefield.AddCard(otherBear);
-        otherBear.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, otherBear);
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };
         var spell = new Majik.Core.Spells.Spell(bolt, _bob, new[] { Target.Permanent(otherBear) });
@@ -195,19 +187,15 @@ public class BonecrusherGiantTests
         // planeswalker back face, classified by its EFFECTIVE types (the
         // printed Creature flag still reads true on a flipped DFC). Pairs with
         // the application half above (loyalty removal on resolution).
-        var ces = new ContinuousEffectsService();
-        var ral = RalMonsoonMageFactory.Create(_bob);
-        ral.ActiveEffects = ces;
-        ral.SetController(_bob);
-        ral.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(ral);
+        var ral = (Creature)_game.Game.CreateCard(_bob, "Ral, Monsoon Mage // Ral, Leyline Prodigy");
+        _game.Place(_bob, ral);
         ral.MdfcState!.Transform(); // → effective planeswalker back
 
         var stompDef = BonecrusherGiantFactory.BuildAdventureSpell(_alice, raw => raw);
-        var gatherer = stompDef.TargetRequests[0].CandidateGatherer;
-        gatherer.Should().NotBeNull("Stomp's any-target request carries a live candidate gatherer");
+        var request = stompDef.TargetRequests[0];
+        request.Filter.Should().NotBeNull("Stomp's any-target request is read live from its spec");
 
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var ctx = new GameContext(
             self: _alice,
             allPlayers: new[] { _alice, _bob },
@@ -216,7 +204,7 @@ public class BonecrusherGiantTests
             currentPhase: null,
             stack: stack);
 
-        var candidates = gatherer!(ctx);
+        var candidates = request.CandidatesIn(ctx);
         candidates.Should().Contain(ral,
             "an effective planeswalker is a legal 'any target' damage target (CR 115.4)");
     }
@@ -230,12 +218,8 @@ public class BonecrusherGiantTests
         // instance carrying a transient loyalty body (IsEffectivePlaneswalker),
         // NOT a Planeswalker subclass — so Stomp's 2 noncombat damage must
         // reduce its transient loyalty, not mark it as creature damage.
-        var ces = new ContinuousEffectsService();
-        var ral = RalMonsoonMageFactory.Create(_bob);
-        ral.ActiveEffects = ces;
-        ral.SetController(_bob);
-        ral.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(ral);
+        var ral = (Creature)_game.Game.CreateCard(_bob, "Ral, Monsoon Mage // Ral, Leyline Prodigy");
+        _game.Place(_bob, ral);
         ral.MdfcState!.Transform(); // → Ral, Leyline Prodigy, loyalty 2 PW back
         ral.IsEffectivePlaneswalker().Should().BeTrue("the back face is an effective planeswalker");
 
@@ -244,7 +228,7 @@ public class BonecrusherGiantTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { ral } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in stompDef.EffectFactory(chosen)) e.Execute();
 

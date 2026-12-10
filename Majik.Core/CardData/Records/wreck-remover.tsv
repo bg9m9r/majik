@@ -1,0 +1,5 @@
+card	line	proved by	text
+Wreck Remover	hash	a0f1b5fcd07f5633	
+Wreck Remover	0	-	{4} Artifact Creature — Construct 3/4
+Wreck Remover	1	-	Whenever this creature enters or attacks, exile up to one target card from a graveyard. You gain 1 life.
+Wreck Remover	2	family:cycling({2})	Cycling {2}

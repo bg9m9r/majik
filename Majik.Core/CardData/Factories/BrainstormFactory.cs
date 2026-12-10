@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -96,16 +97,7 @@ public static class BrainstormFactory
                 // the remaining draws (CR 704.5b). Mirrors
                 // FaithlessLootingFactory + BrainstormTemplate.
                 // -----------------------------------------------------------
-                for (var i = 0; i < DrawCount; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                await Fx.DrawCardsAsync(caster, DrawCount, ctx).ConfigureAwait(false);
 
                 // -----------------------------------------------------------
                 // "Then put two cards from your hand on top of your library
@@ -129,24 +121,12 @@ public static class BrainstormFactory
                 var returnCount = Math.Min(ReturnCount, hand.Count);
                 if (returnCount > 0)
                 {
-                    IReadOnlyList<ICard> ordered;
-                    if (agent != null)
-                    {
-                        // OrderedPickN: result[0] goes on top. The agent shim
-                        // sanitizes (distinct, in-hand, exactly returnCount).
-                        ordered = await agent
-                            .ChooseAndOrderFromHandAsync(caster, hand, returnCount, BotIntent.LibraryReorder)
-                            .ConfigureAwait(false);
-                        // Defensive: if a mis-wired agent under-returns, backfill
-                        // from the deterministic tail so the mandatory return
-                        // clause always moves exactly returnCount cards.
-                        if (ordered.Count < returnCount)
-                            ordered = DeterministicTopOrder(hand, returnCount);
-                    }
-                    else
-                    {
-                        ordered = DeterministicTopOrder(hand, returnCount);
-                    }
+                    // OrderedPickN: result[0] goes on top.
+                    IReadOnlyList<ICard> ordered = agent != null
+                        ? await AgentDecisions.Of(agent)
+                            .OrderFromHandAsync(caster, hand, returnCount, BotIntent.LibraryReorder)
+                            .ConfigureAwait(false)
+                        : DeterministicTopOrder(hand, returnCount);
 
                     // Apply: result[0] must end on TOP (library index 0).
                     // InsertCardAt(0) puts a card on top, so inserting in
@@ -156,7 +136,6 @@ public static class BrainstormFactory
                         var pick = ordered[i];
                         caster.Zones.Hand.RemoveCard(pick);
                         caster.Zones.Library.InsertCardAt(0, pick);
-                        pick.SetZone(ZoneType.Library);
                     }
                 }
             }),

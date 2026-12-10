@@ -1,0 +1,43 @@
+{
+  "properties": {
+    "buildSha": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "consoleErrors": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "promptState": {},
+    "recentSignalR": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    },
+    "route": {
+      "type": [
+        "null",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "route",
+    "buildSha",
+    "consoleErrors",
+    "recentSignalR",
+    "promptState"
+  ],
+  "type": "object"
+}

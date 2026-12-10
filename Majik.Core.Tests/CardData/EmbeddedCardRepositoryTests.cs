@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.Rules;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -12,6 +13,7 @@ namespace Majik.Core.Tests.CardData;
 /// verify that the seed is well-formed and contains the canon names
 /// gameplay code reaches for.
 /// </summary>
+[Trait("Category", "Guard")]
 public class EmbeddedCardRepositoryTests
 {
     private static EmbeddedCardRepository SyntheticRepo()
@@ -47,6 +49,33 @@ public class EmbeddedCardRepositoryTests
             (Func<IReadOnlyList<CardEntity>>)(() => rows),
             null,
         });
+    }
+
+    // #4542 — the embedded seed is parsed once per process. Every default
+    // instance (and Shared) must read the same row objects, so a test run
+    // or a server holds one ~22k-row pool, not one per repository.
+    [Fact]
+    public void DefaultInstances_ShareOneParsedPool()
+    {
+        var a = new EmbeddedCardRepository();
+        var b = new EmbeddedCardRepository();
+
+        var row = a.GetByName("Island");
+        row.Should().NotBeNull();
+        b.GetByName("Island").Should().BeSameAs(row);
+        EmbeddedCardRepository.Shared.GetByName("Island").Should().BeSameAs(row);
+        a.Search(null, implementedOnly: false, limit: 1).Single()
+            .Should().BeSameAs(b.Search(null, implementedOnly: false, limit: 1).Single());
+    }
+
+    [Fact]
+    public void LoaderSeam_KeepsItsOwnRows()
+    {
+        var own = new CardEntity { Name = "Island", TypeLine = "Basic Land — Island" };
+        var seam = new EmbeddedCardRepository(() => new List<CardEntity> { own });
+
+        seam.GetByName("Island").Should().BeSameAs(own);
+        EmbeddedCardRepository.Shared.GetByName("Island").Should().NotBeSameAs(own);
     }
 
     [Fact]
@@ -146,7 +175,7 @@ public class EmbeddedCardRepositoryTests
         // the seed stored false; a card with no factory comes back
         // unimplemented even if the seed stored true. The gzipped seed's
         // stored flag is no longer authoritative — the [CardName] registry
-        // (Majik.Core.CardData.Factories.ImplementedCardNames) is.
+        // (Majik.Core.CardData.ImplementedCardNames) is.
         var hasFactory = new CardEntity
         {
             Name = "Lightning Bolt", IsImplemented = false,
@@ -296,12 +325,98 @@ public class EmbeddedCardRepositoryTests
     // ----- smoke: real embedded resource -----
 
     [Fact]
+    public void Embedded_EveryRow_HasTheDescriptiveFields()
+    {
+        var rows = new EmbeddedCardRepository().Search(null, implementedOnly: false, limit: int.MaxValue);
+
+        rows.Should().OnlyContain(r =>
+            r.OracleId != null && r.FirstSet != null && r.FirstReleased != null
+            && r.LatestSet != null && r.Layout != null
+            // The pool is the cards Legacy, Vintage and Commander have,
+            // banned ones included (#4700, #4882).
+            && (r.LegalityIn(GameFormat.Legacy) != CardLegality.NotLegal
+                || r.LegalityIn(GameFormat.Vintage) != CardLegality.NotLegal
+                || r.LegalityIn(GameFormat.Commander) != CardLegality.NotLegal));
+        // Scryfall's list stays out of the property KeywordBinder reads.
+        rows.Should().OnlyContain(r => r.Keywords == "[]");
+    }
+
+    [Fact]
+    public void Embedded_MultiFacedCards_HaveTheirFaces()
+    {
+        var repo = new EmbeddedCardRepository();
+
+        repo.GetByName("Delver of Secrets")!.Faces.Select(f => f.Name)
+            .Should().Equal("Delver of Secrets", "Insectile Aberration");
+        var multiFaced = repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(r => r.Layout is "transform" or "modal_dfc" or "split" or "adventure" or "flip" or "prepare")
+            .ToList();
+        multiFaced.Should().OnlyContain(r => r.Faces.Count >= 2);
+        // The face text is data only: the joined text the binders read stays empty.
+        multiFaced.Should().OnlyContain(r => r.OracleText == null);
+    }
+
+    [Fact]
+    public void Embedded_ABannedCardKeepsItsRow()
+    {
+        var hit = new EmbeddedCardRepository().GetByName("Malevolent Rumble");
+
+        hit.Should().NotBeNull("banned cards stay in the pool (#4639)");
+        hit!.LegalityIn(GameFormat.Modern).Should().Be(CardLegality.Banned);
+        hit.LegalityIn(GameFormat.Legacy).Should().Be(CardLegality.Legal);
+        hit.FirstSet.Should().Be("mh3");
+    }
+
+    /// <summary>#4698 — the cards Modern banned before they ever had a row.
+    /// An export that dropped banned cards left them out.</summary>
+    private static readonly string[] ModernBannedOnceMissing =
+    [
+        "Amped Raptor", "Ancient Den", "Arcum's Astrolabe", "Birthing Pod",
+        "Blazing Shoal", "Bridge from Below", "Chrome Mox", "Cloudpost",
+        "Dark Depths", "Deathrite Shaman", "Dig Through Time", "Dread Return",
+        "Eye of Ugin", "Field of the Dead", "Fury", "Gitaxian Probe",
+        "Glimpse of Nature", "Golgari Grave-Troll", "Great Furnace", "Grief",
+        "Hogaak, Arisen Necropolis", "Hypergenesis", "Jegantha, the Wellspring", "Krark-Clan Ironworks",
+        "Lotus Field", "Lurrus of the Dream-Den", "Mental Misstep", "Mycosynth Lattice",
+        "Mystic Sanctuary", "Nadu, Winged Wisdom", "Oko, Thief of Crowns", "Once Upon a Time",
+        "Phlage, Titan of Fire's Fury", "Ponder", "Punishing Fire", "Rite of Flame",
+        "Seat of the Synod", "Second Sunrise", "Seething Song", "Sensei's Divining Top",
+        "Simian Spirit Guide", "Skullclamp", "Summer Bloom", "The One Ring",
+        "Tibalt's Trickery", "Treasure Cruise", "Tree of Tales", "Underworld Breach",
+        "Up the Beanstalk", "Uro, Titan of Nature's Wrath", "Vault of Whispers", "Yorion, Sky Nomad",
+    ];
+
+    [Fact]
+    public void Embedded_NoCardIsMissingForBeingBanned()
+    {
+        var repo = new EmbeddedCardRepository();
+
+        ModernBannedOnceMissing.Should().HaveCount(52);
+        ModernBannedOnceMissing.Where(n => repo.GetByName(n)?.LegalityIn(GameFormat.Modern) != CardLegality.Banned)
+            .Should().BeEmpty();
+        // A card banned wherever it exists still has its row.
+        repo.GetByName("Contract from Below")!.LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.Banned);
+        repo.GetByName("Ancestral Recall")!.LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.Restricted);
+        repo.GetByName("Ancestral Recall")!.LegalityIn(GameFormat.Modern).Should().Be(CardLegality.NotLegal);
+    }
+
+    [Theory]
+    [InlineData("Lightning Bolt", "lea")]
+    [InlineData("Flusterstorm", "mh1")]      // not Iconic Masters
+    [InlineData("Imperial Recruiter", "mh2")] // not Masters 25
+    [InlineData("Wrenn and Six", "mh1")]
+    public void Embedded_FirstSet_NamesTheReleaseThatBroughtTheCard(string name, string set)
+    {
+        new EmbeddedCardRepository().GetByName(name)!.FirstSet.Should().Be(set);
+    }
+
+    [Fact]
     public void Embedded_LoadsThousandsOfRows()
     {
         var repo = new EmbeddedCardRepository();
-        // 22k-ish rows in the bundled Modern-legal pool; assert a
-        // lower bound that's still well above any synthetic fixture.
-        repo.Count.Should().BeGreaterThan(20_000);
+        // 32k-ish rows in the bundled Legacy and Vintage pool; assert a
+        // lower bound that only the widened pool reaches.
+        repo.Count.Should().BeGreaterThan(30_000);
     }
 
     [Theory]

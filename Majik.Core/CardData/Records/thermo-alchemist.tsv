@@ -1,0 +1,6 @@
+card	line	proved by	text
+Thermo-Alchemist	hash	55e62a203aa581ad	
+Thermo-Alchemist	0	-	{1}{R} Creature — Human Shaman 0/3
+Thermo-Alchemist	1	family:combat-keyword(defender)	Defender
+Thermo-Alchemist	2	-	{T}: This creature deals 1 damage to each opponent.
+Thermo-Alchemist	3	-	Whenever you cast an instant or sorcery spell, untap this creature.

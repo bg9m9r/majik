@@ -10,7 +10,7 @@ namespace Majik.Bot.Heuristic;
 
 /// <summary>
 /// Picks a library card for tutor effects (CR 701.19a — Demonic Tutor,
-/// Worldly Tutor, fetch-style searches, etc.). The interface default
+/// Worldly Tutor, fetch-style searches, etc.). The baseline answer
 /// returns the first candidate; this policy scores each candidate against
 /// the caster's current board/hand state and the configured
 /// <see cref="ArchetypeWeights"/>, then returns the highest-EV pick.

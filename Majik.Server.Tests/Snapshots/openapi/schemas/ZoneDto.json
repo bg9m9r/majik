@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "cards": {
+      "items": {
+        "$ref": "#/components/schemas/CardSnapshotDto"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "cards"
+  ],
+  "type": "object"
+}

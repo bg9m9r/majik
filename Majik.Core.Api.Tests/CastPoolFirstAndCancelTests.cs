@@ -9,7 +9,9 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Api.Tests;
 
@@ -36,16 +38,14 @@ public class CastPoolFirstAndCancelTests
     {
         // {W}{W} creature with two White floating in the pool. The cast
         // dispatcher must NOT prompt for sources — the pool pays directly.
-        var token = new Creature("Soldier of Fortune", "WW", 2, 2);
+        var token = new Creature("Test Soldier", "WW", 2, 2);
         var facade = GameFacade.Create("Alice", "Bob",
             new ICard[] { token }, Array.Empty<ICard>());
 
         // Seed the hand + pool BEFORE StartAsync so the priority prompt's
         // legality-narrowed ExpectedKinds includes CastSpellCommand and
         // the pool is already full when the dispatcher runs.
-        facade.Alice.Zones.Library.RemoveCard(token);
-        facade.Alice.Zones.Hand.AddCard(token);
-        token.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, token, ZoneType.Hand);
         facade.Alice.AddManaToPool(ManaCost.Parse("WW"));
         facade.Alice.ManaPool.White.Should().Be(2, "fixture sanity: pool seeded");
 
@@ -78,16 +78,14 @@ public class CastPoolFirstAndCancelTests
     {
         // Existing path: pool can't cover, agent picks a Mountain via
         // ChooseManaCommand, ManaPaymentResolver taps it and pays.
-        var goblin = new Creature("Mons's Goblin Raiders", "R", 1, 1);
+        var goblin = new Creature("Test Goblin", "R", 1, 1);
         var facade = GameFacade.Create("Alice", "Bob",
             new ICard[] { goblin }, Array.Empty<ICard>());
 
         var mountain = BuildBasicLand("Mountain", CardSubtype.Mountain, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(mountain);
+        facade.Place(facade.Alice, mountain, ZoneType.Battlefield);
 
-        facade.Alice.Zones.Library.RemoveCard(goblin);
-        facade.Alice.Zones.Hand.AddCard(goblin);
-        goblin.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, goblin, ZoneType.Hand);
         // Pool is empty — auto-pay-from-pool short-circuit must not fire.
 
         await facade.StartAsync();
@@ -124,11 +122,9 @@ public class CastPoolFirstAndCancelTests
             new ICard[] { goblin }, Array.Empty<ICard>());
 
         var mountain = BuildBasicLand("Mountain", CardSubtype.Mountain, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(mountain);
+        facade.Place(facade.Alice, mountain, ZoneType.Battlefield);
 
-        facade.Alice.Zones.Library.RemoveCard(goblin);
-        facade.Alice.Zones.Hand.AddCard(goblin);
-        goblin.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, goblin, ZoneType.Hand);
 
         await facade.StartAsync();
         var aliceId = facade.Alice.Id;
@@ -187,7 +183,7 @@ public class CastPoolFirstAndCancelTests
         // the Player.EmptyManaPool call directly; TurnDriver.RunTurn
         // invokes it at each step boundary (Player.cs:293-296,
         // TurnDriver.cs around the cleanup step).
-        var alice = new Player("Alice", 20);
+        var alice = new TestGame().Alice;
         alice.AddManaToPool(ManaCost.Parse("WUBRG"));
         alice.ManaPool.IsEmpty.Should().BeFalse();
 
@@ -206,14 +202,15 @@ public class CastPoolFirstAndCancelTests
         // ExpectedCommandKinds must surface BOTH ChooseManaCommand and
         // CancelCastCommand so the portal can offer a "Cancel" button on
         // the cost-payment dialog (this is what PR-B will wire up).
-        var alice = new Player("Alice", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
         var agent = new RemoteAgent(alice);
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack());
+            game.Services.Stack);
 
-        _ = agent.ChooseManaSourcesAsync(ctx, ManaCost.Parse("R"));
+        _ = agent.ChoosePaymentAsync(ctx, Majik.TestSupport.TestPayments.Request(alice, "R"));
 
         agent.ExpectedCommandKinds.Should().BeEquivalentTo(new[]
         {
@@ -227,21 +224,22 @@ public class CastPoolFirstAndCancelTests
     {
         // The agent-level translation: CancelCastCommand at the cost-
         // payment prompt completes the awaiting TCS with
-        // ManaPayment.Cancelled. The dispatch site reads IsCancelled and
+        // PaymentAnswer.Cancelled. The dispatch site reads IsCancelled and
         // aborts the cast.
-        var alice = new Player("Alice", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
         var agent = new RemoteAgent(alice);
         var ctx = new Majik.Core.Game.GameContext(
             alice, new[] { alice }, alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack());
+            game.Services.Stack);
 
-        var task = agent.ChooseManaSourcesAsync(ctx, ManaCost.Parse("R"));
+        var task = agent.ChoosePaymentAsync(ctx, Majik.TestSupport.TestPayments.Request(alice, "R"));
         agent.Submit(new CancelCastCommand { PlayerId = alice.Id });
 
         var payment = await task;
         payment.IsCancelled.Should().BeTrue();
-        payment.Should().BeSameAs(ManaPayment.Cancelled);
+        payment.Should().BeSameAs(PaymentAnswer.Cancelled);
     }
 
     // ── helpers ─────────────────────────────────────────────────────────
@@ -254,7 +252,6 @@ public class CastPoolFirstAndCancelTests
             subtypes: new[] { subtype });
         land.SetOwner(controller);
         land.ChangeController(controller);
-        land.SetZone(ZoneType.Battlefield);
         OracleManaBinder.BindBasicLandMana(land, controller);
         return land;
     }

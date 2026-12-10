@@ -117,7 +117,7 @@ public static class EldraziSkyspawnerFactory
             $"{CardName}: create a 1/1 colourless Eldrazi Scion creature token with \"Sacrifice this creature: Add {{C}}.\"",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateEldraziScionToken(controller, ResolvingGame.Zones(rc, zones));
             });
 

@@ -33,12 +33,12 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +1/+0"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c). The
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c). The
 ///   effect reads the source's <see cref="Permanent.AttachedTo"/>
 ///   dynamically, so re-equipping transfers the boost without
 ///   re-registration. Mirrors <see cref="ColossusHammerFactory"/> /
 ///   <see cref="SwordOfFireAndIceFactory"/>.
-/// - <b>"has haste"</b> (CR 702.10) — a Layer-6 <see cref="GrantAbilityEffect"/>
+/// - <b>"has haste"</b> (CR 702.10) — a Layer-6 <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   (CR 613.1f) re-projecting a fresh <see cref="KeywordAbility"/>("Haste")
 ///   onto the live equipped creature. The selector reads
 ///   <see cref="Permanent.AttachedTo"/> at sync time, so re-equipping
@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   lifecycle. <see cref="Majik.Core.Combat.CombatAbilities.HasHaste"/>
 ///   reads the granted marker through the computed keyword set.
 /// - <b>"has ward {1}"</b> (CR 702.21) — a Layer-6
-///   <see cref="GrantAbilityEffect"/> projecting a parameterised
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant projecting a parameterised
 ///   <see cref="KeywordAbility"/>("Ward", arg: 1) onto the equipped
 ///   creature. Ward is currently a marker keyword across the engine (the
 ///   <see cref="Majik.Core.Keywords.WardEffect"/> trigger primitive exists
@@ -117,30 +117,22 @@ public static class LavaspurBootsFactory
         // --------------------------------------------------------------
         // "Equipped creature gets +1/+0 and has haste and ward {1}."
         // All three gate on the source being on the battlefield AND
-        // attached (effect IsActive checks / GrantAbilityEffect selector).
+        // attached (effect IsActive checks / layer 6 grant selector).
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 0));
 
             // CR 702.10 — grant Haste (CR 613.1f, Layer 6 ability-adding).
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility("Haste", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Haste")));
 
             // CR 702.21 — grant Ward {1} as a parameterised marker keyword
             // (CR 613.1f, Layer 6). Ward is currently a marker across the
             // engine; the WardEffect resolution primitive is not yet wired
             // into spell resolution (same gap as Kappa Cannoneer et al.).
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility("Ward", bearer, bearer.Controller ?? owner, arg: WardAmount)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Ward", WardAmount)));
         }
 
         // --------------------------------------------------------------
@@ -150,8 +142,7 @@ public static class LavaspurBootsFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

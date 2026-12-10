@@ -1,0 +1,14 @@
+<Project>
+
+  <!-- #4599, #4608 — the step 7 guards: paying a cost outside Payment
+       (CountedBans.Payment.txt) and pushing onto the stack outside the commit
+       stage (CountedBans.Stack.txt), read by CountedBanAnalyzer. Imported by BannedApi.props (engine) and Majik.Bot;
+       the guard's baseline and analyzer come with BannedApi.GameConstruction.props.
+       See Majik.Core.Analyzers/README.md. -->
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CountedBans.Payment.txt" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CountedBans.Stack.txt" />
+  </ItemGroup>
+
+</Project>

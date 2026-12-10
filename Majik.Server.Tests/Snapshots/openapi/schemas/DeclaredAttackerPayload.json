@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "attackerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "attackerName": {
+      "type": "string"
+    },
+    "defendingPermanentId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "defendingPlayerId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "attackerId",
+    "attackerName",
+    "defendingPlayerId",
+    "defendingPermanentId"
+  ],
+  "type": "object"
+}

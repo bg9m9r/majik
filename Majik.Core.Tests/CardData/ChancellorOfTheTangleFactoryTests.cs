@@ -14,6 +14,7 @@ using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -39,8 +40,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ChancellorOfTheTangleFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -49,7 +51,7 @@ public class ChancellorOfTheTangleFactoryTests
     [Fact]
     public void Chancellor_Identity()
     {
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
 
         chancellor.Name.Should().Be("Chancellor of the Tangle");
         chancellor.ManaCost.Should().Be("{4}{G}{G}{G}");
@@ -67,7 +69,7 @@ public class ChancellorOfTheTangleFactoryTests
     public void Chancellor_IsGreen()
     {
         // CR 105.1 — {G} pip makes the card green.
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
         CardColors.GetColors(chancellor).Should().Contain(ManaColor.Green,
             "{4}{G}{G}{G} has three green pips — card is green");
     }
@@ -76,7 +78,7 @@ public class ChancellorOfTheTangleFactoryTests
     public void Chancellor_ManaValue_Is7()
     {
         // CR 202.3 — {4}{G}{G}{G} = 4 + 3 = MV 7.
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
         ManaCost.Parse(chancellor.ManaCost).TotalValue.Should().Be(7);
     }
 
@@ -101,7 +103,7 @@ public class ChancellorOfTheTangleFactoryTests
     [Fact]
     public void Chancellor_CarriesOpeningHandRevealMarker()
     {
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
 
         chancellor.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword ==
@@ -113,7 +115,7 @@ public class ChancellorOfTheTangleFactoryTests
     [Fact]
     public void Chancellor_CarriesVigilanceMarker()
     {
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
 
         chancellor.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword == "Vigilance",
@@ -123,7 +125,7 @@ public class ChancellorOfTheTangleFactoryTests
     [Fact]
     public void Chancellor_CarriesReachMarker()
     {
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
 
         chancellor.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword == "Reach",
@@ -137,7 +139,7 @@ public class ChancellorOfTheTangleFactoryTests
     [Fact]
     public async Task RevealSubscriber_AcceptedPrompt_RegistersDelayedFirstMainTrigger()
     {
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
         PlaceInHand(chancellor, _alice);
 
         var (subscriber, triggers, bus, _) = BuildRevealSubscriber(_alice, YesAgent());
@@ -154,7 +156,7 @@ public class ChancellorOfTheTangleFactoryTests
     [Fact]
     public async Task RevealSubscriber_DeclinedPrompt_RegistersNothing()
     {
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
         PlaceInHand(chancellor, _alice);
 
         var (subscriber, triggers, bus, _) = BuildRevealSubscriber(_alice, NoAgent());
@@ -173,7 +175,7 @@ public class ChancellorOfTheTangleFactoryTests
         // CR 103.6 / CR 605.1a — revealing Chancellor from opening hand adds
         // {G} to the revealer's mana pool at the beginning of their first
         // main phase.
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
         PlaceInHand(chancellor, _alice);
 
         var (subscriber, triggers, bus, stack) =
@@ -202,7 +204,7 @@ public class ChancellorOfTheTangleFactoryTests
     {
         // The delayed trigger is scoped to the REVEALER's PreCombatMain
         // (CR 500.2 — each player has their own beginning-of-precombat-main).
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
         PlaceInHand(chancellor, _alice);
 
         var (subscriber, triggers, bus, _) = BuildRevealSubscriber(_alice, YesAgent());
@@ -231,7 +233,7 @@ public class ChancellorOfTheTangleFactoryTests
         // CR 603.7d — delayed triggered abilities auto-unregister after
         // firing. The trigger must fire exactly once (first main phase of
         // the game), not on every subsequent main phase.
-        var chancellor = ChancellorOfTheTangleFactory.Create(_alice);
+        var chancellor = (Creature)_game.Game.CreateCard(_alice, "Chancellor of the Tangle");
         PlaceInHand(chancellor, _alice);
 
         var (subscriber, triggers, bus, stack) =
@@ -260,13 +262,13 @@ public class ChancellorOfTheTangleFactoryTests
 
     private (OpeningHandRevealAddManaTrigger Subscriber,
              TriggerManager Triggers,
-             EventBus Bus,
+             IEventBus Bus,
              Majik.Core.Stack.Stack Stack)
         BuildRevealSubscriber(Player player, IPlayerAgent agent)
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var agents = new Dictionary<Player, IPlayerAgent> { [player] = agent };
         return (new OpeningHandRevealAddManaTrigger(agents, triggers), triggers, bus, stack);
     }
@@ -285,9 +287,8 @@ public class ChancellorOfTheTangleFactoryTests
         return a;
     }
 
-    private static void PlaceInHand(ICard card, Player owner)
+    private void PlaceInHand(ICard card, Player owner)
     {
-        owner.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(owner, card, ZoneType.Hand);
     }
 }

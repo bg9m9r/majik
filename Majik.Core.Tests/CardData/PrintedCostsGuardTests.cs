@@ -17,6 +17,7 @@ namespace Majik.Core.Tests.CardData;
 /// face's for a double-faced, modal or adventure card. A split card's cost off
 /// the stack is both halves' (CR 709.4b) and is checked against both.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -112,14 +113,12 @@ public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
         ["Terror // Terror"] = SameNameFaces,
         ["The Legend of Roku // Avatar Roku"] = NoFaceCosts,
         ["The Restoration of Eiganjo // Architect of Restoration"] = NoFaceCosts,
-        ["Thing in the Ice // Awoken Horror"] = NoFaceCosts,
         ["Turntimber Symbiosis // Turntimber, Serpentine Wood"] = NoFaceCosts,
         ["Ugin, Eye of the Storms // Ugin, Eye of the Storms"] = SameNameFaces,
         ["Ulamog, the Ceaseless Hunger // Ulamog, the Ceaseless Hunger"] = SameNameFaces,
         ["Valakut Awakening // Valakut Stoneforge"] = NoFaceCosts,
         ["Vastwood Fortification // Vastwood Thicket"] = NoFaceCosts,
         ["Waterlogged Teachings // Inundated Archive"] = NoFaceCosts,
-        ["Wedding Announcement // Wedding Festivity"] = NoFaceCosts,
         ["Witch Enchanter // Witch-Blessed Meadow"] = NoFaceCosts,
         ["Yargle, Glutton of Urborg // Yargle, Glutton of Urborg"] = SameNameFaces,
         ["Zof Consumption // Zof Bloodbog"] = NoFaceCosts,
@@ -293,17 +292,17 @@ public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
             var diffs = new List<string>();
             var line = TypeLineParser.Parse(composite ? typeLines[0] : e.TypeLine ?? "");
 
-            var extraTypes = c.CardTypes.Except(line.Types).ToList();
-            var missingTypes = line.Types.Except(c.CardTypes).ToList();
+            var extraTypes = c.PrintedCardTypes.Except(line.Types).ToList();
+            var missingTypes = line.Types.Except(c.PrintedCardTypes).ToList();
             if (missingTypes.Count > 0 || extraTypes.Count > 1
                 || (extraTypes.Count == 1 && extraTypes[0] != RuntimeType(card)))
-                diffs.Add($"types [{string.Join(" ", c.CardTypes)}] vs [{string.Join(" ", line.Types)}]");
+                diffs.Add($"types [{string.Join(" ", c.PrintedCardTypes)}] vs [{string.Join(" ", line.Types)}]");
             if (!SameSet(c.Supertypes, line.Supertypes))
                 diffs.Add($"supertypes [{string.Join(" ", c.Supertypes)}] vs [{string.Join(" ", line.Supertypes)}]");
             var changeling = c.Abilities.OfType<Majik.Core.Abilities.KeywordAbility>()
                 .Any(k => string.Equals(k.Keyword, "Changeling", StringComparison.OrdinalIgnoreCase));
-            if (!SameSet(c.Subtypes, line.Subtypes) && !(changeling && line.Subtypes.All(c.Subtypes.Contains)))
-                diffs.Add($"subtypes [{string.Join(" ", c.Subtypes)}] vs [{string.Join(" ", line.Subtypes)}]");
+            if (!SameSet(c.PrintedSubtypes, line.Subtypes) && !(changeling && line.Subtypes.All(c.PrintedSubtypes.Contains)))
+                diffs.Add($"subtypes [{string.Join(" ", c.PrintedSubtypes)}] vs [{string.Join(" ", line.Subtypes)}]");
             if (!composite && card is Creature cr && int.TryParse(e.Power, out var pw) && int.TryParse(e.Toughness, out var th)
                 && (cr.BasePower != pw || cr.BaseToughness != th))
                 diffs.Add($"P/T {cr.BasePower}/{cr.BaseToughness} vs {pw}/{th}");

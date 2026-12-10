@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -119,16 +120,12 @@ public static class PyriteSpellbombFactory
             costs: new ICost[]
             {
                 AdditionalCost.Tap(spellbomb),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         spellbomb.AddAbility(damageAbility);
@@ -150,7 +147,7 @@ public static class PyriteSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{R}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { drawEffect });
 

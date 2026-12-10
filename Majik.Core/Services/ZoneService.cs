@@ -1,5 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Counters;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -17,7 +19,7 @@ namespace Majik.Core.Services;
 /// replacements can mutate the destination, force "enters tapped", or
 /// cancel the move entirely (CR 614).
 /// </summary>
-public class ZoneService
+public partial class ZoneService
 {
     private readonly IEventBus? _eventBus;
     private readonly ReplacementBus? _replacements;
@@ -48,10 +50,39 @@ public class ZoneService
     /// resolution path) should prefer <see cref="MoveCardAsync"/> so those
     /// replacements <c>await</c> the agent instead of bridging sync-over-async.
     /// </summary>
-    public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null)
+    /// <param name="card">The card to move.</param>
+    /// <param name="fromZone">The zone it is in.</param>
+    /// <param name="toZone">The zone it goes to.</param>
+    /// <param name="controller">Who controls it on the battlefield.</param>
+    /// <param name="entersTapped">CR 110.5b — "put onto the battlefield tapped":
+    /// the status it enters with, which replacements may change (CR 614.1d). It
+    /// never becomes tapped (CR 603.2e).</param>
+    public void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null, bool entersTapped = false) =>
+        MoveCard(card, fromZone, toZone, controller, entersTapped, sacrificed: false);
+
+    /// <summary>
+    /// CR 701.21a — sacrifice <paramref name="card"/>: it moves from the battlefield
+    /// to its owner's graveyard like any move (replacements apply, a sacrifice
+    /// is no destroy), and the move announces the sacrifice itself
+    /// (<see cref="PermanentSacrificedEvent"/>, with its sacrificing player and
+    /// token-ness read before the move), inside the event of the move and so
+    /// where the abilities of what left look back at it (CR 603.10a, #5344).
+    /// Nothing happens to a card that is not on the battlefield.
+    /// </summary>
+    internal void Sacrifice(ICard card)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (card.Zone != ZoneType.Battlefield) return;
+        MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard, controller: null, entersTapped: false, sacrificed: true);
+    }
+
+    private void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller, bool entersTapped, bool sacrificed)
     {
         card = Revealed(card);
-        var intent = BuildIntent(card, fromZone, toZone, controller);
+        if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
+        if (IsTokenThatLeft(card, fromZone)) return;
+        if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, Sacrificed = sacrificed };
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -60,6 +91,20 @@ public class ZoneService
         }
 
         CommitMove(card, fromZone, intent);
+    }
+
+    /// <summary>
+    /// CR 732.1 — put back a card that a reversed action had moved (a cast
+    /// that was backed out of or could not be completed). The action is undone,
+    /// so the way back is not an event: no replacement effect applies to it
+    /// (CR 614.1), whatever replaces a move between those zones (a commander's
+    /// owner is not asked, CR 903.9b; "exile it instead" does not exile it).
+    /// It is committed and announced like any other move.
+    /// </summary>
+    internal void PutBackReversed(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller = null)
+    {
+        card = Revealed(card);
+        CommitMove(card, fromZone, BuildIntent(card, fromZone, toZone, controller));
     }
 
     /// <summary>
@@ -73,6 +118,9 @@ public class ZoneService
     {
         ArgumentNullException.ThrowIfNull(mayLook);
         card = Revealed(card);
+        if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
+        if (IsTokenThatLeft(card, fromZone)) return;
+        if (RefusedForALeaver(card, ZoneType.Exile, controller)) return; // CR 800.4d
         var intent = BuildIntent(card, fromZone, ZoneType.Exile, controller);
         if (_replacements != null)
         {
@@ -94,11 +142,16 @@ public class ZoneService
     /// </summary>
     public async ValueTask MoveCardAsync(
         ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
-        Player? controller = null)
+        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
-        var intent = BuildIntent(card, fromZone, toZone, controller);
+        if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
+        if (IsTokenThatLeft(card, fromZone)) return;
+        if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped };
+        // CR 122.6 — "to the battlefield with a counter on it".
+        if (entersWith is { } counters) intent = intent.WithExtraCounter(counters.Type, counters.Amount);
         if (_replacements != null)
         {
             var replaced = await _replacements.ApplyAsync(intent, ctx).ConfigureAwait(false);
@@ -106,8 +159,19 @@ public class ZoneService
             intent = replaced;
         }
 
+        // #4425 — CR 616.1: the entering permanent's controller orders the
+        // counter-placement replacements for its entry counters (CR 122.6).
+        intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
         CommitMove(card, fromZone, intent);
     }
+
+    /// <summary>CR 111.8 — a token that has left the battlefield can't move to
+    /// another zone or come back: it stays where it is until state-based
+    /// actions remove it (CR 704.5d). A new token comes from no zone, and a
+    /// token spell from the stack.</summary>
+    private static bool IsTokenThatLeft(ICard card, ZoneType fromZone) =>
+        card is Permanent { IsToken: true }
+        && fromZone is ZoneType.Graveyard or ZoneType.Exile or ZoneType.Hand or ZoneType.Library;
 
     /// <summary>
     /// CR 614 — validate the transition and build the would-move
@@ -151,45 +215,115 @@ public class ZoneService
     /// <see cref="MoveCardAsync"/>; identical behaviour regardless of which
     /// bus path produced the intent.
     /// </summary>
-    /// <summary>CR 708.9 — a face-down permanent that already left the
-    /// battlefield is the card it represented: a later move of that object
-    /// (an effect acting on the leaves/dies event's card) moves that card.</summary>
+    /// <summary>The card <paramref name="card"/> stands in for: the card a
+    /// face-down permanent represents (CR 708.9) or the double-faced card a
+    /// back-face object is a face of (CR 712.8a). Null for every other
+    /// card.</summary>
+    internal static Card? StandsFor(ICard card) => card switch
+    {
+        ManifestedCreature faceDown => faceDown.UnderlyingCard as Card,
+        Card c => c.BackFaceOf,
+        _ => null,
+    };
+
+    /// <summary>CR 708.9 / 712.8a — a face-down permanent or back-face object
+    /// that already left the stack or battlefield is the card it stood for: a
+    /// later move of that object (an effect acting on the leaves/dies event's
+    /// card) moves that card.</summary>
     private static ICard Revealed(ICard card) =>
-        card is ManifestedCreature { Zone: not ZoneType.Battlefield } gone
-            && gone.UnderlyingCard.Zone == gone.Zone
-            ? gone.UnderlyingCard
+        StandsFor(card) is { } real
+            && card is Card { HeldBy: null, Zone: not (ZoneType.Battlefield or ZoneType.Stack) } gone
+            && real.Zone == gone.Zone
+            ? real
             : card;
 
     /// <summary>
-    /// CR 708.9 / 400.7 — a face-down permanent leaving the battlefield is
-    /// revealed, and in its new zone it is the card it represented, face up:
-    /// the face-down wrapper is removed (it exists nowhere afterwards) and the
-    /// represented card is put into the destination. The move event names the
-    /// face-down creature that left (LKI for leaves/dies triggers, CR 603.10)
-    /// with <see cref="CardMovedEvent.RevealedCard"/> = the card.
+    /// CR 712.3 / 601.2a — a back-face cast or land play begins: the object
+    /// built for the face takes the double-faced card's place, in the same zone
+    /// at the same position. Not a zone change for either: the card is set
+    /// aside until the face object leaves the stack or battlefield (CR 712.8a,
+    /// the move then moves the card) or the attempt is reversed
+    /// (<see cref="RemoveStandInFace"/>). A card held by no zone list (a unit
+    /// test's) leaves the face object in its owner's hand.
     /// </summary>
-    private void CommitFaceDownLeave(ManifestedCreature faceDown, ZoneMoveIntent intent, CommitScope commit)
+    internal static void StandInFace(Card card, Card face)
+    {
+        face.BackFaceOf = card;
+        var zone = card.HeldBy as Zone ?? (Zone)(card.Owner ?? face.Owner)!.Zones.Hand;
+        var index = zone.CardsView.TakeWhile(c => !ReferenceEquals(c, card)).Count();
+        card.SetAside();
+        face.BeginCommit();
+        try
+        {
+            zone.Place(face, index);
+        }
+        finally
+        {
+            face.EndCommit();
+        }
+    }
+
+    /// <summary>CR 732.1 — undo <see cref="StandInFace"/> for a face object
+    /// that is still where it was put: the card is back in
+    /// <paramref name="zone"/> at <paramref name="index"/>, and the face object
+    /// is nowhere.</summary>
+    internal static void RemoveStandInFace(Card face, Zone zone, int index)
+    {
+        var card = face.BackFaceOf!;
+        face.SetAside();
+        card.ReturnFromAside(zone, index);
+    }
+
+    /// <summary>CR 603.10a, 613 — the types and subtypes a permanent has on the
+    /// battlefield right now, layers included (an animated Mutavault is a
+    /// creature). Read before the move; other cards: their own lists.</summary>
+    private static (List<CardType>? Types, List<CardSubtype>? Subtypes) LkiCharacteristics(ICard card)
+    {
+        if (card is Permanent { ActiveEffects: { } fx } perm)
+        {
+            var chars = fx.Compute(perm);
+            return (chars.Types.ToList(), chars.Subtypes.ToList());
+        }
+        return (CurrentTypes.Types(card).ToList(), CurrentTypes.Subtypes(card).ToList());
+    }
+
+    /// <summary>
+    /// CR 708.9 / 712.8a / 400.7 — a face-down permanent leaving the
+    /// battlefield, or a back-face object leaving for a zone other than the
+    /// stack or battlefield, is the card it stood for in its new zone, face up:
+    /// the stand-in is removed (it exists nowhere afterwards) and the card is
+    /// put into the destination. The move event names the object that left
+    /// (LKI for leaves/dies triggers, CR 603.10) with
+    /// <see cref="CardMovedEvent.RevealedCard"/> = the card.
+    /// </summary>
+    private Announcement CommitStandInLeave(Card standIn, Card card, ZoneType fromZone, ZoneMoveIntent intent,
+        (Zone Zone, int? Index)? direct, CommitScope commit, MoveLki lki)
     {
         var to = intent.ToZone;
-        var lkiController = faceDown.Controller;
-        var card = faceDown.UnderlyingCard;
-        var owner = card.Owner ?? faceDown.Owner;
+        var owner = card.Owner ?? standIn.Owner;
 
-        faceDown.TurnFaceUp();              // revealed
-        faceDown.SetZone(to);               // leave-battlefield reset; in no zone list
-        faceDown.Owner?.Zones.Battlefield.RemoveCard(faceDown);
-        if (!ReferenceEquals(faceDown.Controller, faceDown.Owner))
-            faceDown.Controller?.Zones.Battlefield.RemoveCard(faceDown);
+        (standIn as ManifestedCreature)?.TurnFaceUp();   // revealed
+        var departing = standIn.Ref;
+        standIn.SetZone(to);                             // leave reset; in no zone list
+        standIn.HeldBy?.RemoveCard(standIn);
+        standIn.Owner?.Zones.GetZone(fromZone).RemoveCard(standIn);
+        if (!ReferenceEquals(standIn.Controller, standIn.Owner))
+            standIn.Controller?.Zones.GetZone(fromZone).RemoveCard(standIn);
 
         card.SetController(owner);
         card.SetZone(to);
-        owner?.Zones.GetZone(to).AddCard(card);
+        if (direct is { } d && d.Zone.Type == to) d.Zone.Place(card, d.Index);
+        else owner?.Zones.GetZone(to).AddCard(card);
 
+        intent.CompleteExile(card);
         commit.End();
-        _eventBus?.Publish(new CardMovedEvent(faceDown, ZoneType.Battlefield, to, lkiController)
+        return new Announcement(new CardMovedEvent(standIn, fromZone, to, lki.Controller)
         {
             RevealedCard = card,
-        });
+            LkiCardTypes = lki.Types,
+            LkiSubtypes = lki.Subtypes,
+            Departed = standIn.Memory?.Of(departing),
+        }, [], SacrificeOf(intent, fromZone, standIn, lki));
     }
 
     /// <summary>
@@ -197,7 +331,7 @@ public class ZoneService
     /// represents (manifest, manifest dread, cloak) has left its zone and is
     /// under that permanent: in no zone list, its zone reading
     /// <see cref="ZoneType.Exile"/> as the sentinel the face-down leave
-    /// (<see cref="CommitFaceDownLeave"/>, CR 708.9) and <see cref="Revealed"/>
+    /// (<see cref="CommitStandInLeave"/>, CR 708.9) and <see cref="Revealed"/>
     /// read. One zone change, not announced: the face-down permanent's own
     /// entry is the move the game sees (#3929: a caller's bare set of a
     /// funnelled zone is not a zone change, so this must be a commit).
@@ -217,11 +351,35 @@ public class ZoneService
     }
 
     /// <summary>
+    /// CR 103.5 — a mulligan puts cards from a player's opening hand into
+    /// their library (shuffled back, or the London mulligan's bottom cards)
+    /// while the game is being started, before any turn: on the bottom, as
+    /// the list's end. One zone change (CR 400.7), made here as a commit and
+    /// not announced, as the opening-hand draw it undoes is not: nothing can
+    /// see it yet, and the player's own deck is not a move a client shows.
+    /// </summary>
+    internal static void PutIntoLibraryForMulligan(Card card, Player player)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(player);
+        card.BeginCommit();
+        try
+        {
+            card.HeldBy?.RemoveCard(card);
+            ((Zone)player.Zones.Library).Place(card, index: null);
+        }
+        finally
+        {
+            card.EndCommit();
+        }
+    }
+
+    /// <summary>
     /// CR 708.8 — turning a face-down permanent face up does not make it
     /// enter the battlefield: it is the same permanent, now with the card's
     /// characteristics. The card takes the face-down object's place in the
-    /// same battlefield list and its status (tapped, counters, damage,
-    /// summoning sickness, timestamp); no move is made or announced, no
+    /// same battlefield list and all of its status
+    /// (<see cref="Permanent.TakeOverStatusFrom"/>); no move is made or announced, no
     /// enters ability triggers, and neither object's zone-change count is
     /// bumped. The card's battlefield registrations and abilities are made as
     /// it becomes the permanent (its zone reads battlefield).
@@ -233,20 +391,134 @@ public class ZoneService
         faceDown.KeepIdentityWhile(() =>
         {
             battlefield.RemoveCard(faceDown);
-            faceDown.Zone = ZoneType.Exile; // it exists nowhere now (as CommitFaceDownLeave)
+            faceDown.Zone = ZoneType.Exile; // it exists nowhere now (as CommitStandInLeave)
         });
+        // Before the card is placed, so that what its arrival registers sees
+        // the permanent's status.
+        card.TakeOverStatusFrom(faceDown);
         card.KeepIdentityWhile(() =>
         {
             card.HeldBy?.RemoveCard(card);
             battlefield.Place(card, Math.Min(index, battlefield.GetCards().Count()));
         });
-        card.TakeOverStatusFrom(faceDown);
     }
 
     /// <summary>
-    /// #3882 / #3888 / #3929 — a card a caller is adding directly to
-    /// <paramref name="destination"/> (a player's graveyard, exile or
-    /// battlefield; see <see cref="Zone"/>), usually after taking it out of
+    /// #4510 — put <paramref name="card"/> into <paramref name="destination"/>
+    /// as a starting position (<see cref="Majik.Core.Game.Game.Place"/>): the
+    /// commit of a move without the move. Nothing replaces it and nothing is
+    /// announced. The card arrives as <see cref="CommitMove"/> makes it arrive
+    /// (controller, the zone's own placement with its battlefield registrations
+    /// and layers, timestamp), with what an entry on an earlier turn would have
+    /// left: its printed loyalty and no summoning sickness.
+    /// </summary>
+    internal void CommitStartingPosition(Card card, Zone destination)
+    {
+        var commit = new CommitScope(card);
+        try
+        {
+            card.HeldBy?.RemoveCard(card);
+            var madeThere = card.Zone == destination.Type;
+            // Controller first, so what it registers as it arrives reads it.
+            TakeController(card, destination.Type, destination.Player);
+            destination.Place(card, index: null);
+            // CR 613.7d: stamped by the zone change itself (Card.Zone), except a
+            // card placed in the zone it was made in (a library), which changes none.
+            if (madeThere) card.StampAsSetUp(Majik.Core.Game.TimestampAuthority.For(card));
+            if (destination.Type == ZoneType.Battlefield && card is Permanent permanent)
+            {
+                EntryCounters.PlaceOnSetUpBoard(permanent); // CR 306.5b
+                permanent.ClearSummoningSickness();         // CR 302.6
+            }
+        }
+        finally
+        {
+            commit.End();
+        }
+    }
+
+    /// <summary>
+    /// CR 800.4a — <paramref name="objects"/> leave the game, all at once: each
+    /// is taken out of the zone list that holds it and is in no zone from then
+    /// on. For each it is one zone change (CR 400.7), so the object ends and
+    /// everything that tracks it (an effect, a delayed trigger, an attachment:
+    /// <see cref="TrackedObject"/>) stops applying. Nothing replaces it: it is
+    /// not a move to another zone (CR 614 has nothing to act on), and a
+    /// commander does not go to the command zone (CR 903.9 names the zones).
+    /// <para>CR 603.6c — a permanent that leaves the game this way has left the
+    /// battlefield: once all of them are gone, each one's leave is announced
+    /// with its last known information, so leaves-the-battlefield abilities of
+    /// the players still in the game trigger and an "until this leaves the
+    /// battlefield" duration ends. An object in any other zone leaves without
+    /// an announcement: no rule makes anything trigger on it.</para>
+    /// Called only by the one procedure for leaving the game
+    /// (<see cref="Majik.Core.Game.Game.Leave(Player, Majik.Core.Game.LeaveReason)"/>).
+    /// </summary>
+    internal void RemoveFromGame(IReadOnlyList<Card> objects)
+    {
+        var announcements = new List<Announcement>();
+        foreach (var card in objects)
+        {
+            if (card.HasLeftTheGame) continue;
+            var from = card.Zone;
+            var lki = CaptureLki(card, from);
+            var departing = card.Ref;
+            var commit = new CommitScope(card);
+            try
+            {
+                card.LeaveTheGame();
+                // The card a face-down permanent or a back face stood for
+                // (CR 708.9, 712.8a) is set aside in no list: it goes with it.
+                if (StandsFor(card) is { HasLeftTheGame: false } stoodFor) stoodFor.LeaveTheGame();
+            }
+            finally
+            {
+                commit.End();
+            }
+
+            if (from != ZoneType.Battlefield) continue;
+            announcements.Add(new Announcement(new CardMovedEvent(card, from, ZoneType.None, lki.Controller)
+            {
+                LkiCardTypes = lki.Types,
+                LkiSubtypes = lki.Subtypes,
+                Departed = card.Memory?.Of(departing),
+            }, []));
+        }
+
+        // CR 603.10a — one event: they left together (CR 800.4a).
+        AnnounceTogether(announcements);
+    }
+
+    /// <summary>CR 800.4b / 800.4d — a move that cannot happen because of a
+    /// player who has left the game: <paramref name="card"/> has left it with
+    /// its owner, or it would be put onto the battlefield under the control of
+    /// a player who has left (it stays in the zone it is in; a token is not
+    /// created).</summary>
+    private static bool RefusedForALeaver(ICard card, ZoneType toZone, Player? controller) =>
+        card is Card { HasLeftTheGame: true }
+        || (toZone == ZoneType.Battlefield && (controller ?? card.Owner) is { HasLost: true });
+
+    /// <summary>CR 110.2 / 108.4a — the controller of a card arriving in a
+    /// zone: <paramref name="entering"/> on the battlefield, its owner in a
+    /// zone where cards have no controller.</summary>
+    private static void TakeController(ICard card, ZoneType zone, Player? entering)
+    {
+        if (zone == ZoneType.Battlefield)
+        {
+            if (entering != null) card.SetController(entering);
+        }
+        else if (zone is ZoneType.Hand or ZoneType.Library
+                 or ZoneType.Graveyard or ZoneType.Exile
+                 or ZoneType.Sideboard or ZoneType.Command)
+        {
+            card.SetController(card.Owner);
+        }
+    }
+
+    /// <summary>
+    /// #3882 / #3888 / #3929 / #3933 — a card a caller is adding directly to
+    /// <paramref name="destination"/> (a player's graveyard, exile,
+    /// battlefield or library, at <paramref name="index"/>; see <see cref="Zone"/>), usually after taking it out of
     /// <paramref name="fromZone"/> itself. The same move as
     /// <see cref="MoveCard"/>: replacements are applied (CR 614), the zone
     /// changes once (CR 400.7) and the move is announced once with its
@@ -269,6 +541,19 @@ public class ZoneService
     internal void CommitDirectMove(Card card, ZoneType fromZone, Zone destination, int? index)
     {
         var controller = destination.Type == ZoneType.Battlefield ? destination.Player : null;
+        if (RefusedForALeaver(card, destination.Type, controller))
+        {
+            // CR 800.4b — it stays in the zone it is in. The caller has
+            // usually taken it out of that zone's list already: put it back.
+            if (!card.HasLeftTheGame && card.HeldBy is null
+                && card.Owner?.Zones.GetZone(fromZone) is Zone source && fromZone != ZoneType.None)
+            {
+                card.BeginCommit();
+                try { source.Place(card, index: null); }
+                finally { card.EndCommit(); }
+            }
+            return;
+        }
         var intent = new ZoneMoveIntent(card, fromZone, destination.Type, controller, WasCast: card.WasCast);
         if (_replacements != null)
         {
@@ -277,6 +562,149 @@ public class ZoneService
         }
 
         CommitMove(card, fromZone, intent, direct: (destination, index));
+    }
+
+    /// <summary>
+    /// #3933 — put a new object onto <paramref name="controller"/>'s
+    /// battlefield: a token being created (CR 111.1-2), a copy made as a token,
+    /// or the face-down permanent that stands for a manifested card (CR
+    /// 701.40a, from its library). The object is in no zone yet: it starts in
+    /// <paramref name="from"/> (<see cref="ZoneType.None"/> for a token, which
+    /// comes from no zone and is not a card, CR 111.6; it never passes through
+    /// a library). The move is the same as <see cref="MoveCard"/>:
+    /// replacements are applied (CR 614: enters tapped, enters with counters),
+    /// it enters under <paramref name="controller"/>'s control (CR 110.2) and
+    /// is announced once. A replacement that cancels the move leaves the
+    /// object in no list: it was not put onto the battlefield.
+    /// <paramref name="entersTapped"/> is "create a tapped token": the status
+    /// it enters with (CR 110.5b), not a tap.
+    /// </summary>
+    public void PutNewObjectOntoBattlefield(
+        Card obj, Player controller, ZoneType from = ZoneType.None, bool entersTapped = false, int plusOneCounters = 0)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        ArgumentNullException.ThrowIfNull(controller);
+        // CR 800.4b — no token is created under the control of a player who
+        // has left the game, and no object is put onto the battlefield there.
+        if (controller.HasLost) return;
+        obj.StartAsNewObjectIn(from);
+        // CR 122.6 — "create a token with N +1/+1 counters on it": the counters it enters with.
+        var intent = BuildIntent(obj, from, ZoneType.Battlefield, controller) with
+        {
+            EntersTapped = entersTapped,
+            PlusOneCountersOnEnter = Math.Max(0, plusOneCounters),
+        };
+        if (_replacements != null)
+        {
+            var replaced = _replacements.Apply(intent);
+            if (replaced == null) return; // cancelled
+            intent = replaced;
+        }
+
+        CommitMove(obj, from, intent, direct: ((Zone)controller.Zones.Battlefield, null));
+    }
+
+    /// <summary>
+    /// #3933 — <see cref="PutNewObjectOntoBattlefield(Card, Player, ZoneType)"/>
+    /// for a caller that may hold no zone service: with
+    /// <paramref name="zones"/> the move is that one; without it the object is
+    /// added to the battlefield, which in a live game is the zone service's
+    /// direct move (<see cref="CommitDirectMove"/>) and anywhere else a plain
+    /// placement.
+    /// </summary>
+    public static void PutNewObjectOntoBattlefield(
+        Card obj, Player controller, ZoneService? zones, ZoneType from = ZoneType.None, bool entersTapped = false,
+        int plusOneCounters = 0)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        ArgumentNullException.ThrowIfNull(controller);
+        // CR 122.6 — counters it enters with are part of the move, which only the zone service makes.
+        if (plusOneCounters > 0) zones ??= ZoneServiceRegistry.Get(controller);
+        if (zones != null)
+        {
+            zones.PutNewObjectOntoBattlefield(obj, controller, from, entersTapped, plusOneCounters);
+            return;
+        }
+        if (plusOneCounters > 0) throw new InvalidOperationException("An object enters with counters only in a game.");
+        if (controller.HasLost) return; // CR 800.4b
+        obj.StartAsNewObjectIn(from);
+        obj.SetController(controller);
+        if (entersTapped && obj is Permanent permanent) permanent.EnterTapped();
+        controller.Zones.Battlefield.AddCard(obj);
+    }
+
+    /// <summary>CR 614.1c / 110.5b — run <paramref name="move"/>, which puts
+    /// <paramref name="permanent"/> onto the battlefield, with it entering
+    /// tapped. If it does not arrive it keeps no tapped status.</summary>
+    internal static void MoveEnteringTapped(Permanent permanent, Action move)
+    {
+        var set = !permanent.IsTapped;
+        if (set) permanent.EnterTapped();
+        move();
+        if (set && permanent.Zone != ZoneType.Battlefield) permanent.ReverseTap();
+    }
+
+    /// <summary>CR 508.4 / 110.5b — the status of a permanent that an effect
+    /// puts onto the battlefield tapped, for a caller whose move is already
+    /// made. Not a tap: nothing is announced.</summary>
+    internal static void GiveEntryTappedStatus(Permanent permanent) => permanent.EnterTapped();
+
+    /// <summary>
+    /// CR 110.5b, 614.1c, 603.2e — "put it onto the battlefield tapped" /
+    /// "return it tapped": tapped is the status the permanent enters with, so it
+    /// is part of the move (replacements and "enters tapped" abilities see it)
+    /// and it never becomes tapped. With no zone service (a card built outside
+    /// a game) the card is moved between the lists. The card leaves the zone it
+    /// is in.
+    /// </summary>
+    public static void PutOntoBattlefieldTapped(ICard card, Player controller, ZoneService? zones, bool tapped = true)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(controller);
+        if (zones != null)
+        {
+            zones.MoveCard(card, card.Zone, ZoneType.Battlefield, controller, entersTapped: tapped);
+            return;
+        }
+
+        void Place()
+        {
+            if (card.Zone != ZoneType.None) (card.Owner ?? controller).Zones.GetZone(card.Zone).RemoveCard(card);
+            controller.Zones.Battlefield.AddCard(card);
+            card.SetController(controller);
+        }
+
+        if (tapped && card is Permanent permanent) MoveEnteringTapped(permanent, Place);
+        else Place();
+    }
+
+    /// <summary>
+    /// #4710 — an effect puts <paramref name="card"/> onto the battlefield
+    /// from the zone it is in, on the awaited move
+    /// (<see cref="MoveCardAsync"/>): a choice made as it enters (CR 614.1c
+    /// "you may pay 2 life / reveal a card, or it enters tapped", CR 614.12 "as
+    /// this enters, choose") is asked through <paramref name="ctx"/>.
+    /// <paramref name="zones"/> defaults to <paramref name="controller"/>'s
+    /// zone service; with none (a card built outside a game) the card is moved
+    /// between the lists, as <see cref="PutOntoBattlefieldTapped"/> does.
+    /// <paramref name="tapped"/> is "put onto the battlefield tapped" (CR
+    /// 110.5b). Every effect that can put a card with such a choice onto the
+    /// battlefield uses this, not the synchronous move (#4801).
+    /// </summary>
+    public static async ValueTask PutOntoBattlefieldAsync(
+        ICard card, Player controller, ResolutionContext ctx, ZoneService? zones = null, bool tapped = false)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(controller);
+        ArgumentNullException.ThrowIfNull(ctx);
+        zones ??= ZoneServiceRegistry.Get(controller);
+        if (zones == null)
+        {
+            PutOntoBattlefieldTapped(card, controller, zones: null, tapped);
+            return;
+        }
+
+        await zones.MoveCardAsync(card, card.Zone, ZoneType.Battlefield, ctx, controller, tapped).ConfigureAwait(false);
     }
 
     /// <summary>Diagnostics (#3929): a replacement that needs a choice met a
@@ -300,10 +728,34 @@ public class ZoneService
     private void CommitMove(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
         IReadOnlyCollection<Player>? faceDownLookers = null, (Zone Zone, int? Index)? direct = null)
     {
+        // #4425 — CR 614.12: entry counters are checked against the
+        // counter-placement replacements before the permanent is on the
+        // battlefield, so its own (Winding Constrictor, Conclave Mentor) do not
+        // apply to them. A no-op when MoveCardAsync already resolved them.
+        intent = EntryCounters.Resolve(intent, _replacements);
+        // CR 603.10a — what it was immediately before the move.
+        var lki = CaptureLki(card, fromZone);
+        // #5293 — inside a simultaneous move it waits for the others (a direct
+        // add has already been taken out of its zone by its caller: it is made now).
+        if (direct is null && _simultaneous is { } together)
+        {
+            together.Add(new PendingMove(card, fromZone, intent, lki, faceDownLookers));
+            return;
+        }
+
+        // A sacrifice is announced with the move it is part of (AnnounceTogether).
+        AnnounceTogether([Commit(card, fromZone, intent, lki, faceDownLookers, direct)]);
+    }
+
+    /// <summary>Make one move: the zone change and its bookkeeping, not yet
+    /// announced.</summary>
+    private Announcement Commit(ICard card, ZoneType fromZone, ZoneMoveIntent intent, MoveLki lki,
+        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct)
+    {
         var commit = new CommitScope(card);
         try
         {
-            CommitMoveCore(card, fromZone, intent, faceDownLookers, direct, commit);
+            return CommitMoveCore(card, fromZone, intent, faceDownLookers, direct, commit, lki);
         }
         finally
         {
@@ -311,8 +763,8 @@ public class ZoneService
         }
     }
 
-    /// <summary>#3929 — marks the card (and the card a face-down permanent
-    /// represents) as being moved by this commit, from the start of the move
+    /// <summary>#3929 — marks the card (and the card it stands in for) as
+    /// being moved by this commit, from the start of the move
     /// until just before it is announced: the zone change the commit makes is
     /// the announced one, and the list adds it makes are plain placements.
     /// What the announcement's handlers then do to the card is a new move.</summary>
@@ -324,7 +776,7 @@ public class ZoneService
         public CommitScope(ICard card)
         {
             _card = card as Card;
-            _underlying = (card as ManifestedCreature)?.UnderlyingCard as Card;
+            _underlying = StandsFor(card);
             _card?.BeginCommit();
             _underlying?.BeginCommit();
         }
@@ -338,46 +790,44 @@ public class ZoneService
         }
     }
 
-    private void CommitMoveCore(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
-        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct, CommitScope commit)
+    private Announcement CommitMoveCore(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
+        IReadOnlyCollection<Player>? faceDownLookers, (Zone Zone, int? Index)? direct, CommitScope commit, MoveLki lki)
     {
         if (card is ManifestedCreature { IsFaceDown: true } faceDown
             && fromZone == ZoneType.Battlefield && intent.ToZone != ZoneType.Battlefield)
         {
-            CommitFaceDownLeave(faceDown, intent, commit);
-            return;
+            return CommitStandInLeave(faceDown, (Card)faceDown.UnderlyingCard, fromZone, intent, direct, commit, lki);
+        }
+        // CR 712.8a — a back face exists only on the stack and the battlefield.
+        if (card is Card { BackFaceOf: { } doubleFaced } backFace
+            && intent.ToZone != fromZone && intent.ToZone is not (ZoneType.Battlefield or ZoneType.Stack))
+        {
+            return CommitStandInLeave(backFace, doubleFaced, fromZone, intent, direct, commit, lki);
         }
 
         var finalToZone = intent.ToZone;
         var finalController = intent.Controller;
 
-        // CR 603.10 — capture last-known-information for the moved object's
-        // controller BEFORE any controller reset this move performs. Once a
-        // permanent leaves the battlefield the engine resets Controller back to
-        // the owner (CR 110.2), but dies / leaves-the-battlefield triggers (and
-        // "a creature you control" vs "an opponent controls" branches:
-        // The Meathook Massacre, the aristocrats death-drain cycle) must read
-        // the controller as of the instant of death, not the post-reset live
-        // value. Snapshotting here threads the correct LKI controller into the
-        // CardMovedEvent published below.
-        var lkiController = card.Controller;
-        // CR 406.3 — read before the zone change clears it.
-        var leftFaceDownExile = card is Card { IsExiledFaceDown: true };
+        // CR 603.10 — last known information (controller, types, face-down
+        // status) was read before any part of the move (CaptureLki): the
+        // controller is reset to the owner below (CR 110.2), and inside a
+        // simultaneous move the others have not moved yet when it is read.
+        // CR 122.6 — the counters it entered with, announced after the move.
+        IReadOnlyList<(CounterType Type, int Amount)> entryCounters = [];
 
+        // CR 400.7 — the object the move ends.
+        var departing = (card as Card)?.Ref;
         card.SetZone(finalToZone);
         if (faceDownLookers != null && finalToZone == ZoneType.Exile && card is Card exiledFaceDown)
         {
             exiledFaceDown.MarkExiledFaceDown(faceDownLookers);
         }
 
-        if (finalController != null && finalToZone == ZoneType.Battlefield)
-        {
-            card.SetController(finalController);
-        }
+        TakeController(card, finalToZone, finalController);
 
         if (finalToZone == ZoneType.Battlefield && card is Permanent permanent)
         {
-            permanent.MarkEnteredBattlefield();
+            // CR 613.7d — it was stamped as its zone changed (Card.Zone).
             // CR 614.1c — enters with the tapped status; not a tap (no event).
             if (intent.EntersTapped && !permanent.IsTapped)
             {
@@ -394,52 +844,13 @@ public class ZoneService
             {
                 concreteForLibraryPlaced.SetWasPlacedFromLibrary(true);
             }
-            // CR 614.1d — ETB-counter replacement effects accumulated their
-            // amount onto the intent; apply now after the permanent has
-            // landed so SBAs (Rule 704.5f) see the correct power/toughness.
-            if (intent.PlusOneCountersOnEnter > 0)
-            {
-                permanent.Counters.Add(
-                    Majik.Core.Counters.CounterType.PlusOnePlusOne,
-                    intent.PlusOneCountersOnEnter);
-            }
-            // CR 614.1d — generic (non-+1/+1) "enters with N counters"
-            // channel: charge counters (Everflowing Chalice), mining,
-            // page, etc. accumulated by EntersWithCountersReplacement.
-            // Applied at the same point as the +1/+1 channel so the
-            // permanent enters WITH the counters (CR 122) rather than a
-            // trigger placing them afterwards.
-            if (intent.CountersOnEnter.Count > 0)
-            {
-                foreach (var (counterType, amount) in intent.CountersOnEnter)
-                {
-                    if (amount > 0)
-                    {
-                        permanent.Counters.Add(counterType, amount);
-                    }
-                }
-            }
-            // CR 400.7 / CR 702.32c — the permanent becomes a new object as it
-            // enters the battlefield, so the cast-time kicker / multikicker
-            // tally is consumed HERE, after any CR 614.1d "enters with a
-            // counter for each time it was kicked" replacement has read it
-            // (Everflowing Chalice). Clearing the sentinel at battlefield entry
-            // — rather than as a resolution effect that runs BEFORE the move —
-            // keeps the kick count alive long enough for the enters-with
-            // replacement and guarantees a later blink / token copy enters with
-            // zero. Instant / sorcery kicked spells never reach this point;
-            // SpellCastFlow clears their sentinel as a resolution effect.
-            if (fromZone == ZoneType.Stack && card is Card kickedPermanent
-                && (kickedPermanent.WasKicked || kickedPermanent.TimesKicked > 0))
-            {
-                kickedPermanent.ClearWasKicked();
-            }
-        }
-        else if (finalToZone is ZoneType.Hand or ZoneType.Library
-                 or ZoneType.Graveyard or ZoneType.Exile
-                 or ZoneType.Sideboard)
-        {
-            card.SetController(card.Owner);
+            // CR 614.1c-d / 122.6 — the permanent enters WITH the counters its
+            // "enters with" replacements accumulated (applied after it lands so
+            // SBAs, Rule 704.5f, see the right P/T). They are put on it through
+            // the counter-placement replacements (Doubling Season, Hardened
+            // Scales, CR 614.12), in the order its controller chose (CR 616.1):
+            // EntryCounters is the one place entry counters are placed.
+            entryCounters = EntryCounters.Place(permanent, intent, _replacements);
         }
 
         if (direct is { } d)
@@ -451,46 +862,54 @@ public class ZoneService
         }
         else if (card.Owner != null)
         {
-            card.Owner.Zones.MoveCard(card, fromZone, finalToZone);
+            // CR 110.2 — it enters the battlefield on its controller's side.
+            var side = finalToZone == ZoneType.Battlefield ? card.Controller ?? card.Owner : card.Owner;
+            card.Owner.Zones.MoveCard(card, fromZone, finalToZone, side.Zones);
         }
 
-        // CR 400.7 — the card becomes a "new object" on every zone change.
-        // For the cast-marker we clear only on actual battlefield exits
-        // (Battlefield → anything-else) so that ETB triggers fired off
-        // the Stack → Battlefield move and LTB-event subscribers can
-        // still read the in-flight stamp earlier in this method. We
-        // publish CardMovedEvent FIRST so any LTB subscriber that wants
-        // to consult Card.WasCast can do so before the clear runs.
+        intent.CompleteExile(card);
         commit.End();
-        _eventBus?.Publish(new CardMovedEvent(card, fromZone, finalToZone, lkiController, leftFaceDownExile));
-
-        if (fromZone == ZoneType.Battlefield && finalToZone != ZoneType.Battlefield
-            && card is Card concreteForCastClear)
+        return new Announcement(new CardMovedEvent(card, fromZone, finalToZone, lki.Controller, lki.LeftFaceDownExile)
         {
-            concreteForCastClear.ClearWasCast();
-            // CR 400.7 — mirror cast-from-hand sentinel lifecycle. The flag
-            // survives Stack → Battlefield (ETB intervening-if reads it)
-            // but a subsequent battlefield exit makes the card a new
-            // object; a later re-cast / blink / token copy must start
-            // from a clean slate. Mirrors WasCast's lifecycle above.
-            concreteForCastClear.ClearWasCastFromHand();
-            // CR 400.7 — mirror cast-from-library sentinel lifecycle. Same
-            // shape as WasCastFromHand: survives Stack → Battlefield but a
-            // subsequent battlefield exit resets the object.
-            concreteForCastClear.ClearWasCastFromLibrary();
-            concreteForCastClear.SetWasCastFromGraveyard(false);
-            // CR 400.7 — clear the placed-from-library sentinel on
-            // battlefield exit (matching the WasCastFromLibrary lifecycle).
-            concreteForCastClear.ClearWasPlacedFromLibrary();
+            LkiCardTypes = lki.Types,
+            LkiSubtypes = lki.Subtypes,
+            Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
+            LeftFaceDown = lki.LeftFaceDown,
+        }, entryCounters, SacrificeOf(intent, fromZone, card, lki));
+    }
+
+    /// <summary>Announce one move (a batch of one, or one move of a
+    /// simultaneous one, <see cref="AnnounceTogether"/>).</summary>
+    private void Announce(Announcement announcement)
+    {
+        _eventBus?.Publish(announcement.Moved);
+        // CR 122.6 / 603.2 — the counters it entered with were put on it, so
+        // "counters are put on" abilities see them (#4429). After the move is
+        // announced: the permanent is on the battlefield and its own triggered
+        // abilities are bound (CR 603.6a).
+        foreach (var (type, amount) in announcement.EntryCounters)
+        {
+            _eventBus?.Publish(new CounterAddedEvent((Permanent)announcement.Moved.Card, type, amount));
         }
+    }
+
+    // CR 708.5 / 406.3 — a face-down object about to move, and who may look at
+    // it: the players an exiling effect named, else its controller.
+    private static FaceDownDeparture? FaceDownBeforeTheMove(ICard card)
+    {
+        if (card is not Card { FaceDownId: { } id } faceDown) return null;
+        Player[] lookers = faceDown.IsExiledFaceDown
+            ? faceDown.FaceDownExileLookers.ToArray()
+            : (faceDown.Controller ?? faceDown.Owner) is { } controller ? [controller] : [];
+        return new FaceDownDeparture(id, lookers);
     }
 
     /// <summary>
     /// Move a card to a zone (automatically determines source zone).
     /// </summary>
-    public void MoveCardTo(ICard card, ZoneType toZone, Player? controller = null)
+    public void MoveCardTo(ICard card, ZoneType toZone, Player? controller = null, bool entersTapped = false)
     {
-        MoveCard(card, card.Zone, toZone, controller);
+        MoveCard(card, card.Zone, toZone, controller, entersTapped);
     }
 
     /// <summary>
@@ -499,10 +918,10 @@ public class ZoneService
     /// battlefield-entry replacements await the agent off <paramref name="ctx"/>.
     /// </summary>
     public ValueTask MoveCardToAsync(
-        ICard card, ZoneType toZone, ResolutionContext ctx, Player? controller = null)
+        ICard card, ZoneType toZone, ResolutionContext ctx, Player? controller = null, bool entersTapped = false)
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
-        return MoveCardAsync(card, card.Zone, toZone, ctx, controller);
+        return MoveCardAsync(card, card.Zone, toZone, ctx, controller, entersTapped);
     }
 
     private static bool IsValidZoneTransition(ZoneType from, ZoneType to) => true;

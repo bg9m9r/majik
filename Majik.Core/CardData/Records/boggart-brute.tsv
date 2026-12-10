@@ -1,0 +1,4 @@
+card	line	proved by	text
+Boggart Brute	hash	613378d0e98db165	
+Boggart Brute	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Goblin Warrior 3/2
+Boggart Brute	1	family:combat-keyword(menace)	Menace

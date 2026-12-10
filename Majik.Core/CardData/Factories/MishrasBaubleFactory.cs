@@ -47,12 +47,10 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Real targeting prompt for "target player's library"</b>: v1
 ///   auto-targets the controller. Awaits the agent-prompt targeting
 ///   system used by other v1 factories.
-/// - <b>"Next turn" specifically</b>: the upkeep delayed trigger here
-///   fires on the first Upkeep StepStartedEvent <em>after</em> the
-///   activation, which is the next upkeep regardless of whose turn it
-///   is. Strictly Rule 603.7c says "the next turn's upkeep" — same
-///   behavior for the simple two-player case. Multi-player turn-skipping
-///   semantics deferred.
+/// - <b>"Next turn" specifically</b>: the delayed trigger fires on the first
+///   upkeep step after the ability resolves, whoever's turn it is. An extra
+///   upkeep step in the same turn (CR 500.9) would draw early
+///   (Majik-Gaming/majik#3687).
 /// - <b>Sacrifice payment side effects</b>: the engine's generic
 ///   <see cref="AdditionalCost"/> sacrifice payment is currently a no-op
 ///   stub. The effect closure performs the zone move so behavior is
@@ -106,10 +104,13 @@ public static class MishrasBaubleFactory
                 // ----------------------------------------------------------
                 // "Look at the top card of target player's library."
                 // v1: auto-target the controller (no targeting prompt yet).
-                // Pure information — does not move the card. We .FirstOrDefault
-                // so empty libraries are a no-op rather than throwing.
+                // Pure information — does not move the card. A look is private
+                // (CR 701.20 is the public reveal; CR 401.7): the controller is
+                // told through a viewer-scoped CardRevealedEvent (#4391). An
+                // empty library publishes nothing.
                 // ----------------------------------------------------------
-                _ = owner.Zones.Library.GetCards().FirstOrDefault();
+                LookAt.TopOfLibrary(ResolvingGame.EventBus(rc, eventBus),
+                    bauble.Controller ?? owner, owner, "Mishra's Bauble");
 
                 // ----------------------------------------------------------
                 // Sacrifice payment is currently a no-op stub in
@@ -158,14 +159,13 @@ public static class MishrasBaubleFactory
                     "Mishra's Bauble: draw a card (delayed upkeep)",
                     () =>
                     {
-                        var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null) return; // SBAs handle empty-library loss elsewhere
-                        Fx.CompleteDraw(owner, top);
+                        Fx.DrawCards(owner, 1);
                     });
 
                 delayed = new DelayedTriggeredAbility(
                     source: bauble,
                     controller: owner,
+                    about: About.NoObject,
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == StepStateType.Upkeep
                                   && e.Timestamp > activatedAt),
@@ -182,7 +182,7 @@ public static class MishrasBaubleFactory
                 AdditionalCost.Tap(bauble),
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(bauble, eventBus),
+                AdditionalCost.Sacrifice(bauble),
             },
             effects: new IEffect[] { effect });
 

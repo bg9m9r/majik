@@ -11,6 +11,8 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -27,12 +29,14 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Covers (the card's UNIQUE behaviour + a single identity assert):
 /// - Identity: {3}{W} 3/3 white Human Soldier with Flying, mana value 4.
 /// - Mobilize 1: attacking creates ONE 1/1 red Warrior token that is tapped AND
-///   attacking (spliced into the current combat); it is sacrificed at the next
+///   attacking (put into the game's combat); it is sacrificed at the next
 ///   end step (CR 702.170 / 508.3g / 603.7).
 /// </summary>
 [Trait("Color", "W")]
 public class DragonbackLancerFactoryTests
 {
+    private readonly TestGame _game = new();
+
     // -----------------------------------------------------------------------
     // Identity
     // -----------------------------------------------------------------------
@@ -66,24 +70,19 @@ public class DragonbackLancerFactoryTests
     [Fact]
     public void Mobilize_OnAttack_CreatesOneTappedAndAttackingRedWarriorToken()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
 
-        var lancer = DragonbackLancerFactory.Create(alice, triggers, combat);
+        var lancer = DragonbackLancerFactory.Create(alice, triggers);
         alice.Zones.Battlefield.AddCard(lancer);
         lancer.SetZone(ZoneType.Battlefield);
         lancer.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(lancer, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, lancer);
         eventBus.Publish(new CreatureAttacksEvent(lancer, bob));
 
         triggers.PutPendingTriggersOnStack(alice);
@@ -108,35 +107,25 @@ public class DragonbackLancerFactoryTests
         CardColors.GetColors(token).Should().Contain(ManaColor.Red, "red Warrior");
         token.IsTapped.Should().BeTrue("the token enters tapped");
 
-        // The token is in the current combat's attacker set against Bob.
-        var attacker = combat.CurrentCombat!.Attackers
-            .SingleOrDefault(a => ReferenceEquals(a.Creature, token));
-        attacker.Should().NotBeNull("the token enters attacking");
-        attacker!.TargetPlayer.Should().BeSameAs(bob,
-            "the token attacks the same defender as Dragonback Lancer");
+        LiveAttack.DefenderOf(token).Should().BeSameAs(bob, "the token enters attacking");
     }
 
     [Fact]
     public void Mobilize_Token_IsSacrificed_AtNextEndStep()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         var eventBus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(eventBus);
         var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
 
-        var lancer = DragonbackLancerFactory.Create(alice, triggers, combat);
+        var lancer = DragonbackLancerFactory.Create(alice, triggers);
         alice.Zones.Battlefield.AddCard(lancer);
         lancer.SetZone(ZoneType.Battlefield);
         lancer.ClearSummoningSickness();
 
-        combat.StartCombat(alice);
-        combat.DeclareAttackers(alice, new[]
-        {
-            new AttackerDeclaration(lancer, targetPlayer: bob),
-        });
+        LiveAttack.Declare(alice, bob, lancer);
         eventBus.Publish(new CreatureAttacksEvent(lancer, bob));
 
         triggers.PutPendingTriggersOnStack(alice);

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Garruk's Companion	hash	696cdda2e3b8a437	
+Garruk's Companion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G}{G} Creature — Beast 3/2
+Garruk's Companion	1	family:combat-keyword(trample)	Trample

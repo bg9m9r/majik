@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
@@ -30,8 +31,8 @@ namespace Majik.Core.CardData.Factories;
 /// / the rest of the cycle: unconditional ETB-tapped (CR 614.1c), two mana
 /// abilities (one per colour, CR 605.1), and a {2}{B}{G} animate-until-EOT
 /// <see cref="ActivatedAbility"/> whose resolution registers a
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature + Horror
-/// subtype; no granted keywords) and a <see cref="ManlandCycleBecomesPTEffect"/>
+/// <see cref="TypeEffects.Animation"/> (Layer 4 — add Creature + Horror
+/// subtype; no granted keywords) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (Layer 7b — set base P/T 4/4), both flagged
 /// <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
@@ -158,14 +159,12 @@ public static class RestlessCottageFactory
                 // Layer 4 — add Creature type + Horror subtype. No granted
                 // keywords (the body is a vanilla 4/4). Printed Land type
                 // stays ("It's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Horror },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Horror }));
 
                 // Layer 7b — set base P/T 4/4.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -197,7 +196,7 @@ public static class RestlessCottageFactory
             $"{CardName}: create a Food token and exile up to one target card from a graveyard",
             ctx =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = ctx.You(land);
 
                 // Always create a Food token (CR 701 token creation). This
                 // half of the trigger is not targeted, so it resolves
@@ -229,12 +228,7 @@ public static class RestlessCottageFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card in a graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target card in a graveyard", min: 0, max: 1), BotIntent.Removal),
             });
 
         land.AddAbility(attackTrigger);

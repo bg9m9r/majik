@@ -6,6 +6,8 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -35,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target nonland permanent</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/>
 ///   with a single 1..1 "target nonland permanent"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks
+///   <see cref="TargetRequest"/>. The live target filter walks
 ///   every player's battlefield, yielding permanents whose card-type set
 ///   does NOT include <see cref="CardType.Land"/> (CR 305 — Land is a card
 ///   type, so the filter rejects e.g. Dryad Arbor too).
@@ -126,21 +128,15 @@ public static class MaelstromPulseFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonland permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every nonland permanent
-                    // on any battlefield (CR 305 — Land is a card type).
-                    // Removal intent in the bot's ranker pushes opponent
-                    // permanents up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => !c.HasType(CardType.Land))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonland permanent",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => !c.HasType(CardType.Land))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -174,16 +170,15 @@ public static class MaelstromPulseFactory
 
         // CR 201.2 / 707.2 — same-name matching reads the EFFECTIVE name so a
         // clone of the target is destroyed too. Mirrors Izzet Staticaster (#2475).
-        var targetName = target.GetEffectiveName();
-
+        // CR 201.2a — a nameless target (face down) is still affected itself.
         // CR 201.2 — collect every permanent (target included) whose name
         // matches, across every battlefield, controller-agnostic. Snapshot
         // first so destroying one (a zone move) doesn't disturb enumeration
         // (mirrors the Pyroclasm / Cower in Fear snapshot pattern).
-        var toDestroy = allPlayers
+        var toDestroy = ApnapOrdering.PlayersThisTurn(allPlayers)
             .SelectMany(pl => pl.Zones.Battlefield.GetCards())
             .OfType<Permanent>()
-            .Where(perm => string.Equals(perm.GetEffectiveName(), targetName, StringComparison.Ordinal))
+            .Where(perm => ReferenceEquals(perm, target) || CardNames.Shared(target, perm))
             .ToList();
 
         foreach (var perm in toDestroy)

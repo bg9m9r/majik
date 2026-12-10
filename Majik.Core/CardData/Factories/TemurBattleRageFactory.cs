@@ -4,6 +4,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -21,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildSpellDefinition"/>) declares one 1..1 "target
 ///   creature" request. On resolution the targeted creature gains Double
 ///   strike until end of turn, registered as a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at cleanup).
 /// - Ferocious (CR 702.105b analog — not a keyword, a conditional):
 ///   at resolve time, if the caster controls any creature with power ≥ 4
@@ -111,7 +112,7 @@ public static class TemurBattleRageFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -123,12 +124,12 @@ public static class TemurBattleRageFactory
                         // CR 608.2b — if the target is no longer a Creature
                         // (zone-change, type-loss, etc.) or has no live
                         // continuous-effects service wired, the spell is a no-op.
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.ActiveEffects == null) return;
 
                         // CR 613.1c Layer 6 — keyword grant: Double strike.
                         target.ActiveEffects.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(target, GrantedDoubleStrike));
+                            AbilityEffects.GrantUntilEndOfTurn(target, GrantedDoubleStrike));
 
                         // Ferocious (CR 702.105b): sample at resolution time.
                         // If the caster controls a power-4+ creature, also
@@ -136,7 +137,7 @@ public static class TemurBattleRageFactory
                         if (powerChecker?.Invoke() == true)
                         {
                             target.ActiveEffects.Register(
-                                new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+                                AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
                         }
                     }),
                 };

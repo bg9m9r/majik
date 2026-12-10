@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -145,17 +146,13 @@ public static class HighwayRobberyFactory
                 if (hand.Count > 0)
                 {
                     // CR 701.16 — discard a card.
-                    ICard? pick;
-                    if (agent != null)
-                    {
-                        pick = (await agent.ChooseFromHandAsync(caster, hand, BotIntent.Discard).ConfigureAwait(false));
-                        if (pick == null || pick.Zone != ZoneType.Hand)
-                            pick = hand[^1];
-                    }
-                    else
-                    {
-                        pick = hand[^1];
-                    }
+                    // The printed "may" is not asked here (#4237): the
+                    // discard is made whenever there is a card.
+                    var pick = agent != null
+                        ? await AgentDecisions.Of(agent)
+                            .FromHandAsync(caster, hand, BotIntent.Discard, otherwise: hand[^1])
+                            .ConfigureAwait(false)
+                        : hand[^1];
                     caster.Zones.Hand.RemoveCard(pick);
                     caster.Zones.Graveyard.AddCard(pick);
                     pick.SetZone(ZoneType.Graveyard);
@@ -184,16 +181,7 @@ public static class HighwayRobberyFactory
                 // ----------------------------------------------------------
                 if (!paid) return;
 
-                for (var i = 0; i < DrawCount; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                Fx.DrawCards(caster, DrawCount);
             }),
         };
     }

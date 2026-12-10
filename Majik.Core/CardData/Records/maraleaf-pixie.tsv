@@ -1,0 +1,5 @@
+card	line	proved by	text
+Maraleaf Pixie	hash	bda1ec33f3004584	
+Maraleaf Pixie	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G}{U} Creature — Faerie 2/2
+Maraleaf Pixie	1	family:combat-keyword(flying)	Flying
+Maraleaf Pixie	2	family:tap-for-mana(G or U)	{T}: Add {G} or {U}.

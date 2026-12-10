@@ -1,36 +1,34 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 public class SpellCastFlowPermissionTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SpellCastFlowPermissionTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, _zones, _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
     [Fact]
     public async Task Sorcery_OnOpponentTurn_Throws()
     {
-        var sorc = new Sorcery("Divination", "2U") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(sorc);
+        var sorc = _game.Place(_alice, new Sorcery("Divination", "2U"), ZoneType.Hand);
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             activePlayer: _bob, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
@@ -46,12 +44,11 @@ public class SpellCastFlowPermissionTests
     [Fact]
     public async Task Instant_OnOpponentTurn_OK()
     {
-        var bolt = new Instant("Bolt", "R") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(bolt);
+        var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             activePlayer: _bob, 1, StepStateType.End, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, bolt,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -68,10 +65,8 @@ public class SpellCastFlowPermissionTests
         // registered, attempting to cast the top library card must be rejected
         // by SpellCastFlow (the cast-source authorization seam) — otherwise any
         // caller could move an arbitrary library card to the stack.
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
 
-        var creature = new Creature("Goblin Bear", "{R}", 2, 2) { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(creature);
+        var creature = _game.Place(_alice, new Creature("Goblin Bear", "{R}", 2, 2), ZoneType.Library);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
 
@@ -90,16 +85,14 @@ public class SpellCastFlowPermissionTests
         // CR 601.3e — with an Any (Bolas's Citadel-style) grant registered for
         // the controller, casting the top library card is authorized: it moves
         // Library → Stack and is marked cast-from-library.
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
 
-        var creature = new Creature("Goblin Bear", "{R}", 2, 2) { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(creature);
+        var creature = _game.Place(_alice, new Creature("Goblin Bear", "{R}", 2, 2), ZoneType.Library);
         Majik.Core.Rules.LibraryTopPlayPermissions.AddGrant(
             new object(), _alice, Majik.Core.Rules.TopPlayFilter.Any);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, creature,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -119,16 +112,14 @@ public class SpellCastFlowPermissionTests
         // MatchesCast (creatures ARE cast, CR 601.1, unlike lands), so the cast
         // flow authorizes a CREATURE on top: it moves Library → Stack and is
         // marked cast-from-library.
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
 
-        var creature = new Creature("Goblin Bear", "{R}", 2, 2) { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(creature);
+        var creature = _game.Place(_alice, new Creature("Goblin Bear", "{R}", 2, 2), ZoneType.Library);
         Majik.Core.Rules.LibraryTopPlayPermissions.AddGrant(
             new object(), _alice, Majik.Core.Rules.TopPlayFilter.Creatures);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, creature,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -147,10 +138,8 @@ public class SpellCastFlowPermissionTests
         // noncreature spell on top, so SpellCastFlow rejects casting an instant
         // from the top even though a creature-only grant is live. A Coven player
         // can't cast a Lightning Bolt off the top of their library.
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
 
-        var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(bolt);
+        var bolt = _game.Place(_alice, new Instant("Lightning Bolt", "{R}"), ZoneType.Library);
         Majik.Core.Rules.LibraryTopPlayPermissions.AddGrant(
             new object(), _alice, Majik.Core.Rules.TopPlayFilter.Creatures);
 
@@ -173,10 +162,8 @@ public class SpellCastFlowPermissionTests
         // library under the Any grant whose mandatory alt cost is "pay life
         // equal to its mana value rather than pay its mana cost" goes onto the
         // stack paying ZERO mana; the life (== mana value) is paid on resolve.
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
 
-        var creature = new Creature("Goblin Bear", "{2}{R}", 2, 2) { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(creature);
+        var creature = _game.Place(_alice, new Creature("Goblin Bear", "{2}{R}", 2, 2), ZoneType.Library);
         Majik.Core.Rules.LibraryTopPlayPermissions.AddGrant(
             new object(), _alice, Majik.Core.Rules.TopPlayFilter.Any,
             revealsTop: true, extraPredicate: null,
@@ -189,7 +176,7 @@ public class SpellCastFlowPermissionTests
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty); // alt mana cost is {0}
+        agent.QueueMana(PaymentAnswer.Proposed); // alt mana cost is {0}
 
         var spell = await _flow.CastAsync(_alice, creature,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -212,14 +199,12 @@ public class SpellCastFlowPermissionTests
         // A library-zone cast carrying the alt cost but with no registered
         // cast-from-top grant must still be rejected (an arbitrary library card
         // can't be cast just by attaching the alt cost).
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
 
-        var creature = new Creature("Goblin Bear", "{2}{R}", 2, 2) { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(creature);
+        var creature = _game.Place(_alice, new Creature("Goblin Bear", "{2}{R}", 2, 2), ZoneType.Library);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var act = async () => await _flow.CastAsync(_alice, creature,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -236,12 +221,9 @@ public class SpellCastFlowPermissionTests
     {
         // CR 601.3e — only the TOP card is a legal cast source even under a
         // grant. A nonland buried below the top is not castable.
-        using var _ = Majik.Core.Rules.LibraryTopPlayPermissions.PushScope();
 
-        var topLand = new Sorcery("Filler", "{1}") { Owner = _alice, Zone = ZoneType.Library };
-        var buried = new Creature("Goblin Bear", "{R}", 2, 2) { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(topLand);  // top
-        _alice.Zones.Library.AddCard(buried);   // second
+        _game.Place(_alice, new Sorcery("Filler", "{1}"), ZoneType.Library);  // top
+        var buried = _game.Place(_alice, new Creature("Goblin Bear", "{R}", 2, 2), ZoneType.Library);  // second
         Majik.Core.Rules.LibraryTopPlayPermissions.AddGrant(
             new object(), _alice, Majik.Core.Rules.TopPlayFilter.Any);
 
@@ -259,8 +241,7 @@ public class SpellCastFlowPermissionTests
     [Fact]
     public async Task XSpell_PromptsForX_PaysGenericOnTop()
     {
-        var fireball = new Instant("Fireball", "XR") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(fireball);
+        var fireball = _game.Place(_alice, new Instant("Fireball", "XR"), ZoneType.Hand);
 
         Majik.Core.ValueObjects.ManaCost? promptedCost = null;
         var agent = new InspectingAgent();
@@ -282,7 +263,7 @@ public class SpellCastFlowPermissionTests
         promptedCost.Red.Should().Be(1);
     }
 
-    private sealed class InspectingAgent : IPlayerAgent
+    private sealed class InspectingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int X { get; set; }
         public System.Action<Majik.Core.ValueObjects.ManaCost>? ManaCallback { get; set; }
@@ -294,8 +275,8 @@ public class SpellCastFlowPermissionTests
         public Task<int> ChooseXAsync(GameContext c, ICard s, CancellationToken ct = default) => Task.FromResult(X);
         public Task<int> ChooseModeAsync(GameContext c, IReadOnlyList<string> modes, IReadOnlyList<Majik.Core.Cards.BotIntent>? modeIntents = null, CancellationToken ct = default) => Task.FromResult(0);
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext c, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => Task.FromResult(mine);
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext c, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-        { ManaCallback?.Invoke(cost); return Task.FromResult(ManaPayment.Empty); }
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext c, PaymentRequest cost, CancellationToken ct = default)
+        { ManaCallback?.Invoke(cost.Mana); return Task.FromResult(PaymentAnswer.Proposed); }
         public Task<CombatPlan> DeclareAttackersAsync(GameContext c, IReadOnlyList<Permanent> e, CancellationToken ct = default) => Task.FromResult(CombatPlan.None);
         public Task<BlockPlan> DeclareBlockersAsync(GameContext c, IReadOnlyList<Permanent> a, IReadOnlyList<Permanent> e, CancellationToken ct = default) => Task.FromResult(BlockPlan.None);
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)

@@ -159,7 +159,7 @@ public static class YorionSkyNomadFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — exile any number of other nonland permanents you own & control; return at next end step (CR 603.7)",
-            rc => ResolveEtb(card, owner, ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents));
+            rc => ResolveEtb(card, rc.You(card), ResolvingGame.EventBus(rc, eventBus), ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService), pickPermanents));
 
         var etb = new TriggeredAbility(
             source: card,
@@ -225,6 +225,8 @@ public static class YorionSkyNomadFactory
         if (exiled.Count > 0 && triggers != null && eventBus != null)
         {
             var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+            // CR 603.7c / 400.7 — "those cards" are the objects exiled here.
+            var exiledObjects = About.Objects(exiled);
             var returnEffect = Effect.WithContext(
                 $"{CardName} — return {exiled.Count} exiled card(s) to the battlefield",
                 rc =>
@@ -235,7 +237,7 @@ public static class YorionSkyNomadFactory
                         // CR 111.8 — tokens that left the battlefield
                         // cease to exist; if a token was in the exile
                         // pile it has since been removed by SBAs.
-                        if (card.Zone != ZoneType.Exile) continue;
+                        if (!exiledObjects.Names(card) || card.Zone != ZoneType.Exile) continue;
 
                         if (zoneServiceInPlay != null)
                         {
@@ -254,6 +256,7 @@ public static class YorionSkyNomadFactory
             var delayed = new DelayedTriggeredAbility(
                 source: yorion,
                 controller: owner,
+                about: exiledObjects,
                 condition: new EventTriggerCondition<StepStartedEvent>(
                     (e, _) => e.StepType == StepStateType.End
                               && e.Timestamp > resolvedAt),
@@ -270,14 +273,14 @@ public static class YorionSkyNomadFactory
     /// pick): every non-Yorion nonland permanent on the controller's
     /// battlefield that the controller also owns.
     /// </summary>
-    private static IReadOnlyList<Permanent> DefaultPicker(Player owner, Creature yorion) =>
-        owner.Zones.Battlefield.GetCards()
+    private static IReadOnlyList<Permanent> DefaultPicker(Player you, Creature yorion) =>
+        you.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p =>
                 !ReferenceEquals(p, yorion)
                 && !p.HasType(CardType.Land)
-                && ReferenceEquals(p.Owner, owner)
-                && ReferenceEquals(p.Controller, owner))
+                && ReferenceEquals(p.Owner, you)
+                && ReferenceEquals(p.Controller, you))
             .ToList();
 }
 
@@ -294,7 +297,10 @@ internal sealed class YorionCompanionRestriction : ICompanionRestriction
         $"{YorionSkyNomadFactory.ExcessCardThreshold} cards more than the " +
         $"minimum deck size.";
 
-    public bool IsSatisfiedBy(IEnumerable<ICard> startingDeck)
+    public bool IsSatisfiedBy(IEnumerable<ICard> startingDeck) =>
+        IsSatisfiedBy(startingDeck, DeckValidator.ConstructedMinimum);
+
+    public bool IsSatisfiedBy(IEnumerable<ICard> startingDeck, int minimumDeckSize)
     {
         ArgumentNullException.ThrowIfNull(startingDeck);
         var count = 0;
@@ -303,7 +309,6 @@ internal sealed class YorionCompanionRestriction : ICompanionRestriction
             if (card == null) continue;
             count++;
         }
-        return count >= DeckValidator.ConstructedMinimum
-                        + YorionSkyNomadFactory.ExcessCardThreshold;
+        return count >= minimumDeckSize + YorionSkyNomadFactory.ExcessCardThreshold;
     }
 }

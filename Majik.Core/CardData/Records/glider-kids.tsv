@@ -1,0 +1,5 @@
+card	line	proved by	text
+Glider Kids	hash	cae27d06f04e84ad	
+Glider Kids	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Pilot Ally 2/3
+Glider Kids	1	family:combat-keyword(flying)	Flying
+Glider Kids	2	family:scry(you;1;this enters)	When this creature enters, scry 1.

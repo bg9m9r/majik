@@ -2,11 +2,13 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -39,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 /// with a 1..1 "target Mouse you control" request. On resolution the chosen
 /// Mouse gains the controller's choice of Double strike (CR 702.4) or Trample
 /// (CR 702.19) until end of turn, registered as a
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 /// <see cref="Permanent.ActiveEffects"/> (CR 514.2 — expires at cleanup). The
 /// "your choice" modal pick (CR 700.2) is resolved through the resolving
 /// context's agent (<see cref="Majik.Core.Players.Agents.IPlayerAgent.ChooseModeAsync"/>),
@@ -113,7 +115,7 @@ public static class ManifoldMouseFactory
                 if (trigger == null) return;
                 if (trigger.ChosenTargets.Count == 0) return;
                 if (trigger.ChosenTargets[0].Count == 0) return;
-                if (trigger.ChosenTargets[0][0] is not Creature target) return;
+                if (trigger.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolve-time legality recheck: the chosen target
                 // must still be a Mouse the controller controls on the
@@ -126,17 +128,17 @@ public static class ManifoldMouseFactory
                 // the modal pick through the resolving agent; default to Double
                 // strike (index 0) when no agent / game context is wired.
                 var keyword = ModeDoubleStrike;
-                if (ctx.Agent != null && ctx.Game != null)
+                if (ctx.Game != null && ctx.Decisions.IsSeated(ctx.Controller))
                 {
                     var modes = new[] { ModeDoubleStrike, ModeTrample };
-                    var idx = await ctx.Agent
-                        .ChooseModeAsync(ctx.Game, modes, modeIntents: null, ctx.Ct)
+                    var idx = await ctx.Decisions
+                        .ModeAsync(ctx.Controller, ctx.Game, modes, intents: null, ctx.Ct)
                         .ConfigureAwait(false);
                     keyword = idx == 1 ? ModeTrample : ModeDoubleStrike;
                 }
 
                 target.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(target, keyword));
+                    AbilityEffects.GrantUntilEndOfTurn(target, keyword));
             });
 
         trigger = new TriggeredAbility(
@@ -147,12 +149,7 @@ public static class ManifoldMouseFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target Mouse you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("target Mouse you control"), BotIntent.Buff),
             });
 
         mouse.AddAbility(trigger);

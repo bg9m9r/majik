@@ -33,8 +33,11 @@ namespace Majik.Core.Effects;
 /// independent registrations from distinct card sources each fire once
 /// per intent.
 /// </summary>
-public sealed class TokenDoublerReplacement : IReplacementEffect<TokenCreationIntent>
+public sealed class TokenDoublerReplacement : IReplacementEffect<TokenCreationIntent>, IReplacementSource
 {
+    /// <inheritdoc />
+    public Majik.Core.Cards.ICard? Source { get; }
+
     private readonly Func<TokenCreationIntent, bool> _predicate;
 
     /// <summary>
@@ -43,8 +46,9 @@ public sealed class TokenDoublerReplacement : IReplacementEffect<TokenCreationIn
     /// gates — the bus-side guard only short-circuits on
     /// <c>Count &lt;= 0</c>.
     /// </summary>
-    public TokenDoublerReplacement(Func<TokenCreationIntent, bool> predicate)
+    public TokenDoublerReplacement(Func<TokenCreationIntent, bool> predicate, Majik.Core.Cards.ICard? source = null)
     {
+        Source = source;
         _predicate = predicate ?? throw new ArgumentNullException(nameof(predicate));
     }
 
@@ -74,5 +78,23 @@ public sealed class TokenDoublerReplacement : IReplacementEffect<TokenCreationIn
     {
         ArgumentNullException.ThrowIfNull(controller);
         return new TokenDoublerReplacement(intent => ReferenceEquals(intent.Controller, controller));
+    }
+
+    /// <summary>"If an effect would create one or more tokens under your
+    /// control", printed on <paramref name="card"/>: held on the game's bus
+    /// while it is on the battlefield, for whoever controls it then (CR
+    /// 611.3a, 614.1a).</summary>
+    public static TCard OfItsController<TCard>(Majik.Core.CardData.CardBuildContext ctx, TCard card)
+        where TCard : Majik.Core.Cards.Permanent
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus =>
+        {
+            bus.Register<TokenCreationIntent>(new TokenDoublerReplacement(
+                intent => card.Zone == Majik.Core.Zones.ZoneType.Battlefield
+                          && ReferenceEquals(intent.Controller, card.Controller ?? card.Owner),
+                source: card));
+            return card;
+        });
     }
 }

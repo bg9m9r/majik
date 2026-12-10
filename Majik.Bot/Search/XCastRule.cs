@@ -15,7 +15,10 @@ namespace Majik.Bot.Search;
 /// <list type="bullet">
 ///   <item>The largest X is <see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>:
 ///   the total with X, every tax, reduction and minimum (Trinisphere), that
-///   the bot's mana can pay.</item>
+///   the bot's mana can pay, among the X no "can't cast" effect forbids
+///   (<see cref="Majik.Core.Costs.CostReduction.IsXAllowed"/>, CR 601.2e).</item>
+///   <item>A spell that says its X must be a certain value to do anything
+///   (Disrupting Shoal) takes the largest such X it can pay.</item>
 ///   <item>A spell whose X does nothing takes X = 0: an instant or sorcery
 ///   whose definition reads no X (#4000), and a permanent on
 ///   <see cref="SpellX.PermanentsWhoseXDoesNothing"/>.</item>
@@ -42,7 +45,10 @@ internal static class XCastRule
         try
         {
             return Majik.Core.Costs.CostReduction.LargestAffordableX(
-                card, self, ctx.AllPlayers, cost => BotPlayerAgent.CanPay(self, cost), upTo) ?? 0;
+                card, self, ctx.AllPlayers,
+                // #4259 / CR 106.4: only mana this spell may be paid with (Eldrazi
+                // Temple's {C}{C} pays no Walking Ballista).
+                cost => BotPlayerAgent.CanPay(self, cost, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, self)), upTo) ?? 0;
         }
         catch (InvalidOperationException) { return 0; }
     }
@@ -52,7 +58,22 @@ internal static class XCastRule
     {
         if (XDoesNothing(ctx, self, card)) return 0;
         var largest = LargestAffordableX(ctx, self, card);
-        return ManaValueLockX.IsManaValueLock(card) ? ManaValueLockX.Choose(ctx, self, largest) : largest;
+        if (ManaValueLockX.IsManaValueLock(card))
+            return ManaValueLockX.Choose(ctx, self, largest, x => Majik.Core.Costs.CostReduction.IsXAllowed(card, self, x));
+        // A spell that says what its X must be to do anything (Disrupting
+        // Shoal: the mana value of the spell it counters) takes the largest
+        // such X it can pay; with none, the largest, and EmptySpellRule keeps
+        // the bot from casting it.
+        if (largest > 0 && ctx.SpellDefinitions?.Invoke(card, self) is { HasVariableX: true, WouldChangeSomething: not null } definition
+            && !definition.WouldChange(new SpellEmptinessProbe(ctx, self, largest)))
+        {
+            for (var x = largest - 1; x >= 0; x--)
+            {
+                if (definition.WouldChange(new SpellEmptinessProbe(ctx, self, x))
+                    && Majik.Core.Costs.CostReduction.IsXAllowed(card, self, x)) return x;
+            }
+        }
+        return largest;
     }
 
     /// <summary>

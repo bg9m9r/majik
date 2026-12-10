@@ -225,12 +225,11 @@ public static class MonumentalHengeFactory
         foreach (var c in toBottom)
         {
             lib.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
     }
 
     private static bool ControllerControlsPlains(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Plains));
 
     /// <summary>A random order from the game's seeded RNG for the cards'

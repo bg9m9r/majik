@@ -115,7 +115,7 @@ public static class SunTitanFactory
         // triggers on the reanimated permanent fire (CR 603.6a).
         // ----------------------------------------------------------------
         IEffect BuildReanimateEffect(string label) =>
-            Effect.WithContext(label, rc => ReanimatePermanentPick(owner, ResolvingGame.Zones(rc, zoneService), maxManaValue: 3));
+            new Effect(label, rc => ReanimatePermanentPickAsync(owner, ResolvingGame.Zones(rc, zoneService), maxManaValue: 3, rc));
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.1.
@@ -168,10 +168,11 @@ public static class SunTitanFactory
     /// any of artifact, creature, enchantment, land, or planeswalker. This
     /// excludes instant and sorcery cards in the graveyard.
     /// </summary>
-    private static void ReanimatePermanentPick(
+    private static async ValueTask ReanimatePermanentPickAsync(
         Player controller,
         ZoneService? zoneService,
-        int maxManaValue)
+        int maxManaValue,
+        ResolutionContext ctx)
     {
         var pick = controller.Zones.Graveyard.GetCards()
             .OfType<Permanent>()
@@ -183,7 +184,11 @@ public static class SunTitanFactory
 
         if (zoneService != null)
         {
-            zoneService.MoveCard(pick, ZoneType.Graveyard, ZoneType.Battlefield, controller);
+            // #4710 — the awaited move: a returned land's "pay life or reveal,
+            // or it enters tapped" (CR 614.1c) and an "as this enters, choose"
+            // (CR 614.12) ask the controller.
+            await zoneService.MoveCardAsync(pick, ZoneType.Graveyard, ZoneType.Battlefield, ctx, controller)
+                .ConfigureAwait(false);
         }
         else
         {

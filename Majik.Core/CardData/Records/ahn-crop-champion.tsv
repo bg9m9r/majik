@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ahn-Crop Champion	hash	d73596233c28047a	
+Ahn-Crop Champion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{W} Creature — Human Warrior 4/4
+Ahn-Crop Champion	1	LinesBesideArmyTokenAndExertInAGameTests.AhnCropChampion_Exerted_HerOtherCreaturesUntap	You may exert this creature as it attacks. When you do, untap all other creatures you control.

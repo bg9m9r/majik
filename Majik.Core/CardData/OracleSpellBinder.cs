@@ -32,6 +32,10 @@ public static class OracleSpellBinder
 
     public static SpellTemplateRegistry Registry { get; } = BuildRegistry();
 
+    /// <summary>Forgets what the composer bound clauses to (#4857: a timing
+    /// test's cold start, with <see cref="SpellTemplateCoverage.ForgetForTests"/>).</summary>
+    internal static void ForgetBoundClausesForTests() => _composer.ForgetForTests();
+
     private static SpellTemplateRegistry BuildRegistry()
     {
         var reg = new SpellTemplateRegistry(BuildTemplateList());
@@ -64,7 +68,6 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Damage.SelfFightTemplate(),
             new SpellTemplates.Templates.Damage.AsymmetricFightTemplate(),
             new SpellTemplates.Templates.Damage.ChooseAndFightTemplate(),
-            new SpellTemplates.Templates.Damage.ExsanguinateDrainTemplate(),
             new SpellTemplates.Templates.Damage.EachOpponentLosesLifeTemplate(),
             new SpellTemplates.Templates.Damage.DealsNDamageEachOpponentTemplate(),
             new SpellTemplates.Templates.Damage.DamageEachPlayerTemplate(),
@@ -85,12 +88,12 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Destroy.DestroyPermanentTemplate(),
             new SpellTemplates.Templates.Resource.DrawCardsTemplate(),
             new SpellTemplates.Templates.Resource.DiscardTemplate(),
+            new SpellTemplates.Templates.Resource.YouDiscardTemplate(),
             new SpellTemplates.Templates.Resource.GainLifeTemplate(),
             new SpellTemplates.Templates.Resource.YouGainLifeTemplate(),
             new SpellTemplates.Templates.Resource.YouLoseLifeTemplate(),
             new SpellTemplates.Templates.Resource.EachPlayerDrawsTemplate(),
             new SpellTemplates.Templates.Resource.TargetPlayerLosesLifeTemplate(),
-            new SpellTemplates.Templates.Library.StargazeTemplate(),
             new SpellTemplates.Templates.Library.LookAtTopPutKInHandTemplate(),
             new SpellTemplates.Templates.Library.ImpulseMayRevealFilterTemplate(),
             new SpellTemplates.Templates.Library.LookAtTopPutOneInHandTemplate(),
@@ -124,7 +127,6 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Counters.CreaturesGetPlusCounterTemplate(),
             new SpellTemplates.Templates.Counters.PumpCreatureTemplate(),
             new SpellTemplates.Templates.Counters.DebuffCreatureTemplate(),
-            new SpellTemplates.Templates.Counters.GrantProtectionFromColorTemplate(),
             new SpellTemplates.Templates.Counters.VarPumpPerCreatureTemplate(),
             new SpellTemplates.Templates.Counters.SameNamePumpTemplate(),
             new SpellTemplates.Templates.Counters.MultiKeywordGrantTilEotTemplate(),
@@ -139,6 +141,7 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Tokens.CreateCopyTokenTemplate(),
             new SpellTemplates.Templates.Tokens.MultiTargetCopyTokenTemplate(),
             new SpellTemplates.Templates.Tokens.PopulateTemplate(),
+            new SpellTemplates.Templates.Tokens.AmassTemplate(),
             new SpellTemplates.Templates.Tokens.CreateTokensTemplate(),
             new SpellTemplates.Templates.Misc.FogTemplate(),
             new SpellTemplates.Templates.Misc.TargetCantBeBlockedTemplate(),
@@ -186,8 +189,6 @@ public static class OracleSpellBinder
             new SpellTemplates.Templates.Bespoke.MalevolentRumblePatternTemplate(),
             new SpellTemplates.Templates.Bespoke.GrappleWithThePastPatternTemplate(),
             new SpellTemplates.Templates.Bespoke.ExpressiveIterationTemplate(),
-            new SpellTemplates.Templates.Bespoke.WelcomeToTheFoldTemplate(),
-            new SpellTemplates.Templates.Bespoke.AetherizeTemplate(),
         new SpellTemplates.Templates.Bespoke.ArcTrailTemplate(),
         new SpellTemplates.Templates.Bespoke.LoreCounterOnSagaTemplate(),
             new SpellTemplates.Templates.Bespoke.BrainstormTemplate(),
@@ -393,6 +394,11 @@ public static class OracleSpellBinder
     /// <see cref="Majik.Core.Rules.Sba.Checks.CreatureDeathCheck"/>), and
     /// other graveyard-bound moves all bypass indestructible /
     /// regeneration per CR 702.12b.
+    ///
+    /// <para>With <see cref="ZoneMoveReason.Sacrifice"/> the game's zone service
+    /// announces the sacrifice with the move
+    /// (<see cref="Majik.Core.Events.PermanentSacrificedEvent"/>, #5315); a raw
+    /// move outside a game announces nothing.</para>
     /// </summary>
     internal static void MoveToGraveyard(ICard card, ZoneMoveReason reason)
     {
@@ -427,13 +433,18 @@ public static class OracleSpellBinder
         if (card.Zone == ZoneType.Battlefield
             && Majik.Core.Services.ZoneServiceRegistry.Get(owner) is { } zones)
         {
-            zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
+            // CR 701.21a — a sacrifice announces itself with its move (#5315).
+            if (reason == ZoneMoveReason.Sacrifice) zones.Sacrifice(card);
+            else zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
             return;
         }
 
         if (owner != null)
         {
-            owner.Zones.Battlefield.RemoveCard(card);
+            // #4225 — out of the battlefield list that holds it (a permanent
+            // another player controls is in theirs), so it is in one zone.
+            if (card is Card { HeldBy: { Type: ZoneType.Battlefield } held }) held.RemoveCard(card);
+            else owner.Zones.Battlefield.RemoveCard(card);
             owner.Zones.Graveyard.AddCard(card);
         }
         card.SetZone(ZoneType.Graveyard);
@@ -447,8 +458,9 @@ public static class OracleSpellBinder
         // back to the printed KeywordAbility marker plus the
         // IndestructibleGrantRegistry (Darksteel Forge's "Other artifacts
         // you control have indestructible" grant).
-        if (permanent is Creature creature)
+        if (permanent.IsEffectivelyCreature())
         {
+            var creature = permanent;
             if (Majik.Core.Combat.CombatAbilities.HasIndestructible(creature))
                 return true;
             // CR 702.12 — creatures granted indestructible by an external

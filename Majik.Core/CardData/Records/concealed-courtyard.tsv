@@ -1,0 +1,5 @@
+card	line	proved by	text
+Concealed Courtyard	hash	8b4fd5c32e1b46c6	
+Concealed Courtyard	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Concealed Courtyard	1	family:enters-tapped-unless-fewer-other-lands(2)	This land enters tapped unless you control two or fewer other lands.
+Concealed Courtyard	2	family:tap-for-mana(W or B)	{T}: Add {W} or {B}.

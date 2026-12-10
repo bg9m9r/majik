@@ -8,7 +8,9 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -62,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 ///   re-checked in the condition.
 /// - <b>Live target prompt for the +1/+1 trigger</b>: the triggered ability
 ///   carries a 1..1 "target creature you control" TargetRequest with a
-///   controller-scoped CandidateGatherer; the production trigger-resolution
+///   controller-scoped target filter; the production trigger-resolution
 ///   path supplies the chosen target the same way it does for any other
 ///   targeted triggered ability (Floodpits' ETB). Shape-only construction
 ///   leaves <see cref="TriggeredAbility.ChosenTargets"/> empty → the counter
@@ -107,9 +109,9 @@ public static class SolitarySanctuaryFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Solitary Sanctuary — tap target opponent creature and put a stun counter on it",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -124,8 +126,8 @@ public static class SolitarySanctuaryFactory
                 // tap-payoff trigger below sees a "you tap". CR 122.1c — one
                 // stun counter. Fx.Tap no-ops if already tapped (CR 701.21a),
                 // which also suppresses the redundant tap event.
-                Fx.Tap(target, causedBy: card.Controller ?? owner);
-                target.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                Fx.Tap(target, causedBy: rc.You(card));
+                CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -137,20 +139,10 @@ public static class SolitarySanctuaryFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 109.5 — creatures controlled by a player OTHER than
-                    // Solitary Sanctuary's controller.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature an opponent controls"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         return etbTrigger;
@@ -191,7 +183,7 @@ public static class SolitarySanctuaryFactory
                 if (!target.HasType(CardType.Creature)) return;
 
                 // CR 122.1 — one +1/+1 counter.
-                target.Counters.Add(CounterType.PlusOnePlusOne, PlusOnePlusOneCountersPlaced);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, PlusOnePlusOneCountersPlaced);
             });
 
         payoffTrigger = new TriggeredAbility(
@@ -203,19 +195,7 @@ public static class SolitarySanctuaryFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    // CR 109.5 — creatures controlled by Solitary Sanctuary's
-                    // controller ("you control").
-                    CandidateGatherer: ctx => (card.Controller ?? owner)
-                        .Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Buff, bringsItsPool: true),
             });
 
         return payoffTrigger;

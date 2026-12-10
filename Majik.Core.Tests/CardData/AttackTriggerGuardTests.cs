@@ -3,9 +3,11 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -15,13 +17,14 @@ namespace Majik.Core.Tests.CardData;
 /// 702.149, dethrone 702.105, afflict 702.130) work in a game.
 /// <list type="bullet">
 /// <item>A factory that reads the attacking creatures takes them from the
-/// game's combat (<see cref="Majik.Core.Combat.LiveCombat"/>) when built with
+/// game's combat (<see cref="Majik.Core.Combat.CombatStatus"/>) when built with
 /// no source: the dispatcher builds every card with none.</item>
 /// <item>Every implemented card with one of these keywords, built as a game
 /// builds it, has that keyword's trigger (<see cref="TriggeredAbility.KeywordName"/>):
 /// a keyword marker alone gives no bonus.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class AttackTriggerGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -36,11 +39,14 @@ public sealed class AttackTriggerGuardTests(ITestOutputHelper output)
     public void EveryFactoryReadingTheAttackers_DefaultsToTheGamesCombat()
     {
         var factories = Path.Combine(RepoRoot(), "Majik.Core", "CardData", "Factories");
-        var missing = Directory.GetFiles(factories, "*.cs")
-            .Where(f => File.ReadAllText(f).Contains("Func<IReadOnlyList<Creature>>? attackingCreaturesSource", StringComparison.Ordinal))
-            .Where(f => !File.ReadAllText(f).Contains("attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures", StringComparison.Ordinal))
+        var reading = Directory.GetFiles(factories, "*.cs")
+            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"IReadOnlyList<\w+>>\? attackingCreaturesSource"))
+            .ToList();
+        var missing = reading
+            .Where(f => !File.ReadAllText(f).Contains("Majik.Core.Combat.CombatStatus.AttackingCreatures", StringComparison.Ordinal))
             .Select(Path.GetFileName)
             .ToList();
+        reading.Should().NotBeEmpty("the guard reads the factories that take an attacking-creatures source");
         missing.Should().BeEmpty("an attack trigger built with no source reads the game's attackers (CR 508.1), or it gives nothing");
     }
 
@@ -66,11 +72,9 @@ public sealed class AttackTriggerGuardTests(ITestOutputHelper output)
     /// <summary>The keyword names of the card's triggers, built as a game builds it.</summary>
     private static IReadOnlyList<string> KeywordTriggers(string name)
     {
-        var owner = new Player("Alice");
-        var services = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
-        return DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-                services.Triggers, services.Zones, services.EventBus,
-                routeThroughNamedFactories: true, services: services)
+        using var game = new TestGame();
+        var owner = game.Alice;
+        return game.Game.CreateCard(owner, name)
             .Abilities.OfType<TriggeredAbility>().Select(t => t.KeywordName).OfType<string>().ToList();
     }
 

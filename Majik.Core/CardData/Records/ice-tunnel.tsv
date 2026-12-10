@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ice Tunnel	hash	263f5f86f5e387a3	
+Ice Tunnel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Snow Land — Island Swamp
+Ice Tunnel	1	family:enters-tapped(this)	This land enters tapped.

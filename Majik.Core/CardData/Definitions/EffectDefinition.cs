@@ -61,6 +61,7 @@ namespace Majik.Core.CardData.Definitions;
 [JsonDerivedType(typeof(DamageAndTapEachFlyerOpponentsControlEffectDef), "damage_and_tap_each_flyer_opponents_control")]
 [JsonDerivedType(typeof(CounterTargetSpellEffectDef), "counter_target_spell")]
 [JsonDerivedType(typeof(SearchLibraryEffectDef), "search_library")]
+[JsonDerivedType(typeof(CreatePredefinedTokenEffectDef), "create_predefined_token")]
 public abstract class EffectDefinition
 {
     /// <summary>
@@ -97,7 +98,7 @@ public abstract class EffectDefinition
     /// register a CR 613 continuous effect (currently
     /// <see cref="GainControlEffectDef"/> — the Threaten / Act of Treason
     /// "gain control until end of turn" family, which registers a
-    /// <see cref="Majik.Core.Effects.TemporaryControlChangeEffect"/> + an
+    /// <see cref="Majik.Core.Effects.ControlEffects"/> + an
     /// until-EOT haste grant) can reach it at resolution. Threaded through the
     /// SPELL path (<see cref="CardDefRuntime.BuildSpellDefinitionFromEffects"/>)
     /// exactly as the <see cref="Majik.Core.Effects.ReplacementBus"/> already is;
@@ -114,7 +115,7 @@ public abstract class EffectDefinition
     /// PLAN 01 (Slice F) — the targeting declaration this effect needs, or
     /// <c>null</c> for an untargeted effect. Targeted effects translate their
     /// <c>TargetFilter</c> string into a <see cref="Majik.Core.Players.Agents.TargetRequest"/>
-    /// (cardinality + a <see cref="Majik.Core.Players.Agents.TargetRequest.CandidateGatherer"/>
+    /// (cardinality + a target filter
     /// over the right zone/predicate) which the runtime attaches to the
     /// owning ability's <c>TargetRequests</c>. The shared
     /// <see cref="Majik.Core.Targeting.TargetCollection"/> pipeline then prompts
@@ -532,7 +533,7 @@ public sealed class ExileUntilLeavesEffectDef : EffectDefinition
 
     /// <inheritdoc />
     public override Majik.Core.Players.Agents.TargetRequest? ToTargetRequest() =>
-        // CR 603.3 — the request carries a lazy CandidateGatherer so the shared
+        // CR 603.3 — the request carries a live target filter so the shared
         // targeting pipeline (TargetCollection.CollectAsync) gathers the live
         // legal ETB targets against the resolving GameContext and prompts the
         // controller's agent. Without it the live trigger drain offers an empty
@@ -541,20 +542,19 @@ public sealed class ExileUntilLeavesEffectDef : EffectDefinition
         // the context-visible riders ("an opponent controls" via ctx.Self, the
         // mana-value cap); "another" (excludeSelf) + the same-name sweep are
         // enforced by the runtime's resolution-time legality re-check (CR 608.2b).
-        new Majik.Core.Players.Agents.TargetRequest(
-            Description: BuildDescription(),
-            // CR 115.1b — "exile up to one … target" (Optional) declares the slot
-            // with MinTargets: 0 so the controller's agent may decline; the
-            // mandatory "exile target …" shape keeps MinTargets: 1. MaxTargets is
-            // 1 either way (the verb exiles a single permanent). Canonical
+        Majik.Core.Players.Agents.TargetRequest.For(
+            // CR 115.1b — "exile up to one … target" (Optional) has a minimum
+            // of 0 so the controller's agent may decline; "exile target …"
+            // needs one. The verb exiles a single permanent. Canonical
             // optional case: Werefox Bodyguard — "exile up to one other target
             // non-Fox creature until this creature leaves the battlefield."
-            MinTargets: Optional ? 0 : 1,
-            MaxTargets: 1,
-            LegalCandidates: System.Array.Empty<object>(),
-            Intent: Majik.Core.Cards.BotIntent.Removal,
-            CandidateGatherer: TargetFilters.ExileUntilLeavesCandidates(
-                TargetFilter, OpponentControlsOnly, MaxManaValue));
+            Majik.Core.Targeting.TargetSpec.Matching(
+                BuildDescription(),
+                (TargetFilter, OpponentControlsOnly, MaxManaValue),
+                static (view, filter) => TargetFilters.ExileUntilLeavesCandidates(
+                    filter.TargetFilter, filter.OpponentControlsOnly, filter.MaxManaValue)(view.AsViewer),
+                min: Optional ? 0 : 1),
+            Majik.Core.Cards.BotIntent.Removal);
 
     private string BuildDescription()
     {
@@ -755,7 +755,7 @@ public sealed class UntapTargetEffectDef : EffectDefinition
 /// <see cref="UntapTargetEffectDef"/>: at resolution the effect reads the
 /// chosen permanent off
 /// <see cref="Majik.Core.Abilities.ResolutionContext.ChosenTargets"/> and taps
-/// it via <see cref="Majik.Core.Primitives.Fx.Tap(Majik.Core.Cards.Permanent)"/>.
+/// it via <see cref="Majik.Core.Primitives.Fx.Tap(Majik.Core.Cards.Permanent, Majik.Core.Players.Player, bool)"/>.
 /// Tapping an already-tapped permanent is a no-op (CR 701.21b — "taps" with no
 /// effect; <see cref="Majik.Core.Cards.Permanent.Tap"/> is idempotent). CR
 /// 608.2b — an illegal target at resolution (the permanent has left the
@@ -812,7 +812,7 @@ public sealed class PreventDamageTargetEffectDef : EffectDefinition
 /// "Gain control of target creature [until end of turn]" — the Threaten /
 /// Act of Treason / Claim the Firstborn family (CR 613.2). Real targeted
 /// control-change verb onto the
-/// <see cref="Majik.Core.Effects.TemporaryControlChangeEffect"/> primitive: at
+/// <see cref="Majik.Core.Effects.ControlEffects"/> primitive: at
 /// resolution the effect reads the chosen creature off
 /// <see cref="Majik.Core.Abilities.ResolutionContext.ChosenTargets"/> and, for
 /// <see cref="Duration"/> = <c>"end_of_turn"</c> (the only v1 mode), registers a
@@ -828,7 +828,7 @@ public sealed class PreventDamageTargetEffectDef : EffectDefinition
 ///   <item><see cref="Untap"/> (default <c>true</c>) — untaps the gained
 ///   creature so it can attack.</item>
 ///   <item><see cref="GainsHaste"/> (default <c>true</c>) — registers a
-///   <see cref="Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect"/> with
+///   <see cref="Majik.Core.Effects.AbilityEffects.GrantUntilEndOfTurn"/> with
 ///   keyword "Haste" so the creature, which has summoning sickness for its new
 ///   controller (CR 302.6), can attack the turn it is stolen.</item>
 /// </list>
@@ -855,7 +855,7 @@ public sealed class GainControlEffectDef : EffectDefinition
     ///   ("gain control of target creature <i>for as long as this remains on the
     ///   battlefield</i>" — Sower of Temptation). Control lasts past end of turn
     ///   and reverts when the ability's SOURCE card leaves the battlefield; the
-    ///   <see cref="Majik.Core.Effects.TemporaryControlChangeEffect"/> carries an
+    ///   <see cref="Majik.Core.Effects.ControlEffects"/> carries an
     ///   <c>until</c> predicate keyed on the source's zone, the service prunes it
     ///   on the source's departure, and its <c>OnExpired</c> restores the prior
     ///   controller.</item>
@@ -905,7 +905,7 @@ public sealed class GainControlEffectDef : EffectDefinition
     /// control of target creature until end of turn. Untap that creature. It
     /// gets +2/+0 and gains haste until end of turn." → <see cref="PowerBonus"/>
     /// = 2, <see cref="ToughnessBonus"/> = 0. The rider rides the existing
-    /// shared <see cref="Majik.Core.Effects.PumpUntilEndOfTurnEffect"/> (Layer 7c
+    /// shared <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c
     /// +P/+T, CR 613.1g) registered on the live continuous-effects service, so it
     /// expires at the cleanup step exactly like the haste grant. Only a creature
     /// can carry the P/T boost; a stolen non-creature ignores it.</para>
@@ -1109,7 +1109,7 @@ public sealed class LoseLifeEachOpponentEffectDef : EffectDefinition
 /// verb instead resolves its victims live off the resolution context — every
 /// player OTHER than the effect's controller (CR 109.5) — and routes
 /// <see cref="Amount"/> damage to each through the shared
-/// <see cref="Majik.Core.Primitives.Fx.DealDamageAny(object,int,Majik.Core.Cards.Creature?)"/>
+/// <see cref="Majik.Core.Primitives.Fx.DealDamageAny(object,int,Majik.Core.Cards.Permanent?)"/>
 /// primitive (source-aware so infect / wither off the source carry, CR
 /// 702.90). No <see cref="TargetRequest"/> — a group effect (CR 608.2),
 /// enumerated off <c>ctx.Game</c> like
@@ -1268,11 +1268,11 @@ public sealed class ConniveTargetEffectDef : EffectDefinition
 }
 
 /// <summary>
-/// "Amass [tribe] N" resolved for the source's controller (CR 701.49).
-/// If the controller has no Army on the battlefield, creates a 0/0
-/// black [tribe] Army creature token. Then puts N +1/+1 counters on
-/// an Army the controller controls (v1 auto-picks the first Army found
-/// on the battlefield). <see cref="Tribe"/> is the secondary creature
+/// "Amass [tribe] N" resolved for the source's controller (CR 701.47a),
+/// through <see cref="Majik.Core.Keywords.AmassAction.AmassAsync"/>: a 0/0
+/// black [tribe] Army creature token if the controller controls no Army,
+/// then N +1/+1 counters on an Army the controller chooses, which becomes a
+/// [tribe] as well. <see cref="Tribe"/> is the creature
 /// subtype on the printed Amass card (e.g. "Zombie", "Orc", "Goblin").
 /// When the value resolves to <see cref="Majik.Core.Cards.Types.CardSubtype.Army"/>
 /// the created token has only the Army subtype.
@@ -1358,7 +1358,7 @@ public sealed class ExploreTargetEffectDef : EffectDefinition
 /// <summary>
 /// "Target creature gets +X/+X until end of turn" (CR 611 continuous effect,
 /// CR 514.2 end-of-turn expiry) — the targeted declarative pump verb onto the
-/// pre-existing <see cref="Majik.Core.Effects.PumpUntilEndOfTurnEffect"/>
+/// pre-existing <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 /// primitive (the Layer-7c +P/+T modifier the fluent <c>pump_self</c> /
 /// <c>PumpUntilEndOfTurn</c> family already emits). At resolution the effect
 /// reads the chosen creature off
@@ -1408,7 +1408,7 @@ public sealed class PumpTargetEffectDef : EffectDefinition
 /// "This creature gets +X/+X until end of turn" (CR 611 continuous effect,
 /// CR 514.2 end-of-turn expiry) — the <b>Subject=self</b> mirror of
 /// <see cref="PumpTargetEffectDef"/>. Registers the SAME Layer-7c
-/// <see cref="Majik.Core.Effects.PumpUntilEndOfTurnEffect"/> primitive, but on
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> primitive, but on
 /// the SOURCE card's own
 /// <see cref="Majik.Core.Effects.ContinuousEffectsService"/>
 /// (<see cref="Majik.Core.Cards.Creature.ActiveEffects"/>) with <b>no target
@@ -1448,7 +1448,7 @@ public sealed class PumpSelfEffectDef : EffectDefinition
 /// "Target creature gains [keyword] until end of turn" (CR 613.1c Layer-6
 /// keyword grant, CR 514.2 end-of-turn expiry) — the targeted declarative
 /// keyword-grant verb onto the pre-existing
-/// <see cref="Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect"/> primitive
+/// <see cref="Majik.Core.Effects.AbilityEffects.GrantUntilEndOfTurn"/> primitive
 /// (the same until-EOT grant <see cref="GainControlEffectDef"/>'s haste rider
 /// and the Temur Battle Rage / Berserk pump family use). At resolution the
 /// effect reads the chosen creature off
@@ -1502,7 +1502,7 @@ public sealed class GrantKeywordUntilEotTargetEffectDef : EffectDefinition
 /// <see cref="ToTargetRequest"/> returns <c>null</c>. At resolution the runtime
 /// walks the activating player's battlefield (CR 611.2c — a one-shot,
 /// resolution-time snapshot) and registers one
-/// <see cref="Majik.Core.Effects.GrantKeywordUntilEndOfTurnEffect"/> per
+/// <see cref="Majik.Core.Effects.AbilityEffects.GrantUntilEndOfTurn"/> per
 /// keyword on each creature's OWN
 /// <see cref="Majik.Core.Effects.ContinuousEffectsService"/>; the controller's
 /// Battlefield zone scopes "you control", so opponent creatures are
@@ -1529,9 +1529,9 @@ public sealed class GrantKeywordToCreaturesYouControlEffectDef : EffectDefinitio
 /// end of turn" (CR 613.1d Layer-4 type-add, CR 514.2 end-of-turn expiry) — the
 /// Liquimetal Coating / Liquimetal Torque family. The targeted declarative verb
 /// onto the pre-existing
-/// <see cref="Majik.Core.Effects.LiquimetalCoatingAddArtifactEffect"/> primitive
+/// <see cref="Majik.Core.Effects.TypeEffects.AddType"/> primitive
 /// (the EOT-expiring Layer-4 add-artifact effect; the source-anchored
-/// <see cref="Majik.Core.Effects.AddCardTypeEffect"/> from the enters-as-copy PR
+/// <see cref="Majik.Core.Effects.TypeEffects.AddType"/> from the enters-as-copy PR
 /// is its non-expiring sibling). At resolution the effect reads the chosen
 /// permanent off <see cref="Majik.Core.Abilities.ResolutionContext.ChosenTargets"/>
 /// at the reserved index and registers the add-artifact modifier on <b>that
@@ -1623,7 +1623,7 @@ public sealed class DamageAndTapEachFlyerOpponentsControlEffectDef : EffectDefin
 /// <para>
 /// Unlike the battlefield-targeted verbs, the target lives on the STACK, so the
 /// verb declares a 1..1 <see cref="TargetRequest"/> whose
-/// <see cref="Majik.Core.Players.Agents.TargetRequest.CandidateGatherer"/> scans
+/// target filter scans
 /// <see cref="Majik.Core.Game.GameContext.Stack"/> for the legal
 /// <see cref="Majik.Core.Spells.ISpell"/>s (matching any type rider below), and
 /// at resolution reaches the live stack off
@@ -1757,4 +1757,49 @@ public sealed class SearchLibraryEffectDef : EffectDefinition
     /// <summary>Shuffle the library after the search (CR 701.20a). Default
     /// <c>true</c>.</summary>
     public bool Shuffle { get; set; } = true;
+}
+
+/// <summary>
+/// "Create <see cref="Count"/> <see cref="Token"/> token(s)" for the ability's
+/// controller (CR 701.7, 111.10): a predefined token by its name in
+/// <see cref="Majik.Core.Tokens.PredefinedToken"/> ("Treasure", "Food",
+/// "Lander", …). The card names the token and adds nothing: its
+/// characteristics and abilities are the rule's, built by
+/// <see cref="Majik.Core.Tokens.TokenFactory.CreatePredefined"/> (#4889,
+/// #4942).
+/// </summary>
+public sealed class CreatePredefinedTokenEffectDef : EffectDefinition
+{
+    /// <summary>The token's name in CR 111.10.</summary>
+    public string Token { get; set; } = "";
+
+    public int Count { get; set; } = 1;
+
+    /// <summary>"Create a tapped Powerstone token."</summary>
+    public bool Tapped { get; set; }
+
+    /// <summary>The tokens are created by investigating (CR 701.16a): the
+    /// token is a Clue, and "whenever you investigate" sees it.</summary>
+    public bool Investigate { get; set; }
+
+    /// <summary>"Incubate N" (CR 701.53a): the token is an Incubator that
+    /// enters with N +1/+1 counters on it.</summary>
+    public int PlusOneCounters { get; set; }
+
+    /// <summary>What a Role token is created attached to (CR 111.10j-r), as
+    /// the card prints it: <c>it</c>, or a target phrase such as
+    /// <c>target creature you control</c>, <c>another target creature you
+    /// control</c> or <c>up to one target creature you control</c>. Empty for
+    /// a token that is not a Role.</summary>
+    public string AttachedTo { get; set; } = "";
+
+    private const string UpToOne = "up to one ";
+
+    /// <inheritdoc />
+    public override Majik.Core.Players.Agents.TargetRequest? ToTargetRequest() =>
+        !AttachedTo.Contains("target", StringComparison.Ordinal) ? null
+        : Majik.Core.Players.Agents.TargetRequest.For(
+            AttachedTo.StartsWith(UpToOne, StringComparison.Ordinal)
+                ? Majik.Core.Targeting.TargetSpec.Target(AttachedTo[UpToOne.Length..], min: 0)
+                : Majik.Core.Targeting.TargetSpec.Target(AttachedTo));
 }

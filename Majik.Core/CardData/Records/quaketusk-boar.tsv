@@ -1,0 +1,4 @@
+card	line	proved by	text
+Quaketusk Boar	hash	7c247cf5efce03ec	
+Quaketusk Boar	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R}{R} Creature — Elemental Boar 5/5
+Quaketusk Boar	1	family:combat-keyword(reach;trample;haste)	Reach, trample, haste

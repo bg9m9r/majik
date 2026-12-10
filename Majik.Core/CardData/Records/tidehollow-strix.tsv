@@ -1,0 +1,5 @@
+card	line	proved by	text
+Tidehollow Strix	hash	4e0ec3763fb266c2	
+Tidehollow Strix	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U}{B} Artifact Creature — Bird 2/1
+Tidehollow Strix	1	family:combat-keyword(flying)	Flying
+Tidehollow Strix	2	family:combat-keyword(deathtouch)	Deathtouch

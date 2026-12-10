@@ -108,7 +108,7 @@ public abstract record ProtectionQuality
     public sealed record Named(string Name) : ProtectionQuality
     {
         public override bool Matches(object source) =>
-            Characteristics.Card(source) is { } c && string.Equals(c.Name, Name, StringComparison.OrdinalIgnoreCase);
+            Characteristics.Card(source) is { } c && CardNames.Has(c, Name);
     }
 
     /// <summary>From spells only (the object must be a spell on the stack), with
@@ -124,6 +124,19 @@ public abstract record ProtectionQuality
     public sealed record SpellPredicate(Func<Majik.Core.Spells.ISpell, bool> Predicate) : ProtectionQuality
     {
         public override bool Matches(object source) => source is Majik.Core.Spells.ISpell s && Predicate(s);
+    }
+
+    /// <summary>From abilities (CR 702.11d: "hexproof from activated and
+    /// triggered abilities"): an activated or a triggered ability, whatever its
+    /// source. A spell does not match.</summary>
+    public sealed record Abilities(bool Activated, bool Triggered) : ProtectionQuality
+    {
+        public override bool Matches(object source) => source switch
+        {
+            IActivatedAbility => Activated,
+            ITriggeredAbility => Triggered,
+            _ => false,
+        };
     }
 
     /// <summary>Not read by this model.</summary>
@@ -143,7 +156,21 @@ public abstract record ProtectionQuality
     /// and from red", "from red, from white, and from blue", or one bare
     /// quality "red") into its qualities.</summary>
     public static IReadOnlyList<ProtectionQuality> Parse(string? text) =>
-        Tokens(text).Select(ParseOne).ToList();
+        Tokens(text).SelectMany(ParseList).ToList();
+
+    private static readonly Regex ListSeparator = new(@"\s*,\s*(?:and\s+|or\s+)?|\s+and\s+|\s+or\s+", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>#5299 — one "from" phrase that lists several qualities with one
+    /// "from" ("hexproof from artifacts, creatures, and enchantments"): each
+    /// item is a quality. A phrase that reads as one quality stays whole, as
+    /// does a list with an item the vocabulary does not read.</summary>
+    private static IEnumerable<ProtectionQuality> ParseList(string token)
+    {
+        var whole = ParseOne(token);
+        if (whole.IsKnown) return new[] { whole };
+        var items = ListSeparator.Split(token.Trim()).Where(p => p.Length > 0).Select(ParseOne).ToList();
+        return items.Count > 1 && items.All(q => q.IsKnown) ? items : new[] { whole };
+    }
 
     /// <summary>The quality phrases of a protection text, one per "from"
     /// ("from black and from red" → "black", "red").</summary>
@@ -182,6 +209,11 @@ public abstract record ProtectionQuality
             case "sorceries": return new OfCardType(CardType.Sorcery);
             case "lands": return new OfCardType(CardType.Land);
             case "planeswalkers": return new OfCardType(CardType.Planeswalker);
+            case "kindreds": return new OfCardType(CardType.Kindred);
+            case "abilities": return new Abilities(Activated: true, Triggered: true);
+            case "activated and triggered abilities": return new Abilities(Activated: true, Triggered: true);
+            case "activated abilities": return new Abilities(Activated: true, Triggered: false);
+            case "triggered abilities": return new Abilities(Activated: false, Triggered: true);
         }
         if (ManaValue.Match(q) is { Success: true } mv) return new ManaValueAtLeast(int.Parse(mv.Groups[1].Value));
         if (NonSubtypeCreatures.Match(q) is { Success: true } ns && TryParseSubtype(ns.Groups[1].Value, out var not))
@@ -241,14 +273,14 @@ public abstract record ProtectionQuality
         public static IReadOnlyCollection<CardType> Types(object source) => Card(source) switch
         {
             Permanent { ActiveEffects: { } fx } p => fx.Compute(p).Types,
-            { } c => c.CardTypes.ToList(),
+            { } c => CurrentTypes.Types(c),
             null => Array.Empty<CardType>(),
         };
 
         public static IReadOnlySet<CardSubtype> Subtypes(object source) => Card(source) switch
         {
             Permanent p => p.GetEffectiveSubtypes(),
-            { } c => c.Subtypes.ToHashSet(),
+            { } c => CurrentTypes.Subtypes(c).ToHashSet(),
             null => new HashSet<CardSubtype>(),
         };
 

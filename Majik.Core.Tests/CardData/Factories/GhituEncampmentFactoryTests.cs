@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -26,8 +27,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// <see cref="RestlessSpireFactory"/>: unconditional ETB-tapped, a {T}: Add
 /// {R} mana ability (from the embedded JSON definition), and a {1}{R}:
 /// animate-until-EOT activated ability registering
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — Creature + Warrior +
-/// First Strike) + <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — 2/1).
+/// <see cref="TypeEffects.Animation"/> (Layer 4 — Creature + Warrior +
+/// First Strike) + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — 2/1).
 ///
 /// Distinct from the dual-land cycle: mono-red (one mana ability), animates
 /// to a Warrior (not Elemental), and has no printed attack trigger.
@@ -126,7 +127,7 @@ public class GhituEncampmentFactoryTests
         AnimateOf(land).Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         animateEffect.Should().NotBeNull();
         animateEffect!.Layer.Should().Be(Layer.Type);
@@ -135,7 +136,7 @@ public class GhituEncampmentFactoryTests
         animateEffect.Keywords.Should().Contain("First Strike");
 
         var ptEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .SingleOrDefault(e => e.NewPower == 2 && e.NewToughness == 1);
         ptEffect.Should().NotBeNull();
         ptEffect!.Layer.Should().Be(Layer.PT_SetBase);
@@ -155,7 +156,7 @@ public class GhituEncampmentFactoryTests
         effects.ExpireEndOfTurn();
 
         GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
 

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Towering Indrik	hash	86137c0b709ae651	
+Towering Indrik	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Creature — Beast 2/4
+Towering Indrik	1	family:combat-keyword(reach)	Reach

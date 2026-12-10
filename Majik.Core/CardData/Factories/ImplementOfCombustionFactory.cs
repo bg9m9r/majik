@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -144,16 +145,12 @@ public static class ImplementOfCombustionFactory
                 new ManaCostCost("{R}"),
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(impl, eventBus),
+                AdditionalCost.Sacrifice(impl),
             },
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target player or planeswalker")),
             });
 
         impl.AddAbility(damageAbility);
@@ -167,9 +164,9 @@ public static class ImplementOfCombustionFactory
         // the engine evaluates pre- or post-move (mirrors Ichor Wellspring's
         // LTB trigger).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             "Implement of Combustion: draw a card on LTB battlefield->graveyard",
-            () => Fx.DrawCards(owner, 1));
+            rc => Fx.DrawCards(rc.You(impl), 1)); // CR 603.10a, 109.5
 
         var diesTrigger = new TriggeredAbility(
             source: impl,
@@ -192,7 +189,7 @@ public static class ImplementOfCombustionFactory
     /// <para>
     /// CR 701.16a — when an <paramref name="eventBus"/> is supplied (the prod
     /// effects-aware build), route the resolve-time self-sacrifice through the
-    /// bus-aware <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/> so a
+    /// bus-aware <see cref="Fx.Sacrifice(ICard)"/> so a
     /// <see cref="PermanentSacrificedEvent"/> is published for aristocrat
     /// payoffs (Mayhem Devil, Blood Artist, It That Betrays). In the live
     /// activation path the SAC COST already moved the artifact off the
@@ -207,7 +204,7 @@ public static class ImplementOfCombustionFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(impl, impl.Controller ?? owner, eventBus);
+            Fx.Sacrifice(impl);
             return;
         }
 

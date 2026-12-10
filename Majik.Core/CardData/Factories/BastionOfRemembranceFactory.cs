@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
@@ -118,7 +119,7 @@ public static class BastionOfRemembranceFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 white Human Soldier creature token",
-            rc => CreateHumanSoldierToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateHumanSoldierToken(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -137,12 +138,13 @@ public static class BastionOfRemembranceFactory
         // Plain "a creature you control" — creatures only (no planeswalker
         // clause, unlike Cruel Celebrant).
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
-            return ReferenceEquals(e.Card.Controller, owner);
+            if (!e.LkiHasType(CardType.Creature)) return false;
+            // "you control": the source's controller now (CR 603.2, 109.5), the creature's as it died (CR 603.10a).
+            return ReferenceEquals(e.LkiController, Triggers.You(ability, owner));
         });
 
         var drainEffect = new Effect(
@@ -154,12 +156,12 @@ public static class BastionOfRemembranceFactory
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549). The
                 // lifegain side always fires.
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card); // CR 603.10a, 109.5: its controller as it died
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(DrainAmount);
+                    Fx.LoseLife(opp, DrainAmount);
                 }
-                controller.GainLife(GainAmount);
+                Fx.GainLife(controller, GainAmount);
                 return ValueTask.CompletedTask;
             });
 

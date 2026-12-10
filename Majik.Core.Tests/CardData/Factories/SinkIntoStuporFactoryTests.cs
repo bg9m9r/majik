@@ -13,6 +13,9 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport.Blocking;
+using Majik.Core.Payments;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -129,7 +132,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { bobSpell } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -155,7 +158,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
         // Deliberately NOT pushed.
 
         var def = SinkIntoStuporFactory.BuildDefinition(alice, o => o, stack);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bobSpell } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bobSpell } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -179,7 +182,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
         bob.Zones.Battlefield.AddCard(bear);
 
         var def = SinkIntoStuporFactory.BuildDefinition(alice, o => o, stack: null);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -206,7 +209,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
         bob.Zones.Battlefield.AddCard(island);
 
         var def = SinkIntoStuporFactory.BuildDefinition(alice, o => o, stack: null);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -228,7 +231,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
         stack.Push(aliceSpell);
 
         var def = SinkIntoStuporFactory.BuildDefinition(alice, o => o, stack);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { aliceSpell } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { aliceSpell } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -283,7 +286,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
             currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain,
             stack: stack);
 
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(bobSpell, "opponent-controlled spell on the stack is a candidate");
         candidates.Should().Contain(bobBear, "opponent-controlled nonland permanent is a candidate");
@@ -378,7 +381,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "Soporific Springs enters untapped when the controller pays 3 life");
@@ -402,7 +405,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "Soporific Springs enters tapped when the controller declines to pay 3 life");
@@ -430,7 +433,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             $"Soporific Springs enters tapped when controller can't pay 3 life (life={alice.LifeTotal})");
@@ -457,7 +460,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "at exactly 3 life the payment is legal — enters untapped");
@@ -481,7 +484,7 @@ public class SinkIntoStuporFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "no agent registered → default decline → enters tapped");

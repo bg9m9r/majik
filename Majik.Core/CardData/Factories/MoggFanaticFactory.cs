@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -154,7 +155,7 @@ public static class MoggFanaticFactory
                     // overload when a bus is wired so PermanentSacrificedEvent
                     // fires crediting the controller; bus-less = move only.
                     var controller = card.Controller ?? owner;
-                    if (eventBusInPlay != null) Fx.Sacrifice(card, controller, eventBusInPlay);
+                    if (eventBusInPlay != null) Fx.Sacrifice(card);
                     else Fx.Sacrifice(card);
                 }
 
@@ -172,16 +173,12 @@ public static class MoggFanaticFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { pingEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         card.AddAbility(pingAbility);

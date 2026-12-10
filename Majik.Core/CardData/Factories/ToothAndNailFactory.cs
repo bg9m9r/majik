@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -236,31 +237,33 @@ public static class ToothAndNailFactory
     private static async ValueTask<List<ICard>> PickUpToTwoCreaturesAsync(IZone zone, Player caster, string kindLabel, ResolutionContext ctx)
     {
         var picks = new List<ICard>(capacity: MaxCreaturesPerMode);
-        var agent = ctx.AgentFor(caster);
-
         // First pick — agent may decline (return null) for "up to two".
-        var first = await PickOneAsync(zone, agent, kindLabel, excluded: null, ctx).ConfigureAwait(false);
+        var first = await PickOneAsync(zone, caster, kindLabel, excluded: null, ctx).ConfigureAwait(false);
         if (first != null) picks.Add(first);
 
         // Second pick — exclude the first.
         if (picks.Count > 0)
         {
-            var second = await PickOneAsync(zone, agent, kindLabel, excluded: picks[0], ctx).ConfigureAwait(false);
+            var second = await PickOneAsync(zone, caster, kindLabel, excluded: picks[0], ctx).ConfigureAwait(false);
             if (second != null) picks.Add(second);
         }
         return picks;
     }
 
-    private static async ValueTask<ICard?> PickOneAsync(IZone zone, IPlayerAgent? agent, string kindLabel, ICard? excluded, ResolutionContext ctx)
+    private static async ValueTask<ICard?> PickOneAsync(IZone zone, Player caster, string kindLabel, ICard? excluded, ResolutionContext ctx)
     {
         var candidates = zone.GetCards()
             .Where(c => IsCreature(c) && (excluded == null || !ReferenceEquals(c, excluded)))
             .ToList();
         if (candidates.Count == 0) return null;
 
-        if (agent == null) return candidates[0];
-        return await agent.ChooseLibraryPickAsync(ctx.Game, candidates, kindLabel)
-            .ConfigureAwait(false);
+        if (!ctx.Decisions.IsSeated(caster)) return candidates[0];
+        // The search finds in the library; the second mode picks from the hand.
+        return zone.Type == ZoneType.Hand
+            ? await ctx.Decisions.MayFromHandAsync(caster, candidates, BotIntent.CheatIntoPlay, ctx.Ct)
+                .ConfigureAwait(false)
+            : await ctx.Decisions.SearchLibraryAsync(caster, ctx.Game, candidates, kindLabel, ctx.Ct)
+                .ConfigureAwait(false);
     }
 
     private static void PutCreaturesOntoBattlefield(List<ICard> picks, Player caster)

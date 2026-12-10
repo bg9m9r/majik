@@ -1,0 +1,36 @@
+{
+  "/matches/{id}/play-draw": {
+    "post": {
+      "operationId": "ChoosePlayOrDraw",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "id",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/PlayDrawRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    }
+  }
+}

@@ -28,16 +28,18 @@ namespace Majik.Core.Tests.CardData;
 /// - <see cref="NamedCardFactory"/> dispatch.
 /// - Dual mana ability ({T}: Add {B} or {R}) + animate ability +
 ///   attack-trigger shape.
-/// - Animate registers a <see cref="ManlandCycleAnimateEffect"/> +
-///   <see cref="ManlandCycleBecomesPTEffect"/>:
+/// - Animate registers a <see cref="TypeEffects.Animation"/> +
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>:
 ///     * Adds Creature type + Insect subtype + Menace keyword on Layer 4.
 ///     * Records 2/3 base P/T on Layer 7b.
 /// - Unconditional ETB-tapped.
 /// - Attack trigger is a rummage loot (discard a card, if you do draw one).
 /// </summary>
-public class RestlessVentsTests
+public class RestlessVentsTests : IDisposable
 {
     private readonly Player _alice = new("Alice", 20);
+
+    public void Dispose() => Majik.Core.Players.Agents.AgentRegistry.Clear();
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -142,6 +144,7 @@ public class RestlessVentsTests
     [Fact]
     public void RestlessVents_AttackTrigger_DiscardsThenDraws()
     {
+        Majik.Core.Players.Agents.AgentRegistry.Set(_alice, new Majik.Core.Players.Agents.ScriptedAgent());
         var land = RestlessVentsFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(land);
         land.SetZone(ZoneType.Battlefield);

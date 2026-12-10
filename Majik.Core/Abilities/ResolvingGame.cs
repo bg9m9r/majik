@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Majik.Core.CardData;
 using Majik.Core.Effects;
+using Majik.Core.Game;
 using Majik.Core.Players;
 
 namespace Majik.Core.Abilities;
@@ -32,7 +33,7 @@ public static class ResolvingGame
     /// <summary>The services of the game the effect resolves in; null outside
     /// a game.</summary>
     public static GameServices? Services(ResolutionContext ctx) =>
-        Seat(ctx)?.Game;
+        Seat(ctx)?.Game?.Services;
 
     /// <summary>The replacement bus of the game the effect resolves in; null
     /// outside a game (a bare unit test with no bus attached).</summary>
@@ -76,4 +77,16 @@ public static class ResolvingGame
     [return: NotNullIfNotNull(nameof(built))]
     public static Majik.Core.Stack.Stack? Stack(ResolutionContext ctx, Majik.Core.Stack.Stack? built) =>
         Services(ctx)?.Stack ?? built;
+
+    /// <summary>
+    /// CR 603.3 — "that spell": the spell of the card this firing's condition
+    /// stamped (<see cref="TriggeredAbility.SetTriggeringObject(Cards.Card)"/>),
+    /// if it is still on <paramref name="stack"/>. Never a copy of it, which
+    /// shares the card (CR 707.10) but was not what the event named. #5051
+    /// gives the firing the stack object itself, abilities included.
+    /// </summary>
+    internal static Majik.Core.Spells.ISpell? TriggeringSpell(ResolutionContext ctx, Majik.Core.Stack.Stack stack) =>
+        stack.GetAll().OfType<Majik.Core.Spells.ISpell>().SingleOrDefault(s =>
+            s is not Majik.Core.Spells.Spell { IsCopy: true }
+            && ReferenceEquals(s.Card, ctx.TriggeringObject?.Card));
 }

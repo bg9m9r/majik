@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -24,7 +25,7 @@ public class EngineSimulatorDeterminizationTests
     private static readonly EmbeddedCardRepository Repo = new();
     private static readonly ScryfallCardFactory Factory = new(Repo);
 
-    private static ICard Build(string name, Player owner) => Factory.Create(name, owner);
+    private static ICard Build(string name, Player owner) => owner.Game!.CreateCard(owner, name);
 
     /// <summary>
     /// Two-seat board: searched seat with a known hand + library; opponent with a
@@ -33,22 +34,23 @@ public class EngineSimulatorDeterminizationTests
     /// </summary>
     private static SimState BuildRoot(out Player self, out Player opp, int? worldSeed = null)
     {
-        self = new Player("Self", 20);
-        opp = new Player("Opp", 20);
+        var game = new TestGame();
+        self = game.Alice;
+        opp = game.Bob;
 
         foreach (var n in new[] { "Mountain", "Lightning Bolt" })
-            self.Zones.Hand.AddCard(Build(n, self));
+            game.Place(self, Build(n, self), ZoneType.Hand);
         foreach (var n in new[] { "Mountain", "Mountain", "Goblin Guide", "Lightning Bolt" })
-            self.Zones.GetZone(ZoneType.Library).AddCard(Build(n, self));
+            game.Place(self, Build(n, self), ZoneType.Library);
 
         // Opponent ACTUAL hand: distinctive cards that are NOT in the Burn decklist,
         // so the perfect-info assertion (hand unchanged) is meaningful — a resample
         // would necessarily replace them with Burn cards.
         var actualHand = new[] { "Island", "Counterspell", "Llanowar Elves" };
         foreach (var n in actualHand)
-            opp.Zones.Hand.AddCard(Build(n, opp));
+            game.Place(opp, Build(n, opp), ZoneType.Hand);
         foreach (var n in new[] { "Island", "Island", "Counterspell" })
-            opp.Zones.GetZone(ZoneType.Library).AddCard(Build(n, opp));
+            game.Place(opp, Build(n, opp), ZoneType.Library);
 
         var players = new[] { self, opp };
         var root = SimState.Capture(

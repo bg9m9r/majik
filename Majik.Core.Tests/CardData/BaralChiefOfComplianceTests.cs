@@ -17,6 +17,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -43,19 +44,19 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BaralChiefOfComplianceTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static void PutOnBattlefield(Player owner, Card card)
+    private void PutOnBattlefield(Player owner, Card card)
     {
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
     }
 
     [Fact]
     public void Baral_Identity_LegendaryHumanWizard_1_3_AtCost1U()
     {
-        var b = BaralChiefOfComplianceFactory.Create(_alice);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
 
         b.Name.Should().Be("Baral, Chief of Compliance");
         b.ManaCost.Should().Be("{1}{U}");
@@ -88,7 +89,7 @@ public class BaralChiefOfComplianceTests
     [Fact]
     public void InstantCast_GenericReducedByOne()
     {
-        var baral = BaralChiefOfComplianceFactory.Create(_alice);
+        var baral = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
         PutOnBattlefield(_alice, baral);
 
         var cancel = new Instant("Cancel", "{1}{U}{U}");
@@ -105,7 +106,7 @@ public class BaralChiefOfComplianceTests
     [Fact]
     public void SorceryCast_GenericReducedByOne()
     {
-        var baral = BaralChiefOfComplianceFactory.Create(_alice);
+        var baral = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
         PutOnBattlefield(_alice, baral);
 
         var mindRot = new Sorcery("Mind Rot", "{2}{B}");
@@ -122,7 +123,7 @@ public class BaralChiefOfComplianceTests
     [Fact]
     public void CreatureCast_NoReduction()
     {
-        var baral = BaralChiefOfComplianceFactory.Create(_alice);
+        var baral = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
         PutOnBattlefield(_alice, baral);
 
         var creature = new Creature("Test Beast", "{2}{G}", power: 3, toughness: 3);
@@ -139,9 +140,8 @@ public class BaralChiefOfComplianceTests
     [Fact]
     public void OffBattlefield_NoReduction()
     {
-        var baral = BaralChiefOfComplianceFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(baral);
-        baral.SetZone(ZoneType.Hand);
+        var baral = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
+        _game.Place(_alice, baral, ZoneType.Hand);
 
         var sorcery = new Sorcery("Mind Rot", "{2}{B}");
         sorcery.SetOwner(_alice);
@@ -159,8 +159,8 @@ public class BaralChiefOfComplianceTests
         // Baral + Goblin Electromancer = two reducers, each contributing
         // {1} → {2} total reduction. CR 117.7 stacks additively per
         // CostReduction.GetEffectiveCost.
-        var baral = BaralChiefOfComplianceFactory.Create(_alice);
-        var mancer = GoblinElectromancerFactory.Create(_alice);
+        var baral = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
+        var mancer = (Creature)_game.Game.CreateCard(_alice, "Goblin Electromancer");
         PutOnBattlefield(_alice, baral);
         PutOnBattlefield(_alice, mancer);
 
@@ -178,7 +178,7 @@ public class BaralChiefOfComplianceTests
     [Fact]
     public void RedInstant_FloorsAtZero_ColouredPipUntouched()
     {
-        var baral = BaralChiefOfComplianceFactory.Create(_alice);
+        var baral = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
         PutOnBattlefield(_alice, baral);
 
         var bolt = new Instant("Lightning Bolt", "{R}");
@@ -197,7 +197,7 @@ public class BaralChiefOfComplianceTests
     {
         // Bob controls Baral; Alice casts an instant. The rider is scoped
         // to the controller's battlefield, so Alice gets no discount.
-        var bobBaral = BaralChiefOfComplianceFactory.Create(_bob);
+        var bobBaral = (Creature)_game.Game.CreateCard(_bob, "Baral, Chief of Compliance");
         PutOnBattlefield(_bob, bobBaral);
 
         var aliceCancel = new Instant("Cancel", "{1}{U}{U}");
@@ -221,7 +221,7 @@ public class BaralChiefOfComplianceTests
     [Fact]
     public void Baral_HasCounterLootTrigger()
     {
-        var b = BaralChiefOfComplianceFactory.Create(_alice);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
 
         b.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "the counter → loot trigger is attached");
@@ -233,32 +233,27 @@ public class BaralChiefOfComplianceTests
         // Full counter flow: Alice's Counterspell (resolving via the
         // StackResolver) counters Bob's spell. Alice's Baral sees its
         // controller's counter and loots 1 (draw a card, then discard one).
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new Majik.Core.Services.StackResolver(bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var resolver = _game.Services.Resolver;
 
-        var baral = BaralChiefOfComplianceFactory.Create(_alice);
+        var baral = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
         PutOnBattlefield(_alice, baral);
         triggers.BindCard(baral);
 
         // Give Alice a library card to draw + a hand card to discard so the
         // loot can resolve fully.
         var libraryCard = new Instant("Opt", "{U}");
-        libraryCard.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(libraryCard);
-        libraryCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, libraryCard, ZoneType.Library);
 
         var handCard = new Sorcery("Divination", "{2}{U}");
-        handCard.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(handCard);
-        handCard.SetZone(ZoneType.Hand);
+        _game.Place(_alice, handCard, ZoneType.Hand);
 
         // Bob's spell on the stack (the target to be countered).
         var bobBolt = new Instant("Lightning Bolt", "{R}");
         bobBolt.SetOwner(_bob);
         bobBolt.SetController(_bob);
-        bobBolt.SetZone(ZoneType.Stack);
+        _game.Place(_bob, bobBolt, ZoneType.Stack);
         var bobSpell = new Majik.Core.Spells.Spell(bobBolt, _bob);
         stack.Push(bobSpell);
 
@@ -266,10 +261,12 @@ public class BaralChiefOfComplianceTests
         // Bob's spell. We model the Counterspell as a Spell whose resolution
         // calls Fx.Counter; here we use the canonical CounterTargetSpell from
         // the named Counterspell factory shape by resolving an effect.
+        // Bob owns the card Alice controls, so as it resolves it goes to his
+        // graveyard (CR 608.2n) and hers holds only what the loot discards.
         var counterCard = new Instant("Counterspell", "{U}{U}");
-        counterCard.SetOwner(_alice);
+        counterCard.SetOwner(_bob);
         counterCard.SetController(_alice);
-        counterCard.SetZone(ZoneType.Stack);
+        _game.Place(_alice, counterCard, ZoneType.Stack);
         var counterSpell = new Majik.Core.Spells.Spell(
             counterCard, _alice,
             effects: new IEffect[]
@@ -280,6 +277,7 @@ public class BaralChiefOfComplianceTests
 
         // Resolve the top object (Alice's Counterspell). During its resolution
         // it counters Bob's spell, which fires Baral's trigger onto the stack.
+        _game.Script(_alice).QueueYesNo(true);
         await resolver.ResolveTopAsync(stack, agentLookup: _ => null);
         triggers.PutPendingTriggersOnStack(_alice);
         await resolver.ResolveAllAsync(stack, agentLookup: _ => null);
@@ -299,11 +297,10 @@ public class BaralChiefOfComplianceTests
     {
         // Bob's counter (countering controller = Bob) must NOT trigger
         // Alice's Baral. Drive the event directly to isolate the predicate.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var baral = BaralChiefOfComplianceFactory.Create(_alice);
+        var baral = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
         PutOnBattlefield(_alice, baral);
         triggers.BindCard(baral);
 
@@ -322,11 +319,10 @@ public class BaralChiefOfComplianceTests
     [Fact]
     public void Baral_WhenYourCounter_TriggerGoesPending()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var baral = BaralChiefOfComplianceFactory.Create(_alice);
+        var baral = (Creature)_game.Game.CreateCard(_alice, "Baral, Chief of Compliance");
         PutOnBattlefield(_alice, baral);
         triggers.BindCard(baral);
 

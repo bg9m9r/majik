@@ -20,7 +20,7 @@ namespace Majik.Core.CardData;
 ///
 /// The bulk of the dispatch table is generated at compile time by
 /// <c>Majik.Core.SourceGen.NamedCardFactoryGenerator</c>, which scans
-/// every class annotated with <see cref="Factories.CardNameAttribute"/>
+/// every class annotated with <see cref="CardNameAttribute"/>
 /// and emits a partial <c>CreateGenerated</c> method on this class.
 /// Adding a new named-card factory is therefore "drop a file with
 /// <c>[CardName("...")]</c>" — no edits to this file required.
@@ -87,7 +87,7 @@ public static partial class NamedCardFactory
             if (withEffects != null)
             {
                 withEffects.SetOwner(owner);
-                if (withEffects is Land && withEffects.HasSupertype(CardSupertype.Basic))
+                if (BuiltCard.AsLand(withEffects) is not null && withEffects.HasSupertype(CardSupertype.Basic))
                 {
                     AttachBasicLandMana(withEffects, owner);
                 }
@@ -135,7 +135,7 @@ public static partial class NamedCardFactory
 
         card.SetOwner(owner);
 
-        if (card is Land && card.HasSupertype(CardSupertype.Basic))
+        if (BuiltCard.AsLand(card) is not null && card.HasSupertype(CardSupertype.Basic))
         {
             AttachBasicLandMana(card, owner);
         }
@@ -157,12 +157,12 @@ public static partial class NamedCardFactory
             return;
         }
 
-        var color = land.HasSubtype(CardSubtype.Mountain) ? "R"
-                  : land.HasSubtype(CardSubtype.Forest)   ? "G"
-                  : land.HasSubtype(CardSubtype.Plains)   ? "W"
-                  : land.HasSubtype(CardSubtype.Island)   ? "U"
-                  : land.HasSubtype(CardSubtype.Swamp)    ? "B"
-                  : land.HasSubtype(CardSubtype.Wastes)   ? "C"
+        var color = CurrentTypes.HasSubtype(land, CardSubtype.Mountain) ? "R"
+                  : CurrentTypes.HasSubtype(land, CardSubtype.Forest)   ? "G"
+                  : CurrentTypes.HasSubtype(land, CardSubtype.Plains)   ? "W"
+                  : CurrentTypes.HasSubtype(land, CardSubtype.Island)   ? "U"
+                  : CurrentTypes.HasSubtype(land, CardSubtype.Swamp)    ? "B"
+                  : CurrentTypes.HasSubtype(land, CardSubtype.Wastes)   ? "C"
                   : null;
 
         if (color != null)

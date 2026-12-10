@@ -21,8 +21,16 @@ namespace Majik.Core.Effects;
 /// directly by a single damage spell or combat damage step).
 /// </summary>
 public sealed class PreventNextDamageFromChosenSourceShield
-    : IDamagePrevention, IEndOfTurnExpirable
+    : IDamagePrevention, IEndOfTurnExpirable, IReplacementSource
 {
+    public DamageIntent? Preview(DamageIntent intent, IReadOnlyList<object> history) => null;
+
+    public string? Instead(DamageIntent intent) =>
+        OnPrevent is null ? null : $"and {Source?.Name ?? "the shield"} does the rest";
+
+    /// <inheritdoc />
+    public Majik.Core.Cards.ICard? Source { get; }
+
     /// <summary>
     /// The player the damage is being prevented for ("you" in oracle
     /// text). v1 templates target the caster.
@@ -39,8 +47,10 @@ public sealed class PreventNextDamageFromChosenSourceShield
 
     public PreventNextDamageFromChosenSourceShield(
         Player beneficiary,
-        Action<int, DamageIntent>? onPrevent = null)
+        Action<int, DamageIntent>? onPrevent = null,
+        Majik.Core.Cards.ICard? source = null)
     {
+        Source = source;
         Beneficiary = beneficiary ?? throw new ArgumentNullException(nameof(beneficiary));
         OnPrevent = onPrevent;
     }

@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -111,23 +112,17 @@ public static class ExpressiveIterationFactory
         var peeked = ScryAction.Peek(caster, LookAtCount).ToList();
         if (peeked.Count == 0) return;
 
-        agent = ctx.AgentFor(caster) ?? agent;
+        var decisions = agent is null || ctx.Decisions.IsSeated(caster) ? ctx.Decisions : AgentDecisions.Of(agent);
 
         // ── Slot 1: one card → hand ──────────────────────────────────────
         ICard pickForHand;
-        if (agent != null && peeked.Count > 0)
+        if (decisions.IsSeated(caster) && peeked.Count > 0)
         {
             // TODO: drop sync-over-async once IEffect.Execute becomes async.
-            var chosen = await agent.ChooseLibraryPickAsync(
-                ctx.Game,
-                candidates: peeked,
-                kindLabel: "card to put into your hand")
-                .ConfigureAwait(false);
-
-            // Defensive: fall back to first if agent returns null or invalid.
-            pickForHand = chosen != null && peeked.Contains(chosen)
-                ? chosen
-                : peeked[0];
+            pickForHand = (await decisions.FromLookedAtAsync(
+                caster, ctx.Game, peeked, peeked,
+                "card to put into your hand", ctx.Ct, mayDecline: false)
+                .ConfigureAwait(false))!;
         }
         else
         {
@@ -143,18 +138,13 @@ public static class ExpressiveIterationFactory
 
         // ── Slot 2: one card → bottom of library ─────────────────────────
         ICard pickForBottom;
-        if (agent != null && remaining.Count > 0)
+        if (decisions.IsSeated(caster) && remaining.Count > 0)
         {
             // TODO: drop sync-over-async once IEffect.Execute becomes async.
-            var chosen = await agent.ChooseLibraryPickAsync(
-                ctx.Game,
-                candidates: remaining,
-                kindLabel: "card to put on the bottom of your library")
-                .ConfigureAwait(false);
-
-            pickForBottom = chosen != null && remaining.Contains(chosen)
-                ? chosen
-                : remaining[0];
+            pickForBottom = (await decisions.FromLookedAtAsync(
+                caster, ctx.Game, remaining, remaining,
+                "card to put on the bottom of your library", ctx.Ct, mayDecline: false)
+                .ConfigureAwait(false))!;
         }
         else
         {
@@ -166,7 +156,6 @@ public static class ExpressiveIterationFactory
         // library at peek-position), then re-add at the tail.
         caster.Zones.Library.RemoveCard(pickForBottom);
         caster.Zones.Library.AddCard(pickForBottom);
-        pickForBottom.SetZone(ZoneType.Library);
 
         var forExile = remaining.Where(c => !ReferenceEquals(c, pickForBottom)).ToList();
         if (forExile.Count == 0) return;

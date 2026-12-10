@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -11,10 +12,12 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public sealed class EmblemTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Emblem_HoldsAbilities()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var ability = new KeywordAbility("Lifelink", null, alice);
 
         var emblem = new Emblem(alice, "Test Emblem", new IAbility[] { ability });
@@ -28,7 +31,7 @@ public sealed class EmblemTests
     [Fact]
     public void Emblem_WithNoAbilities_HasEmptyAbilityList()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var emblem = new Emblem(alice, "Empty Emblem", Array.Empty<IAbility>());
 
@@ -38,7 +41,7 @@ public sealed class EmblemTests
     [Fact]
     public void Emblem_WithNullAbilities_HasEmptyAbilityList()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var emblem = new Emblem(alice, "Null Abilities Emblem", null!);
 
@@ -56,7 +59,7 @@ public sealed class EmblemTests
     [Fact]
     public void Emblem_NullSourceName_TreatedAsEmpty()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var emblem = new Emblem(alice, null!, Array.Empty<IAbility>());
 
@@ -66,7 +69,7 @@ public sealed class EmblemTests
     [Fact]
     public void Emblem_HasUniqueId()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var a = new Emblem(alice, "Emblem A", Array.Empty<IAbility>());
         var b = new Emblem(alice, "Emblem B", Array.Empty<IAbility>());
@@ -77,7 +80,7 @@ public sealed class EmblemTests
     [Fact]
     public void Player_AddEmblem_StoresInCollection()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var emblem = new Emblem(alice, "Test", Array.Empty<IAbility>());
 
         alice.AddEmblem(emblem);
@@ -89,7 +92,7 @@ public sealed class EmblemTests
     [Fact]
     public void Player_AddEmblem_SupportsMultipleEmblems()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var emblem1 = new Emblem(alice, "Emblem 1", Array.Empty<IAbility>());
         var emblem2 = new Emblem(alice, "Emblem 2", Array.Empty<IAbility>());
 
@@ -102,7 +105,7 @@ public sealed class EmblemTests
     [Fact]
     public void Player_AddEmblem_NullEmblem_Throws()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var act = () => alice.AddEmblem(null!);
 
@@ -112,7 +115,7 @@ public sealed class EmblemTests
     [Fact]
     public void Player_Emblems_StartsEmpty()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         alice.Emblems.Should().BeEmpty();
     }
@@ -120,7 +123,7 @@ public sealed class EmblemTests
     [Fact]
     public void Emblem_MultipleAbilities_AllStored()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var abilities = new IAbility[]
         {
             new KeywordAbility("Flying", null, alice),

@@ -6,10 +6,12 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
 using Majik.Core.Costs;
+using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -30,13 +32,14 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class AdantoVanguardFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void AdantoVanguard_IsCreature_VampireSoldier_1_1_AtCost1W()
     {
-        var c = AdantoVanguardFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Adanto Vanguard");
 
         c.Name.Should().Be("Adanto Vanguard");
         c.ManaCost.Should().Be("{1}{W}");
@@ -52,7 +55,7 @@ public class AdantoVanguardFactoryTests
     [Fact]
     public void AdantoVanguard_HasOnePayLifeActivatedAbility()
     {
-        var c = AdantoVanguardFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Adanto Vanguard");
 
         var abilities = c.Abilities.OfType<ActivatedAbility>().ToList();
         abilities.Should().HaveCount(1);
@@ -62,9 +65,8 @@ public class AdantoVanguardFactoryTests
     [Fact]
     public void AdantoVanguard_NotAttacking_IsBase1_1()
     {
-        var svc = new ContinuousEffectsService();
-        var combat = new CombatManager(); // no current combat
-        var c = AdantoVanguardFactory.Create(_alice, svc, combat);
+        var svc = _game.Services.Effects;
+        var c = (Creature)_game.Game.CreateCard(_alice, "Adanto Vanguard");
 
         var chars = svc.Compute(c);
         chars.Power.Should().Be(1);
@@ -74,19 +76,13 @@ public class AdantoVanguardFactoryTests
     [Fact]
     public void AdantoVanguard_WhileAttacking_Gets3_1()
     {
-        var svc = new ContinuousEffectsService();
-        var combat = new CombatManager();
-        var c = AdantoVanguardFactory.Create(_alice, svc, combat);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
-        c.ClearSummoningSickness(); // CR 302.6 — eligible to attack.
+        var svc = _game.Services.Effects;
+        var c = (Creature)_game.Game.CreateCard(_alice, "Adanto Vanguard");
+        _game.Place(_alice, c);
 
-        // Declare the Vanguard as an attacker against Bob.
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(c, targetPlayer: _bob),
-        });
+        // What the game's combat records as the Vanguard is declared (CR 508.1).
+        LiveAttack.Declare(_alice, _bob, c);
+        _game.Services.EventBus.Publish(new CreatureAttacksEvent(c, _bob));
 
         var chars = svc.Compute(c);
         chars.Power.Should().Be(3, "attacking it gets +2/+0");
@@ -94,13 +90,11 @@ public class AdantoVanguardFactoryTests
     }
 
     [Fact]
-    public void AdantoVanguard_PayLife_GrantsIndestructibleEOT()
+    public async Task AdantoVanguard_PayLife_GrantsIndestructibleEOT()
     {
-        var svc = new ContinuousEffectsService();
-        var combat = new CombatManager();
-        var c = AdantoVanguardFactory.Create(_alice, svc, combat);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        var svc = _game.Services.Effects;
+        var c = (Creature)_game.Game.CreateCard(_alice, "Adanto Vanguard");
+        _game.Place(_alice, c);
 
         svc.Compute(c).Keywords.Should().NotContain("Indestructible");
 
@@ -110,7 +104,7 @@ public class AdantoVanguardFactoryTests
         cost.Pay(_alice);
         _alice.LifeTotal.Should().Be(16);
 
-        foreach (var e in ability.Effects) e.Execute();
+        await ability.ResolveAsync(_game.Script(_alice), _game.Context(_alice));
 
         svc.Compute(c).Keywords.Should().Contain("Indestructible");
     }
@@ -118,8 +112,9 @@ public class AdantoVanguardFactoryTests
     [Fact]
     public void AdantoVanguard_PayLife_CannotPayWithoutEnoughLife()
     {
-        var lowLife = new Player("Low", 3);
-        var c = AdantoVanguardFactory.Create(lowLife);
+        var lowLifeGame = new TestGame(alice: new(Life: 3));
+        var lowLife = lowLifeGame.Alice;
+        var c = (Creature)lowLifeGame.Game.CreateCard(lowLife, "Adanto Vanguard");
 
         var cost = c.Abilities.OfType<ActivatedAbility>().Single()
             .Costs.OfType<PayLifeCost>().Single();

@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. This factory
 ///   adds nothing.
 /// - <b>"Elemental creatures you control get +1/+1" (CR 613.7c)</b> — a
-///   <see cref="LordStaticEffect"/> gated on
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> gated on
 ///   <see cref="CardSubtype.Elemental"/> with <c>power: 1, toughness: 1</c>.
 ///   Unlike Lord of Atlantis (symmetric "Other Merfolk"), this anthem is
 ///   scoped to the controller ("you control"), so <c>allPlayers: false,
@@ -82,10 +82,6 @@ namespace Majik.Core.CardData.Factories;
 /// continuous-effect-dependent factory.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Hybrid / Phyrexian blue pips</b>: devotion reads the pure-{U} pip
-///   field only (no hybrid / Phyrexian buckets yet) — the shared devotion gap
-///   documented on
-///   <see cref="NykthosShrineToNyxFactory.ComputeDevotionToColor"/>.
 /// </summary>
 [CardName("Master of Waves")]
 public static class MasterOfWavesFactory
@@ -149,7 +145,7 @@ public static class MasterOfWavesFactory
         // its own minted Elemental tokens DO qualify).
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Elemental,
                 power: 1,
@@ -186,7 +182,7 @@ public static class MasterOfWavesFactory
             rc =>
             {
                 var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var n = NykthosShrineToNyxFactory.ComputeDevotionToColor(
                     controller, ManaColor.Blue);
                 if (n <= 0) return; // CR 122.1c — "create zero tokens" makes none.

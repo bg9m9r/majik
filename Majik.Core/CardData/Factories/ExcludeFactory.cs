@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -77,7 +78,7 @@ public static class ExcludeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature spell", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.CreatureSpell()),
             },
             EffectFactory: p =>
             {
@@ -101,13 +102,7 @@ public static class ExcludeFactory
 
                         // CR 121.1 — "Draw a card." Top-of-library move.
                         // Empty library flags the SBA-driven loss (CR 704.5b).
-                        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            caster.MarkTriedToDrawFromEmptyLibrary();
-                            return;
-                        }
-                        Fx.CompleteDraw(caster, top);
+                        Fx.DrawCards(caster, 1);
                     }),
                 };
             });

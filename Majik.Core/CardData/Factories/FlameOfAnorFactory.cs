@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -106,7 +107,7 @@ public static class FlameOfAnorFactory
     /// the Wizard subtype on the battlefield (CR 205.3m).</summary>
     private static bool ControlsWizard(Player caster) =>
         caster.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Any(c => c.HasSubtype(CardSubtype.Wizard));
 
     /// <summary>
@@ -147,23 +148,29 @@ public static class FlameOfAnorFactory
         var targetRequests = new[]
         {
             // Mode 0 — target player draws two cards.
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.Draw),
+            TargetRequest.For(TargetSpec.Target("target player", min: 0, max: 1), BotIntent.Draw),
             // Mode 1 — destroy target artifact.
-            new TargetRequest(
-                "target artifact", 0, 1, Array.Empty<object>(), BotIntent.Removal,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Artifact))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target artifact",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Artifact))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
             // Mode 2 — 5 damage to target creature.
-            new TargetRequest(
-                "target creature", 0, 1, Array.Empty<object>(), BotIntent.Burn,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Burn),
         };
 
         return new SpellDefinition(
@@ -222,14 +229,7 @@ public static class FlameOfAnorFactory
             // CR 121.1 — two top-of-library draws.
             for (var i = 0; i < 2; i++)
             {
-                var top = target.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 704.5b — drawing from an empty library flags loss.
-                    target.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(target, top);
+                Fx.DrawCards(target, 1);
             }
         });
 

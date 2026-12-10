@@ -19,8 +19,8 @@ namespace Majik.Core.CardData;
 /// <para>Skipped: a composite row ("Front // Back") whose faces the data does
 /// not carry (#3869), and a "*" power or toughness (a characteristic-defining
 /// ability, CR 604.3, which the factory models). The runtime type of the
-/// object the factory built is kept (a Vehicle built as a runtime Creature
-/// stays one, CR 301.7).</para>
+/// object the factory built is kept, so a factory must not build a card as a
+/// class whose type it does not print (a Vehicle is an Artifact, CR 301.7).</para>
 /// </summary>
 public static class PrintedCharacteristics
 {
@@ -46,13 +46,13 @@ public static class PrintedCharacteristics
 
         // Types (CR 205). The runtime class's own type stays.
         var parsed = TypeLineParser.Parse(entity.TypeLine ?? "");
-        var runtimeType = RuntimeType(card);
-        foreach (var t in parsed.Types.Where(t => !concrete.CardTypes.Contains(t)).ToList())
+        var runtimeType = BuiltCard.ClassType(card);
+        foreach (var t in parsed.Types.Where(t => !concrete.PrintedCardTypes.Contains(t)).ToList())
         {
             concrete.AddCardType(t);
             changes.Add($"type +{t}");
         }
-        foreach (var t in concrete.CardTypes.Where(t => !parsed.Types.Contains(t) && t != runtimeType).ToList())
+        foreach (var t in concrete.PrintedCardTypes.Where(t => !parsed.Types.Contains(t) && t != runtimeType).ToList())
         {
             concrete.RemoveCardType(t);
             changes.Add($"type -{t}");
@@ -62,24 +62,23 @@ public static class PrintedCharacteristics
             changes.Add($"supertypes {string.Join(" ", concrete.Supertypes)} -> {string.Join(" ", parsed.Supertypes)}");
             concrete.SetPrintedSupertypes(parsed.Supertypes);
         }
-        if (!SameSet(concrete.Subtypes, parsed.Subtypes) && !KeepsFactorySubtypes(concrete, parsed.Subtypes))
+        if (!SameSet(concrete.PrintedSubtypes, parsed.Subtypes) && !KeepsFactorySubtypes(concrete, parsed.Subtypes))
         {
-            changes.Add($"subtypes {string.Join(" ", concrete.Subtypes)} -> {string.Join(" ", parsed.Subtypes)}");
+            changes.Add($"subtypes {string.Join(" ", concrete.PrintedSubtypes)} -> {string.Join(" ", parsed.Subtypes)}");
             concrete.SetPrintedSubtypes(parsed.Subtypes);
         }
 
         // Power and toughness (CR 208), when printed as numbers.
-        if (card is Creature creature
+        if (card is Permanent body
             && int.TryParse(entity.Power, out var power) && int.TryParse(entity.Toughness, out var toughness)
-            && (creature.BasePower != power || creature.BaseToughness != toughness))
+            && body.PrintedPowerToughness != (power, toughness))
         {
-            changes.Add($"P/T {creature.BasePower}/{creature.BaseToughness} -> {power}/{toughness}");
-            creature.BasePower = power;
-            creature.BaseToughness = toughness;
+            changes.Add($"P/T {body.PrintedPowerToughness?.Power}/{body.PrintedPowerToughness?.Toughness} -> {power}/{toughness}");
+            body.SetPrintedPowerToughness(power, toughness);
         }
 
         // Starting loyalty (CR 306.5b).
-        if (card is Planeswalker walker && entity.Loyalty is int loyalty && walker.StartingLoyalty != loyalty)
+        if (BuiltCard.AsPlaneswalker(card) is { } walker && entity.Loyalty is int loyalty && walker.StartingLoyalty != loyalty)
         {
             changes.Add($"loyalty {walker.StartingLoyalty} -> {loyalty}");
             walker.SetPrintedLoyalty(loyalty);
@@ -112,24 +111,12 @@ public static class PrintedCharacteristics
     public static string Brace(string? cost) =>
         string.IsNullOrEmpty(cost) ? "" : ValueObjects.ManaCost.Parse(cost).ToBraceString();
 
-    private static CardType? RuntimeType(ICard card) => card switch
-    {
-        Creature => CardType.Creature,
-        Land => CardType.Land,
-        Planeswalker => CardType.Planeswalker,
-        Instant => CardType.Instant,
-        Sorcery => CardType.Sorcery,
-        Artifact => CardType.Artifact,
-        Enchantment => CardType.Enchantment,
-        _ => null,
-    };
-
     /// <summary>CR 702.73a — Changeling: a factory that stamps every creature
     /// type as printed subtypes keeps them, as long as it has the data's.</summary>
     private static bool KeepsFactorySubtypes(Card card, IReadOnlyList<CardSubtype> printed) =>
         card.Abilities.OfType<Abilities.KeywordAbility>().Any(k =>
             string.Equals(k.Keyword, "Changeling", StringComparison.OrdinalIgnoreCase))
-        && printed.All(card.Subtypes.Contains);
+        && printed.All(card.PrintedSubtypes.Contains);
 
     private static bool SameSet<T>(IReadOnlyList<T> a, IReadOnlyList<T> b) =>
         a.Distinct().Count() == b.Distinct().Count() && a.All(b.Contains);

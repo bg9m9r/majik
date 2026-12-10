@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -111,17 +112,16 @@ public static class IndomitableCreativityFactory
             HasVariableX: true,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "X target artifacts and/or creatures",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "X target artifacts and/or creatures",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: int.MaxValue),
+                    BotIntent.Removal),
             },
             EffectFactory: p => new IEffect[]
             {
@@ -150,6 +150,7 @@ public static class IndomitableCreativityFactory
         // (Artifact or Creature) permanent on the battlefield. Record
         // its controller for the reveal pass.
         var destroyed = new List<Permanent>();
+        var controllers = new List<Player>();
         foreach (var raw in chosenTargets)
         {
             if (raw is not Permanent perm) continue;
@@ -170,7 +171,7 @@ public static class IndomitableCreativityFactory
             if (perm.Zone != ZoneType.Battlefield && controllerSnapshot != null)
             {
                 destroyed.Add(perm);
-                _lastReveals[perm] = controllerSnapshot;
+                controllers.Add(controllerSnapshot);
             }
         }
 
@@ -178,22 +179,14 @@ public static class IndomitableCreativityFactory
         // controller reveals until a nonland permanent card. CR 701.20a
         // — shuffle after the reveal.
         var reveals = new List<RevealEvent>();
-        foreach (var perm in destroyed)
+        foreach (var controller in controllers)
         {
-            if (!_lastReveals.TryGetValue(perm, out var controller)) continue;
-            _lastReveals.Remove(perm);
-
             var ev = RevealUntilPermanent(controller);
             reveals.Add(ev);
         }
 
         return new IndomitableCreativityResolution(destroyed, reveals);
     }
-
-    // Per-Resolve scratchpad — keyed by destroyed permanent so a single
-    // resolution's pass-1 → pass-2 handoff doesn't leak across calls.
-    // Cleared at the end of Resolve; cleared again in pass-2 per entry.
-    private static readonly Dictionary<Permanent, Player> _lastReveals = new();
 
     /// <summary>
     /// Reveal cards from the top of <paramref name="player"/>'s library
@@ -245,7 +238,6 @@ public static class IndomitableCreativityFactory
         foreach (var c in peeled)
         {
             library.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
 
         // CR 701.20a — shuffle after the reveal.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hover Barrier	hash	54ca0c4b0e55e7ee	
+Hover Barrier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Illusion Wall 0/6
+Hover Barrier	1	family:combat-keyword(defender;flying)	Defender, flying

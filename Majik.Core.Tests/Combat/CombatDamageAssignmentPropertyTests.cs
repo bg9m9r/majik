@@ -2,9 +2,12 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Combat;
+using Majik.Core.Decisions;
+using Majik.Core.Players.Agents;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -21,18 +24,18 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class CombatDamageAssignmentPropertyTests
 {
+    private readonly TestGame _game = new();
     private const int Boards = 500;
 
-    private static Creature Make(Player p, string name, System.Random rng, bool attacker)
+    private static Creature Make(TestGame game, Player p, string name, System.Random rng, bool attacker)
     {
         var c = new Creature(name, "{1}", rng.Next(0, 7), rng.Next(1, 7));
         c.SetOwner(p);
         c.SetController(p);
-        c.SetZone(ZoneType.Battlefield);
         if (attacker && rng.Next(100) < 30) c.AddAbility(new KeywordAbility("Trample", c, p));
         if (rng.Next(100) < 15) c.AddAbility(new KeywordAbility("Deathtouch", c, p));
         if (rng.Next(100) < 20) c.MarkDamage(rng.Next(0, c.Toughness));
-        p.Zones.Battlefield.AddCard(c);
+        game.Place(p, c);
         return c;
     }
 
@@ -53,6 +56,12 @@ public class CombatDamageAssignmentPropertyTests
         }
     }
 
+    private sealed class Dividing(CombatDamageChooser answer) : StubAgent, IPlayerAgent
+    {
+        public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(
+            Majik.Core.Game.GameContext? ctx, CombatDamageChoice choice, CancellationToken ct = default) => answer(choice, ct);
+    }
+
     [Fact]
     public async Task AnyAnswer_DealsALegalAssignment()
     {
@@ -60,14 +69,15 @@ public class CombatDamageAssignmentPropertyTests
         var asked = 0;
         for (var board = 0; board < Boards; board++)
         {
-            var alice = new Player("Alice");
-            var bob = new Player("Bob");
+            using var game = new TestGame();
+            var alice = game.Alice;
+            var bob = game.Bob;
             var attackers = new List<CombatDamageAssignment.AttackingCreature>();
-            var shared = rng.Next(100) < 20 ? Make(bob, "Shared", rng, attacker: false) : null;
+            var shared = rng.Next(100) < 20 ? Make(game, bob, "Shared", rng, attacker: false) : null;
             for (var i = 0; i < rng.Next(1, 4); i++)
             {
-                var a = Make(alice, $"A{i}", rng, attacker: true);
-                var blockers = Enumerable.Range(0, rng.Next(0, 4)).Select(j => (Permanent)Make(bob, $"B{i}{j}", rng, attacker: false)).ToList();
+                var a = Make(game, alice, $"A{i}", rng, attacker: true);
+                var blockers = Enumerable.Range(0, rng.Next(0, 4)).Select(j => (Permanent)Make(game, bob, $"B{i}{j}", rng, attacker: false)).ToList();
                 // A blocker blocking two or more attackers (CR 510.1d).
                 if (shared is not null && rng.Next(2) == 0) blockers.Add(shared);
                 attackers.Add(new CombatDamageAssignment.AttackingCreature(a, bob, blockers, blockers.Count > 0));
@@ -82,7 +92,11 @@ public class CombatDamageAssignmentPropertyTests
                 return Task.FromResult(answer);
             }
 
-            var assigned = await CombatDamageAssignment.AssignAsync(attackers, _ => true, Chooser, Chooser);
+            // As combat asks: through the channel, which judges the answer.
+            var channelled = CombatDamageAssignment.Asking(
+                AgentDecisions.Of(new Dividing(Chooser)), c => ((Permanent)c.Source).Controller!, view: null);
+
+            var assigned = await CombatDamageAssignment.AssignAsync(attackers, _ => true, channelled, channelled);
             asked += answers.Count;
 
             foreach (var a in attackers)
@@ -142,15 +156,14 @@ public class CombatDamageAssignmentPropertyTests
     [Fact]
     public async Task ABlocker_BlockingTwoAttackers_DividesAsTheDefendingPlayerChooses()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         Creature Vanilla(Player p, string name, int power, int toughness)
         {
             var c = new Creature(name, "{1}", power, toughness);
             c.SetOwner(p);
             c.SetController(p);
-            c.SetZone(ZoneType.Battlefield);
-            p.Zones.Battlefield.AddCard(c);
+            _game.Place(p, c);
             return c;
         }
         var a1 = Vanilla(alice, "A1", 2, 2);
@@ -175,14 +188,13 @@ public class CombatDamageAssignmentPropertyTests
         assigned.Where(d => ReferenceEquals(d.Target, wall)).Sum(d => d.Amount).Should().Be(4, "each attacker deals 2 to its lone blocker");
     }
 
-    private static Creature Vanilla(Player p, string name, int power, int toughness, params string[] keywords)
+    private Creature Vanilla(Player p, string name, int power, int toughness, params string[] keywords)
     {
         var c = new Creature(name, "{1}", power, toughness);
         c.SetOwner(p);
         c.SetController(p);
-        c.SetZone(ZoneType.Battlefield);
         foreach (var k in keywords) c.AddAbility(new KeywordAbility(k, c, p));
-        p.Zones.Battlefield.AddCard(c);
+        _game.Place(p, c);
         return c;
     }
 
@@ -194,11 +206,11 @@ public class CombatDamageAssignmentPropertyTests
     [Fact]
     public async Task Trample_AllBlockersGone_AllToThePlayer()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var a = Vanilla(alice, "Trampler", 4, 4, "Trample");
         var gone = Vanilla(bob, "Gone", 1, 1);
-        gone.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, gone, ZoneType.Graveyard);
 
         var assigned = await Default(new CombatDamageAssignment.AttackingCreature(a, bob, new[] { (Permanent)gone }, true));
 
@@ -210,11 +222,11 @@ public class CombatDamageAssignmentPropertyTests
     [Fact]
     public async Task NoTrample_AllBlockersGone_NoDamage()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var a = Vanilla(alice, "Bear", 2, 2);
         var gone = Vanilla(bob, "Gone", 1, 1);
-        gone.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, gone, ZoneType.Graveyard);
 
         var assigned = await Default(new CombatDamageAssignment.AttackingCreature(a, bob, new[] { (Permanent)gone }, true));
 
@@ -227,8 +239,8 @@ public class CombatDamageAssignmentPropertyTests
     [Fact]
     public async Task Trample_MarkedDamage_CountsTowardLethal()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var a = Vanilla(alice, "Trampler", 4, 4, "Trample");
         var giant = Vanilla(bob, "Giant", 3, 3);
         giant.MarkDamage(2);
@@ -246,8 +258,8 @@ public class CombatDamageAssignmentPropertyTests
     [Fact]
     public async Task DeathtouchTrample_OneIsLethal()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var a = Vanilla(alice, "Viper", 4, 2, "Deathtouch", "Trample");
         var bear = Vanilla(bob, "Bear", 2, 2);
         CombatDamageChoice? asked = null;
@@ -266,8 +278,8 @@ public class CombatDamageAssignmentPropertyTests
     [Fact]
     public void Lethal_Deathtouch_IsOne()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var dt = Vanilla(alice, "Deathtoucher", 2, 2, "Deathtouch");
         var big = Vanilla(bob, "Big", 5, 5);
 
@@ -282,13 +294,13 @@ public class CombatDamageAssignmentPropertyTests
     [Fact]
     public async Task Trample_AttackedPlaneswalkerGone_NothingReachesThePlayer()
     {
-        var alice = new Player("Alice");
-        var bob = new Player("Bob");
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var a = Vanilla(alice, "Trampler", 4, 4, "Trample");
         var pw = new Planeswalker("Jace", "2UU", startingLoyalty: 4) { Owner = bob, Controller = bob };
-        pw.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, pw, ZoneType.Graveyard);
         var gone = Vanilla(bob, "Gone", 1, 1);
-        gone.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, gone, ZoneType.Graveyard);
         var memnite = Vanilla(bob, "Memnite", 1, 1);
 
         (await Default(new CombatDamageAssignment.AttackingCreature(a, pw, new[] { (Permanent)gone }, true)))
@@ -301,7 +313,7 @@ public class CombatDamageAssignmentPropertyTests
     public void DefaultDivision_IsAlwaysLegal()
     {
         var rng = new System.Random(41251);
-        var p = new Player("P");
+        var p = _game.Alice;
         for (var i = 0; i < 2000; i++)
         {
             var n = rng.Next(1, 5);

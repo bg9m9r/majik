@@ -1,0 +1,24 @@
+{
+  "properties": {
+    "attackerIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "blockerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "cantBlockAlone": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "blockerId",
+    "attackerIds",
+    "cantBlockAlone"
+  ],
+  "type": "object"
+}

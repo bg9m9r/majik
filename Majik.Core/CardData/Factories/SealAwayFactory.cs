@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -47,9 +48,10 @@ namespace Majik.Core.CardData.Factories;
 ///   <list type="bullet">
 ///     <item>Single 1..1 "target tapped creature an opponent controls"
 ///       <see cref="TargetRequest"/>.</item>
-///     <item>On resolve: CR 608.2b legality re-check (still on the
-///       battlefield, still a creature, still tapped, and — CR 109.5 — still
-///       controlled by an opponent of the Seal Away controller). If legal,
+///     <item>On resolve: the CR 608.2b legality re-check of the target's
+///       riders (still a tapped creature an opponent controls) is the
+///       trigger's own (#4403); the body checks only that it is still on the
+///       battlefield. If legal,
 ///       exile via raw zone move routed through the target's owner's zones. A
 ///       reference to the exiled card AND its owner is captured in a
 ///       per-Seal-Away closure shared with the LTB ability.</item>
@@ -120,14 +122,10 @@ public static class SealAwayFactory
 
                 if (chosen[0][0] is not Permanent target) return;
 
-                // CR 608.2b — illegal-on-resolution checks.
+                // CR 608.2b — "tapped creature an opponent controls" is the
+                // request's rider: the trigger's resolution recheck judges it
+                // (TriggeredAbility.EveryChosenTargetIsIllegal, #4403).
                 if (target.Zone != ZoneType.Battlefield) return;
-                // Printed "creature" — only creatures are legal targets.
-                if (!target.HasType(CardType.Creature)) return;
-                // Printed "tapped" — must still be tapped at resolution.
-                if (!target.IsTapped) return;
-                // CR 109.5 — must be an opponent's permanent at resolution.
-                if (ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
 
                 // CR 701.21 — exile until Seal Away leaves.
                 until.Exile(etbTrigger, target);
@@ -142,12 +140,7 @@ public static class SealAwayFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target tapped creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target tapped creature an opponent controls"), BotIntent.Removal),
             });
 
         card.AddAbility(etbTrigger);

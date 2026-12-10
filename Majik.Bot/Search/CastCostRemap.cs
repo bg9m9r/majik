@@ -46,9 +46,13 @@ internal static class CastCostRemap
             }
         }
 
+        // CR 601.2h — a printed alternative cost holds the objects chosen for
+        // one cast in one game: each copy of the game gets its own, unchosen.
+        if (alternative is PrintedAlternativeCost printed) alternative = printed.ForNewCast();
+
         var additional = action.AdditionalCosts?
             .Select(c => c is KickerAdditionalCost k
-                ? new KickerAdditionalCost(card, k.KickerCost, k.PaidWithManaCost)
+                ? new KickerAdditionalCost(card, k.KickerCost)
                 : c)
             .ToList();
 

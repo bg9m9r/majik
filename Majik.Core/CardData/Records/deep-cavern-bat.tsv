@@ -1,0 +1,5 @@
+card	line	proved by	text
+Deep-Cavern Bat	hash	a97b095bdb4c3bf3	
+Deep-Cavern Bat	0	-	{1}{B} Creature — Bat 1/1
+Deep-Cavern Bat	1	family:combat-keyword(flying;lifelink)	Flying, lifelink
+Deep-Cavern Bat	2	-	When this creature enters, look at target opponent's hand. You may exile a nonland card from it until this creature leaves the battlefield.

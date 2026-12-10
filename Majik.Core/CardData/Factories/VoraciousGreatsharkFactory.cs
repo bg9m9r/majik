@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -149,22 +150,10 @@ public static class VoraciousGreatsharkFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or creature spell",
-                    // Mandatory counter — no "may" rider (MinTargets = 1).
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // Agent-prompt MVP: enumerate every artifact or creature
-                    // spell on the live stack (CR 601.2c — choose-time
-                    // legality). Counter intent in the bot's ranker picks the
-                    // most-expensive eligible spell.
-                    CandidateGatherer: ctx => ctx.Stack.GetAll()
-                        .OfType<ISpell>()
-                        .Where(IsArtifactOrCreatureSpell)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact or creature spell"),
+                    BotIntent.Counter,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Clay Revenant	hash	acab112deccc5754	
+Clay Revenant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact Creature — Golem 1/2
+Clay Revenant	1	family:enters-tapped(this)	This creature enters tapped.
+Clay Revenant	2	family:zone-ability(graveyard;{2}{B})	{2}{B}: Return this card from your graveyard to your hand.

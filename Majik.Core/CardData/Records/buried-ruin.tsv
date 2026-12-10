@@ -1,0 +1,5 @@
+card	line	proved by	text
+Buried Ruin	hash	71e6fefd54e370d4	
+Buried Ruin	0	-	(no mana cost) Land
+Buried Ruin	1	family:tap-for-mana(C)	{T}: Add {C}.
+Buried Ruin	2	-	{2}, {T}, Sacrifice this land: Return target artifact card from your graveyard to your hand.

@@ -7,6 +7,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -19,15 +20,19 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class OptionalChoiceSitesAskThePersonTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    /// <summary>Runs <paramref name="act"/> off the test thread, waits for the
-    /// person's prompt, answers it, and returns the prompt's card name.</summary>
-    private static async Task<string?> AnswerAsync(RemoteAgent remote, Action act, bool answer, Player who)
+    /// <summary>
+    /// Starts <paramref name="act"/> on the test's own flow, answers the
+    /// person's prompt and returns the prompt's card name. The remote seat
+    /// raises its prompt before it first yields, so there is nothing to wait
+    /// for: no thread hop and no clock (#4395: a 10 s wait for a pool thread
+    /// ran out in a loaded full run).
+    /// </summary>
+    private static async Task<string?> AnswerAsync(RemoteAgent remote, Func<Task> act, bool answer, Player who)
     {
-        var run = Task.Run(act);
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!remote.HasPending && !run.IsCompleted && DateTime.UtcNow < deadline) await Task.Delay(5);
+        var run = act();
         remote.HasPending.Should().BeTrue("the person is asked");
         var source = remote.PendingPayload!.YesNoView!.SourceCardName;
         remote.Submit(new ChooseYesNoCommand(answer) { PlayerId = who.Id });
@@ -42,11 +47,16 @@ public class OptionalChoiceSitesAskThePersonTests
     {
         var remote = new RemoteAgent(_alice);
         var squee = SqueeGoblinNabobFactory.Create(_alice, zoneService: null, triggers: null, agent: remote);
-        _alice.Zones.Graveyard.AddCard(squee);
-        squee.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, squee, ZoneType.Graveyard);
+        // A real game builds the card through DeckCardBuilder, which binds the
+        // printed "you may" as the trigger's optional prompt (#4141).
+        Majik.Core.CardData.OptionalTriggerBinder.Bind(squee, new Majik.Core.CardData.EmbeddedCardRepository().GetByName(squee.Name)!.OracleText);
         var trigger = squee.Abilities.OfType<TriggeredAbility>().Single();
 
-        var source = await AnswerAsync(remote, () => { foreach (var e in trigger.Effects) e.Execute(); }, yes, _alice);
+        // #4141 — the "you may" is the trigger's own optional prompt (CR 603.5),
+        // asked once as the trigger resolves; the body no longer asks.
+        trigger.OptionalPrompt.Should().NotBeNull();
+        var source = await AnswerAsync(remote, () => trigger.ResolveAsync(remote, null).AsTask(), yes, _alice);
 
         source.Should().Be("Squee, Goblin Nabob");
         squee.Zone.Should().Be(yes ? ZoneType.Hand : ZoneType.Graveyard);
@@ -58,22 +68,18 @@ public class OptionalChoiceSitesAskThePersonTests
     public async Task ShockLandFactory_PayTwoLife_AsksThePerson(bool yes)
     {
         var remote = new RemoteAgent(_alice);
-        AgentRegistry.Set(_alice, remote);
-        try
-        {
-            var foundry = ShockLandCycleFactory.Create(_alice);
-            var pay = typeof(ShockLandCycleFactory).GetMethod("TryPayTwoLifeOrEnterTapped", BindingFlags.NonPublic | BindingFlags.Static)!;
-            bool untapped = false;
+        var foundry = ShockLandCycleFactory.Create(_alice);
+        var pay = typeof(ShockLandCycleFactory).GetMethod("TryPayTwoLifeOrEnterTapped", BindingFlags.NonPublic | BindingFlags.Static)!;
+        bool untapped = false;
 
-            var source = await AnswerAsync(remote, () => untapped = (bool)pay.Invoke(null, new object[] { _alice, foundry })!, yes, _alice);
+        // #4710 — the choice is awaited on the move's context, which names the
+        // agent: no registry is read.
+        var ctx = new ResolutionContext(_alice, remote, null, Array.Empty<IReadOnlyList<object>>());
+        var source = await AnswerAsync(remote,
+            async () => untapped = await (ValueTask<bool>)pay.Invoke(null, new object[] { _alice, foundry, ctx })!, yes, _alice);
 
-            source.Should().Be(foundry.Name);
-            untapped.Should().Be(yes);
-            _alice.LifeTotal.Should().Be(yes ? 18 : 20);
-        }
-        finally
-        {
-            AgentRegistry.Remove(_alice);
-        }
+        source.Should().Be(foundry.Name);
+        untapped.Should().Be(yes);
+        _alice.LifeTotal.Should().Be(yes ? 18 : 20);
     }
 }

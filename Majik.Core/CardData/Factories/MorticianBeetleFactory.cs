@@ -19,8 +19,8 @@ namespace Majik.Core.CardData.Factories;
 /// expressed by the <c>whenever_a_player_sacrifices_permanent</c>
 /// (<see cref="WheneverAPlayerSacrificesPermanentTriggerDef"/>) variant gated to
 /// a sacrificed <c>Creature</c> (CR 205.2), the "you may" reflexive clause by the
-/// generalized free-optional rider (<c>"optional": true</c> →
-/// <see cref="FreeOptionalRider"/>, CR 603.4), and the payoff by the existing
+/// trigger's own "you may" prompt (<c>"optional": true</c> →
+/// <see cref="Majik.Core.Abilities.TriggeredAbility.OptionalPrompt"/>, CR 603.5), and the payoff by the existing
 /// <c>put_counter</c> self effect — all materialised by
 /// <see cref="CardDefRuntime"/> from <c>mortician-beetle.json</c> via
 /// <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +

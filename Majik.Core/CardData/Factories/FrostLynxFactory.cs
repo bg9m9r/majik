@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -22,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>ETB triggered ability (CR 603.6a)</b> fired by
 ///   <see cref="CardMovedEvent"/> into <see cref="ZoneType.Battlefield"/>.
 ///   - TargetRequest declares 1..1 "target creature an opponent controls"
-///     (mandatory — no printed "may"). CandidateGatherer enumerates creature
+///     (mandatory — no printed "may"). target filter enumerates creature
 ///     permanents controlled by all opponents for the bot's ranker.
 ///   - On resolution (CR 608.2b): if the target is still on the battlefield,
 ///     it is tapped (CR 701.20) and then registered with
@@ -122,18 +123,10 @@ public static class FrostLynxFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature an opponent controls"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);
@@ -157,7 +150,7 @@ public static class FrostLynxFactory
         if (target.Zone != ZoneType.Battlefield) return;
 
         // CR 701.20 / 701.26a — tap the target creature (no-op if already tapped).
-        Majik.Core.Primitives.Fx.Tap(target);
+        Majik.Core.Primitives.Fx.Tap(target, etbTrigger.Controller);
 
         // CR 502.1 — "doesn't untap during its controller's next untap step".
         var skipToken = new object();

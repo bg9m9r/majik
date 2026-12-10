@@ -1,0 +1,5 @@
+card	line	proved by	text
+Fear of Surveillance	hash	1daca846a36c2994	
+Fear of Surveillance	0	-	{1}{W} Enchantment Creature — Nightmare 2/2
+Fear of Surveillance	1	family:combat-keyword(vigilance)	Vigilance
+Fear of Surveillance	2	-	Whenever this creature attacks, surveil 1.

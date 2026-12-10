@@ -85,7 +85,8 @@ internal sealed class SearchStrategy : IBotStrategy
     /// </summary>
     private readonly ArchetypeInferencer? _inferencer;
 
-    /// <summary>Total search budget (ms) handed to the K-world driver.</summary>
+    /// <summary>Total search budget (ms) handed to the K-world driver, which
+    /// sizes the world count from it.</summary>
     private readonly int _totalBudgetMs;
 
     /// <summary>Reproducible base world seed for determinized sampling.</summary>
@@ -129,6 +130,11 @@ internal sealed class SearchStrategy : IBotStrategy
     /// </summary>
     private readonly int _kMax;
 
+    /// <summary>The total <see cref="BotConfig.MaxMctsBudgetMs"/> = null stands for
+    /// in the determinized world split. Arithmetic only (K worlds and each world's
+    /// share of the iterations): it is not a clock cap.</summary>
+    internal const int DefaultSplitBudgetMs = 1500;
+
     /// <summary>The per-world budget <see cref="BotConfig.PerWorldBudgetMs"/> = null
     /// resolves to — today's 400 ms split.</summary>
     internal const int DefaultPerWorldBudgetMs = 400;
@@ -164,7 +170,7 @@ internal sealed class SearchStrategy : IBotStrategy
     /// </summary>
     internal static MctsConfig ConfigFrom(BotConfig bot) => new(
         MaxIterations: bot.MaxMctsIterations ?? 200,
-        MaxMillis: bot.MaxMctsBudgetMs ?? 1500,
+        MaxMillis: bot.MaxMctsBudgetMs,
         DepthTurns: 1,
         ExplorationC: 1.41,
         RolloutDepth: ParseRolloutDepth(bot.RolloutDepth),
@@ -197,8 +203,9 @@ internal sealed class SearchStrategy : IBotStrategy
     /// <see cref="MctsConfig"/> are split so K worlds genuinely divide the total
     /// budget instead of each running the full search:
     /// <list type="bullet">
-    ///   <item><c>MaxMillis</c> → <paramref name="perWorldBudgetMs"/> (the wall-clock
-    ///     bound; K worlds × perWorld ≈ full.MaxMillis since K ≈ full.MaxMillis/perWorld).</item>
+    ///   <item><c>MaxMillis</c> → <paramref name="perWorldBudgetMs"/> when the full
+    ///     config has a clock cap (K worlds × perWorld ≈ full.MaxMillis since
+    ///     K ≈ full.MaxMillis/perWorld); no cap stays no cap.</item>
     ///   <item><c>MaxIterations</c> → scaled by the <c>perWorld / total</c> fraction
     ///     (min 1) so an iteration-bounded config also splits across worlds rather
     ///     than running the full iteration count K times.</item>
@@ -211,7 +218,7 @@ internal sealed class SearchStrategy : IBotStrategy
     {
         // Iteration split: same perWorld/total fraction as the time split, floored at 1
         // so a tiny budget still searches at least one iteration per world.
-        var total = full.MaxMillis;
+        var total = full.MaxMillis ?? DefaultSplitBudgetMs;
         var scaledIterations = total <= 0
             ? full.MaxIterations
             : Math.Max(1, (int)Math.Round((double)full.MaxIterations * perWorldBudgetMs / total));
@@ -219,7 +226,7 @@ internal sealed class SearchStrategy : IBotStrategy
         // preserves: DepthTurns, ExplorationC, RolloutDepth, TreeStateReuse; splits: MaxMillis, MaxIterations
         return full with
         {
-            MaxMillis = perWorldBudgetMs,
+            MaxMillis = full.MaxMillis is null ? null : perWorldBudgetMs,
             MaxIterations = scaledIterations,
         };
     }
@@ -303,14 +310,13 @@ internal sealed class SearchStrategy : IBotStrategy
         _perWorldBudgetMs = config.PerWorldBudgetMs ?? DefaultPerWorldBudgetMs;
         _kMax = config.MaxWorlds ?? DefaultKMax;
 
-        // Determinized total budget reuses the same wall-clock budget the MCTS
-        // config already computes (MaxMctsBudgetMs ?? 1500). The K-world driver
-        // splits this total across worlds via _perWorldBudgetMs, and the per-world
-        // Mcts it runs (_determinizedMcts) is bounded to _perWorldBudgetMs PER WORLD
-        // (not the full total), so K worlds × per-world ≈ the total budget — NOT
-        // K full searches. Built whenever a determinized path is active (known
+        // The K-world driver splits the total (MaxMctsBudgetMs, or the nominal
+        // DefaultSplitBudgetMs) across worlds via _perWorldBudgetMs, and the
+        // per-world Mcts it runs (_determinizedMcts) gets that share of the
+        // iterations (and of the clock cap, when there is one), so the K worlds
+        // are NOT K full searches. Built whenever a determinized path is active (known
         // archetype OR inference); the perfect-info path keeps using _mcts untouched.
-        _totalBudgetMs = mctsConfig.MaxMillis;
+        _totalBudgetMs = config.MaxMctsBudgetMs ?? DefaultSplitBudgetMs;
         _determinizedMcts = (_opponentDecklist is null && !_inferOpponent)
             ? null
             : new Mcts(sim, DeterminizedConfigFrom(mctsConfig, _perWorldBudgetMs));
@@ -425,20 +431,20 @@ internal sealed class SearchStrategy : IBotStrategy
     /// </summary>
     private static IReadOnlyList<string> OpponentPublicCardNames(GameContext ctx, Player self)
     {
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, self));
+        var opp = OpponentThreat.Top(ctx, self);
         if (opp is null) return Array.Empty<string>();
 
         return opp.Zones.Battlefield.GetCards()
             .Concat(opp.Zones.Graveyard.GetCards())
             .Concat(opp.Zones.Exile.GetCards())
-            .Select(c => c.Name)
+            .Select(DeterminizationSampler.DecklistName)
             .ToList();
     }
 
     // ── Combat decisions — run the search ─────────────────────────────────────
 
     /// <inheritdoc/>
-    public CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Creature> eligible)
+    public CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Permanent> eligible)
     {
         if (eligible.Count == 0)
             return CombatPlan.None;
@@ -510,11 +516,11 @@ internal sealed class SearchStrategy : IBotStrategy
             {
                 var liveDefender = ctx.AllPlayers.FirstOrDefault(p => p.Id == sandboxPlayer.Id);
                 // preserves: liveAttacker, decl.DefendingPlayerOrPlaneswalker (identity mapped)
-                defender = liveDefender ?? ctx.AllPlayers.First(p => !ReferenceEquals(p, self));
+                defender = liveDefender ?? OpponentThreat.Top(ctx, self)!;
             }
             else
             {
-                defender = ctx.AllPlayers.First(p => !ReferenceEquals(p, self));
+                defender = OpponentThreat.Top(ctx, self)!;
             }
 
             remapped.Add(new AttackerDeclaration(liveAttacker, defender));
@@ -530,9 +536,10 @@ internal sealed class SearchStrategy : IBotStrategy
     /// attack. The historical D1.5 problem — a sandbox resumed at Combat re-ran
     /// the opponent's attack declaration from scratch, so search could never
     /// see the real attack — is solved by the engine's combat-state resume:
-    /// the root <see cref="SimState"/> carries the live attack as an Id-level
-    /// <see cref="CombatResumeState"/> and every sandbox enters combat PAST
-    /// the declaration at the blocker ask (CR 509).
+    /// every copy of the game has its combat
+    /// (<see cref="Majik.Core.Game.Game.Combat"/>), the root
+    /// <see cref="SimState"/> says the attack is declared, and every sandbox
+    /// enters combat PAST the declaration at the blocker ask (CR 509).
     ///
     /// <para>Fallback guard (the D1.5 lesson): when the search fails, is
     /// gated out, or its chosen root move is not a block plan (a defender
@@ -545,8 +552,15 @@ internal sealed class SearchStrategy : IBotStrategy
     public BlockPlan PickBlockers(
         GameContext ctx,
         Player self,
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligible)
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligible)
+        => Majik.Bot.Combat.LegalBlocks.Ensure(PickBlockersUnchecked(ctx, self, attackers, eligible), attackers, eligible);
+
+    private BlockPlan PickBlockersUnchecked(
+        GameContext ctx,
+        Player self,
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligible)
     {
         if (attackers.Count == 0 || eligible.Count == 0)
             return BlockPlan.None;
@@ -554,13 +568,24 @@ internal sealed class SearchStrategy : IBotStrategy
         if (!_rootBlockSearch)
             return EvalBlocks(attackers, eligible, self);
 
+        // The search plays out the game's combat in copies of the game, and a
+        // copy has the combat its source has (Game.Combat). Asked about an
+        // attack the game is not in, it would search some other position and
+        // quietly answer from the fallback: say so instead.
+        if (self.Game?.Combat is not { } combat || attackers.Any(a => !combat.IsAttacking(a)))
+        {
+            throw new InvalidOperationException(
+                "The block search needs the declared attack in the defender's game (Game.Combat): "
+                + "these attackers are not attacking there.");
+        }
+
         var root = SimState.Capture(
             livePlayers: ctx.AllPlayers,
             activePlayer: ctx.ActivePlayer,          // the ATTACKING player
             turnNumber: ctx.TurnNumber,
             phase: PhaseStateType.Combat,
             searchedSeat: self,                      // the DEFENDER
-            preDeclaredAttack: Majik.Core.Combat.CombatResumeState.FromAttackers(attackers, self));
+            attackersDeclared: true);
 
         // Concurrency gate (live bots only — null gate is the ungated default).
         // Starvation guard: a bounded wait that times out degrades THIS pick to
@@ -617,8 +642,8 @@ internal sealed class SearchStrategy : IBotStrategy
     /// kill-switch path; also what rollout opponents keep using.
     /// </summary>
     private BlockPlan EvalBlocks(
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligible,
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligible,
         Player self)
     {
         // Enumerate the enriched candidate set (includes chump, trade, gang blocks).
@@ -918,7 +943,7 @@ internal sealed class SearchStrategy : IBotStrategy
     public int PickMode(GameContext ctx, Player self, IReadOnlyList<string> modes)
         => _heuristic.PickMode(ctx, self, modes);
 
-    public ManaPayment PickMana(GameContext ctx, Player self, ManaCost cost)
+    public IReadOnlyList<ICard> PickMana(GameContext ctx, Player self, ManaCost cost)
         => _heuristic.PickMana(ctx, self, cost);
 
     public IReadOnlyList<ITriggeredAbility> OrderTriggers(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine)

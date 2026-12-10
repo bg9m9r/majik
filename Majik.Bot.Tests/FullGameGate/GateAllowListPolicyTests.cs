@@ -1,14 +1,16 @@
+using System.Net;
 using FluentAssertions;
 using Xunit;
 
 namespace Majik.Bot.Tests.FullGameGate;
 
 /// <summary>
-/// #4199 — the gate's rule for allow-list entries, for both lists: NEW fails
-/// everywhere; GONE fails in a local or verifier run and, in CI (pull requests,
-/// the merge queue, main pushes), warns while its item is open and fails once
-/// its item is closed. Main pushes write every GONE entry for the rolling item.
+/// #4199 — the gate's rule for allow-list entries, for both lists: NEW fails;
+/// GONE warns while its item is open and fails as stale once its item is closed,
+/// locally and in CI alike (#5060). Main pushes write every GONE entry for the
+/// rolling item.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class GateAllowListPolicyTests
 {
     private static readonly Func<int, bool?> Open = _ => true;
@@ -19,52 +21,41 @@ public sealed class GateAllowListPolicyTests
     private static readonly GoneEntry GoneNoChange = new("nochange", "NoChange|Cast|Spell Snare", 3899);
     private static readonly GoneEntry GoneSignature = new("signature", "ZoneIntegrity|Some Card|Exile+Graveyard", 3545);
 
-    [Theory]
-    [InlineData(GateMode.Ci)]
-    [InlineData(GateMode.Strict)]
-    public void ANewEntry_FailsInEveryMode(GateMode mode)
+    [Fact]
+    public void ANewEntry_Fails()
     {
-        var verdict = GateAllowListPolicy.Judge(["nochange NoChange|Cast|Wild Nacatl", "signature Fault|X"], [], mode, NeverAsked);
+        var verdict = GateAllowListPolicy.Judge(["nochange NoChange|Cast|Wild Nacatl", "signature Fault|X"], [], NeverAsked);
 
         verdict.Failures.Should().HaveCount(2).And.OnlyContain(f => f.StartsWith("NEW "));
         verdict.Warnings.Should().BeEmpty();
     }
 
     [Fact]
-    public void AGoneEntryWithAnOpenItem_WarnsInCi_ForBothLists()
+    public void AGoneEntryWithAnOpenItem_Warns_ForBothLists()
     {
-        var verdict = GateAllowListPolicy.Judge([], [GoneNoChange, GoneSignature], GateMode.Ci, Open);
+        var verdict = GateAllowListPolicy.Judge([], [GoneNoChange, GoneSignature], Open);
 
-        verdict.Failures.Should().BeEmpty("an open defect reached by other seeds today does not fail CI");
+        verdict.Failures.Should().BeEmpty("an open defect reached by other seeds today does not fail the gate");
         verdict.Warnings.Should().HaveCount(2);
         verdict.Warnings.Should().Contain(w => w.Contains("Spell Snare") && w.Contains("#3899 is open"));
         verdict.Warnings.Should().Contain(w => w.Contains("Exile+Graveyard") && w.Contains("#3545 is open"));
     }
 
     [Fact]
-    public void AGoneEntry_FailsInALocalRun_ForBothLists_WithoutLookingUpItems()
+    public void AGoneEntryWithAClosedItem_FailsAsStale_NotAsANewFault()
     {
-        var verdict = GateAllowListPolicy.Judge([], [GoneNoChange, GoneSignature], GateMode.Strict, NeverAsked);
+        var verdict = GateAllowListPolicy.Judge([], [GoneNoChange], Closed);
 
-        verdict.Failures.Should().HaveCount(2).And.OnlyContain(f => f.StartsWith("GONE "),
-            "whoever runs the gate locally sees an entry that no longer occurs");
+        verdict.Failures.Should().ContainSingle().Which.Should()
+            .StartWith("STALE ").And.Contain("#3899 is closed").And.Contain("not a new fault");
         verdict.Warnings.Should().BeEmpty();
     }
 
     [Fact]
-    public void AGoneEntryWithAClosedItem_FailsInCi()
-    {
-        var verdict = GateAllowListPolicy.Judge([], [GoneNoChange], GateMode.Ci, Closed);
-
-        verdict.Failures.Should().ContainSingle().Which.Should().Contain("#3899 is closed");
-        verdict.Warnings.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void AGoneEntryWithNoItemOrAnUnreadableItem_WarnsInCi()
+    public void AGoneEntryWithNoItemOrAnUnreadableItem_Warns()
     {
         var legitimateNoOp = new GoneEntry("nochange", "NoChange|Cast|Pyroclasm", null);
-        var verdict = GateAllowListPolicy.Judge([], [legitimateNoOp, GoneNoChange], GateMode.Ci, Unknown);
+        var verdict = GateAllowListPolicy.Judge([], [legitimateNoOp, GoneNoChange], Unknown);
 
         verdict.Failures.Should().BeEmpty();
         verdict.Warnings.Should().HaveCount(2);
@@ -73,23 +64,112 @@ public sealed class GateAllowListPolicyTests
     }
 
     [Fact]
-    public void NewAndGoneTogetherInCi_FailOnTheNewOne_AndWarnOnTheGoneOne()
+    public void NewAndGoneTogether_FailOnTheNewOne_AndWarnOnTheGoneOne()
     {
-        var verdict = GateAllowListPolicy.Judge(["nochange NoChange|Cast|Wild Nacatl"], [GoneNoChange], GateMode.Ci, Open);
+        var verdict = GateAllowListPolicy.Judge(["nochange NoChange|Cast|Wild Nacatl"], [GoneNoChange], Open);
 
         verdict.Failures.Should().ContainSingle().Which.Should().Contain("Wild Nacatl");
         verdict.Warnings.Should().ContainSingle().Which.Should().Contain("Spell Snare");
     }
 
-    [Theory]
-    [InlineData("ci", GateMode.Ci)]
-    [InlineData("pr", GateMode.Ci)]
-    [InlineData("PR", GateMode.Ci)]
-    [InlineData("strict", GateMode.Strict)]
-    [InlineData("", GateMode.Strict)]
-    [InlineData(null, GateMode.Strict)]
-    public void TheMode_IsCiOnlyWhenCiSaysSo(string? value, GateMode expected) =>
-        GateAllowListPolicy.ModeFrom(value).Should().Be(expected, "unset (a local or verifier run) is strict");
+    [Fact]
+    public void AnUnreadableItem_FailsInCi_AndSaysWhy_ButAnEntryWithNoItemStillWarns()
+    {
+        var legitimateNoOp = new GoneEntry("nochange", "NoChange|Cast|Pyroclasm", null);
+        var verdict = GateAllowListPolicy.Judge([], [legitimateNoOp, GoneNoChange], Unknown,
+            unreadableFails: true, whyUnread: _ => "HTTP 502 Bad Gateway");
+
+        verdict.Failures.Should().ContainSingle().Which.Should()
+            .StartWith("UNREADABLE ").And.Contain("#3899").And.Contain("HTTP 502").And.Contain("not a new fault");
+        verdict.Warnings.Should().ContainSingle().Which.Should().Contain("Pyroclasm");
+    }
+
+    /// <summary>GitHub, answering from a script: no test here uses the network.</summary>
+    private sealed class FakeGitHub(Func<string, int, HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        public List<string> Asked { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Asked.Add(request.RequestUri!.PathAndQuery);
+            return Task.FromResult(answer(request.RequestUri.PathAndQuery, Asked.Count));
+        }
+    }
+
+    private static HttpResponseMessage Json(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body) };
+
+    private static GitHubIssueState Reader(FakeGitHub github) => new(github, "owner/repo", token: null, attempts: 3, wait: _ => { });
+
+    [Fact]
+    public void AnItem_IsAskedForOnce()
+    {
+        var github = new FakeGitHub((_, _) => Json("{\"state\":\"closed\"}"));
+        var states = Reader(github);
+
+        states.IsOpen(7).Should().BeFalse();
+        states.IsOpen(7).Should().BeFalse();
+
+        github.Asked.Should().Equal("/repos/owner/repo/issues/7");
+    }
+
+    [Fact]
+    public void ATransientFailure_IsRetried()
+    {
+        var github = new FakeGitHub((_, call) => call switch
+        {
+            1 => new HttpResponseMessage(HttpStatusCode.BadGateway),
+            2 => throw new HttpRequestException("connection reset"),
+            _ => Json("{\"state\":\"open\"}"),
+        });
+
+        Reader(github).IsOpen(7).Should().BeTrue();
+        github.Asked.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void ALastingFailure_IsUnknownWithItsReason_AndNothingMoreIsAsked()
+    {
+        var github = new FakeGitHub((_, _) => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+        var states = Reader(github);
+
+        states.IsOpen(7).Should().BeNull();
+        states.IsOpen(8).Should().BeNull();
+
+        states.ProblemWith(8).Should().Contain("503");
+        github.Asked.Should().HaveCount(3, "GitHub is unreachable: the second item is not tried");
+    }
+
+    [Fact]
+    public void AMissingItem_IsNotRetried_AndDoesNotStopTheOthers()
+    {
+        var github = new FakeGitHub((path, _) => path.EndsWith("/7", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            : Json("{\"state\":\"open\"}"));
+        var states = Reader(github);
+
+        states.IsOpen(7).Should().BeNull();
+        states.IsOpen(8).Should().BeTrue();
+
+        states.ProblemWith(7).Should().Contain("404");
+        github.Asked.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void TheOpenListing_AnswersForTheItemsOnIt_AndOnlyTheOthersAreAskedFor()
+    {
+        var firstPage = "[" + string.Join(",", Enumerable.Range(1, 100).Select(n => $"{{\"number\":{n}}}")) + "]";
+        var github = new FakeGitHub((path, _) => path.EndsWith("&page=1", StringComparison.Ordinal) ? Json(firstPage)
+            : path.EndsWith("&page=2", StringComparison.Ordinal) ? Json("[{\"number\":101}]")
+            : Json("{\"state\":\"closed\"}"));
+        var states = Reader(github);
+
+        states.ReadOpenItems();
+
+        states.IsOpen(1).Should().BeTrue();
+        states.IsOpen(101).Should().BeTrue();
+        states.IsOpen(200).Should().BeFalse();
+        github.Asked.Should().HaveCount(3, "two pages, then the one item not listed");
+    }
 
     [Fact]
     public void Warnings_AreWrittenToTheStepSummaryAndTheAnnotationsFile()

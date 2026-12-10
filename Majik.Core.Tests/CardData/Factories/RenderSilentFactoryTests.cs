@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -104,7 +105,7 @@ public class RenderSilentFactoryTests : IDisposable
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -136,7 +137,7 @@ public class RenderSilentFactoryTests : IDisposable
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -169,7 +170,7 @@ public class RenderSilentFactoryTests : IDisposable
 
         var def = RenderSilentFactory.BuildSpellDefinition(rs, o => o, _stack);
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bobSpell } }, ManaPayment.Empty);
+            new[] { new object[] { bobSpell } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -182,7 +183,7 @@ public class RenderSilentFactoryTests : IDisposable
     }
 
     [Fact]
-    public void Resolve_Lockout_ClearedByRemoveToken()
+    public void Resolve_Lockout_EndsWithTheTurn()
     {
         var rs = RenderSilentFactory.Create(_alice);
 
@@ -192,17 +193,15 @@ public class RenderSilentFactoryTests : IDisposable
 
         var def = RenderSilentFactory.BuildSpellDefinition(rs, o => o, _stack);
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { bobSpell } }, ManaPayment.Empty);
+            new[] { new object[] { bobSpell } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         CastingRestrictions.CannotCastAnySpell(_bob).Should().BeTrue("restriction active");
 
-        // Simulate end-of-turn cleanup using the card as the source token
-        // (CR 514.2 — "this turn" effects expire at cleanup).
-        CastingRestrictions.RemoveCannotCastAnySpell(rs);
+        // CR 514.2 — "this turn" effects end at cleanup.
+        CastingRestrictions.EndTurn();
 
-        CastingRestrictions.CannotCastAnySpell(_bob).Should().BeFalse(
-            "restriction cleared after RemoveCannotCastAnySpell(card)");
+        CastingRestrictions.CannotCastAnySpell(_bob).Should().BeFalse("the turn is over");
     }
 }

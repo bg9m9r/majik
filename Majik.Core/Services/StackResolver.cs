@@ -30,14 +30,6 @@ public class StackResolver
     }
 
     /// <summary>
-    /// Resolve the top object on the stack (synchronous shim over
-    /// <see cref="ResolveTopAsync"/>; CR 608). Retained so callers not yet
-    /// converted to the async driver keep working.
-    /// </summary>
-    public IStackObject? ResolveTop(Majik.Core.Stack.Stack stack)
-        => ResolveTopAsync(stack).GetAwaiter().GetResult();
-
-    /// <summary>
     /// PLAN 01 — resolve the top object on the stack on the async path
     /// (CR 608). The CR 603.4 intervening-if recheck and the CR 608.2b
     /// target-legality recheck stay SYNCHRONOUS and run before the await, so
@@ -89,8 +81,10 @@ public class StackResolver
 
             // CR 608.2b — spell with at least one chosen target: if every
             // target is now illegal, the spell is countered on resolution.
+            // #4601 — always: every target is judged by its requirement's
+            // TargetSpec (Spell.IsTargetLegal), with no opt-in.
             // SYNCHRONOUS — runs before the resolution await.
-            if (top is Majik.Core.Spells.Spell spellRecheck && spellRecheck.HasTargetLegalityRules)
+            if (top is Majik.Core.Spells.Spell spellRecheck && spellRecheck.ChosenTargets.Count > 0)
             {
                 var anyLegal = Enumerable.Range(0, spellRecheck.ChosenTargets.Count)
                     .Any(i => spellRecheck.IsTargetLegal(i, game));
@@ -184,6 +178,8 @@ public class StackResolver
             spell, Majik.Core.Spells.StackExitKind.Fizzled, ZoneType.Graveyard);
         if (to is not { } zone) return;
         var card = spell.Card;
+        // CR 800.4a — the card left the game with its owner.
+        if (card is Card { HasLeftTheGame: true }) return;
         if (_zoneService != null && card.Owner != null && card.Zone == ZoneType.Stack)
             _zoneService.MoveCard(card, ZoneType.Stack, zone, card.Owner);
         else
@@ -218,6 +214,9 @@ public class StackResolver
         }
 
         var card = spell.Card;
+        // CR 800.4a — the spell's owner left the game while it was resolving
+        // and the card left with them: it goes nowhere.
+        if (card is Card { HasLeftTheGame: true }) return;
         // CR 608.2n — the printed-type default (or an alt-cost override), then
         // the spell's own exit rules: flashback exiles, buyback returns it to
         // hand, rebound exiles a spell cast from hand (SpellStackExit).
@@ -232,6 +231,11 @@ public class StackResolver
         {
             return;
         }
+
+        // CR 701.24 — "shuffle this card into its owner's library" is read off
+        // the spell, which the move ends (CR 400.7).
+        var shuffleIn = card is Card { ShuffleIntoLibraryOnResolution: true };
+        if (shuffleIn) ((Card)card).ClearShuffleIntoLibraryOnResolution();
 
         // Move card from stack to destination zone through ZoneService so
         // the destination zone's collection is updated AND CardMovedEvent
@@ -254,13 +258,9 @@ public class StackResolver
         }
 
         // CR 701.24 — the spell shuffled into its owner's library: then shuffle it.
-        if (card is Card shuffledIn && shuffledIn.ShuffleIntoLibraryOnResolution)
+        if (shuffleIn && destinationZone == ZoneType.Library && card.Owner is { } owner)
         {
-            shuffledIn.ClearShuffleIntoLibraryOnResolution();
-            if (destinationZone == ZoneType.Library && card.Owner is { } owner)
-            {
-                Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(owner, "shuffled into its owner's library on resolution");
-            }
+            Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(owner, "shuffled into its owner's library on resolution");
         }
     }
 
@@ -295,6 +295,13 @@ public class StackResolver
             return ZoneType.Library;
         }
 
+        // CR 608.2m — "Exile this spell" as the last instruction (the Wishes).
+        if (card is Card exiling && exiling.ExileOnResolution)
+        {
+            exiling.ClearExileOnResolution();
+            return ZoneType.Exile;
+        }
+
         if (card is Card concreteCard && concreteCard.ReturnToHandOnResolution)
         {
             concreteCard.ClearReturnToHandOnResolution();
@@ -302,17 +309,17 @@ public class StackResolver
         }
 
         // Permanents go to battlefield
-        if (card.HasType(Cards.Types.CardType.Creature) ||
-            card.HasType(Cards.Types.CardType.Land) ||
-            card.HasType(Cards.Types.CardType.Enchantment) ||
-            card.HasType(Cards.Types.CardType.Artifact) ||
-            card.HasType(Cards.Types.CardType.Planeswalker))
+        if (CurrentTypes.HasType(card, Cards.Types.CardType.Creature) ||
+            CurrentTypes.HasType(card, Cards.Types.CardType.Land) ||
+            CurrentTypes.HasType(card, Cards.Types.CardType.Enchantment) ||
+            CurrentTypes.HasType(card, Cards.Types.CardType.Artifact) ||
+            CurrentTypes.HasType(card, Cards.Types.CardType.Planeswalker))
         {
             return ZoneType.Battlefield;
         }
 
         // Instants and sorceries go to graveyard
-        if (card.HasType(Cards.Types.CardType.Instant) || card.HasType(Cards.Types.CardType.Sorcery))
+        if (CurrentTypes.HasType(card, Cards.Types.CardType.Instant) || CurrentTypes.HasType(card, Cards.Types.CardType.Sorcery))
         {
             return ZoneType.Graveyard;
         }
@@ -361,13 +368,6 @@ public class StackResolver
 
         return !stack.IsEmpty;
     }
-
-    /// <summary>
-    /// Resolve all objects on the stack (used for testing/debugging).
-    /// Synchronous shim over <see cref="ResolveAllAsync"/>.
-    /// </summary>
-    public void ResolveAll(Majik.Core.Stack.Stack stack)
-        => ResolveAllAsync(stack).GetAwaiter().GetResult();
 
     /// <summary>
     /// PLAN 01 — resolve every object on the stack on the async path, one at

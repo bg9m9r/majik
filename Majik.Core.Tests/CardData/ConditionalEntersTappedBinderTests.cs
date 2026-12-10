@@ -8,16 +8,18 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
 public class ConditionalEntersTappedBinderTests
 {
+    private readonly TestGame _game = new();
     [Fact]
     public void Bind_RegistersReplacement_ForBoseijuStyleTwoOrFewer()
     {
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
         var land = new Land("Boseiju, Who Endures");
         land.SetOwner(alice);
         var entity = new CardEntity
@@ -33,8 +35,8 @@ public class ConditionalEntersTappedBinderTests
     [Fact]
     public void Bind_RegistersReplacement_ForMortuaryStyleTwoOrMore()
     {
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
         var land = new Land("Underground Mortuary");
         land.SetOwner(alice);
         var entity = new CardEntity
@@ -55,8 +57,8 @@ public class ConditionalEntersTappedBinderTests
     [InlineData("")]
     public void Bind_DoesNotMatchUnrelatedClauses(string oracleText)
     {
-        var bus = new ReplacementBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.Replacements;
+        var alice = _game.Alice;
         var land = new Land("Test Land");
         land.SetOwner(alice);
         var entity = new CardEntity { Name = "Test Land", OracleText = oracleText, TypeLine = "Land" };
@@ -75,9 +77,7 @@ public class ConditionalEntersTappedBinderTests
         for (int i = 0; i < 2; i++)
         {
             var swamp = new Land("Swamp", new[] { CardSupertype.Basic }, new[] { CardSubtype.Swamp });
-            swamp.SetOwner(alice);
-            alice.Zones.Battlefield.AddCard(swamp);
-            swamp.SetZone(ZoneType.Battlefield);
+            _game.Place(alice, swamp);
         }
 
         zones.MoveCardTo(land, ZoneType.Battlefield, controller: alice);
@@ -93,9 +93,7 @@ public class ConditionalEntersTappedBinderTests
             "Underground Mortuary enters tapped unless you control two or more other lands.");
 
         var swamp = new Land("Swamp", new[] { CardSupertype.Basic }, new[] { CardSubtype.Swamp });
-        swamp.SetOwner(alice);
-        alice.Zones.Battlefield.AddCard(swamp);
-        swamp.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, swamp);
 
         zones.MoveCardTo(land, ZoneType.Battlefield, controller: alice);
 
@@ -112,9 +110,7 @@ public class ConditionalEntersTappedBinderTests
         for (int i = 0; i < 2; i++)
         {
             var forest = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
-            forest.SetOwner(alice);
-            alice.Zones.Battlefield.AddCard(forest);
-            forest.SetZone(ZoneType.Battlefield);
+            _game.Place(alice, forest);
         }
 
         zones.MoveCardTo(land, ZoneType.Battlefield, controller: alice);
@@ -132,9 +128,7 @@ public class ConditionalEntersTappedBinderTests
         for (int i = 0; i < 3; i++)
         {
             var forest = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
-            forest.SetOwner(alice);
-            alice.Zones.Battlefield.AddCard(forest);
-            forest.SetZone(ZoneType.Battlefield);
+            _game.Place(alice, forest);
         }
 
         zones.MoveCardTo(land, ZoneType.Battlefield, controller: alice);
@@ -157,16 +151,13 @@ public class ConditionalEntersTappedBinderTests
         ((Permanent)land).IsTapped.Should().BeFalse();
     }
 
-    private static (ZoneService zones, Player alice, Land land) SetupWithLand(string name, string oracleText)
+    private (ZoneService zones, Player alice, Land land) SetupWithLand(string name, string oracleText)
     {
-        var eventBus = new EventBus();
-        var rep = new ReplacementBus();
-        var zones = new ZoneService(eventBus, rep);
-        var alice = new Player("Alice", 20);
+        var rep = _game.Services.Replacements;
+        var zones = _game.Services.Zones;
+        var alice = _game.Alice;
         var land = new Land(name);
-        land.SetOwner(alice);
-        alice.Zones.Hand.AddCard(land);
-        land.SetZone(ZoneType.Hand);
+        _game.Place(alice, land, ZoneType.Hand);
         var entity = new CardEntity { Name = name, OracleText = oracleText, TypeLine = "Land" };
         ConditionalEntersTappedBinder.Bind(land, entity, rep).Should().BeTrue();
         return (zones, alice, land);

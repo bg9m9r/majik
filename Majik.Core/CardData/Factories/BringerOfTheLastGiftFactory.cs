@@ -133,11 +133,11 @@ public static class BringerOfTheLastGiftFactory
             $"{CardName}: each player sacs all OTHER creatures, then returns creatures from grave (gated on WasCast)",
             rc =>
             {
-                if (!card.WasCast) return ValueTask.CompletedTask; // CR 603.7e — "if you cast it" gate.
+                if (!rc.SourceView(card).Cast.WasCast) return ValueTask.CompletedTask; // CR 603.7e — "if you cast it" gate.
 
                 var players = rc.Game?.AllPlayers is { Count: > 0 } all
                     ? all
-                    : new[] { card.Controller ?? owner };
+                    : new[] { rc.You(card) };
 
                 ApplyEtb(card, players, zones: null);
                 return ValueTask.CompletedTask;
@@ -159,7 +159,7 @@ public static class BringerOfTheLastGiftFactory
     /// <summary>
     /// Build the ETB body as a standalone effect over an explicit player
     /// list — the unit-testable seam (mirrors
-    /// <see cref="AllIsDustFactory.BuildResolveEffect"/>). Does NOT apply the
+    /// <see cref="AllIsDustFactory"/>). Does NOT apply the
     /// "if you cast it" gate; callers that want the gate go through
     /// <see cref="Create(Player, TriggerManager?)"/>. Supplying
     /// <paramref name="zones"/> routes every move through
@@ -199,7 +199,7 @@ public static class BringerOfTheLastGiftFactory
         // LivingEndFactory's step-1 snapshot.
         // -------------------------------------------------------------
         var returnByPlayer = new Dictionary<Player, List<ICard>>(players.Count);
-        foreach (var player in players)
+        foreach (var player in ApnapOrdering.PlayersThisTurn(players))
         {
             returnByPlayer[player] = player.Zones.Graveyard.GetCards()
                 .Where(c => c.HasType(CardType.Creature))
@@ -212,7 +212,7 @@ public static class BringerOfTheLastGiftFactory
         // reference identity (CR 109.x). Snapshot-then-sacrifice avoids
         // collection mutation during iteration.
         // -------------------------------------------------------------
-        foreach (var player in players)
+        foreach (var player in ApnapOrdering.PlayersThisTurn(players))
         {
             var creatures = player.Zones.Battlefield.GetCards()
                 .Where(c => c.HasType(CardType.Creature)
@@ -232,7 +232,7 @@ public static class BringerOfTheLastGiftFactory
         // control (CR 110.2). ZoneService routing makes ETB triggers fire
         // (CR 603.6a).
         // -------------------------------------------------------------
-        foreach (var player in players)
+        foreach (var player in ApnapOrdering.PlayersThisTurn(players))
         {
             if (!returnByPlayer.TryGetValue(player, out var cards)) continue;
             foreach (var card in cards)

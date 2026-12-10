@@ -1,0 +1,5 @@
+card	line	proved by	text
+Aven Trooper	hash	47cd27cf5c373ca5	
+Aven Trooper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Bird Soldier 1/1
+Aven Trooper	1	family:combat-keyword(flying)	Flying
+Aven Trooper	2	PilotDefinitionCardsInAGameTests.TheAbility_IsRefusedWhenItsCostCannotBePaid, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	{2}{W}, Discard a card: This creature gets +1/+2 until end of turn.

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -74,8 +75,10 @@ public static class ReflectionOfKikiJikiFactory
     /// wiring. The activated ability is attached structurally for shape
     /// tests; tokens land via raw zone manipulation and the delayed
     /// end-step sacrifice is NOT registered.</summary>
+    /// <para>Wired to the owner's game when the owner is seated in one
+    /// (the Saga that returns transformed builds this face by name).</para>
     public static Creature Create(Player owner)
-        => Create(owner, zoneService: null, triggers: null);
+        => Create(owner, owner.Game?.Services.Zones, owner.Game?.Services.Triggers);
 
     /// <summary>Construct Reflection of Kiki-Jiki with optional runtime
     /// services. When <paramref name="zoneService"/> is supplied the
@@ -155,12 +158,9 @@ public static class ReflectionOfKikiJikiFactory
             rebindSafe: true,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target nonlegendary creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(
+                    TargetSpec.Target("another target nonlegendary creature you control"),
+                    BotIntent.Buff),
             });
 
         card.AddAbility(tapAbility);
@@ -239,6 +239,8 @@ public static class ReflectionOfKikiJikiFactory
 
         var spec = new TokenFactory.TokenSpec(
             Name: original.Name,
+            DefinedPowerToughness: original.CharacteristicPowerToughness,
+            OwnModifier: original.PowerToughnessModifier,
             Power: original.BasePower,
             Toughness: original.BaseToughness,
             Subtypes: original.Subtypes.ToList(),
@@ -269,6 +271,7 @@ public static class ReflectionOfKikiJikiFactory
             // after a RebindTo) rather than the captured Reflection.
             source: self,
             controller: controller,
+            about: About.Objects(token),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End && e.Timestamp > resolvedAt),
             effects: new IEffect[] { sacEffect });

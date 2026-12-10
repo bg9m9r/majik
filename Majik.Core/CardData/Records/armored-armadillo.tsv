@@ -1,0 +1,5 @@
+card	line	proved by	text
+Armored Armadillo	hash	884a5fb4650cfa3b	
+Armored Armadillo	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Armadillo 0/4
+Armored Armadillo	1	-	Ward {1}
+Armored Armadillo	2	PrintedSelfPumpRiderInAGameTests.APumpByX_ReadsXAsItResolves_UntilEndOfTurn	{3}{W}: This creature gets +X/+0 until end of turn, where X is its toughness.

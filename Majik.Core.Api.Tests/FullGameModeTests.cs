@@ -4,6 +4,7 @@ using Majik.Core.Api.Commands;
 using Majik.Core.Cards;
 using Majik.Core.Api.Dtos;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -27,7 +28,7 @@ public class FullGameModeTests
 
         await facade.StartFullGameAsync(maxTurns: 1);
 
-        await firstPrompt.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await firstPrompt.Task.WaitAsync(HangGuard.Bound);
 
         // GameDriver runs the mulligan loop first (CR 103.4). The first
         // prompt is always a MulliganCommand for one of the players.

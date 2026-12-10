@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Cast-noncreature pump triggered ability (CR 603.1 / CR 122.1 / CR 514.2)
 ///   over <see cref="SpellCastEvent"/> filtered to the controller + non-Creature
 ///   spell (same predicate as <see cref="Keywords.ProwessFactory"/>). On
-///   resolve registers a raw <see cref="PumpUntilEndOfTurnEffect"/>(+3, 0) on
+///   resolve registers a raw <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, 0) on
 ///   Slickshot's own <see cref="Creature.ActiveEffects"/> when one is wired —
 ///   delivers the printed "+3/+0 until end of turn" (Layer 7c +P/+T,
 ///   end-of-turn-expirable per CR 514.2). The +0 toughness portion is
@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///   — fully wired. Pump trigger is registered with <paramref name="triggers"/>;
 ///   <paramref name="effects"/> is bound onto the card's
 ///   <see cref="Creature.ActiveEffects"/> so live P/T reads flow through the
-///   layers compute (CR 613 — Layer 7c applies <see cref="PumpUntilEndOfTurnEffect"/>).
+///   layers compute (CR 613 — Layer 7c applies <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Plot (CR 718)</b>: the printed "Plot {R}" rider is NOT yet wired. Plot is
@@ -170,7 +170,7 @@ public static class SlickshotShowOffFactory
                 // a live effects service the pump silently no-ops; the
                 // factory's two-arg overload binds one onto card.ActiveEffects.
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
             });
 
         var pumpTrigger = new TriggeredAbility(

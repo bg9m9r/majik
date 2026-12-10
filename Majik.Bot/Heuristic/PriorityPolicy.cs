@@ -53,8 +53,8 @@ public class PriorityPolicy
     ///
     /// Reset on turn boundary alongside the activated-ability memo.
     /// </summary>
-    private readonly HashSet<Guid> _castProposedThisTurn = new();
-    private Guid? _lastCastProposed;
+    private readonly Dictionary<Guid, ObjectRef> _castProposedThisTurn = new();
+    private ObjectRef? _lastCastProposed;
 
     /// <summary>CR 606.3 — loyalty abilities are once-per-turn-per-walker.
     /// The engine's LoyaltyAbilityActivatedThisTurn flag stops the enumerator
@@ -137,15 +137,13 @@ public class PriorityPolicy
             _lastWasLandProposal = false;
         }
         // Fix 1 — conservative posture for spell casts. If we proposed a cast
-        // last time and we're being asked again, AND the card is still in hand
-        // (i.e. the cast silently failed / was rotated back), mark that card's
-        // InstanceId as already-proposed so EnumerateCandidates suppresses it.
-        // We track via _lastCastProposed; the "still in hand" gate lives in
-        // EnumerateCandidates so a SUCCESSFUL cast (card leaves hand) naturally
-        // clears the suppression — the InstanceId won't be in hand any more.
-        if (_lastCastProposed is Guid prevCast)
+        // last time and we're being asked again, remember the object we
+        // proposed. EnumerateCandidates suppresses it only while it is in hand
+        // or has not moved (the cast silently failed / was rotated back), so a
+        // successful cast clears the suppression by itself.
+        if (_lastCastProposed is { } prevCast)
         {
-            _castProposedThisTurn.Add(prevCast);
+            _castProposedThisTurn[prevCast.CardId] = prevCast;
             _lastCastProposed = null;
         }
         // Same conservative posture for loyalty abilities: if we proposed a
@@ -195,8 +193,8 @@ public class PriorityPolicy
             // Fix 1 — record that we proposed this card's cast. On the NEXT
             // Pick() call the "commit" block above will add it to
             // _castProposedThisTurn, and EnumerateCandidates will suppress
-            // re-proposal while the card remains in hand.
-            _lastCastProposed = cs.Card.InstanceId;
+            // re-proposal while the card remains in hand or has not moved.
+            _lastCastProposed = (cs.Card as Card)?.Ref;
         }
 
         EmitDecision(ctx, self, best, bestScore, candidates);
@@ -295,14 +293,15 @@ public class PriorityPolicy
             if (action is PriorityAction.ActivateAbility aa
                 && _abilityFiredThisTurn.Contains(aa.Ability.Id))
                 continue;
-            // Fix 1 — suppress re-proposing a CastSpell whose card is still
-            // in hand after a previous failed proposal this turn. A successful
-            // cast removes the card from hand, so the card's InstanceId won't
-            // appear in hand and this check becomes moot (the LegalActionEnumerator
-            // won't enumerate it again).
+            // Fix 1 — suppress re-proposing a CastSpell that failed this turn:
+            // its card is still in hand, or (a cast from a graveyard, library
+            // or exile, #4946) is still the same object where it was. A cast
+            // that succeeded moved the card, which makes it a new object (CR
+            // 400.7).
             if (action is PriorityAction.CastSpell castAction
-                && _castProposedThisTurn.Contains(castAction.Card.InstanceId)
-                && self.Zones.Hand.GetCards().Any(c => c.InstanceId == castAction.Card.InstanceId))
+                && _castProposedThisTurn.TryGetValue(castAction.Card.InstanceId, out var proposed)
+                && (self.Zones.Hand.GetCards().Any(c => c.InstanceId == castAction.Card.InstanceId)
+                    || (castAction.Card as Card)?.Ref == proposed))
                 continue;
             // CR 606.3 — suppress re-proposing a loyalty ability for a walker
             // we already proposed one for this turn.
@@ -424,8 +423,9 @@ public class PriorityPolicy
     /// </summary>
     protected double ProjectCastDelta(ICard card)
     {
-        // Every cast leaves hand → -1 HandSize.
-        double delta = -_weights.HandSize;
+        // A cast leaves hand → -1 HandSize. A commander cast from the command
+        // zone (CR 903.8) does not.
+        double delta = card.Zone == ZoneType.Command ? 0 : -_weights.HandSize;
 
         // Vanilla-shell graceful degrade (see ICard.IsVanillaShell). The
         // engine doesn't enforce the printed rules text; casting it is a

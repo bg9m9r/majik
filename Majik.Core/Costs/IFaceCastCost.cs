@@ -37,4 +37,8 @@ public interface IFaceCastCost : IAlternativeCost
         if (currentPhase is { } phase && !phase.IsMain()) return false;
         return stackIsEmpty;
     }
+
+    /// <summary>An effect casts the face without paying its mana cost
+    /// (CR 118.9a): the total starts from nothing, not the face's cost.</summary>
+    bool WithoutPayingManaCost { get; }
 }

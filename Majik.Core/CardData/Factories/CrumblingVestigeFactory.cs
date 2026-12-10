@@ -108,13 +108,13 @@ public static class CrumblingVestigeFactory
         // the colour is chosen by the optional callback, defaulting to Green
         // (Lotus Cobra's deferral until the agent colour-prompt exists).
         // ----------------------------------------------------------------
-        var etbManaEffect = new Effect(
+        var etbManaEffect = Effect.WithContext(
             $"{CardName}: when this enters, add one mana of any color",
-            () =>
+            rc =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = rc.You(land);
                 var chosen = colorPicker?.Invoke() ?? LotusCobraFactory.DefaultColor;
-                controller.AddManaToPool(LotusCobraFactory.BuildOneManaOfColor(chosen));
+                controller.AddManaToPool(LotusCobraFactory.BuildOneManaOfColor(chosen), rc.ManaSource(land), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var etbTrigger = new TriggeredAbility(

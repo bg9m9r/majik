@@ -1,0 +1,6 @@
+card	line	proved by	text
+O-Naginata	hash	a4cb561af8a22454	
+O-Naginata	0	-	{1} Artifact — Equipment
+O-Naginata	1	-	This Equipment can be attached only to a creature with power 3 or greater.
+O-Naginata	2	-	Equipped creature gets +3/+0 and has trample.
+O-Naginata	3	family:equip({2})	Equip {2}

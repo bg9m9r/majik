@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
@@ -10,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -109,6 +111,10 @@ public static class TorchTheTowerFactory
         return new BargainAdditionalCost(card);
     }
 
+    /// <summary>The live game's cast (#3979): the card's own definition, so its replacement rider is registered on the casting game's bus (before this the cast bound a generic template, which has no rider).</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Card ?? throw new InvalidOperationException("Torch the Tower is cast from a card."), ctx.Resolver, ctx.Replacements);
+
     /// <summary>
     /// Build the resolve-time <see cref="SpellDefinition"/>. Single 1..1
     /// "target creature or planeswalker" request. On resolution the chosen
@@ -142,19 +148,16 @@ public static class TorchTheTowerFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature or planeswalker",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal,
-                    // Agent-prompt: every creature + planeswalker on the
-                    // battlefield across all players (CR 302 / CR 306).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                                 || c.HasType(CardType.Planeswalker))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or planeswalker",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                     || c.HasType(CardType.Planeswalker))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -206,13 +209,12 @@ public static class TorchTheTowerFactory
                             if (!wasBargained || caster == null) return;
 
                             var peeked = ScryAction.Peek(caster, ScryAmount);
-                            if (peeked.Count == 0) return; // empty library — clean no-op.
+                            if (ScryAction.NothingToSee(caster, ScryAmount, peeked)) return; // empty library — clean no-op.
 
-                            var agent = ctx.AgentFor(caster);
                             ScryAction.ScryDecision decision;
-                            if (agent != null)
+                            if (ctx.Decisions.IsSeated(caster))
                             {
-                                decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                                decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
                                     .ConfigureAwait(false);
                             }
                             else
@@ -225,7 +227,7 @@ public static class TorchTheTowerFactory
                                     TopOrder: Array.Empty<ICard>());
                             }
 
-                            ScryAction.Apply(caster, peeked.Count, decision);
+                            ScryAction.Apply(caster, ScryAmount, decision);
                         }),
                 };
             });

@@ -19,8 +19,8 @@ public static class GraveyardExileCostPolicy
         ArgumentNullException.ThrowIfNull(cards);
         return cards
             .Select((card, index) => (card, index))
-            .OrderBy(t => t.card.HasType(CardType.Creature) ? 1 : 0)
-            .ThenBy(t => t.card.HasType(CardType.Land) ? 0 : Cost(t.card))
+            .OrderBy(t => CurrentTypes.HasType(t.card, CardType.Creature) ? 1 : 0)
+            .ThenBy(t => CurrentTypes.HasType(t.card, CardType.Land) ? 0 : Cost(t.card))
             .ThenBy(t => t.index)
             .Select(t => t.card)
             .ToList();

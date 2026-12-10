@@ -6,6 +6,8 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -25,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target artifact you don't control</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/>
 ///   with a single 1..1 "target artifact you don't control"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks
+///   <see cref="TargetRequest"/>. The live target filter walks
 ///   every player's battlefield, yielding permanents that have type Artifact
 ///   (CR 301) and that the spell's controller does NOT control (CR 109.5 —
 ///   "you" = the spell's controller).
@@ -138,7 +140,7 @@ public static class VandalblastFactory
                         () =>
                         {
                             var seen = new HashSet<Permanent>();
-                            foreach (var pl in players)
+                            foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                             {
                                 if (ReferenceEquals(pl, controller)) continue;
                                 foreach (var p in pl.Zones.Battlefield.GetCards()
@@ -167,21 +169,17 @@ public static class VandalblastFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact you don't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt: walk every battlefield, yield artifacts
-                    // (CR 301) the spell controller does NOT control (CR 109.5).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact))
-                        .OfType<Permanent>()
-                        .Where(c => !ReferenceEquals(c.Controller, controller))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact you don't control",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact))
+                            .OfType<Permanent>()
+                            .Where(c => !ReferenceEquals(c.Controller, view.Viewer))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

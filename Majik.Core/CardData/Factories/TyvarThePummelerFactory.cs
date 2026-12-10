@@ -32,11 +32,11 @@ namespace Majik.Core.CardData.Factories;
 ///   on a non-source object is a tap-as-cost, CR 118.12)</b>: an
 ///   <see cref="ActivatedAbility"/> whose single cost is a
 ///   <see cref="TapAnotherUntappedCreatureCost"/> (CR 119.4 gates activation
-///   when no other untapped, non-summoning-sick creature is available;
+///   when no other untapped creature is available;
 ///   CR 302.6). Note the oracle reorders "Tap it." after the effect text,
 ///   but the tap is a COST (the colon precedes the effect) — paying the cost
 ///   taps the chosen creature. Resolution registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Indestructible"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Indestructible"
 ///   to Tyvar (CR 702.12 / 613.1f Layer 6, expiring at cleanup CR 514.2) —
 ///   same grant primitive as <see cref="AdantoVanguardFactory"/> /
 ///   <see cref="SelflessSpiritFactory"/>. No mana component; repeatable while
@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   creatures the controller controls, computes X = the greatest power
 ///   among them (CR 608.2 — X is locked in as the ability resolves; a
 ///   negative/zero greatest power yields a no-op pump), and registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> of +X/+X (CR 613.1c Layer 7c,
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of +X/+X (CR 613.1c Layer 7c,
 ///   expiring at cleanup CR 514.2) on each — the same dynamic team-pump shape
 ///   as <see cref="FinaleOfDevastationFactory"/>'s anthem rider.
 ///
@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///   behaviour requires creatures whose <see cref="Permanent.ActiveEffects"/>
 ///   is a live <see cref="ContinuousEffectsService"/>.
 /// - <b>Agent prompt for which creature to tap</b>: the cost falls back to
-///   the first eligible (untapped, no summoning sickness) creature via
+///   the first eligible (untapped) creature via
 ///   <see cref="TapAnotherUntappedCreatureCost"/>'s deterministic pick;
 ///   agents/tests set <see cref="TapAnotherUntappedCreatureCost.Target"/> to
 ///   override — the same gap as the rest of the additional-cost family.
@@ -115,7 +115,7 @@ public static class TyvarThePummelerFactory
                 // Register against Tyvar's own layer service (set by the live
                 // game). Shape-only path with no service no-ops cleanly.
                 card.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, Indestructible));
+                    AbilityEffects.GrantUntilEndOfTurn(card, Indestructible));
             });
 
         return new ActivatedAbility(
@@ -176,7 +176,7 @@ public static class TyvarThePummelerFactory
             // CR 613.1c Layer 7c — +X/+X pump until end of turn. Shape-only
             // safety: a creature with no layer service silently no-ops.
             creature.ActiveEffects?.Register(
-                new PumpUntilEndOfTurnEffect(creature, x, x));
+                PtEffects.PumpUntilEndOfTurn(creature, x, x));
         }
     }
 }

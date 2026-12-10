@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -149,7 +150,7 @@ public static class SterlingGroveFactory
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent;
                 // SacrificeToOwnersGraveyard is the bus-aware resolve-only
                 // fallback (no-ops once the cost already moved the card).
-                AdditionalCost.Sacrifice(card, continuousEffects?.EventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -176,7 +177,7 @@ public static class SterlingGroveFactory
         // moved the card, so this closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(self, self.Controller ?? ownerOfSelf, eventBus);
+            Fx.Sacrifice(self);
             return;
         }
 
@@ -210,9 +211,10 @@ public static class SterlingGroveFactory
             return;
         }
 
-        var agent = ctx.AgentFor(player);
-        ICard? pick = agent != null
-            ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates, "enchantment card")
+        ICard? pick = ctx.Decisions.IsSeated(player)
+            ? await ctx.Decisions.SearchLibraryAsync(
+                player, ctx.Game, candidates,
+                "enchantment card", ctx.Ct)
                 .ConfigureAwait(false)
             : candidates[0];
 
@@ -230,7 +232,6 @@ public static class SterlingGroveFactory
         // place-on-top per the canonical convention.
         Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(player, "sterling-grove");
         player.Zones.Library.InsertCardAt(0, pick);
-        pick.SetZone(ZoneType.Library);
     }
 }
 
@@ -251,12 +252,9 @@ public static class SterlingGroveFactory
 /// </para>
 ///
 /// <para>
-/// Target-validator enforcement of the shroud grant on non-creature
-/// permanents is deferred — <see cref="Majik.Core.Targeting.TargetLegality"/>
-/// currently consults Shroud only on <see cref="Creature"/> targets. The
-/// keyword IS visible via <see cref="ContinuousEffectsService.Compute"/>,
-/// so a future TargetLegality extension that reads the layers service for
-/// non-creature permanents picks the grant up automatically.
+/// <see cref="Majik.Core.Rules.Targetability"/> reads the granted Shroud from
+/// the layered keywords of any permanent, so a non-creature enchantment is
+/// protected too (#5299).
 /// </para>
 /// </summary>
 public sealed class OtherEnchantmentsShroudEffect : StaticAbilityEffect

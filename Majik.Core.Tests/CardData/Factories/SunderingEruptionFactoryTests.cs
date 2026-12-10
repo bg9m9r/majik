@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -14,6 +15,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport.Blocking;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -160,7 +163,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain,
             stack: stack);
 
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(bobIsland, "land permanents are legal targets");
         candidates.Should().Contain(aliceMountain, "own lands are legal targets — no 'opponent' restriction");
@@ -189,7 +192,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { island } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -212,7 +215,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Battlefield.AddCard(bear);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -237,7 +240,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Graveyard.AddCard(island);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -279,7 +282,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Library.AddCard(mountain);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -319,7 +322,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Library.AddCard(mountain);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -331,9 +334,9 @@ public class SunderingEruptionFactoryTests : IDisposable
     }
 
     [Fact]
-    public void SunderingEruption_Resolve_CompensationSearch_NoAgentForController_NoSearch()
+    public void SunderingEruption_Resolve_CompensationSearch_NoAgentForController_TakesTheFirstBasic()
     {
-        // No agent registered for the destroyed land's controller → no search.
+        // No agent registered for the destroyed land's controller.
         var alice = new Player("Alice", 20);
         var bob = new Player("Bob", 20);
 
@@ -353,13 +356,12 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Library.AddCard(mountain);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         island.Zone.Should().Be(ZoneType.Graveyard, "target land was destroyed");
-        mountain.Zone.Should().NotBe(ZoneType.Battlefield,
-            "no agent registered → default decline → no search");
+        mountain.Zone.Should().Be(ZoneType.Battlefield, "with no agent a search takes the first card it can find");
     }
 
     // =========================================================================
@@ -392,7 +394,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         bob.Zones.Battlefield.AddCard(groundCreature);
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o, effects);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Verify the ground creature has CannotBlock restriction.
@@ -428,7 +430,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         flier.AddAbility(new KeywordAbility("Flying", flier, bob));
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o, effects);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Flying creatures are excluded from the can't-block predicate.
@@ -454,7 +456,7 @@ public class SunderingEruptionFactoryTests : IDisposable
         var effects = new ContinuousEffectsService();
 
         var def = SunderingEruptionFactory.BuildDefinition(alice, o => o, effects);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
         // Simulate end-of-turn expiry (drops effects where ExpiresAtEndOfTurn = true).
@@ -555,7 +557,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "Volcanic Fissure enters untapped when the controller pays 3 life");
@@ -579,7 +581,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "Volcanic Fissure enters tapped when the controller declines to pay 3 life");
@@ -607,7 +609,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             $"Volcanic Fissure enters tapped when controller can't pay 3 life (life={alice.LifeTotal})");
@@ -634,7 +636,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "at exactly 3 life the payment is legal — enters untapped");
@@ -658,7 +660,7 @@ public class SunderingEruptionFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
             "no agent registered → default decline → enters tapped");

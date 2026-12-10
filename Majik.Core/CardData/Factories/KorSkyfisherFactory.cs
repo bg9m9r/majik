@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -43,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///     creature), Kor Skyfisher returns one of the CONTROLLER's OWN
 ///     permanents (self-bounce). The bounce is not optional: "return a
 ///     permanent you control" (CR 608 — if the controller has any permanent,
-///     one must be chosen). The CandidateGatherer enumerates the controller's
+///     one must be chosen). The target filter enumerates the controller's
 ///     own battlefield permanents (Kor Skyfisher itself is a legal choice and
 ///     is typically the only target if it's the controller's sole permanent).
 ///   - On resolution: the chosen permanent is returned to its owner's hand via
@@ -170,24 +171,7 @@ public static class KorSkyfisherFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "a permanent you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // CandidateGatherer: any permanent on the CONTROLLER's own
-                    // battlefield. Unlike Reflector Mage / Aether Adept the
-                    // bounce returns one of YOUR OWN permanents — "a permanent
-                    // you control" (CR 109.5 / 608). Kor Skyfisher itself is a
-                    // legal choice and is the default when it's your only
-                    // permanent.
-                    CandidateGatherer: ctx => (ctx.AllPlayers
-                            .FirstOrDefault(p => ReferenceEquals(p, card.Controller ?? owner))
-                            ?.Zones.Battlefield.GetCards() ?? Enumerable.Empty<Card>())
-                        .OfType<Permanent>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("a permanent you control"), BotIntent.Bounce, bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);

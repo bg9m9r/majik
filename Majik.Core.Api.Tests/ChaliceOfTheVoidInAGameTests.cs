@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -35,9 +36,7 @@ public class ChaliceOfTheVoidInAGameTests
         foreach (var name in real)
         {
             var built = facade.Alice.Zones.Library.GetCards().First(c => c.Name == name);
-            facade.Alice.Zones.Library.RemoveCard(built);
-            facade.Alice.Zones.Hand.AddCard(built);
-            built.SetZone(ZoneType.Hand);
+            facade.Place(facade.Alice, built, ZoneType.Hand);
         }
         var chalice = facade.Alice.Zones.Hand.GetCards().First(c => c.Name == "Chalice of the Void");
         var opal = facade.Alice.Zones.Hand.GetCards().First(c => c.Name == "Mox Opal");
@@ -73,7 +72,7 @@ public class ChaliceOfTheVoidInAGameTests
             if (answer != null) _ = facade.SubmitAsync(answer with { PlayerId = p.PlayerId });
         });
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         chalice.Zone.Should().Be(ZoneType.Battlefield, "Chalice resolved for X = 0");
         castOpal.Should().BeTrue("Mox Opal was cast with Chalice on the battlefield");

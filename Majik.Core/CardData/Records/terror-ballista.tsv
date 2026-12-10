@@ -1,0 +1,6 @@
+card	line	proved by	text
+Terror Ballista	hash	4daaa87dcfe574dc	
+Terror Ballista	0	-	{7} Artifact Creature — Construct 5/3
+Terror Ballista	1	-	Menace
+Terror Ballista	2	-	Whenever this creature attacks, you may sacrifice another creature. When you do, destroy target creature an opponent controls.
+Terror Ballista	3	family:unearth({3}{B}{B})	Unearth {3}{B}{B}

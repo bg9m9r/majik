@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   Through Space / Rogue's Passage install, EOT-scoped (CR 514.2).
 /// - <b>Vampire rider (CR 613.1c)</b> — "If it's a Vampire, it also gains
 ///   lifelink until end of turn." A
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Lifelink") layered on
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Lifelink") layered on
 ///   only when the target has the Vampire subtype (mirrors Heliod's lifelink
 ///   grant).
 /// - Identity (mana cost / mana value) for the non-vanilla {2} artifact.

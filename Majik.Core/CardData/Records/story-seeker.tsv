@@ -1,0 +1,4 @@
+card	line	proved by	text
+Story Seeker	hash	bad6cbdd0cb1e410	
+Story Seeker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Dwarf Cleric 2/2
+Story Seeker	1	family:combat-keyword(lifelink)	Lifelink

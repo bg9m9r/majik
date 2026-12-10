@@ -1,0 +1,6 @@
+card	line	proved by	text
+Bomat Courier	hash	cd9fc3d921a0d0c7	
+Bomat Courier	0	-	{1} Artifact Creature — Construct 1/1
+Bomat Courier	1	family:combat-keyword(haste)	Haste
+Bomat Courier	2	-	Whenever this creature attacks, exile the top card of your library face down.
+Bomat Courier	3	-	{R}, Discard your hand, Sacrifice this creature: Put all cards exiled with this creature into their owners' hands.

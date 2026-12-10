@@ -15,7 +15,7 @@ namespace Majik.Core.CardData;
 /// concrete <see cref="Card"/> subclasses (<see cref="Land"/>,
 /// <see cref="Creature"/>, …) each register only their OWN single type, so a
 /// dual-type printed card (artifact land, enchantment land, artifact
-/// creature, Vehicle) would silently lose its secondary type if we only
+/// creature) would silently lose its secondary type if we only
 /// constructed the primary shell. We pick a primary type for the concrete
 /// subclass, then additively flag every OTHER parsed type via
 /// <see cref="Card.AddCardType"/>. Without this, Darksteel Citadel /
@@ -39,7 +39,6 @@ public static class DeckCardShellBuilder
 
         var parsed = TypeLineParser.Parse(entity.TypeLine);
         var manaCost = entity.ManaCost ?? "";
-
         ICard card = PickPrimaryType(parsed.Types) switch
         {
             CardType.Creature => new Creature(
@@ -47,8 +46,8 @@ public static class DeckCardShellBuilder
                 ParseStat(entity.Power), ParseStat(entity.Toughness),
                 parsed.Supertypes, parsed.Subtypes),
             CardType.Land => new Land(entity.Name, parsed.Supertypes, parsed.Subtypes),
-            CardType.Instant => new Instant(entity.Name, manaCost),
-            CardType.Sorcery => new Sorcery(entity.Name, manaCost),
+            CardType.Instant => new Instant(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
+            CardType.Sorcery => new Sorcery(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Enchantment => new Enchantment(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Artifact => new Artifact(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
             CardType.Planeswalker => new Planeswalker(
@@ -58,10 +57,18 @@ public static class DeckCardShellBuilder
             _ => new Card(entity.Name, manaCost, parsed.Types, parsed.Supertypes, parsed.Subtypes),
         };
 
+        // CR 208.1 / 301.7a — a noncreature card that prints power and
+        // toughness (a Vehicle) keeps them for when it is a creature.
+        if (card is Permanent permanent && PickPrimaryType(parsed.Types) != CardType.Creature
+            && (int.TryParse(entity.Power, out _) || int.TryParse(entity.Toughness, out _)))
+        {
+            permanent.SetPrintedPowerToughness(ParseStat(entity.Power), ParseStat(entity.Toughness));
+        }
+
         // CR 205.1b — preserve EVERY other parsed card type. The concrete
         // subclass above only registered its primary; an artifact land's
         // Artifact, Urza's Saga's Enchantment, Esper Sentinel's Artifact, a
-        // Vehicle's Creature, etc. must be added so HasType reports them.
+        // etc. must be added so HasType reports them.
         // The fallthrough Card(parsed.Types) branch already carries the full
         // set; AddCardType is idempotent there.
         if (card is Card concrete)

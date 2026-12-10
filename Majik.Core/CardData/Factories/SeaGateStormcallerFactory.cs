@@ -152,11 +152,11 @@ public static class SeaGateStormcallerFactory
                 var stackInPlay = ResolvingGame.Stack(rc, stack);
                 if (triggersInPlay == null || stackInPlay == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 702.33b / CR 707.10 — kicked Stormcaller copies the
                 // spell twice; otherwise once. Snapshot now (ETB resolution).
-                var copyCount = card.WasKicked ? 2 : 1;
+                var copyCount = rc.SourceView(card).Cast.WasKicked ? 2 : 1;
 
                 RegisterDelayedCopy(triggersInPlay, stackInPlay, controller, copyCount);
             });
@@ -221,9 +221,10 @@ public static class SeaGateStormcallerFactory
             return true;
         });
 
-        var copyEffect = Effect.WithContext(
+        // CR 707.10c — "You may choose new targets for the copies."
+        var copyEffect = new Effect(
             $"{CardName}: copy captured spell {copyCount}x (CR 707.10)",
-            rc =>
+            async rc =>
             {
                 if (captured is null) return;
 
@@ -232,13 +233,15 @@ public static class SeaGateStormcallerFactory
                 // effects (v1 SpellCopier stub).
                 for (var i = 0; i < copyCount; i++)
                 {
-                    SpellCopier.PushCopyOfTopSpell(ResolvingGame.Stack(rc, stack), captured);
+                    if (ResolvingGame.Stack(rc, stack) is not { } stackInPlay) return;
+                    await SpellCopier.PushCopyAsync(rc, stackInPlay, captured).ConfigureAwait(false);
                 }
             });
 
         var delayed = new DelayedTriggeredAbility(
             source: controller,
             controller: controller,
+            about: About.NoObject,
             condition: condition,
             effects: new IEffect[] { copyEffect });
 

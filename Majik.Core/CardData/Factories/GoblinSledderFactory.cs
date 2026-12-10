@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -27,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   sacrifice (canonical goblin-aggro line: sledder eats sledder when
 ///   it's the only Goblin left). A single 1..1 "target creature"
 ///   <see cref="TargetRequest"/> is declared; on resolution the chosen
-///   creature gets a Layer 7c <see cref="PumpUntilEndOfTurnEffect"/>(+1, +1)
+///   creature gets a Layer 7c <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +1)
 ///   via the supplied <see cref="ContinuousEffectsService"/> (no-op when
 ///   the target has no <see cref="Creature.ActiveEffects"/> service —
 ///   shape-only test path).
@@ -87,7 +88,7 @@ public static class GoblinSledderFactory
                 if (pumpAbility == null) return;
                 if (pumpAbility.ChosenTargets.Count == 0) return;
                 if (pumpAbility.ChosenTargets[0].Count == 0) return;
-                if (pumpAbility.ChosenTargets[0][0] is not Creature target) return;
+                if (pumpAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality. Target must still
                 // be a creature on the battlefield.
@@ -96,7 +97,7 @@ public static class GoblinSledderFactory
                 // CR 613.1f / Layer 7c. ActiveEffects null = shape-only
                 // test path; pump silently no-ops in that case.
                 target.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(target, 1, 1));
+                    PtEffects.PumpUntilEndOfTurn(target, 1, 1));
             });
 
         pumpAbility = new ActivatedAbility(
@@ -106,12 +107,7 @@ public static class GoblinSledderFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Buff),
             });
 
         card.AddAbility(pumpAbility);

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Senate Griffin	hash	79c1b086d54ef383	
+Senate Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W/U}{W/U} Creature — Griffin 3/2
+Senate Griffin	1	family:combat-keyword(flying)	Flying
+Senate Griffin	2	family:scry(you;1;this enters)	When this creature enters, scry 1.

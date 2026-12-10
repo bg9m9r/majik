@@ -5,7 +5,9 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -37,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target creature or enchantment</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/> with
 ///   a single 1..1 "target creature or enchantment"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks every
+///   <see cref="TargetRequest"/>. The live target filter walks every
 ///   player's battlefield, yielding cards with <see cref="CardType.Creature"/>
 ///   or <see cref="CardType.Enchantment"/> (CR 700.4 — a permanent may have
 ///   multiple card types) regardless of controller. The bot's
@@ -114,22 +116,16 @@ public static class WitheringTormentFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature or enchantment",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every creature / enchantment
-                    // on any battlefield (Withering Torment is not restricted to
-                    // permanents an opponent controls). Removal intent in the
-                    // bot's ranker pushes opponent permanents up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                            || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or enchantment",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -159,7 +155,7 @@ public static class WitheringTormentFactory
 
                             // CR 119.3 — "You lose 2 life." Fixed amount applied
                             // to the caster.
-                            caster.LoseLife(LifeLoss);
+                            Fx.LoseLife(caster, LifeLoss);
                         }),
                 };
             });

@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>"Equipped creature has double strike"</b> (CR 702.4) — a single
-///   Layer-6 <see cref="GrantAbilityEffect"/> (CR 613.1f, ability-adding)
+///   Layer-6 <see cref="Majik.Core.Effects.AbilityEffects"/> grant (CR 613.1f, ability-adding)
 ///   that re-projects a fresh <see cref="KeywordAbility"/>("Double strike")
 ///   onto the live equipped creature. The selector reads
 ///   <see cref="Permanent.AttachedTo"/> at sync time, so re-equipping
@@ -81,7 +81,7 @@ public static class FireshriekerFactory
     /// supplied the "equipped creature has double strike" grant (Layer 6) is
     /// registered against it; it gates on Fireshrieker being on the
     /// battlefield AND attached to a battlefield permanent (the
-    /// <see cref="GrantAbilityEffect"/> selector reads <c>card.AttachedTo</c>
+    /// <see cref="Majik.Core.Effects.AbilityEffects"/> grant selector reads <c>card.AttachedTo</c>
     /// at sync time). When null, it is skipped.
     /// </summary>
     public static Artifact Create(
@@ -100,7 +100,7 @@ public static class FireshriekerFactory
 
         // --------------------------------------------------------------
         // "Equipped creature has double strike." (CR 702.4)
-        // A single Layer-6 GrantAbilityEffect (CR 613.1f) re-projecting a
+        // A single Layer-6 layer 6 grant (CR 613.1f) re-projecting a
         // fresh KeywordAbility("Double strike") onto the live equipped
         // creature. The selector reads card.AttachedTo so re-equipping
         // transfers the grant and detach revokes it. Mirrors the keyword
@@ -108,12 +108,7 @@ public static class FireshriekerFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility(
-                        GrantedDoubleStrike, bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword(GrantedDoubleStrike)));
         }
 
         // --------------------------------------------------------------
@@ -123,8 +118,7 @@ public static class FireshriekerFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

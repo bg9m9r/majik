@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -49,6 +50,25 @@ public class OracleManaBinderTests
 
         card.Abilities.OfType<IManaAbility>().Single()
             .Activate().Should().Be(ManaCost.Parse("R"));
+    }
+
+    /// <summary>CR 711.2, 711.2a — a level band's lines are the creature's only
+    /// while it has the levels. The binder cannot see counters, so a mana ability
+    /// printed under a LEVEL band is bound by the card's factory, never from the
+    /// text: reading it whole gave Joraga Treespeaker a {G}{G} ability at level 0.</summary>
+    [Fact]
+    public void ALevelBand_IsNotRead_AsTheCardsOwnManaAbility()
+    {
+        var card = new Creature("Leveler", "G", 1, 1);
+        var entity = new CardEntity
+        {
+            Name = "Leveler", TypeLine = "Creature — Elf Druid",
+            OracleText = "Level up {1}{G}\nLEVEL 1-4\n1/2\n{T}: Add {G}{G}.\nLEVEL 5+\n1/4\nElves you control have \"{T}: Add {G}{G}.\"",
+        };
+
+        OracleManaBinder.Bind(card, entity, _alice);
+
+        card.Abilities.OfType<IManaAbility>().Should().BeEmpty();
     }
 
     [Fact]
@@ -356,7 +376,7 @@ public class OracleManaBinderTests
         // CR 614.12 — stamp the "as it enters" colour choice onto the shared
         // holder the dynamic abilities read (the ETB ChooseColorReplacement does
         // this in prod; here we set it directly).
-        OracleManaBinder.GetColorChoice(land)!.Choose(chosen);
+        ColorChoice.Of(land)!.Choose(chosen);
         land.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
         return land;
     }
@@ -373,7 +393,7 @@ public class OracleManaBinderTests
         var restricted = abilities.Single(a => a.SpendRestriction != null);
         restricted.ManaGenerated.Should().Be(ManaCost.Parse("GG"),
             "the double-mana ability produces two pips of the chosen color (green)");
-        restricted.SpendRestriction!.Description.Should().Be("land source ability");
+        restricted.SpendRestriction!.Description.Should().Be("abilities of land sources", "#4259: the printed sentence is read");
 
         var unrestricted = abilities.Single(a => a.SpendRestriction == null);
         unrestricted.ManaGenerated.Should().Be(ManaCost.Parse("G"),
@@ -399,7 +419,7 @@ public class OracleManaBinderTests
 
         var success = resolver.Pay(
             _alice, ManaCost.Parse("GG"),
-            new Majik.Core.Players.Agents.ManaPayment(new ICard[] { onlyRestricted }),
+            new ICard[] { onlyRestricted },
             spentOn: spell, out _, out _);
 
         success.Should().BeFalse(

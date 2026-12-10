@@ -1,0 +1,4 @@
+card	line	proved by	text
+Shadow Glider	hash	d0b4f33a178d2cb0	
+Shadow Glider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Kor Soldier 2/2
+Shadow Glider	1	family:combat-keyword(flying)	Flying

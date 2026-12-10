@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -18,8 +19,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Choose one —
 ///     • Search your library for a card, put that card into your hand,
 ///       then shuffle.
-///     • Choose a card you own from outside the game, reveal it, and put
-///       it into your hand."
+///     • Put a card you own from outside the game into your hand."
 ///
 /// CR 700.2d — modal "Choose one —" spell with 2 modes (PickCount = 1).
 ///
@@ -71,7 +71,7 @@ public static class MastermindsAcquisitionFactory
     public static IReadOnlyList<string> Modes => new[]
     {
         "Search your library for a card, put that card into your hand, then shuffle.",
-        "Choose a card you own from outside the game, reveal it, and put it into your hand.",
+        "Put a card you own from outside the game into your hand.",
     };
 
     /// <summary>Construct Mastermind's Acquisition as a Sorcery owned by
@@ -147,11 +147,12 @@ public static class MastermindsAcquisitionFactory
             var candidates = caster.Zones.Library.GetCards().ToList();
             if (candidates.Count == 0) return;
 
-            var agent = ctx.AgentFor(caster);
-            ICard? pick = agent != null
-                ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game, candidates, "card").ConfigureAwait(false))
+            ICard? pick = ctx.Decisions.IsSeated(caster)
+                ? (await ctx.Decisions.SearchLibraryAsync(
+                    caster, ctx.Game, candidates,
+                    "card", ctx.Ct).ConfigureAwait(false))
                 : candidates[0];
-            if (pick == null) return; // CR 701.19a — decline is legal.
+            if (pick == null) return;
 
             caster.Zones.Library.RemoveCard(pick);
             caster.Zones.Hand.AddCard(pick);
@@ -164,6 +165,8 @@ public static class MastermindsAcquisitionFactory
         new WishTutorEffect(
             predicate: WishTutorEffect.Predicates.AnyCard,
             pileLabel: "a card you own from outside the game",
-            intent: BotIntent.Tutor)
+            intent: BotIntent.Tutor,
+            // The printed mode has no "you may" and no "reveal".
+            optional: false)
             .AsEffect(caster);
 }

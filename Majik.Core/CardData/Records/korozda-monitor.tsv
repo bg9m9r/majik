@@ -1,0 +1,5 @@
+card	line	proved by	text
+Korozda Monitor	hash	2f0c62532305808a	
+Korozda Monitor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Creature — Lizard 3/3
+Korozda Monitor	1	family:combat-keyword(trample)	Trample
+Korozda Monitor	2	family:scavenge({5}{G}{G})	Scavenge {5}{G}{G}

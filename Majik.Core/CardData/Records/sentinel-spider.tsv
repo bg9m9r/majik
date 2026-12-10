@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sentinel Spider	hash	7f35c120120e3f6b	
+Sentinel Spider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G}{G} Creature — Spider 4/4
+Sentinel Spider	1	family:combat-keyword(reach;vigilance)	Reach, vigilance

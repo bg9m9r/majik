@@ -1,0 +1,4 @@
+card	line	proved by	text
+Firehoof Cavalry	hash	2de2493133c4a76b	
+Firehoof Cavalry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Human Berserker 1/1
+Firehoof Cavalry	1	PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	{3}{R}: This creature gets +2/+0 and gains trample until end of turn.

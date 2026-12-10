@@ -1,0 +1,7 @@
+card	line	proved by	text
+Solitude	hash	440ba1bd0d63e9a4	
+Solitude	0	-	{3}{W}{W} Creature — Elemental Incarnation 3/2
+Solitude	1	family:flash(this)	Flash
+Solitude	2	family:combat-keyword(lifelink)	Lifelink
+Solitude	3	-	When this creature enters, exile up to one other target creature. That creature's controller gains life equal to its power.
+Solitude	4	-	Evoke—Exile a white card from your hand.

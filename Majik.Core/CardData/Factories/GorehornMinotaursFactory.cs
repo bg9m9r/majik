@@ -34,7 +34,17 @@ public static class GorehornMinotaursFactory
         Create(owner, replacements: null, opponentResolver: null);
 
     /// <summary>Construct Gorehorn Minotaurs with optional Bloodthirst wiring.</summary>
-    public static Creature Create(
+    /// <summary>The real game's build (#4050): Bloodthirst's "enters with N
+    /// +1/+1 counters" is a replacement on the game's bus (CR 614.1c, 702.54a),
+    /// checked against its controller's opponents as it would enter.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, bus,
+            () => ctx.Services.Players().Where(p => !ReferenceEquals(p, ctx.Owner)).ToList()));
+    }
+
+    internal static Creature Create(
         Player owner,
         ReplacementBus? replacements,
         Func<IReadOnlyList<Player>>? opponentResolver)

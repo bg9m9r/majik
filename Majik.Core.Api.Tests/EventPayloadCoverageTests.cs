@@ -22,12 +22,13 @@ namespace Majik.Core.Api.Tests;
 /// preventing a silent <c>{}</c> regression and tracking the incremental
 /// migration of the long tail.
 /// </summary>
+[Trait("Category", "Guard")]
 public class EventPayloadCoverageTests
 {
     // The 16 currently-emitted typed payload arms (PLAN 07 first cut). Each
     // name maps to a *Payload record constructed by EventPayloadBuilder.
     // CombatDamageDealtEvent routes through the DamageDealtEvent base arm.
-    private static readonly HashSet<string> MigratedEvents = new()
+    internal static readonly HashSet<string> MigratedEvents = new()
     {
         nameof(CardMovedEvent),
         nameof(CardDrawnEvent),
@@ -54,7 +55,6 @@ public class EventPayloadCoverageTests
         "BlockersDeclaredEvent",
         "CardCycledEvent",
         "CombatEndedEvent",
-        "CombatStartedEvent",
         "CostsPaidEvent",
         "CreatureAttacksEvent",
         "CreatureBlocksEvent",
@@ -83,6 +83,16 @@ public class EventPayloadCoverageTests
     private static readonly HashSet<string> KnownEmptyPayload = new()
     {
         "AllPlayersPassedEvent",
+        // #5293 — closes a simultaneous move: each move was announced with its
+        // own CardMovedEvent payload already; nothing new to show.
+        "CardsMovedTogetherEvent",
+        // #4603 — a refused cast (CR 732.1): the player is told through
+        // NotifyActionReversed; read by the invariant soak.
+        "ActivationReversedEvent",
+        "CastReversedEvent",
+        // #4607 — a reversed combat declaration (CR 732.1): nothing happened;
+        // the seat is told why through NotifyActionReversed.
+        "DeclarationReversedEvent",
         // #3991 — engine-defect diagnostics (damage with no source / damage
         // marked outside the damage funnel); raised only by an engine bug and
         // surfaced by the test harness, so no client payload.
@@ -93,7 +103,13 @@ public class EventPayloadCoverageTests
         "DayNightChangedEvent",
         "GainedCitysBlessingEvent",
         "GameStartedEvent",
+        // #4888 — says which keyword action ran; family proofs read it. Clients
+        // get the effects of the action from the events it already raises.
+        "KeywordActionEvent",
         "OpeningHandCheckEvent",
+        // #4616 — the untap trigger event; clients read tapped state from
+        // snapshots, and an empty payload keeps the untap step out of the log.
+        "PermanentUntappedEvent",
         "PlayerCounterAddedEvent",
         "StackClearedEvent",
         "StateBasedActionExecutedEvent",

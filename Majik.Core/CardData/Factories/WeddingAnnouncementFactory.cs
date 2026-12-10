@@ -158,10 +158,16 @@ public static class WeddingAnnouncementFactory
         // CR 712 — attach the DFC face tracker so callers can observe the
         // active face. Starts front-face up (Wedding Announcement); the
         // end-step trigger flips it once the invitation-counter threshold is
-        // met. Back-face P/T is N/A (both faces are non-creature Enchantments),
-        // so no BackFaceCharacteristics carrier is needed — the anthem is the
-        // back face's only effect and is gated on IsBackFace.
-        card.MdfcState = new MdfcState(FrontName, BackName);
+        // met. Back face up it is Wedding Festivity, a white enchantment
+        // (CR 712.8e); its anthem is gated on IsBackFace.
+        card.MdfcState = new MdfcState(FrontName, BackName,
+            new BackFaceCharacteristics(
+                name: BackName,
+                isCreature: false,
+                power: 0,
+                toughness: 0,
+                types: new[] { CardType.Enchantment },
+                colors: new[] { ManaColor.White }));
 
         // ----------------------------------------------------------------
         // "Attacked with two or more creatures this turn" tracking
@@ -212,32 +218,25 @@ public static class WeddingAnnouncementFactory
         // Fires only on the controller's own end step. The trigger no-ops once
         // the card is back-face up (Wedding Festivity has no end-step ability).
         // ----------------------------------------------------------------
-        var endStepEffect = Effect.WithContext(
+        var endStepEffect = new Effect(
             $"{FrontName}: invitation counter; draw-or-token; transform at 3+",
-            rc =>
+            async rc =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
 
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+                var controller = rc.You(card);
 
                 // 1. Put an invitation counter on this enchantment (CR 122).
-                card.Counters.Add(InvitationCounter);
+                CountersService.Add(card, InvitationCounter);
 
                 // 2. Attacked with two or more creatures this turn?
                 if (attackersThisTurn.Count >= 2)
                 {
                     // Draw a card (CR 120). Empty-library underflow flags the
                     // SBA-loss condition (CR 104.3c / 704.5c).
-                    var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        controller.MarkTriedToDrawFromEmptyLibrary();
-                    }
-                    else
-                    {
-                        Fx.CompleteDraw(controller, top);
-                    }
+                    await Fx.DrawCardsAsync(controller, 1, rc).ConfigureAwait(false);
                 }
                 else
                 {
@@ -270,7 +269,7 @@ public static class WeddingAnnouncementFactory
             effects: new IEffect[] { endStepEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
-        card.AddAbility(trigger);
+        card.AddFrontFaceAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);
 
         return card;
@@ -312,9 +311,13 @@ public static class WeddingAnnouncementFactory
             _src.Zone == ZoneType.Battlefield
             && _src.MdfcState is { IsBackFace: true };
 
-        public override bool AppliesTo(Creature creature)
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        // #4056: a crewed Vehicle is a creature without being the Creature class.
+        public override bool AppliesTo(Permanent creature)
         {
             if (creature.Zone != ZoneType.Battlefield) return false;
+            if (!IsCreatureForLaterLayer(creature)) return false;
             // "Creatures you control" — the source's controller, all colours.
             return ReferenceEquals(creature.Controller, _src.Controller);
         }

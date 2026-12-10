@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players;
 
@@ -28,13 +29,14 @@ namespace Majik.Core.Tests.Players;
 /// </summary>
 public class RingStateTests
 {
-    private static Creature MakeCreature(Player owner, string name, int power = 2, int toughness = 2)
+    private readonly TestGame _game = new();
+
+    private Creature MakeCreature(Player owner, string name, int power = 2, int toughness = 2)
     {
         var c = new Creature(name, "{1}", power, toughness);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -45,7 +47,7 @@ public class RingStateTests
     [Fact]
     public void FirstTempt_CreatesRing_AndDesignatesChosenBearer()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = MakeCreature(alice, "Grizzly Bears");
 
         alice.Ring.Should().BeNull("no Ring exists before the first tempt");
@@ -62,7 +64,7 @@ public class RingStateTests
     [Fact]
     public void Tempt_Twice_IncrementsCount()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = MakeCreature(alice, "Grizzly Bears");
 
         alice.TheRingTemptsYou(bear);
@@ -74,7 +76,7 @@ public class RingStateTests
     [Fact]
     public void DesignatingNewBearer_MovesDesignation()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var first = MakeCreature(alice, "First");
         var second = MakeCreature(alice, "Second");
 
@@ -90,11 +92,11 @@ public class RingStateTests
     [Fact]
     public void IsRingBearer_FalseWhenCreatureLeavesBattlefield()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = MakeCreature(alice, "Grizzly Bears");
         alice.TheRingTemptsYou(bear);
 
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
 
         alice.Ring!.IsRingBearer(bear).Should().BeFalse(
             "CR 701.54e — 'is your Ring-bearer' requires it be on the battlefield under your control");
@@ -107,8 +109,8 @@ public class RingStateTests
     [Fact]
     public void RingBearer_CannotBeBlockedByGreaterPowerCreature()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var bearer = MakeCreature(alice, "Bearer", power: 2, toughness: 2);
         alice.TheRingTemptsYou(bearer);
 
@@ -123,7 +125,7 @@ public class RingStateTests
 
     // -----------------------------------------------------------------------
     // Deferral #4 — "Your Ring-bearer is legendary" routed through a real
-    // Layer-4 GrantSupertypeEffect (CR 205.4 / 701.54c). The effective
+    // Layer-4 TypeEffects.GrantSupertype (CR 205.4 / 701.54c). The effective
     // supertype set carries Legendary, and the grant follows / is revoked
     // when the designation moves.
     // -----------------------------------------------------------------------
@@ -131,7 +133,7 @@ public class RingStateTests
     [Fact]
     public void RingBearer_IsEffectivelyLegendary_ViaSupertypeGrant()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = MakeCreature(alice, "Grizzly Bears");
 
         bear.HasEffectiveSupertype(CardSupertype.Legendary).Should().BeFalse(
@@ -146,7 +148,7 @@ public class RingStateTests
     [Fact]
     public void RingBearer_LegendaryGrant_MovesWithDesignation()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var first = MakeCreature(alice, "First");
         var second = MakeCreature(alice, "Second");
 
@@ -169,19 +171,19 @@ public class RingStateTests
     [Fact]
     public void TwoPlusTempts_RingBearerAttacks_DrawsThenDiscards()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var bearer = MakeCreature(alice, "Bearer");
 
         // Two cards in library, one already in hand to be discarded.
         var lib1 = new Card("Lib1", "{1}"); lib1.SetOwner(alice);
         var inHand = new Card("InHand", "{1}"); inHand.SetOwner(alice);
-        alice.Zones.Library.AddCard(lib1);
-        alice.Zones.Hand.AddCard(inHand);
+        _game.Place(alice, lib1, ZoneType.Library);
+        _game.Place(alice, inHand, ZoneType.Hand);
 
         // Tempt twice — staged 2+ ability is now live.
         alice.TheRingTemptsYou(bearer, bus, triggers, () => new[] { alice, bob });
@@ -204,11 +206,11 @@ public class RingStateTests
     [Fact]
     public void OneTempt_RingBearerAttacks_DoesNotLoot()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bearer = MakeCreature(alice, "Bearer");
 
         alice.TheRingTemptsYou(bearer, bus, triggers, () => new[] { alice });
@@ -226,12 +228,12 @@ public class RingStateTests
     [Fact]
     public void ThreePlusTempts_RingBearerBlocked_BlockerSacrificedAtEndOfCombat()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var bearer = MakeCreature(alice, "Bearer", power: 4, toughness: 4);
         var blocker = MakeCreature(bob, "Blocker", power: 1, toughness: 4);
 
@@ -241,10 +243,8 @@ public class RingStateTests
         alice.Ring!.TemptCount.Should().Be(3);
 
         // Build a combat with bearer attacking, blocker blocking it.
-        var combat = new Majik.Core.Combat.Combat(alice, bob);
-        var attacker = new Attacker(bearer, bob, null);
-        combat.AddAttacker(attacker);
-        attacker.AddBlocker(new Blocker(blocker, attacker, false, false, false));
+        var combat = LiveAttack.Declare(alice, bob, bearer);
+        LiveAttack.Block(blocker, bearer);
 
         bus.Publish(new BlockersDeclaredEvent(combat));
         triggers.PendingCount.Should().Be(1, "3+ tempts — Ring-bearer-blocked trigger fires");
@@ -267,12 +267,12 @@ public class RingStateTests
     [Fact]
     public void FourPlusTempts_RingBearerDealsCombatDamageToPlayer_EachOpponentLosesThree()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var bearer = MakeCreature(alice, "Bearer", power: 2, toughness: 2);
 
         for (int i = 0; i < 4; i++)
@@ -294,12 +294,12 @@ public class RingStateTests
     [Fact]
     public void ThreeTempts_RingBearerDealsCombatDamage_DoesNotDrainLife()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var bearer = MakeCreature(alice, "Bearer");
 
         for (int i = 0; i < 3; i++)
@@ -319,8 +319,8 @@ public class RingStateTests
     [Fact]
     public void RingBearer_CdaPowerToughness_ReflectsExternalStateChange_NoStalePt()
     {
-        var bus = new EventBus();
-        var alice = new Player("Alice", 20);
+        var bus = _game.Services.EventBus;
+        var alice = _game.Alice;
 
         // A CDA creature: its P/T is defined by an EXTERNAL input (a mutable
         // "score" the test controls) read fresh every Compute — the Tarmogoyf /
@@ -334,10 +334,7 @@ public class RingStateTests
         alice.TheRingTemptsYou(bearer, bus);
         bearer.ActiveEffects.Should().NotBeNull("designation attaches the layers service");
 
-        bearer.ActiveEffects!.Register(new Majik.Core.Effects.CdaPowerToughnessEffect(
-            bearer,
-            powerOf: _ => externalScore,
-            toughnessOf: _ => externalScore));
+        bearer.DefinePowerToughness(CharacteristicPowerToughness.Each(_ => externalScore));
 
         // First read computes + caches against the current generation.
         bearer.Power.Should().Be(1, "the CDA defines P/T from the external score (=1)");

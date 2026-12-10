@@ -1,0 +1,4 @@
+card	line	proved by	text
+Shatterskull Recruit	hash	c0aadf3857b44980	
+Shatterskull Recruit	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R}{R} Creature — Giant Warrior Ally 4/4
+Shatterskull Recruit	1	family:combat-keyword(menace)	Menace

@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Artifact card type is flagged on the token exactly like
 ///   <see cref="WurmcoilEngineFactory"/>'s Phyrexian Wurm tokens.
 /// - <b>Golem first-strike anthem (CR 613.1f)</b>: "Golems you control have
-///   first strike." Wired via <see cref="LordStaticEffect"/> with
+///   first strike." Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>matchingSubtype: Golem</c>, <c>power: 0, toughness: 0</c>,
 ///   <c>grantedKeywords: ["First strike"]</c>, <c>includeSelf: true</c>,
 ///   <c>opponentsOnly: false</c>, <c>allPlayers: false</c>. The keyword
@@ -50,17 +50,13 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Combat.CombatAbilities.HasFirstStrike"/> reads.
 ///   <c>includeSelf: true</c> is harmless: the printed text has no "Other"
 ///   qualifier, and Blade Splicer is a Human Artificer (not a Golem) so it
-///   never matches its own subtype filter anyway. Registered only when a
-///   <see cref="ContinuousEffectsService"/> is supplied. Same posture as
-///   <see cref="GoblinChieftainFactory"/>'s keyword-granting lord static.
+///   never matches its own subtype filter anyway. Made as Blade Splicer enters
+///   the battlefield and gone as it leaves (CR 611.3a).
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
-///   stays on the <see cref="ContinuousEffectsService"/> across zone
-///   changes; <see cref="LordStaticEffect.IsActive"/> short-circuits when
-///   Blade Splicer isn't on the battlefield so the first-strike grant lifts
-///   correctly, but a future Prune pass could drop the entry. Same shape as
-///   <see cref="GoblinChieftainFactory"/> / <see cref="StormscaleScionFactory"/>.
+/// ## Entry points
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds: everything.
+/// - <see cref="Create(Player)"/> — the shape and the ETB trigger; the anthem
+///   needs a game.
 /// </summary>
 [CardName("Blade Splicer")]
 public static class BladeSplicerFactory
@@ -70,35 +66,29 @@ public static class BladeSplicerFactory
     public const int TokenPower = 3;
     public const int TokenToughness = 3;
 
-    /// <summary>
-    /// Construct Blade Splicer with no live wiring. The ETB trigger is
-    /// attached for shape observability (not registered with any
-    /// <see cref="TriggerManager"/>, no <see cref="ZoneService"/> wiring);
-    /// the Golem anthem is NOT registered (no continuous-effects service).
-    /// Suitable for shape / dispatcher tests. This is the overload
-    /// <see cref="NamedCardFactory"/> dispatches to.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, zones: null, triggers: null, continuousEffects: null);
+    /// <summary>Blade Splicer as a game builds it.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner);
 
-    /// <summary>
-    /// Construct Blade Splicer with optional runtime services.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="zones">When supplied, the Golem token's ETB routes
-    /// through <see cref="ZoneService.MoveCardTo"/> so
-    /// <see cref="CardMovedEvent"/> publishes for any zone-change
-    /// subscribers (Soul Warden, etc.).</param>
-    /// <param name="triggers">When supplied, the ETB trigger registers with
-    /// the bus so the corresponding <see cref="CardMovedEvent"/> lands the
-    /// ability on the stack automatically (CR 603.2).</param>
-    /// <param name="continuousEffects">Layers service to register the Golem
-    /// first-strike anthem against. May be null — no live grant.</param>
-    public static Creature Create(
-        Player owner,
-        ZoneService? zones,
-        TriggerManager? triggers,
-        ContinuousEffectsService? continuousEffects)
+        // "Golems you control have first strike." CR 611.3a, 613.1f. Keyword
+        // only; Blade Splicer is not a Golem, so "includeSelf" changes nothing.
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => PtEffects.Lord(
+            source: card,
+            matchingSubtype: CardSubtype.Golem,
+            power: 0,
+            toughness: 0,
+            grantedKeywords: new[] { "First strike" },
+            includeSelf: true,
+            opponentsOnly: false,
+            allPlayers: false));
+        return card;
+    }
+
+    /// <summary>The printed shape and the ETB trigger, with no game to hold the
+    /// anthem.</summary>
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -121,8 +111,8 @@ public static class BladeSplicerFactory
             $"{CardName}: create a 3/3 colourless Phyrexian Golem artifact creature token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
-                CreatePhyrexianGolemToken(controller, ResolvingGame.Zones(rc, zones));
+                var controller = rc.You(card);
+                CreatePhyrexianGolemToken(controller, ResolvingGame.Zones(rc, null));
             });
 
         var etb = new TriggeredAbility(
@@ -132,28 +122,6 @@ public static class BladeSplicerFactory
             effects: new IEffect[] { etbEffect });
 
         card.AddAbility(etb);
-        triggers?.RegisterTriggeredAbility(etb);
-
-        // ----------------------------------------------------------------
-        // Golem first-strike anthem — CR 613.1f (granted keyword).
-        //   "Golems you control have first strike."
-        // matchingSubtype: Golem; power/toughness 0 (keyword-only anthem).
-        // includeSelf: true is harmless — no "Other" qualifier, and Blade
-        // Splicer isn't a Golem so it never matches its own filter. Scoped
-        // to the controller's battlefield (allPlayers: false).
-        // ----------------------------------------------------------------
-        if (continuousEffects != null)
-        {
-            continuousEffects.Register(new LordStaticEffect(
-                source: card,
-                matchingSubtype: CardSubtype.Golem,
-                power: 0,
-                toughness: 0,
-                grantedKeywords: new[] { "First strike" },
-                includeSelf: true,
-                opponentsOnly: false,
-                allPlayers: false));
-        }
 
         return card;
     }

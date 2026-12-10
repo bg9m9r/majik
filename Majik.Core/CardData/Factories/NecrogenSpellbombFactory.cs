@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -132,16 +133,12 @@ public static class NecrogenSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{B}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { discardEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             });
 
         spellbomb.AddAbility(discardAbility);
@@ -155,9 +152,7 @@ public static class NecrogenSpellbombFactory
             {
                 SacrificeSelf(spellbomb, owner);
 
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return; // empty-library loss handled by SBAs
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
             });
 
         var drawAbility = new ActivatedAbility(
@@ -166,7 +161,7 @@ public static class NecrogenSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{1}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { drawEffect });
 

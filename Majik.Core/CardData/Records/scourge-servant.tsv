@@ -1,0 +1,4 @@
+card	line	proved by	text
+Scourge Servant	hash	49577327fe81a511	
+Scourge Servant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Creature — Phyrexian Zombie 3/3
+Scourge Servant	1	family:infect(this)	Infect

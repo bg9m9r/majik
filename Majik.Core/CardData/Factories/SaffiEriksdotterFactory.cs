@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -141,12 +142,9 @@ public static class SaffiEriksdotterFactory
                 var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 if (sacAbility == null) return;
 
-                // Self-sacrifice happens as part of the activated
-                // ability's resolution (the cost was paid on activation;
-                // visible state catches up here while
-                // AdditionalCost.Sacrifice's Pay() is a stub). Mirrors
-                // Fulminator Mage.
-                SacrificeToOwnersGraveyard(card);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 // Read the chosen target creature card. CR 608.2b —
                 // illegal / missing target makes the ability's effect
@@ -165,6 +163,9 @@ public static class SaffiEriksdotterFactory
                 if (triggersInPlay == null) return;
 
                 var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+                // CR 603.7c / 400.7 — "target creature" is this object: the same
+                // card back on the battlefield and dying is another creature.
+                var saved = About.Watching(target);
                 var reanimateEffect = Effect.WithContext(
                     $"{CardName}: return {target.Name} to battlefield under owner's control",
                     ctx =>
@@ -189,8 +190,9 @@ public static class SaffiEriksdotterFactory
                 var delayed = new DelayedTriggeredAbility(
                     source: card,
                     controller: owner,
+                    about: saved,
                     condition: new EventTriggerCondition<CardMovedEvent>(
-                        (e, _) => ReferenceEquals(e.Card, target)
+                        (e, _) => saved.IsAbout(e)
                                   && e.FromZone == ZoneType.Battlefield
                                   && e.ToZone == ZoneType.Graveyard
                                   && e.Timestamp > resolvedAt),
@@ -202,37 +204,15 @@ public static class SaffiEriksdotterFactory
         sacAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: Array.Empty<ICost>(),
+            costs: new ICost[] { new SacrificeSelfCost(card) },
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             });
 
         card.AddAbility(sacAbility);
 
         return card;
-    }
-
-    /// <summary>
-    /// Move <paramref name="self"/> from the battlefield to its owner's
-    /// graveyard as the sacrifice payment for the activated ability.
-    /// Mirrors Fulminator Mage's self-sac helper while the shared
-    /// <see cref="AdditionalCost.Sacrifice"/> primitive remains a stub.
-    /// </summary>
-    private static void SacrificeToOwnersGraveyard(Creature self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 }

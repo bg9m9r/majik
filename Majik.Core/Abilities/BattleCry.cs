@@ -9,7 +9,7 @@ namespace Majik.Core.Abilities;
 /// CR 702.91a — battle cry: "Whenever this creature attacks, each other
 /// attacking creature gets +1/+0 until end of turn." The attacking creatures
 /// are read from the game's combat as the trigger resolves (#4218,
-/// <see cref="Majik.Core.Combat.LiveCombat"/>).
+/// <see cref="Majik.Core.Combat.CombatState"/>).
 /// </summary>
 public static class BattleCry
 {
@@ -35,13 +35,13 @@ public static class BattleCry
             condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[]
             {
-                new Effect($"{card.Name}: Battle cry — each other attacking creature +1/+0 EOT", () =>
+                Effect.WithContext($"{card.Name}: Battle cry — each other attacking creature +1/+0 EOT", rc =>
                 {
-                    foreach (var attacker in Majik.Core.Combat.LiveCombat.AttackingCreatures())
+                    foreach (var attacker in Majik.Core.Combat.CombatStatus.AttackingCreatures(rc.You(card)))
                     {
                         // "each OTHER attacking creature" (CR 702.91a).
                         if (ReferenceEquals(attacker, card) || attacker.ActiveEffects is null) continue;
-                        attacker.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(attacker, 1, 0));
+                        attacker.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(attacker, 1, 0));
                     }
                 }),
             },

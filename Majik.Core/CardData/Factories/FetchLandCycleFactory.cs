@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -165,9 +166,10 @@ public static class FetchLandCycleFactory
             .ToList();
         if (candidates.Count == 0) return;
 
-        var agent = ctx.AgentFor(player);
-        ICard? pick = agent != null
-            ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates, "land card")
+        ICard? pick = ctx.Decisions.IsSeated(player)
+            ? await ctx.Decisions.SearchLibraryAsync(
+                player, ctx.Game, candidates,
+                "land card", ctx.Ct)
                 .ConfigureAwait(false)
             : candidates[0];
         if (pick == null) return;

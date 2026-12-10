@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -77,7 +78,7 @@ namespace Majik.Core.CardData.Factories;
 ///   snapshotted at the moment the ability resolves; if the original's
 ///   characteristics change later (counters, +1/+1 boost, lord
 ///   anthems), the token does NOT track them. Aligns with the v1
-///   <see cref="CopyEffect"/> lossiness documented on
+///   <see cref="CopyEffects"/> lossiness documented on
 ///   <see cref="SplinterTwinFactory"/>.
 /// - <b>Layer 6 ability copy fidelity</b>: the spawned token does
 ///   inherit any abilities that were granted to the original at the
@@ -191,6 +192,8 @@ public static class KikiJikiMirrorBreakerFactory
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: original.Name,
+                    DefinedPowerToughness: original.CharacteristicPowerToughness,
+                    OwnModifier: original.PowerToughnessModifier,
                     Power: original.BasePower,
                     Toughness: original.BaseToughness,
                     Subtypes: original.Subtypes.ToList(),
@@ -236,6 +239,7 @@ public static class KikiJikiMirrorBreakerFactory
                         // bearer.
                         source: self,
                         controller: controller,
+                        about: About.Objects(token),
                         condition: new EventTriggerCondition<StepStartedEvent>(
                             (e, _) => e.StepType == StepStateType.End
                                       && e.Timestamp > resolvedAt),
@@ -259,12 +263,9 @@ public static class KikiJikiMirrorBreakerFactory
             rebindSafe: true,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target nonlegendary creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(
+                    TargetSpec.Target("another target nonlegendary creature you control"),
+                    BotIntent.Buff),
             });
 
         card.AddAbility(tapAbility);

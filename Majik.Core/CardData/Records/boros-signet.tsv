@@ -1,0 +1,4 @@
+card	line	proved by	text
+Boros Signet	hash	ed1bc8b12b227334	
+Boros Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Boros Signet	1	family:pay-and-tap-for-mana(1;RW)	{1}, {T}: Add {R}{W}.

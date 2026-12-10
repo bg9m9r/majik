@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -25,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target land</b> — <see cref="BuildDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 1..1 "target land"
 ///   <see cref="TargetRequest"/> (Intent: <see cref="BotIntent.Removal"/>)
-///   whose live <c>CandidateGatherer</c> enumerates every land permanent on
+///   whose live target filter enumerates every land permanent on
 ///   every player's battlefield (CR 305).
 /// - On resolution (CR 608.2b illegal-target re-check): if the target is still
 ///   a land permanent on the battlefield it is destroyed (CR 701.7); otherwise
@@ -98,18 +99,15 @@ public static class MoltenRainFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer: all land permanents across every player.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Land))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target land",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Land))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

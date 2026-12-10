@@ -1,0 +1,6 @@
+card	line	proved by	text
+Temple of Silence	hash	63dfbdfd9b2c058c	
+Temple of Silence	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Temple of Silence	1	family:enters-tapped(this)	This land enters tapped.
+Temple of Silence	2	family:scry(you;1;this enters)	When this land enters, scry 1.
+Temple of Silence	3	family:tap-for-mana(W or B)	{T}: Add {W} or {B}.

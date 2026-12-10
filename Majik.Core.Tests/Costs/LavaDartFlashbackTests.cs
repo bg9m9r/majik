@@ -13,6 +13,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -32,6 +34,7 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class LavaDartFlashbackTests
 {
+    private readonly TestGame _game = new();
     private const string LavaDartOracle =
         "Lava Dart deals 1 damage to any target.\n" +
         "Flashback—Sacrifice a Mountain. " +
@@ -72,24 +75,22 @@ public class LavaDartFlashbackTests
     public async Task LavaDart_CastFromGraveyardViaFlashback_SacrificesMountain_DealsDamage_ThenExiled()
     {
         // ── Arrange ─────────────────────────────────────────────────────────
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var flow = new SpellCastFlow(stack, _game.Services.Zones, bus);
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Lava Dart already in Alice's graveyard.
         var lavaDart = new Instant("Lava Dart", "R") { Owner = alice };
-        lavaDart.SetZone(ZoneType.Graveyard);
-        alice.Zones.Graveyard.AddCard(lavaDart);
+        _game.Place(alice, lavaDart, ZoneType.Graveyard);
 
         // A Mountain Alice can sacrifice.
         var mountain = new Land("Mountain", subtypes: new[] { CardSubtype.Mountain });
         mountain.SetOwner(alice);
         mountain.SetController(alice);
-        mountain.SetZone(ZoneType.Battlefield);
-        alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(alice, mountain);
 
         // Parse the flashback descriptor straight from oracle to prove
         // the binder produces values the alt-cost can consume.
@@ -124,7 +125,7 @@ public class LavaDartFlashbackTests
         // mana payment since flashback's mana cost is zero.
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(alice, new[] { alice, bob }, alice, 1,
             StepStateType.PreCombatMain, stack);

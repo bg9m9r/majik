@@ -1,0 +1,5 @@
+card	line	proved by	text
+Kulrath Zealot	hash	cd45f0da5a50ae80	
+Kulrath Zealot	0	-	{5}{R} Creature — Elemental Warrior 6/5
+Kulrath Zealot	1	-	When this creature enters, exile the top card of your library. Until the end of your next turn, you may play that card.
+Kulrath Zealot	2	family:typecycling(Basic landcycling;{1}{R})	Basic landcycling {1}{R}

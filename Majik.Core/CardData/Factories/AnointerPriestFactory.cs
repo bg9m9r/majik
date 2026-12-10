@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -101,22 +102,22 @@ public static class AnointerPriestFactory
         // is the correct reading per CR 603.6d (ETB triggers see the
         // post-ETB game state).
         // ----------------------------------------------------------------
-        var lifegainCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var lifegainCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card is Permanent perm
             && perm.IsToken
             && e.Card.HasType(CardType.Creature)
-            && ReferenceEquals(e.Card.Controller, owner));
+            && ReferenceEquals(e.Card.Controller, Triggers.You(ability, owner)));
 
-        var lifegainEffect = new Effect(
+        var lifegainEffect = Effect.WithContext(
             $"{CardName}: gain 1 life (creature token you control entered)",
-            () =>
+            rc =>
             {
                 // CR 119 — life-total gain. The controller is the
                 // resolving-time controller (CR 603.6d), which for a static
                 // creature ability equals the card's current Controller.
-                var controller = card.Controller ?? owner;
-                controller.GainLife(1);
+                var controller = rc.You(card);
+                Fx.GainLife(controller, 1);
             });
 
         var lifegainTrigger = new TriggeredAbility(

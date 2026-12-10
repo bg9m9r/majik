@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -99,10 +100,10 @@ public static class FieryCannonadeFactory
                 // same-step zone-move side effects don't disturb the
                 // enumeration; SBAs run on the next priority pass and move
                 // lethal-damaged creatures to graveyards.
-                var seen = new HashSet<Creature>();
-                foreach (var pl in allPlayers)
+                var seen = new HashSet<Permanent>();
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
-                    foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                    foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                     {
                         // CR 205.3m — Pirates are not in the affected set.
                         if (c.HasSubtype(CardSubtype.Pirate)) continue;

@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -45,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 /// counters any 1-drop. With one other Faerie out, mv ≤ 2; etc.
 ///
 /// ## Target gathering at choose time
-/// The <see cref="TargetRequest.CandidateGatherer"/> enumerates the live
+/// The target filter enumerates the live
 /// stack at trigger-resolve time and filters to spells whose mv ≤ controller's
 /// current Faerie count (CR 601.2c — choose-time legality). The bot's
 /// Counter intent ranker picks the most-expensive eligible spell.
@@ -135,7 +136,7 @@ public static class SpellstutterSpriteFactory
                 // Faeries the Sprite's controller controls at resolution.
                 // The Sprite itself is a Faerie on the battlefield while
                 // its ETB resolves, so the minimum count is 1.
-                var faerieCount = CountFaeriesControlled(card.Controller ?? owner);
+                var faerieCount = CountFaeriesControlled(ctx.You(card));
                 if (manaValue > faerieCount) return;
 
                 // CR 701.5 — counter the spell. Remove from stack and
@@ -155,26 +156,19 @@ public static class SpellstutterSpriteFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell with mana value less than or equal to the number of Faeries you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // Agent-prompt MVP: enumerate stack spells whose mv is
-                    // ≤ current Faerie count (CR 601.2c — choose-time
-                    // legality). Counter intent in the bot's ranker picks
-                    // the most-expensive eligible spell.
-                    CandidateGatherer: ctx =>
-                    {
-                        var faerieCount = CountFaeriesControlled(card.Controller ?? owner);
-                        return ctx.Stack.GetAll()
-                            .OfType<Majik.Core.Spells.ISpell>()
-                            .Where(s => Majik.Core.ValueObjects.ManaCost
-                                .Parse(s.Card?.ManaCost ?? "").TotalValue <= faerieCount)
-                            .Cast<object>()
-                            .ToList();
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target spell with mana value less than or equal to the number of Faeries you control",
+                        static view => {
+                            var faerieCount = CountFaeriesControlled(view.Viewer);
+                            return view.Game.Stack.GetAll()
+                                .OfType<Majik.Core.Spells.ISpell>()
+                                .Where(s => Majik.Core.ValueObjects.ManaCost
+                                    .Parse(s.Card?.ManaCost ?? "").TotalValue <= faerieCount)
+                                .Cast<object>()
+                                .ToList();
+                        }),
+                    BotIntent.Counter),
             });
 
         card.AddAbility(etb);
@@ -186,12 +180,12 @@ public static class SpellstutterSpriteFactory
     /// <summary>
     /// Count creatures with the <see cref="CardSubtype.Faerie"/> subtype on
     /// the given player's battlefield. Used both at choose-time (the
-    /// <see cref="TargetRequest.CandidateGatherer"/> filters by this) and
+    /// target filter filters by this) and
     /// at resolution-time (the ETB effect re-samples it for the legality
     /// gate per CR 608.2b).
     /// </summary>
     private static int CountFaeriesControlled(Player controller) =>
         controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Count(c => c.HasSubtype(CardSubtype.Faerie));
 }

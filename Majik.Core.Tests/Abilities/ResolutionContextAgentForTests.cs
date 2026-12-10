@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -17,8 +18,9 @@ namespace Majik.Core.Tests.Abilities;
 /// </summary>
 public sealed class ResolutionContextAgentForTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void TheControllersOwnChoice_IsAskedOfTheResolvingAgent()
@@ -41,8 +43,10 @@ public sealed class ResolutionContextAgentForTests
         AgentRegistry.Set(_bob, bobs);
         try
         {
+            // #4610 — Bob's own seat, asked through the channel.
             ResolutionContext.For(_alice, resolving, game: null, chosenTargets: null)
-                .AgentFor(_bob).Should().BeSameAs(bobs);
+                .AgentFor(_bob).Should().BeOfType<Majik.Core.Decisions.ChannelAgent>()
+                .Which.Agent.Should().BeSameAs(bobs);
         }
         finally { AgentRegistry.Remove(_bob); }
     }
@@ -56,7 +60,7 @@ public sealed class ResolutionContextAgentForTests
         land.SetOwner(_bob);
         var alices = new Mock<IPlayerAgent>(MockBehavior.Strict);
         var bobs = new Mock<IPlayerAgent>();
-        bobs.Setup(a => a.ChooseLibraryPickAsync(It.IsAny<GameContext?>(), It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        bobs.Setup(a => a.ChooseLibraryPickAsync(It.IsAny<GameContext?>(), It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(land);
         AgentRegistry.Set(_bob, bobs.Object);
         try
@@ -66,7 +70,7 @@ public sealed class ResolutionContextAgentForTests
             var pick = await LibrarySearch.PromptOnlyAsync(ctx, _bob, new ICard[] { land }, "basic land");
 
             pick.Should().BeSameAs(land);
-            bobs.Verify(a => a.ChooseLibraryPickAsync(It.IsAny<GameContext?>(), It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+            bobs.Verify(a => a.ChooseLibraryPickAsync(It.IsAny<GameContext?>(), It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once);
         }
         finally { AgentRegistry.Remove(_bob); }
     }

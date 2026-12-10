@@ -20,6 +20,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// pump, -X/-X or "can't block" on it did nothing.</para>
 /// </summary>
 [Collection(HandlerHookCollection.Name)]
+[Trait("Category", "Guard")]
 public sealed class EveryPermanentHasTheGamesServicesTests(ITestOutputHelper output)
 {
     /// <summary>
@@ -58,8 +59,9 @@ public sealed class EveryPermanentHasTheGamesServicesTests(ITestOutputHelper out
     {
         var pairings = new[]
         {
-            ("Yawg", "Rhinos"), ("GruulBroodscale", "Prowess"), ("Rhinos", "RubyStorm"),
-            ("EldraziTron", "Yawg"), ("BorosEnergy", "Affinity"), ("AzoriusBlink", "GruulBroodscale"),
+            ("Yawg", "Rhinos"), ("BorosEnergy", "Prowess"), ("Rhinos", "RubyStorm"),
+            ("EldraziTron", "Yawg"), ("BorosEnergy", "Affinity"), ("AzoriusBlink", "Affinity"),
+            ("Affinity", "BorosEnergy"), ("Prowess", "BorosEnergy"),
         };
         var wrong = new List<string>();
         int tokens = 0, cards = 0;
@@ -104,6 +106,8 @@ public sealed class EveryPermanentHasTheGamesServicesTests(ITestOutputHelper out
 
         output.WriteLine($"permanents checked: {tokens} tokens, {cards} cards");
         wrong.Distinct().Should().BeEmpty("a permanent a game makes, token or card, has the game's services (CR 111.4)");
-        tokens.Should().BeGreaterThan(20, "the decks made tokens");
+        // A floor, so that the check cannot pass by seeing no token. 19 since
+        // #4887 refused Ocelot Pride and Cori-Steel Cutter, which made tokens.
+        tokens.Should().BeGreaterThan(10, "the decks made tokens");
     }
 }

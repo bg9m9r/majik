@@ -43,11 +43,12 @@ public sealed class RevealUntilLandToBattlefieldTemplate : ISpellTemplate
     private static SpellDefinition RecrossThePathsSpell(Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect("Recross the Paths", () =>
+        EffectFactory: _ => new IEffect[] { new Effect("Recross the Paths", async rc =>
         {
+            var youPlayer = rc.YouOf(caster);
             var revealed = new List<ICard>();
             ICard? land = null;
-            foreach (var card in caster.Zones.Library.GetCards().ToList())
+            foreach (var card in youPlayer.Zones.Library.GetCards().ToList())
             {
                 revealed.Add(card);
                 if (card.HasType(CardType.Land))
@@ -59,17 +60,18 @@ public sealed class RevealUntilLandToBattlefieldTemplate : ISpellTemplate
 
             foreach (var card in revealed)
             {
-                caster.Zones.Library.RemoveCard(card);
                 if (ReferenceEquals(card, land))
                 {
-                    caster.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
+                    // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                    // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                    // enters, choose") is asked.
+                    await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, youPlayer, rc).ConfigureAwait(false);
                 }
                 else
                 {
                     // Bottomed — append (lossy "any order" v1).
-                    caster.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
+                    youPlayer.Zones.Library.RemoveCard(card);
+                    youPlayer.Zones.Library.AddCard(card);
                 }
             }
 

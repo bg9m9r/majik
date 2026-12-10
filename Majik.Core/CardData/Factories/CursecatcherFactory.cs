@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -138,7 +139,7 @@ public static class CursecatcherFactory
                 if (card.Zone == ZoneType.Battlefield)
                 {
                     var controller = card.Controller ?? owner;
-                    if (eventBusInPlay != null) Majik.Core.Primitives.Fx.Sacrifice(card, controller, eventBusInPlay);
+                    if (eventBusInPlay != null) Majik.Core.Primitives.Fx.Sacrifice(card);
                     else Majik.Core.Primitives.Fx.Sacrifice(card);
                 }
 
@@ -170,16 +171,12 @@ public static class CursecatcherFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { counterEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target instant or sorcery spell")),
             });
 
         card.AddAbility(ability);

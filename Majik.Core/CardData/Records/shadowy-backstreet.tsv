@@ -1,0 +1,5 @@
+card	line	proved by	text
+Shadowy Backstreet	hash	ef360680cf6716da	
+Shadowy Backstreet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Plains Swamp
+Shadowy Backstreet	1	LinesBesideKeywordActionsInAGameTests.ASurveilLand_EntersTapped, family:enters-tapped(this)	This land enters tapped.
+Shadowy Backstreet	2	family:surveil(you;1;this enters)	When this land enters, surveil 1.

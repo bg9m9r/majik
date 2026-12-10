@@ -115,9 +115,15 @@ public sealed class OpeningHandRevealLook4Trigger
             // Defensive: skip if the card somehow left the hand mid-loop.
             if (card.Zone != ZoneType.Hand) continue;
 
-            var answer = await agent.ChooseOptionalAsync(
-                $"Reveal {card.Name} from your opening hand?",
-                BotIntent.CardAdvantage, card.Name);
+            var answer = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(new Majik.Core.Decisions.YesNo(
+                evt.Player,
+                new Majik.Core.Decisions.DecisionContext(
+                    Majik.Core.Decisions.DecisionReason.May,
+                    $"Reveal {card.Name} from your opening hand?")
+                {
+                    Intent = BotIntent.CardAdvantage,
+                    SourceName = card.Name,
+                }));
 
             if (!answer) continue;
 
@@ -147,28 +153,29 @@ public sealed class OpeningHandRevealLook4Trigger
             $"{sourceCard.Name}: look at top {LookAtCount}, may keep 1 on top, exile the rest",
             async ctx =>
             {
-                var peeked = revealer.Zones.Library.GetCards().Take(LookAtCount).ToList();
+                var you = ctx.YouOf(revealer);
+                var peeked = you.Zones.Library.GetCards().Take(LookAtCount).ToList();
                 if (peeked.Count == 0) return;
 
-                // CR 701.19a-style "you may" — controller agent picks one
-                // to keep on top, or null = exile all four. ChooseLibraryPickAsync
-                // is the canonical "pick zero-or-one from a candidate set
-                // and can decline" surface (mirrors Path to Exile's tutor
-                // rider). Use the revealer's registered agent.
-                var pickAgent = _agents.TryGetValue(revealer, out var a) ? a : null;
+                // "You may": one of the looked-at cards stays on top, or none
+                // and all four are exiled. Asked of the revealer's agent, and
+                // shown only those cards.
+                var pickAgent = _agents.TryGetValue(you, out var a) ? a : null;
                 ICard? keep = pickAgent != null
-                    ? (await pickAgent.ChooseLibraryPickAsync( ctx: ctx.Game, peeked, "card to keep on top of your library").ConfigureAwait(false))
+                    ? await Majik.Core.Decisions.EffectQuestions.FromLookedAtAsync(
+                        Majik.Core.Decisions.AgentDecisions.Of(pickAgent), you, ctx.Game, peeked, peeked,
+                        "card to keep on top of your library", ctx.Ct).ConfigureAwait(false)
                     : null;
 
                 // Remove all peeked cards from the library first.
-                foreach (var c in peeked) revealer.Zones.Library.RemoveCard(c);
+                foreach (var c in peeked) you.Zones.Library.RemoveCard(c);
 
                 // Exile every peeked card that wasn't picked to keep on
                 // top. CR 701.21 — exile is a zone change (Library → Exile).
                 foreach (var c in peeked)
                 {
                     if (ReferenceEquals(c, keep)) continue;
-                    revealer.Zones.Exile.AddCard(c);
+                    you.Zones.Exile.AddCard(c);
                     c.SetZone(ZoneType.Exile);
                 }
 
@@ -176,13 +183,14 @@ public sealed class OpeningHandRevealLook4Trigger
                 // ScryAction convention used throughout the engine).
                 if (keep != null)
                 {
-                    revealer.Zones.Library.InsertCardAt(0, keep);
+                    you.Zones.Library.InsertCardAt(0, keep);
                 }
             });
 
         delayed = new DelayedTriggeredAbility(
             source: sourceCard,
             controller: revealer,
+            about: About.NoObject,
             condition: condition,
             effects: new IEffect[] { effect });
 

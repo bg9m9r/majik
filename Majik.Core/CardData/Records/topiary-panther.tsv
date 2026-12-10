@@ -1,0 +1,5 @@
+card	line	proved by	text
+Topiary Panther	hash	0e96ad8ecfbc5a1b	
+Topiary Panther	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Plant Cat 6/5
+Topiary Panther	1	family:combat-keyword(trample)	Trample
+Topiary Panther	2	family:typecycling(Basic landcycling;{1}{G})	Basic landcycling {1}{G}

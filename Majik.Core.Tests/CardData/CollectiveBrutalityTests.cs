@@ -14,6 +14,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,16 +32,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CollectiveBrutalityTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public CollectiveBrutalityTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     private GameContext Ctx() =>
@@ -50,16 +52,15 @@ public class CollectiveBrutalityTests
 
     private Sorcery NewBrutality()
     {
-        var cb = CollectiveBrutalityFactory.Create(_alice);
-        cb.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(cb);
+        var cb = (Sorcery)_game.Game.CreateCard(_alice, "Collective Brutality");
+        _game.Place(_alice, cb, ZoneType.Hand);
         return cb;
     }
 
     [Fact]
     public void Create_HasSorceryShape_Black()
     {
-        var cb = CollectiveBrutalityFactory.Create(_alice);
+        var cb = (Sorcery)_game.Game.CreateCard(_alice, "Collective Brutality");
 
         cb.Name.Should().Be("Collective Brutality");
         cb.HasType(CardType.Sorcery).Should().BeTrue();
@@ -93,13 +94,13 @@ public class CollectiveBrutalityTests
     {
         // One mode (drain) → zero escalate discards. Alice keeps her hand.
         var cb = NewBrutality();
-        var spare = new Instant("Spare Card", "{B}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spare);
+        var spare = new Instant("Spare Card", "{B}") { Owner = _alice };
+        _game.Place(_alice, spare, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveBrutalityFactory.ModeDrain);
         agent.QueueTargets(new object[] { _bob }); // mode-2 target opponent
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cb, Def(agent), agent, Ctx());
         spell.Resolve();
@@ -115,14 +116,12 @@ public class CollectiveBrutalityTests
     {
         // Modes 1 (-2/-2) + 2 (drain). Two modes → one escalate discard.
         var cb = NewBrutality();
-        var fodder = new Instant("Discard Fodder", "{B}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(fodder);
+        var fodder = new Instant("Discard Fodder", "{B}") { Owner = _alice };
+        _game.Place(_alice, fodder, ZoneType.Hand);
 
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bobBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.ActiveEffects = svc;
+        _game.Place(_bob, bobBear);
 
         var agent = new ScriptedAgent();
         // Announce drain first, but resolution must run -2/-2 (mode 1) before
@@ -135,7 +134,7 @@ public class CollectiveBrutalityTests
         // target-request declaration order: mode 1 (the bear), then mode 2 (Bob).
         agent.QueueTargets(new object[] { bobBear }); // mode 1 — creature
         agent.QueueTargets(new object[] { _bob });     // mode 2 — opponent
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cb, Def(agent), agent, Ctx());
 
@@ -154,22 +153,20 @@ public class CollectiveBrutalityTests
     public async Task ChooseThreeModes_PayTwoEscalateDiscards_AllThreeResolve()
     {
         var cb = NewBrutality();
-        var fodder1 = new Instant("Fodder One", "{B}") { Owner = _alice, Zone = ZoneType.Hand };
-        var fodder2 = new Instant("Fodder Two", "{B}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(fodder1);
-        _alice.Zones.Hand.AddCard(fodder2);
+        var fodder1 = new Instant("Fodder One", "{B}") { Owner = _alice };
+        var fodder2 = new Instant("Fodder Two", "{B}") { Owner = _alice };
+        _game.Place(_alice, fodder1, ZoneType.Hand);
+        _game.Place(_alice, fodder2, ZoneType.Hand);
 
         // Bob has an instant in hand to be discarded by mode 0.
-        var bobInstant = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Zone = ZoneType.Hand };
-        var bobLand = new Land("Mountain") { Owner = _bob, Zone = ZoneType.Hand };
-        _bob.Zones.Hand.AddCard(bobInstant);
-        _bob.Zones.Hand.AddCard(bobLand);
+        var bobInstant = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
+        var bobLand = new Land("Mountain") { Owner = _bob };
+        _game.Place(_bob, bobInstant, ZoneType.Hand);
+        _game.Place(_bob, bobLand, ZoneType.Hand);
 
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bobBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.ActiveEffects = svc;
+        _game.Place(_bob, bobBear);
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveBrutalityFactory.ModeDiscard,
@@ -184,7 +181,7 @@ public class CollectiveBrutalityTests
         agent.QueueTargets(new object[] { _bob });     // mode 0 — opponent
         agent.QueueTargets(new object[] { bobBear });  // mode 1 — creature
         agent.QueueTargets(new object[] { _bob });     // mode 2 — opponent
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cb, Def(agent), agent, Ctx());
 
@@ -210,6 +207,7 @@ public class CollectiveBrutalityTests
         // spare cards in hand (only Collective Brutality, which is on the
         // stack by pay time). CR 601.2g — the cast is illegal and throws.
         var cb = NewBrutality(); // only card in hand
+        _game.Place(_bob, "Grizzly Bears"); // so the -2/-2 mode can be chosen (CR 700.2)
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveBrutalityFactory.ModeDrain,
@@ -228,14 +226,15 @@ public class CollectiveBrutalityTests
         // CR 601.2c — a CHOSEN targeted mode that the agent can't supply a
         // legal target for makes the WHOLE cast illegal (the cast rewinds),
         // rather than no-opping on resolution. Alice chooses mode 1 (target
-        // creature −2/−2) but there is no creature on the battlefield, so the
-        // agent returns an empty target slot. The cast must throw.
+        // creature −2/−2) and returns an empty target slot (with no creature at
+        // all the mode can't be chosen, CR 700.2). The cast must throw.
         var cb = NewBrutality();
+        _game.Place(_bob, "Grizzly Bears");
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveBrutalityFactory.ModeMinusTwoMinusTwo);
-        agent.QueueTargets(System.Array.Empty<object>()); // no legal creature
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueTargets(System.Array.Empty<object>()); // names none
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         Func<Task> act = async () => await _flow.CastAsync(_alice, cb, Def(agent), agent, Ctx());
 
@@ -258,7 +257,7 @@ public class CollectiveBrutalityTests
                 System.Array.Empty<object>(),
                 new object[] { _bob },
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -285,7 +284,7 @@ public class CollectiveBrutalityTests
                 System.Array.Empty<object>(),
                 new object[] { _bob },
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

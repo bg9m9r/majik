@@ -3,6 +3,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -10,6 +11,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -21,7 +24,8 @@ namespace Majik.Core.Tests.Players.Agents;
 [Collection(nameof(StaticRegistryCollection))]
 public class AgentRegistryTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     public AgentRegistryTests()
     {
@@ -45,13 +49,16 @@ public class AgentRegistryTests : IDisposable
 
         AgentRegistry.Set(_alice, agent);
 
-        AgentRegistry.Get(_alice).Should().BeSameAs(agent);
+        // #4610 — what is handed out asks the registered agent through the
+        // channel; the seat itself is the registered one.
+        AgentRegistry.Registered(_alice).Should().BeSameAs(agent);
+        AgentRegistry.Get(_alice).Should().BeOfType<ChannelAgent>().Which.Agent.Should().BeSameAs(agent);
     }
 
     [Fact]
     public void Get_UnregisteredPlayer_ReturnsNull()
     {
-        var stranger = new Player("Stranger", 20);
+        var stranger = _game.Bob;
 
         AgentRegistry.Get(stranger).Should().BeNull();
     }
@@ -75,7 +82,7 @@ public class AgentRegistryTests : IDisposable
         AgentRegistry.Set(_alice, first);
         AgentRegistry.Set(_alice, second);
 
-        AgentRegistry.Get(_alice).Should().BeSameAs(second);
+        AgentRegistry.Registered(_alice).Should().BeSameAs(second);
     }
 
     // -------------------------------------------------------------------------
@@ -86,10 +93,10 @@ public class AgentRegistryTests : IDisposable
     public void ScryNSpell_ConsultsAgent_WhenRegistered()
     {
         // Set up alice's library: A is on top.
-        var cardA = new Land("A") { Owner = _alice, Zone = ZoneType.Library };
-        var cardB = new Land("B") { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(cardA);
-        _alice.Zones.Library.AddCard(cardB);
+        var cardA = new Land("A") { Owner = _alice };
+        var cardB = new Land("B") { Owner = _alice };
+        _game.Place(_alice, cardA, ZoneType.Library);
+        _game.Place(_alice, cardB, ZoneType.Library);
 
         // Register a ScriptedAgent that keeps the top card on top (TopOrder=[A]).
         var agent = new ScriptedAgent();
@@ -105,7 +112,7 @@ public class AgentRegistryTests : IDisposable
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // Agent said: A on top, B on bottom.
@@ -118,17 +125,17 @@ public class AgentRegistryTests : IDisposable
     public void ScryNSpell_DefaultsAllToBottom_WhenNoAgentRegistered()
     {
         // No AgentRegistry.Set — should use the old default (all-to-bottom).
-        var cardA = new Land("A") { Owner = _alice, Zone = ZoneType.Library };
-        var cardB = new Land("B") { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(cardA);
-        _alice.Zones.Library.AddCard(cardB);
+        var cardA = new Land("A") { Owner = _alice };
+        var cardB = new Land("B") { Owner = _alice };
+        _game.Place(_alice, cardA, ZoneType.Library);
+        _game.Place(_alice, cardB, ZoneType.Library);
 
         var def = OracleSpellBinder.Bind(
             new CardEntity { Name = "Test Scry", ManaCost = "{1}", OracleText = "Scry 2." },
             _alice, raw => raw, null);
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         // All peeked cards go to bottom; library is empty at the "front" then A, B.
@@ -145,10 +152,10 @@ public class AgentRegistryTests : IDisposable
     [Fact]
     public void SurveilSelfSpell_ConsultsAgent_WhenRegistered()
     {
-        var cardA = new Land("A") { Owner = _alice, Zone = ZoneType.Library };
-        var cardB = new Land("B") { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(cardA);
-        _alice.Zones.Library.AddCard(cardB);
+        var cardA = new Land("A") { Owner = _alice };
+        var cardB = new Land("B") { Owner = _alice };
+        _game.Place(_alice, cardA, ZoneType.Library);
+        _game.Place(_alice, cardB, ZoneType.Library);
 
         // Agent keeps A on top, sends B to graveyard.
         var agent = new ScriptedAgent();
@@ -163,7 +170,7 @@ public class AgentRegistryTests : IDisposable
         def.Should().NotBeNull();
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Library.GetCards().Select(c => c.Name).Should().Equal("A");
@@ -173,15 +180,15 @@ public class AgentRegistryTests : IDisposable
     [Fact]
     public void SurveilSelfSpell_DefaultsAllToGraveyard_WhenNoAgentRegistered()
     {
-        var cardA = new Land("A") { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(cardA);
+        var cardA = new Land("A") { Owner = _alice };
+        _game.Place(_alice, cardA, ZoneType.Library);
 
         var def = OracleSpellBinder.Bind(
             new CardEntity { Name = "Test Surveil", ManaCost = "{1}", OracleText = "Surveil 1." },
             _alice, raw => raw, null);
 
         var chosen = new ChosenSpellParams(null, null,
-            Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty);
+            Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty);
         foreach (var e in def!.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Library.GetCards().Should().BeEmpty();
@@ -195,8 +202,8 @@ public class AgentRegistryTests : IDisposable
     [Fact]
     public void UndergroundMortuary_ETBSurveil_ConsultsAgent_WhenRegistered()
     {
-        var cardA = new Land("A") { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(cardA);
+        var cardA = new Land("A") { Owner = _alice };
+        _game.Place(_alice, cardA, ZoneType.Library);
 
         // Agent keeps A on top (doesn't send to graveyard).
         var agent = new ScriptedAgent();
@@ -221,8 +228,8 @@ public class AgentRegistryTests : IDisposable
     [Fact]
     public void UndergroundMortuary_ETBSurveil_DefaultsToGraveyard_WhenNoAgentRegistered()
     {
-        var cardA = new Land("A") { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(cardA);
+        var cardA = new Land("A") { Owner = _alice };
+        _game.Place(_alice, cardA, ZoneType.Library);
 
         var mortuary = NamedCardFactory.Create("Underground Mortuary", _alice);
 

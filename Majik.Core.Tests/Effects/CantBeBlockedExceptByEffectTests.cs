@@ -5,6 +5,7 @@ using Majik.Core.Combat;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Effects;
@@ -18,13 +19,14 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class CantBeBlockedExceptByEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void SignalPest_CannotBeBlockedByGroundCreature()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var pest = SignalPestFactory.Create(_alice, effects);
         var ground = Make("Bear", null, _bob);
 
@@ -35,7 +37,7 @@ public class CantBeBlockedExceptByEffectTests
     [Fact]
     public void SignalPest_CanBeBlockedByFlyer()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var pest = SignalPestFactory.Create(_alice, effects);
         var bird = Make("Bird", "Flying", _bob);
 
@@ -45,7 +47,7 @@ public class CantBeBlockedExceptByEffectTests
     [Fact]
     public void SignalPest_CanBeBlockedByReach()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var pest = SignalPestFactory.Create(_alice, effects);
         var spider = Make("Spider", "Reach", _bob);
 
@@ -66,16 +68,16 @@ public class CantBeBlockedExceptByEffectTests
     [Fact]
     public void TwoRestrictions_Stack_BothMustAllow()
     {
-        // Attacker has two CantBeBlockedExceptByEffect restrictions:
+        // Attacker has two "can't be blocked except by" restrictions:
         //   - blockers must have Flying
         //   - blockers must have Trample
         // Predicates intersect — only a Flying+Trample blocker can block.
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
         var attacker = MakeWithEffects("Hybrid Attacker", null, _alice, effects);
 
-        effects.Register(new CantBeBlockedExceptByEffect(
+        effects.Register(RuleEffects.BlockableOnlyBy(
             attacker, b => b is Creature c && CombatAbilities.HasFlying(c)));
-        effects.Register(new CantBeBlockedExceptByEffect(
+        effects.Register(RuleEffects.BlockableOnlyBy(
             attacker, b => b is Creature c && CombatAbilities.HasTrample(c)));
 
         var flyerOnly = Make("Drake", "Flying", _bob);

@@ -100,20 +100,13 @@ public static class StasisFactory
         // can't-afford the sacrifice tail fires (Battlefield → Graveyard).
         // The legacy / shape-only sync path preserves "pay if able".
         // ----------------------------------------------------------------
-        var controllerSeat = owner;
         var upkeepEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
             "Stasis: at upkeep, sacrifice unless you pay {U}",
-            controllerSeat,
+            card,
             ManaCost.Parse("U"),
-            consequence: () =>
-            {
-                var sacrificer = card.Controller ?? controllerSeat;
-                // Sacrifice — Battlefield → Graveyard. Raw zone move (same
-                // shape as NihilSpellbombFactory.SacrificeSelf).
-                sacrificer.Zones.Battlefield.RemoveCard(card);
-                sacrificer.Zones.Graveyard.AddCard(card);
-                card.SetZone(ZoneType.Graveyard);
-            },
+            // CR 603.3a, 701.21a (#4225) — the ability's controller sacrifices
+            // it, only if they still control it, through the zone service.
+            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, you),
             promptText: "Pay {U} to keep Stasis?",
             guard: () => card.Zone == ZoneType.Battlefield,
             ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,

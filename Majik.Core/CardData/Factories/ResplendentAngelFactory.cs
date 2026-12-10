@@ -70,8 +70,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ManaCostCost"/>("{3}{W}{W}{W}") and which targets nothing —
 ///   it modifies Resplendent Angel itself (same self-pump shape as
 ///   <see cref="FieryHellhoundFactory"/>'s firebreathing). On resolution it
-///   registers a <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) (Layer 7c)
-///   and a <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Lifelink")
+///   registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) (Layer 7c)
+///   and a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Lifelink")
 ///   (Layer 6) against the Angel's <see cref="Creature.ActiveEffects"/>,
 ///   both expiring in the cleanup step (CR 514.2). No sorcery-speed gate is
 ///   printed (CR 602.5a instant speed); the ability is repeatable, each
@@ -218,7 +218,7 @@ public static class ResplendentAngelFactory
 
                 // CR 110.2 — read controller at resolve so the token enters
                 // under the current controller.
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateAngelToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -238,7 +238,7 @@ public static class ResplendentAngelFactory
         // gains lifelink." CR 602 activated ability. Cost = ManaCostCost
         // ("{3}{W}{W}{W}"); no target (self-pump, FieryHellhound shape). On
         // resolve register PumpUntilEndOfTurnEffect(+2,+2) (Layer 7c) +
-        // GrantKeywordUntilEndOfTurnEffect("Lifelink") (Layer 6), both EOT
+        // AbilityEffects.GrantUntilEndOfTurn("Lifelink") (Layer 6), both EOT
         // (CR 514.2). null ActiveEffects → silent no-op (shape-only path).
         // ----------------------------------------------------------------
         var pumpEffect = new Effect(
@@ -246,9 +246,9 @@ public static class ResplendentAngelFactory
             () =>
             {
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
                 card.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, "Lifelink"));
+                    AbilityEffects.GrantUntilEndOfTurn(card, "Lifelink"));
             });
 
         card.AddAbility(new ActivatedAbility(

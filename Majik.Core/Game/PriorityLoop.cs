@@ -35,8 +35,8 @@ public sealed class PriorityLoop
     private readonly Func<TurnState?>? _turnStateAccessor;
     private readonly LandDropTracker _landDropTracker;
     private readonly Func<Player, PriorityAction.CastSpell, GameContext, Task<bool>>? _castDispatcher;
-    private readonly Func<Player, PriorityAction.ActivateAbility, GameContext, Task>? _activateDispatcher;
-    private readonly Func<Player, PriorityAction.ActivateLoyaltyAbility, GameContext, Task>? _loyaltyDispatcher;
+    private readonly Func<Player, PriorityAction.ActivateAbility, GameContext, Task<bool>>? _activateDispatcher;
+    private readonly Func<Player, PriorityAction.ActivateLoyaltyAbility, GameContext, Task<bool>>? _loyaltyDispatcher;
     private readonly Action<Player, PriorityAction.ActivateManaAbility>? _manaAbilityDispatcher;
     // Slice 5a — server-side auto-pass plumbing. All three are optional;
     // when null the loop falls back to its pre-Slice-5a behaviour
@@ -60,7 +60,7 @@ public sealed class PriorityLoop
     // Null in legacy / unit harnesses (TurnDriver wires it in production):
     // the loop then leaves PriorityManager's sync drain in charge, exactly
     // preserving pre-change behaviour for those callers.
-    private readonly Func<Player, GameContext, CancellationToken, Task>? _asyncTriggerDrain;
+    private readonly Func<Player, GameContext, CancellationToken, Task<bool>>? _asyncTriggerDrain;
     // CR 704.1 / 704.3 / 704.4 — check state-based actions whenever a player
     // WOULD receive priority and after each stack object resolves, looping
     // until none apply (704.3). Supplied by TurnDriver (which owns the
@@ -70,9 +70,10 @@ public sealed class PriorityLoop
     // exactly preserving prior callers. CR 704.4 / 117.5 ordering: this runs
     // BEFORE the trigger drain (_asyncTriggerDrain) so SBAs fire, then any
     // pending triggers go on the stack, then the player gets priority.
-    private readonly Action? _checkStateBasedActions;
+    private readonly Func<ValueTask<bool>>? _checkStateBasedActions;
     private readonly Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? _spellDefinitions;
-    private readonly Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? _castWithoutPayingManaCost;
+    private readonly Func<Player, Majik.Core.Cards.ICard, EffectCast, GameContext, CancellationToken, Task<bool>>? _castWhileResolving;
+    private readonly Func<Player, Majik.Core.Cards.ICard, EffectCast, GameContext, string?>? _whyNotCastWhileResolving;
     // Where a LoopSafetyNet trip is published. Null in harnesses without a bus.
     private readonly Majik.Core.Events.IEventBus? _eventBus;
     private Player? _activePlayer;
@@ -88,20 +89,22 @@ public sealed class PriorityLoop
         Func<StepStateType?> phaseAccessor,
         LandDropTracker landDropTracker,
         Func<Player, PriorityAction.CastSpell, GameContext, Task<bool>>? castDispatcher = null,
-        Func<Player, PriorityAction.ActivateAbility, GameContext, Task>? activateDispatcher = null,
-        Func<Player, PriorityAction.ActivateLoyaltyAbility, GameContext, Task>? loyaltyDispatcher = null,
+        Func<Player, PriorityAction.ActivateAbility, GameContext, Task<bool>>? activateDispatcher = null,
+        Func<Player, PriorityAction.ActivateLoyaltyAbility, GameContext, Task<bool>>? loyaltyDispatcher = null,
         Action<Player, PriorityAction.ActivateManaAbility>? manaAbilityDispatcher = null,
         Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider = null,
         Func<GameContext, bool>? isPassOnlyDeadWindow = null,
-        Func<Player, GameContext, CancellationToken, Task>? asyncTriggerDrain = null,
+        Func<Player, GameContext, CancellationToken, Task<bool>>? asyncTriggerDrain = null,
         Func<TurnState?>? turnStateAccessor = null,
-        Action? checkStateBasedActions = null,
+        Func<ValueTask<bool>>? checkStateBasedActions = null,
         Majik.Core.Events.IEventBus? eventBus = null,
         Func<Majik.Core.Cards.ICard, Player, SpellDefinition?>? spellDefinitions = null,
-        Func<Player, Majik.Core.Cards.ICard, GameContext, CancellationToken, Task<bool>>? castWithoutPayingManaCost = null)
+        Func<Player, Majik.Core.Cards.ICard, EffectCast, GameContext, CancellationToken, Task<bool>>? castWhileResolving = null,
+        Func<Player, Majik.Core.Cards.ICard, EffectCast, GameContext, string?>? whyNotCastWhileResolving = null)
     {
         _eventBus = eventBus;
-        _castWithoutPayingManaCost = castWithoutPayingManaCost;
+        _castWhileResolving = castWhileResolving;
+        _whyNotCastWhileResolving = whyNotCastWhileResolving;
         _castDispatcher = castDispatcher;
         _asyncTriggerDrain = asyncTriggerDrain;
         _checkStateBasedActions = checkStateBasedActions;
@@ -168,6 +171,76 @@ public sealed class PriorityLoop
         }
     }
 
+    /// <summary>
+    /// One action by <paramref name="actor"/>, taken as a round takes it:
+    /// state-based actions and waiting triggers first (CR 117.5), then the
+    /// action. Returns false when the engine refused it. Nothing resolves.
+    /// </summary>
+    internal async Task<bool> ActAsync(
+        Player activePlayer, Player actor, PriorityAction action, CancellationToken ct)
+    {
+        _activePlayer = activePlayer;
+        _priority.InitializeForPhase(activePlayer);
+        if (await SettleAsync(activePlayer, stopWhenAllPassed: false, ct).ConfigureAwait(false) != Settled.Ready) return false;
+        _priority.GivePriority(actor);
+        return await ApplyActionAsync(actor, action, MakeContext(actor, activePlayer), ct).ConfigureAwait(false);
+    }
+
+    // CR 704 — no-op when the loop was built without a check.
+    private async ValueTask CheckStateBasedActionsAsync()
+    {
+        if (_checkStateBasedActions is { } check) await check().ConfigureAwait(false);
+    }
+
+    private enum Settled
+    {
+        /// <summary>Nothing more to do: the player gets priority.</summary>
+        Ready,
+        /// <summary>At most one player is left (CR 104.2a).</summary>
+        GameOver,
+        /// <summary>Everyone still in the round has passed (CR 800.4a, 117.4).</summary>
+        AllPassed,
+        /// <summary>The stack outgrew the safety net's cap; the game is drawn.</summary>
+        SafetyNetTripped,
+    }
+
+    /// <summary>
+    /// CR 117.5, 704.3, 603.3b — what happens each time a player would get
+    /// priority: state-based actions are performed until none apply (the
+    /// service repeats its own check, CR 704.3), then the waiting triggered
+    /// abilities are put on the stack (CR 603.3), and the two repeat in order
+    /// until no state-based action is performed and no ability triggers. A
+    /// trigger's targets become targeted as it goes on the stack, so what that
+    /// triggers (ward, "becomes the target of") goes on in the next pass, before
+    /// anyone gets priority (#5300). Without an async drain (a legacy harness)
+    /// PriorityManager drains as priority passes, and this only checks.
+    /// </summary>
+    private async ValueTask<Settled> SettleAsync(Player activePlayer, bool stopWhenAllPassed, CancellationToken ct)
+    {
+        while (true)
+        {
+            await CheckStateBasedActionsAsync().ConfigureAwait(false);
+            if (GameIsOver()) return Settled.GameOver;
+            if (stopWhenAllPassed && _priority.AllPlayersPassed) return Settled.AllPassed;
+            if (_asyncTriggerDrain is null) return Settled.Ready;
+
+            // CR 603.3 — the controller's agent orders the triggers and chooses
+            // their modes and targets as they go on (Leyline of Lightning's
+            // "any target", a Restless land's attack trigger, an emblem).
+            var anyWaited = await _asyncTriggerDrain(activePlayer, MakeContext(activePlayer, activePlayer), ct)
+                .ConfigureAwait(false);
+            if (!anyWaited) return Settled.Ready;
+
+            // Triggers that keep triggering each other grow the stack: the
+            // safety net ends that game rather than loop here forever.
+            if (_stack.Count > LoopSafetyNet.StackDepthLimit)
+            {
+                TripSafetyNet($"the stack holds {_stack.Count} objects (cap {LoopSafetyNet.StackDepthLimit})", 0);
+                return Settled.SafetyNetTripped;
+            }
+        }
+    }
+
     private async Task RunStepAsync(
         Player activePlayer, CancellationToken ct, Func<int> countAction, Action<int> recordDepth)
     {
@@ -192,43 +265,23 @@ public sealed class PriorityLoop
                 var current = _priority.CurrentPlayer
                     ?? throw new InvalidOperationException("No current priority holder");
 
-                // CR 704.1 / 704.3 / 704.4 — check state-based actions BEFORE a
-                // player receives priority (and BEFORE the trigger drain below,
-                // per the 704.4 / 117.5 ordering: SBAs first, then put pending
-                // triggers on the stack, then grant priority). The SBA service
-                // loops internally until no action applies (704.3), so a 0/0
-                // creature (Walking Ballista X=0) or a creature reduced to 0
-                // toughness by a noncombat effect is in the graveyard before
-                // this window's holder can act. No-op when not wired (legacy
-                // unit harnesses).
-                _checkStateBasedActions?.Invoke();
-
-                // CR 104.1 / 104.2a — the game ends IMMEDIATELY when at most
-                // one player remains (in a two-player game, the survivor wins
-                // the moment the SBA sweep above marks the other player lost).
-                // Stop the round right here: no more priority windows, no
-                // trigger drain, and — critically — no further stack
+                // CR 117.5, 704.3, 603.3b — before this window's holder can act,
+                // state-based actions and waiting triggers, repeated until
+                // neither has anything to do (SettleAsync).
+                var settled = await SettleAsync(activePlayer, stopWhenAllPassed: true, ct).ConfigureAwait(false);
+                // CR 104.1 / 104.2a — the game ends IMMEDIATELY when at most one
+                // player remains: no more priority windows and no further stack
                 // resolution (the resolve below must never run a second burn
                 // spell into a player who already lost to the first one).
-                if (GameIsOver()) return;
-
-                // CR 603.3 — drain any pending triggered abilities onto the
-                // stack on the agent-aware async path BEFORE the current
-                // holder decides, so a targeted trigger (e.g. Leyline of
-                // Lightning's "deal 1 to any target", a Restless land's
-                // attack trigger, an emblem) prompts its controller's agent
-                // for targets instead of auto-picking first-eligible. This
-                // is the same logical point PriorityManager's suppressed sync
-                // drain fired at (a player about to receive priority); the
-                // async drain groups by controller and preserves APNAP order
-                // (CR 603.3b). A no-op when nothing is pending. Built once per
-                // window off the active player's context (the async drain
-                // re-resolves each trigger's controller + candidates itself).
-                if (_asyncTriggerDrain != null)
-                {
-                    var drainCtx = MakeContext(activePlayer, activePlayer);
-                    await _asyncTriggerDrain(activePlayer, drainCtx, ct).ConfigureAwait(false);
-                }
+                if (settled is Settled.GameOver or Settled.SafetyNetTripped) return;
+                // CR 800.4a — a player who left the game in a check (a
+                // state-based loss, a concession) is out of the round, and if
+                // they held priority it has passed to the next player in turn
+                // order. The players who had passed may now be all of them
+                // (CR 117.4).
+                if (settled == Settled.AllPassed) break;
+                current = _priority.CurrentPlayer
+                    ?? throw new InvalidOperationException("No current priority holder");
 
                 recordDepth(_stack.Count);
                 if (_stack.Count > LoopSafetyNet.StackDepthLimit)
@@ -237,13 +290,10 @@ public sealed class PriorityLoop
                     return;
                 }
 
-                // CR 800.4a — a player who has lost the game can no longer take
-                // any actions. Skip their priority window with a forced pass so the
-                // loop doesn't offer (and execute) a cast/ability for a player
-                // whose _hasLost flag is already set. Without this guard, a bot
-                // that runs MCTS search on behalf of a lost player can return a
-                // CastSpell action → DispatchCast pays mana →
-                // Player.AddManaToPool throws "Cannot add mana after losing".
+                // CR 800.4a — a player who has left the game is not in a
+                // priority round (PriorityManager.PlayerLeft takes them out of
+                // it). This is the net for a harness whose players have no
+                // game to leave by: a lost player is passed for, never asked.
                 if (current.HasLost)
                 {
                     _priority.PassPriority();
@@ -279,7 +329,11 @@ public sealed class PriorityLoop
                 _priority.SetDecidingPlayer(current);
                 try
                 {
-                    action = await agent.ChoosePriorityActionAsync(ctx, ct).ConfigureAwait(false);
+                    action = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                        new Majik.Core.Decisions.ChoosePriorityAction(
+                            current,
+                            new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.Priority) { View = ctx }),
+                        ct).ConfigureAwait(false);
                 }
                 finally
                 {
@@ -315,11 +369,12 @@ public sealed class PriorityLoop
                     continue;
                 }
 
-                if (!applied && action is PriorityAction.CastSpell && agent.RepromptsAfterReversal)
+                if (!applied && agent.RepromptsAfterReversal && action is PriorityAction.CastSpell
+                    or PriorityAction.ActivateAbility or PriorityAction.ActivateLoyaltyAbility)
                 {
-                    // CR 732.1 — the engine reversed this player's cast (it
-                    // turned out illegal, e.g. the chosen mana could not pay
-                    // it) and has told them why. A seat with a person behind it
+                    // CR 732.1 — the engine reversed this player's cast or
+                    // activation (it turned out illegal, e.g. the chosen mana
+                    // could not pay it) and has told them why. A seat with a person behind it
                     // is asked again, as after a cancel, instead of losing
                     // priority to a forced pass.
                     if (++withdrawnCount > kWithdrawnLimit) { WithdrawnLimitHit(current); return; }
@@ -372,7 +427,7 @@ public sealed class PriorityLoop
             // PLAN 01 — resolve the top object on the async path so its
             // effects can await player prompts. The resolution context's
             // agent is looked up per the resolving object's controller
-            // (engine seat agents first, AgentRegistry fallback); the live
+            // (engine seat agents first, the game's own seats otherwise); the live
             // game context is built for the active player.
             await _stackResolver.ResolveTopAsync(
                 _stack,
@@ -392,7 +447,7 @@ public sealed class PriorityLoop
             // here keeps the death tightly coupled to the resolution that
             // caused it, and matches the 704.3 "repeat until none apply" point
             // right after a game event). The SBA service loops internally.
-            _checkStateBasedActions?.Invoke();
+            await CheckStateBasedActionsAsync().ConfigureAwait(false);
 
             // CR 104.1 / 104.2a — the resolution just performed (plus the SBA
             // sweep) may have ended the game (lethal burn, a drain trigger,
@@ -421,12 +476,12 @@ public sealed class PriorityLoop
             "runaway loop, not the CR 732 loop shortcut.";
         var depth = _stack.Count;
         var losers = _players.Where(p => !p.HasLost).ToList();
-        foreach (var p in losers) p.MarkLost();
-        // The report first (it says why), then the losses: each player still in
-        // the game loses at once (CR 104.4a), published like every other loss
-        // (SBA 704.5a, a concession) so the game-over gates and clients see it.
+        // The report first (it says why), then the draw: the game is one for
+        // every player still in it, who all leave at once (CR 104.4b, 104.5),
+        // published like every other departure (SBA 704.5a, a concession) so
+        // the game-over gates and clients see it.
         _eventBus?.Publish(new LoopSafetyNetTrippedEvent(message, actions, depth));
-        foreach (var p in losers) _eventBus?.Publish(new Majik.Core.Events.PlayerLostEvent(p));
+        Game.LeaveTheirGame(losers, LeaveReason.Draw, _eventBus);
     }
 
     /// <summary>
@@ -440,35 +495,24 @@ public sealed class PriorityLoop
         switch (action)
         {
             case PriorityAction.PlayLand land:
-                if (_activePlayer == null)
-                    throw new InvalidOperationException(
-                        "PriorityLoop received PlayLand before RunUntilRoundEndsAsync set an active player.");
                 {
-                    var phase = _phaseAccessor() ?? StepStateType.PreCombatMain;
-                    if (!_landDropTracker.CanPlayLand(
-                        actor, _activePlayer, phase, _stack.IsEmpty, out var reason))
+                    // CR 116.2a / 305 — judged before anything moves, whoever
+                    // proposed it (#4867). A refused play is swallowed and
+                    // logged as a refused cast or activation is, so a
+                    // misbehaving agent can't crash the turn.
+                    if (LandPlay.WhyNot(land.Land, ctx) is { } refused)
                     {
-                        // CR 305.2 — illegal land proposal. Mirror the
-                        // cast/activate paths' swallow-and-log posture so
-                        // a misbehaving agent (or an over-eager bot that
-                        // doesn't pre-check the per-turn cap) can't crash
-                        // the whole turn. The land stays in hand;
-                        // HeuristicBotAgent's per-turn failed-proposal
-                        // memo will skip it on the next priority opportunity.
                         System.Console.Error.WriteLine(
-                            $"PriorityLoop: rejected PlayLand({land.Land.Name}) by {actor.Name}: {reason}");
+                            $"PriorityLoop: rejected PlayLand({land.Land.Name}) by {actor.Name}: {refused}");
                         return false;
                     }
-                    // PLAN 08 — play the land on the async zone-move path so a
-                    // prompting ETB replacement on the land (shock-land "pay 2
-                    // life") awaits the actor's agent off the resolution context
-                    // instead of bridging sync-over-async on the priority thread.
-                    var landCtx = ResolutionContext.For(
-                        actor, ResolveAgentForController(actor), ctx, chosenTargets: null, ct);
-                    await _zoneService.MoveCardToAsync(
-                        land.Land, ZoneType.Battlefield, landCtx, controller: actor)
+                    // PLAN 08 — an entry replacement on the land (shock-land
+                    // "pay 2 life") asks the actor's agent off the resolution
+                    // context.
+                    await LandPlay.CommitAsync(
+                        land.Land, actor, _zoneService, _landDropTracker,
+                        ResolutionContext.For(actor, ResolveAgentForController(actor), ctx, chosenTargets: null, ct))
                         .ConfigureAwait(false);
-                    _landDropTracker.RecordLandPlayed(actor);
                 }
                 break;
             case PriorityAction.CastSpell cast:
@@ -484,14 +528,13 @@ public sealed class PriorityLoop
                 if (_activateDispatcher == null)
                     throw new InvalidOperationException(
                         "PriorityLoop received ActivateAbility but no activateDispatcher was supplied.");
-                await _activateDispatcher(actor, activate, ctx).ConfigureAwait(false);
-                break;
+                // False: refused and reversed, as a refused cast is.
+                return await _activateDispatcher(actor, activate, ctx).ConfigureAwait(false);
             case PriorityAction.ActivateLoyaltyAbility loyalty:
                 if (_loyaltyDispatcher == null)
                     throw new InvalidOperationException(
                         "PriorityLoop received ActivateLoyaltyAbility but no loyaltyDispatcher was supplied.");
-                await _loyaltyDispatcher(actor, loyalty, ctx).ConfigureAwait(false);
-                break;
+                return await _loyaltyDispatcher(actor, loyalty, ctx).ConfigureAwait(false);
             case PriorityAction.ActivateManaAbility mana:
                 if (_manaAbilityDispatcher == null)
                     throw new InvalidOperationException(
@@ -507,7 +550,7 @@ public sealed class PriorityLoop
                     && concrete.CanActivate())
                 {
                     await SacrificeCostPrompt.ChooseAsync(sacrifice, (sacrifice as Majik.Core.Costs.ICost)?.Description ?? "add mana", actor, mana.Source,
-                        _agents[actor], ctx, ct).ConfigureAwait(false);
+                        Majik.Core.Decisions.AgentDecisions.Of(_agents[actor]), ctx, ct).ConfigureAwait(false);
                 }
                 _manaAbilityDispatcher(actor, mana);
                 break;
@@ -631,7 +674,7 @@ public sealed class PriorityLoop
         return true;
     }
 
-    private GameContext MakeContext(Player self, Player activePlayer)
+    internal GameContext MakeContext(Player self, Player activePlayer)
     {
         var phase = _phaseAccessor();
         // CR 305.2 — surface whether `self` can actually play a land right now,
@@ -648,23 +691,22 @@ public sealed class PriorityLoop
             SpellDefinitions = _spellDefinitions,
             // CR 702.85a — a resolving effect casts for a player under that
             // player's own context.
-            CastWithoutPayingManaCost = _castWithoutPayingManaCost is { } cast
-                ? (player, card, ct) => cast(player, card, MakeContext(player, activePlayer), ct)
+            CastWhileResolving = _castWhileResolving is { } cast
+                ? (player, card, effect, ct) => cast(player, card, effect, MakeContext(player, activePlayer), ct)
                 : null,
+            WhyNotCastWhileResolving = _whyNotCastWhileResolving is { } why
+                ? (player, card, effect) => why(player, card, effect, MakeContext(player, activePlayer))
+                : null,
+            // #4156 — a card the engine does not implement is not cast.
+            RefusesUnimplementedCards = true,
         };
     }
 
-    // PLAN 01 — resolve the agent for a stack object's controller when
-    // resolving its effects. Prefer the engine-supplied seat agents (this
-    // loop already holds them); fall back to the ambient AgentRegistry for
-    // controllers not in the local map (e.g. tokens / effects that resolve
-    // for a player the loop wasn't constructed with).
-    private IPlayerAgent? ResolveAgentForController(Player controller)
-    {
-        if (controller == null) return null;
-        if (_agents.TryGetValue(controller, out var seatAgent)) return seatAgent;
-        return AgentRegistry.Get(controller);
-    }
+    // PLAN 01 — the agent a stack object resolves with: this loop's seat for its
+    // controller. A controller it holds no seat for is asked, if at all,
+    // through the game's channel (ResolutionContext.Decisions).
+    private IPlayerAgent? ResolveAgentForController(Player controller) =>
+        controller != null && _agents.TryGetValue(controller, out var seatAgent) ? seatAgent : null;
 
     private static void WithdrawnLimitHit(Player actor) =>
         System.Console.Error.WriteLine(

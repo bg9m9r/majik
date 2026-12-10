@@ -1,0 +1,6 @@
+card	line	proved by	text
+Tendo Ice Bridge	hash	d0caf03ca7cf92f7	
+Tendo Ice Bridge	0	-	(no mana cost) Land
+Tendo Ice Bridge	1	-	This land enters with a charge counter on it.
+Tendo Ice Bridge	2	family:tap-for-mana(C)	{T}: Add {C}.
+Tendo Ice Bridge	3	-	{T}, Remove a charge counter from this land: Add one mana of any color.

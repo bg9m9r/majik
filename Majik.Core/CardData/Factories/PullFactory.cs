@@ -12,6 +12,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -63,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Fx.ReturnFromGraveyardToBattlefield"/> (ZoneService-routed when
 ///   supplied so ETB triggers fire — CR 603.6a).
 /// - "They gain haste until end of turn." (CR 702.10) — a Layer 6 keyword
-///   grant via <see cref="GrantKeywordUntilEndOfTurnEffect"/> on each
+///   grant via <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on each
 ///   reanimated creature's <see cref="Creature.ActiveEffects"/> (no-op when no
 ///   continuous-effects service is wired — shape mode); summoning sickness is
 ///   also cleared (CR 702.10b).
@@ -158,20 +159,16 @@ public static class PullFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    // "up to two target creature cards from a single graveyard"
-                    Description: "up to two target creature cards from a single graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate,
-                    // Creature cards in any graveyard. The "single graveyard"
-                    // constraint is enforced at resolution (see Resolve).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Graveyard.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to two target creature cards from a single graveyard",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Graveyard.GetCards())
+                            .OfType<Creature>()
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 2),
+                    BotIntent.Reanimate),
             },
             EffectFactory: chosen => new IEffect[]
             {
@@ -228,7 +225,7 @@ public static class PullFactory
             if (creature.ActiveEffects != null)
             {
                 creature.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
             }
             creature.HasSummoningSickness = false;
 
@@ -243,6 +240,8 @@ public static class PullFactory
         if (triggers == null || reanimated.Count == 0) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+        // CR 603.7c / 400.7 — "them" are the objects put onto the battlefield here.
+        var returned = About.Objects(reanimated);
         var sacrificeEffect = new Effect(
             $"{CardName}: sacrifice reanimated creatures at next end step",
             () =>
@@ -252,7 +251,7 @@ public static class PullFactory
                     // Zone-check at fire time so a creature that already left
                     // the battlefield (bounce, destroy, etc.) is not yanked
                     // from elsewhere.
-                    if (creature.Zone != ZoneType.Battlefield) continue;
+                    if (!returned.Names(creature) || creature.Zone != ZoneType.Battlefield) continue;
 
                     // CR 701.16 — sacrifice: owner's battlefield → owner's
                     // graveyard. Bypasses indestructible (CR 702.12b).
@@ -263,6 +262,7 @@ public static class PullFactory
         var delayed = new DelayedTriggeredAbility(
             source: caster,
             controller: caster,
+            about: returned,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

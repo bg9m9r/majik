@@ -45,7 +45,7 @@ public static class BotDecisionCodec
             [nameof(IPlayerAgent.ChooseXAsync)] = BotDecisionKind.X,
             [nameof(IPlayerAgent.ChooseModeAsync)] = BotDecisionKind.Mode,
             [nameof(IPlayerAgent.OrderTriggersAsync)] = BotDecisionKind.TriggerOrder,
-            [nameof(IPlayerAgent.ChooseManaSourcesAsync)] = BotDecisionKind.ManaSources,
+            [nameof(IPlayerAgent.ChoosePaymentAsync)] = BotDecisionKind.ManaSources,
             [nameof(IPlayerAgent.DeclareAttackersAsync)] = BotDecisionKind.Attackers,
             [nameof(IPlayerAgent.DeclareBlockersAsync)] = BotDecisionKind.Blockers,
             [nameof(IPlayerAgent.ChooseScryDecisionAsync)] = BotDecisionKind.Scry,
@@ -102,10 +102,19 @@ public static class BotDecisionCodec
     public static BotDecisionPayload EncodeTriggerOrder(IReadOnlyList<ITriggeredAbility> ordered)
         => new TriggerOrderPayload(ordered.Select(t => t.Id).ToList());
 
-    public static BotDecisionPayload EncodeManaSources(ManaPayment payment)
-        => new ManaSourcesPayload(
-            payment.Sources.Select(s => s.InstanceId).ToList(),
-            payment.IsCancelled);
+    public static BotDecisionPayload EncodePayment(Majik.Core.Payments.PaymentAnswer answer)
+    {
+        if (answer.Plan is not { } plan) return new ManaSourcesPayload(Array.Empty<Guid>(), answer.IsCancelled);
+        return new ManaSourcesPayload(
+            plan.Activations.Select(a => a.Source.CardId).ToList(),
+            IsCancelled: false,
+            new RecordedPlan(
+                plan.Activations.Select(a => new RecordedActivation(a.Source.CardId, a.Source.Incarnation, a.Ability)).ToList(),
+                plan.Assignments.Select(a => new RecordedUnit(
+                    Majik.Core.Payments.CostSymbol.Of(a.Unit.Color).ToString(), a.Unit.Source.CardId, a.Unit.Source.Incarnation,
+                    a.Unit.Restriction is not null, a.Unit.Rider is not null, a.Pays.ToString())).ToList(),
+                plan.LifePips.Select(c => c.ToString()).ToList()));
+    }
 
     public static BotDecisionPayload EncodeAttackers(CombatPlan plan)
         => new AttackersPayload(plan.Attackers
@@ -193,11 +202,42 @@ public static class BotDecisionCodec
                 ?? throw Missing($"triggered ability {id}", "presented trigger list"))
             .ToList();
 
-    public static ManaPayment DecodeManaSources(BotDecisionPayload payload, GameContext ctx)
+    /// <summary>
+    /// The recorded answer to <paramref name="request"/>. A log written before
+    /// payments were plans names only sources: it is read through
+    /// <see cref="Majik.Core.Payments.PaymentRequest.AnswerFrom"/>, which
+    /// makes the plan the engine made of them then.
+    /// </summary>
+    public static Majik.Core.Payments.PaymentAnswer DecodePayment(
+        BotDecisionPayload payload, GameContext ctx, Majik.Core.Payments.PaymentRequest request)
     {
         var p = Expect<ManaSourcesPayload>(payload);
-        if (p.IsCancelled) return ManaPayment.Cancelled;
-        return new ManaPayment(p.SourceIds.Select(id => ResolveCard(id, ctx)).ToList());
+        if (p.IsCancelled) return Majik.Core.Payments.PaymentAnswer.Cancelled;
+        if (p.Plan is not { } recorded)
+        {
+            return p.SourceIds.Count == 0
+                ? Majik.Core.Payments.PaymentAnswer.Proposed
+                : request.AnswerFrom(p.SourceIds.Select(id => ResolveCard(id, ctx)).ToList());
+        }
+
+        // The units a plan can name: floating, or made by an ability it activates.
+        var candidates = request.Context.Payer.ManaPool.Units.Concat(request.Abilities.SelectMany(o => o.Makes)).ToList();
+        var assignments = recorded.Units.Select(u =>
+        {
+            var reference = new Majik.Core.Cards.ObjectRef(u.SourceId, u.Incarnation);
+            var unit = candidates.FirstOrDefault(c =>
+                    Majik.Core.Payments.CostSymbol.Of(c.Color).ToString() == u.Mana && c.Source == reference
+                    && (c.Restriction is not null) == u.Restricted && (c.Rider is not null) == u.Rider)
+                ?? throw Missing($"a unit of {u.Mana} from {u.SourceId}", "mana the payment could spend");
+            if (!Majik.Core.Payments.CostSymbol.TryParse(u.Pays, out var pays)) throw Missing($"the symbol {u.Pays}", "cost symbols");
+            return new Majik.Core.Payments.UnitAssignment(unit, pays);
+        });
+        return Majik.Core.Payments.PaymentAnswer.Of(new Majik.Core.Payments.PaymentPlan(
+            [.. recorded.Activations.Select(a => new Majik.Core.Payments.ManaAbilityUse(
+                new Majik.Core.Cards.ObjectRef(a.SourceId, a.Incarnation), a.Ability))],
+            [.. assignments],
+            [.. recorded.LifePips.Select(c => (Majik.Core.Payments.NonManaChoice)new Majik.Core.Payments.PhyrexianLife(
+                Enum.Parse<Majik.Core.ValueObjects.ManaColor>(c)))]));
     }
 
     public static CombatPlan DecodeAttackers(
@@ -428,7 +468,8 @@ public static class BotDecisionCodec
     // Id resolution
     // =======================================================================
 
-    private static readonly ZoneType[] AllZoneTypes = (ZoneType[])Enum.GetValues(typeof(ZoneType));
+    // ZoneType.None is no zone (#3933): a player has no list for it.
+    private static readonly ZoneType[] AllZoneTypes = Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None).ToArray();
 
     private static ICard ResolveCard(Guid instanceId, GameContext ctx)
     {

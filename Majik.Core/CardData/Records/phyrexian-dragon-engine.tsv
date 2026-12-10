@@ -1,0 +1,6 @@
+card	line	proved by	text
+Phyrexian Dragon Engine	hash	828e8faf5af99db0	
+Phyrexian Dragon Engine	0	-	{3} Artifact Creature — Phyrexian Dragon 2/2
+Phyrexian Dragon Engine	1	-	Double strike
+Phyrexian Dragon Engine	2	-	When this creature enters from your graveyard, you may discard your hand. If you do, draw three cards.
+Phyrexian Dragon Engine	3	family:unearth({3}{R}{R})	Unearth {3}{R}{R}

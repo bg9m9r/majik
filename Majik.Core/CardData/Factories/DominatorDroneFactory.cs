@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -218,10 +219,10 @@ public static class DominatorDroneFactory
             $"{CardName}: each opponent loses {LifeLossPerOpponent} life",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(LifeLossPerOpponent);
+                    Fx.LoseLife(opp, LifeLossPerOpponent);
                 }
                 return ValueTask.CompletedTask;
             });

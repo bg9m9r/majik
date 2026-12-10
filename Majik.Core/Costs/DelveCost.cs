@@ -23,17 +23,17 @@ namespace Majik.Core.Costs;
 /// Modeled as a value object: the caller (a player agent, a test, or a
 /// future bot probe) pre-selects the cards from the graveyard and hands
 /// the resulting <see cref="DelveCost"/> to <see cref="Majik.Core.Game.SpellCastFlow.CastAsync"/>
-/// via the dedicated <c>delveCost</c> parameter. The cast flow validates
+/// among its additional costs. The cast flow validates
 /// + applies it.
 ///
 /// <para>
-/// IPlayerAgent does not currently expose a "choose N cards from graveyard"
-/// prompt — see the cast-flow integration note. Tests and bots construct
-/// <see cref="DelveCost"/> with a deterministic selection; an agent-driven
-/// prompt is deferred (parallels the alt-cost-probe wiring style).
+/// The player chooses how many cards and which (CR 601.2h): every seat is
+/// asked by <see cref="TotalCostPayments.ChooseAsync"/> once the total cost is
+/// locked in, and the cost is paid with the spell's other costs. A caller
+/// that names the cards itself passes the cost among the additional costs.
 /// </para>
 /// </summary>
-public sealed class DelveCost
+public sealed class DelveCost : IPaysPartOfTotal
 {
     /// <summary>The spell being cast with delve.</summary>
     public ICard Source { get; }
@@ -51,6 +51,17 @@ public sealed class DelveCost
     /// spell's total cost — equal to <c>Chosen.Count</c>. Always non-negative.
     /// </summary>
     public int ReductionAmount => Chosen.Count;
+
+    public IReadOnlyList<ICard> PaidWith => Chosen;
+
+    public string Description =>
+        Chosen.Count == 0 ? "Delve" : $"Delve — exile {Chosen.Count} card(s) from your graveyard";
+
+    /// <summary>CR 702.66a — each exiled card pays for {1} of the total.</summary>
+    public ManaCost PayPartOf(ManaCost total) => ApplyTo(total);
+
+    /// <summary>CR 601.2h — every chosen card is still in the caster's graveyard.</summary>
+    public bool CanPay(Player caster) => CanPay(caster, ManaCost.Zero.WithGeneric(Chosen.Count));
 
     public DelveCost(ICard source, IReadOnlyList<ICard> chosen)
     {
@@ -96,15 +107,10 @@ public sealed class DelveCost
     /// graveyard. Used by <see cref="Majik.Core.Game.SpellCastFlow"/> at
     /// cast time (CR 702.66b — delve is paid when cast).
     /// </summary>
-    public void Pay(Player caster)
+    public bool Pay(Player caster)
     {
         if (caster == null) throw new ArgumentNullException(nameof(caster));
-        var printed = ManaCost.Parse(Source.ManaCost);
-        if (!CanPay(caster, printed))
-        {
-            throw new InvalidOperationException(
-                $"Cannot pay Delve cost for {Source.Name} — selection invalid for current game state.");
-        }
+        if (!CanPay(caster)) return false;
 
         foreach (var c in Chosen)
         {
@@ -123,6 +129,7 @@ public sealed class DelveCost
             }
             c.SetZone(ZoneType.Exile);
         }
+        return true;
     }
 
     /// <summary>

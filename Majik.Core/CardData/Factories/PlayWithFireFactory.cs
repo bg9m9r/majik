@@ -2,11 +2,13 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -87,7 +89,7 @@ public static class PlayWithFireFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("any target", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             },
             EffectFactory: chosen =>
             {
@@ -107,16 +109,15 @@ public static class PlayWithFireFactory
 
                         // CR 701.20 / CR 608.2e step 2 — scry 1 for the caster.
                         var peeked = ScryAction.Peek(caster, ScryAmount);
-                        if (peeked.Count == 0)
+                        if (ScryAction.NothingToSee(caster, ScryAmount, peeked))
                         {
                             return; // empty library — scry short-circuits cleanly.
                         }
 
-                        var agent = ctx.AgentFor(caster);
                         ScryAction.ScryDecision decision;
-                        if (agent != null)
+                        if (ctx.Decisions.IsSeated(caster))
                         {
-                            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
                                 .ConfigureAwait(false);
                         }
                         else
@@ -127,7 +128,7 @@ public static class PlayWithFireFactory
                                 TopOrder: Array.Empty<ICard>());
                         }
 
-                        ScryAction.Apply(caster, peeked.Count, decision);
+                        ScryAction.Apply(caster, ScryAmount, decision);
                     }),
                 };
             });

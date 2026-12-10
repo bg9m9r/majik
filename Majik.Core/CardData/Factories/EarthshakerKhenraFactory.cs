@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -34,13 +35,13 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TriggeredAbility.ChosenTargets"/>, validates the chosen
 ///   Creature is still on the battlefield with power ≤ 2 at resolution
 ///   (CR 608.2b illegal-target check), and registers a
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBlock"/> targeting that
 ///   creature against the creature's
 ///   <see cref="ContinuousEffect.ActiveEffects"/> (looked up on the
 ///   target Creature's <see cref="Creature.ActiveEffects"/> handle).
 ///   The restriction is EOT-scoped (<c>expiresAtEndOfTurn: true</c>) —
-///   the default for <see cref="CombatRestrictionEffect"/>, matching
+///   the default for <c>RuleEffects.Cant</c>, matching
 ///   the printed "this turn" rider. Same restriction shape used by
 ///   <see cref="Majik.Core.CardData.SpellTemplates.Templates.Misc"/>
 ///   bind templates (e.g. UpToNCantBlock / Falter).
@@ -81,7 +82,7 @@ public static class EarthshakerKhenraFactory
     ///
     /// On ETB resolution, the chosen target is gated by a power ≤ 2
     /// recheck (CR 608.2b) and a still-on-battlefield check; if both
-    /// pass, a <see cref="CombatRestrictionEffect"/> with
+    /// pass, a <c>RuleEffects.Cant</c> with
     /// <see cref="CombatRestriction.CannotBlock"/> is registered against
     /// the target creature's <see cref="Creature.ActiveEffects"/>. When
     /// the target has no live <see cref="ContinuousEffectsService"/>
@@ -123,10 +124,10 @@ public static class EarthshakerKhenraFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
                 // CR 608.2b — recheck "power 2 or less" at resolution.
-                if (target.GetPower() > CannotBlockPowerThreshold) return;
+                if (target.GetEffectivePower() > CannotBlockPowerThreshold) return;
 
                 // CR 509.1c — register CannotBlock restriction scoped to
                 // the target. Default ExpiresAtEndOfTurn matches the
@@ -137,7 +138,7 @@ public static class EarthshakerKhenraFactory
                 // grant silently no-ops.
                 if (target.ActiveEffects == null) return;
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(CombatRestriction.CannotBlock, target));
+                    RuleEffects.Cant(CombatRestriction.CannotBlock, target));
             });
 
         etbTrigger = new TriggeredAbility(
@@ -149,24 +150,16 @@ public static class EarthshakerKhenraFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature with power 2 or less",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live candidate gatherer (agent-prompt MVP). Filters to
-                    // creatures with power ≤ 2 across the live board so the
-                    // agent only sees legal picks. The resolve-time recheck
-                    // (CR 608.2b) further validates this at resolution, so a
-                    // creature pumped above 2 between choose and resolve
-                    // fizzles cleanly.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => c.GetPower() <= CannotBlockPowerThreshold)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature with power 2 or less",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .OfType<Creature>()
+                            .Where(c => c.GetPower() <= CannotBlockPowerThreshold)
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(etbTrigger);

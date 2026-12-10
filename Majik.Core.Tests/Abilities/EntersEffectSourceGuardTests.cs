@@ -24,6 +24,7 @@ namespace Majik.Core.Tests.Abilities;
 /// may cite CR 603.6c on its line or in the comment above it (603.6c is about
 /// leaves-the-battlefield abilities).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class EntersEffectSourceGuardTests
 {
     private static readonly string CardTypes =

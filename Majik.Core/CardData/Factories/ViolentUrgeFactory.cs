@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -21,8 +22,8 @@ namespace Majik.Core.CardData.Factories;
 /// - Resolve-time <see cref="SpellDefinition"/> (via
 ///   <see cref="BuildSpellDefinition"/>) declares one 1..1 "target creature"
 ///   request. On resolution the targeted creature gets +1/+0 (Layer 7c via
-///   <see cref="PumpUntilEndOfTurnEffect"/>) and gains First strike via
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> (Layer 6 keyword grant —
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>) and gains First strike via
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> (Layer 6 keyword grant —
 ///   CR 613.1c). Both expire at the cleanup step (CR 514.2).
 /// - Delirium (CR 702.105) sampled at resolution time: count distinct
 ///   <see cref="CardType"/> values across cards in the caster's graveyard
@@ -107,7 +108,7 @@ public static class ViolentUrgeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -121,16 +122,16 @@ public static class ViolentUrgeFactory
                         // type-loss / wrong resolver), or the target has no
                         // live continuous-effects service wired (shape-only
                         // tests), the spell does nothing.
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.ActiveEffects == null) return;
 
                         // CR 613.1c Layer 7c — +1/+0 pump.
                         target.ActiveEffects.Register(
-                            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
                         // CR 613.1c Layer 6 — keyword grant: First strike.
                         target.ActiveEffects.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(target, GrantedFirstStrike));
+                            AbilityEffects.GrantUntilEndOfTurn(target, GrantedFirstStrike));
 
                         // CR 702.105 — delirium is a state check sampled at
                         // resolution time. Count distinct CardType values
@@ -140,7 +141,7 @@ public static class ViolentUrgeFactory
                         if (IsDeliriumActive(controller))
                         {
                             target.ActiveEffects.Register(
-                                new GrantKeywordUntilEndOfTurnEffect(target, GrantedDoubleStrike));
+                                AbilityEffects.GrantUntilEndOfTurn(target, GrantedDoubleStrike));
                         }
                     }),
                 };

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Deranged Whelp	hash	10413a9d18e32fd6	
+Deranged Whelp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Creature — Wolf 2/1
+Deranged Whelp	1	family:combat-keyword(menace)	Menace

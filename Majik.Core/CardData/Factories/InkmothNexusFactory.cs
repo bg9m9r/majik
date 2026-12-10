@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Creature"/>, so the layer-7b values on
 ///   <see cref="InkmothAnimateLandEffect"/> are inspectable for tests but
 ///   don't surface through Compute. Same v1 deviation Karn carries — see
-///   <see cref="KarnAnimateArtifactEffect"/> xmldoc.
+///   <see cref="TypeEffects.AddType"/> xmldoc.
 /// - <b>Activation gate / sorcery-speed</b>: none — the animate ability is
 ///   instant-speed per Oracle, no restriction needed. The {T} mana ability
 ///   shares no tap-cost with the animate (the animate costs {1} only — the
@@ -117,7 +117,7 @@ public static class InkmothNexusFactory
                 if (effectsInPlay == null) return; // no service wired — shape-only path
                 effectsInPlay.Register(new InkmothAnimateLandEffect(land));
                 // CR 613.4b — "becomes a 1/1" sets base P/T in layer 7b.
-                effectsInPlay.Register(new AnimateLandSetPTEffect(land, 1, 1, expiresAtEndOfTurn: true));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 1, 1, untilEndOfTurn: true));
             });
 
         land.AddAbility(new ActivatedAbility(

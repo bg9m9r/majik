@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -37,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <item><b>{2}{G}{G}: becomes a copy of target permanent card in your
 ///   graveyard until end of turn</b> — an <see cref="ActivatedAbility"/>
 ///   (CR 602, uses the stack) whose resolution registers a
-///   <see cref="CopyCharacteristicsEffect"/> with
+///   <see cref="CopyEffects"/> with
 ///   <c>expiresAtEndOfTurn: true</c> (the generalized full-copiable-
 ///   characteristics copy infra; CR 707.2 / 613.2 Layer 1, dropped at the
 ///   cleanup step CR 514.2 by
@@ -55,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 /// your graveyard" restriction (CR 602.5c) is enforced authoritatively via
 /// the ability's <c>canActivateCheck</c> — the general "Activate only if
 /// &lt;condition&gt;" gate (consulted by <see cref="Rules.ActionValidator"/>
-/// and <see cref="Services.AbilityActivator"/>), re-evaluated live against
+/// and <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>), re-evaluated live against
 /// the controller's graveyard. As belt-and-braces (CR 117.x — should the
 /// condition lapse between activation and resolution, after the {2}{G}{G}
 /// cost is already paid), the resolution closure re-checks delirium and
@@ -69,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 /// instances — creature / artifact / enchantment / land / planeswalker;
 /// CR 110.4a). Instants and sorceries are excluded (not permanents). The
 /// candidate pool is gathered live via
-/// <see cref="TargetRequest.CandidateGatherer"/> so a card milled / discarded
+/// target filter so a card milled / discarded
 /// after the land entered is still selectable. The resolution closure reads
 /// <see cref="ActivatedAbility.ChosenTargets"/> and copies the chosen
 /// permanent's full copiable characteristics onto the land.
@@ -77,7 +78,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## v1 posture (inherited from the copy infra)
 /// The copied characteristics surface through
 /// <see cref="ContinuousEffectsService.Compute(Permanent)"/> with the same
-/// known gaps documented on <see cref="CopyCharacteristicsEffect"/> — name /
+/// known gaps documented on <see cref="CopyEffects"/> — name /
 /// mana cost / supertypes / colour and non-keyword abilities are recorded but
 /// not fully surfaced; a Land row carries no P/T fields (the copied P/T is
 /// recorded on the effect for inspection). Type line, subtypes, and keyword
@@ -118,7 +119,7 @@ public static class ShiftingWoodlandFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">Continuous-effects service the
-    /// "becomes a copy until end of turn" <see cref="CopyCharacteristicsEffect"/>
+    /// "becomes a copy until end of turn" <see cref="CopyEffects"/>
     /// is registered on. May be null — the ability still resolves but no
     /// copy effect is recorded.</param>
     /// <param name="replacements">Replacement bus for the
@@ -151,7 +152,7 @@ public static class ShiftingWoodlandFactory
             replacements.Register(new ConditionalEntersTappedReplacement(
                 land,
                 entersUntappedIf: (controller, self) =>
-                    controller.Zones.Battlefield.GetCards()
+                    BattlefieldGroupGatherer.ControlledBy(controller)
                         .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Forest))));
         }
 
@@ -162,7 +163,7 @@ public static class ShiftingWoodlandFactory
         //
         // CR 602 — ordinary activated ability (uses the stack). The chosen
         // permanent card in the controller's graveyard is copied in place
-        // for the rest of the turn via CopyCharacteristicsEffect
+        // for the rest of the turn via CopyEffects
         // (expiresAtEndOfTurn: true, CR 707.2 / 514.2).
         // ----------------------------------------------------------------
         ActivatedAbility? copyAbility = null;
@@ -179,7 +180,7 @@ public static class ShiftingWoodlandFactory
                 // re-check. The gate is authoritatively enforced at activation
                 // time by the ability's canActivateCheck (CR 602.5c — see the
                 // ActivatedAbility construction below, consulted by
-                // ActionValidator / AbilityActivator). This resolve-time
+                // ActionValidator / ActivationPipeline). This resolve-time
                 // re-check is belt-and-braces: fail-closed if delirium lapsed
                 // between activation and resolution (the {2}{G}{G} cost was
                 // already paid).
@@ -206,11 +207,11 @@ public static class ShiftingWoodlandFactory
                 // in the graveyard grants its abilities until end of turn, not
                 // just its keyword markers (CR 707.2). The grants share the
                 // until-EOT lifetime and drop at the cleanup step.
-                CopyCharacteristicsEffect.RegisterCopy(
+                CopyEffects.RegisterCopy(
                     effectsInPlay,
                     land,
                     source,
-                    abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,
+                    abilityRebind: CopyEffects.DefaultAbilityRebind,
                     expiresAtEndOfTurn: true);
             });
 
@@ -221,17 +222,11 @@ public static class ShiftingWoodlandFactory
             effects: new IEffect[] { copyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    CandidateGatherer: _ => GraveyardPermanentCards(land.Controller ?? owner)),
+                TargetRequest.For(TargetSpec.Target("target permanent card in your graveyard"), bringsItsPool: true),
             },
             // CR 602.5c — "Activate only if there are four or more card types
             // among cards in your graveyard" (Delirium). Authoritative
-            // activation gate, consulted by ActionValidator / AbilityActivator
+            // activation gate, consulted by ActionValidator / ActivationPipeline
             // (merged via the general canActivateCheck seam). Re-evaluated live
             // against the controller's graveyard on each check.
             canActivateCheck: () =>

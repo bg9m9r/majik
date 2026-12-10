@@ -1,0 +1,4 @@
+card	line	proved by	text
+Cackling Witch	hash	fc68f4223a675cd7	
+Cackling Witch	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Human Spellshaper 1/1
+Cackling Witch	1	PilotDefinitionCardsInAGameTests.TheAbility_IsRefusedWhenItsCostCannotBePaid, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	{X}{B}, {T}, Discard a card: Target creature gets +X/+0 until end of turn.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Moss Viper	hash	fa333873c536020a	
+Moss Viper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Snake 1/1
+Moss Viper	1	family:combat-keyword(deathtouch)	Deathtouch

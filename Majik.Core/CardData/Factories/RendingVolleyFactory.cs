@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -29,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   posture as <see cref="AbruptDecayFactory"/>; the JSON schema cannot
 ///   carry keywords, so the marker is stamped in <see cref="Create"/>).
 ///   CR 701.5b — an uncounterable spell can't be countered. The marker is
-///   structural / observable; enforcement at the StackResolver / SpellCaster
+///   structural / observable; enforcement at the StackResolver / CastPipeline
 ///   layer is deferred (same posture as Abrupt Decay / Veil of Summer).
 /// - <b>4 damage to target white or blue creature</b> —
 ///   <see cref="BuildSpellDefinition"/> builds a <see cref="SpellDefinition"/>
@@ -48,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Can't-be-countered enforcement</b>: the keyword marker is attached but
-///   counter effects do not yet consult it at the StackResolver / SpellCaster
+///   counter effects do not yet consult it at the StackResolver / CastPipeline
 ///   layer (same deferral as <see cref="AbruptDecayFactory"/>).
 /// - <b>Target colour filtering</b>: v1 <c>ActionValidator</c> does not pre-
 ///   filter the agent's target list by colour; the resolve-time guard catches
@@ -110,11 +111,7 @@ public static class RendingVolleyFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target white or blue creature",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target white or blue creature"), BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -124,7 +121,7 @@ public static class RendingVolleyFactory
                     Fx.Inline($"{CardName}: 4 damage to target white or blue creature", () =>
                     {
                         // CR 608.2b — resolution-time legality check.
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.Zone != ZoneType.Battlefield) return;
 
                         // CR 105 — colour from the printed mana cost. The

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Ghostfire Blade	hash	1ee0a1b00345c07f	
+Ghostfire Blade	0	-	{1} Artifact — Equipment
+Ghostfire Blade	1	-	Equipped creature gets +2/+2.
+Ghostfire Blade	2	family:equip({3})	Equip {3}
+Ghostfire Blade	3	-	This Equipment's equip ability costs {2} less to activate if it targets a colorless creature.

@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -23,13 +24,13 @@ namespace Majik.Core.CardData.Factories;
 /// - The <b>+1/+0 pump</b> mirrors <see cref="DefiantStrikeFactory"/> /
 ///   <see cref="MonstrousGrowthFactory"/> — a single 1..1 "target creature"
 ///   <see cref="TargetRequest"/> that registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) on the target's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 613.1g layer 7c; CR 514.2 —
 ///   expires in cleanup).
 /// - The <b>can't-be-blocked-this-turn rider</b> mirrors
 ///   <see cref="EarthshakerKhenraFactory"/> /
 ///   <see cref="RoguesPassageFactory"/> — a single-target
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/> (CR 509.1c / CR 702.x)
 ///   registered on the target's <see cref="Creature.ActiveEffects"/>. The
 ///   default <c>expiresAtEndOfTurn = true</c> matches the printed "this
@@ -118,8 +119,7 @@ public static class DistortionStrikeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -137,17 +137,17 @@ public static class DistortionStrikeFactory
     {
         // CR 608.2b — both clauses apply only while the target is still a
         // creature on the battlefield; otherwise the spell fizzles (no-op).
-        if (target is not Creature creature) return;
+        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Battlefield) return;
         if (creature.ActiveEffects == null) return;
 
         // CR 613.1g layer 7c — +1/+0; CR 514.2 — until end of turn.
         creature.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+            PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
 
         // CR 509.1c / CR 702.x — single-target "can't be blocked" restriction.
         // expiresAtEndOfTurn defaults to true → "this turn" (CR 514.2).
         creature.ActiveEffects.Register(
-            new CombatRestrictionEffect(CombatRestriction.CannotBeBlocked, creature));
+            RuleEffects.Cant(CombatRestriction.CannotBeBlocked, creature));
     }
 }

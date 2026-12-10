@@ -235,7 +235,8 @@ public sealed class DeckCardsBuiltWithoutServicesInAGameTests
             if (!t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
             if (!cast) { cast = true; return LiveTable.Cast(thopter); }
             if (t.Facade.CurrentPhase == Majik.Core.StateMachine.StepStateType.PostCombatMain && unblockable is null)
-                unblockable = t.Facade.ContinuousEffects.RegisteredEffects.Any(e => e.GetType().Name == "CombatRestrictionEffect" && e.AppliesTo(kappa));
+                unblockable = t.Facade.ContinuousEffects.RegisteredEffects.Any(e => 
+                    Majik.Core.Effects.DefinedEffects.RuleOf(e) is Majik.Core.Layers.RuleChange.CantBeBlocked && e.AppliesTo(kappa));
             return null;
         }, maxTurns: 1);
 
@@ -259,10 +260,9 @@ public sealed class DeckCardsBuiltWithoutServicesInAGameTests
         Count(t.Bob, ZoneType.Exile, "Grizzly Bears").Should().Be(1);
     }
 
-    // Grist, the Hunger Tide (Yawgmoth, Gruul Broodscale): "+1: Create a 1/1
-    // green Insect creature token, then mill a card. If an Insect card was
-    // milled this way, put a loyalty counter on Grist and repeat this
-    // process."
+    // Grist, the Hunger Tide (Yawgmoth): "+1: Create a 1/1 green Insect
+    // creature token, then mill a card. If an Insect card was milled this
+    // way, put a loyalty counter on Grist and repeat this process."
     [Fact]
     public async Task Grist_PlusOne_MakesAnInsect_AndMills()
     {

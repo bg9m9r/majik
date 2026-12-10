@@ -1,0 +1,6 @@
+card	line	proved by	text
+Coalition Relic	hash	f2417186b194193f	
+Coalition Relic	0	-	{3} Artifact
+Coalition Relic	1	family:tap-for-mana(any color)	{T}: Add one mana of any color.
+Coalition Relic	2	-	{T}: Put a charge counter on this artifact.
+Coalition Relic	3	-	At the beginning of your first main phase, remove all charge counters from this artifact. Add one mana of any color for each charge counter removed this way.

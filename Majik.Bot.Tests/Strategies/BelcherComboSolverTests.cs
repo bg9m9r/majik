@@ -79,7 +79,7 @@ public sealed class BelcherComboSolverTests
         {
             var c = new Instant($"Nonland-{i}", "{1}");
             c.ChangeOwner(p);
-            p.Zones.GetZone(ZoneType.Library).AddCard(c);
+            p.Game!.Place(p, c, ZoneType.Library);
         }
     }
 
@@ -90,7 +90,7 @@ public sealed class BelcherComboSolverTests
     {
         var s = new BotTestScenario(oppLife: 12);
         var belcher = BuildCharbelcher(s.Self);
-        s.Self.Zones.Battlefield.AddCard(belcher);
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
         s.Self.AddManaToPool(ManaCost.Parse("{R}{R}{R}"));
         SeedNonlandLibrary(s.Self, 20); // ≥ 12 nonland → lethal
 
@@ -105,7 +105,7 @@ public sealed class BelcherComboSolverTests
     {
         var s = new BotTestScenario(oppLife: 12);
         var belcher = BuildCharbelcher(s.Self);
-        s.Self.Zones.Battlefield.AddCard(belcher);
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
         s.Self.AddManaToPool(ManaCost.Parse("{R}{R}{R}"));
         SeedNonlandLibrary(s.Self, 20);
 
@@ -123,10 +123,10 @@ public sealed class BelcherComboSolverTests
     {
         var s = new BotTestScenario(oppLife: 12);
         var belcher = BuildCharbelcher(s.Self);
-        s.Self.Zones.Battlefield.AddCard(belcher);
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
         // {3} lives in Lotus Bloom (untapped), NOT in the floating pool.
         var bloom = BuildLotusBloom(s.Self);
-        s.Self.Zones.Battlefield.AddCard(bloom);
+        s.Self.Game!.Place(s.Self, bloom, ZoneType.Battlefield);
         SeedNonlandLibrary(s.Self, 20);
 
         var action = Solver().TryGetNextWinningAction(s.Context, s.Self);
@@ -145,8 +145,8 @@ public sealed class BelcherComboSolverTests
         // (the live dispatch would silently swallow it). Returns the float step.
         var s = new BotTestScenario(oppLife: 12);
         var belcher = BuildCharbelcher(s.Self);
-        s.Self.Zones.Battlefield.AddCard(belcher);
-        s.Self.Zones.Battlefield.AddCard(BuildLotusBloom(s.Self));
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
+        s.Self.Game!.Place(s.Self, BuildLotusBloom(s.Self), ZoneType.Battlefield);
         SeedNonlandLibrary(s.Self, 20);
 
         var action = Solver().TryGetNextWinningAction(s.Context, s.Self);
@@ -181,7 +181,7 @@ public sealed class BelcherComboSolverTests
     {
         var s = new BotTestScenario(oppLife: 12);
         var belcher = BuildCharbelcher(s.Self);
-        s.Self.Zones.Battlefield.AddCard(belcher);
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
         // Only {2} available — belch needs {3}.
         s.Self.AddManaToPool(ManaCost.Parse("{R}{R}"));
         SeedNonlandLibrary(s.Self, 20);
@@ -212,7 +212,7 @@ public sealed class BelcherComboSolverTests
         // opponent at 12 → the belch deals ≤ 5, not lethal → don't fire.
         var s = new BotTestScenario(oppLife: 12);
         var belcher = BuildCharbelcher(s.Self);
-        s.Self.Zones.Battlefield.AddCard(belcher);
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
         s.Self.AddManaToPool(ManaCost.Parse("{R}{R}{R}"));
         SeedNonlandLibrary(s.Self, 5);
 
@@ -238,7 +238,7 @@ public sealed class BelcherComboSolverTests
     {
         var s = new BotTestScenario(oppLife: 12);
         var belcher = BuildCharbelcher(s.Self);
-        s.Self.Zones.Battlefield.AddCard(belcher);
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
         belcher.Tap();
         s.Self.AddManaToPool(ManaCost.Parse("{R}{R}{R}"));
         SeedNonlandLibrary(s.Self, 20);
@@ -258,7 +258,7 @@ public sealed class BelcherComboSolverTests
 
         var belcher = new Artifact("Goblin Charbelcher", "{4}");
         belcher.ChangeOwner(s.Self);
-        s.Self.Zones.Battlefield.AddCard(belcher);
+        s.Self.Game!.Place(s.Self, belcher, ZoneType.Battlefield);
         var onBoard = Solver().StrategicScore(s.Context, s.Self);
 
         onBoard.Should().BeGreaterThan(empty);

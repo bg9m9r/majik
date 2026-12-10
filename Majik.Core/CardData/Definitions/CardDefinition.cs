@@ -127,6 +127,13 @@ public sealed class CardDefinition
                 $"Card '{Name}' primary type '{Types[0]}' is not supported by CardDefinition.ToCardDef()."),
         };
 
+        // CR 208.1 / 301.7a — a Vehicle prints power and toughness without
+        // being a creature.
+        if (primary == CardType.Artifact && Power is { } power && Toughness is { } toughness)
+        {
+            builder.WithPowerToughness(power, toughness);
+        }
+
         // Supertypes / subtypes (the CardDef.* entry points only set the
         // primary type; everything else stacks via the builder).
         foreach (var s in supertypes) builder.WithSupertype(s);
@@ -166,7 +173,7 @@ public sealed class CardDefinition
     }
 
     private static CardType ParseType(string raw) =>
-        Enum.TryParse<CardType>(raw, ignoreCase: true, out var t)
+        CardTypeWords.TryParse(raw, out var t)
             ? t
             : throw new ArgumentException($"Unknown card type '{raw}'.", nameof(raw));
 
@@ -236,6 +243,12 @@ public sealed class ManaAbilityDefinition : AbilityDefinition
     /// <summary>Optional additional mana cost paid alongside {T}
     /// (e.g. "1" for the signet shape). Null/empty = no extra cost.</summary>
     public string? Cost { get; set; }
+
+    /// <summary>#4259 — the line's printed "Spend this mana only …" sentence,
+    /// when it has one (CR 106.4). Read by
+    /// <see cref="Majik.Core.Mana.PrintedSpendRestriction"/>, the same reading the
+    /// text binder uses, and carried on the mana. Null = unrestricted mana.</summary>
+    public string? SpendOnly { get; set; }
 
     /// <inheritdoc />
     public override CardDefAbility ToCardDefAbility() =>
@@ -336,7 +349,7 @@ public sealed class TriggeredAbilityDefinition : AbilityDefinition
         // The spec's Build closure threads the live continuous-effects service
         // to the effect at materialization time, so an ETB / triggered
         // gain_control (Zealous Conscripts) installs its CR 613
-        // TemporaryControlChangeEffect against the live service exactly as the
+        // ControlEffects against the live service exactly as the
         // spell path does. Non-control verbs ignore it (byte-identical result).
         var effectSpecs = Effects
             .Select(e => new CardDefEffectSpec(

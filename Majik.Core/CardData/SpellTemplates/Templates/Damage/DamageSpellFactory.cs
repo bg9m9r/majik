@@ -6,6 +6,9 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Targeting;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Damage;
 
@@ -75,7 +78,7 @@ internal static class DamageSpellFactory
                 var gain = fixedAmount ?? p.X ?? 0;
                 var effects = new List<IEffect>(definition.EffectFactory(p))
                 {
-                    new Effect($"you gain {gain} life", () => Majik.Core.Primitives.Fx.GainLife(caster, gain)),
+                    Effect.WithContext($"you gain {gain} life", rc => Majik.Core.Primitives.Fx.GainLife(rc.YouOf(caster), gain)),
                 };
                 return effects;
             },
@@ -95,13 +98,13 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("any target", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.AnyTarget()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect($"deal {n}", () =>
+            return new IEffect[] { Effect.WithContext($"deal {n}", rc =>
             {
-                var amount = Deal(replacements, stack, (object?)caster ?? target, target, n, events: bus);
+                var amount = Deal(replacements, stack, (object?)(caster is null ? null : rc.YouOf(caster)) ?? target, target, n, events: bus);
                 if (amount <= 0) return;
             }) };
         });
@@ -119,17 +122,17 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect($"deal {n} to player", () =>
+            return new IEffect[] { Effect.WithContext($"deal {n} to player", rc =>
             {
                 if (target is not Player player) return;
                 // CR 800.4a / 104.3a — a player who has already left the game
                 // can't be dealt damage; LoseLife would throw on a lost player.
                 if (player.HasLost) return;
-                var amount = Deal(replacements, stack, (object?)caster ?? target, player, n, events: bus);
+                var amount = Deal(replacements, stack, (object?)(caster is null ? null : rc.YouOf(caster)) ?? target, player, n, events: bus);
                 if (amount <= 0) return;
             }) };
         });
@@ -148,12 +151,16 @@ internal static class DamageSpellFactory
                 return new IEffect[] { Effect.WithContext($"deal X={x} to each {named.Text}", ctx =>
                 {
                     // "... and each player" / "and each planeswalker" too.
-                    foreach (var damaged in named.SelectDamaged(caster, p, ctx.Game?.TurnState))
+                    foreach (var damaged in named.SelectDamaged(ctx.YouOf(caster), p, ctx.Game?.TurnState))
                     {
                         Majik.Core.Primitives.Fx.DealDamageAny(damaged, x);
                     }
                 }) };
-            });
+            })
+        {
+            // #4318 — X = 0 deals nothing, and neither does a sweep with nothing to hit.
+            WouldChangeSomething = probe => probe.X is not 0 && named.NamesAnyDamaged(probe),
+        };
     }
 
     internal static SpellDefinition DealsDamageEachCreatureSpell(int n, Player caster, SweepDescription? who = null)
@@ -168,17 +175,21 @@ internal static class DamageSpellFactory
                 // whoever controls it (the cast flow stamps every player on
                 // ChosenSpellParams).
                 // "... and each player" / "and each planeswalker" too.
-                foreach (var damaged in named.SelectDamaged(caster, p, ctx.Game?.TurnState))
+                foreach (var damaged in named.SelectDamaged(ctx.YouOf(caster), p, ctx.Game?.TurnState))
                 {
                     Majik.Core.Primitives.Fx.DealDamageAny(damaged, n);
                 }
-            }) });
+            }) })
+        {
+            // #4318 — Pyroclasm on a board with no creature.
+            WouldChangeSomething = probe => n > 0 && named.NamesAnyDamaged(probe),
+        };
     }
 
     internal static SpellDefinition EachOpponentLosesLifeSpell(int n, Player caster, bool damage = false) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: p => new IEffect[] { new Effect($"each opp loses {n}", () =>
+        EffectFactory: p => new IEffect[] { Effect.WithContext($"each opp loses {n}", rc =>
         {
             // CR 109 — iterate every non-caster player from the chosen params'
             // AllPlayers snapshot (plumbed in via SpellCastFlow). Without it
@@ -188,15 +199,16 @@ internal static class DamageSpellFactory
             // thing. Used by Boltwave, Pyrohemia, etc.
             var allPlayers = p.AllPlayers;
             if (allPlayers == null) return;
-            foreach (var pl in allPlayers)
+            var you = rc.YouOf(caster);
+            foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
             {
-                if (ReferenceEquals(pl, caster)) continue;
+                if (ReferenceEquals(pl, you)) continue;
                 // CR 800.4a — a player who has left the game can't lose life.
                 if (pl.HasLost) continue;
                 // #3991 — "deals N damage to each opponent" is damage, through
                 // the funnel; "loses N life" is life loss (CR 119.3, 120.3).
                 if (damage) Majik.Core.Primitives.Fx.DealDamage(pl, n);
-                else pl.LoseLife(n);
+                else Fx.LoseLife(pl, n);
             }
         }) });
 
@@ -213,14 +225,15 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect($"deal {n} to creature", () =>
+            return new IEffect[] { Effect.WithContext($"deal {n} to creature", rc =>
             {
-                if (target is not Creature creature) return;
-                var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, n, events: bus);
+                // CR 205.1b / 613.1d — a creature by current type (#4348).
+                if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
+                var amount = Deal(replacements, stack, (object?)(caster is null ? null : rc.YouOf(caster)) ?? creature, creature, n, events: bus);
                 if (amount <= 0) return;
             }) };
         });
@@ -238,14 +251,14 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: true,
-        TargetRequests: new[] { new TargetRequest("any target", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.AnyTarget()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
             var x = p.X ?? 0;
-            return new IEffect[] { new Effect($"deal X={x}", () =>
+            return new IEffect[] { Effect.WithContext($"deal X={x}", rc =>
             {
-                var amount = Deal(replacements, stack, (object?)caster ?? target, target, x, events: bus);
+                var amount = Deal(replacements, stack, (object?)(caster is null ? null : rc.YouOf(caster)) ?? target, target, x, events: bus);
                 if (amount <= 0) return;
             }) };
         });
@@ -263,15 +276,16 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: true,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
             var x = p.X ?? 0;
-            return new IEffect[] { new Effect($"deal X={x} to creature", () =>
+            return new IEffect[] { Effect.WithContext($"deal X={x} to creature", rc =>
             {
-                if (target is not Creature creature) return;
-                var amount = Deal(replacements, stack, (object?)caster ?? creature, creature, x, events: bus);
+                // CR 205.1b / 613.1d — a creature by current type (#4348).
+                if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
+                var amount = Deal(replacements, stack, (object?)(caster is null ? null : rc.YouOf(caster)) ?? creature, creature, x, events: bus);
                 if (amount <= 0) return;
             }) };
         });
@@ -298,7 +312,7 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("any target", 1, maxTargets, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target("any target", 1, maxTargets)) },
         // CR 601.2d — declare the divide-damage announcement so SpellCastFlow
         // prompts the caster for the per-target split at cast time and records
         // it on ChosenSpellParams.DamageDivision. The EffectFactory below reads
@@ -333,7 +347,7 @@ internal static class DamageSpellFactory
                 for (var i = 0; i < perSlot.Length; i++) perSlot[i] = fallback[i];
             }
 
-            return new IEffect[] { new Effect($"deal {n} divided among {slots.Count}", () =>
+            return new IEffect[] { Effect.WithContext($"deal {n} divided among {slots.Count}", rc =>
             {
                 if (slots.Count == 0 || n <= 0) return;
                 for (int i = 0; i < slots.Count; i++)
@@ -342,7 +356,7 @@ internal static class DamageSpellFactory
                     if (share <= 0) continue;
                     var target = resolver(slots[i]);
                     if (target is null) continue; // illegal at resolution (CR 608.2b)
-                    var amount = Deal(replacements, stack, (object?)caster ?? target, target, share, events: bus);
+                    var amount = Deal(replacements, stack, (object?)(caster is null ? null : rc.YouOf(caster)) ?? target, target, share, events: bus);
                     if (amount <= 0) continue;
                 }
             }) };
@@ -360,17 +374,17 @@ internal static class DamageSpellFactory
         ReplacementBus? replacements, Player? caster, IEventBus? bus,
         Majik.Core.Stack.Stack? stack = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest(description, min, max, Array.Empty<object>(), BotIntent.Burn) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(description, min: min, max: max), BotIntent.Burn) },
         EffectFactory: p =>
         {
             var slots = p.Targets.Count > 0 ? p.Targets[0] : Array.Empty<object>();
-            return new IEffect[] { new Effect($"deal {n} to each of {slots.Count} targets", () =>
+            return new IEffect[] { Effect.WithContext($"deal {n} to each of {slots.Count} targets", rc =>
             {
                 foreach (var slot in slots)
                 {
                     var target = resolver(slot);
                     if (target is null) continue; // illegal at resolution (CR 608.2b)
-                    var amount = Deal(replacements, stack, (object?)caster ?? target, target, n, events: bus);
+                    var amount = Deal(replacements, stack, (object?)(caster is null ? null : rc.YouOf(caster)) ?? target, target, n, events: bus);
                     if (amount <= 0) continue;
                 }
             }) };
@@ -383,12 +397,12 @@ internal static class DamageSpellFactory
     internal static SpellDefinition DamageEachPlayerSpell(int n, Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: p => new IEffect[] { new Effect($"each player takes {n}", () =>
+        EffectFactory: p => new IEffect[] { Effect.WithContext($"each player takes {n}", rc =>
         {
             var all = p.AllPlayers;
             // CR 800.4a / 104.3a — skip players who have already left the game;
             // LoseLife throws on a lost player.
-            if (all == null) { Majik.Core.Primitives.Fx.DealDamage(caster, n); return; }
-            foreach (var pl in all) Majik.Core.Primitives.Fx.DealDamage(pl, n);
+            if (all == null) { Majik.Core.Primitives.Fx.DealDamage(rc.YouOf(caster), n); return; }
+            foreach (var pl in Majik.Core.Services.ApnapOrdering.PlayersThisTurn(all)) Majik.Core.Primitives.Fx.DealDamage(pl, n);
         }) });
 }

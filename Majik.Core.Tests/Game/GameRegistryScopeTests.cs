@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -29,15 +30,26 @@ namespace Majik.Core.Tests.Game;
 /// Errant of Eos).
 /// </summary>
 [Collection(nameof(StaticRegistryCollection))]
+[Trait("Category", "Guard")]
 public class GameRegistryScopeTests
 {
+    /// <summary>A built game whose scope is already closed: seated players
+    /// with nothing of theirs in the ambient registries.</summary>
+    private static TestGame ClosedGame()
+    {
+        var game = new TestGame(carol: new());
+        game.Dispose();
+        return game;
+    }
+
     // ── Cross-game RNG isolation (the correctness bug) ──────────────────
 
     [Fact]
     public void ConcurrentScopes_DoNotCrossRng()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var closed = ClosedGame();
+        var alice = closed.Alice;
+        var bob = closed.Bob;
 
         // Two games, each with a distinct seeded RNG registered for its
         // controller. Under the OLD static registry both .Set calls landed in
@@ -102,8 +114,8 @@ public class GameRegistryScopeTests
             return GameRandomRegistry.Get(controller).Seed;
         }
 
-        var a = RunGame(111, new Player("A", 20));
-        var b = RunGame(222, new Player("B", 20));
+        var a = RunGame(111, ClosedGame().Alice);
+        var b = RunGame(222, ClosedGame().Bob);
         var results = await Task.WhenAll(a, b);
         results.Should().BeEquivalentTo(new[] { 111, 222 });
     }
@@ -113,7 +125,8 @@ public class GameRegistryScopeTests
     [Fact]
     public async Task Scope_FlowsAcrossAwaitContinuations()
     {
-        var alice = new Player("Alice", 20);
+        var closed = ClosedGame();
+        var alice = closed.Alice;
         var agent = new DeterministicBotAgent();
 
         using var _ = GameRegistryScope.PushForGame();
@@ -136,9 +149,10 @@ public class GameRegistryScopeTests
     [Fact]
     public void EntriesReclaimed_WhenScopeEnds()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new EventBus();
+        var closed = ClosedGame();
+        var alice = closed.Alice;
+        var bob = closed.Bob;
+        var bus = closed.Services.EventBus;
         var rng = new GameRandom(7);
 
         using (GameRegistryScope.PushForGame())

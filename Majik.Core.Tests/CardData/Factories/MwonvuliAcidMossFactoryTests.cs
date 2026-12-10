@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
@@ -9,6 +10,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -119,7 +121,7 @@ public class MwonvuliAcidMossFactoryTests : IDisposable
             currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain,
             stack: stack);
 
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(bobIsland);
         candidates.Should().Contain(aliceMountain, "no 'opponent' restriction — own lands are legal");
@@ -140,7 +142,7 @@ public class MwonvuliAcidMossFactoryTests : IDisposable
         alice.Zones.Library.AddCard(forest);
 
         var def = MwonvuliAcidMossFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -165,7 +167,7 @@ public class MwonvuliAcidMossFactoryTests : IDisposable
 
         var def = MwonvuliAcidMossFactory.BuildDefinition(alice, o => o);
         // No target — exercises only the tutor clause (illegal/empty destroy).
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { alice } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { alice } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -189,7 +191,7 @@ public class MwonvuliAcidMossFactoryTests : IDisposable
         alice.Zones.Library.AddCard(forest);
 
         var def = MwonvuliAcidMossFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { bear } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -214,7 +216,7 @@ public class MwonvuliAcidMossFactoryTests : IDisposable
         alice.Zones.Library.AddCard(swamp);
 
         var def = MwonvuliAcidMossFactory.BuildDefinition(alice, o => o);
-        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, ManaPayment.Empty);
+        var chosen = new ChosenSpellParams(null, null, new[] { new object[] { island } }, PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

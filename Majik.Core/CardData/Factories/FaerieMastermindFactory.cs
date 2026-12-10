@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -42,9 +43,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDrawnEvent"/>. Per-opponent draw counts are held in a
 ///   closure private to this card instance; the predicate increments the
 ///   drawing player's count on every <see cref="CardDrawnEvent"/> whose player
-///   is NOT the controller (an opponent — CR 102.1 / 109.5; the engine's
-///   combat / turn model is two-player, so any non-controller drawer is an
-///   opponent) and matches only on the exact transition to the second draw
+///   is NOT the controller (an opponent — CR 102.2, 806: every other
+///   player of a free-for-all game) and matches only on the exact transition to the second draw
 ///   (CR 603.3 — a trigger fires only when its condition becomes true; the
 ///   third+ draw does not retrigger). The controller's own draws never match,
 ///   honouring "an opponent draws". Counts reset on a
@@ -148,8 +148,7 @@ public static class FaerieMastermindFactory
         {
             var drawer = e.Player;
             // "an opponent draws" — the controller's own draws never match
-            // (CR 109.5 / 102.1). Two-player model: any non-controller drawer
-            // is an opponent.
+            // (CR 102.2, 806): every other player is an opponent.
             if (ReferenceEquals(drawer, card.Controller ?? owner)) return false;
 
             drawsThisTurn.TryGetValue(drawer, out var count);
@@ -161,9 +160,9 @@ public static class FaerieMastermindFactory
             return count == 2;
         });
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: you draw a card (opponent drew their second card this turn)",
-            () => DrawCard(card.Controller ?? owner));
+            rc => DrawCard(rc.You(card)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -199,7 +198,7 @@ public static class FaerieMastermindFactory
                 // correct on the routed prod build; no game → draws for nobody.
                 var players = ctx.Game?.AllPlayers;
                 if (players == null) return ValueTask.CompletedTask;
-                foreach (var player in players)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(players))
                 {
                     if (player == null) continue;
                     DrawCard(player);
@@ -224,8 +223,6 @@ public static class FaerieMastermindFactory
     /// </summary>
     private static void DrawCard(Player player)
     {
-        var top = player.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null) return; // empty library — see class xmldoc.
-        Fx.CompleteDraw(player, top);
+        Fx.DrawCards(player, 1);
     }
 }

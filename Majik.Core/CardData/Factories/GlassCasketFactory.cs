@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -106,9 +107,9 @@ public static class GlassCasketFactory
         TriggeredAbility? etbTrigger = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{card.Name}: exile target creature an opponent controls with mv ≤ 3 (CR 701.21)",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -121,7 +122,7 @@ public static class GlassCasketFactory
                 // CR 202.3 — printed "target creature" filter.
                 if (!target.HasType(CardType.Creature)) return;
                 // CR 109.5 — must be an opponent's permanent at resolution.
-                if (ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
+                if (ReferenceEquals(target.Controller, rc.You(card))) return;
                 // CR 202.3 — printed "mana value 3 or less" cap.
                 if (target.ManaCostValue.TotalValue > MaxTargetManaValue) return;
 
@@ -138,12 +139,9 @@ public static class GlassCasketFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature an opponent controls with mana value 3 or less",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature an opponent controls with mana value 3 or less"),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(etbTrigger);

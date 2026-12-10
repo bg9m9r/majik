@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Majik.Core.Decisions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -22,6 +23,7 @@ namespace Majik.Core.Tests.Players.Agents;
 /// bot code, outside the agents themselves (an agent may call its own
 /// answer). The list of allowed files is closed: there is no known list.</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class OptionalChoiceReachesThePersonGuardTests
 {
     private static readonly string[] ScannedProjects = ["Majik.Core", "Majik.Core.Api", "Majik.Server"];
@@ -33,6 +35,10 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
         var p = relative.Replace('\\', '/');
         return p.StartsWith("Majik.Core/Players/Agents/", StringComparison.Ordinal)
             || p == "Majik.Core.Api/RemoteAgent.cs"
+            // #4609 — the adapter that hands an agent the call made of its
+            // front on the decisions channel (ChannelAgent). It asks nothing
+            // itself: whoever made that call is scanned where they made it.
+            || p == "Majik.Core/Decisions/AgentDecider.cs"
             || p.StartsWith("Majik.Core.Api/BotReplay/", StringComparison.Ordinal);
     }
 
@@ -94,12 +100,53 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
     }
 
     /// <summary>
+    /// #4979 — a "you may" asked natively is a <see cref="YesNo"/> the adapter
+    /// routes by its reason: never to the intent-only answer, and a plain "may"
+    /// to <c>ChooseOptionalAsync</c>. Only the adapter's own files name that
+    /// method for a call made of it.
+    /// </summary>
+    [Fact]
+    public void ANativeYesNo_NeverReachesABotsHeuristic()
+    {
+        using var game = new Majik.TestSupport.TestGame();
+        foreach (var reason in Enum.GetValues<DecisionReason>())
+        {
+            var asked = new YesNo(game.Alice, new DecisionContext(reason));
+            AgentDecider.RouteOf(asked).Should().NotBe(PromptMethod.ChooseYesNoByIntent, $"{reason}");
+        }
+        AgentDecider.RouteOf(new YesNo(game.Alice, new DecisionContext(DecisionReason.May)))
+            .Should().Be(PromptMethod.ChooseOptional);
+
+        var repo = RepoRoot();
+        var sep = Path.DirectorySeparatorChar;
+        ScannedProjects
+            .SelectMany(p => Directory.EnumerateFiles(Path.Combine(repo, p), "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{sep}obj{sep}") && !f.Contains($"{sep}bin{sep}"))
+            .Select(f => (Full: f, Relative: Path.GetRelativePath(repo, f).Replace('\\', '/')))
+            .Where(f => f.Relative is not ("Majik.Core/Decisions/AgentDecider.cs" or "Majik.Core/Decisions/ChannelAgent.cs"))
+            .Where(f => NamesTheIntentOnlyRoute(File.ReadAllText(f.Full)))
+            .Should().BeEmpty("a decision sent to that method with Via would reach a bot's heuristic (#4134)");
+    }
+
+    private static bool NamesTheIntentOnlyRoute(string source) =>
+        CSharpSyntaxTree.ParseText(source).GetRoot().DescendantNodes().OfType<MemberAccessExpressionSyntax>()
+            .Any(m => m.Name.Identifier.ValueText == "ChooseYesNoByIntent"
+                && m.Expression.ToString().EndsWith("PromptMethod", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData("var d = new YesNo(p, cx) { Via = PromptMethod.ChooseYesNoByIntent };", true)]
+    [InlineData("var d = new YesNo(p, cx) { Via = Majik.Core.Decisions.PromptMethod.ChooseYesNoByIntent };", true)]
+    [InlineData("var d = new YesNo(p, cx);", false)]
+    public void TheRouteScan_FindsAPlantedViolation(string statement, bool found) =>
+        NamesTheIntentOnlyRoute($"class C {{ void M() {{ {statement} }} }}").Should().Be(found);
+
+    /// <summary>
     /// The class behind Vexing Devil and Browbeat (review of #4190): an agent
     /// taken as <c>ctx.Agent ?? AgentRegistry.Get(p)</c> is the resolving
     /// controller's agent whenever <c>ctx.Agent</c> is set, so another
     /// player's choice ("any opponent may", "its owner puts", a search by the
-    /// target's controller) went to the controller's seat. Engine code takes
-    /// the chooser's agent with <c>ResolutionContext.AgentFor(chooser)</c>, in
+    /// target's controller) went to the controller's seat. Engine code asks
+    /// the chooser with <c>ResolutionContext.DecisionsOf(chooser)</c>, in
     /// every file (#4195 widened the scan from the files that ask a "you may").
     /// </summary>
     internal static IEnumerable<Site> ScanResolvingAgentFallback(string source, string file)
@@ -127,7 +174,7 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
             .SelectMany(f => ScanResolvingAgentFallback(File.ReadAllText(f.Full), f.Relative))
             .ToList();
         sites.Should().BeEmpty(
-            "a \"you may\" is asked of the choosing player's seat: ResolutionContext.AgentFor(chooser), "
+            "a \"you may\" is asked of the choosing player's seat: ResolutionContext.DecisionsOf(chooser), "
             + "not the resolving controller's ctx.Agent (CR 101.4, 113.3). Found:\n"
             + string.Join("\n", sites.Select(s => $"{s.File}:{s.Line} {s.Call}")));
     }
@@ -136,7 +183,7 @@ public sealed class OptionalChoiceReachesThePersonGuardTests
     [InlineData("var a = ctx.Agent ?? AgentRegistry.Get(opp);", 1)]
     [InlineData("var a = fxCtx.Agent\n ?? Majik.Core.Players.Agents.AgentRegistry.Get(controller);", 1)]
     [InlineData("var a = ctx.Agent ?? agent ?? AgentRegistry.Get(controller);", 1)]
-    [InlineData("var a = ctx.AgentFor(opp);", 0)]
+    [InlineData("var a = ctx.DecisionsOf(opp);", 0)]
     [InlineData("var a = AgentRegistry.Get(opp);", 0)]
     public void TheSeatScan_FindsTheResolvingAgentFallback(string statement, int expected)
     {

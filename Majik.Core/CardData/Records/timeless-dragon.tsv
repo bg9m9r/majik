@@ -1,0 +1,6 @@
+card	line	proved by	text
+Timeless Dragon	hash	f22bbd4de8823fc6	
+Timeless Dragon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W}{W} Creature — Dragon 5/5
+Timeless Dragon	1	family:combat-keyword(flying)	Flying
+Timeless Dragon	2	family:typecycling(Plainscycling;{2})	Plainscycling {2}
+Timeless Dragon	3	family:eternalize({2}{W}{W})	Eternalize {2}{W}{W}

@@ -62,14 +62,19 @@ public sealed class MdfcState
     public BackFaceCharacteristics? BackFaceCharacteristics { get; }
 
     /// <summary>
-    /// Callback fired immediately after <see cref="Transform"/> flips the
-    /// active face. Wired by <see cref="Majik.Core.Cards.Card.MdfcState"/>'s
-    /// setter to bump the <see cref="Majik.Core.Effects.ContinuousEffectsService"/>
-    /// generation so the layered + scalar-P/T memoization caches invalidate on
-    /// a face flip (the back-face Layer-0 seed changes the computed
-    /// characteristics). Null on cards never wired to a CES.
+    /// A card's own "when this transforms" hook, fired by
+    /// <see cref="Transform"/> only (CR 701.27), not when the card leaves the
+    /// battlefield and is front face up again (CR 712.8a).
     /// </summary>
     public Action? OnTransformed { get; set; }
+
+    /// <summary>
+    /// Wired by <see cref="Majik.Core.Cards.Card.MdfcState"/>'s setter: run
+    /// after every change of the face that is up, to invalidate the
+    /// <see cref="Majik.Core.Effects.ContinuousEffectsService"/> caches and
+    /// sync the back face's loyalty body.
+    /// </summary>
+    internal Action? OnFaceChanged { get; set; }
 
     /// <summary>True when this card carries a castable back-face definition
     /// so the controller can choose either face at cast time (CR 712.3).</summary>
@@ -128,7 +133,7 @@ public sealed class MdfcState
     /// already transformed stays on its back face, and a subsequent
     /// <see cref="Transform"/> inside the MCTS sandbox flips it correctly.
     ///
-    /// <para>The new state's <see cref="OnTransformed"/> callback is left null;
+    /// <para>The new state's callbacks are left null;
     /// the <see cref="Majik.Core.Cards.Card.MdfcState"/> setter re-wires it to
     /// the CLONE permanent's continuous-effects + transient-loyalty surface when
     /// this state is attached. Never carries the source's callback (which closes
@@ -138,14 +143,39 @@ public sealed class MdfcState
         new(FrontFaceName, BackFaceName, CastableBackFace, BackFaceCharacteristics)
         {
             IsBackFace = IsBackFace,
+            TransformCount = TransformCount,
         };
+
+    /// <summary>How many times this permanent has transformed (CR 701.27f:
+    /// an ability of the permanent that transforms it does nothing if it has
+    /// transformed since the ability went on the stack).</summary>
+    public int TransformCount { get; private set; }
 
     public void Transform()
     {
         IsBackFace = !IsBackFace;
-        // CR 711 — the active face's characteristics just changed; invalidate
-        // any CES memoization keyed on the old face's seed.
+        TransformCount++;
+        OnFaceChanged?.Invoke();
         OnTransformed?.Invoke();
+    }
+
+    /// <summary>CR 712.14a — back face up for a card an effect is about to put
+    /// onto the battlefield transformed. Not a transform (CR 701.27a turns a
+    /// permanent over), so <see cref="OnTransformed"/> does not run.</summary>
+    internal void TurnBackFaceUpToEnter()
+    {
+        if (IsBackFace) return;
+        IsBackFace = true;
+        OnFaceChanged?.Invoke();
+    }
+
+    /// <summary>CR 712.8a — front face up again because the permanent left the
+    /// battlefield. Not a transform.</summary>
+    internal void ReturnToFrontFace()
+    {
+        if (!IsBackFace) return;
+        IsBackFace = false;
+        OnFaceChanged?.Invoke();
     }
 }
 
@@ -261,7 +291,7 @@ public sealed class MdfcFace
         if (_spellFace is { } known) return known;
         var built = _buildCard(owner, null);
         return _spellFace = new Majik.Core.Cards.SpellFace(
-            Name, Majik.Core.ValueObjects.ManaCost.Parse(ManaCost), built.CardTypes.ToList(), built.Subtypes.ToList());
+            Name, Majik.Core.ValueObjects.ManaCost.Parse(ManaCost), Majik.Core.Cards.CurrentTypes.Types(built).ToList(), Majik.Core.Cards.CurrentTypes.Subtypes(built).ToList());
     }
     /// <summary>Materialize a fresh runtime card instance for this face,
     /// owned by <paramref name="owner"/>, wired to <paramref name="replacements"/>

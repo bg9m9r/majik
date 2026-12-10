@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fell	hash	2608aefaa5dd862b	
+Fell	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Sorcery
+Fell	1	family:destroy-target(creature)	Destroy target creature.

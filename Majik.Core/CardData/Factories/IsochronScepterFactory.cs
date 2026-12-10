@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -146,8 +147,7 @@ public static class IsochronScepterFactory
             $"{CardName}: you may exile an instant MV<=2 card from your hand",
             async ctx =>
             {
-                var controller = scepter.Controller ?? owner;
-                var agent = ctx.AgentFor(controller);
+                var controller = ctx.You(scepter);
 
                 // Eligible: instant cards (CR 205.2a) with mana value ≤ 2
                 // (CR 202.3 — printed-cost total value).
@@ -160,17 +160,17 @@ public static class IsochronScepterFactory
 
                 // "You may" — CR 117.x. Default YES when agent-less
                 // (imprinting an instant is the card's whole purpose).
-                bool wantsToExile = agent == null
+                bool wantsToExile = !ctx.Decisions.IsSeated(controller)
                     ? true
-                    : (await agent.ChooseOptionalAsync(
+                    : (await ctx.Decisions.MayAsync(
+                        controller, ctx.Game,
                         $"Exile an instant (MV 2 or less) from your hand to imprint on {CardName}?",
                         BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false));
 
                 if (!wantsToExile) return;
 
-                ICard? pick = agent != null
-                    ? (await agent.ChooseFromHandAsync(
-                            controller, candidates, BotIntent.CheatIntoPlay).ConfigureAwait(false))
+                ICard? pick = ctx.Decisions.IsSeated(controller)
+                    ? (await ctx.Decisions.MayFromHandAsync(controller, candidates, BotIntent.CheatIntoPlay).ConfigureAwait(false))
                     : candidates[0];
 
                 if (pick == null) return;
@@ -179,8 +179,8 @@ public static class IsochronScepterFactory
                 controller.Zones.Exile.AddCard(pick);
                 pick.SetZone(ZoneType.Exile);
 
-                // CR 702.49 — record the card as "exiled with" the artifact.
-                scepter.AddImprinted(pick);
+                // CR 607.2a — the card is exiled with this Scepter.
+                ctx.RecordExiledWith(scepter, pick, imprinted: true);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -224,14 +224,14 @@ public static class IsochronScepterFactory
         {
             new Effect(
                 $"{CardName}: copy the exiled card and cast the copy for free",
-                () =>
+                async rc =>
                 {
                     if (spellDefinitionLookup == null) return;
 
                     // "the exiled card" — the card imprinted with this artifact
                     // (CR 702.49). v1 picks the first (Isochron Scepter only ever
                     // holds one).
-                    var imprinted = scepter.ImprintedCards.FirstOrDefault();
+                    var imprinted = rc.ExiledWith(scepter).FirstOrDefault();
                     if (imprinted == null) return; // nothing imprinted — no-op
 
                     var def = spellDefinitionLookup(imprinted);
@@ -245,11 +245,12 @@ public static class IsochronScepterFactory
                         ModeIndex: null,
                         X: null,
                         Targets: Array.Empty<IReadOnlyList<object>>(),
-                        Mana: ManaPayment.Empty);
+                        Mana: Majik.Core.Payments.PaymentPlan.Empty,
+                        Caster: controller);
 
                     foreach (var effect in def.EffectFactory(p))
                     {
-                        effect.Execute();
+                        await effect.ExecuteAsync(ResolutionContext.Legacy).ConfigureAwait(false);
                     }
 
                     // The imprinted card is NOT moved — a copy is cast, and the

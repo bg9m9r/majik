@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
@@ -38,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Target creature gets -2/-2 until end of turn</b> — a single 1..1
 ///   "target creature" <see cref="TargetRequest"/>. On resolve: re-checks the
 ///   target is still a Creature on the Battlefield (CR 608.2b illegal-target
-///   gate), then registers a <see cref="PumpUntilEndOfTurnEffect"/>(-2, -2)
+///   gate), then registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-2, -2)
 ///   on the target's <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires
 ///   at EOT). Same pattern as <see cref="DisfigureFactory"/>. When
 ///   ActiveEffects is null (shape-only tests without a live
@@ -84,7 +85,7 @@ public static class SavorFactory
     /// token" <see cref="SpellDefinition"/>. On resolve: validates the target
     /// is still a Creature on the Battlefield (CR 608.2b — illegal target →
     /// pump half is a no-op); when valid, registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(-2, -2) on the target's
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-2, -2) on the target's
     /// <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at EOT). Then
     /// mints one Food token for the caster (CR 111.10) — unconditionally,
     /// since the printed wording is two independent sentences.
@@ -106,20 +107,7 @@ public static class SavorFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every creature on any
-                    // battlefield. Removal intent in the bot's ranker pushes
-                    // the opponent's biggest small threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -151,9 +139,9 @@ public static class SavorFactory
     /// </summary>
     private static void ResolvePump(object raw)
     {
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
-        target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, -2, -2));
+        target.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(target, -2, -2));
     }
 }

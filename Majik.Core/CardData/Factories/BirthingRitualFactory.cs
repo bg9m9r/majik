@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
@@ -151,7 +152,8 @@ public static class BirthingRitualFactory
                 // resolution. If the controller no longer controls a
                 // creature, the ability does nothing (matches
                 // FieldOfTheDeadFactory).
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = ctx.You(card);
                 if (!ControllerHasCreature(controller)) return;
 
                 await ResolveAsync(controller, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
@@ -162,7 +164,7 @@ public static class BirthingRitualFactory
             controller: owner,
             condition: Triggers.OnStepBegin(owner, Majik.Core.StateMachine.StepStateType.End),
             effects: new IEffect[] { resolveEffect },
-            interveningIf: () => ControllerHasCreature(card.Controller ?? owner),
+            interveningIf: () => ControllerHasCreature(card.Controller ?? card.Owner!), // CR 603.3a (#4225)
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(endStepTrigger);
@@ -183,9 +185,9 @@ public static class BirthingRitualFactory
     /// <param name="zoneService">Optional zone service for routing the
     /// Library → Battlefield move so ETB triggers fire.</param>
     /// <param name="agent">Optional explicit agent that owns the
-    /// "may sacrifice" + "may put" decisions. When null, falls back to
-    /// <see cref="AgentRegistry.Get"/>; when no agent is registered
-    /// either, declines both decisions (deterministic conservative
+    /// "may sacrifice" + "may put" decisions. When null, asks through the
+    /// resolution's decisions (<c>ResolutionContext.Decisions</c>); when nobody
+    /// answers either, declines both decisions (deterministic conservative
     /// fallback — same posture as <see cref="CollectedCompanyFactory"/>
     /// for the agentless test path).</param>
     public static async ValueTask ResolveAsync(
@@ -217,17 +219,17 @@ public static class BirthingRitualFactory
         // 2. "Then you may sacrifice a creature." Prompt the controller's
         //    agent. Empty candidate list (no creatures) is a no-op for the
         //    rest of the body — we still bottom the peek randomly.
-        agent = ctx.AgentFor(controller) ?? agent;
+        var decisions = ctx.DecisionsOf(controller, agent);
 
         // CR 701.21a — "you may sacrifice a creature": the shared choice
         // over every creature the controller controls, whoever owns it, or
         // none. With no agent at all the controller declines (conservative).
         // BotIntent.CheatIntoPlay — the sacrifice buys a creature from the peek.
-        ICard? sacrificed = agent is null
+        ICard? sacrificed = decisions is null
             ? null
-            : await SacrificeChoice.ChooseAsync(ctx, controller, p => p is Creature,
+            : await SacrificeChoice.ChooseAsync(ctx, controller, SacrificeChoice.IsCreature,
                     "Choose a creature to sacrifice (you may; if you do, put a creature card with mana value X or less onto the battlefield)",
-                    BotIntent.CheatIntoPlay, resolver: () => null, optional: true, agent: agent)
+                    BotIntent.CheatIntoPlay, resolver: () => null, optional: true, decisions: decisions)
                 .ConfigureAwait(false);
 
         // 3. If a sacrifice happened, route it to the graveyard and
@@ -252,21 +254,12 @@ public static class BirthingRitualFactory
                 ManaCost.Parse(c.ManaCost ?? string.Empty).TotalValue <= xCap;
 
             var libraryCandidates = peeked.Where(IsEligible).ToList();
-            if (libraryCandidates.Count > 0 && agent != null)
+            if (libraryCandidates.Count > 0 && decisions != null)
             {
-                var pick = await agent.ChooseLibraryPickAsync(
-                    ctx.Game,
-                    candidates: libraryCandidates,
-                    kindLabel: $"creature card with mana value {xCap} or less")
+                putPick = await decisions.FromLookedAtAsync(
+                    controller, ctx.Game, peeked, libraryCandidates,
+                    $"creature card with mana value {xCap} or less", ctx.Ct)
                     .ConfigureAwait(false);
-
-                // CR 117 — "may" allows null. Defensive: the pick must be
-                // in the eligibility-filtered set so an over-cost choice
-                // is rejected silently (matches CollectedCompanyFactory).
-                if (pick != null && libraryCandidates.Contains(pick))
-                {
-                    putPick = pick;
-                }
             }
         }
 
@@ -308,7 +301,6 @@ public static class BirthingRitualFactory
             foreach (var c in remainder)
             {
                 library.AddCard(c);
-                c.SetZone(ZoneType.Library);
             }
         }
     }
@@ -322,6 +314,6 @@ public static class BirthingRitualFactory
     public static bool ControllerHasCreature(Player controller)
     {
         ArgumentNullException.ThrowIfNull(controller);
-        return controller.Zones.Battlefield.GetCards().OfType<Creature>().Any();
+        return controller.Zones.Battlefield.GetCards().Creatures().Any();
     }
 }

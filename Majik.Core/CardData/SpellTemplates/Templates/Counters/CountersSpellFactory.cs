@@ -5,74 +5,98 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 
 internal static class CountersSpellFactory
 {
-    internal static SpellDefinition PutPlusOnePlusOneSpell(int n, Func<object, object> resolver) => new(
+    internal static SpellDefinition PutCountersSpell(
+        IReadOnlyList<(CounterType Type, int Amount)> counters, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect($"+{n} counters", () =>
+            return new IEffect[] { new Effect($"put {string.Join(" and ", counters.Select(c => $"{c.Amount} {c.Type.Name}"))} counters", () =>
             {
-                if (target is Permanent perm)
-                    perm.Counters.Add(CounterType.PlusOnePlusOne, n);
+                if (target is not Permanent perm) return;
+                foreach (var (type, amount) in counters) CountersService.Add(perm, type, amount);
             }) };
         });
 
     internal static SpellDefinition PutMinusOneMinusOneSpell(int n, Func<object, object> resolver) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
             return new IEffect[] { new Effect($"-{n} counters", () =>
             {
                 if (target is Permanent perm)
-                    perm.Counters.Add(CounterType.MinusOneMinusOne, n);
+                    Majik.Core.Services.CountersService.Add(perm, CounterType.MinusOneMinusOne, n, replacements: null);
             }) };
         });
 
     internal static SpellDefinition CreaturesGetPlusCounterSpell(Player caster) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect("+1/+1 counter to each", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext("+1/+1 counter to each", rc =>
         {
-            foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+            var you = rc.YouOf(caster);
+            foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
             {
-                c.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(c, CounterType.PlusOnePlusOne, 1);
             }
         }) });
 
-    internal static SpellDefinition PumpSpell(int p, int t, Func<object, object> resolver) => new(
+    /// <summary>"<paramref name="targetPhrase"/> gets +p/+t [and gains
+    /// <paramref name="keywords"/>] until end of turn": one continuous effect
+    /// from the resolving spell (CR 611.2a), the pump in layer 7c and each
+    /// keyword in layer 6 (CR 613.1f, 613.4c), ending at cleanup (CR 514.2).</summary>
+    internal static SpellDefinition PumpSpell(int p, int t, Func<object, object> resolver,
+        string targetPhrase = "target creature", IReadOnlyList<string>? keywords = null,
+        Majik.Core.Cards.Types.CardSubtype? becomes = null) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetPhrase)) },
         EffectFactory: param =>
         {
             var target = resolver(param.Targets[0][0]);
-            return new IEffect[] { new Effect($"+{p}/+{t} EOT", () =>
+            return new IEffect[] { new Effect($"+{p}/+{t}{Gaining(keywords)} EOT", () =>
             {
-                if (target is Creature c && c.ActiveEffects != null)
+                if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
-                    c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                    // "becomes a Dinosaur in addition to its other types": layer 4.
+                    if (becomes is { } type) c.ActiveEffects.Register(TypeEffects.AddSubtype(c, type, untilEndOfTurn: true));
+                    c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
+                    GrantUntilEndOfTurn(c, keywords);
                 }
             }) };
         });
 
-    internal static SpellDefinition GrantKeywordSpell(string keyword, Func<object, object> resolver) => new(
+    private static string Gaining(IReadOnlyList<string>? keywords) =>
+        keywords is { Count: > 0 } ? " and " + string.Join(", ", keywords) : string.Empty;
+
+    private static void GrantUntilEndOfTurn(Permanent c, IReadOnlyList<string>? keywords)
+    {
+        if (keywords is null) return;
+        foreach (var keyword in keywords)
+            c.ActiveEffects!.Register(AbilityEffects.GrantUntilEndOfTurn(c, keyword));
+    }
+
+    internal static SpellDefinition GrantKeywordSpell(string keyword, Func<object, object> resolver,
+        string targetPhrase = "target creature") => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetPhrase)) },
         EffectFactory: param =>
         {
             var target = resolver(param.Targets[0][0]);
             return new IEffect[] { new Effect($"grants {keyword} EOT", () =>
             {
-                if (target is Creature c && c.ActiveEffects != null)
+                if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
-                    c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, keyword));
+                    c.ActiveEffects.Register(AbilityEffects.GrantUntilEndOfTurn(c, keyword));
                 }
             }) };
         });
@@ -90,14 +114,19 @@ internal static class CountersSpellFactory
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: chosen => new IEffect[] { Effect.WithContext($"each {named.Text} {p:+#;-#;0}/{t:+#;-#;0} EOT", ctx =>
             {
-                foreach (var c in named.Select(caster, chosen, ctx.Game?.TurnState))
+                var you = ctx.YouOf(caster);
+                foreach (var c in named.Select(you, chosen, ctx.Game?.TurnState))
                 {
                     if (c.ActiveEffects != null)
                     {
-                        c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                        c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
                     }
                 }
-            }) });
+            }) })
+        {
+            // #4318 — no creature to pump.
+            WouldChangeSomething = probe => named.NamesAnyCreature(probe),
+        };
     }
 
     internal static SpellDefinition CreaturesYouControlPumpSpell(
@@ -105,11 +134,12 @@ internal static class CountersSpellFactory
         ContinuousEffectsService effects) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"creatures +{p}/+{t} EOT", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"creatures +{p}/+{t} EOT", rc =>
         {
-            foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+            var you = rc.YouOf(caster);
+            foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
             {
-                effects.Register(new GlobalPumpEffect(c, p, t));
+                effects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
             }
         }) });
 
@@ -118,11 +148,12 @@ internal static class CountersSpellFactory
         ContinuousEffectsService effects) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect($"creatures gain {keyword} EOT", () =>
+        EffectFactory: _ => new IEffect[] { Effect.WithContext($"creatures gain {keyword} EOT", rc =>
         {
-            foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+            var you = rc.YouOf(caster);
+            foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
             {
-                effects.Register(new GrantKeywordUntilEndOfTurnEffect(c, keyword));
+                effects.Register(AbilityEffects.GrantUntilEndOfTurn(c, keyword));
             }
         }) });
 
@@ -131,10 +162,11 @@ internal static class CountersSpellFactory
     // be X. Negative-sign X (e.g. Toxic Deluge) supported.
     internal static SpellDefinition PumpSpellX(
         string pToken, string tToken,
-        Func<object, object> resolver) => new(
+        Func<object, object> resolver,
+        string targetPhrase = "target creature", IReadOnlyList<string>? keywords = null) => new(
         Modes: Array.Empty<string>(),
         HasVariableX: true,
-        TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+        TargetRequests: new[] { TargetRequest.For(TargetSpec.Target(targetPhrase)) },
         EffectFactory: param =>
         {
             var target = resolver(param.Targets[0][0]);
@@ -143,9 +175,10 @@ internal static class CountersSpellFactory
             var t = ResolveAxis(tToken, x);
             return new IEffect[] { new Effect($"{p:+#;-#;0}/{t:+#;-#;0} X={x}", () =>
             {
-                if (target is Creature c && c.ActiveEffects != null)
+                if (target is Permanent c && c.IsEffectivelyCreature() && c.ActiveEffects != null)
                 {
-                    c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                    c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
+                    GrantUntilEndOfTurn(c, keywords);
                 }
             }) };
         });
@@ -169,21 +202,7 @@ internal static class CountersSpellFactory
             _ => char.ToUpperInvariant(raw[0]) + raw[1..].ToLowerInvariant(),
         };
 
-    /// <summary>Layer 7c pump-this-creature effect, EOT.</summary>
-    private sealed class GlobalPumpEffect : ContinuousEffect
-    {
-        private readonly Creature _target;
-        private readonly int _p, _t;
-        public GlobalPumpEffect(Creature target, int p, int t)
-        { _target = target; _p = p; _t = t; Tracks(_target); }
-        public override Layer Layer => Layer.PT_Modify;
-        public override bool ExpiresAtEndOfTurn => true;
-        public override bool AppliesTo(Creature c) => ReferenceEquals(c, _target);
-        public override void Apply(CreatureCharacteristics chars)
-        { chars.Power += _p; chars.Toughness += _t; }
-    }
-
-    // PumpUntilEndOfTurnEffect + GrantKeywordUntilEndOfTurnEffect moved to
+    // PumpUntilEndOfTurnEffect + AbilityEffects.GrantUntilEndOfTurn moved to
     // Majik.Core.Effects/UntilEndOfTurnEffects.cs so the composer's
     // anaphoric-rider layer can reuse them.
 }

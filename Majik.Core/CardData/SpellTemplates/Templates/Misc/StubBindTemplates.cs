@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.SpellTemplates;
+using Majik.Core.CardData.SpellTemplates.Templates.Counters;
 using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -8,6 +9,8 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Misc;
 
@@ -107,14 +110,14 @@ public sealed class TargetCantBeBlockedTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
                 return new IEffect[] { new Effect("cant-be-blocked EOT", () =>
                 {
-                    if (target is Creature c)
-                        effects.Register(new CombatRestrictionEffect(CombatRestriction.CannotBeBlocked, c));
+                    if (target is Permanent c && c.IsEffectivelyCreature())
+                        effects.Register(RuleEffects.Cant(CombatRestriction.CannotBeBlocked, c));
                 }) };
             });
     }
@@ -157,7 +160,7 @@ public sealed class UpToNCantBlockTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target creature", 0, n, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Target("target creature", 0, n)) },
             EffectFactory: p =>
             {
                 // p.Targets[0] is the list of chosen creature targets (0..n).
@@ -167,7 +170,7 @@ public sealed class UpToNCantBlockTemplate : ISpellTemplate
                 return new IEffect[] { new Effect($"cant-block up to {n} EOT", () =>
                 {
                     foreach (var c in resolved)
-                        effects.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, c));
+                        effects.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, c));
                 }) };
             });
     }
@@ -201,11 +204,12 @@ public sealed class UntapAllYourCreaturesTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("untap your creatures", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext("untap your creatures", rc =>
             {
-                foreach (var p in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+                var you = rc.YouOf(caster);
+                foreach (var p in you.Zones.Battlefield.GetCards().Creatures())
                 {
-                    if (p.IsTapped) p.Untap();
+                    Majik.Core.Primitives.Fx.Untap(p);
                 }
             }) });
     }
@@ -238,11 +242,12 @@ public sealed class PlusOneCounterEachYouControlTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("+1/+1 each you control", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext("+1/+1 each you control", rc =>
             {
-                foreach (var c in caster.Zones.Battlefield.GetCards().OfType<Creature>())
+                var you = rc.YouOf(caster);
+                foreach (var c in you.Zones.Battlefield.GetCards().Creatures())
                 {
-                    c.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
+                    CountersService.Add(c, Majik.Core.Counters.CounterType.PlusOnePlusOne, 1);
                 }
             }) });
     }
@@ -273,7 +278,7 @@ public sealed class RegenerateTargetTemplate : ISpellTemplate
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         StubBindHelpers.EmptyEffectSpell(new[]
         {
-            new TargetRequest("target creature", 1, 1, Array.Empty<object>())
+            TargetRequest.For(TargetSpec.Creature())
         });
 }
 
@@ -305,7 +310,7 @@ public sealed class PutTargetOnTopOfLibraryTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target permanent", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Permanent()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -351,7 +356,7 @@ public sealed class PutTargetOnBottomOfLibraryTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target permanent", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Permanent()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -397,20 +402,15 @@ public sealed class TargetPlayerDrawsXTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: true,
-            TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
                 var x = p.X ?? 0;
-                return new IEffect[] { new Effect($"draw X={x}", () =>
+                return new IEffect[] { new Effect($"draw X={x}", async rc =>
                 {
                     if (target is not Player pl) return;
-                    for (var i = 0; i < x; i++)
-                    {
-                        var top = pl.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null) return;
-                        Fx.CompleteDraw(pl, top);
-                    }
+                    await Fx.DrawCardsAsync(pl, x, rc).ConfigureAwait(false);
                 }) };
             });
     }
@@ -462,7 +462,7 @@ public sealed class MixedSignPumpTemplate : ISpellTemplate
 public sealed class VarXPumpTemplate : ISpellTemplate
 {
     private static readonly Regex Pattern = new(
-        @"target\s+creature(?:\s+(?:you\s+control|an\s+opponent\s+controls|you\s+don'?t\s+control))?\s+gets\s+(?<p>[+-](?:\d+|x))/(?<t>[+-](?:\d+|x))(?:\s+and\s+gains?\s+[\w\s,-]+?)?\s+until\s+end\s+of\s+turn",
+        @"target\s+creature" + CreatureGrantPhrase.Who + @"\s+gets\s+(?<p>[+-](?:\d+|x))/(?<t>[+-](?:\d+|x))" + CreatureGrantPhrase.Gains + @"\s+until\s+end\s+of\s+turn",
         RegexOptions.IgnoreCase);
 
     public int Priority => 70; // beats fixed PumpCreature (50) when X is in either axis
@@ -483,12 +483,17 @@ public sealed class VarXPumpTemplate : ISpellTemplate
         bool hasX = p.Contains('x', StringComparison.OrdinalIgnoreCase) ||
                     t.Contains('x', StringComparison.OrdinalIgnoreCase);
         if (!hasX) return null;
-        return new Dictionary<string, string> { ["p"] = p, ["t"] = t };
+        // #4730 — the controller restriction and the gained keywords are read
+        // and applied, not matched and dropped.
+        var @params = new Dictionary<string, string> { ["p"] = p, ["t"] = t };
+        CreatureGrantPhrase.Add(m, @params);
+        return @params;
     }
 
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         Majik.Core.CardData.SpellTemplates.Templates.Counters.CountersSpellFactory.PumpSpellX(
-            @params["p"], @params["t"], ctx.Resolver);
+            @params["p"], @params["t"], ctx.Resolver,
+            CreatureGrantPhrase.TargetPhrase(@params), CreatureGrantPhrase.GrantedKeywords(@params));
 }
 
 /// <summary>
@@ -531,10 +536,10 @@ public sealed class AddFixedManaTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect($"add {compact}", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext($"add {compact}", rc =>
             {
                 var cost = Majik.Core.ValueObjects.ManaCost.Parse(compact);
-                caster.AddManaToPool(cost);
+                rc.YouOf(caster).AddManaToPool(cost, rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }) });
     }
 }
@@ -659,7 +664,7 @@ public sealed class ShuffleGraveyardIntoLibraryTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -763,19 +768,14 @@ public sealed class TargetPlayerDrawsNTemplate : ISpellTemplate
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Player()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect($"draw {n}", () =>
+                return new IEffect[] { new Effect($"draw {n}", async rc =>
                 {
                     if (target is not Player pl) return;
-                    for (var i = 0; i < n; i++)
-                    {
-                        var top = pl.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null) return;
-                        Fx.CompleteDraw(pl, top);
-                    }
+                    await Fx.DrawCardsAsync(pl, n, rc).ConfigureAwait(false);
                 }) };
             });
     }
@@ -815,7 +815,7 @@ public sealed class MultiTargetCreaturesGainKeywordTemplate : ISpellTemplate
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         StubBindHelpers.EmptyEffectSpell(new[]
         {
-            new TargetRequest("target creature", 0, 3, Array.Empty<object>())
+            TargetRequest.For(TargetSpec.Target("target creature", 0, 3))
         });
 }
 
@@ -845,7 +845,7 @@ public sealed class MultiTargetCreaturesEachGetPumpTemplate : ISpellTemplate
     public SpellDefinition Rehydrate(IReadOnlyDictionary<string, string> @params, SpellBindContext ctx) =>
         StubBindHelpers.EmptyEffectSpell(new[]
         {
-            new TargetRequest("target creature", 0, 5, Array.Empty<object>())
+            TargetRequest.For(TargetSpec.Target("target creature", 0, 5))
         });
 }
 
@@ -1010,7 +1010,7 @@ public sealed class CreaturesCantBlockTemplate : ISpellTemplate
                 // see the mass restriction match every creature this turn.
                 // Modifier filter ("without flying", "Nonartifact") is lossy
                 // at v1; the future per-creature predicate goes here.
-                effects.Register(new CombatRestrictionEffect(CombatRestriction.CannotBlock, target: null));
+                effects.Register(RuleEffects.Cant(CombatRestriction.CannotBlock, target: null));
             }) });
     }
 }
@@ -1048,11 +1048,11 @@ public sealed class ReturnAllPermanentsTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: p => new IEffect[] { new Effect($"return all {kind} permanents", () =>
+            EffectFactory: p => new IEffect[] { Effect.WithContext($"return all {kind} permanents", rc =>
             {
                 // #4005 — every permanent of the named kind, whoever controls
                 // it, to its owner's hand.
-                var snap = EveryBattlefield.Permanents(caster, p).Where(matches).ToList();
+                var snap = EveryBattlefield.Permanents(rc.YouOf(caster), p).Where(matches).ToList();
                 foreach (var c in snap)
                 {
                     var owner = c.Owner;

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Feral Abomination	hash	9243ce5dab75adcf	
+Feral Abomination	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{B} Creature — Thrull 5/5
+Feral Abomination	1	family:combat-keyword(deathtouch)	Deathtouch

@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.CardData.SpellTemplates.Templates.Search;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -80,19 +81,24 @@ public static class MysticalTutorFactory
                         c.HasType(CardType.Instant) || c.HasType(CardType.Sorcery);
 
                     var candidates = caster.Zones.Library.GetCards().Where(Pred).ToList();
-                    if (candidates.Count == 0) return;
 
                     // Mirror SearchSpellFactory: agent-driven pick with a
                     // deterministic first-match fallback. The kindLabel is
                     // the prompt string surfaced to the agent so policies
                     // can score / filter by oracle wording.
-                    var agent = ctx.AgentFor(caster);
-                    ICard? pick = agent != null
-                        ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                            candidates,
-                            "instant or sorcery card").ConfigureAwait(false))
-                        : candidates[0];
-                    if (pick == null) return;
+                    var asks = candidates.Count > 0 && ctx.Decisions.IsSeated(caster);
+                    ICard? pick = asks
+                        ? (await ctx.Decisions.SearchLibraryAsync(
+                            caster, ctx.Game, candidates,
+                            "instant or sorcery card", ctx.Ct).ConfigureAwait(false))
+                        : candidates.FirstOrDefault();
+                    if (pick == null)
+                    {
+                        // The library was searched: it is shuffled all the same.
+                        Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "mystical-tutor");
+                        return;
+                    }
+                    LibrarySearch.PublishRevealIfRequested(caster, pick, CardName);
 
                     caster.Zones.Library.RemoveCard(pick);
                     // CR 701.20a — shuffle the library AFTER the search.
@@ -105,7 +111,6 @@ public static class MysticalTutorFactory
                     // see ruling on Vampiric Tutor / CR 701.20).
                     Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "mystical-tutor");
                     caster.Zones.Library.InsertCardAt(0, pick);
-                    pick.SetZone(ZoneType.Library);
                 }),
             });
     }

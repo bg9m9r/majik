@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -94,30 +95,26 @@ public static class DrownInTheLochFactory
 
         var targetRequests = new[]
         {
-            new TargetRequest(
-                "target spell with mana value less than or equal to the number of cards in its controller's graveyard",
-                MinTargets: 1,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Counter,
-                CandidateGatherer: ctx => ctx.Stack.GetAll()
-                    .OfType<ISpell>()
-                    .Where(s => WithinItsControllersGraveyard(s.Card))
-                    .Cast<object>()
-                    .ToList(),
-                ModeIndex: ModeCounter),
-            new TargetRequest(
-                "target creature with mana value less than or equal to the number of cards in its controller's graveyard",
-                MinTargets: 1,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature) && WithinItsControllersGraveyard(c))
-                    .Cast<object>()
-                    .ToList(),
-                ModeIndex: ModeDestroy),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target spell with mana value less than or equal to the number of cards in its controller's graveyard",
+                    static view => view.Game.Stack.GetAll()
+                        .OfType<ISpell>()
+                        .Where(s => WithinItsControllersGraveyard(s.Card))
+                        .Cast<object>()
+                        .ToList()),
+                BotIntent.Counter,
+                modeIndex: ModeCounter),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature with mana value less than or equal to the number of cards in its controller's graveyard",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature) && WithinItsControllersGraveyard(c))
+                        .Cast<object>()
+                        .ToList()),
+                BotIntent.Removal,
+                modeIndex: ModeDestroy),
         };
 
         return new SpellDefinition(

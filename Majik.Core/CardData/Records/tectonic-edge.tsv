@@ -1,0 +1,5 @@
+card	line	proved by	text
+Tectonic Edge	hash	495faa3b99855be5	
+Tectonic Edge	0	-	(no mana cost) Land
+Tectonic Edge	1	family:tap-for-mana(C)	{T}: Add {C}.
+Tectonic Edge	2	-	{1}, {T}, Sacrifice this land: Destroy target nonbasic land. Activate only if an opponent controls four or more lands.

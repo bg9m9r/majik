@@ -5,6 +5,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Keywords;
@@ -20,7 +21,7 @@ namespace Majik.Core.Keywords;
 ///      tapped under its owner's control.
 ///
 /// The animate-land half (step 1) is a proper CR 613 continuous effect via
-/// <see cref="AnimateLandEffect"/> when a <see cref="ContinuousEffectsService"/>
+/// <see cref="TypeEffects.Animation"/> when a <see cref="ContinuousEffectsService"/>
 /// is supplied: Layer 4 adds <see cref="CardType.Creature"/> (the printed Land
 /// type stays — "still a land"; no creature subtype is granted),
 /// Layer 7b sets base P/T 0/0, Layer 6 grants Haste. The service's
@@ -62,7 +63,7 @@ public static class EarthbendAction
         // TYPE, not the Land C# class (CR 701.59 / 115.4).
         var land = controller.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
-            .FirstOrDefault(p => p.HasType(CardType.Land));
+            .FirstOrDefault(p => CurrentTypes.HasType(p, CardType.Land));
         if (land == null) return null;
 
         Apply(land, controller, n, effects);
@@ -99,7 +100,7 @@ public static class EarthbendAction
             // CR — Earthbend grants the Creature type only, with NO creature
             // subtype ("becomes a 0/0 creature with haste that's still a
             // land"). subtype: null adds Creature but no Elemental/etc.
-            AnimateLandEffect.Register(
+            TypeEffects.RegisterLandAnimation(
                 ces, land,
                 subtype: null,
                 basePower: 0,
@@ -110,7 +111,7 @@ public static class EarthbendAction
 
         // Step 2 — put N +1/+1 counters on it (CR 701.59b). With base P/T 0/0
         // and N counters, the Layer-7c postlude surfaces N/N (CR 613.3).
-        land.Counters.Add(CounterType.PlusOnePlusOne, n);
+        CountersService.Add(land, CounterType.PlusOnePlusOne, n);
 
         // Step 3 — delayed triggered ability: "When [land] dies or is exiled,
         // return it to the battlefield tapped under its owner's control."
@@ -120,10 +121,11 @@ public static class EarthbendAction
         // effect self-prunes when the land leaves the battlefield), with no
         // standing return trigger. Modelled as a DelayedTriggeredAbility so
         // the TriggerManager auto-unregisters it after it fires.
-        var owner = land.Owner ?? controller;
-
+        // CR 603.7c / 400.7 — "it" is the land as the object it is now: the same
+        // card back on the battlefield and leaving again is another land.
+        var earthbent = About.Watching(land);
         DelayedTriggeredAbility? returnTrigger = null;
-        var returnEffect = new Effect("Earthbend — return to battlefield tapped", () =>
+        var returnEffect = Effect.WithContext("Earthbend — return to battlefield tapped", ctx =>
         {
             // Detach the one-shot from the land's ability list so a later
             // zone change of the (now plain) returned land can't re-register
@@ -131,31 +133,22 @@ public static class EarthbendAction
             // dropped it from its own set when it fired (CR 603.7a).
             if (returnTrigger != null) land.RemoveAbility(returnTrigger);
 
-            if (land.Zone == ZoneType.Graveyard)
-            {
-                owner.Zones.Graveyard.RemoveCard(land);
-            }
-            else if (land.Zone == ZoneType.Exile)
-            {
-                owner.Zones.Exile.RemoveCard(land);
-            }
-            else
-            {
-                return;
-            }
+            // CR 400.7e — "return it": the card it became as it died or was exiled.
+            if (!ctx.SourceIsStillThatCard(land, ZoneType.Graveyard) && !ctx.SourceIsStillThatCard(land, ZoneType.Exile)) return;
 
-            owner.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
-            land.SetController(owner);
-            land.MarkEnteredBattlefield();
-            if (!land.IsTapped) land.Tap(); // returns tapped.
+            // CR 110.5b — it returns tapped, under its owner's control (CR 110.2, 400.3);
+            // the card has no owner only in a harness, where "you" stands in.
+            var returnTo = land.Owner ?? ctx.YouOf(controller);
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, returnTo, Majik.Core.Services.ZoneServiceRegistry.Get(returnTo));
         });
 
         returnTrigger = new DelayedTriggeredAbility(
             land,
-            owner,
+            // CR 603.7d — its controller is the player the earthbend resolved for.
+            controller,
+            about: earthbent,
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
-                ReferenceEquals(e.Card, land)
+                earthbent.IsAbout(e)
                 && e.FromZone == ZoneType.Battlefield
                 && (e.ToZone == ZoneType.Graveyard || e.ToZone == ZoneType.Exile)),
             effects: new IEffect[] { returnEffect });

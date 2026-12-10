@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -25,7 +26,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "+1/+1 and has trample and haste"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (P/T modification, CR 613
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (P/T modification, CR 613
 ///   Layer 7c) AND a parallel Layer 6 keyword-grant copy (CR 613.1c — ability
 ///   addition layer) carrying the two granted keyword strings. The boost
 ///   reads the source's <see cref="Permanent.AttachedTo"/> dynamically so
@@ -101,7 +102,7 @@ public static class CoriSteelCutterFactory
     /// Constructs Cori-Steel Cutter with optional runtime services. When
     /// <paramref name="continuousEffects"/> is supplied the +1/+1 boost
     /// (Layer 7c) and the granted "trample" + "haste" keywords (Layer 6)
-    /// are registered as two parallel <see cref="AttachedBoostEffect"/>s;
+    /// are registered as two parallel <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>s;
     /// each gates on the Equipment being on the battlefield AND attached
     /// to a battlefield permanent. When <paramref name="eventBus"/> is
     /// supplied a <see cref="TurnStartedEvent"/> handler resets the per-
@@ -141,13 +142,13 @@ public static class CoriSteelCutterFactory
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 1));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 1));
 
             // CR 613.1c — Layer 6 ability addition. Granted keywords ride
             // on a P/T-neutral effect so the layers compute reads the
             // keyword names off the equipped creature's working set.
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     card,
                     power: 0,
                     toughness: 0,
@@ -172,14 +173,14 @@ public static class CoriSteelCutterFactory
             return spellsCastThisTurn[0] == 2;
         });
 
-        var flurryEffect = Effect.WithContext(
-            $"{CardName}: Flurry — create a 1/1 white Monk token with prowess and attach this Equipment to it",
-            rc =>
+        var flurryEffect = new Effect(
+            $"{CardName}: Flurry — create a 1/1 white Monk token with prowess; you may attach this Equipment to it",
+            async rc =>
             {
                 // 1) Create the 1/1 white Monk token (CR 105 / CR 111.4 —
                 //    white stamped via TokenSpec.Colors). Prowess pump on
                 //    the token is deferred — see class xmldoc.
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Monk",
                     Power: 1,
@@ -191,12 +192,15 @@ public static class CoriSteelCutterFactory
                     Colors: new[] { Majik.Core.ValueObjects.ManaColor.White });
                 var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zoneService));
 
-                // 2) "You may attach this Equipment to it." v1 auto-accepts
-                //    the may-clause (CR 117 — controller choices made on
-                //    resolution). Only attach if Cori-Steel Cutter is still
-                //    on the battlefield (CR 702.6 — equip targets a creature
-                //    you control; the Equipment must still be in play).
-                if (card.Zone == ZoneType.Battlefield)
+                // 2) "You may attach this Equipment to it." #4370 — the
+                //    controller chooses as the ability resolves (CR 603.5,
+                //    608.2d), through the resolving seat; no seat to ask (a
+                //    shape-only build) attaches. Only while Cori-Steel Cutter
+                //    is still on the battlefield (CR 301.5).
+                if (card.Zone == ZoneType.Battlefield
+                    && (!rc.Decisions.IsSeated(controller)
+                        || await rc.Decisions.MayAsync(controller, rc.Game, $"{CardName}: attach this Equipment to the Monk token?",
+                            BotIntent.Buff, CardName, rc.Ct).ConfigureAwait(false)))
                 {
                     card.AttachTo(token);
                 }
@@ -224,8 +228,7 @@ public static class CoriSteelCutterFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

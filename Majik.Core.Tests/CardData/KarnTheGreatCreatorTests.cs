@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Rules;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -254,32 +255,28 @@ public class KarnTheGreatCreatorTests : IDisposable
 
         // Layer 4 type-add registered.
         var animate = GetRegisteredEffects(effects)
-            .OfType<KarnAnimateArtifactEffect>()
+            .TypeAdditions(CardType.Creature)
             .SingleOrDefault();
         animate.Should().NotBeNull("the +1 registers the Layer 4 type-add");
         animate!.Target.Should().BeSameAs(solRing);
         animate.Layer.Should().Be(Layer.Type);
-        animate.ExpiresAtEndOfTurn.Should().BeTrue();
+        animate.ExpiresAtControllersNextTurn.Should().BeTrue("until your next turn (CR 611.2b)");
+        animate.ExpiresAtEndOfTurn.Should().BeFalse();
 
         // Compute(Sol Ring) — chars.Types now contains Creature via Layer 4.
         var chars = effects.Compute(solRing);
         chars.Types.Should().Contain(CardType.Creature);
         chars.Types.Should().Contain(CardType.Artifact, "Layer 4 ADDS — printed Artifact stays");
 
-        // Layer 7b shim recorded P/T at mana value (Sol Ring's MV = 1).
+        // Layer 7b records P/T at mana value (Sol Ring's MV = 1).
         var pt = GetRegisteredEffectsByLayer(effects, Layer.PT_SetBase).ToList();
-        pt.Should().HaveCount(1);
-        // KarnAnimatedShimPTEffect is internal; inspect via reflection
-        // since we only need to confirm the recorded values.
-        var shim = pt[0];
-        var newPower = (int)shim.GetType().GetProperty("NewPower")!.GetValue(shim)!;
-        var newToughness = (int)shim.GetType().GetProperty("NewToughness")!.GetValue(shim)!;
-        newPower.Should().Be(1);
-        newToughness.Should().Be(1);
+        var set = pt.Should().ContainSingle().Which.Should().BeOfType<DefinedEffect>().Subject;
+        set.NewPower.Should().Be(1);
+        set.NewToughness.Should().Be(1);
     }
 
     [Fact]
-    public void Plus1_EndOfTurnExpiration_RemovesAnimateEffects()
+    public void Plus1_LastsUntilKarnsControllersNextTurn_NotEndOfTurn()
     {
         var solRing = new Artifact("Sol Ring", "{1}");
         solRing.SetOwner(_alice);
@@ -287,6 +284,7 @@ public class KarnTheGreatCreatorTests : IDisposable
         solRing.SetZone(ZoneType.Battlefield);
 
         var effects = new ContinuousEffectsService();
+        effects.CurrentTurnNumber = 1;
         var karn = KarnTheGreatCreatorFactory.Create(
             _alice,
             effects: effects,
@@ -298,14 +296,20 @@ public class KarnTheGreatCreatorTests : IDisposable
             .Single(a => a.LoyaltyChange == +1);
         plus1.Activate();
 
-        GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>().Should().HaveCount(1);
+        GetRegisteredEffects(effects).TypeAdditions(CardType.Creature).Should().HaveCount(1);
 
-        // EOT — the +1 effects all carry ExpiresAtEndOfTurn=true; the
-        // service drops them. "Until your next turn" is approximated as
-        // EOT in v1 (documented in the factory).
+        // CR 611.2b, 514.2 — "until your next turn": the cleanup step does not end it ...
         effects.ExpireEndOfTurn();
+        GetRegisteredEffects(effects).TypeAdditions(CardType.Creature).Should().HaveCount(1);
+        effects.Compute(solRing).Types.Should().Contain(CardType.Creature);
 
-        GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>().Should().BeEmpty();
+        // ... the opponent's untap does not, ...
+        effects.ExpireAtControllersNextUntap(_bob, turnNumber: 2);
+        GetRegisteredEffects(effects).TypeAdditions(CardType.Creature).Should().HaveCount(1);
+
+        // ... Karn's controller's next turn beginning does.
+        effects.ExpireAtControllersNextUntap(_alice, turnNumber: 3);
+        GetRegisteredEffects(effects).TypeAdditions(CardType.Creature).Should().BeEmpty();
         effects.Compute(solRing).Types.Should().NotContain(CardType.Creature);
     }
 
@@ -329,13 +333,14 @@ public class KarnTheGreatCreatorTests : IDisposable
             eventBus: _bus,
             battlefieldResolver: () => new Permanent[] { ballista, forest },
             wishSelector: null);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var plus1 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == +1);
         plus1.Activate();
 
         karn.Loyalty.Should().Be(6, "loyalty change applies even with no legal target");
-        GetRegisteredEffects(effects).OfType<KarnAnimateArtifactEffect>()
+        GetRegisteredEffects(effects).TypeAdditions(CardType.Creature)
             .Should().BeEmpty("+1 is 'up to one' — no legal target = no effects");
     }
 
@@ -359,6 +364,7 @@ public class KarnTheGreatCreatorTests : IDisposable
             eventBus: _bus,
             battlefieldResolver: null,
             wishSelector: _ => wurmcoil);
+        _alice.Zones.Battlefield.AddCard(karn);
         karn.AddLoyalty(0); // 5 — enough for -2.
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
@@ -400,6 +406,7 @@ public class KarnTheGreatCreatorTests : IDisposable
     public void Minus2_NoSelector_LoyaltyStillDecrements()
     {
         var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
@@ -426,6 +433,7 @@ public class KarnTheGreatCreatorTests : IDisposable
         _alice.Wishboard.AddCard(solRing);
 
         var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
@@ -450,6 +458,7 @@ public class KarnTheGreatCreatorTests : IDisposable
         _alice.Wishboard.AddCard(bolt);
 
         var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(karn);
 
         var minus2 = karn.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
@@ -458,6 +467,26 @@ public class KarnTheGreatCreatorTests : IDisposable
         karn.Loyalty.Should().Be(3);
         _alice.Zones.Hand.GetCards().Should().BeEmpty();
         _alice.Wishboard.GetCards().Should().Contain(bolt);
+    }
+
+    [Fact]
+    public async Task Minus2_YouIsTheAbilitysController_NotKarnsOwner()
+    {
+        // CR 109.5: Bob controls Alice's Karn, so the -2 reaches Bob's outside-the-game cards.
+        var bob = new Player("Bob", 20);
+        var alices = new Artifact("Sol Ring", "{1}") { Owner = _alice };
+        var bobs = new Artifact("Mind Stone", "{2}") { Owner = bob };
+        _alice.Wishboard.AddCard(alices);
+        bob.Wishboard.AddCard(bobs);
+        var karn = KarnTheGreatCreatorFactory.Create(_alice);
+        karn.SetController(bob);
+        var minus2 = karn.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2);
+
+        await minus2.Effects.Single().ExecuteAsync(ResolutionContext.For(bob, agent: null, game: null, chosenTargets: null));
+
+        bob.Zones.Hand.GetCards().Should().Contain(bobs);
+        _alice.Zones.Hand.GetCards().Should().BeEmpty();
+        _alice.Wishboard.GetCards().Should().Contain(alices);
     }
 
     // -----------------------------------------------------------------------

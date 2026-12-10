@@ -141,7 +141,7 @@ public static class OmnathLocusOfCreationFactory
             {
                 landfallResolutionsThisTurn[0]++;
                 var n = landfallResolutionsThisTurn[0];
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 if (n == 1)
                 {
@@ -153,7 +153,7 @@ public static class OmnathLocusOfCreationFactory
                 {
                     // CR 106.4 — mana goes into the pool. Each pip is
                     // a single coloured mana; produce {R}{G}{W}{U}.
-                    controller.AddManaToPool(ManaCost.Parse(SecondLandfallManaProduced));
+                    controller.AddManaToPool(ManaCost.Parse(SecondLandfallManaProduced), ctx.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
                     return ValueTask.CompletedTask;
                 }
 
@@ -173,7 +173,7 @@ public static class OmnathLocusOfCreationFactory
                         // "each planeswalker you don't control" — every
                         // planeswalker an opponent controls on the battlefield.
                         foreach (var pw in opp.Zones.Battlefield.GetCards()
-                            .OfType<Planeswalker>())
+                            .OfType<Permanent>().Where(c => c.IsEffectivePlaneswalker()).ToList())
                         {
                             Fx.DealDamageAny(pw, ThirdLandfallDamage);
                         }

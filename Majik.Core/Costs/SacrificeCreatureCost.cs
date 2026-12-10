@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// Caller specifies WHICH creature; this class just performs the
 /// payment + validation.
 /// </summary>
-public sealed class SacrificeCreatureCost : IAdditionalCost
+public sealed class SacrificeCreatureCost : IAdditionalCost, IRemovesPermanentCost, IRecordsSacrifice
 {
     private readonly Creature _target;
     private readonly IEventBus? _eventBus;
@@ -37,15 +37,20 @@ public sealed class SacrificeCreatureCost : IAdditionalCost
     /// </summary>
     public Creature? Sacrificed { get; private set; }
 
+    /// <inheritdoc/>
+    public SacrificeRecord? Record { get; private set; }
+
     public bool CanPay(Player caster) =>
         ReferenceEquals(_target.Controller, caster)
         && _target.Zone == ZoneType.Battlefield
-        && _target.HasType(CardType.Creature);
+        && _target.IsEffectivelyCreature();
 
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        SacrificeCostHelper.Sacrifice(caster, _target, _eventBus);
+        var record = new SacrificeRecord(_target, _target.Ref);
+        SacrificeCostHelper.Sacrifice(caster, _target);
+        Record = record;
         Sacrificed = _target;
         return true;
     }
@@ -64,7 +69,7 @@ public sealed class SacrificeACreatureAdditionalCost : SacrificeOneAdditionalCos
 {
     public SacrificeACreatureAdditionalCost(IEventBus? eventBus = null) : base(eventBus) { }
 
-    public Creature? Sacrificed => SacrificedPermanent as Creature;
+    public Permanent? Sacrificed => SacrificedPermanent;
 
     public override string Description => "sacrifice a creature";
 
@@ -85,7 +90,7 @@ public sealed class SacrificeAnArtifactAdditionalCost : SacrificeOneAdditionalCo
 
     public override string Description => "sacrifice an artifact";
 
-    protected override bool IsKind(Permanent p) => p.HasType(CardType.Artifact);
+    protected override bool IsKind(Permanent p) => CurrentTypes.HasType(p, CardType.Artifact);
 }
 
 /// <summary>
@@ -114,7 +119,7 @@ public sealed class PayLifeAdditionalCost : IAdditionalCost
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        caster.LoseLife(_amount);
+        Majik.Core.Primitives.Fx.PayLife(caster, _amount);
         return true;
     }
 }
@@ -137,11 +142,11 @@ public sealed class SacrificeAGoblinAdditionalCost : SacrificeOneAdditionalCost
 {
     public SacrificeAGoblinAdditionalCost(IEventBus? eventBus = null) : base(eventBus) { }
 
-    public Creature? Sacrificed => SacrificedPermanent as Creature;
+    public Permanent? Sacrificed => SacrificedPermanent;
 
     public override string Description => "sacrifice a Goblin";
 
-    protected override bool IsKind(Permanent p) => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Goblin);
+    protected override bool IsKind(Permanent p) => p.IsEffectivelyCreature() && CurrentTypes.HasSubtype(p, CardSubtype.Goblin);
 }
 
 /// <summary>
@@ -169,7 +174,7 @@ public sealed class SacrificeALandAdditionalCost : SacrificeOneAdditionalCost
 
     public override string Description => "sacrifice a land";
 
-    protected override bool IsKind(Permanent p) => p.HasType(CardType.Land);
+    protected override bool IsKind(Permanent p) => CurrentTypes.HasType(p, CardType.Land);
 }
 
 /// <summary>
@@ -180,7 +185,7 @@ public sealed class SacrificeALandAdditionalCost : SacrificeOneAdditionalCost
 /// choice (a direct unit-test cast) the least valuable eligible permanent is
 /// sacrificed.
 /// </summary>
-public abstract class SacrificeOneAdditionalCost : IAdditionalCost, ISacrificeChoiceCost
+public abstract class SacrificeOneAdditionalCost : IAdditionalCost, ISacrificeChoiceCost, IRecordsSacrifice
 {
     private readonly IEventBus? _eventBus;
     private Permanent? _chosen;
@@ -194,6 +199,9 @@ public abstract class SacrificeOneAdditionalCost : IAdditionalCost, ISacrificeCh
 
     /// <summary>The permanent this cost sacrificed, once paid.</summary>
     public Permanent? SacrificedPermanent { get; private set; }
+
+    /// <inheritdoc/>
+    public SacrificeRecord? Record { get; private set; }
 
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
         player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsKind);
@@ -212,7 +220,9 @@ public abstract class SacrificeOneAdditionalCost : IAdditionalCost, ISacrificeCh
             ? c
             : Majik.Core.Players.Agents.SacrificeTradePolicy.LeastValuableFirst(eligible).FirstOrDefault();
         if (pick == null) return false;
-        SacrificeCostHelper.Sacrifice(caster, pick, _eventBus);
+        var record = new SacrificeRecord(pick, pick.Ref);
+        SacrificeCostHelper.Sacrifice(caster, pick);
+        Record = record;
         SacrificedPermanent = pick;
         return true;
     }

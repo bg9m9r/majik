@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -100,9 +101,9 @@ public static class PortableHoleFactory
         TriggeredAbility? etbTrigger = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{card.Name}: exile target nonland permanent an opponent controls with mv ≤ 2 (CR 701.21)",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -114,7 +115,7 @@ public static class PortableHoleFactory
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (target.HasType(CardType.Land)) return;
                 // CR 109.5 — must be an opponent's permanent at resolution.
-                if (ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
+                if (ReferenceEquals(target.Controller, rc.You(card))) return;
                 // CR 202.3 — printed "mana value 2 or less" cap.
                 if (target.ManaCostValue.TotalValue > MaxTargetManaValue) return;
 
@@ -131,12 +132,9 @@ public static class PortableHoleFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonland permanent an opponent controls with mana value 2 or less",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(
+                    TargetSpec.Target("target nonland permanent an opponent controls with mana value 2 or less"),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(etbTrigger);

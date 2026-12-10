@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dawn Gryff	hash	0e09a467277b63d8	
+Dawn Gryff	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Hippogriff 2/2
+Dawn Gryff	1	family:combat-keyword(flying)	Flying

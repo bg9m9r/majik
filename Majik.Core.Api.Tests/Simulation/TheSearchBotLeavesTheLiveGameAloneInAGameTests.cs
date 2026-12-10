@@ -61,14 +61,14 @@ public sealed class TheSearchBotLeavesTheLiveGameAloneInAGameTests(ITestOutputHe
             f.EventBus.SubscribeAll(e => { if (Volatile.Read(ref thinking)) events.Add($"seed {seed}: {e.GetType().Name}"); });
             f.ReplaceAliceAgent(Majik.Bot.BotSeat.Create(f.Alice, deck, seed));
             var bob = Majik.Bot.BotSeat.Create(f.Bob,
-                Majik.Bot.BotSeat.ConfigFor(deck, seed, "mcts") with { MaxMctsIterations = 20, SearchConcurrency = 1 });
+                Majik.Bot.BotSeat.ConfigFor(deck, seed, "mcts") with { MaxMctsIterations = 20 });
             f.ReplaceBobAgent(Watch.Wrap(bob, () => Snapshot(f), on => Volatile.Write(ref thinking, on),
                 (m, diff) => { lock (changes) changes.Add($"seed {seed} {m}: {diff}"); }, () => Interlocked.Increment(ref asked)));
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(180));
             try
             {
                 await f.StartFullGameAsync(firstPlayerSlot: Majik.Bot.BotSeat.FirstPlayerSlot(seed), maxTurns: 4,
-                    ct: cts.Token, rng: new GameRandom(seed), logicalClock: StartingPosition.ClockFor(f));
+                    ct: cts.Token, rng: new GameRandom(seed));
                 await f.FullGameTask!;
             }
             catch (OperationCanceledException) { }
@@ -91,7 +91,7 @@ public sealed class TheSearchBotLeavesTheLiveGameAloneInAGameTests(ITestOutputHe
         foreach (var p in new[] { f.Alice, f.Bob })
         {
             s.AppendLine($"{p.Name} life {p.LifeTotal} poison {p.PoisonCounters}");
-            foreach (var zone in Enum.GetValues<ZoneType>())
+            foreach (var zone in Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None))
                 foreach (var c in p.Zones.GetZone(zone).GetCards())
                 {
                     s.Append($"{p.Name} {zone} {c.Name} {c.InstanceId} controller {c.Controller?.Name}");

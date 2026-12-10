@@ -15,6 +15,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -32,17 +34,16 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class ConvokeAdditionalCostTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ConvokeAdditionalCostTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -54,8 +55,7 @@ public class ConvokeAdditionalCostTests
         var c = new Creature(name, manaCost, 2, 2);
         c.SetOwner(p);
         c.SetController(p);
-        c.SetZone(ZoneType.Battlefield);
-        p.Zones.Battlefield.AddCard(c);
+        _game.Place(p, c);
         if (tapped) c.Tap();
         return c;
     }
@@ -63,8 +63,7 @@ public class ConvokeAdditionalCostTests
     private Instant SeedChordInHand(Player p)
     {
         var chord = ChordOfCallingFactory.Create(p);
-        chord.SetZone(ZoneType.Hand);
-        p.Zones.Hand.AddCard(chord);
+        _game.Place(p, chord, ZoneType.Hand);
         return chord;
     }
 
@@ -201,9 +200,11 @@ public class ConvokeAdditionalCostTests
     }
 
     [Fact]
-    public void ApplyTo_GenericConsumedFirst()
+    public void ApplyTo_ACreaturePaysForManaOfItsColourFirst_ThenGeneric()
     {
-        // Printed {3}{G}, two green bears tap → both eat generic → {1}{G}.
+        // Printed {3}{G}, two green bears tap: one pays {G}, the other {1},
+        // leaving {2}. The mana left has no colour to match, so any two mana
+        // pay it (CR 702.51a: the player chooses; this choice is never worse).
         var chord = ChordOfCallingFactory.Create(_alice);
         var bear1 = SeedCreatureOnBattlefield(_alice, "Bear1", "{1}{G}");
         var bear2 = SeedCreatureOnBattlefield(_alice, "Bear2", "{1}{G}");
@@ -211,8 +212,8 @@ public class ConvokeAdditionalCostTests
         var cost = new ConvokeAdditionalCost(chord, new[] { bear1, bear2 });
         var reduced = cost.ApplyTo(ManaCost.Parse("3G"));
 
-        reduced.Generic.Should().Be(1);
-        reduced.Green.Should().Be(1);
+        reduced.Generic.Should().Be(2);
+        reduced.Green.Should().Be(0);
     }
 
     [Fact]
@@ -328,8 +329,7 @@ public class ConvokeAdditionalCostTests
         var art = new Artifact("Sol Ring", "{1}");
         art.SetOwner(_alice);
         art.SetController(_alice);
-        art.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(art);
+        _game.Place(_alice, art);
 
         var pool = ConvokeAdditionalCost.AvailableCreatures(_alice);
 
@@ -341,10 +341,10 @@ public class ConvokeAdditionalCostTests
     // ── cast-flow integration ───────────────────────────────────────────────
 
     [Fact]
-    public async Task Cast_ChordOfCalling_With3GreenCreatures_EffectiveCostIsGGG_At_XEquals3()
+    public async Task Cast_ChordOfCalling_With3GreenCreatures_EffectiveCostIs3_At_XEquals3()
     {
         // Chord of Calling {X}{G}{G}{G}. With X=3 the cost is {3}{G}{G}{G}.
-        // Tap 3 green creatures → consume 3 generic → final {G}{G}{G}.
+        // Tap 3 green creatures: each pays {G}, leaving {3}.
         var chord = SeedChordInHand(_alice);
         var bear1 = SeedCreatureOnBattlefield(_alice, "B1", "{1}{G}");
         var bear2 = SeedCreatureOnBattlefield(_alice, "B2", "{1}{G}");
@@ -360,10 +360,10 @@ public class ConvokeAdditionalCostTests
 
         agent.LastPromptedCost.Should().NotBeNull();
         // Note: HasX is stripped on cast-flow reduction (X is bound into
-        // generic before the convoke fold). Three bears consume 3 generic
-        // → 0 generic + 3 green pips remaining.
-        agent.LastPromptedCost!.Generic.Should().Be(0);
-        agent.LastPromptedCost!.Green.Should().Be(3);
+        // generic before the convoke fold). Three green creatures pay the
+        // three green mana; {3} is left.
+        agent.LastPromptedCost!.Generic.Should().Be(3);
+        agent.LastPromptedCost!.Green.Should().Be(0);
 
         bear1.IsTapped.Should().BeTrue();
         bear2.IsTapped.Should().BeTrue();
@@ -373,11 +373,9 @@ public class ConvokeAdditionalCostTests
     }
 
     [Fact]
-    public async Task Cast_ChordOfCalling_With2CreaturesAt_XEquals3_EffectiveGenericIsOne()
+    public async Task Cast_ChordOfCalling_With2CreaturesAt_XEquals3_EffectiveCostIs3G()
     {
-        // Spec example: X=3 + 2 creatures tapped → pays effective {1}{G}{G}{G}
-        // (3 generic - 2 from creatures = 1 generic; coloured pips unchanged
-        // because generic is consumed first).
+        // X=3 + 2 green creatures tapped: each pays {G}, leaving {3}{G}.
         var chord = SeedChordInHand(_alice);
         var bear1 = SeedCreatureOnBattlefield(_alice, "B1", "{1}{G}");
         var bear2 = SeedCreatureOnBattlefield(_alice, "B2", "{1}{G}");
@@ -390,8 +388,8 @@ public class ConvokeAdditionalCostTests
             _alice, chord, XSorceryDef(), agent, Ctx(),
             additionalCosts: new IAdditionalCost[] { convoke });
 
-        agent.LastPromptedCost!.Generic.Should().Be(1);
-        agent.LastPromptedCost!.Green.Should().Be(3);
+        agent.LastPromptedCost!.Generic.Should().Be(3);
+        agent.LastPromptedCost!.Green.Should().Be(1);
     }
 
     [Fact]
@@ -466,8 +464,7 @@ public class ConvokeAdditionalCostTests
     {
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Hand);
         SeedCreatureOnBattlefield(_alice, "B1", "{1}{G}");
 
         var probe = new ConvokeAltCostProbe();
@@ -500,18 +497,17 @@ public class ConvokeAdditionalCostTests
     /// Minimal IPlayerAgent impl that returns a scripted X value and
     /// captures the cost handed to the mana-source prompt.
     /// </summary>
-    private sealed class XAndManaCapturingAgent : IPlayerAgent
+    private sealed class XAndManaCapturingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly int _xValue;
         public ManaCost? LastPromptedCost { get; private set; }
 
         public XAndManaCapturingAgent(int xValue) { _xValue = xValue; }
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
         {
-            LastPromptedCost = cost;
-            return Task.FromResult(ManaPayment.Empty);
+            LastPromptedCost = request.Mana;
+            return Task.FromResult(PaymentAnswer.Proposed);
         }
 
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)

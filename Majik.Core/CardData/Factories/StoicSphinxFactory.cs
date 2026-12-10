@@ -28,10 +28,10 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>5/3 Creature — Sphinx at {2}{U}{U} with Flash + Flying</b> (from JSON).
 /// - <b>Conditional hexproof (CR 702.11)</b> — "This creature has hexproof as
 ///   long as you haven't cast a spell this turn." Wired via
-///   <see cref="HexproofWhileYouHaventCastSpellEffect"/>, a Layer-6 self-applied
+///   <see cref="AbilityEffects.HasWhileYouHaveCastNoSpell"/>, a Layer-6 self-applied
 ///   continuous effect (CR 613.3) that adds the Hexproof keyword to the Sphinx's
 ///   computed characteristics only while its controller hasn't cast a spell this
-///   turn. The direct sibling of <see cref="HexproofWhileUntappedEffect"/>
+///   turn. The direct sibling of <see cref="AbilityEffects.HasWhileUntapped"/>
 ///   (Paradise Druid), swapping the "untapped" gate for a "you haven't cast a
 ///   spell this turn" gate. The targeting validator
 ///   (<see cref="Majik.Core.Targeting.TargetLegality"/>) reads
@@ -95,7 +95,7 @@ public static class StoicSphinxFactory
 
         var card = Create(owner);
         card.ActiveEffects = effects;
-        effects.Register(new HexproofWhileYouHaventCastSpellEffect(card, effects.EventBus));
+        effects.Register(AbilityEffects.HasWhileYouHaveCastNoSpell(card, "Hexproof"));
         return card;
     }
 }

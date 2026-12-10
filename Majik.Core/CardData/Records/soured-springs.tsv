@@ -1,0 +1,6 @@
+card	line	proved by	text
+Soured Springs	hash	57652d13231b886b	
+Soured Springs	0	-	(no mana cost) Land — Desert
+Soured Springs	1	family:enters-tapped(this)	This land enters tapped.
+Soured Springs	2	-	When this land enters, it deals 1 damage to target opponent.
+Soured Springs	3	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Glimpse the Unthinkable	hash	7497d58f15e797a8	
+Glimpse the Unthinkable	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U}{B} Sorcery
+Glimpse the Unthinkable	1	family:mill(target player;10)	Target player mills ten cards.

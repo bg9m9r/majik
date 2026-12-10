@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -193,17 +194,11 @@ public static class MagmaticChannelerFactory
                 // ChooseLibraryPickAsync; deterministic first-exiled fallback
                 // pre-agent (matches every other look-and-pick factory).
                 ICard chosen = exiled[0];
-                var agent = ctx.AgentFor(controller);
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    var pick = await agent.ChooseLibraryPickAsync(
-                        ctx: ctx.Game,
-                        candidates: exiled.Cast<ICard>().ToList(),
-                        kindLabel: "card to play this turn").ConfigureAwait(false);
-                    if (pick != null && exiled.Contains(pick))
-                    {
-                        chosen = pick;
-                    }
+                    chosen = (await ctx.Decisions.FromLookedAtAsync(
+                        controller, ctx.Game, exiled.Cast<ICard>().ToList(), exiled.Cast<ICard>().ToList(),
+                        "card to play this turn", ctx.Ct, mayDecline: false).ConfigureAwait(false))!;
                 }
 
                 // CR 118.9 — "You may play that card this turn": stamp a

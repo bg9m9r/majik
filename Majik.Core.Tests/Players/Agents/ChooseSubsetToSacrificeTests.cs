@@ -8,6 +8,8 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -30,7 +32,8 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class ChooseSubsetToSacrificeTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Land MakeLand(string name, Player owner, CardSubtype subtype)
     {
@@ -42,7 +45,7 @@ public class ChooseSubsetToSacrificeTests
 
     // ── Bare agent: only the mandatory abstract members, everything else
     //    falls through to the default interface implementations. ──────────
-    private class BareAgent : IPlayerAgent
+    private class BareAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
             => Task.FromResult(PriorityAction.Pass);
@@ -58,8 +61,8 @@ public class ChooseSubsetToSacrificeTests
             => Task.FromResult(0);
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<ITriggeredAbility>>(mine.ToList());
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Task.FromResult(ManaPayment.Empty);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Task.FromResult(PaymentAnswer.Proposed);
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => Task.FromResult(CombatPlan.None);
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
@@ -159,14 +162,14 @@ public class ChooseSubsetToSacrificeTests
         var f1 = MakeLand("Forest", _alice, CardSubtype.Forest);
         var f2 = MakeLand("Forest", _alice, CardSubtype.Forest);
         var f3 = MakeLand("Forest", _alice, CardSubtype.Forest);
-        _alice.Zones.Battlefield.AddCard(f1);
-        _alice.Zones.Battlefield.AddCard(f2);
-        _alice.Zones.Battlefield.AddCard(f3);
+        _game.Place(_alice, f1);
+        _game.Place(_alice, f2);
+        _game.Place(_alice, f3);
 
         var m1 = MakeLand("Mountain", _alice, CardSubtype.Mountain);
         var m2 = MakeLand("Mountain", _alice, CardSubtype.Mountain);
-        _alice.Zones.Library.AddCard(m1);
-        _alice.Zones.Library.AddCard(m2);
+        _game.Place(_alice, m1, ZoneType.Library);
+        _game.Place(_alice, m2, ZoneType.Library);
 
         // Agent sacrifices f1 + f2 (leaving f3), and tutors the two Mountains
         // via the default library-pick (first-candidate) loop.
@@ -190,11 +193,12 @@ public class ChooseSubsetToSacrificeTests
     public async Task Scapeshift_AgentPath_NoAgent_IsCleanNoOp()
     {
         var f1 = MakeLand("Forest", _alice, CardSubtype.Forest);
-        _alice.Zones.Battlefield.AddCard(f1);
+        _game.Place(_alice, f1);
         var m1 = MakeLand("Mountain", _alice, CardSubtype.Mountain);
-        _alice.Zones.Library.AddCard(m1);
+        _game.Place(_alice, m1, ZoneType.Library);
 
         // No agent on the context, none in the registry → sacrifice nothing.
+        AgentRegistry.Remove(_alice);
         var ctx = ResolutionContext.For(
             _alice, agent: null, game: null, chosenTargets: null);
 

@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -32,7 +33,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CreepingTarPitTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Card identity + dispatch
@@ -41,7 +43,7 @@ public class CreepingTarPitTests
     [Fact]
     public void CreepingTarPit_IsLand_NoSubtypes_NoSupertypes()
     {
-        var land = CreepingTarPitFactory.Create(_alice);
+        var land = (Land)_game.Place(_alice, "Creeping Tar Pit");
 
         land.Name.Should().Be("Creeping Tar Pit");
         land.HasType(CardType.Land).Should().BeTrue();
@@ -75,8 +77,8 @@ public class CreepingTarPitTests
     [Fact]
     public void CreepingTarPit_TapProducesBlue()
     {
-        var land = CreepingTarPitFactory.Create(_alice);
-        land.SetZone(ZoneType.Battlefield);
+        var land = (Land)_game.Game.CreateCard(_alice, "Creeping Tar Pit");
+        _game.Place(_alice, land);
 
         var manaAbilities = land.Abilities.OfType<ManaAbility>().ToList();
         var blueAbility = manaAbilities.FirstOrDefault(a =>
@@ -92,8 +94,8 @@ public class CreepingTarPitTests
     [Fact]
     public void CreepingTarPit_TapProducesBlack()
     {
-        var land = CreepingTarPitFactory.Create(_alice);
-        land.SetZone(ZoneType.Battlefield);
+        var land = (Land)_game.Game.CreateCard(_alice, "Creeping Tar Pit");
+        _game.Place(_alice, land);
 
         var manaAbilities = land.Abilities.OfType<ManaAbility>().ToList();
         var blackAbility = manaAbilities.FirstOrDefault(a =>
@@ -113,7 +115,7 @@ public class CreepingTarPitTests
     [Fact]
     public void CreepingTarPit_HasSingleActivatedAnimateAbility_AlongsideTwoManaAbilities()
     {
-        var land = CreepingTarPitFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Creeping Tar Pit");
 
         land.Abilities.OfType<ManaAbility>().Should().HaveCount(2,
             "{T}: Add {U} and {T}: Add {B}");
@@ -131,10 +133,11 @@ public class CreepingTarPitTests
     [Fact]
     public void Activate_RegistersLayer4_Layer7b_Layer6_EotExpiring()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
+        // The subject is the factory's own effects. A game builds this land from its
+        // oracle text instead, which grants neither these effects nor Shroud (#4754).
         var land = CreepingTarPitFactory.Create(_alice, effects, replacements: null);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var activated = land.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
@@ -172,10 +175,11 @@ public class CreepingTarPitTests
     [Fact]
     public void Compute_AfterActivate_AddCreatureTypeAndElementalSubtype_KeepsLand_GrantsShroud()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
+        // The subject is the factory's own effects. A game builds this land from its
+        // oracle text instead, which grants neither these effects nor Shroud (#4754).
         var land = CreepingTarPitFactory.Create(_alice, effects, replacements: null);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var activated = land.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
@@ -204,10 +208,11 @@ public class CreepingTarPitTests
     [Fact]
     public void EndOfTurn_ExpiresAllThreeEffects_LandRevertsToPlainIdentity()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
+        // The subject is the factory's own effects. A game builds this land from its
+        // oracle text instead, which grants neither these effects nor Shroud (#4754).
         var land = CreepingTarPitFactory.Create(_alice, effects, replacements: null);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var activated = land.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))

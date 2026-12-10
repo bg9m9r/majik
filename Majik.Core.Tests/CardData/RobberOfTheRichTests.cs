@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -200,13 +201,14 @@ public class RobberOfTheRichTests
         // Functional proof: Alice can pay the stolen {G} card's cost with a
         // Mountain (red) thanks to the permission.
         var mountain = NamedCardFactory.Create("Mountain", _alice);
+        _alice.Zones.Battlefield.AddCard(mountain);
         mountain.SetZone(ZoneType.Battlefield);
         var resolver = new ManaPaymentResolver();
 
         var paid = resolver.Pay(
             _alice,
             pilfered.RuntimeExileCastCost!,
-            new ManaPayment(new[] { mountain }),
+            new[] { mountain },
             spendAsAnyColor: pilfered.RuntimeExileCastSpendAsAnyColor);
 
         paid.Should().BeTrue(

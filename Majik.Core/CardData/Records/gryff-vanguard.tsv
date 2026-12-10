@@ -1,0 +1,5 @@
+card	line	proved by	text
+Gryff Vanguard	hash	b18ad7bf2d0a0212	
+Gryff Vanguard	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Human Knight 3/2
+Gryff Vanguard	1	family:combat-keyword(flying)	Flying
+Gryff Vanguard	2	family:enters-draw(1)	When this creature enters, draw a card.

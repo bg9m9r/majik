@@ -57,7 +57,7 @@ public class EscapeTunnelFactoryTests
     }
 
     [Fact]
-    public void Fetch_TutorsBasicLandTapped_NoLifePaid_AndSacrifices()
+    public void Fetch_TutorsBasicLandTapped_NoLifePaid_AndTheSacrificeIsACost()
     {
         // Stage a basic + a nonbasic dual-typed land in library; activation
         // must pick the basic and leave the dual alone (CR 205.4a).
@@ -89,9 +89,10 @@ public class EscapeTunnelFactoryTests
         _alice.Zones.Library.GetCards().Should().Contain(stomping);
         _alice.Zones.Library.GetCards().Should().NotContain(basicForest);
 
-        // Tunnel self-sacrificed; no life payment.
-        _alice.Zones.Graveyard.GetCards().Should().Contain(tunnel);
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(tunnel);
+        // #4999 — the sacrifice is a cost (CR 602.2b), paid as the ability is
+        // activated, not by its effect; no life payment. The activation itself
+        // is BasicLandSearchLinesInAGameTests' game.
+        fetch.Costs.Should().ContainSingle(c => c is SacrificeSelfCost);
         _alice.LifeTotal.Should().Be(20);
     }
 
@@ -116,6 +117,8 @@ public class EscapeTunnelFactoryTests
             new object[] { bear },
         });
 
+        // #4601 — {T} and the sacrifice are the activation cost (CR 602.2b).
+        foreach (var c in ability.Costs) c.Pay(_alice);
         foreach (var e in ability.Effects) e.Execute();
 
         effects.HasRestriction(bear, CombatRestriction.CannotBeBlocked)

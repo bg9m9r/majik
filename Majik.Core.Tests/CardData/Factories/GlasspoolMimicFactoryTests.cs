@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Tests.Helpers;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -106,7 +107,7 @@ public class GlasspoolMimicFactoryTests
         _alice.Zones.Battlefield.AddCard(bear);
         bear.SetZone(ZoneType.Battlefield);
 
-        var mimic = GlasspoolMimicFactory.Create(_alice, replacements: bus, effects: effects);
+        var mimic = GlasspoolMimicFactory.Create(_alice).Bound(bus, effects);
         mimic.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(mimic);
 
@@ -132,7 +133,7 @@ public class GlasspoolMimicFactoryTests
         _alice.Zones.Battlefield.AddCard(bear);
         bear.SetZone(ZoneType.Battlefield);
 
-        var mimic = GlasspoolMimicFactory.Create(_alice, replacements: bus, effects: effects);
+        var mimic = GlasspoolMimicFactory.Create(_alice).Bound(bus, effects);
         mimic.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(mimic);
 
@@ -141,16 +142,16 @@ public class GlasspoolMimicFactoryTests
 
         // CR 613.1d — "except it's a Shapeshifter Rogue in addition to its
         // other types". The printed subtypes survive (CopyEffect at v1 does
-        // not overwrite subtypes); the Layer-4 AddSubtypeEffect riders also
+        // not overwrite subtypes); the Layer-4 TypeEffects.AddSubtype riders also
         // keep both subtypes in the computed characteristics.
         mimic.HasSubtype(CardSubtype.Shapeshifter).Should().BeTrue();
         mimic.HasSubtype(CardSubtype.Rogue).Should().BeTrue();
 
         var computed = effects.Compute(mimic);
         computed.Subtypes.Should().Contain(CardSubtype.Shapeshifter,
-            "Layer 4 AddSubtypeEffect adds Shapeshifter to the working characteristics");
+            "Layer 4 TypeEffects.AddSubtype adds Shapeshifter to the working characteristics");
         computed.Subtypes.Should().Contain(CardSubtype.Rogue,
-            "Layer 4 AddSubtypeEffect adds Rogue to the working characteristics");
+            "Layer 4 TypeEffects.AddSubtype adds Rogue to the working characteristics");
     }
 
     [Fact]
@@ -163,7 +164,7 @@ public class GlasspoolMimicFactoryTests
         // PickSource returns null → no CopyEffect registered → mimic enters as
         // its printed 0/0. v1 stand-in for declining the "may" (the
         // replacement is auto-yes-when-able — see EntersAsCopyReplacement).
-        var mimic = GlasspoolMimicFactory.Create(_alice, replacements: bus, effects: effects);
+        var mimic = GlasspoolMimicFactory.Create(_alice).Bound(bus, effects);
         mimic.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(mimic);
 

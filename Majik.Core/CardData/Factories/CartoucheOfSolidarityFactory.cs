@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///   was added to <see cref="CardSubtype"/> alongside this factory, mirroring
 ///   the Curse subtype added for <see cref="TrespassersCurseFactory"/>.
 /// - <b>Static "+1/+1 and has first strike"</b> via a single
-///   <see cref="AttachedBoostEffect"/> carrying the Layer 7c P/T bump
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying the Layer 7c P/T bump
 ///   (+1/+1) and the Layer 6 First Strike keyword grant (CR 613 / 702.7).
 ///   The effect reads <see cref="Permanent.AttachedTo"/> dynamically and is
 ///   inert while the Aura is unattached or off the battlefield — same shape
@@ -132,7 +132,7 @@ public static class CartoucheOfSolidarityFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerBoost,
                 toughness: ToughnessBoost,
@@ -147,7 +147,7 @@ public static class CartoucheOfSolidarityFactory
             $"{CardName}: create a 1/1 white Warrior creature token with vigilance",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 // CR 111.4 / 702.20 — 1/1 white Warrior token with Vigilance.
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Warrior",

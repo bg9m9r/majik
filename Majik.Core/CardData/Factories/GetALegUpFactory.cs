@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -19,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// Get a Leg Up composes two shapes the engine already supports onto a single
 /// "target creature" request (CR 601 — one 1..1 target):
 /// - The <b>count-scaled pump</b> mirrors <see cref="DistortionStrikeFactory"/>'s
-///   single-target <see cref="PumpUntilEndOfTurnEffect"/>, except the magnitude
+///   single-target <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>, except the magnitude
 ///   is "+1/+1 for each creature you control" — a count snapshotted once at
 ///   resolution (CR 608.2 — the spell's effect is locked in when it resolves;
 ///   creatures entering or leaving afterward do not change the bonus). N =
@@ -27,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   gains +N/+N (CR 613.1g layer 7c; CR 514.2 — expires in cleanup). Same
 ///   count-then-pump idiom as <see cref="InspiringCallFactory"/>'s counted set.
 /// - The <b>reach grant</b> mirrors <see cref="AtarkasCommandFactory"/>'s
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>(c, "Reach") — CR 702.17
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>(c, "Reach") — CR 702.17
 ///   Reach, CR 613.1d layer 6 keyword grant, CR 514.2 cleanup expiry.
 ///
 /// Card shape (name / Instant / {G}) comes from the embedded JSON
@@ -88,8 +89,7 @@ public static class GetALegUpFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -107,7 +107,7 @@ public static class GetALegUpFactory
     {
         // CR 608.2b — the effect applies only while the target is still a
         // creature on the battlefield; otherwise the spell fizzles (no-op).
-        if (target is not Creature creature) return;
+        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Battlefield) return;
         if (creature.ActiveEffects == null) return;
 
@@ -117,16 +117,16 @@ public static class GetALegUpFactory
         // creatures (CR 109.5).
         var creatureCount = caster.Zones.Battlefield
             .GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Count(c => c.Zone == ZoneType.Battlefield);
 
         // CR 613.1g layer 7c — +N/+N; CR 514.2 — until end of turn.
         creature.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(creature, creatureCount, creatureCount));
+            PtEffects.PumpUntilEndOfTurn(creature, creatureCount, creatureCount));
 
         // CR 702.17 / CR 613.1d layer 6 — grant reach until end of turn
         // (CR 514.2 cleanup expiry).
         creature.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+            AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
     }
 }

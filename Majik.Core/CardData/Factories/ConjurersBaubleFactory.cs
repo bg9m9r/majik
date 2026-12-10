@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -119,7 +120,6 @@ public static class ConjurersBaubleFactory
                 {
                     owner.Zones.Graveyard.RemoveCard(target);
                     owner.Zones.Library.AddCard(target); // Append == bottom.
-                    target.SetZone(ZoneType.Library);
                 }
 
                 SacrificeSelf(bauble, owner);
@@ -135,16 +135,12 @@ public static class ConjurersBaubleFactory
                 AdditionalCost.Tap(bauble),
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(bauble, eventBus),
+                AdditionalCost.Sacrifice(bauble),
             },
             effects: new IEffect[] { recycleEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target card in your graveyard")),
             });
 
         bauble.AddAbility(recycleAbility);

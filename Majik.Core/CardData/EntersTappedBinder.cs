@@ -18,13 +18,15 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static class EntersTappedBinder
 {
-    // Matches "<anything> enters tapped." or "<anything> enters the battlefield tapped."
+    // Matches "<anything> enters tapped." or "<anything> enters the battlefield tapped.",
+    // and "enters tapped [and] with N counters" (#4050: Vivid lands, Sphere of the
+    // Suns, Sleep-Cursed Faerie; the counters come from EntersWithCountersBinder)
     // as a sentence (preceded by start-of-string or period). The leading clause
     // captures the card-name / "this permanent" / "~" form — we don't anchor on
     // the actual name so the binder works for any card whose first applicable
     // sentence asserts an unconditional ETB-tapped.
     private static readonly Regex EntersTappedSentence = new(
-        @"(?:^|\.)\s*[^.]*?\benters\s+(?:the\s+battlefield\s+)?tapped\s*\.",
+        @"(?:^|\.)\s*[^.]*?\benters\s+(?:the\s+battlefield\s+)?tapped\s*(?:\.|(?:and\s+)?with\b)",
         RegexOptions.IgnoreCase);
 
     // #4031 — a qualifier makes the enters-tapped SENTENCE conditional

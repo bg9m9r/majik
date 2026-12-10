@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 
@@ -30,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// Mode 0 — "Creatures you control get +2/+0 until end of turn":
 ///   Snapshots the caster's battlefield creatures at resolution (CR 608.2 —
 ///   effects resolve against current game state) and registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2, 0) on each (CR 613.1c Layer
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, 0) on each (CR 613.1c Layer
 ///   7c, EOT cleanup CR 514.2). Same posture as the +X/+0 team-pump half of
 ///   <see cref="ViolentOutburstFactory.ApplyPumpAndHaste"/> — minus the haste
 ///   grant Goblin Surprise doesn't print. Creatures without a live
@@ -119,8 +120,8 @@ public static class GoblinSurpriseFactory
         // zero-target placeholder; the cast never prompts for a target.
         var targetRequests = new[]
         {
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Buff),
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Token),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Buff),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Token),
         };
 
         return new SpellDefinition(
@@ -176,7 +177,7 @@ public static class GoblinSurpriseFactory
                 // Snapshot to a list before applying (CR 608.2) so any
                 // same-step side effects don't disturb the enumeration.
                 var creatures = caster.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .ToList();
 
                 foreach (var creature in creatures)
@@ -187,7 +188,7 @@ public static class GoblinSurpriseFactory
                     if (creature.ActiveEffects == null) continue;
 
                     creature.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                        PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
                 }
             });
 

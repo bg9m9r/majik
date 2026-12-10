@@ -7,7 +7,9 @@ using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -140,7 +142,7 @@ public static class SpikeFeederFactory
             {
                 if (ctx.ChosenTargets.Count == 0) return ValueTask.CompletedTask;
                 if (ctx.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask;
-                if (ctx.ChosenTargets[0][0] is not Creature target) return ValueTask.CompletedTask;
+                if (ctx.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return ValueTask.CompletedTask;
                 // CR 608.2b — resolution recheck: target still on battlefield.
                 if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 CountersService.Add(target, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements), eventBus: null);
@@ -158,13 +160,7 @@ public static class SpikeFeederFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    CandidateGatherer: ctx => GatherCreatures(ctx),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Buff, bringsItsPool: true),
             },
             rebindSafe: true);
 
@@ -188,7 +184,7 @@ public static class SpikeFeederFactory
             $"{CardName}: gain {LifeGained} life",
             ctx =>
             {
-                ctx.Controller.GainLife(LifeGained);
+                Fx.GainLife(ctx.Controller, LifeGained);
                 return ValueTask.CompletedTask;
             });
 
@@ -207,17 +203,6 @@ public static class SpikeFeederFactory
         return card;
     }
 
-    /// <summary>CR 115.1 — "target creature" candidate pool: every creature
-    /// on the battlefield across all players in the live game.</summary>
-    private static IReadOnlyList<object> GatherCreatures(Majik.Core.Game.GameContext ctx)
-    {
-        return ctx.AllPlayers
-            .SelectMany(p => p.Zones.Battlefield.GetCards().OfType<Creature>())
-            .Distinct()
-            .Cast<object>()
-            .ToList();
-    }
-
     /// <summary>
     /// Shape-only fallback — manually stamps Spike Feeder's printed two
     /// +1/+1 counters on <paramref name="feeder"/>. Use this in tests
@@ -228,6 +213,6 @@ public static class SpikeFeederFactory
     public static void MarkEntersWithCounters(Permanent feeder)
     {
         ArgumentNullException.ThrowIfNull(feeder);
-        feeder.Counters.Add(CounterType.PlusOnePlusOne, EntersWithCounters);
+        CountersService.Add(feeder, CounterType.PlusOnePlusOne, EntersWithCounters);
     }
 }

@@ -16,7 +16,6 @@ public class AdditionalCost : ICost, IBusAwareCost
 {
     private readonly AdditionalCostType _costType;
     private readonly object? _costParameter;
-    private readonly IEventBus? _eventBus;
 
     // RemoveCounters payload. Only meaningful when _costType ==
     // AdditionalCostType.RemoveCounters (then _costParameter is the bearer
@@ -59,14 +58,12 @@ public class AdditionalCost : ICost, IBusAwareCost
         AdditionalCostType costType,
         string description,
         object? costParameter = null,
-        IEventBus? eventBus = null,
         CounterType? counterType = null,
         int counterAmount = 0)
     {
         _costType = costType;
         Description = description;
         _costParameter = costParameter;
-        _eventBus = eventBus;
         _counterType = counterType;
         _counterAmount = counterAmount;
     }
@@ -88,20 +85,17 @@ public class AdditionalCost : ICost, IBusAwareCost
     /// Create a sacrifice cost (sacrifice a permanent).
     /// </summary>
     /// <param name="permanent">The permanent sacrificed as the cost.</param>
-    /// <param name="eventBus">Optional event bus. When supplied, paying the
-    /// cost publishes a <see cref="PermanentSacrificedEvent"/> (CR 701.16a)
-    /// crediting the cost-payer (the permanent's controller) as the
-    /// sacrificing player, so "whenever an opponent sacrifices …" aristocrat
-    /// payoffs fire on sac-cost activation paths. Null preserves the legacy
-    /// publish-nothing posture.</param>
-    public static AdditionalCost Sacrifice(Cards.Permanent permanent, IEventBus? eventBus = null)
+    /// <remarks>Paying it reads no bus: in a game the zone service announces
+    /// the sacrifice with the move (<see cref="PermanentSacrificedEvent"/>,
+    /// CR 701.16a, #5315).</remarks>
+    public static AdditionalCost Sacrifice(Cards.Permanent permanent)
     {
         if (permanent == null)
         {
             throw new ArgumentNullException(nameof(permanent));
         }
 
-        return new AdditionalCost(AdditionalCostType.Sacrifice, $"Sacrifice {permanent.Name}", permanent, eventBus);
+        return new AdditionalCost(AdditionalCostType.Sacrifice, $"Sacrifice {permanent.Name}", permanent);
     }
 
     /// <summary>
@@ -120,7 +114,7 @@ public class AdditionalCost : ICost, IBusAwareCost
     /// <summary>
     /// CR 118.3 / CR 602.1 — create a counter-removal additional cost ("Remove
     /// N &lt;type&gt; counters from &lt;bearer&gt;"). Mirrors
-    /// <see cref="Sacrifice(Cards.Permanent,IEventBus?)"/>: the cost is hoisted
+    /// <see cref="Sacrifice(Cards.Permanent)"/>: the cost is hoisted
     /// out of the resolve closure into the declared cost list so cost-analysis
     /// (CR 602.2) and activation-legality scans (priority-kinds, bot policies)
     /// see it as a declared cost rather than buried inline. <see cref="CanPay"/>
@@ -205,7 +199,7 @@ public class AdditionalCost : ICost, IBusAwareCost
             ? $"Tap {newPermanent.Name}"
             : $"Sacrifice {newPermanent.Name}";
 
-        return new AdditionalCost(_costType, description, newPermanent, _eventBus);
+        return new AdditionalCost(_costType, description, newPermanent);
     }
 
     public bool CanPay(Player player)
@@ -243,11 +237,10 @@ public class AdditionalCost : ICost, IBusAwareCost
     }
 
     /// <inheritdoc/>
-    /// <remarks>The legacy / bus-less drive path. Honours a bus threaded at
-    /// construction (<see cref="_eventBus"/>) so a factory that explicitly
-    /// wired its own bus keeps publishing on the direct <see cref="ICost.Pay(Player)"/>
-    /// path; null construction bus = publish-nothing posture.</remarks>
-    public void Pay(Player player) => PayCore(player, _eventBus);
+    /// <remarks>The bus-less drive path: a life cost paid here publishes no
+    /// life event; a sacrifice is announced by the game's zone service either
+    /// way (#5315).</remarks>
+    public void Pay(Player player) => PayCore(player, null);
 
     /// <summary>
     /// CR 701.16a — central-seam payment. <see cref="Costs.CostPayment.PayCosts(Player, System.Collections.Generic.IEnumerable{ICost}, Mana.ManaSpendContext, IEventBus)"/>
@@ -256,12 +249,10 @@ public class AdditionalCost : ICost, IBusAwareCost
     /// a <see cref="PermanentSacrificedEvent"/> on the central cost-payment path
     /// WITHOUT each factory needing a bespoke bus-bearing Create overload (the
     /// per-factory Festival-Crasher thread is now obsolete for the class-(b)
-    /// sac-cost tail). The seam's bus, the paying game's, carries the publish,
-    /// exactly once; a bus threaded at construction (<see cref="_eventBus"/>)
-    /// is used only on the bus-less <see cref="Pay(Player)"/> path (#4001:
-    /// in a simulated copy of the game it would be the live game's).
-    /// State effects are identical to <see cref="Pay(Player)"/>; the bus only
-    /// adds the observable event.
+    /// sac-cost tail). The seam's bus is the paying game's; a cost holds no bus
+    /// of its own (#4001: costs are shared with the bot's simulated copies).
+    /// A sacrifice is announced by that game's zone service with the move
+    /// (#5315); the bus carries the life cost's event.
     /// </summary>
     public void Pay(Player player, IEventBus eventBus)
     {
@@ -290,7 +281,7 @@ public class AdditionalCost : ICost, IBusAwareCost
             case AdditionalCostType.Tap:
                 if (_costParameter is Cards.Permanent permanent)
                 {
-                    permanent.Tap();
+                    Majik.Core.Primitives.Fx.Tap(permanent, player, asCost: true);
                 }
                 break;
 
@@ -310,48 +301,27 @@ public class AdditionalCost : ICost, IBusAwareCost
                     var holder = sac.Controller ?? ownerOfSac;
                     if (sac.Zone != ZoneType.Battlefield) break;
 
-                    // CR 111.7 — snapshot token-ness BEFORE the move; a token
-                    // ceases to exist as an SBA the instant it reaches the
-                    // graveyard, so the flag must be read while it is still the
-                    // live battlefield object.
-                    var wasToken = sac.IsToken;
-
+                    // The zone service makes the move and announces the sacrifice
+                    // with it, inside the event of what is sacrificed together
+                    // (#5315, #5344). With no game there is no zone service and
+                    // nothing announces a sacrifice.
                     var zones = ZoneServiceRegistry.Get(holder);
                     if (zones != null)
                     {
-                        zones.MoveCard(sac, ZoneType.Battlefield, ZoneType.Graveyard, ownerOfSac);
-                    }
-                    else
-                    {
-                        holder.Zones.Battlefield.RemoveCard(sac);
-                        ownerOfSac.Zones.Graveyard.AddCard(sac);
-                        sac.SetZone(ZoneType.Graveyard);
+                        zones.Sacrifice(sac);
+                        break;
                     }
 
-                    // CR 701.16a — the cost-payer (the permanent's controller)
-                    // is the sacrificing player. Publish AFTER the move so a
-                    // payoff that reads the sacrificed card finds it in the
-                    // graveyard (mirrors Fx.Sacrifice's bus-aware overload).
-                    (eventBus ?? EventBusRegistry.Get(player))?.Publish(new PermanentSacrificedEvent(sac, player, wasToken));
+                    holder.Zones.Battlefield.RemoveCard(sac);
+                    ownerOfSac.Zones.Graveyard.AddCard(sac);
+                    sac.SetZone(ZoneType.Graveyard);
                 }
                 break;
 
             case AdditionalCostType.PayLife:
                 if (_costParameter is int amount)
                 {
-                    player.LoseLife(amount);
-
-                    // CR 118.8 / CR 119.4 — paying life as a cost publishes a
-                    // LifePaidEvent (life PAYMENT provenance, distinct from a
-                    // LifeChangedEvent decrease) so a "whenever a player pays
-                    // life …" payoff fires. Paying 0 life is not "paying life"
-                    // (CR 119.4) — suppress the publish. The bus is the central
-                    // seam bus / the construction bus, exactly like the
-                    // sacrifice publish above.
-                    if (amount > 0)
-                    {
-                        eventBus?.Publish(new LifePaidEvent(player, amount, wasCost: true));
-                    }
+                    Majik.Core.Primitives.Fx.PayLife(player, amount, eventBus);
                 }
                 break;
 
@@ -362,7 +332,7 @@ public class AdditionalCost : ICost, IBusAwareCost
                 // routing, unlike the placement side in AddCounterCost).
                 if (_costParameter is Cards.Permanent bearer && _counterType != null)
                 {
-                    bearer.Counters.Remove(_counterType, _counterAmount);
+                    CountersService.Remove(bearer, _counterType, _counterAmount);
                 }
                 break;
         }

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Shatter	hash	0ae4968d68e6cf84	
+Shatter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
+Shatter	1	family:destroy-target(artifact)	Destroy target artifact.

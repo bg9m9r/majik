@@ -1,0 +1,5 @@
+card	line	proved by	text
+Opt	hash	fceaa2802d3a4567	
+Opt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Opt	1	family:scry(you;1)	Scry 1.
+Opt	2	LinesBesideKeywordActionsInAGameTests.ACantrip_DrawsOneCard_AfterItsAction	Draw a card.

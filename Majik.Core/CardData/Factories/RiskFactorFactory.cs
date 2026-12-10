@@ -3,10 +3,12 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -38,9 +40,8 @@ namespace Majik.Core.CardData.Factories;
 /// <c>AbilityDefinition</c> schema does not express.
 ///
 /// ## Target request
-/// One target — "target opponent" (min 1 / max 1, CR 601.2c). The spell
-/// always has a legal target in a two-player game (it does not say "may"),
-/// so the target is chosen on cast even though the draw is conditional
+/// One target — "target opponent" (min 1 / max 1, CR 601.2c). It does not
+/// say "may", so the target is chosen on cast even though the draw is conditional
 /// (CR 608.2g — the draw is gated behind "if that player doesn't").
 ///
 /// ## Resolution (CR 608.2)
@@ -133,7 +134,7 @@ public static class RiskFactorFactory
             TargetRequests: new[]
             {
                 // CR 601.2c — one opponent target, required.
-                new TargetRequest("target opponent", 1, 1, Array.Empty<object>(), BotIntent.Draw),
+                TargetRequest.For(TargetSpec.Opponent(), BotIntent.Draw),
             },
             EffectFactory: chosen =>
             {
@@ -151,9 +152,9 @@ public static class RiskFactorFactory
                             // offered only to the targeted opponent. Default
                             // agent declines (downside life loss).
                             // #4195: the opponent's own seat, awaited.
-                            var agent = ctx.AgentFor(opponent);
-                            var accepts = agent is not null
-                                && await agent.ChooseOptionalAsync(
+                            var accepts = ctx.Decisions.IsSeated(opponent)
+                                && await ctx.Decisions.MayAsync(
+                                    opponent, ctx.Game,
                                     $"Have {CardName} deal {DamageAmount} damage to you?",
                                     BotIntent.LoseLife | BotIntent.CostToDecline, CardName, ctx.Ct)
                                     .ConfigureAwait(false); // No agent → decline.
@@ -172,16 +173,7 @@ public static class RiskFactorFactory
                             // CR 608.2g / CR 121.1 — the CASTER draws three.
                             // Empty library mid-draw marks the SBA loss
                             // (CR 704.5b).
-                            for (var i = 0; i < DrawAmount; i++)
-                            {
-                                var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                                if (top == null)
-                                {
-                                    caster.MarkTriedToDrawFromEmptyLibrary();
-                                    break;
-                                }
-                                Fx.CompleteDraw(caster, top);
-                            }
+                            Fx.DrawCards(caster, DrawAmount);
                         }),
                 };
             });

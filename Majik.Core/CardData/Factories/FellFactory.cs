@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -20,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - On-resolve "Destroy target creature" effect (CR 701.7), exposed via
 ///   <see cref="BuildSpellDefinition"/>. Single 1..1 "target creature"
 ///   <see cref="TargetRequest"/> (Intent: <see cref="BotIntent.Removal"/>,
-///   CandidateGatherer: all battlefield creatures across all players).
+///   target filter: all battlefield creatures across all players).
 ///   Indestructible (CR 702.12) and regeneration shields (CR 701.15) are
 ///   honoured at the destroy site via
 ///   <see cref="OracleSpellBinder.MoveToGraveyard(ICard, ZoneMoveReason)"/>
@@ -62,20 +63,7 @@ public static class FellFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer: all creatures on the battlefield across
-                    // every player. Bot ranks opponent creatures highest via
-                    // Removal intent.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -86,7 +74,7 @@ public static class FellFactory
                         $"{CardName}: destroy target creature",
                         () =>
                         {
-                            if (raw is not Creature target) return;
+                            if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                             // CR 608.2b — resolution-time legality check.
                             // Target must still be a creature on the battlefield.

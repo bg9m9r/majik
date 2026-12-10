@@ -1,0 +1,5 @@
+card	line	proved by	text
+Thornspire Verge	hash	4d0fa81ba39837e5	
+Thornspire Verge	0	-	(no mana cost) Land
+Thornspire Verge	1	family:tap-for-mana(R)	{T}: Add {R}.
+Thornspire Verge	2	-	{T}: Add {G}. Activate only if you control a Mountain or a Forest.

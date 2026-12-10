@@ -39,11 +39,11 @@ namespace Majik.Core.CardData.Factories;
 ///   then <see cref="Permanent.AttachTo"/> the Coat to the resulting
 ///   face-down creature (CR 301.5). Empty library → the cloak is a clean
 ///   no-op and nothing to attach to (CR 702.168).
-/// - <b>Static "equipped creature gets +1/+0"</b> — <see cref="AttachedBoostEffect"/>
+/// - <b>Static "equipped creature gets +1/+0"</b> — <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>
 ///   at Layer 7c, reading <see cref="Permanent.AttachedTo"/> dynamically
 ///   (re-equipping transfers the boost). Same as <see cref="LavaspurBootsFactory"/>.
 /// - <b>Static "equipped creature can't be blocked"</b> (CR 509.1b) — a
-///   predicate-mode <see cref="CombatRestrictionEffect"/>
+///   predicate-mode <c>RuleEffects.Cant</c>
 ///   (<see cref="CombatRestriction.CannotBeBlocked"/>) whose predicate matches
 ///   the live <see cref="Permanent.AttachedTo"/> creature and whose active
 ///   gate keeps it live only while the Coat is on the battlefield AND
@@ -126,18 +126,15 @@ public static class CrypticCoatFactory
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: BoostPower, toughness: BoostToughness));
+                PtEffects.AttachedBoost(card, power: BoostPower, toughness: BoostToughness));
 
             // CR 509.1b — "can't be blocked". Predicate-mode restriction
             // matching the live equipped creature; gated on the Coat being
             // on the battlefield AND attached. Persistent (not "this turn").
-            continuousEffects.Register(new CombatRestrictionEffect(
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
                 CombatRestriction.CannotBeBlocked,
-                predicate: c => ReferenceEquals(card.AttachedTo, c),
-                isActiveGate: () =>
-                    card.Zone == ZoneType.Battlefield && card.AttachedTo != null,
-                expiresAtEndOfTurn: false,
-                staticSource: card));
+                c => ReferenceEquals(card.AttachedTo, c)));
         }
 
         // --------------------------------------------------------------
@@ -145,11 +142,11 @@ public static class CrypticCoatFactory
         // Equipment to it." CR 603.1 self-ETB trigger.
         // --------------------------------------------------------------
         var capturedZones = zones;
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: cloak top card, then attach (CR 702.168 / 301.5)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 702.168 — cloak the top card of the controller's
                 // library. Empty library → clean no-op; nothing to attach.
@@ -173,10 +170,13 @@ public static class CrypticCoatFactory
         // --------------------------------------------------------------
         // "{1}{U}: Return this Equipment to its owner's hand." CR 602.5.
         // --------------------------------------------------------------
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName}: return to owner's hand (CR 602.5)",
-            () =>
+            ctx =>
             {
+                // CR 400.7 — "this Equipment" is the permanent the ability is of.
+                if (!ctx.SourceIsStillThatPermanent(card)) return;
+
                 // CR 301.5e / 704.5q — an Equipment that leaves the
                 // battlefield detaches; detach first so the boost /
                 // unblockable grants stop applying.

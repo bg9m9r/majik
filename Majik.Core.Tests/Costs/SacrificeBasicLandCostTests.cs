@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -15,8 +16,9 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class SacrificeBasicLandCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void CanPay_OwnedControlledMountainOnBattlefield_True()
@@ -34,8 +36,7 @@ public class SacrificeBasicLandCostTests
         var plains = new Land("Plains", subtypes: new[] { CardSubtype.Plains });
         plains.SetOwner(_alice);
         plains.SetController(_alice);
-        plains.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(plains);
+        _game.Place(_alice, plains);
 
         var cost = new SacrificeBasicLandCost(plains, CardSubtype.Mountain);
         cost.CanPay(_alice).Should().BeFalse();
@@ -56,8 +57,7 @@ public class SacrificeBasicLandCostTests
         var mountain = new Land("Mountain", subtypes: new[] { CardSubtype.Mountain });
         mountain.SetOwner(_alice);
         mountain.SetController(_alice);
-        mountain.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(mountain);
+        _game.Place(_alice, mountain, ZoneType.Hand);
 
         var cost = new SacrificeBasicLandCost(mountain, CardSubtype.Mountain);
         cost.CanPay(_alice).Should().BeFalse();
@@ -86,13 +86,12 @@ public class SacrificeBasicLandCostTests
         mountain.Zone.Should().Be(ZoneType.Battlefield);
     }
 
-    private static Land MountainOnBattlefield(Player owner)
+    private Land MountainOnBattlefield(Player owner)
     {
         var m = new Land("Mountain", subtypes: new[] { CardSubtype.Mountain });
         m.SetOwner(owner);
         m.SetController(owner);
-        m.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(m);
+        _game.Place(owner, m);
         return m;
     }
 }

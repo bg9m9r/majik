@@ -1,0 +1,5 @@
+card	line	proved by	text
+Submerged Boneyard	hash	ff2afa9208f48c7f	
+Submerged Boneyard	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Submerged Boneyard	1	family:enters-tapped(this)	This land enters tapped.
+Submerged Boneyard	2	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.

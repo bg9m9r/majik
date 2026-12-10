@@ -1,0 +1,4 @@
+card	line	proved by	text
+Blood Glutton	hash	6e0735f75b62fda3	
+Blood Glutton	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Creature — Vampire 4/3
+Blood Glutton	1	family:combat-keyword(lifelink)	Lifelink

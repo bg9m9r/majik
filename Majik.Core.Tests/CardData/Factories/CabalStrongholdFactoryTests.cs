@@ -190,7 +190,7 @@ public class CabalStrongholdFactoryTests
         for (var i = 0; i < 3; i++) AddBasicSwamp(_alice);
 
         _alice.AddManaToPool(ManaCost.Parse("3"));
-        _alice.ManaPool.Generic.Should().Be(3);
+        _alice.ManaPool.Colorless.Should().Be(3);
 
         var ability = (IManaAbility)stronghold.Abilities[1];
         ability.CanActivate().Should().BeTrue();
@@ -198,7 +198,7 @@ public class CabalStrongholdFactoryTests
         var mana = ability.Activate();
 
         mana.Black.Should().Be(3, because: "3 basic Swamps → 3{B}");
-        _alice.ManaPool.Generic.Should().Be(0, because: "the {3} cost was paid");
+        _alice.ManaPool.Colorless.Should().Be(0, because: "the {3} cost was paid");
         stronghold.IsTapped.Should().BeTrue();
     }
 
@@ -228,7 +228,7 @@ public class CabalStrongholdFactoryTests
 
         mana.Black.Should().Be(0);
         mana.Generic.Should().Be(0);
-        _alice.ManaPool.Generic.Should().Be(0, because: "the {3} cost is paid even at zero basic Swamps");
+        _alice.ManaPool.Colorless.Should().Be(0, because: "the {3} cost is paid even at zero basic Swamps");
         stronghold.IsTapped.Should().BeTrue();
     }
 

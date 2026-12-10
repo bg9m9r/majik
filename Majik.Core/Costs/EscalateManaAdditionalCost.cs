@@ -11,17 +11,15 @@ namespace Majik.Core.Costs;
 /// chooses costs the escalate mana on top of the spell's printed cost.
 ///
 /// <para>
-/// Mirrors <see cref="KickerAdditionalCost"/>'s mana-payment shape (pay from
-/// the caster's mana pool, no sentinel stamp needed) but is built once per
-/// extra mode by <see cref="Majik.Core.Game.EscalateSpec.BuildPerModeCost"/>,
-/// so choosing N modes creates (N − 1) of these. CR 601.2g atomicity (the
-/// whole escalate bill is affordable before any single payment) is enforced
-/// by the caller (<c>SpellCastFlow.BuildAndPrecheckEscalateCosts</c> via
-/// <c>EscalateSpec.CanPayExtraModes</c>); each instance still re-checks its
-/// own affordability so a mid-sequence shortfall can't half-pay.
+/// Built once per extra mode by
+/// <see cref="Majik.Core.Game.EscalateSpec.BuildPerModeCost"/>, so choosing N
+/// modes creates (N − 1) of these. The cast flow checks the base cost and the
+/// whole escalate mana are affordable together (CR 601.2g) and pays the
+/// escalate mana as one payment once the modes are known. Structural step 7.6
+/// folds it into the one locked-in total.
 /// </para>
 /// </summary>
-public sealed class EscalateManaAdditionalCost : IAdditionalCost
+public sealed class EscalateManaAdditionalCost : IAddsManaToTotalCost
 {
     private readonly ManaCost _escalateCost;
 
@@ -38,22 +36,14 @@ public sealed class EscalateManaAdditionalCost : IAdditionalCost
     public string Description => $"Escalate {_escalateCost}";
 
     /// <inheritdoc/>
-    /// <remarks>CR 601.2g — payable only when the caster's mana pool can
-    /// cover the escalate cost. Probes without committing (the real spend
-    /// happens in <see cref="Pay"/>).</remarks>
-    public bool CanPay(Player caster)
-    {
-        if (caster == null) return false;
-        return caster.ManaPool.CanPay(_escalateCost);
-    }
+    /// <remarks>The escalate mana is its own payment, made by the cast flow
+    /// once the modes are chosen (<see cref="Majik.Core.Payments.Payment"/>);
+    /// this cost carries the amount and pays nothing itself.</remarks>
+    /// <inheritdoc/>
+    public ManaCost? ManaAddedToTotal(Player caster, Majik.Core.Cards.ICard? spell) => _escalateCost;
+
+    public bool CanPay(Player caster) => caster != null;
 
     /// <inheritdoc/>
-    /// <remarks>CR 601.2f / CR 702.121 — pay the escalate mana from the
-    /// caster's pool. Returns false (no partial spend) when the pool can't
-    /// cover it.</remarks>
-    public bool Pay(Player caster)
-    {
-        if (caster == null) return false;
-        return caster.PayMana(_escalateCost);
-    }
+    public bool Pay(Player caster) => caster != null;
 }

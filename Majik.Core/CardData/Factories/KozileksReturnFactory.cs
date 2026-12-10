@@ -2,11 +2,13 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.CardData.Definitions;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -140,7 +142,7 @@ public static class KozileksReturnFactory
 
         var recursionEffect = new Effect(
             $"{CardName}: may exile from graveyard to deal {RecursionDamage} to each creature",
-            ctx =>
+            async ctx =>
             {
                 // "5 damage to each creature" — across every player's
                 // battlefield, read from the LIVE game at resolution
@@ -150,10 +152,10 @@ public static class KozileksReturnFactory
                 var players = ctx.Game?.AllPlayers ?? new[] { owner };
                 foreach (var ef in BuildGraveyardRecursionEffect(card, owner, players))
                 {
-                    ef.Execute();
+                    // The context says which object "this card" is (CR 400.7).
+                    await ef.ExecuteAsync(ctx).ConfigureAwait(false);
                 }
 
-                return ValueTask.CompletedTask;
             });
 
         var recursionTrigger = new TriggeredAbility(
@@ -228,7 +230,7 @@ public static class KozileksReturnFactory
                 {
                     // CR 608.2b — the card must still be in the graveyard for
                     // the optional exile to be possible.
-                    if (card.Zone != ZoneType.Graveyard) return;
+                    if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                     if (!controller.Zones.Graveyard.GetCards().Contains(card)) return;
 
                     // CR 117.x — "you may exile this card from your
@@ -237,10 +239,10 @@ public static class KozileksReturnFactory
                     // (BotIntent.Wrath falls through to the neutral
                     // auto-accept posture).
                     bool yes = true;
-                    var agent = ctx.AgentFor(controller);
-                    if (agent != null)
+                    if (ctx.Decisions.IsSeated(controller))
                     {
-                        yes = (await agent.ChooseOptionalAsync(
+                        yes = (await ctx.Decisions.MayAsync(
+                            controller, ctx.Game,
                             $"Exile {CardName} from your graveyard to deal {RecursionDamage} damage to each creature?",
                             BotIntent.Wrath, CardName).ConfigureAwait(false));
                     }
@@ -257,10 +259,10 @@ public static class KozileksReturnFactory
                     // CR 608.2 — "If you do, this card deals 5 damage to each
                     // creature." Gated on the exile succeeding above
                     // (CR 109.5 sweep over every supplied battlefield).
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var creature in pl.Zones.Battlefield.GetCards()
-                                     .OfType<Creature>().ToList())
+                                     .Creatures().ToList())
                         {
                             Majik.Core.Primitives.Fx.DealDamage(creature, RecursionDamage);
                         }
@@ -288,10 +290,10 @@ public static class KozileksReturnFactory
                 $"{CardName}: deal {SweepDamage} damage to each creature",
                 () =>
                 {
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var creature in pl.Zones.Battlefield.GetCards()
-                                     .OfType<Creature>().ToList())
+                                     .Creatures().ToList())
                         {
                             Majik.Core.Primitives.Fx.DealDamage(creature, SweepDamage);
                         }

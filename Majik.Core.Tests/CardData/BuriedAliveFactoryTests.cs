@@ -10,6 +10,8 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -22,12 +24,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BuriedAliveFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static ChosenSpellParams Choose() =>
         new(ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static void Resolve(SpellDefinition spell)
     {
@@ -40,7 +43,7 @@ public class BuriedAliveFactoryTests
     [Fact]
     public void BuriedAlive_Identity()
     {
-        var c = BuriedAliveFactory.Create(_alice);
+        var c = (Sorcery)_game.Game.CreateCard(_alice, "Buried Alive");
 
         c.Name.Should().Be("Buried Alive");
         c.Should().BeOfType<Sorcery>();
@@ -112,8 +115,8 @@ public class BuriedAliveFactoryTests
     [Fact]
     public void BuriedAlive_Resolve_RoutesThroughZoneService_PublishesCardMovedEvents()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
 
         var movedEvents = new List<CardMovedEvent>();
         bus.Subscribe<CardMovedEvent>(movedEvents.Add);
@@ -133,9 +136,7 @@ public class BuriedAliveFactoryTests
 
     private TCard AddLibraryCard<TCard>(TCard card) where TCard : Card
     {
-        card.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        _game.Place(_alice, card, ZoneType.Library);
         return card;
     }
 }

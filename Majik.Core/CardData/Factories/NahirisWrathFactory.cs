@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -127,13 +128,12 @@ public static class NahirisWrathFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to X target creatures, planeswalkers, and/or players",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    CandidateGatherer: GatherCandidates),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to X target creatures and/or planeswalkers",
+                        static view => GatherCandidates(view.AsViewer),
+                        min: 0, max: int.MaxValue),
+                    BotIntent.Burn),
             },
             EffectFactory: chosen => new IEffect[]
             {
@@ -151,7 +151,7 @@ public static class NahirisWrathFactory
         var candidates = new List<object>();
         foreach (var p in ctx.AllPlayers)
         {
-            candidates.Add(p);
+            // #4908 — the card prints no player (CR 115.1).
             foreach (var c in p.Zones.Battlefield.GetCards())
             {
                 if (c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker))
@@ -199,7 +199,7 @@ public static class NahirisWrathFactory
                 return;
             case Player:
             case Creature:
-            case Planeswalker:
+            case Permanent walker when walker.IsEffectivePlaneswalker():
                 Fx.DealDamageAny(live, total);
                 break;
         }

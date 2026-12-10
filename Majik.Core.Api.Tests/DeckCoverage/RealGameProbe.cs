@@ -15,6 +15,7 @@ using Majik.Core.Random;
 using Majik.Core.Zones;
 
 using Majik.Core.Api.Tests.DeckCardBehaviour;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests.DeckCoverage;
 
@@ -128,19 +129,9 @@ public static class RealGameProbe
 
     private static readonly EmbeddedCardRepository Repo = new();
 
-    // Contained faults and handler exceptions are process-wide events; each
-    // probe game marks its async flow so they are attributed to it.
+    // The handler-exception hook is process-wide; each probe game marks its
+    // async flow so an exception is attributed to it.
     private static readonly AsyncLocal<Observation?> Current = new();
-    private static int _subscribed;
-
-    private static void EnsureSubscribed()
-    {
-        if (Interlocked.Exchange(ref _subscribed, 1) == 1) return;
-        GameFacade.ContainedFaultReported += (ex, ctx) =>
-        {
-            if (Current.Value is { } o) lock (o.Faults) o.Faults.Add($"contained fault {Unwrap(ex).GetType().Name} ({Short(ctx)})");
-        };
-    }
 
     /// <summary>Routes event-handler exceptions of probe games to their
     /// observation (instead of the Debug fail-fast); others go to the hook
@@ -202,7 +193,6 @@ public static class RealGameProbe
 
     public static async Task<Observation> RunAsync(string cardName, Window window, int seed = 1, int offBattlefieldAbility = 0)
     {
-        EnsureSubscribed();
         using var ids = DeterministicIdScope.Push(new DeterministicIdSource(seed));
         var subjectShell = Shell(cardName);
 
@@ -218,9 +208,7 @@ public static class RealGameProbe
 
         // The live card: the last card of Alice's library is the subject's.
         var subject = alice.Zones.Library.GetCards().Last();
-        alice.Zones.Library.RemoveCard(subject);
-        alice.Zones.Hand.AddCard(subject);
-        subject.SetZone(ZoneType.Hand);
+        facade.Place(alice, subject, ZoneType.Hand);
 
         Place(facade, alice, AliceSetup);
         Place(facade, bob, BobSetup);
@@ -232,14 +220,13 @@ public static class RealGameProbe
             offAbility = OffBattlefieldAbilities(subject.Abilities)[offBattlefieldAbility];
             if (ActivationZone.Of(offAbility) == ZoneType.Graveyard)
             {
-                alice.Zones.Hand.RemoveCard(subject);
-                alice.Zones.Graveyard.AddCard(subject);
-                subject.SetZone(ZoneType.Graveyard);
+                facade.Place(alice, subject, ZoneType.Graveyard);
             }
         }
 
         var o = new Observation { Subject = subject, Window = window, Facade = facade };
         Current.Value = o;
+        using var contained = EngineDiagnostics.Collect();
         try
         {
             await PlayAsync(facade, o, window, seed, offAbility);
@@ -248,6 +235,8 @@ public static class RealGameProbe
         {
             Current.Value = null;
         }
+        foreach (var fault in contained.Faults)
+            lock (o.Faults) o.Faults.Add($"contained fault {Unwrap(fault.Exception).GetType().Name} ({Short(fault.Context)})");
         return o;
     }
 
@@ -522,6 +511,9 @@ public static class RealGameProbe
             else if (Expects(nameof(ChooseCardsToBottomCommand)))
                 answer = new ChooseCardsToBottomCommand(me.Zones.Hand.GetCards().Where(c => !ReferenceEquals(c, subject))
                     .Take(p.BottomCount ?? 0).Select(c => c.InstanceId).ToList());
+            else if (Expects(nameof(ChooseCardNameCommand)))
+                // #3983 — a name the seat has seen, else any card.
+                answer = new ChooseCardNameCommand(p.CardNameView?.Suggested.FirstOrDefault() ?? "Lightning Bolt");
             else if (Expects(nameof(ChooseDamageDivisionCommand)))
             {
                 var view = p.DamageDivisionView!;
@@ -644,11 +636,11 @@ public static class RealGameProbe
             }
         }
 
-        await f.StartFullGameAsync(firstPlayerSlot: window == Window.InResponse ? 1 : 0, maxTurns: 1, rng: new GameRandom(seed), logicalClock: StartingPosition.ClockFor(f));
+        await f.StartFullGameAsync(firstPlayerSlot: window == Window.InResponse ? 1 : 0, maxTurns: 1, rng: new GameRandom(seed));
         var game = f.FullGameTask!;
-        if (await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(20))) != game)
+        if (await Task.WhenAny(game, Task.Delay(HangGuard.Bound)) != game)
         {
-            lock (o.Problems) o.Problems.Add("the game did not finish in 20 seconds");
+            lock (o.Problems) o.Problems.Add("the game did not finish: it hung");
             return;
         }
         try { await game; }
@@ -671,7 +663,7 @@ public static class RealGameProbe
             if (activating is { } last) Settle(last);
         Task[] pending;
         lock (activationTasks) pending = activationTasks.ToArray();
-        await Task.WhenAny(Task.WhenAll(pending), Task.Delay(TimeSpan.FromSeconds(5)));
+        await Task.WhenAny(Task.WhenAll(pending), Task.Delay(HangGuard.Bound));
     }
 
     /// <summary>The mana part of an ability's cost (CR 602.2b), if it has one.</summary>

@@ -11,6 +11,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,7 +31,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AssaultStrobeTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -38,7 +41,7 @@ public class AssaultStrobeTests
     [Fact]
     public void AssaultStrobe_Identity()
     {
-        var c = AssaultStrobeFactory.Create(_alice);
+        var c = (Sorcery)_game.Game.CreateCard(_alice, "Assault Strobe");
 
         c.Name.Should().Be("Assault Strobe");
         c.ManaCost.Should().Be("{R}");
@@ -79,7 +82,7 @@ public class AssaultStrobeTests
     [Fact]
     public void Resolve_TargetCreature_GainsDoubleStrike()
     {
-        var continuous = new ContinuousEffectsService();
+        var continuous = _game.Services.Effects;
         var target = BuildCreatureWithEffects(continuous, power: 2, toughness: 2);
 
         // No double strike before resolution.
@@ -94,7 +97,7 @@ public class AssaultStrobeTests
     [Fact]
     public void Resolve_EndOfTurnCleanup_LiftsDoubleStrike()
     {
-        var continuous = new ContinuousEffectsService();
+        var continuous = _game.Services.Effects;
         var target = BuildCreatureWithEffects(continuous, power: 2, toughness: 2);
 
         ExecuteResolve(target);
@@ -123,12 +126,12 @@ public class AssaultStrobeTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { nonCreature } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         var act = () =>
         {
             foreach (var e in def.EffectFactory(chosen)) e.Execute();
-            var continuous = new ContinuousEffectsService();
+            var continuous = _game.Services.Effects;
             continuous.ExpireEndOfTurn();
         };
         act.Should().NotThrow();
@@ -147,10 +150,9 @@ public class AssaultStrobeTests
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = continuous,
         };
-        _alice.Zones.Battlefield.AddCard(creature);
+        _game.Place(_alice, creature);
         return creature;
     }
 
@@ -161,7 +163,7 @@ public class AssaultStrobeTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 }

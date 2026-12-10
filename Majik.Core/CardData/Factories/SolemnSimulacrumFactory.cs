@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -99,7 +100,7 @@ public static class SolemnSimulacrumFactory
             $"{CardName}: search a basic land -> battlefield tapped, then shuffle",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await TutorOneBasicToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -108,7 +109,8 @@ public static class SolemnSimulacrumFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Solemn Simulacrum: search your library for a basic land card?", BotIntent.Tutor));
 
         card.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
@@ -120,11 +122,12 @@ public static class SolemnSimulacrumFactory
         // before publishing the CardMovedEvent (mirrors Aven Fisher /
         // Stitcher's Supplier). "You may" auto-accepts in v1.
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName} dies: draw a card (you may — v1 auto-accepts)",
-            () =>
+            ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
+                var controller = ctx.You(card);
                 Fx.DrawCards(controller, 1); // CR 121.1
             });
 
@@ -133,7 +136,8 @@ public static class SolemnSimulacrumFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            optionalPrompt: new OptionalTriggerPrompt("Solemn Simulacrum: draw a card?", BotIntent.Draw));
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);
@@ -153,15 +157,14 @@ public static class SolemnSimulacrumFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.AgentFor(player);
-
         var candidates = player.Zones.Library.GetCards().Where(IsBasicLand).ToList();
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "basic land card to put onto the battlefield tapped")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, candidates,
+                    "basic land card to put onto the battlefield tapped", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }
@@ -169,19 +172,7 @@ public static class SolemnSimulacrumFactory
         if (pick != null)
         {
             var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent perm && !perm.IsTapped) perm.Tap();
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent { IsTapped: false } perm) perm.Tap();
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
         }
 
         // CR 701.20a — shuffle once after the search, even when zero cards

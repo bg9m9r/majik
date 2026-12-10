@@ -120,9 +120,10 @@ public static class ManaVaultFactory
         // deterministic "pay if able" posture.
         var upkeepEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
             "Mana Vault: at upkeep if tapped, pay {4} or take 1 damage",
-            owner,
+            card,
             ManaCost.Parse("4"),
-            consequence: () => Majik.Core.Primitives.Fx.DealDamageFrom(card, card.Controller ?? owner, 1), // #3991: damage
+            // CR 603.3a (#4225) — the damage is dealt to the ability's controller.
+            consequence: (_, you) => Majik.Core.Primitives.Fx.DealDamageFrom(card, you, 1), // #3991: damage
             promptText: "Pay {4} to keep Mana Vault tapped without taking 1 damage?",
             guard: () => card.Zone == ZoneType.Battlefield && card.IsTapped,
             source: card);

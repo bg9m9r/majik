@@ -11,6 +11,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.CardData.Factories;
@@ -36,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   CR 613.1f Layer 7c). Wired as an <see cref="ActivatedAbility"/> with a
 ///   single <see cref="ManaCostCost"/> of <c>{R}</c> and no targets — the
 ///   ability pumps Inferno Titan itself. On resolution it registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, 0) against
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, 0) against
 ///   <see cref="Creature.ActiveEffects"/>. When <c>ActiveEffects</c> is null
 ///   (shape-only test path) the pump silently no-ops — identical shape to
 ///   <see cref="WallOfFireFactory"/>. Repeatable (no once-per-turn clause):
@@ -133,7 +134,7 @@ public static class InfernoTitanFactory
         var pumpEffect = new Effect(
             $"{CardName}: +1/+0 until end of turn ({{R}} firebreathing)",
             () => card.ActiveEffects?.Register(
-                new PumpUntilEndOfTurnEffect(card, 1, 0)));
+                PtEffects.PumpUntilEndOfTurn(card, 1, 0)));
 
         card.AddAbility(new ActivatedAbility(
             source: card,
@@ -204,11 +205,7 @@ public static class InfernoTitanFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new Majik.Core.Players.Agents.TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 3,
-                    LegalCandidates: System.Array.Empty<object>()),
+                Majik.Core.Players.Agents.TargetRequest.For(TargetSpec.Target("any target", min: 1, max: 3)),
             },
             damageDivision: new DamageDivisionSpec(DamageTotal, TargetSlotIndex: 0));
     }

@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>"All creatures able to block equipped creature do so"</b> — granted
 ///   to the equipped host as the <c>"MustBeBlockedByAllAble"</c> marker
-///   keyword via a Layer-6 <see cref="GrantAbilityEffect"/> (CR 613.1f)
+///   keyword via a Layer-6 <see cref="Majik.Core.Effects.AbilityEffects"/> grant (CR 613.1f)
 ///   re-projecting a fresh <see cref="KeywordAbility"/> onto the live equipped
 ///   creature. The selector reads <see cref="Permanent.AttachedTo"/> at sync
 ///   time, so re-equipping transfers the grant; LTB / detach revoke it via the
@@ -104,16 +104,12 @@ public static class NemesisMaskFactory
         // --------------------------------------------------------------
         // "All creatures able to block equipped creature do so."
         // Gates on the source being on the battlefield AND attached
-        // (GrantAbilityEffect selector reads AttachedTo). CR 509.1c,
+        // (layer 6 grant selector reads AttachedTo). CR 509.1c,
         // CR 613.1f, Layer 6.
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility(GrantedKeyword, bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword(GrantedKeyword)));
         }
 
         // --------------------------------------------------------------
@@ -123,8 +119,7 @@ public static class NemesisMaskFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

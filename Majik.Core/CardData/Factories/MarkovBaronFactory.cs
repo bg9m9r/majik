@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///   marker is present (CR 702.51b) — no per-card cost wiring needed.
 /// - <b>Lord static (CR 613.7c P/T + CR 613.1g controller scope)</b>:
 ///   "Other Vampires you control get +1/+1." Wired via
-///   <see cref="LordStaticEffect"/> — identical shape to
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> — identical shape to
 ///   <see cref="LegionLieutenantFactory"/>'s Vampire anthem
 ///   (<c>matchingSubtype: Vampire, +1/+1, includeSelf: false,
 ///   allPlayers: false</c> — controller-scoped, "Other" excludes the Baron
@@ -47,9 +47,9 @@ namespace Majik.Core.CardData.Factories;
 ///   {2}{B} madness cost is already catalogued); no per-card wiring required.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/> stays
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/> stays
 ///   on the <see cref="ContinuousEffectsService"/> across zone changes;
-///   <see cref="LordStaticEffect.IsActive"/> short-circuits off the battlefield
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> short-circuits off the battlefield
 ///   so the bonus lifts correctly (same posture as
 ///   <see cref="LegionLieutenantFactory"/>).
 /// </summary>
@@ -72,7 +72,7 @@ public static class MarkovBaronFactory
     /// <summary>
     /// Construct a fully-wired Markov Baron. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 to other Vampire creatures
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 to other Vampire creatures
     /// the controller controls is registered against the layers service.
     /// </summary>
     public static Creature Create(Player owner, ContinuousEffectsService? continuousEffects)
@@ -97,7 +97,7 @@ public static class MarkovBaronFactory
         // a Vampire); allPlayers: false → controller-scoped (CR 109.5).
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Vampire,
                 power: 1,

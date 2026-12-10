@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lightning Elemental	hash	0e0d79186d53228f	
+Lightning Elemental	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Elemental 4/1
+Lightning Elemental	1	family:combat-keyword(haste)	Haste

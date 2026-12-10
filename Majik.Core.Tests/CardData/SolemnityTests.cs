@@ -16,15 +16,14 @@ namespace Majik.Core.Tests.CardData;
 /// Unit tests for <see cref="SolemnityFactory"/>.
 ///
 /// Card: Solemnity — Enchantment {2}{W} (Hour of Devotion).
-///   "Players can't get counters. Permanents enter the battlefield without
-///    counters. If a counter would be put on a permanent or player, it
-///    isn't."
+///   "Players can't get counters.
+///    Counters can't be put on artifacts, creatures, enchantments, or lands."
 ///
 /// Covers:
 ///   - Identity / dispatch.
 ///   - CounterAddIntent rewritten to Amount = 0 (all counter types, any controller).
 ///   - CountersService.Add returns 0 / commits nothing while Solemnity is in play.
-///   - ETB ZoneMoveIntent with PlusOneCountersOnEnter > 0 reset to 0.
+///   - Entry counters (CR 122.6) resolve to none.
 ///   - Symmetric — opponent's counters are silenced too.
 ///   - LTB: replacement inert while Solemnity is off battlefield.
 ///   - Shape-only Create(Player) does not register.
@@ -126,7 +125,7 @@ public class SolemnityTests
         replaced!.Amount.Should().Be(0, "Solemnity rewrites Amount to 0");
     }
 
-    // -------- ETB ZoneMoveIntent -----------------------------------------
+    // -------- Entry counters (CR 122.6) ----------------------------------
 
     [Fact]
     public void EtbIntent_PlusOneCountersOnEnter_StrippedToZero()
@@ -145,7 +144,7 @@ public class SolemnityTests
             Controller: _alice,
             PlusOneCountersOnEnter: 3);
 
-        var replaced = bus.Apply(intent);
+        var replaced = EntryCounters.Resolve(intent, bus);
 
         replaced.Should().NotBeNull();
         replaced!.PlusOneCountersOnEnter.Should().Be(0,
@@ -166,7 +165,7 @@ public class SolemnityTests
             geist, ZoneType.Hand, ZoneType.Battlefield, _alice,
             PlusOneCountersOnEnter: 1);
 
-        var replaced = bus.Apply(intent);
+        var replaced = EntryCounters.Resolve(intent, bus);
 
         replaced!.PlusOneCountersOnEnter.Should().Be(0);
     }
@@ -185,7 +184,7 @@ public class SolemnityTests
             vanilla, ZoneType.Hand, ZoneType.Battlefield, _alice,
             PlusOneCountersOnEnter: 0);
 
-        var replaced = bus.Apply(intent);
+        var replaced = EntryCounters.Resolve(intent, bus);
 
         replaced!.PlusOneCountersOnEnter.Should().Be(0,
             "no counters to begin with — Solemnity is a no-op (Applies short-circuits)");
@@ -207,7 +206,7 @@ public class SolemnityTests
             creature, ZoneType.Battlefield, ZoneType.Graveyard, _alice,
             PlusOneCountersOnEnter: 2);
 
-        var replaced = bus.Apply(intent);
+        var replaced = EntryCounters.Resolve(intent, bus);
 
         // Non-ETB moves don't carry meaningful PlusOneCountersOnEnter
         // semantics — Solemnity's Applies short-circuits on ToZone gate so
@@ -248,7 +247,7 @@ public class SolemnityTests
             triskelion, ZoneType.Hand, ZoneType.Battlefield, _alice,
             PlusOneCountersOnEnter: 3);
 
-        var replaced = bus.Apply(intent);
+        var replaced = EntryCounters.Resolve(intent, bus);
 
         replaced!.PlusOneCountersOnEnter.Should().Be(3,
             "Solemnity off battlefield → ETB-counter rider survives");

@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
@@ -16,8 +17,8 @@ namespace Majik.Core.CardData.Factories;
 ///    {1}{B}{G}: Until end of turn, Hissing Quagmire becomes a 2/2 black
 ///    and green Elemental creature with deathtouch. It's still a land."
 ///
-/// See <see cref="ManlandCycleAnimateEffect"/> /
-/// <see cref="ManlandCycleBecomesPTEffect"/> for the shared v1 layer-system
+/// See <see cref="TypeEffects.Animation"/> /
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> for the shared v1 layer-system
 /// posture used across the Worldwake / BFZ / OGW manland cycle.
 /// </summary>
 [CardName("Hissing Quagmire")]
@@ -53,9 +54,11 @@ public static class HissingQuagmireFactory
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return;
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
-                    land, new[] { "Deathtouch" }));
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 2, 2));
+                effectsInPlay.Register(TypeEffects.Animation(
+                    land,
+                    subtypes: new[] { CardSubtype.Elemental },
+                    keywords: new[] { "Deathtouch" }));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 2, 2));
             });
 
         land.AddAbility(new ActivatedAbility(

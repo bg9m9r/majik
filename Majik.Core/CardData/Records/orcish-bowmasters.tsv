@@ -1,0 +1,5 @@
+card	line	proved by	text
+Orcish Bowmasters	hash	e5ce5afc01986275	
+Orcish Bowmasters	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Orc Archer 1/1
+Orcish Bowmasters	1	FactorySpellsInAGameTests.OrcishBowmasters_IsCastOnTheOpponentsTurn, family:flash(this)	Flash
+Orcish Bowmasters	2	FactorySpellsInAGameTests.OrcishBowmasters_AfterTheEntersTriggerHitACreature_ADrawTriggerHitsItsOwnTarget, FactorySpellsInAGameTests.OrcishBowmasters_AnOpponentsDraws_ExceptTheirFirstInTheirDrawStep, FactorySpellsInAGameTests.OrcishBowmasters_Enters_CanHitAPlaneswalker, FactorySpellsInAGameTests.OrcishBowmasters_Enters_DealsOne_AndAmassesOne, FactorySpellsInAGameTests.OrcishBowmasters_TwoDrawTriggersOnTheStackAtOnce_EachHitsItsOwnTarget	When this creature enters and whenever an opponent draws a card except the first one they draw in each of their draw steps, this creature deals 1 damage to any target. Then amass Orcs 1.

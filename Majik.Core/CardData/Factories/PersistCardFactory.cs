@@ -9,6 +9,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -34,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///      battlefield via <see cref="Fx.ReturnFromGraveyardToBattlefield"/>
 ///      (routes through <see cref="ZoneService.MoveCard"/> when supplied
 ///      so ETB triggers fire — CR 603.6a).
-///   2. Grant Haste via <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   2. Grant Haste via <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///      (CR 613.1c Layer 6 / CR 702.10). End-of-turn-expirable matches
 ///      the paired "exile at next end step" terminal clause; also clears
 ///      <see cref="Permanent.HasSummoningSickness"/> so the reanimated
@@ -121,16 +122,10 @@ public static class PersistCardFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonlegendary creature card from your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate,
-                    CandidateGatherer: _ => caster.Zones.Graveyard.GetCards()
-                        .Where(c => Eligible(c, caster))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target nonlegendary creature card from your graveyard"),
+                    BotIntent.Reanimate,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -172,20 +167,9 @@ public static class PersistCardFactory
     {
         ArgumentNullException.ThrowIfNull(caster);
 
-        // CR 202.3b — printed mana value from ManaCost.Parse. Filter the
-        // caster's graveyard down to creature cards with mv ≤ 3 at cast
-        // time so the agent prompt only sees legal candidates.
-        var candidates = caster.Zones.Graveyard.GetCards()
-            .OfType<Creature>()
-            .Where(c => c.ManaCostValue.TotalValue <= ManaValueCeiling)
-            .Cast<object>()
-            .ToList();
-
-        var request = new TargetRequest(
-            Description: $"target creature card with mana value {ManaValueCeiling} or less from your graveyard",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: candidates);
+        var request = TargetRequest.For(
+                TargetSpec.Target($"target creature card with mana value {ManaValueCeiling} or less from your graveyard"),
+                bringsItsPool: true);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
@@ -238,7 +222,7 @@ public static class PersistCardFactory
         if (picked.ActiveEffects != null)
         {
             picked.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(picked, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(picked, GrantedKeyword));
         }
         picked.HasSummoningSickness = false;
 
@@ -276,6 +260,7 @@ public static class PersistCardFactory
         var delayed = new DelayedTriggeredAbility(
             source: caster,
             controller: caster,
+            about: About.Objects(picked),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

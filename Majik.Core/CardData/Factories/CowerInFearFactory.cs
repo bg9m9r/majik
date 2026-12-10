@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Resolve effect (<see cref="BuildDefinition"/>): on resolution, iterate
 /// every creature on every opponent's battlefield and register a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(-1, -1) on each creature's
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -1) on each creature's
 /// <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at end of
 /// turn). The caster's own creatures are explicitly excluded
 /// (CR 109.5 — "your opponents" scopes to every player except the
@@ -63,7 +63,7 @@ public static class CowerInFearFactory
     /// On resolve: for each player in <paramref name="allPlayers"/> that is
     /// not the <paramref name="caster"/>, iterate every
     /// <see cref="Creature"/> on their <c>Battlefield</c> zone and register
-    /// a <see cref="PumpUntilEndOfTurnEffect"/>(-1, -1) (CR 514.2).
+    /// a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -1) (CR 514.2).
     /// Creatures whose <see cref="Creature.ActiveEffects"/> is null are
     /// silently skipped — same pattern as <see cref="DisfigureFactory"/>.
     /// </summary>
@@ -112,7 +112,7 @@ public static class CowerInFearFactory
 
             foreach (var creature in player.Zones.Battlefield
                          .GetCards()
-                         .OfType<Creature>()
+                         .Creatures()
                          .ToList())
             {
                 // CR 608.2b analogue — only apply to creatures still on
@@ -128,7 +128,7 @@ public static class CowerInFearFactory
                 // CR 514.2 + CR 613 Layer 7c — register a -1/-1 EOT-scoped
                 // continuous effect on the target creature.
                 creature.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(creature, -1, -1));
+                    PtEffects.PumpUntilEndOfTurn(creature, -1, -1));
             }
         }
     }

@@ -174,7 +174,7 @@ public static class StormchasersTalentFactory
             $"{CardName}: create a 1/1 Mercenary creature token with prowess",
             rc =>
             {
-                var token = CreateMercenaryToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService));
+                var token = CreateMercenaryToken(rc.You(card), ResolvingGame.Zones(rc, zoneService));
                 mercenaryHolder[0] = token;
             });
 
@@ -196,8 +196,8 @@ public static class StormchasersTalentFactory
         // accidentally-resolved skip (e.g. Level-3 with CurrentLevel == 1)
         // no-ops without mutating state.
         // ----------------------------------------------------------------
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 2));
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 3));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 2, CardName));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 3, CardName));
 
         // ----------------------------------------------------------------
         // Level-2 cast trigger — "Whenever you cast a noncreature spell,
@@ -206,27 +206,21 @@ public static class StormchasersTalentFactory
         // (CR 603.4 — trigger won't queue if the gate fails on event
         // delivery). "The Mercenary" referent reads mercenaryHolder; if
         // the token is no longer on the battlefield, the trigger no-ops
-        // (CR 608.2b — illegal target → fizzle). Any-target picker is v1
-        // deterministic: first opponent.
+        // (CR 608.2b — illegal target → fizzle). Any-target picker is v1: an
+        // opponent the controller chooses.
         // ----------------------------------------------------------------
         var level2Effect = new Effect(
             $"{CardName}: Level 2 — the Mercenary deals 1 damage to any target",
-            ctx =>
+            async ctx =>
             {
                 var token = mercenaryHolder[0];
-                if (token == null) return ValueTask.CompletedTask;
-                if (token.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                if (token == null) return;
+                if (token.Zone != ZoneType.Battlefield) return;
 
-                // v1 any-target picker: the first opponent, read from the LIVE
-                // resolution context — NOT a captured resolver, which was null
-                // on the routed prod build and made the damage step INERT in
-                // real games (resolver-null bug class; mirrors Stormbreath
-                // #2540 / Grist #2549).
-                var controller = card.Controller ?? owner;
-                var opponent = ContextOpponents.Of(ctx, controller).FirstOrDefault();
-                if (opponent == null) return ValueTask.CompletedTask;
-                opponent.LoseLife(1);
-                return ValueTask.CompletedTask;
+                var controller = ctx.You(card);
+                var opponent = await ContextOpponents.ChooseAsync(
+                    ctx, controller, $"{CardName}: choose an opponent to damage").ConfigureAwait(false);
+                if (opponent != null) Majik.Core.Primitives.Fx.DealDamageFrom(token, opponent, 1); // CR 120
             });
 
         var level2Trigger = new TriggeredAbility(
@@ -245,24 +239,14 @@ public static class StormchasersTalentFactory
         // draw a card, then discard a card." Same filter, gated on
         // CurrentLevel >= 3. Loot body mirrors FaithlessLootingFactory.
         // ----------------------------------------------------------------
-        var level3Effect = new Effect(
+        var level3Effect = Effect.WithContext(
             $"{CardName}: Level 3 — draw a card, then discard a card",
-            () =>
+            resolution =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = resolution.You(card);
 
                 // CR 121.1 — draw one card.
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    // The "then discard" still resolves on whatever's in
-                    // hand — but if the hand is empty we no-op (CR 701.16a).
-                }
-                else
-                {
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, 1);
 
                 // CR 701.16 — discard one card. Deterministic v1: last in
                 // hand (matches Faithless Looting's policy).
@@ -285,37 +269,6 @@ public static class StormchasersTalentFactory
         triggers?.RegisterTriggeredAbility(level3Trigger);
 
         return card;
-    }
-
-    /// <summary>
-    /// Build the "Level up to <paramref name="targetLevel"/>" activated
-    /// ability (CR 716.4). Cost is <see cref="ClassState.CostFor"/>. The
-    /// resolution body re-checks the sequential gate so an out-of-order
-    /// activation no-ops without mutating state.
-    /// </summary>
-    private static ActivatedAbility BuildLevelUpAbility(
-        Enchantment card, Player owner, ClassState classState, int targetLevel)
-    {
-        var cost = classState.CostFor(targetLevel);
-
-        var effect = new Effect(
-            $"{CardName}: level up to {targetLevel}",
-            () =>
-            {
-                // CR 716.4 — sequential gate. CanLevelUpTo enforces
-                // targetLevel == CurrentLevel + 1. If a player somehow
-                // resolved Level-3 from CurrentLevel == 1 (impossible via
-                // ActionValidator + cost flow today, but defensive), no-op
-                // here — never silently skip levels.
-                classState.LevelUpTo(targetLevel);
-            });
-
-        return new ActivatedAbility(
-            source: card,
-            controller: owner,
-            costs: new ICost[] { new ManaCostCost(cost) },
-            effects: new IEffect[] { effect },
-            sorcerySpeed: true);
     }
 
     /// <summary>

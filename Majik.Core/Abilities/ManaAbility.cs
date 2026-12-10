@@ -1,4 +1,5 @@
 using Majik.Core.Mana;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 
@@ -16,7 +17,18 @@ public class ManaAbility : IManaAbility
     private readonly bool _tapsAsCost;
 
     public object Source { get; }
-    public Player Controller { get; }
+
+    private readonly Player _controller;
+
+    /// <summary>
+    /// CR 602.2, 605.3a — only the controller of an object can activate its
+    /// ability, and that is whoever controls the permanent now: a mana ability
+    /// of a permanent on the battlefield follows a control change (#4942).
+    /// For any other source (a card in hand, a player's ability) it is the
+    /// player the ability was built for.
+    /// </summary>
+    public Player Controller =>
+        Source is Cards.Permanent { Zone: Zones.ZoneType.Battlefield, Controller: { } now } ? now : _controller;
 
     // Backing field for the inspection seed. For DYNAMIC abilities whose
     // generator is side-effect-FREE (chosen-color lands reading a ColorChoice
@@ -51,22 +63,23 @@ public class ManaAbility : IManaAbility
     }
 
     /// <summary>
-    /// Optional spend-restriction stamped on every unit of mana this
-    /// ability generates (Cavern of Souls' chosen-type rider, Eldrazi
-    /// Temple's "spend only on Eldrazi spells/abilities", Mishra's
-    /// Workshop's artifact-only rider, …). <c>null</c> ⇒ vanilla mana.
-    /// CR 106.4 — the restriction is part of the mana's provenance, not
-    /// the ability itself, and applies at spend time.
-    ///
-    /// <para>The payment gate is now live: the
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> stamps this
-    /// restriction onto every colored unit this ability produces (a
-    /// <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> carrying the rider)
-    /// and treats such units as unavailable when paying a cost whose spell
-    /// the restriction doesn't satisfy. CR 106.4 — the restriction applies at
-    /// spend time, not generation time.</para>
+    /// CR 106.6 — the "Spend this mana only …" restriction of the mana this
+    /// ability makes (Cavern of Souls, Eldrazi Temple, Mishra's Workshop);
+    /// <c>null</c>: none. Each unit produced carries it
+    /// (<see cref="ManaUnit.Restriction"/>), and it is asked when the unit is
+    /// to be spent.
     /// </summary>
-    public SpendRestriction? SpendRestriction { get; }
+    public SpendRestriction? SpendRestriction { get; private set; }
+
+    /// <summary>
+    /// #4259 — stamp the printed "Spend this mana only …" restriction of the
+    /// line this ability was bound from (CR 106.4, 106.6). Used by the text
+    /// binder, which builds a restricted line's abilities with the same shapes
+    /// as an unrestricted line's and then restricts their mana. Read at every
+    /// activation, so the mana made from then on carries it.
+    /// </summary>
+    internal void RestrictSpending(SpendRestriction restriction) =>
+        SpendRestriction = restriction ?? throw new ArgumentNullException(nameof(restriction));
 
     /// <inheritdoc/>
     public ManaAbilityCost? ExtraCost { get; init; }
@@ -76,6 +89,20 @@ public class ManaAbility : IManaAbility
 
     /// <inheritdoc/>
     public bool CostSacrificesOrDiscards { get; init; }
+
+    /// <summary>
+    /// CR 602.5b, 605.1a — set when the ability reads "Activate only once each
+    /// turn": the name of its printed line, shared by the abilities one line is
+    /// built as ("Add one mana of any color" is five). Counted on the object,
+    /// as <see cref="ActivatedAbility.OnceEachTurn"/> is (CR 400.7).
+    /// </summary>
+    public string? OnceEachTurnLine { get; init; }
+
+    /// <inheritdoc/>
+    public bool IsUsedUpThisTurn =>
+        OnceEachTurnLine is { } line && Source is Cards.Card card && card.TimesActivatedOnTurn(line, TurnNow) > 0;
+
+    private int TurnNow => Controller.Game?.TurnNumber ?? 0;
 
     /// <summary>
     /// CR 605.3a / 701.21a — the cost that sacrifices a permanent the player
@@ -89,19 +116,22 @@ public class ManaAbility : IManaAbility
     /// <inheritdoc/>
     public bool CostSacrificesOnlyItsSource { get; init; }
 
+    /// <summary>CR 707.2 — makes this ability again for a copy of its source:
+    /// a mana ability's costs are closures over the source, so a copy cannot
+    /// reuse them. An ability without it is not copied.</summary>
+    public Func<Cards.Permanent, Player, ManaAbility>? RebuildFor { get; init; }
+
     /// <summary>
-    /// Optional slot-level provenance reaction (CR 106.4 — deferral #1). When
-    /// non-null, the <see cref="Majik.Core.Services.ManaAbilityActivator"/>
-    /// stamps every colored unit this ability produces with a
-    /// <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> whose source is THIS
-    /// ability and whose <c>OnSpent</c> is this delegate — so the
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> can fire the
-    /// reaction precisely when one of those units pays a cost, carrying the
-    /// object the mana was spent on (the cast card, or null). Arena of Glory's
-    /// exert ability sets this to "grant haste to a creature spell"
-    /// (CR 702.10). <c>null</c> ⇒ vanilla mana, no slot tagging.
+    /// CR 106.6 — what happens when a unit of this ability's mana is spent
+    /// (Cavern of Souls: "that spell can't be countered"; Arena of Glory's
+    /// exert: the creature spell gains haste); <c>null</c>: nothing. Each unit
+    /// produced carries it (<see cref="ManaUnit.Rider"/>).
+    /// <para>#4384 — a rider is to the spell's advantage: a payment prefers
+    /// this ability's mana for a spell the rider applies to, when the ability
+    /// costs nothing beyond tapping
+    /// (<see cref="Majik.Core.Costs.ManaPaymentResolver"/>).</para>
     /// </summary>
-    public Action<Cards.ICard?>? ProvenanceReaction { get; set; }
+    public ManaRider? Rider { get; set; }
 
     public ManaAbility(object source, Player controller, ManaCost manaGenerated, Func<bool>? canActivateCheck = null)
         : this(source, controller, manaGenerated, canActivateCheck, spendRestriction: null)
@@ -113,10 +143,8 @@ public class ManaAbility : IManaAbility
     /// spend-restriction (Cavern of Souls, Eldrazi Temple, future
     /// Mishra's Workshop). <see cref="SpendRestriction"/> is stamped on
     /// every unit produced; the payment-gate enforcement is LIVE — the
-    /// <see cref="Majik.Core.Costs.ManaPaymentResolver"/> withholds a restricted
-    /// unit the cast spell doesn't satisfy from the bucketed spend, via the
-    /// per-slot <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> ledger (CR
-    /// 106.4; see property xmldoc).
+    /// a restricted unit does not pay for a spell or ability its restriction
+    /// does not name (CR 106.6; see property xmldoc).
     /// </summary>
     public ManaAbility(
         object source,
@@ -126,7 +154,7 @@ public class ManaAbility : IManaAbility
         SpendRestriction? spendRestriction)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         ManaGenerated = manaGenerated ?? throw new ArgumentNullException(nameof(manaGenerated));
         _canActivateCheck = canActivateCheck;
         _manaGenerator = () => manaGenerated;
@@ -186,7 +214,7 @@ public class ManaAbility : IManaAbility
         Func<ManaCost>? livePreview = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _manaGenerator = manaGenerator ?? throw new ArgumentNullException(nameof(manaGenerator));
         _canActivateCheck = canActivateCheck;
         // #4126 — with no printed seed, the generator is the preview: what
@@ -225,7 +253,7 @@ public class ManaAbility : IManaAbility
         ManaCost? printedManaGenerated = null)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _manaGenerator = manaGenerator ?? throw new ArgumentNullException(nameof(manaGenerator));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
@@ -260,7 +288,7 @@ public class ManaAbility : IManaAbility
         Action<Player> additionalCostPayer)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         ManaGenerated = manaGenerated ?? throw new ArgumentNullException(nameof(manaGenerated));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
@@ -296,7 +324,7 @@ public class ManaAbility : IManaAbility
         bool tapsAsCost)
     {
         Source = source ?? throw new ArgumentNullException(nameof(source));
-        Controller = controller ?? throw new ArgumentNullException(nameof(controller));
+        _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         ManaGenerated = manaGenerated ?? throw new ArgumentNullException(nameof(manaGenerated));
         _canActivateCheck = canActivateCheck ?? throw new ArgumentNullException(nameof(canActivateCheck));
         _additionalCostPayer = additionalCostPayer ?? throw new ArgumentNullException(nameof(additionalCostPayer));
@@ -304,6 +332,9 @@ public class ManaAbility : IManaAbility
         _manaGenerator = () => manaGenerated;
         _tapsAsCost = tapsAsCost;
     }
+
+    /// <summary>Whether the activation cost includes {T}.</summary>
+    internal bool TapsAsCost => _tapsAsCost;
 
     public bool CanActivate()
     {
@@ -338,6 +369,22 @@ public class ManaAbility : IManaAbility
         {
             return false;
         }
+        if (ExtraCost?.Energy > Controller.EnergyCounters)
+        {
+            return false;
+        }
+        // CR 119.4, 119.8 — life is paid only by a player who has it and can
+        // lose it. A painland's damage is not a payment.
+        if (ExtraCost is { Life: > 0, DamageToController: 0 } paid
+            && !Majik.Core.Rules.LifePayment.CanPay(Controller, paid.Life))
+        {
+            return false;
+        }
+
+        if (IsUsedUpThisTurn)
+        {
+            return false;
+        }
 
         if (_canActivateCheck != null)
         {
@@ -362,7 +409,13 @@ public class ManaAbility : IManaAbility
 
         // Generate mana
         var mana = _manaGenerator();
+
+        // #4492 — CR 601.2h, 602.2b, 605.3: the costs that can be refused are
+        // paid before anything else happens. A refusal reverses the
+        // activation (CR 732.1): nothing tapped, sacrificed or added.
+        PayDeclaredCost();
         ManaGenerated = mana;
+        if (OnceEachTurnLine is { } line && Source is Cards.Card card) card.NoteActivatedOnTurn(line, TurnNow);
 
         // Tap the source if it's a permanent AND the printed cost
         // includes {T} (default). Wall of Roots' "Put a -0/-1 counter on
@@ -371,21 +424,15 @@ public class ManaAbility : IManaAbility
         // multiple cost-counter activations across consecutive turns.
         if (_tapsAsCost && Source is Cards.Permanent permanent)
         {
-            permanent.Tap();
+            Majik.Core.Primitives.Fx.Tap(permanent, Controller, asCost: true);
         }
 
-        // Pay any additional non-mana cost wired in via the
+        // Pay any other cost wired in via the
         // ctor (Horizon Canopy cycle "Pay 1 life", painlands' self-damage,
         // …). Runs after tapping so the failure mode (no-op for legal
         // activations) matches the rules-engine assumption that
         // CanActivate gated legality up front.
-        // #4094 — CR 106.4, 106.6: the cost is paid only with mana that may
-        // be spent on this ability, never with mana restricted to a spell.
-        if (_additionalCostPayer is not null)
-        {
-            using (Controller.PayingManaAbilityCost(Source as Cards.ICard))
-                _additionalCostPayer(Controller);
-        }
+        _additionalCostPayer?.Invoke(Controller);
 
         // CR 120.3 / 605.3 — "this land deals N damage to you" is damage from
         // the ability's source, dealt through the funnel.
@@ -395,5 +442,23 @@ public class ManaAbility : IManaAbility
         }
 
         return mana;
+    }
+
+    /// <summary>The declared mana and energy (<see cref="ManaAbilityCost"/>),
+    /// or a throw with neither paid. #4094 — CR 106.4, 106.6: only mana that
+    /// may be spent on this ability pays, never mana restricted to a
+    /// spell.</summary>
+    private void PayDeclaredCost()
+    {
+        if (ExtraCost is not { } cost) return;
+        if (cost.Energy > Controller.EnergyCounters
+            || (cost.Mana is { IsZero: false } manaCost
+                && !Payment.PayFromPool(
+                    TotalCost.OfMana(manaCost, ManaSpendContext.ForAbilityCost(Source as Cards.ICard)),
+                    PaymentContext.For(Controller)).Paid)
+            || !Controller.PayEnergy(cost.Energy))
+        {
+            throw new InvalidOperationException("Cannot pay the mana ability's cost");
+        }
     }
 }

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Cave of the Frost Dragon	hash	400f5861ac4fb5ef	
+Cave of the Frost Dragon	0	-	(no mana cost) Land
+Cave of the Frost Dragon	1	-	If you control two or more other lands, this land enters tapped.
+Cave of the Frost Dragon	2	family:tap-for-mana(W)	{T}: Add {W}.
+Cave of the Frost Dragon	3	-	{4}{W}: This land becomes a 3/4 white Dragon creature with flying until end of turn. It's still a land.

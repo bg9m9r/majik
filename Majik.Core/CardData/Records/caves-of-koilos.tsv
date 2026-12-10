@@ -1,0 +1,5 @@
+card	line	proved by	text
+Caves of Koilos	hash	b6118091bb3591b3	
+Caves of Koilos	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Caves of Koilos	1	family:tap-for-mana(C)	{T}: Add {C}.
+Caves of Koilos	2	family:tap-for-mana-and-damage(W or B;1)	{T}: Add {W} or {B}. This land deals 1 damage to you.

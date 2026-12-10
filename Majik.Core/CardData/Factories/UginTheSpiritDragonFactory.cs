@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -165,7 +166,7 @@ public static class UginTheSpiritDragonFactory
                     }
 
                     var toExile = new List<Card>();
-                    foreach (var p in players)
+                    foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                     {
                         if (p == null) continue;
                         foreach (var c in p.Zones.Battlefield.GetCards())
@@ -208,7 +209,7 @@ public static class UginTheSpiritDragonFactory
         ugin.AddAbility(new LoyaltyAbility(ugin, -10,
             new[]
             {
-                Fx.Inline("Gain 7, reanimate up to 7 permanents, draw 7", rc =>
+                Fx.Inline("Gain 7, reanimate up to 7 permanents, draw 7", async rc =>
                 {
                     // 1. Life — CR 119.3. The controller is the planeswalker's
                     // controller at resolution time.
@@ -225,15 +226,14 @@ public static class UginTheSpiritDragonFactory
                         .ToList();
                     foreach (var p in picks)
                     {
-                        controller.Zones.Graveyard.RemoveCard(p);
-                        controller.Zones.Battlefield.AddCard(p);
-                        p.SetZone(ZoneType.Battlefield);
-                        if (p is Permanent perm) perm.SetController(controller);
+                        // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                        // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                        // enters, choose") is asked.
+                        await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(p, controller, rc).ConfigureAwait(false);
                     }
 
                     // 3. Draw seven — CR 121.
                     Fx.DrawCards(controller, UltimateDrawCount);
-                    return default;
                 }),
             }));
 

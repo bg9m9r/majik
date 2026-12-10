@@ -21,12 +21,12 @@ namespace Majik.Core.CardData.Factories;
 ///    instead tap it, remove it from combat, and heal all damage on it.)"
 ///
 /// Shares the "manland" animate shape with the Worldwake / BFZ / OGW cycle
-/// (<see cref="ManlandCycleAnimateEffect"/> — Layer 4 add Creature + the
+/// (<see cref="TypeEffects.Animation"/> — Layer 4 add Creature + the
 /// animated body's subtype, keeps printed Land per CR 613.1c;
-/// <see cref="ManlandCycleBecomesPTEffect"/> — Layer 7b set base P/T), and
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> — Layer 7b set base P/T), and
 /// like <see cref="WanderingFumaroleFactory"/> the animated body ALSO gains
 /// a granted activated ability — here "{B}: Regenerate this creature"
-/// (CR 701.18) — modelled via <see cref="GrantAbilityEffect"/> (CR 613.1f —
+/// (CR 701.18) — modelled via <see cref="Majik.Core.Effects.AbilityEffects"/> grant (CR 613.1f —
 /// Layer 6 ability grant, EOT-expiring) whose granted
 /// <see cref="ActivatedAbility"/> resolution adds a regeneration shield to
 /// the bearer (<see cref="Permanent.AddRegenerationShield"/>, same primitive
@@ -121,23 +121,19 @@ public static class SpawningPoolFactory
 
                 // Layer 4 — add Creature + Skeleton. Printed Land stays
                 // (CR 613.1c — "It's still a land"). No keyword grants.
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Skeleton },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Skeleton }));
 
                 // Layer 7b — set base P/T 1/1.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, Power, Toughness));
 
                 // Layer 6 — grant "{B}: Regenerate this creature" until end
                 // of turn (CR 613.1f). EOT-expiring. Resolution adds a
                 // regeneration shield (CR 701.18 / 701.15a) to the bearer,
                 // same primitive as Mortivore's "{B}: Regenerate Mortivore".
-                effectsInPlay.Register(new GrantAbilityEffect(
-                    source: land,
-                    targetSelector: () => land,
-                    abilityFactory: bearer => new ActivatedAbility(
+                effectsInPlay.Register(AbilityEffects.Gains(land, GrantedAbility.Activated("{B}: Regenerate this creature.",
+                    bearer => new ActivatedAbility(
                         source: bearer,
                         controller: owner,
                         costs: new ICost[] { new ManaCostCost("{B}") },
@@ -146,8 +142,7 @@ public static class SpawningPoolFactory
                             new Effect(
                                 $"{CardName}: regenerate this creature",
                                 () => bearer.AddRegenerationShield()),
-                        }),
-                    expiresAtEndOfTurn: true));
+                        }))));
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Skyscanner	hash	84caf283cdef2f72	
+Skyscanner	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact Creature — Thopter 1/1
+Skyscanner	1	family:combat-keyword(flying)	Flying
+Skyscanner	2	family:enters-draw(1)	When this creature enters, draw a card.

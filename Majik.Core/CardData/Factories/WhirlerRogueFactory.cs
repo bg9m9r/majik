@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -62,7 +63,7 @@ namespace Majik.Core.CardData.Factories;
 ///   118.12 — printed-word tap-as-cost, not a {T} symbol). On resolution the
 ///   factory reads <see cref="ActivatedAbility.ChosenTargets"/> and, when the
 ///   choice is a battlefield <see cref="Creature"/>, registers a single-target
-///   <see cref="CombatRestrictionEffect"/> with
+///   <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/> (CR 509.1c) against the
 ///   supplied <see cref="ContinuousEffectsService"/>. The restriction carries
 ///   the default <c>expiresAtEndOfTurn = true</c> — "this turn" (CR 514.2
@@ -134,11 +135,11 @@ public static class WhirlerRogueFactory
         //   "When this creature enters, create two 1/1 colorless Thopter
         //    artifact creature tokens with flying."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create two 1/1 colourless Thopter tokens (flying)",
-            () =>
+            ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
 
                 for (var i = 0; i < ThopterCount; i++)
@@ -189,13 +190,13 @@ public static class WhirlerRogueFactory
                 if (unblockableAbility.ChosenTargets.Count == 0) return;
                 if (unblockableAbility.ChosenTargets[0].Count == 0) return;
 
-                if (unblockableAbility.ChosenTargets[0][0] is not Creature target)
+                if (unblockableAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                     return; // CR 608.2b — illegal / non-creature target → no-op
                 if (target.Zone != ZoneType.Battlefield)
                     return; // target left the battlefield in response
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                effectsInPlay.Register(new CombatRestrictionEffect(
+                effectsInPlay.Register(RuleEffects.Cant(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });
@@ -210,11 +211,7 @@ public static class WhirlerRogueFactory
             effects: new IEffect[] { unblockableEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             });
 
         card.AddAbility(unblockableAbility);

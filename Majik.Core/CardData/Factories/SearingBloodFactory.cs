@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -103,7 +104,7 @@ public static class SearingBloodFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -119,7 +120,7 @@ public static class SearingBloodFactory
     private static void Resolve(object raw, TriggerManager? triggers)
     {
         // CR 608.2b — illegal target / non-Creature resolver → no-op.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // 1. CR 119 — 2 damage to the target creature.
@@ -141,6 +142,9 @@ public static class SearingBloodFactory
         // fence — a creature that already died earlier this turn isn't
         // retroactively counted). CR 700.4 — Battlefield→Graveyard = dies.
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+        // CR 603.7c / 400.7 — "that creature" is this object: the same card back
+        // on the battlefield and dying is another creature.
+        var seared = About.Watching(target);
         var damageEffect = new Effect(
             $"{CardName}: 3 damage to {controllerAtResolution.Name} ({target.Name} died this turn)",
             // CR 119 — this is *damage* to the player (relevant for lifelink /
@@ -151,8 +155,9 @@ public static class SearingBloodFactory
         var delayed = new DelayedTriggeredAbility(
             source: target,
             controller: controllerAtResolution,
+            about: seared,
             condition: new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.Card, target)
+                (e, _) => seared.IsAbout(e)
                           && e.FromZone == ZoneType.Battlefield
                           && e.ToZone == ZoneType.Graveyard
                           && e.Timestamp > resolvedAt),

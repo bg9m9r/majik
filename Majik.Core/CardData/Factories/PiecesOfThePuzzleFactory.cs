@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -182,23 +183,20 @@ public static class PiecesOfThePuzzleFactory
         // deterministic fallback: the first eligible cards, up to two.
         var toHand = new List<ICard>();
         var remainingEligible = new List<ICard>(eligible);
-        var agent = ctx.AgentFor(caster);
-
         for (var i = 0; i < MaxToHand && remainingEligible.Count > 0; i++)
         {
             ICard? pick;
-            if (agent != null)
+            if (ctx.Decisions.IsSeated(caster))
             {
-                pick = await agent.ChooseLibraryPickAsync(
-                    ctx.Game,
-                    candidates: remainingEligible,
-                    kindLabel: "instant or sorcery card to put into your hand")
+                pick = await ctx.Decisions.FromLookedAtAsync(
+                    caster, ctx.Game, revealed, remainingEligible,
+                    "instant or sorcery card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false);
 
                 // Defensive: only accept a pick the agent was actually offered.
                 // A null / out-of-pool return is treated as declining the
                 // remaining "up to" picks (CR 122.1c).
-                if (pick == null || !remainingEligible.Contains(pick))
+                if (pick == null)
                 {
                     break;
                 }

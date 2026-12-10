@@ -7,6 +7,8 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -143,10 +145,10 @@ public static class BristlyBillSpineSowerFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
 
-                target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });
 
         landfallTrigger = new TriggeredAbility(
@@ -157,12 +159,7 @@ public static class BristlyBillSpineSowerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Buff),
             });
 
         card.AddAbility(landfallTrigger);
@@ -192,14 +189,14 @@ public static class BristlyBillSpineSowerFactory
                 // battlefield, but read counts before mutating so additions
                 // don't compound on themselves).
                 var creatures = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Select(c => (creature: c, count: c.Counters.Count(CounterType.PlusOnePlusOne)))
                     .ToList();
 
                 foreach (var (creature, count) in creatures)
                 {
                     if (count > 0)
-                        creature.Counters.Add(CounterType.PlusOnePlusOne, count);
+                        CountersService.Add(creature, CounterType.PlusOnePlusOne, count);
                 }
             });
 

@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -106,7 +107,7 @@ public static class MazemindTomeFactory
         // ----------------------------------------------------------------
         var scryEffect = new Effect(
             "Mazemind Tome: put a page counter (Scry 1)",
-            () => tome.Counters.Add(CounterType.Page));
+            () => CountersService.Add(tome, CounterType.Page, byEffect: false)); // printed as a cost (CR 614.16)
 
         var scryAbility = new ActivatedAbility(
             source: tome,
@@ -121,18 +122,12 @@ public static class MazemindTomeFactory
         // ----------------------------------------------------------------
         var drawEffect = new Effect(
             "Mazemind Tome: put a page counter, draw a card",
-            () =>
+            async rc =>
             {
-                tome.Counters.Add(CounterType.Page);
+                CountersService.Add(tome, CounterType.Page, byEffect: false); // printed as a cost (CR 614.16)
 
-                var controller = tome.Controller ?? owner;
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(controller, top);
+                var controller = rc.You(tome);
+                await Fx.DrawCardsAsync(controller, 1, rc).ConfigureAwait(false);
             });
 
         var drawAbility = new ActivatedAbility(
@@ -154,11 +149,14 @@ public static class MazemindTomeFactory
         // Declarative state_when_counters_ge condition (rising-edge over
         // "≥4 Page counters"), evaluated after each SBA pass.
         // ----------------------------------------------------------------
-        var thresholdEffect = new Effect(
+        var thresholdEffect = Effect.WithContext(
             "Mazemind Tome: exile it; if you do, gain 4 life",
-            () =>
+            ctx =>
             {
-                var controller = tome.Controller ?? owner;
+                // CR 400.7 — "exile it": the Tome that triggered, no later object.
+                if (!ctx.SourceIsStillThatPermanent(tome)) return;
+
+                var controller = ctx.You(tome);
 
                 // CR 603.8 "exile it". Move battlefield → exile directly
                 // (same direct-zone posture as Nihil Spellbomb's exile).
@@ -166,7 +164,7 @@ public static class MazemindTomeFactory
                 if (tome.Zone == ZoneType.Battlefield)
                 {
                     controller.Zones.Battlefield.RemoveCard(tome);
-                    owner.Zones.Exile.AddCard(tome);
+                    tome.Owner!.Zones.Exile.AddCard(tome);
                     tome.SetZone(ZoneType.Exile);
                     exiled = true;
                 }
@@ -175,7 +173,7 @@ public static class MazemindTomeFactory
                 // actually happened (it could have left the battlefield first).
                 if (exiled)
                 {
-                    controller.GainLife(4);
+                    Fx.GainLife(controller, 4);
                 }
             });
 

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Nettlecyst	hash	c760689d580dc0ef	
+Nettlecyst	0	-	{3} Artifact — Equipment
+Nettlecyst	1	-	Living weapon
+Nettlecyst	2	-	Equipped creature gets +1/+1 for each artifact and/or enchantment you control.
+Nettlecyst	3	family:equip({2})	Equip {2}

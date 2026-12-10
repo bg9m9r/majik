@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -198,10 +199,8 @@ public static class SeasonedPyromancerFactory
     // --- ETB body (discard two, draw two, token per nonland discarded) ----
     private static async ValueTask ResolveEtbTriggerAsync(Creature card, Player owner, ZoneService? zoneService, ResolutionContext ctx)
     {
-        var controller = card.Controller ?? owner;
-        var agent = ctx.AgentFor(controller);
-
-        var discarded = await DiscardNAsync(controller, agent, EtbDiscardCount).ConfigureAwait(false);
+        var controller = ctx.You(card);
+        var discarded = await DiscardNAsync(controller, ctx.Decisions, EtbDiscardCount).ConfigureAwait(false);
         DrawN(controller, EtbDrawCount);
 
         // CR 305.1 / CR 205.2a — only nonland discards create a token.
@@ -214,7 +213,7 @@ public static class SeasonedPyromancerFactory
         }
     }
 
-    private static async ValueTask<List<ICard>> DiscardNAsync(Player controller, IPlayerAgent? agent, int count)
+    private static async ValueTask<List<ICard>> DiscardNAsync(Player controller, IDecisions decisions, int count)
     {
         // CR 701.16. Same agent-or-fallback policy as CatharticReunion.
         var discarded = new List<ICard>(count);
@@ -223,7 +222,7 @@ public static class SeasonedPyromancerFactory
             var hand = controller.Zones.Hand.GetCards().ToList();
             if (hand.Count == 0) break;
 
-            var pick = await PickDiscardAsync(agent, controller, hand).ConfigureAwait(false);
+            var pick = await PickDiscardAsync(decisions, controller, hand).ConfigureAwait(false);
 
             controller.Zones.Hand.RemoveCard(pick);
             controller.Zones.Graveyard.AddCard(pick);
@@ -233,29 +232,18 @@ public static class SeasonedPyromancerFactory
         return discarded;
     }
 
-    private static async ValueTask<ICard> PickDiscardAsync(IPlayerAgent? agent, Player controller, List<ICard> hand)
+    private static async ValueTask<ICard> PickDiscardAsync(IDecisions decisions, Player controller, List<ICard> hand)
     {
-        if (agent == null) return hand[^1];
-        var pick = await agent.ChooseFromHandAsync(controller, hand, BotIntent.Discard)
+        if (!decisions.IsSeated(controller)) return hand[^1];
+        return await decisions.FromHandAsync(controller, hand, BotIntent.Discard, otherwise: hand[^1])
             .ConfigureAwait(false);
-        if (pick == null || pick.Zone != ZoneType.Hand) return hand[^1];
-        return pick;
     }
 
     private static void DrawN(Player controller, int count)
     {
         // CR 121.1. Empty library: stamp the SBA loss flag (CR 704.5b)
         // and short-circuit remaining draws.
-        for (var i = 0; i < count; i++)
-        {
-            var top = controller.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null)
-            {
-                controller.MarkTriedToDrawFromEmptyLibrary();
-                break;
-            }
-            Fx.CompleteDraw(controller, top);
-        }
+        Fx.DrawCards(controller, count);
     }
 
     // --- Graveyard-activated body (CR 113.6 / 307.5) ----------------------

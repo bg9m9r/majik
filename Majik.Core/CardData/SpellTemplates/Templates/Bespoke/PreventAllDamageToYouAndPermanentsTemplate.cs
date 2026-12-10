@@ -53,9 +53,9 @@ public sealed class PreventAllDamageToYouAndPermanentsTemplate : ISpellTemplate
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => new IEffect[]
             {
-                new Effect("prevent-all-damage-to-you-and-permanents", () =>
+                Effect.WithContext("prevent-all-damage-to-you-and-permanents", rc =>
                 {
-                    bus.Register(new PreventAllDamageToYouAndYourPermanentsShield(caster));
+                    bus.Register(new PreventAllDamageToYouAndYourPermanentsShield(rc.YouOf(caster)));
                 }),
             });
     }

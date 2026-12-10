@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,9 +36,10 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DemolitionFieldBinderTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly ContinuousEffectsService _effects = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
 
     private const string DemolitionFieldOracle =
         "{T}: Add {C}.\n{2}, {T}, Sacrifice this land: Destroy target nonbasic land an opponent controls. " +
@@ -47,14 +49,13 @@ public class DemolitionFieldBinderTests
     private static CardEntity Entity(string name, string oracle, string typeLine = "Land")
         => new() { Name = name, TypeLine = typeLine, OracleText = oracle };
 
-    private static Land Basic(Player owner, string name, CardSubtype subtype)
+    private Land Basic(Player owner, string name, CardSubtype subtype)
     {
         var land = new Land(name,
             supertypes: new[] { CardSupertype.Basic },
             subtypes: new[] { subtype });
         land.SetOwner(owner);
-        owner.Zones.Library.AddCard(land);
-        land.SetZone(ZoneType.Library);
+        _game.Place(owner, land, ZoneType.Library);
         return land;
     }
 
@@ -90,15 +91,14 @@ public class DemolitionFieldBinderTests
         var target = new Land("Wasteland");
         target.SetOwner(_bob);
         target.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
         var field = new Land("Demolition Field") { Owner = _alice, Controller = _alice };
-        _alice.Zones.Battlefield.AddCard(field);
-        field.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, field);
 
         var ability = BindAndGetDestroyAbility(field);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
+        EachPlayerSearches();
         ability.Resolve();
 
         // Destroy half.
@@ -117,11 +117,11 @@ public class DemolitionFieldBinderTests
     }
 
     [Fact]
-    public void Resolve_IllegalTarget_OnlyActivatorTutors()
+    public void Resolve_IllegalTarget_NobodyTutors()
     {
         // Targeting the activator's OWN land is illegal ("an opponent
-        // controls"). The destroy half does nothing → there is no "that land's
-        // controller" tutor. The activator still may tutor a basic.
+        // controls"). With its only target illegal the ability does nothing,
+        // the activator's own search included (CR 608.2b).
         var alicePlains = Basic(_alice, "Plains", CardSubtype.Plains);
         var bobIsland = Basic(_bob, "Island", CardSubtype.Island);
 
@@ -129,20 +129,25 @@ public class DemolitionFieldBinderTests
             supertypes: new[] { CardSupertype.Legendary }, subtypes: null);
         ownLand.SetOwner(_alice);
         ownLand.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(ownLand);
-        ownLand.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ownLand);
 
         var field = new Land("Demolition Field") { Owner = _alice, Controller = _alice };
-        _alice.Zones.Battlefield.AddCard(field);
-        field.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, field);
 
         var ability = BindAndGetDestroyAbility(field);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { ownLand } });
         ability.Resolve();
 
         ownLand.Zone.Should().Be(ZoneType.Battlefield);
-        alicePlains.Zone.Should().Be(ZoneType.Battlefield);
+        alicePlains.Zone.Should().Be(ZoneType.Library);
         bobIsland.Zone.Should().Be(ZoneType.Library);
+    }
+
+    /// <summary>Both "may search" prompts are answered yes.</summary>
+    private void EachPlayerSearches()
+    {
+        _game.Script(_alice).QueueYesNo(true);
+        _game.Script(_bob).QueueYesNo(true);
     }
 
     [Fact]
@@ -151,15 +156,14 @@ public class DemolitionFieldBinderTests
         var target = new Land("Wasteland");
         target.SetOwner(_bob);
         target.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
         var field = new Land("Demolition Field") { Owner = _alice, Controller = _alice };
-        _alice.Zones.Battlefield.AddCard(field);
-        field.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, field);
 
         var ability = BindAndGetDestroyAbility(field);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
+        EachPlayerSearches();
 
         Action act = () => ability.Resolve();
         act.Should().NotThrow();

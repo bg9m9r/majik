@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -35,13 +36,13 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - <b>Static "equipped creature gets +2/+2"</b> — <see cref="AttachedBoostEffect"/>
+/// - <b>Static "equipped creature gets +2/+2"</b> — <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>
 ///   at Layer 7c (CR 613 Layer 7c). The effect reads
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping transfers
 ///   the boost without re-registration. Mirrors
 ///   <see cref="SwordOfFireAndIceFactory"/> / <see cref="LavaspurBootsFactory"/>.
 /// - <b>"has flying and first strike"</b> (CR 702.9 / CR 702.7) — two Layer-6
-///   <see cref="GrantAbilityEffect"/> instances (CR 613.1f) re-projecting fresh
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances (CR 613.1f) re-projecting fresh
 ///   <see cref="KeywordAbility"/>("Flying") / ("First strike") onto the live
 ///   equipped creature. The selectors read <see cref="Permanent.AttachedTo"/>
 ///   at sync time, so re-equipping transfers the grants; detach / LTB revoke
@@ -123,28 +124,20 @@ public static class MaulOfTheSkyclavesFactory
         // --------------------------------------------------------------
         // "Equipped creature gets +2/+2 and has flying and first strike."
         // All three gate on the source being on the battlefield AND
-        // attached (effect IsActive checks / GrantAbilityEffect selector).
+        // attached (effect IsActive checks / layer 6 grant selector).
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
 
             // CR 702.9 — grant Flying (CR 613.1f, Layer 6 ability-adding).
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility("Flying", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Flying")));
 
             // CR 702.7 — grant First strike (CR 613.1f, Layer 6). Keyword
             // string is "First strike" to match CombatAbilities.HasFirstStrike.
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility("First strike", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("First strike")));
         }
 
         // --------------------------------------------------------------
@@ -164,11 +157,11 @@ public static class MaulOfTheSkyclavesFactory
             return ReferenceEquals(e.Card, card);
         });
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: this Equipment entered — attach to target creature you control",
-            () =>
+            rc =>
             {
-                var ctrl = card.Controller ?? owner;
+                var ctrl = rc.You(card);
 
                 // Honour any agent-supplied target; else deterministic
                 // first-creature pick (same posture as the rest of the
@@ -199,17 +192,14 @@ public static class MaulOfTheSkyclavesFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    CandidateGatherer: _ =>
-                        owner.Zones.Battlefield.GetCards()
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you control",
+                        static view => (view.Viewer).Zones.Battlefield.GetCards()
                             .OfType<Creature>()
-                            .Where(c => ReferenceEquals(c.Controller, owner))
+                            .Where(c => ReferenceEquals(c.Controller, view.Viewer))
                             .Cast<object>()
-                            .ToList()),
+                            .ToList())),
             });
 
         card.AddAbility(etbTrigger);
@@ -222,8 +212,7 @@ public static class MaulOfTheSkyclavesFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

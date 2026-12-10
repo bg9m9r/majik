@@ -1,7 +1,9 @@
+using Majik.Core.Tests.Helpers;
 using System.Collections.Generic;
 using System.Linq;
 using FluentAssertions;
 using Majik.Core.Abilities;
+using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -113,7 +115,7 @@ public class DestinySpinnerFactoryTests
         var ability = spinner.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var effect in ability.Effects) effect.Execute();
 
-        var pt = RegisteredEffects(effects).OfType<ManlandCycleBecomesPTEffect>().Single();
+        var pt = RegisteredEffects(effects).AnimatedBasePts().Single();
         pt.NewPower.Should().Be(2, "X = enchantments you control (Destiny Spinner + aura)");
         pt.NewToughness.Should().Be(2);
         pt.ExpiresAtEndOfTurn.Should().BeTrue("the animation lasts until end of turn (CR 514.2)");

@@ -1,12 +1,14 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -49,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 /// <c>Min: 0</c> (the "may" / "X can be 0" floor), <c>Max</c> = number of black
 /// cards in hand, <c>Optional: true</c>. X = the number actually revealed; that
 /// count is then fed as the (negated) delta into the SAME Layer-7c
-/// <see cref="PumpUntilEndOfTurnEffect"/> primitive the declarative
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> primitive the declarative
 /// <c>pump_target</c> verb registers — i.e. −X/−X until end of turn (CR 611 /
 /// CR 514.2). X = 0 ⇒ no reveal, no pump (the rider's "If you do" gate fails).
 ///
@@ -69,7 +71,7 @@ namespace Majik.Core.CardData.Factories;
 ///   a <see cref="CardRevealedEvent"/> when an <see cref="IEventBus"/> is wired.
 /// - X &gt; 0 and the chosen creature is still a battlefield
 ///   <see cref="Creature"/> ⇒ register a −X/−X
-///   <see cref="PumpUntilEndOfTurnEffect"/> on its own
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on its own
 ///   <see cref="Permanent.ActiveEffects"/> (auto-expires at cleanup; a creature
 ///   whose toughness drops to 0 or less dies to SBAs, CR 704.5f). CR 608.2b — an
 ///   illegal target at resolution (gone / no longer a creature) fizzles the
@@ -125,7 +127,7 @@ public static class NightshadeAssassinFactory
 
         var etbEffect = new Effect(
             $"{CardName}: you may reveal X black cards; target creature gets -X/-X until EOT",
-            async rc => await ResolveEtbAsync(rc, owner, etb, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false));
+            async rc => await ResolveEtbAsync(rc, card, etb, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false));
 
         etb = new TriggeredAbility(
             source: card,
@@ -136,17 +138,15 @@ public static class NightshadeAssassinFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: GatherCreatureTargets(owner).Cast<object>().ToList(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .OfType<Creature>()
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(etb);
@@ -158,23 +158,23 @@ public static class NightshadeAssassinFactory
     /// <summary>
     /// Snapshot the controller-visible creature target set at trigger-creation
     /// time. Production callers refresh via
-    /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
+    /// target filter at resolution.
     /// </summary>
-    private static IReadOnlyList<Creature> GatherCreatureTargets(Player owner) =>
-        owner.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
+    private static IReadOnlyList<Creature> GatherCreatureTargets(Player you) =>
+        you.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
 
     /// <summary>
     /// Resolve the ETB. Prompts the controller for the reveal-count X (any
     /// number of black cards in hand, 0..N — CR 117.x "you may reveal X"), emits
     /// a <see cref="CardRevealedEvent"/> per revealed card (CR 701.16), then —
     /// if X &gt; 0 and the chosen target is still a battlefield creature
-    /// (CR 608.2b) — registers a −X/−X <see cref="PumpUntilEndOfTurnEffect"/>
+    /// (CR 608.2b) — registers a −X/−X <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
     /// (CR 611 / CR 514.2).
     /// </summary>
     private static async ValueTask ResolveEtbAsync(
-        ResolutionContext rc, Player owner, TriggeredAbility? etb, IEventBus? eventBus)
+        ResolutionContext rc, Creature card, TriggeredAbility? etb, IEventBus? eventBus)
     {
-        var controller = (rc.Source as Permanent)?.Controller ?? rc.Controller ?? owner;
+        var controller = rc.You(card);
 
         // The pool of black cards currently in the controller's hand (CR 105.2c —
         // "black" is the card's color; CardColors.GetColors honours color
@@ -203,7 +203,7 @@ public static class NightshadeAssassinFactory
 
         // Pick the chosen target (production: agent-set ChosenTargets; fallback:
         // first creature on the controller's battlefield).
-        var target = PickTarget(owner, etb);
+        var target = PickTarget(controller, etb);
         if (target == null) return;
 
         // CR 608.2b — illegal-on-resolution check: the −X/−X fizzles cleanly even
@@ -214,7 +214,7 @@ public static class NightshadeAssassinFactory
         // CR 611 / CR 514.2 — register −X/−X until end of turn on the creature's
         // own ActiveEffects. SBAs (CR 704.5f) destroy a creature whose toughness
         // is 0 or less.
-        target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, -x, -x));
+        target.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(target, -x, -x));
     }
 
     /// <summary>
@@ -230,8 +230,7 @@ public static class NightshadeAssassinFactory
     {
         if (blackInHand.Count == 0) return Array.Empty<ICard>();
 
-        var agent = rc.AgentFor(controller);
-        if (agent == null)
+        if (!rc.Decisions.IsSeated(controller))
         {
             // Deterministic fallback — reveal every black card (max X).
             return blackInHand;
@@ -246,17 +245,9 @@ public static class NightshadeAssassinFactory
             Intent: BotIntent.Removal,
             Optional: true);
 
-        var chosen = await agent.ChooseAsync(rc.Game!, req, rc.Ct).ConfigureAwait(false);
-
-        // Sanitise: distinct cards drawn from the black-hand pool only.
-        var pool = new HashSet<ICard>(blackInHand);
-        var seen = new HashSet<ICard>();
-        var result = new List<ICard>(blackInHand.Count);
-        foreach (var o in chosen)
-        {
-            if (o is ICard c && pool.Contains(c) && seen.Add(c)) result.Add(c);
-        }
-        return result;
+        var chosen = await rc.Decisions.Ask(DeclarativeChoice.Of(controller, rc.Game, req), rc.Ct)
+            .ConfigureAwait(false);
+        return chosen.Cast<ICard>().ToList();
     }
 
     /// <summary>
@@ -266,7 +257,7 @@ public static class NightshadeAssassinFactory
     /// (deterministic single-arg dispatcher posture — mirrors
     /// <see cref="AcidicSlimeFactory"/>).
     /// </summary>
-    private static Creature? PickTarget(Player owner, TriggeredAbility? etb)
+    private static Creature? PickTarget(Player you, TriggeredAbility? etb)
     {
         if (etb != null
             && etb.ChosenTargets.Count > 0
@@ -276,6 +267,6 @@ public static class NightshadeAssassinFactory
             return chosen;
         }
 
-        return GatherCreatureTargets(owner).FirstOrDefault();
+        return GatherCreatureTargets(you).FirstOrDefault();
     }
 }

@@ -8,6 +8,8 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -28,8 +30,8 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="RagingRavineFactory"/>: unconditional ETB-tapped (CR 614.1c),
 /// two mana abilities (one per colour, CR 605.1), and a {cost}: animate-
 /// until-EOT <see cref="ActivatedAbility"/> whose resolution registers a
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature + Ox
-/// subtype) and a <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — set
+/// <see cref="TypeEffects.Animation"/> (Layer 4 — add Creature + Ox
+/// subtype) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set
 /// base P/T 2/2), both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 /// so <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2
 /// cleanup step) lifts the animation.
@@ -155,14 +157,12 @@ public static class RestlessBivouacFactory
                 // Layer 4 — add Creature type + Ox subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Ox },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Ox }));
 
                 // Layer 7b — set base P/T 2/2.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -205,7 +205,7 @@ public static class RestlessBivouacFactory
                 if (!target.HasType(CardType.Creature)) return;
                 if (!ReferenceEquals(target.Controller, land.Controller)) return;
 
-                target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });
 
         attackTrigger = new TriggeredAbility(
@@ -216,12 +216,7 @@ public static class RestlessBivouacFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.CreatureYouControl(), BotIntent.Buff),
             });
 
         land.AddAbility(attackTrigger);

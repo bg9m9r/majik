@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dread Statuary	hash	c6549fc78a284a9b	
+Dread Statuary	0	-	(no mana cost) Land
+Dread Statuary	1	family:tap-for-mana(C)	{T}: Add {C}.
+Dread Statuary	2	-	{4}: This land becomes a 4/2 Golem artifact creature until end of turn. It's still a land.

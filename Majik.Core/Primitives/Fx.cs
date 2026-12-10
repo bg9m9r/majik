@@ -82,7 +82,7 @@ public static class Fx
     /// damage when it is not the resolving object's own source. A null source
     /// is the resolving object's source.
     /// </summary>
-    public static void DealDamageAny(object target, int amount, Creature? source)
+    public static void DealDamageAny(object target, int amount, Permanent? source)
     {
         if (amount <= 0) return;
         DamageFunnel.Deal(target, amount, source);
@@ -177,17 +177,24 @@ public static class Fx
     /// damage, dealt through <see cref="DamageFunnel"/> (#3991).
     /// </para>
     /// </summary>
-    public static void Fight(Creature? a, Creature? b)
+    public static void Fight(Permanent? a, Permanent? b)
     {
         if (a is null || b is null) return;
+        // CR 701.14b — a creature that left the battlefield or is no longer a
+        // creature does not fight, and then neither deals damage.
+        if (!CurrentTypes.IsCreatureOnBattlefield(a) || !CurrentTypes.IsCreatureOnBattlefield(b)) return;
 
         // CR 701.12a — snapshot both powers before any damage applies so the
-        // exchange is genuinely simultaneous.
-        var aPower = a.Power;
-        var bPower = b.Power;
+        // exchange is genuinely simultaneous. #4352 — either fighter may be a
+        // land animated into a creature: its power comes from the layers.
+        var aPower = a.GetEffectivePower();
+        var bPower = b.GetEffectivePower();
 
         DealFightDamage(a, b, aPower);
         DealFightDamage(b, a, bPower);
+
+        if ((a.Controller ?? a.Owner) is { } fighter)
+            EventBusRegistry.Get(fighter)?.Publish(new KeywordActionEvent(KeywordActionFamilies.Fight, fighter, 1, [a, b]));
     }
 
     /// <summary>
@@ -198,7 +205,7 @@ public static class Fx
     /// <c>CombatFlow.DealDamageToCreature</c>'s keyword handling without the
     /// combat-only riders (first/double strike, trample, combat-damage event).
     /// </summary>
-    private static void DealFightDamage(Creature source, Creature target, int amount)
+    private static void DealFightDamage(Permanent source, Permanent target, int amount)
     {
         if (amount <= 0) return;
         // #3991 — through the funnel: wither / infect counters, deathtouch and
@@ -207,26 +214,49 @@ public static class Fx
     }
 
     // ------------------------------------------------------------------
-    // Life (CR 119.3 / 119.4) — passthroughs to Player.
+    // Life (CR 119) — the one funnel for life changes (#4617). Gain, loss
+    // and payment all go through the player's replacement step and publish
+    // one LifeChangedEvent per change. Damage reaches the same step from
+    // DamageFunnel (CR 120.3a, 702.15b).
     // ------------------------------------------------------------------
 
     /// <summary>CR 119.3 — <paramref name="player"/> gains
-    /// <paramref name="amount"/> life. Negative amounts no-op (matching
-    /// <see cref="Player.GainLife"/>'s contract).</summary>
+    /// <paramref name="amount"/> life, as replaced (CR 614, 616.1; "can't gain
+    /// life", CR 119.7). Zero or less is no event.</summary>
     public static void GainLife(Player player, int amount)
     {
-        if (player is null) throw new ArgumentNullException(nameof(player));
+        ArgumentNullException.ThrowIfNull(player);
         if (amount <= 0) return;
         player.GainLife(amount);
     }
 
     /// <summary>CR 119.3 — <paramref name="player"/> loses
-    /// <paramref name="amount"/> life. Negative amounts no-op.</summary>
+    /// <paramref name="amount"/> life, as replaced (CR 614, 616.1; "can't lose
+    /// life", CR 119.8). Zero or less is no event.</summary>
     public static void LoseLife(Player player, int amount)
     {
-        if (player is null) throw new ArgumentNullException(nameof(player));
+        ArgumentNullException.ThrowIfNull(player);
         if (amount <= 0) return;
         player.LoseLife(amount);
+    }
+
+    /// <summary>
+    /// CR 119.4 — <paramref name="player"/> pays <paramref name="amount"/> life
+    /// for a cost or a "you may pay": they lose that much life and one
+    /// <see cref="LifePaidEvent"/> is published. Paying 0 is no event. The
+    /// caller asks <see cref="Rules.LifePayment.CanPay"/> first (CR 118.3,
+    /// 119.4): costs are checked before any of them is paid.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">CR 119.8 — the player can't
+    /// lose life, so nothing can be paid.</exception>
+    public static void PayLife(Player player, int amount, IEventBus? eventBus = null)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        if (amount <= 0) return;
+        if (player.Replacements?.Prohibits(new Majik.Core.Effects.LifeLossIntent(player, amount)) == true)
+            throw new InvalidOperationException($"{player.Name} can't lose life, so can't pay it");
+        player.LoseLife(amount);
+        (eventBus ?? player.Bus)?.Publish(new LifePaidEvent(player, amount, wasCost: true));
     }
 
     // ------------------------------------------------------------------
@@ -238,23 +268,47 @@ public static class Fx
     /// card of <paramref name="player"/>'s library) moves to their hand, and
     /// a <see cref="CardDrawnEvent"/> is published for it, so "whenever a
     /// player draws a card" triggers, miracle (CR 702.94) and the per-turn
-    /// draw tally see it. Every draw goes through here: the draw step,
-    /// <see cref="DrawCards(Player,int)"/>, <see cref="DrawCardsAsync"/>
-    /// and the cards that move the top card themselves
-    /// (<c>CardDrawScanTests</c> fails on one that does not). A replaced
-    /// draw (Dredge) never reaches it, so it publishes nothing.
+    /// draw tally see it. Private (#5298): the one draw primitive,
+    /// <see cref="DrawCards(Player,int)"/> or <see cref="DrawCardsAsync"/>, is
+    /// the only caller, after the draw replacements (CR 614.1a, 702.52a) and
+    /// the empty-library flag (CR 704.5b); <c>CardDrawScanTests</c> fails on
+    /// any other call. A replaced draw (Dredge) never reaches it, so it
+    /// publishes nothing.
     /// </summary>
     /// <param name="eventBus">Optional explicit bus; otherwise the player's
     /// registered bus (<see cref="EventBusRegistry.Get(Player?)"/>), and no
     /// publish when none is registered.</param>
-    public static void CompleteDraw(Player player, ICard card, IEventBus? eventBus = null)
+    private static void CompleteDraw(Player player, ICard card, IEventBus? eventBus = null)
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
         if (card is null) throw new ArgumentNullException(nameof(card));
         player.Zones.Library.RemoveCard(card);
         player.Zones.Hand.AddCard(card);
         card.SetZone(ZoneType.Hand);
+        // CR 614.6 / 903.9b — a commander its owner put into the command zone
+        // instead was not put into a hand: no card was drawn.
+        if (card.Zone != ZoneType.Hand) return;
         (eventBus ?? EventBusRegistry.Get(player))?.Publish(new CardDrawnEvent(card, player));
+    }
+
+    /// <summary>
+    /// CR 121.1, 704.5b — the last step of one draw, after the replacement
+    /// effects have had their say (<see cref="DrawCards(Player,int)"/> and
+    /// <see cref="DrawCardsAsync"/> are the only callers): the top card of the
+    /// library is drawn, or, with no card to draw, the player is flagged for
+    /// the state-based loss. This is the one place that sets the flag. Returns
+    /// the card drawn, or null for an empty library.
+    /// </summary>
+    private static ICard? DrawTopCard(Player player)
+    {
+        var top = player.Zones.Library.GetCards().FirstOrDefault();
+        if (top is null)
+        {
+            player.MarkTriedToDrawFromEmptyLibrary();
+            return null;
+        }
+        CompleteDraw(player, top);
+        return top;
     }
 
     /// <summary>
@@ -315,13 +369,8 @@ public static class Fx
                 }
             }
 
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top is null)
-            {
-                player.MarkTriedToDrawFromEmptyLibrary();
-                break;
-            }
-            CompleteDraw(player, top);
+            var top = DrawTopCard(player);
+            if (top is null) break;
             drawn.Add(top);
         }
         return drawn;
@@ -366,45 +415,11 @@ public static class Fx
                 }
             }
 
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top is null)
-            {
-                player.MarkTriedToDrawFromEmptyLibrary();
-                break;
-            }
-            CompleteDraw(player, top);
+            var top = DrawTopCard(player);
+            if (top is null) break;
             drawn.Add(top);
         }
         return drawn;
-    }
-
-    /// <summary>
-    /// CR 701.16 — <paramref name="player"/> discards up to
-    /// <paramref name="count"/> cards from hand. v1 deterministic
-    /// first-card-in-hand pick (agent-driven choice is deferred — same
-    /// gap as Faithless Looting / Liliana of the Veil). Empty-hand halts
-    /// the loop cleanly. Returns the cards actually discarded in discard
-    /// order.
-    ///
-    /// <para>Each card discarded routes through <see cref="DiscardCard"/>,
-    /// which performs the hand→graveyard move AND publishes a
-    /// <see cref="DiscardedEvent"/> (<c>wasCost: false</c> — this is an
-    /// effect discard) so "Whenever you discard a card …" triggers fire.</para>
-    /// </summary>
-    public static IReadOnlyList<ICard> Discard(Player player, int count)
-    {
-        if (player is null) throw new ArgumentNullException(nameof(player));
-        if (count <= 0) return Array.Empty<ICard>();
-
-        var discarded = new List<ICard>(count);
-        for (var i = 0; i < count; i++)
-        {
-            var pick = player.Zones.Hand.GetCards().FirstOrDefault();
-            if (pick is null) break;
-            DiscardCard(player, pick, wasCost: false);
-            discarded.Add(pick);
-        }
-        return discarded;
     }
 
     /// <summary>
@@ -418,7 +433,7 @@ public static class Fx
     /// observe the post-move state.
     ///
     /// <para>EVERY real discard route funnels through here: effect discards
-    /// (<see cref="Discard(Player, int)"/>), the discard-cost surface in
+    /// (<see cref="DiscardChoice"/>), the discard-cost surface in
     /// <c>Majik.Core/Costs/</c>, and the cleanup-step max-hand-size trim
     /// (<c>TurnDriver.DiscardToMaximumHandSizeAsync</c>, CR 514.1).</para>
     /// </summary>
@@ -475,6 +490,7 @@ public static class Fx
             var dest = replaced?.ToZone ?? requestedDest;
             player.Zones.Hand.RemoveCard(card);
             AddToZone(player, card, dest);
+            replaced?.CompleteExile(card);
             landedZone = dest;
         }
         else if (card.Zone == ZoneType.Hand)
@@ -616,39 +632,10 @@ public static class Fx
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
 
-        // Snapshot the peeked cards BEFORE Apply mutates the library
-        // ordering, so the SurveilEvent carries the cards the player
-        // actually saw (matches "look at the top N cards" wording).
-        var peeked = SurveilAction.Peek(player, n);
-        SurveilAction.Apply(player, n, decision);
-
-        var bus = eventBus ?? EventBusRegistry.Get(player);
-        bus?.Publish(new SurveilEvent(player, n, peeked));
+        // SurveilAction.Apply is the one entry point: it publishes the
+        // SurveilEvent with the cards the player saw.
+        SurveilAction.Apply(player, n, decision, eventBus);
     }
-
-    /// <summary>
-    /// CR 701.40 — <paramref name="creature"/> explores under
-    /// <paramref name="controller"/>'s control: reveal the top card of the
-    /// controller's library; a land goes to hand, otherwise a +1/+1 counter
-    /// is placed on the exploring permanent and the revealed card is kept on
-    /// top or put into the graveyard (controller's choice, via the registered
-    /// agent). Publishes a <see cref="CreatureExploredEvent"/> after resolving
-    /// so "Whenever a creature you control explores" triggers fire. Thin
-    /// re-export of <see cref="ExploreAction.ExploreAsync"/> — agent /
-    /// replacement bus / event bus / zone service all default to their
-    /// registries when not supplied.
-    /// </summary>
-    public static ValueTask Explore(
-        ICard creature,
-        Player controller,
-        Majik.Core.Game.GameContext? game = null,
-        IPlayerAgent? agent = null,
-        ReplacementBus? replacements = null,
-        IEventBus? eventBus = null,
-        ZoneService? zones = null,
-        CancellationToken ct = default)
-        => ExploreAction.ExploreAsync(
-            creature, controller, agent, game, replacements, eventBus, zones, ct);
 
     // ------------------------------------------------------------------
     // Zone moves (CR 400.7 / 701.20) — aliases for the helpers that
@@ -680,10 +667,13 @@ public static class Fx
 
     /// <summary>
     /// CR 701.20 — bounce <paramref name="permanent"/> from the
-    /// battlefield to its owner's hand. Routes through
-    /// <see cref="ZoneService.MoveCard"/> when <paramref name="zones"/>
-    /// is supplied so LTB / ETB events fire and replacement effects can
-    /// rewrite the move; otherwise uses raw-zone fallback.
+    /// battlefield to its owner's hand. The move is the zone service's
+    /// (<see cref="ZoneService.MoveCard"/>), so replacement effects can
+    /// rewrite it and it is announced once with last-known information
+    /// (CR 614, 603.10a): <paramref name="zones"/> when supplied, else the
+    /// service of the game the owner is seated in (#4999: a caller that
+    /// passed none moved the card with no event, so nothing saw it leave).
+    /// Only a card in no game is moved by hand.
     /// </summary>
     public static void BounceToHand(ICard permanent, ZoneService? zones = null)
     {
@@ -691,6 +681,7 @@ public static class Fx
         var owner = permanent.Owner;
         if (owner is null) return;
 
+        zones ??= ZoneServiceRegistry.Get(owner);
         if (zones is not null)
         {
             zones.MoveCard(permanent, permanent.Zone, ZoneType.Hand, owner);
@@ -714,22 +705,52 @@ public static class Fx
     public static void ReturnFromGraveyardToBattlefield(
         ICard card,
         Player newController,
-        ZoneService? zones = null)
+        ZoneService? zones = null,
+        bool entersTapped = false)
     {
         if (card is null) throw new ArgumentNullException(nameof(card));
         if (newController is null) throw new ArgumentNullException(nameof(newController));
 
         if (zones is not null)
         {
-            zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, newController);
+            zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, newController, entersTapped);
             return;
         }
+
+        if (entersTapped) { ZoneService.PutOntoBattlefieldTapped(card, newController, zones: null); return; }
 
         var owner = card.Owner ?? newController;
         owner.Zones.Graveyard.RemoveCard(card);
         newController.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
         if (card is Permanent perm) perm.SetController(newController);
+    }
+
+    /// <summary>
+    /// <see cref="ReturnFromGraveyardToBattlefield"/> on the awaited move
+    /// (#4710): a choice the returning permanent makes as it enters (CR
+    /// 614.1c "you may pay 2 life or it enters tapped", CR 614.12 "as this
+    /// enters, choose") is asked through <paramref name="ctx"/>. An effect that
+    /// can return a card with such a choice uses this one.
+    /// </summary>
+    public static async ValueTask ReturnFromGraveyardToBattlefieldAsync(
+        ICard card,
+        Player newController,
+        ResolutionContext ctx,
+        ZoneService? zones = null,
+        bool entersTapped = false)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (zones is null)
+        {
+            ReturnFromGraveyardToBattlefield(card, newController, zones, entersTapped);
+            return;
+        }
+
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(newController);
+        await zones.MoveCardAsync(card, ZoneType.Graveyard, ZoneType.Battlefield, ctx, newController, entersTapped)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -762,51 +783,45 @@ public static class Fx
     /// <see cref="OracleSpellBinder.MoveToGraveyard(ICard, ZoneMoveReason)"/>
     /// with <see cref="ZoneMoveReason.Sacrifice"/> so the binder skips
     /// the Indestructible (CR 702.12b) / regeneration (CR 701.15c)
-    /// gates — sacrifice is not a "destroy" effect.
+    /// gates — sacrifice is not a "destroy" effect. In a game the sacrifice is
+    /// announced with the move (<see cref="PermanentSacrificedEvent"/>, #5315), so
+    /// no caller needs a bus for the aristocrat payoffs to see it.
     /// </summary>
     public static void Sacrifice(ICard permanent)
-        => OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Sacrifice);
+    {
+        ArgumentNullException.ThrowIfNull(permanent);
+        // CR 701.21a — only a permanent is sacrificed: a card that has left the
+        // battlefield stays where it is.
+        if (permanent.Zone != ZoneType.Battlefield) return;
+        OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Sacrifice);
+    }
+
+    /// <summary><see cref="SacrificeIfYouControl(ICard, Player)"/>
+    /// for a resolving ability's "sacrifice it": nothing happens to a source
+    /// that has left the battlefield, also when it is back (CR 400.7).</summary>
+    public static bool SacrificeIfYouControl(ResolutionContext ctx, ICard permanent, Player you)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.SourceIsStillThatPermanent(permanent) && SacrificeIfYouControl(permanent, you);
+    }
 
     /// <summary>
-    /// CR 701.16 — sacrifice <paramref name="permanent"/> AND publish a
-    /// dedicated <see cref="PermanentSacrificedEvent"/> on
-    /// <paramref name="eventBus"/> so "whenever a/an [opponent] sacrifices
-    /// …" aristocrat triggers (It That Betrays, Mayhem Devil, Writhing
-    /// Chrysalis) fire with the correct sacrifice-only firing semantics —
-    /// distinct from a destroy / SBA death, which the bare
-    /// <see cref="Sacrifice(ICard)"/> overload (publishing nothing) can't
-    /// be told apart from.
-    ///
-    /// <para>
-    /// The sacrificing player (<paramref name="sacrificingPlayer"/>) is the
-    /// permanent's controller at sacrifice time (CR 701.16a). Token-ness is
-    /// snapshotted BEFORE the move (the permanent may be cleaned up as an
-    /// SBA the instant it hits the graveyard, CR 111.7), and the event is
-    /// published AFTER the zone move so a payoff that pulls the sacrificed
-    /// card back (It That Betrays) reads it from the graveyard. Like the
-    /// bare overload the move routes through
-    /// <see cref="OracleSpellBinder.MoveToGraveyard(ICard, ZoneMoveReason)"/>
-    /// with <see cref="ZoneMoveReason.Sacrifice"/> (bypasses Indestructible
-    /// / regeneration — sacrifice is not a "destroy" effect).
-    /// </para>
+    /// CR 701.21a — "sacrifice this" for <paramref name="you"/>, the resolving
+    /// ability's controller (#4225): a player can sacrifice only a permanent
+    /// they control, so if <paramref name="permanent"/> has left the
+    /// battlefield or another player controls it now (control changed while
+    /// the ability waited on the stack), nothing happens. Otherwise it is
+    /// sacrificed (<see cref="Sacrifice(ICard)"/>: to its owner's graveyard,
+    /// CR 400.3, announced by the game's zone service, #5315). Returns whether
+    /// it was sacrificed.
     /// </summary>
-    public static void Sacrifice(ICard permanent, Player sacrificingPlayer, IEventBus eventBus)
+    public static bool SacrificeIfYouControl(ICard permanent, Player you)
     {
         if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (sacrificingPlayer is null) throw new ArgumentNullException(nameof(sacrificingPlayer));
-        if (eventBus is null) throw new ArgumentNullException(nameof(eventBus));
-
-        // CR 111.7 — a token snapshotted before the move; once it reaches
-        // the graveyard it ceases to exist as a state-based action, so the
-        // flag (and any "nontoken" filtering downstream) must be read while
-        // the permanent is still the live object on the battlefield.
-        var wasToken = permanent is Permanent p && p.IsToken;
-
-        OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Sacrifice);
-
-        // CR 701.16 — publish AFTER the zone move so the sacrificed card is
-        // already in the graveyard for a steal-on-sacrifice payoff.
-        eventBus.Publish(new PermanentSacrificedEvent(permanent, sacrificingPlayer, wasToken));
+        if (you is null) throw new ArgumentNullException(nameof(you));
+        if (permanent.Zone != ZoneType.Battlefield || !ReferenceEquals(permanent.Controller, you)) return false;
+        Sacrifice(permanent);
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -835,52 +850,78 @@ public static class Fx
     }
 
     // ------------------------------------------------------------------
-    // Counters (CR 122) — passthrough to CounterCollection.Add/Remove.
+    // Counters (CR 122) — both ways go through CountersService; putting is
+    // CountersService.Add.
     // ------------------------------------------------------------------
-
-    /// <summary>CR 122 — place <paramref name="amount"/> counters of
-    /// <paramref name="type"/> on <paramref name="permanent"/>.
-    /// Negative amounts no-op (use <see cref="RemoveCounter"/> instead).
-    /// </summary>
-    public static void PlaceCounter(Permanent permanent, CounterType type, int amount = 1)
-    {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (amount <= 0) return;
-        permanent.Counters.Add(type, amount);
-    }
 
     /// <summary>CR 122 — remove <paramref name="amount"/> counters of
     /// <paramref name="type"/> from <paramref name="permanent"/>.
     /// Negative amounts no-op.</summary>
-    public static void RemoveCounter(Permanent permanent, CounterType type, int amount = 1)
-    {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (amount <= 0) return;
-        permanent.Counters.Remove(type, amount);
-    }
+    public static void RemoveCounter(Permanent permanent, CounterType type, int amount = 1) =>
+        Majik.Core.Services.CountersService.Remove(permanent, type, amount);
 
     // ------------------------------------------------------------------
-    // Tap / Untap (CR 701.21 / 701.27).
+    // Tap / Untap (CR 701.26) — the one way a permanent becomes tapped or
+    // untapped (#4616). "Put onto the battlefield tapped" is neither: it is the
+    // status the permanent enters with (CR 110.5b), given by the zone move
+    // (ZoneService.PutOntoBattlefieldTapped).
     // ------------------------------------------------------------------
 
-    /// <summary>CR 701.21 — tap <paramref name="permanent"/>. No-op if
-    /// already tapped. <paramref name="causedBy"/> (optional) attributes the
-    /// tap to the player who caused it, so "whenever you tap …" triggers
-    /// (Solitary Sanctuary, CR 603.2) can scope to their own controller.</summary>
-    public static void Tap(Permanent permanent, Player? causedBy = null)
+    /// <summary>
+    /// CR 701.26a — tap <paramref name="permanent"/> and announce it once
+    /// (<see cref="Majik.Core.Domain.DomainEvents.PermanentTappedEvent"/>, the
+    /// "becomes tapped" event, CR 603.2e). Nothing happens to a permanent that
+    /// is already tapped.
+    /// </summary>
+    /// <param name="permanent">The permanent to tap.</param>
+    /// <param name="causedBy">The player who taps it: the controller of the
+    /// spell or ability, the payer of the cost, the attacking player (CR
+    /// 508.1f). "Whenever you tap …" reads it. Null only when no player
+    /// does.</param>
+    /// <param name="asCost">CR 107.5, 118.3 — the tap pays a cost: a permanent
+    /// that can't be tapped throws instead of doing nothing.</param>
+    /// <returns>Whether it became tapped.</returns>
+    public static bool Tap(Permanent permanent, Player? causedBy, bool asCost = false)
     {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
-        if (permanent.IsTapped) return; // CR 701.21a — already tapped: no-op.
+        ArgumentNullException.ThrowIfNull(permanent);
+        if (permanent.IsTapped || !HasTappedStatus(permanent))
+        {
+            if (asCost) throw new InvalidOperationException($"{permanent.Name} can't be tapped to pay a cost");
+            return false;
+        }
         permanent.Tap(causedBy);
+        return true;
     }
 
-    /// <summary>CR 701.27 — untap <paramref name="permanent"/>. No-op if
-    /// already untapped.</summary>
-    public static void Untap(Permanent permanent)
+    /// <summary>
+    /// CR 701.26b — untap <paramref name="permanent"/> and announce it once
+    /// (<see cref="Majik.Core.Domain.DomainEvents.PermanentUntappedEvent"/>).
+    /// Nothing happens to a permanent that is already untapped. CR 122.1d — with
+    /// a stun counter on it, one is removed instead and it stays tapped,
+    /// whatever would untap it. "Doesn't untap during your untap step" (CR
+    /// 502.3) restricts that step only, which asks
+    /// <see cref="Majik.Core.Effects.UntapStepRestrictions"/> before it calls
+    /// this.
+    /// </summary>
+    /// <returns>Whether it became untapped.</returns>
+    public static bool Untap(Permanent permanent)
     {
-        if (permanent is null) throw new ArgumentNullException(nameof(permanent));
+        ArgumentNullException.ThrowIfNull(permanent);
+        if (!permanent.IsTapped || !HasTappedStatus(permanent)) return false;
+        if (permanent.Counters.Count(CounterType.Stun) > 0)
+        {
+            RemoveCounter(permanent, CounterType.Stun);
+            return false;
+        }
         permanent.Untap();
+        return true;
     }
+
+    // CR 110.5d — a card in one of these zones is neither tapped nor untapped.
+    // Library is not listed: it is also the zone of an object never placed.
+    private static bool HasTappedStatus(Permanent permanent) =>
+        permanent.Zone is not (ZoneType.Hand or ZoneType.Graveyard or ZoneType.Exile
+            or ZoneType.Stack or ZoneType.Sideboard);
 
     // ------------------------------------------------------------------
     // Tokens (CR 111) — passthroughs to TokenFactory.
@@ -896,7 +937,13 @@ public static class Fx
     /// <see cref="TokenFactory.CreateClue"/>. Modelled as Investigate
     /// (CR 701.18) for callers that just need a one-shot Investigate.</summary>
     public static Artifact Investigate(Player controller, ZoneService? zones = null)
-        => TokenFactory.CreateClue(controller, zones);
+    {
+        ArgumentNullException.ThrowIfNull(controller);
+        var clue = TokenFactory.CreateClue(controller, zones);
+        EventBusRegistry.Get(controller)?.Publish(
+            new KeywordActionEvent(KeywordActionFamilies.Investigate, controller, 1, [clue]));
+        return clue;
+    }
 
     /// <summary>CR 111 — create a Food token. Aliases
     /// <see cref="TokenFactory.CreateFood"/>.</summary>
@@ -922,14 +969,14 @@ public static class Fx
     /// <summary>
     /// CR 106.4 — add the mana parsed from <paramref name="manaShortForm"/>
     /// (e.g. <c>"BBB"</c>, <c>"{R}{R}"</c>) to <paramref name="player"/>'s
-    /// mana pool. Empty / whitespace adds nothing. Backs the DSL
-    /// <c>AddMana</c> resolve-kind (ritual-shaped spells).
+    /// mana pool, as mana <paramref name="source"/> produced (CR 106.3) that
+    /// empties with the step. Empty / whitespace adds nothing.
     /// </summary>
-    public static void AddMana(Player player, string manaShortForm)
+    public static void AddMana(Player player, string manaShortForm, ObjectRef source)
     {
         if (player is null) throw new ArgumentNullException(nameof(player));
         if (string.IsNullOrWhiteSpace(manaShortForm)) return;
-        player.AddManaToPool(ManaCost.Parse(manaShortForm));
+        player.AddManaToPool(ManaCost.Parse(manaShortForm), source, Majik.Core.Mana.ManaDuration.Step);
     }
 
     // ------------------------------------------------------------------
@@ -943,13 +990,13 @@ public static class Fx
     /// CR 701.50 — <paramref name="creature"/> connives
     /// <paramref name="amount"/> times (draw then discard; a +1/+1 counter
     /// per nonland discard). No-op for <paramref name="amount"/> ≤ 0.
-    /// Aliases <see cref="ConniveAction.ApplyN"/>.
+    /// Aliases <see cref="ConniveAction.ApplyNAsync"/>.
     /// </summary>
-    public static void Connive(Creature creature, int amount = 1)
+    public static async ValueTask ConniveAsync(Permanent creature, int amount = 1)
     {
         if (creature is null) throw new ArgumentNullException(nameof(creature));
         if (amount <= 0) return;
-        ConniveAction.ApplyN(creature, amount);
+        await ConniveAction.ApplyNAsync(creature, amount).ConfigureAwait(false);
     }
 
     // ------------------------------------------------------------------
@@ -957,6 +1004,25 @@ public static class Fx
     // resolve body as `new Effect("...", () => Effects.DealDamageAny(t, 3))`
     // without having to import the Abilities namespace just for `Effect`.
     // ------------------------------------------------------------------
+
+    /// <summary>
+    /// "Draw N cards" in an ability or spell of <paramref name="source"/>: its
+    /// controller as it resolves draws (CR 603.3a, 109.5, 121.1), never a
+    /// player kept from when the card was built, so a permanent controlled by
+    /// a player who does not own it draws for that player (#5000).
+    /// <paramref name="whenNoneIsKnown"/> is for an effect run by hand, with a
+    /// context that has no controller, against a card that has none either.
+    /// </summary>
+    public static IEffect ControllerDraws(ICard source, int count, string description, Player? whenNoneIsKnown = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new Effect(description, async ctx =>
+        {
+            var you = (Player?)ctx.Controller ?? source.Controller ?? source.Owner ?? whenNoneIsKnown
+                ?? throw new InvalidOperationException($"{source.Name} has no controller or owner");
+            await DrawCardsAsync(you, count, ctx).ConfigureAwait(false);
+        });
+    }
 
     /// <summary>
     /// Build a one-shot <see cref="IEffect"/> wrapping

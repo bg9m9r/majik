@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -27,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Same shape as <see cref="SwordOfFireAndIceFactory"/> /
 /// <see cref="SwordOfFeastAndFamineFactory"/>: AttachedBoostEffect at
-/// Layer 7c for +2/+2, GrantAbilityEffect re-projecting
+/// Layer 7c for +2/+2, layer 6 grant re-projecting
 /// <see cref="ProtectionAbility"/>("green") /
 /// ProtectionAbility("white") onto the equipped creature at Layer 6,
 /// and a <see cref="CombatDamageDealtEvent"/>-keyed
@@ -122,7 +123,7 @@ public static class SwordOfHearthAndHomeFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
         }
 
         // --------------------------------------------------------------
@@ -131,14 +132,8 @@ public static class SwordOfHearthAndHomeFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("green")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("white")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("green")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("white")));
         }
         else
         {
@@ -162,7 +157,7 @@ public static class SwordOfHearthAndHomeFactory
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (combatTrigger == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // 1) Exile target creature you control, then return it.
                 //    "Another" — must not be the equipped creature
@@ -200,11 +195,7 @@ public static class SwordOfHearthAndHomeFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("another target creature you control")),
             });
 
         card.AddAbility(combatTrigger);
@@ -215,8 +206,7 @@ public static class SwordOfHearthAndHomeFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 
@@ -291,14 +281,7 @@ public static class SwordOfHearthAndHomeFactory
 
         if (pick != null)
         {
-            player.Zones.Library.RemoveCard(pick);
-            player.Zones.Battlefield.AddCard(pick);
-            pick.SetZone(ZoneType.Battlefield);
-            pick.SetController(player);
-            if (pick is Permanent perm)
-            {
-                if (!perm.IsTapped) perm.Tap();
-            }
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, player, Majik.Core.Services.ZoneServiceRegistry.Get(player));
         }
         // CR 701.20a — shuffle whether or not a card was found.
         Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(player, "sword-of-hearth-and-home");

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Karplusan Forest	hash	18dd6314de3c3f1d	
+Karplusan Forest	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Karplusan Forest	1	family:tap-for-mana(C)	{T}: Add {C}.
+Karplusan Forest	2	family:tap-for-mana-and-damage(R or G;1)	{T}: Add {R} or {G}. This land deals 1 damage to you.

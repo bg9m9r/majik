@@ -1,9 +1,12 @@
+using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -123,8 +126,8 @@ public static class HydroelectricLaboratoryFactory
         {
             replacements.Register(new ConditionalEntersTappedReplacement(
                 land,
-                entersUntappedIf: (controller, self) =>
-                    TryPayLifeOrEnterTapped(controller, self)));
+                entersUntappedIfAsync: (controller, self, ctx) =>
+                    TryPayLifeOrEnterTapped(controller, self, ctx)));
         }
 
         return land;
@@ -141,7 +144,7 @@ public static class HydroelectricLaboratoryFactory
     /// <returns><c>true</c> ⇒ land enters untapped (life was paid).
     /// <c>false</c> ⇒ enters tapped (declined, no agent, or insufficient
     /// life).</returns>
-    private static bool TryPayLifeOrEnterTapped(Player controller, ICard self)
+    private static async ValueTask<bool> TryPayLifeOrEnterTapped(Player controller, ICard self, ResolutionContext ctx)
     {
         _ = self;
 
@@ -150,8 +153,7 @@ public static class HydroelectricLaboratoryFactory
         // life payment — SBAs handle the loss afterward).
         if (!Majik.Core.Rules.LifePayment.CanPay(controller, LifeCost)) return false;
 
-        var agent = AgentRegistry.Get(controller);
-        if (agent == null)
+        if (!ctx.Decisions.IsSeated(controller))
         {
             // No agent registered — default to declining the optional payment
             // so the land enters tapped. Matches the shape-only posture of the
@@ -162,11 +164,12 @@ public static class HydroelectricLaboratoryFactory
         bool wantsToPay;
         try
         {
-            wantsToPay = agent.ChooseOptionalAsync(
+            wantsToPay = await ctx.Decisions.MayAsync(
+                controller, ctx.Game,
                 question: $"Pay {LifeCost} life so {CardName} enters untapped?",
                 intent: BotIntent.LoseLife | BotIntent.CostToDecline, CardName,
-                ct: default)
-                .GetAwaiter().GetResult();
+                ct: ctx.Ct)
+                .ConfigureAwait(false);
         }
         catch
         {
@@ -178,7 +181,7 @@ public static class HydroelectricLaboratoryFactory
 
         // CR 118.8 — pay the life. Run through Player.LoseLife so combat / SBA
         // listeners observe the life change.
-        controller.LoseLife(LifeCost);
+        Fx.PayLife(controller, LifeCost);
         return true;
     }
 }

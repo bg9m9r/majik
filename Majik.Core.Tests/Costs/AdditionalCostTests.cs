@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -17,6 +18,8 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class AdditionalCostTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Tap_ValidPermanent_CreatesTapCost()
     {
@@ -43,9 +46,9 @@ public class AdditionalCostTests
     public void CanPay_TapCost_UntappedPermanent_ReturnsTrue()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = player };
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(player, permanent);
         // CR 302.6 — a creature's {T} cost is only payable once it sheds
         // summoning sickness; clear it so this test isolates the untapped /
         // tapped distinction.
@@ -63,9 +66,9 @@ public class AdditionalCostTests
     public void CanPay_TapCost_TappedPermanent_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = player };
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(player, permanent);
         permanent.Tap();
         var cost = AdditionalCost.Tap(permanent);
 
@@ -80,9 +83,9 @@ public class AdditionalCostTests
     public void Pay_TapCost_TapsPermanent()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = player };
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(player, permanent);
         // CR 302.6 — clear summoning sickness so the {T} cost is payable;
         // this test asserts that paying it taps the permanent.
         permanent.ClearSummoningSickness();
@@ -119,7 +122,7 @@ public class AdditionalCostTests
     public void CanPay_PayLifeCost_SufficientLife_ReturnsTrue()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var cost = AdditionalCost.PayLife(5);
 
         // Act
@@ -133,7 +136,8 @@ public class AdditionalCostTests
     public void CanPay_PayLifeCost_InsufficientLife_ReturnsFalse()
     {
         // Arrange
-        var player = new Player("Alice", 3);
+        var player = _game.Alice;
+        player.SetLifeTotal(3);
         var cost = AdditionalCost.PayLife(5);
 
         // Act
@@ -147,7 +151,7 @@ public class AdditionalCostTests
     public void Pay_PayLifeCost_ReducesLifeTotal()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var cost = AdditionalCost.PayLife(5);
 
         // Act
@@ -182,18 +186,17 @@ public class AdditionalCostTests
     public void Pay_SacrificeCost_WithEventBus_PublishesPermanentSacrificedEvent()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2);
         permanent.SetOwner(player);
         permanent.SetController(player);
-        player.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(player, permanent);
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var sacrificed = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
 
-        var cost = AdditionalCost.Sacrifice(permanent, bus);
+        var cost = AdditionalCost.Sacrifice(permanent);
 
         // Act
         cost.Pay(player);
@@ -223,14 +226,13 @@ public class AdditionalCostTests
     {
         // Arrange — a sacrifice cost constructed WITHOUT a bus (the way the
         // class-(b) tail factories build it once the seam lands).
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2);
         permanent.SetOwner(player);
         permanent.SetController(player);
-        player.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(player, permanent);
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var sacrificed = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
 
@@ -258,12 +260,11 @@ public class AdditionalCostTests
     {
         // Arrange — bus-less cost, central seam called WITHOUT a bus: legacy
         // publish-nothing posture, but the sacrifice still resolves.
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2);
         permanent.SetOwner(player);
         permanent.SetController(player);
-        player.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(player, permanent);
 
         var cost = AdditionalCost.Sacrifice(permanent);
 
@@ -275,50 +276,42 @@ public class AdditionalCostTests
     }
 
     [Fact]
-    public void IBusAwareCost_SeamBus_TakesPrecedence_OverConstructionBus_NoDoublePublish()
+    public void IBusAwareCost_SacrificeIsAnnouncedOnce_ByTheGamePayingIt()
     {
-        // Arrange — a cost built WITH a construction bus, then ALSO paid via
-        // the central seam with a DIFFERENT bus. The cost must publish exactly
-        // once (no double-fire), on the seam's bus: the bus of the game paying
-        // the cost. The construction bus is the game the card was built in,
-        // which in a bot's simulated copy is the live game (#4001).
-        var player = new Player("Alice", 20);
+        // Arrange — a sacrifice cost paid via the central seam. The sacrifice is
+        // announced exactly once, by the zone service of the game paying the cost
+        // (a cost holds no bus of its own: a bot's simulated copy shares costs with
+        // the live game, #4001).
+        var player = _game.Alice;
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2);
         permanent.SetOwner(player);
         permanent.SetController(player);
-        player.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(player, permanent);
 
-        var ctorBus = new EventBus();
-        var ctorSeen = new List<PermanentSacrificedEvent>();
-        ctorBus.Subscribe<PermanentSacrificedEvent>(ctorSeen.Add);
-
-        var seamBus = new EventBus();
+        var seamBus = _game.Services.EventBus;
         var seamSeen = new List<PermanentSacrificedEvent>();
         seamBus.Subscribe<PermanentSacrificedEvent>(seamSeen.Add);
 
-        var cost = AdditionalCost.Sacrifice(permanent, ctorBus);
+        var cost = AdditionalCost.Sacrifice(permanent);
 
         // Act
         new CostPayment().PayCosts(
             player, new ICost[] { cost }, Majik.Core.Mana.ManaSpendContext.None, seamBus);
 
-        // Assert — exactly one publish, on the seam bus only.
+        // Assert — exactly one announcement, on the game's bus.
         permanent.Zone.Should().Be(ZoneType.Graveyard);
         seamSeen.Should().ContainSingle();
-        ctorSeen.Should().BeEmpty();
     }
 
     [Fact]
     public void Pay_SacrificeCost_NoEventBus_PublishesNothing_StillSacrifices()
     {
         // Arrange
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2);
         permanent.SetOwner(player);
         permanent.SetController(player);
-        player.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(player, permanent);
 
         var cost = AdditionalCost.Sacrifice(permanent);
 
@@ -339,13 +332,13 @@ public class AdditionalCostTests
     public void RebindSource_TapCost_Matching_TapsNewPermanent_NotOld()
     {
         // Arrange — a {T} cost captured on permanent A.
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var a = new Creature("Grizzly Bears", "1G", 2, 2) { Controller = player };
-        a.SetZone(ZoneType.Battlefield);
+        _game.Place(player, a);
         a.ClearSummoningSickness();
 
         var b = new Creature("Llanowar Elves", "G", 1, 1) { Controller = player };
-        b.SetZone(ZoneType.Battlefield);
+        _game.Place(player, b);
         b.ClearSummoningSickness();
 
         var cost = AdditionalCost.Tap(a);
@@ -365,19 +358,17 @@ public class AdditionalCostTests
     public void RebindSource_SacrificeCost_Matching_SacrificesNewPermanent_NotOld()
     {
         // Arrange — a sacrifice cost captured on permanent A.
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         var a = new Creature("Grizzly Bears", "1G", 2, 2);
         a.SetOwner(player);
         a.SetController(player);
-        player.Zones.Battlefield.AddCard(a);
-        a.SetZone(ZoneType.Battlefield);
+        _game.Place(player, a);
 
         var b = new Creature("Llanowar Elves", "G", 1, 1);
         b.SetOwner(player);
         b.SetController(player);
-        player.Zones.Battlefield.AddCard(b);
-        b.SetZone(ZoneType.Battlefield);
+        _game.Place(player, b);
 
         var cost = AdditionalCost.Sacrifice(a);
 
@@ -480,7 +471,7 @@ public class AdditionalCostTests
     [Fact]
     public void CanPay_RemoveCounters_SufficientCounters_ReturnsTrue()
     {
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var bearer = new Creature("Etched Oracle", "{4}", 0, 0) { Controller = player };
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 4);
         var cost = AdditionalCost.RemoveCounters(bearer, CounterType.PlusOnePlusOne, 4);
@@ -491,7 +482,7 @@ public class AdditionalCostTests
     [Fact]
     public void CanPay_RemoveCounters_InsufficientCounters_ReturnsFalse()
     {
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var bearer = new Creature("Etched Oracle", "{4}", 0, 0) { Controller = player };
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 3);
         var cost = AdditionalCost.RemoveCounters(bearer, CounterType.PlusOnePlusOne, 4);
@@ -502,7 +493,7 @@ public class AdditionalCostTests
     [Fact]
     public void CanPay_RemoveCounters_WrongCounterType_ReturnsFalse()
     {
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var bearer = new Creature("Etched Oracle", "{4}", 0, 0) { Controller = player };
         bearer.Counters.Add(CounterType.Charge, 4);
         var cost = AdditionalCost.RemoveCounters(bearer, CounterType.PlusOnePlusOne, 4);
@@ -513,7 +504,7 @@ public class AdditionalCostTests
     [Fact]
     public void Pay_RemoveCounters_RemovesTheDeclaredCounters()
     {
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var bearer = new Creature("Etched Oracle", "{4}", 0, 0) { Controller = player };
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 5);
         var cost = AdditionalCost.RemoveCounters(bearer, CounterType.PlusOnePlusOne, 4);
@@ -527,7 +518,7 @@ public class AdditionalCostTests
     [Fact]
     public void RemoveCounters_PaidThroughCentralCostPaymentSeam_RemovesCounters()
     {
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var bearer = new Creature("Etched Oracle", "{4}", 0, 0) { Controller = player };
         bearer.Counters.Add(CounterType.PlusOnePlusOne, 4);
         var cost = AdditionalCost.RemoveCounters(bearer, CounterType.PlusOnePlusOne, 4);
@@ -542,7 +533,7 @@ public class AdditionalCostTests
     {
         // Arrange — a "remove four +1/+1" cost captured on A; both bearers
         // carry counters.
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var a = new Creature("Etched Oracle", "{4}", 0, 0) { Controller = player };
         a.Counters.Add(CounterType.PlusOnePlusOne, 4);
         var b = new Creature("Spike Feeder", "{2}{G}", 0, 0) { Controller = player };

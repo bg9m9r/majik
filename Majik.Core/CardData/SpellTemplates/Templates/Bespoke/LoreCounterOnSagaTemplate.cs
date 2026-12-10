@@ -4,6 +4,8 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -43,10 +45,11 @@ public sealed class LoreCounterOnSagaTemplate : ISpellTemplate
     {
         var put = @params.TryGetValue("verb", out var v) && v == "put";
         var caster = ctx.Caster;
-        var request = TargetRequest.ControllerScoped(
-            "target Saga you control", 1, 1, caster,
-            (controller, _) => controller.Zones.Battlefield.GetCards()
-                .OfType<Permanent>().Where(p => p.SagaState != null).Cast<object>().ToList());
+        var request = TargetRequest.For(
+                TargetSpec.Matching(
+                    "target Saga you control",
+                    static view => view.Viewer.Zones.Battlefield.GetCards()
+                        .OfType<Permanent>().Where(p => p.SagaState != null).Cast<object>().ToList()));
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
             TargetRequests: new[] { request },
@@ -55,12 +58,12 @@ public sealed class LoreCounterOnSagaTemplate : ISpellTemplate
                 var target = ctx.Resolver(p.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect(put ? "put a lore counter on target Saga" : "remove a lore counter from target Saga", () =>
+                    new Effect(put ? "put a lore counter on target Saga" : "remove a lore counter from target Saga", async rc =>
                     {
                         if (target is not Permanent { SagaState: { } saga } perm) return;
-                        if (!ReferenceEquals(perm.Controller, caster)) return;
-                        if (put) saga.AdvanceAndChapter();
-                        else if (saga.LoreCounters > 0) perm.Counters.Remove(CounterType.Loyalty, 1);
+                        if (!ReferenceEquals(perm.Controller, rc.YouOf(caster))) return;
+                        if (put) await saga.AdvanceAndChapterAsync(byEffect: true).ConfigureAwait(false);
+                        else if (saga.LoreCounters > 0) CountersService.Remove(perm, CounterType.Loyalty, 1);
                     }),
                 };
             });

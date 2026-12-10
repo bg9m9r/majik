@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -28,19 +29,17 @@ namespace Majik.Core.CardData.Factories;
 /// - 2/2 Legendary Creature — Otter Rogue, mana cost {1}{U}{R},
 ///   owner/controller wired. Stats / supertype / subtypes come from the JSON
 ///   definition.
-/// - <b>Prowess on Bria itself</b> (CR 702.108) — wired via
-///   <see cref="ProwessFactory.Build"/> when a
-///   <see cref="ContinuousEffectsService"/> is supplied; the prowess trigger
-///   is registered with the <see cref="TriggerManager"/> when provided. Same
-///   wiring shape as <see cref="MonasteryMentorFactory"/>.
+/// - <b>Prowess on Bria itself</b> (CR 702.108) — a
+///   <see cref="ProwessFactory.Build"/> trigger on the card.
 /// - <b>"Other creatures you control have prowess."</b> (CR 613.1f Layer 6
-///   ability-adding static) — a <see cref="GrantAbilityToGroupStaticEffect"/>
+///   ability-adding static) — a <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/>
 ///   whose scope is the controller's OTHER creatures (Bria herself excluded —
 ///   "Other"). Each granted member receives its OWN prowess triggered ability
 ///   built per-bearer via <see cref="ProwessFactory.Build"/> (so the closure
 ///   binds the live creature + its ActiveEffects), registered with the live
 ///   <see cref="TriggerManager"/> so it actually FIRES (CR 702.108b — "each
-///   triggers separately"). Membership recomputes live as creatures enter /
+///   triggers separately"). The grant is made as Bria enters the battlefield
+///   and gone as she leaves (CR 611.3a). Membership recomputes live as creatures enter /
 ///   leave (CR 611.2c). This is the same primitive Sublime Archangel uses for
 ///   "Other creatures you control have exalted."
 ///   <para>The per-bearer prowess pump registers against the BEARER'S
@@ -53,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TriggeredAbility"/> over <see cref="SpellCastEvent"/> filtered
 ///   to the controller casting a non-Creature spell (same predicate as
 ///   prowess). On resolve it registers a fully-unblockable
-///   <see cref="CantBeBlockedExceptByEffect"/> (predicate <c>_ => false</c> —
+///   <c>RuleEffects.BlockableOnlyBy</c> (predicate <c>_ => false</c> —
 ///   no would-be blocker can ever satisfy it, CR 509.1b) with
 ///   <c>expiresAtEndOfTurn: true</c> (CR 514.2 — "this turn") onto the chosen
 ///   creature's <see cref="Creature.ActiveEffects"/>. The target is read LIVE
@@ -64,14 +63,10 @@ namespace Majik.Core.CardData.Factories;
 ///   fires while she is a Creature spell on the stack (CR 110.4), failing the
 ///   noncreature predicate.
 ///
-/// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — shape only. Prowess / group-grant /
-///   unblockable triggers need a live <see cref="ContinuousEffectsService"/> +
-///   <see cref="TriggerManager"/>; without them only the card shape (stats,
-///   types, the unblockable cast trigger attached for observability) exists.
-///   The overload <see cref="NamedCardFactory"/> dispatches to.
-/// - <see cref="Create(Player, ContinuousEffectsService?, TriggerManager?)"/>
-///   — fully wired.
+/// ## Entry points
+/// - <see cref="Create(CardBuildContext)"/> — what a game builds: everything.
+/// - <see cref="Create(Player)"/> — the shape and the unblockable cast trigger;
+///   the group grant needs a game.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"target creature you control" picker</b>: v1 deterministically targets
@@ -90,85 +85,48 @@ public static class BriaRiptideRogueFactory
     private static readonly CardDefinition Definition =
         CardDefinitionLoader.FromEmbeddedResource("bria-riptide-rogue");
 
-    /// <summary>
-    /// Construct Bria with no live layer / trigger wiring. The unblockable
-    /// cast trigger is attached for shape observability; prowess (on Bria + the
-    /// group grant) is NOT wired (no continuous-effects service). Suitable for
-    /// shape / dispatcher tests — the overload <see cref="NamedCardFactory"/>
-    /// dispatches to.
-    /// </summary>
-    public static Creature Create(Player owner)
-        => Create(owner, continuousEffects: null, triggers: null);
+    /// <summary>Bria as a game builds her.</summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var card = Create(ctx.Owner);
+        var effects = ctx.Services.Effects;
+        var triggers = ctx.Services.Triggers;
 
-    /// <summary>
-    /// Construct a fully-wired Bria, Riptide Rogue.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="continuousEffects">Layers service. Required for Bria's own
-    /// prowess pump and the "other creatures you control have prowess" group
-    /// grant. Null ⇒ shape only (no prowess wiring).</param>
-    /// <param name="triggers">TriggerManager. Registers Bria's own prowess
-    /// trigger, each granted creature's prowess trigger (via the group grant),
-    /// and the unblockable cast trigger so they actually fire. May be null —
-    /// the unblockable trigger is still attached to the card shape.</param>
-    public static Creature Create(
-        Player owner,
-        ContinuousEffectsService? continuousEffects,
-        TriggerManager? triggers)
+        // CR 702.108 — Bria's own prowess.
+        card.AddAbility(ProwessFactory.Build(card, effects));
+
+        // CR 611.3a, 613.1f — "Other creatures you control have prowess." Each
+        // granted instance is registered with the TriggerManager so it fires on
+        // its own (CR 702.108b). Membership recomputes live as creatures enter,
+        // leave or change controller (CR 611.3a). Same primitive as Sublime
+        // Archangel's "other creatures you control have exalted".
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => AbilityEffects.PermanentsHave(
+            card,
+            ObjectFilter.Other & ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
+            GrantedAbility.Triggered("Prowess", member =>
+            {
+                var bearer = (Creature)member;
+                bearer.ActiveEffects ??= effects;
+                return ProwessFactory.Build(bearer, effects);
+            }),
+            candidates: () => ControllerCreatures(card),
+            triggers: triggers));
+        return card;
+    }
+
+    /// <summary>The printed shape and the unblockable cast trigger, with no game
+    /// to hold the grant.</summary>
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
         // Stats, Legendary supertype, Otter Rogue subtypes come from the JSON.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
 
-        // ----------------------------------------------------------------
         // "Whenever you cast a noncreature spell, target creature you control
         // can't be blocked this turn." (CR 603.1)
-        // Attached unconditionally so the card shape carries it even on the
-        // shape-only path; registered with the manager when supplied.
-        // ----------------------------------------------------------------
-        var unblockableTrigger = BuildUnblockableCastTrigger(card, owner);
-        card.AddAbility(unblockableTrigger);
-        triggers?.RegisterTriggeredAbility(unblockableTrigger);
-
-        if (continuousEffects == null)
-        {
-            return card;
-        }
-
-        // CR 702.108 — Prowess on Bria itself. Binds card.ActiveEffects so
-        // her P/T reads flow through the layers compute (Layer 7c).
-        card.ActiveEffects = continuousEffects;
-        var ownProwess = ProwessFactory.Build(card, continuousEffects);
-        card.AddAbility(ownProwess);
-        triggers?.RegisterTriggeredAbility(ownProwess);
-
-        // CR 613.1f — "Other creatures you control have prowess." A Layer-6
-        // ability-adding static granting a prowess triggered ability to each
-        // OTHER creature the controller controls. Each granted prowess instance
-        // is registered with the TriggerManager so it fires (CR 702.108b —
-        // "each triggers separately"). The scope predicate excludes Bria
-        // herself ("Other"). Membership recomputes live as creatures enter /
-        // leave (CR 611.2c). Same primitive as Sublime Archangel's "other
-        // creatures you control have exalted."
-        continuousEffects.Register(new GrantAbilityToGroupStaticEffect(
-            source: card,
-            scope: p => !ReferenceEquals(p, card)
-                && p is Creature
-                && ReferenceEquals(p.Controller, card.Controller),
-            abilityFactory: member =>
-            {
-                // CR 613 — the granted prowess pump must register against the
-                // BEARER's ActiveEffects so the +1/+1 read flows through that
-                // creature's layers compute. Bind the shared service before
-                // building the prowess trigger (ProwessFactory closes over it).
-                var bearer = (Creature)member;
-                bearer.ActiveEffects ??= continuousEffects;
-                return new IAbility[] { ProwessFactory.Build(bearer, continuousEffects) };
-            },
-            membershipProvider: () => ControllerCreatures(card),
-            triggers: triggers));
-
+        card.AddAbility(BuildUnblockableCastTrigger(card, owner));
         return card;
     }
 
@@ -176,7 +134,7 @@ public static class BriaRiptideRogueFactory
     /// CR 603.1 — "Whenever you cast a noncreature spell, target creature you
     /// control can't be blocked this turn." The predicate matches
     /// <see cref="ProwessFactory"/>'s (controller casts a non-Creature spell).
-    /// On resolve a fully-unblockable <see cref="CantBeBlockedExceptByEffect"/>
+    /// On resolve a fully-unblockable <c>RuleEffects.BlockableOnlyBy</c>
     /// (predicate <c>_ => false</c> — CR 509.1b, no blocker satisfies it,
     /// <c>expiresAtEndOfTurn: true</c> for "this turn") is registered onto the
     /// chosen creature's <see cref="Creature.ActiveEffects"/>. v1 deterministic
@@ -185,17 +143,17 @@ public static class BriaRiptideRogueFactory
     /// </summary>
     private static TriggeredAbility BuildUnblockableCastTrigger(Creature card, Player owner)
     {
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: target creature you control can't be blocked this turn",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // v1 deterministic "target creature you control": first creature
                 // on the controller's battlefield (read live — not a captured
                 // resolver, which would be null on the routed prod build).
                 var target = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .FirstOrDefault(c => c.Zone == ZoneType.Battlefield);
                 if (target == null) return;
                 if (target.ActiveEffects == null) return;
@@ -203,10 +161,10 @@ public static class BriaRiptideRogueFactory
                 // CR 509.1b — fully unblockable: no would-be blocker satisfies
                 // the predicate. CR 514.2 — "this turn" expiry sweep.
                 target.ActiveEffects.Register(
-                    new CantBeBlockedExceptByEffect(
+                    RuleEffects.BlockableOnlyBy(
                         source: target,
-                        predicate: _ => false,
-                        expiresAtEndOfTurn: true));
+                        _ => false,
+                        untilEndOfTurn: true));
             });
 
         return new TriggeredAbility(

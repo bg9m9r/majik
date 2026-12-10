@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -192,13 +193,11 @@ public static class PeerThroughDepthsFactory
             }
             else
             {
-                var agent = ctx.AgentFor(controller);
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    pick = await agent.ChooseLibraryPickAsync(
-                        ctx.Game,
-                        candidates: eligible,
-                        kindLabel: "instant or sorcery card")
+                    pick = await ctx.Decisions.FromLookedAtAsync(
+                        controller, ctx.Game, peeked, eligible,
+                        "instant or sorcery card", ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -231,7 +230,6 @@ public static class PeerThroughDepthsFactory
             if (ReferenceEquals(remainder, pick)) continue;
             library.RemoveCard(remainder);
             library.AddCard(remainder);
-            remainder.SetZone(ZoneType.Library);
         }
 
         return new Result(

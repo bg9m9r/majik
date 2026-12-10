@@ -133,7 +133,8 @@ public class DeterminismReplayTests
     }
 
     /// <summary>
-    /// Drive a full game with the given seed + a fresh logical clock,
+    /// Drive a full game with the given seed on the game's own logical clock
+    /// (fresh per game, and the one that stamped the seeded board),
     /// responding to every prompt via <paramref name="respond"/> and submitting
     /// through the real <see cref="GameFacade.SubmitAsync"/> path.
     ///
@@ -151,8 +152,7 @@ public class DeterminismReplayTests
 
         await facade.StartFullGameAsync(
             maxTurns: 2,
-            rng: new GameRandom(seed),
-            logicalClock: new LogicalClock());
+            rng: new GameRandom(seed));
 
         var game = facade.FullGameTask!;
 
@@ -254,9 +254,7 @@ public class DeterminismReplayTests
         var land = new Land(name);
         land.Owner = p;
         land.Controller = p;
-        p.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-        land.MarkEnteredBattlefield();
+        p.Game!.Place(p, land, ZoneType.Battlefield);
     }
 
     private static void SeedBattlefieldCreature(
@@ -265,12 +263,10 @@ public class DeterminismReplayTests
         var supertypes = legendary ? new[] { CardSupertype.Legendary } : null;
         var c = new Creature(name, "1", power, toughness, supertypes: supertypes)
         { Owner = p, Controller = p };
-        p.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
-        // Logical-clock ETB timestamp — the legend SBA uses this to decide
-        // which copy survives (deterministically, identically each run).
-        c.MarkEnteredBattlefield();
-        c.ClearSummoningSickness(); // ready to attack
+        // The placement stamps the logical-clock ETB timestamp — the legend SBA
+        // uses this to decide which copy survives (deterministically,
+        // identically each run) — and leaves the creature ready to attack.
+        p.Game!.Place(p, c, ZoneType.Battlefield);
     }
 
     // -----------------------------------------------------------------------

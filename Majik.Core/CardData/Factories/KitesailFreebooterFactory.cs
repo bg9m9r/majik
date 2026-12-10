@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -36,6 +37,11 @@ namespace Majik.Core.CardData.Factories;
 /// layered on here (same posture as <see cref="TwinSilkSpiderFactory"/>
 /// for the JSON+keyword split, and <see cref="BrainMaggotFactory"/> for
 /// the two-trigger exile/return mechanic).
+///
+/// #3795 — the caster's choice is asked: the controller's seat is shown the
+/// revealed hand and picks the card (<see cref="RevealAndChoose.ChooseFromHandAsync"/>).
+/// Notes below that say v1 takes the first card, or that the caster-choice prompt
+/// is deferred, describe the earlier behaviour.
 ///
 /// ## Implemented (v1)
 /// - 1/2 <see cref="Creature"/> — Human Pirate at {1}{B}.
@@ -118,7 +124,7 @@ public static class KitesailFreebooterFactory
 
         var etbEffect = new Effect(
             $"{CardName}: target opponent reveals hand; exile a noncreature, nonland card until this leaves",
-            () =>
+            async ctx =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -128,20 +134,21 @@ public static class KitesailFreebooterFactory
 
                 // CR 109.5 — "target opponent" must be a player other than
                 // the source's controller at resolution time.
-                if (ReferenceEquals(targetOpponent, card.Controller ?? owner)) return;
+                if (ReferenceEquals(targetOpponent, ctx.You(card))) return;
 
                 // CR 701.16 — "reveals their hand" is a public state
                 // transition. The engine's hand state is already
                 // observable; the outer event bus / UI surfaces the public
                 // reveal separately.
 
-                // v1 deterministic pick — first noncreature, nonland card
-                // in the target's hand. Agent-driven caster-choice deferred
-                // (same posture as Brain Maggot). CR 701.21 — the printed
-                // filter excludes both creatures and lands.
-                var pick = targetOpponent.Zones.Hand.GetCards()
-                    .FirstOrDefault(c => !c.HasType(CardType.Creature)
-                                         && !c.HasType(CardType.Land));
+                // CR 701.20 — the hand is revealed while the controller
+                // chooses. #3795 — they choose a noncreature, nonland card
+                // (CR 608.2d), through the shared hand choice.
+                using var revealed = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
+                    .RevealHand(ResolvingGame.EventBus(ctx, null), targetOpponent, CardName);
+                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, ctx.You(card), targetOpponent,
+                    c => !c.HasType(CardType.Creature) && !c.HasType(CardType.Land), optional: false,
+                    $"{CardName}: choose a noncreature, nonland card to exile").ConfigureAwait(false);
 
                 if (pick == null) return; // no matching card → no exile.
 
@@ -158,11 +165,7 @@ public static class KitesailFreebooterFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Opponent()),
             });
 
         card.AddAbility(etbTrigger);

@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// The sweep is the fixed-magnitude sibling of <see cref="LanguishFactory"/>
 /// (-4/-4) and <see cref="ToxicDelugeFactory"/> (-X/-X): on resolve, register a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(c, -2, -2) per <see cref="Creature"/>
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -2, -2) per <see cref="Creature"/>
 /// on every supplied player's battlefield (CR 109.5 — symmetric sweep) against
 /// the engine's per-creature continuous-effects service
 /// (<see cref="Card.ActiveEffects"/>). Layer 7c modify with EOT expiry
@@ -80,7 +80,7 @@ public static class BitingRainFactory
 
     /// <summary>
     /// Build Biting Rain's resolve effect — register a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(c, -2, -2) per creature on every
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -2, -2) per creature on every
     /// supplied player's battlefield (CR 109.5 — symmetric sweep). EOT cleanup
     /// is handled by the shared layer-system expiry (CR 514.2). Same shape every
     /// -N/-N sweep uses (mirrors <see cref="LanguishFactory.BuildResolveEffect"/>
@@ -102,12 +102,12 @@ public static class BitingRainFactory
                 {
                     foreach (var pl in allPlayers)
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                         {
                             if (c.ActiveEffects != null)
                             {
                                 c.ActiveEffects.Register(
-                                    new PumpUntilEndOfTurnEffect(c, PumpAmount, PumpAmount));
+                                    PtEffects.PumpUntilEndOfTurn(c, PumpAmount, PumpAmount));
                             }
                         }
                     }

@@ -9,6 +9,7 @@ using Majik.Core.Zones;
 using Xunit;
 using Artifact = Majik.Core.Cards.Artifact;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -35,13 +36,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EtheriumSculptorTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static void PutOnBattlefield(Player owner, Card card)
+    private void PutOnBattlefield(Player owner, Card card)
     {
-        owner.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, card);
     }
 
     private static Artifact ArtifactSpell(Player owner, string name, string manaCost)
@@ -59,7 +60,7 @@ public class EtheriumSculptorTests
     [Fact]
     public void EtheriumSculptor_Identity()
     {
-        var c = EtheriumSculptorFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Etherium Sculptor");
 
         c.Name.Should().Be("Etherium Sculptor");
         c.ManaCost.Should().Be("{1}{U}");
@@ -96,7 +97,7 @@ public class EtheriumSculptorTests
     [Fact]
     public void ArtifactSpellCast_GenericReducedByOne()
     {
-        var sculptor = EtheriumSculptorFactory.Create(_alice);
+        var sculptor = (Creature)_game.Game.CreateCard(_alice, "Etherium Sculptor");
         PutOnBattlefield(_alice, sculptor);
 
         // A generic-bearing artifact spell — {3} (e.g. a colourless artifact).
@@ -112,7 +113,7 @@ public class EtheriumSculptorTests
     public void ArtifactCreatureSpellCast_GenericReducedByOne()
     {
         // An artifact creature spell is still an Artifact spell — discounted.
-        var sculptor = EtheriumSculptorFactory.Create(_alice);
+        var sculptor = (Creature)_game.Game.CreateCard(_alice, "Etherium Sculptor");
         PutOnBattlefield(_alice, sculptor);
 
         var artCreature = new Creature("Test Golem", "{4}", power: 4, toughness: 4);
@@ -129,7 +130,7 @@ public class EtheriumSculptorTests
     [Fact]
     public void NonArtifactSpellCast_NoReduction()
     {
-        var sculptor = EtheriumSculptorFactory.Create(_alice);
+        var sculptor = (Creature)_game.Game.CreateCard(_alice, "Etherium Sculptor");
         PutOnBattlefield(_alice, sculptor);
 
         // A vanilla creature — {2}{G}. Not an artifact → no discount.
@@ -147,9 +148,8 @@ public class EtheriumSculptorTests
     [Fact]
     public void OffBattlefield_NoReduction()
     {
-        var sculptor = EtheriumSculptorFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(sculptor);
-        sculptor.SetZone(ZoneType.Hand);
+        var sculptor = (Creature)_game.Game.CreateCard(_alice, "Etherium Sculptor");
+        _game.Place(_alice, sculptor, ZoneType.Hand);
 
         var artifact = ArtifactSpell(_alice, "Test Artifact", "{3}");
 
@@ -161,8 +161,8 @@ public class EtheriumSculptorTests
     [Fact]
     public void TwoSculptors_ReductionStacks()
     {
-        var s1 = EtheriumSculptorFactory.Create(_alice);
-        var s2 = EtheriumSculptorFactory.Create(_alice);
+        var s1 = (Creature)_game.Game.CreateCard(_alice, "Etherium Sculptor");
+        var s2 = (Creature)_game.Game.CreateCard(_alice, "Etherium Sculptor");
         PutOnBattlefield(_alice, s1);
         PutOnBattlefield(_alice, s2);
 
@@ -179,7 +179,7 @@ public class EtheriumSculptorTests
     {
         // A {1} artifact (e.g. a 1-mana equipment). Reducer drives generic to
         // 0; floor-at-zero (CR 117.7c) — never negative.
-        var sculptor = EtheriumSculptorFactory.Create(_alice);
+        var sculptor = (Creature)_game.Game.CreateCard(_alice, "Etherium Sculptor");
         PutOnBattlefield(_alice, sculptor);
 
         var artifact = ArtifactSpell(_alice, "Cheap Artifact", "{1}");
@@ -194,7 +194,7 @@ public class EtheriumSculptorTests
     public void ColouredArtifactSpell_PipUntouched()
     {
         // An artifact spell with a coloured pip — {2}{U}. Only generic reduces.
-        var sculptor = EtheriumSculptorFactory.Create(_alice);
+        var sculptor = (Creature)_game.Game.CreateCard(_alice, "Etherium Sculptor");
         PutOnBattlefield(_alice, sculptor);
 
         var artifact = ArtifactSpell(_alice, "Blue Artifact", "{2}{U}");
@@ -212,7 +212,7 @@ public class EtheriumSculptorTests
         // Bob controls a Sculptor; Alice casts an artifact. The rider is
         // scoped to the controller's battlefield ("spells YOU cast"), so
         // Alice gets no discount.
-        var bobSculptor = EtheriumSculptorFactory.Create(_bob);
+        var bobSculptor = (Creature)_game.Game.CreateCard(_bob, "Etherium Sculptor");
         PutOnBattlefield(_bob, bobSculptor);
 
         var aliceArtifact = ArtifactSpell(_alice, "Test Artifact", "{3}");

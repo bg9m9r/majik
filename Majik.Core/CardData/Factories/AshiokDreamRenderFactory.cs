@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   — no pay-to-bypass clause (CR 701.19 — players still <em>perform</em>
 ///   the search procedurally, but the "find" step is gated to zero hits).
 ///   Enforcement at the actual library-search sites is DEFERRED (same gap
-///   as <see cref="LeoninArbiterSearchRestrictionEffect"/>): the engine
+///   as <c>RuleEffects.SearchNeedsPayment</c>): the engine
 ///   currently lacks a unified library-search surface that enforcement
 ///   could hook. When that surface lands, enforcement should query the
 ///   continuous-effects service for any active
@@ -147,7 +147,7 @@ public static class AshiokDreamRenderFactory
         // -- Static: "Players can't search libraries." --------------------
         // Structural marker on the ContinuousEffectsService — enforcement
         // at library-search sites is deferred (see xmldoc note above and
-        // LeoninArbiterSearchRestrictionEffect's parallel gap).
+        // RuleEffects.SearchNeedsPayment's parallel gap).
         if (continuousEffects != null)
         {
             var staticEffect = new AshiokSearchRestrictionEffect(
@@ -168,8 +168,10 @@ public static class AshiokDreamRenderFactory
 /// this turn." EOT-expirable per CR 514.2.
 /// </summary>
 public sealed class GraveyardToExileReplacement
-    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable
+    : IReplacementEffect<ZoneMoveIntent>, IEndOfTurnExpirable, IReplacementSource
 {
+    string? IReplacementSource.SourceName => "Ashiok, Dream Render";
+
     public bool OneShot => false;
     public object? Tag => this;
     public bool ExpiresAtEndOfTurn => true;
@@ -189,7 +191,7 @@ public sealed class GraveyardToExileReplacement
 /// <see cref="ContinuousEffect"/> while Ashiok is on the battlefield. The
 /// <em>enforcement</em> of the search restriction is DEFERRED — the engine
 /// presently lacks a unified library-search surface to hook (same gap as
-/// <see cref="LeoninArbiterSearchRestrictionEffect"/>). When that surface
+/// <c>RuleEffects.SearchNeedsPayment</c>). When that surface
 /// lands, enforcement should query the service for any active
 /// <see cref="AshiokSearchRestrictionEffect"/> and short-circuit the find
 /// step to an empty pick — distinct from Leonin Arbiter, this restriction
@@ -234,7 +236,7 @@ public sealed class AshiokSearchRestrictionEffect : ContinuousEffect
     }
 
     // CR 613 layer assignment: same posture as
-    // LeoninArbiterSearchRestrictionEffect — this is a cross-permanent
+    // RuleEffects.SearchNeedsPayment — this is a cross-permanent
     // structural marker that never mutates layer characteristics. Layer 7c
     // chosen as a convenient marker slot since AppliesTo always returns
     // false.

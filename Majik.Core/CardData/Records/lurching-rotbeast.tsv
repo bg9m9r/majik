@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lurching Rotbeast	hash	ca2fabbc4b0bc7b1	
+Lurching Rotbeast	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Zombie Beast 4/2
+Lurching Rotbeast	1	family:cycling({B})	Cycling {B}

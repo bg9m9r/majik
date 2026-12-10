@@ -33,14 +33,14 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>"Equipped creature gets +3/+0 and has trample."</b> — two
-///   <see cref="AttachedBoostEffect"/>s: a +3/+0 P/T modification at Layer 7c
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>s: a +3/+0 P/T modification at Layer 7c
 ///   (CR 613 Layer 7c) and a parallel "Trample" keyword grant at
 ///   <see cref="Layer.Abilities"/> (CR 613.1c — Layer 6 ability addition).
 ///   Same paired shape as Shadowspear's "+1/+1 and has trample and lifelink".
 ///   <see cref="Majik.Core.Combat.CombatAbilities.HasTrample"/> reads the
 ///   "Trample" marker off the equipped creature's computed keyword set. Each
 ///   effect gates on O-Naginata being on the battlefield AND attached
-///   (<see cref="AttachedBoostEffect.IsActive"/>), so re-equipping transfers
+///   (<see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>), so re-equipping transfers
 ///   the boost and detach / LTB revokes it.
 /// - <b>"Can be attached only to a creature with power 3 or greater."
 ///   (CR 702.6e)</b> — an attach restriction predicate
@@ -81,10 +81,10 @@ public static class ONaginataFactory
     /// <summary>
     /// CR 702.6e — O-Naginata can be attached only to a creature with power 3
     /// or greater. Reads the live (effect-modified) power via
-    /// <see cref="Creature.GetPower"/>.
+    /// <see cref="Permanent.GetEffectivePower"/> (#4352: any creature permanent).
     /// </summary>
-    public static bool MeetsAttachRestriction(Creature c)
-        => c is not null && c.GetPower() >= 3;
+    public static bool MeetsAttachRestriction(Permanent c)
+        => c is not null && c.GetEffectivePower() >= 3;
 
     /// <summary>
     /// Constructs O-Naginata with no live continuous-effects wiring (the
@@ -125,10 +125,10 @@ public static class ONaginataFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 3, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 3, toughness: 0));
 
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     source: card,
                     power: 0,
                     toughness: 0,
@@ -144,7 +144,6 @@ public static class ONaginataFactory
         var equipAbility = new EquipActivatedAbility(
             source: card,
             cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider,
             attachRestriction: MeetsAttachRestriction);
 
         card.AddAbility(equipAbility);

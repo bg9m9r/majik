@@ -2,10 +2,12 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -152,7 +154,7 @@ public static class WrathOfTheSkiesFactory
                     // twice (or future shared-battlefield game modes).
                     var victims = new HashSet<Card>(ReferenceEqualityComparer.Instance);
 
-                    foreach (var pl in allPlayers)
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         // Snapshot — MoveToGraveyard mutates the source
                         // battlefield in place. Cast through OfType<Card>
@@ -214,13 +216,12 @@ public static class WrathOfTheSkiesFactory
                     new Effect($"{CardName}: get {x} {{E}}, pay any amount, destroy each artifact, creature and enchantment with mana value up to that", async ctx =>
                     {
                         caster.GainEnergy(x);
-                        var agent = ctx.AgentFor(caster);
-                        var paid = agent != null
-                            ? await agent.ChooseXAsync(ctx.Game!, source).ConfigureAwait(false)
+                        var paid = ctx.Decisions.IsSeated(caster)
+                            ? await ctx.Decisions.XAsync(caster, ctx.Game, source).ConfigureAwait(false)
                             : caster.EnergyCounters;
                         paid = Math.Clamp(paid, 0, caster.EnergyCounters);
                         if (paid > 0 && !caster.PayEnergy(paid)) paid = 0;
-                        var victims = players
+                        var victims = ApnapOrdering.PlayersThisTurn(players)
                             .SelectMany(pl => pl.Zones.Battlefield.GetCards().OfType<Card>())
                             .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
                             .Where(c => c.ManaCostValue.TotalValue <= paid)
@@ -232,7 +233,20 @@ public static class WrathOfTheSkiesFactory
                         }
                     }),
                 };
-            });
+            })
+        {
+            // #4318 / #3899 — the sweep reaches mana value up to the energy
+            // the caster will have (X more than now); with no artifact, creature
+            // or enchantment that cheap on the battlefield it changes nothing.
+            WouldChangeSomething = probe =>
+            {
+                var ceiling = probe.Caster.EnergyCounters + (probe.X ?? 0);
+                return probe.Ctx.AllPlayers
+                    .SelectMany(pl => pl.Zones.Battlefield.GetCards().OfType<Card>())
+                    .Any(c => (c.HasType(CardType.Artifact) || c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
+                              && c.ManaCostValue.TotalValue <= ceiling);
+            },
+        };
     }
 
     /// <summary>

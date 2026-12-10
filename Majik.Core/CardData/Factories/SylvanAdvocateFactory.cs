@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Conditional land anthem (CR 613.7c — Layer 7c)</b>: "As long as you
 ///   control six or more lands, this creature and land creatures you
 ///   control get +2/+2." Wired via <see cref="SylvanAdvocateAnthemEffect"/>
-///   (private below). The generic <see cref="LordStaticEffect"/> can't
+///   (private below). The generic <see cref="Majik.Core.Effects.PtEffects.Lord"/> can't
 ///   express either rider here:
 ///   <list type="bullet">
 ///     <item>the +2/+2 is GATED on a live land-count threshold (≥ 6 lands
@@ -174,7 +174,7 @@ public static class SylvanAdvocateFactory
 /// Layer 7c; CR 611.2b — "as long as" duration; CR 613.6 — the effect stops
 /// applying when the land-count condition lapses).
 ///
-/// The generic <see cref="LordStaticEffect"/> applies a FIXED ±P/±T with no
+/// The generic <see cref="Majik.Core.Effects.PtEffects.Lord"/> applies a FIXED ±P/±T with no
 /// condition gate and keys membership off a creature SUBTYPE; Sylvan
 /// Advocate needs (a) a live land-count THRESHOLD gate and (b) a CARD-TYPE
 /// (Land) + self membership filter. A tailored variant is shipped here (same
@@ -219,9 +219,13 @@ public sealed class SylvanAdvocateAnthemEffect : StaticAbilityEffect
         && SylvanAdvocateFactory.CountControlledLands(_source)
            >= SylvanAdvocateFactory.LandThreshold;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != ZoneType.Battlefield) return false;
+        if (!IsCreatureForLaterLayer(creature)) return false;
 
         // "this creature" — Sylvan Advocate itself (it is not a land, so the
         // self-include is explicit).

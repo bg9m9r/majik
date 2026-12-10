@@ -4,18 +4,20 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 public class SacrificeCreatureCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Pay_MovesCreature_ToGraveyard()
     {
         var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(bear);
+        { Owner = _alice, Controller = _alice };
+        _game.Place(_alice, bear);
         var cost = new SacrificeCreatureCost(bear);
 
         cost.Pay(_alice).Should().BeTrue();
@@ -29,8 +31,8 @@ public class SacrificeCreatureCostTests
     public void Pay_OpponentControlled_Fails()
     {
         var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield };
-        _bob.Zones.Battlefield.AddCard(bear);
+        { Owner = _bob, Controller = _bob };
+        _game.Place(_bob, bear);
         var cost = new SacrificeCreatureCost(bear);
 
         cost.Pay(_alice).Should().BeFalse();
@@ -40,8 +42,8 @@ public class SacrificeCreatureCostTests
     [Fact]
     public void Pay_NotOnBattlefield_Fails()
     {
-        var bear = new Creature("Bear", "1G", 2, 2)
-        { Owner = _alice, Controller = _alice, Zone = ZoneType.Graveyard };
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2)
+        { Owner = _alice, Controller = _alice }, ZoneType.Graveyard);
         var cost = new SacrificeCreatureCost(bear);
 
         cost.Pay(_alice).Should().BeFalse();

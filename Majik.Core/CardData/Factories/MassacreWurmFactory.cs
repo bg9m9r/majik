@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -28,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 /// - <b>ETB sweep</b> (CR 603.6a): on entering the battlefield, registers a
-///   fixed <c>(-2, -2)</c> <see cref="PumpUntilEndOfTurnEffect"/> on every
+///   fixed <c>(-2, -2)</c> <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on every
 ///   creature an OPPONENT controls — read from the LIVE resolution context
 ///   (<c>rc.Game.AllPlayers</c> minus the controller), mirroring The Meathook
 ///   Massacre's all-players sweep but restricted to opponents and at a fixed
@@ -108,7 +109,7 @@ public static class MassacreWurmFactory
             "Massacre Wurm — creatures your opponents control get -2/-2 until end of turn",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var players = rc.Game?.AllPlayers;
                 if (players == null) return ValueTask.CompletedTask; // shape path — no opponents
 
@@ -118,9 +119,9 @@ public static class MassacreWurmFactory
                     // own creatures (CR 102.1).
                     if (ReferenceEquals(p, controller)) continue;
 
-                    foreach (var c in p.Zones.Battlefield.GetCards().OfType<Creature>())
+                    foreach (var c in p.Zones.Battlefield.GetCards().Creatures())
                     {
-                        c.ActiveEffects?.Register(new PumpUntilEndOfTurnEffect(c, -2, -2));
+                        c.ActiveEffects?.Register(PtEffects.PumpUntilEndOfTurn(c, -2, -2));
                     }
                 }
                 return ValueTask.CompletedTask;
@@ -149,10 +150,12 @@ public static class MassacreWurmFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // CR 603.10 — controller read from last-known information at the
-            // instant of death (e.LkiController), NOT the post-reset live card.
-            if (ReferenceEquals(e.LkiController, card.Controller ?? owner)) return false;
+            // instant of death (e.LkiController), NOT the post-reset live card;
+            // "an opponent" of the Wurm's controller now, or as it left when it
+            // died in the same event (CR 603.10a, #5296).
+            if (ReferenceEquals(e.LkiController, Triggers.You(ability, owner))) return false;
 
             // CR 603.3 — stamp "that player" (the dying creature's controller,
             // i.e. the opponent) so the untargeted drain reads it at resolution
@@ -172,7 +175,7 @@ public static class MassacreWurmFactory
                 // "that player" = the dying creature's controller, stamped onto
                 // the ability by the condition (CR 603.3) and read off the live
                 // resolution context.
-                ctx.TriggeringPlayer?.LoseLife(2);
+                if (ctx.TriggeringPlayer is not null) Fx.LoseLife(ctx.TriggeringPlayer, 2);
                 return ValueTask.CompletedTask;
             });
 

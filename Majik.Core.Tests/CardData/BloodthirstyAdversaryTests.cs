@@ -16,6 +16,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -52,35 +54,31 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BloodthirstyAdversaryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Services.StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public BloodthirstyAdversaryTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     private Creature OnBattlefield(IEventBus? bus = null)
     {
-        var adversary = BloodthirstyAdversaryFactory.Create(_alice, bus);
-        _alice.Zones.Battlefield.AddCard(adversary);
-        adversary.SetZone(ZoneType.Battlefield);
+        var adversary = (Creature)_game.Game.CreateCard(_alice, "Bloodthirsty Adversary");
+        _game.Place(_alice, adversary);
         return adversary;
     }
 
     private Instant GraveInstant(string name, string cost, Player owner)
     {
         var c = new Instant(name, cost) { Owner = owner };
-        c.SetZone(ZoneType.Graveyard);
-        owner.Zones.Graveyard.AddCard(c);
+        _game.Place(owner, c, ZoneType.Graveyard);
         return c;
     }
 
@@ -95,6 +93,8 @@ public class BloodthirstyAdversaryTests
     private void ResolveEtb(Creature adversary, IPlayerAgent? agent)
     {
         var etb = adversary.Abilities.OfType<TriggeredAbility>().Single();
+        // The engine asks the seat's agent before the one on the context.
+        if (agent is not null) _game.SetAgent(_alice, agent);
         var ctx = ResolutionContext.For(_alice, agent, Game(), chosenTargets: null);
         foreach (var e in etb.Effects)
         {
@@ -121,7 +121,7 @@ public class BloodthirstyAdversaryTests
     [Fact]
     public void BloodthirstyAdversary_IsVampireCreature_AtCost1R_2_2()
     {
-        var a = BloodthirstyAdversaryFactory.Create(_alice);
+        var a = (Creature)_game.Game.CreateCard(_alice, "Bloodthirsty Adversary");
 
         a.Name.Should().Be("Bloodthirsty Adversary");
         a.HasType(CardType.Creature).Should().BeTrue();
@@ -147,7 +147,7 @@ public class BloodthirstyAdversaryTests
     [Fact]
     public void HasHasteKeyword()
     {
-        var a = BloodthirstyAdversaryFactory.Create(_alice);
+        var a = (Creature)_game.Game.CreateCard(_alice, "Bloodthirsty Adversary");
 
         a.Abilities.OfType<KeywordAbility>()
             .Should().Contain(k => k.Keyword == "Haste",
@@ -161,7 +161,7 @@ public class BloodthirstyAdversaryTests
     [Fact]
     public void Etb_IsARealTriggeredAbility_InCardAbilities()
     {
-        var a = BloodthirstyAdversaryFactory.Create(_alice);
+        var a = (Creature)_game.Game.CreateCard(_alice, "Bloodthirsty Adversary");
         a.Abilities.OfType<ITriggeredAbility>().Should().ContainSingle(
             "the ETB reflexive ability is a real TriggeredAbility in card.Abilities");
     }
@@ -178,7 +178,7 @@ public class BloodthirstyAdversaryTests
     [Fact]
     public void EffectsAwareDispatch_WiresEtbTrigger_OnProdPath()
     {
-        var effects = new ContinuousEffectsService(_bus);
+        var effects = _game.Services.Effects;
 
         var built = NamedCardFactory.Create("Bloodthirsty Adversary", _alice, effects);
         built.Should().BeOfType<Creature>();
@@ -259,19 +259,20 @@ public class BloodthirstyAdversaryTests
     }
 
     [Fact]
-    public void Etb_UpToThatMany_GrantsAtMostNTargets()
+    public void Etb_MoreTargetsThanPayments_IsRefused()
     {
         var a = OnBattlefield();
         var bolt = GraveInstant("Lightning Bolt", "{R}", _alice);
         var shock = GraveInstant("Shock", "{R}", _alice);
         _alice.AddManaToPool(ManaCost.Parse("{2}{R}")); // pay once
 
-        // Paid once, but two targets handed in — only the first is taken
-        // ("exile UP TO that many").
+        // Paid once, but two targets handed in ("exile UP TO that many"): the
+        // decision refuses the answer whole (#5173), and none is a legal choice.
         ResolveEtb(a, PayThenTarget(times: 1, bolt, shock));
 
-        bolt.RuntimeFlashbackCost.Should().NotBeNull();
-        shock.RuntimeFlashbackCost.Should().BeNull("only N targets are taken (N == 1)");
+        a.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
+        bolt.RuntimeFlashbackCost.Should().BeNull();
+        shock.RuntimeFlashbackCost.Should().BeNull();
     }
 
     [Fact]
@@ -299,11 +300,9 @@ public class BloodthirstyAdversaryTests
         GraveInstant("Lightning Bolt", "{R}", _alice);          // legal (mv 1)
         GraveInstant("Lightning Bolt 2", "{1}{R}{R}", _alice);  // legal (mv 3)
         var big = new Sorcery("Big", "{2}{R}{R}") { Owner = _alice }; // mv 4 — illegal
-        big.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(big);
+        _game.Place(_alice, big, ZoneType.Graveyard);
         var bears = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _alice }; // not I/S
-        bears.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bears);
+        _game.Place(_alice, bears, ZoneType.Graveyard);
         GraveInstant("Bob Bolt", "{R}", _bob);                 // wrong owner
 
         var legal = BloodthirstyAdversaryFactory.LegalTargets(_alice);
@@ -317,8 +316,7 @@ public class BloodthirstyAdversaryTests
     {
         var a = OnBattlefield();
         var big = new Sorcery("Cruel Ultimatum", "{U}{U}{B}{B}{B}{R}{R}") { Owner = _alice };
-        big.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(big);
+        _game.Place(_alice, big, ZoneType.Graveyard);
         _alice.AddManaToPool(ManaCost.Parse("{2}{R}")); // pay once
 
         // The big spell isn't in LegalTargets, so the agent can't pick it; even
@@ -349,7 +347,7 @@ public class BloodthirstyAdversaryTests
         // through the real SpellCastFlow, with an empty mana payment ({0}).
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var altCost = new FlashbackAlternativeCost(bolt.RuntimeFlashbackCost!);
 
         var boltSpell = await _flow.CastAsync(

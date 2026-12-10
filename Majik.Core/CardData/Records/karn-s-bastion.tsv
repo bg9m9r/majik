@@ -1,0 +1,5 @@
+card	line	proved by	text
+Karn's Bastion	hash	126d269cd80ba08e	
+Karn's Bastion	0	-	(no mana cost) Land
+Karn's Bastion	1	family:tap-for-mana(C)	{T}: Add {C}.
+Karn's Bastion	2	-	{4}, {T}: Proliferate.

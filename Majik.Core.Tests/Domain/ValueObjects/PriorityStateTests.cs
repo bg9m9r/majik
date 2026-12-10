@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Domain.ValueObjects;
 using Majik.Core.Players;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Domain.ValueObjects;
@@ -11,7 +12,9 @@ namespace Majik.Core.Tests.Domain.ValueObjects;
 /// </summary>
 public class PriorityStateTests
 {
-    private Player CreatePlayer(string name) => new Player(name, 20);
+    private readonly TestGame _game = new();
+
+    private Player CreatePlayer(string name) => name == "Alice" ? _game.Alice : _game.Bob;
 
     [Fact]
     public void Initial_ValidInput_CreatesInitialState()

@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -149,7 +150,7 @@ public static class SamwiseGamgeeFactory
             $"{CardName}: create a Food token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 // CR 111.10 — Food token.
                 TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
             });
@@ -188,14 +189,8 @@ public static class SamwiseGamgeeFactory
             effects: new IEffect[] { returnEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target historic card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    // CR 205.2b / 205.4 / 714 — only historic cards are legal.
-                    LegalCandidates: owner.Zones.Graveyard.GetCards()
-                        .Where(MonumentalHengeFactory.IsHistoric)
-                        .Cast<object>().ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target historic card in your graveyard")),
             });
 
         card.AddAbility(returnAbility);

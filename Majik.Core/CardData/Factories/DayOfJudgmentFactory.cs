@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -74,12 +75,12 @@ public static class DayOfJudgmentFactory
         {
             new Effect($"{CardName}: destroy all creatures.", () =>
             {
-                // Snapshot every battlefield up front — MoveToGraveyard
-                // mutates the source zone in place.
-                foreach (var pl in allPlayers)
+                // CR 701.7, 603.10a — they are destroyed at the same time (#5293).
+                using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(allPlayers);
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var creatures = pl.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .ToList();
                     foreach (var c in creatures)
                     {

@@ -26,6 +26,7 @@ namespace Majik.Core.Tests.CardData;
 /// <see cref="NotThroughTheChoice"/> list with its item.</item>
 /// </list>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SacrificeChoiceEffectGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -34,23 +35,20 @@ public sealed class SacrificeChoiceEffectGuardTests
     /// shared choice, with the item that converts them. Shrink-only.</summary>
     private static readonly Dictionary<string, string> NotThroughTheChoice = new(StringComparer.Ordinal)
     {
-        ["Archon of Cruelty"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
+        ["Archon of Cruelty"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
         ["Bristlebud Farmer"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
-        ["Diabolic Edict"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
+        ["Diabolic Edict"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
         ["Disturbing Mirth"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
-        ["Highway Robbery"] = "#4063: discard-a-card-or-sacrifice-a-land takes the first land of one battlefield",
-        ["It That Betrays"] = "#4063: sacrifices N permanents; the shared choice picks one",
-        ["Kaya's Guile"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
-        ["Kozilek, Butcher of Truth"] = "#4063: sacrifices N permanents; the shared choice picks one",
-        ["Liliana's Triumph"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
         ["Phyrexian Obliterator"] = "#4063: sacrifices N permanents; the shared choice picks one",
-        ["Pick Your Poison"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
-        ["Plaguecrafter"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
-        ["Priest of Forgotten Gods"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
-        ["Sheoldred's Edict"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
-        ["Sudden Edict"] = "#4063: asks through ChooseFromBattlefieldAsync over SacrificeChoice.Eligible, not the shared prompt",
+        ["Pick Your Poison"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
+        ["Plaguecrafter"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
+        ["Priest of Forgotten Gods"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
+        ["Sheoldred's Edict"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
+        ["Sudden Edict"] = "#4063: asks a battlefield pick (FromBattlefieldAsync) over SacrificeChoice.Eligible, not the shared prompt",
         ["The Huntsman's Redemption"] = "#4063: pays a sacrifice cost object as the effect; asks nothing",
-        ["Ulamog's Crusher"] = "#4063: sacrifices N permanents; the shared choice picks one",
+        // Highway Robbery, Kaya's Guile and Liliana's Triumph left with #4156:
+        // bound in part (PartialTemplateBinds), they are not playable, so not
+        // implemented; #4063 still converts them.
     };
 
     private static readonly Regex Verb = new(
@@ -185,7 +183,8 @@ public sealed class SacrificeChoiceEffectGuardTests
     private static string? FileDeclaring(string typeName) =>
         CoreFiles.Value.FirstOrDefault(f => Regex.IsMatch(CodeOf(f), @"\b(?:class|record)\s+" + Regex.Escape(typeName) + @"\b"));
 
-    /// <summary>The file calls <c>SacrificeChoice.ChooseAsync</c>, or a type
+    /// <summary>The file calls <c>SacrificeChoice.ChooseAsync</c> (or builds
+    /// the same question with <c>SacrificeChoice.Decision</c>), or a type
     /// it delegates to does (Sudden Edict is Diabolic Edict's body; an edict
     /// template calls <c>Edict.Spell</c>).</summary>
     private static bool GoesThroughTheChoice(string file, HashSet<string> visited)
@@ -193,6 +192,9 @@ public sealed class SacrificeChoiceEffectGuardTests
         if (!visited.Add(file)) return false;
         var code = CodeOf(file);
         if (code.Contains("SacrificeChoice.ChooseAsync(", StringComparison.Ordinal)) return true;
+        // The same question as a decision, for several players who choose in
+        // APNAP order before any of them sacrifices (CR 101.4, #4780).
+        if (code.Contains("SacrificeChoice.Decision(", StringComparison.Ordinal)) return true;
         foreach (Match m in Regex.Matches(code, @"\b([A-Z][A-Za-z0-9]*(?:Factory|Templates?|Edict))\.[A-Z]"))
         {
             var target = FileDeclaring(m.Groups[1].Value);

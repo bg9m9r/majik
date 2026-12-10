@@ -50,11 +50,92 @@ public readonly struct ManaSpendContext
     /// </summary>
     public bool IsAbilitySpend { get; }
 
-    private ManaSpendContext(ISpell? spell, ICard? abilitySource, bool isAbilitySpend)
+    /// <summary>
+    /// CR 609.4b — <c>true</c> when the player paying may spend mana as though
+    /// it were mana of any color for THIS spend: an ability spend whose source
+    /// is a creature its controller controls, while that player has an active
+    /// <see cref="Costs.ManaColorSubstitutionPermission"/> for
+    /// <see cref="Costs.ManaSpendPurpose.ActivateCreatureAbilities"/> (Agatha's
+    /// Soul Cauldron). Mana-cost components read it
+    /// (<see cref="Costs.ManaCostCost.CostFor(Players.Player?, ManaSpendContext)"/>)
+    /// so the offer, the source selection and the payment widen together.
+    /// </summary>
+    public bool SpendsAsAnyColor { get; }
+
+    /// <summary>
+    /// CR 601.2g-h — the objects the other costs of the same cast use, one
+    /// rule for all of them (<see cref="Withholds"/>): the permanents a cost
+    /// taps (<see cref="Tapped"/>: an artifact for improvise, CR 702.126a; a
+    /// creature for convoke, CR 702.51a) and the objects a cost takes away
+    /// (<see cref="Taken"/>: what a printed alternative cost sacrifices,
+    /// returns, exiles or discards, CR 118.9). Built for a cast by
+    /// <see cref="Game.CastSpend"/>; the source selection, the refusal of a
+    /// named source and the offer all read it. Null: none.
+    /// </summary>
+    public IReadOnlyCollection<ICard>? Tapped { get; private init; }
+
+    /// <summary>The objects another cost of the same cast takes away
+    /// (<see cref="Tapped"/> has the rule).</summary>
+    public IReadOnlyCollection<ICard>? Taken { get; private init; }
+
+    /// <summary>CR 508.1f, 508.1i — the creatures that tap to attack: they are
+    /// tapped before mana abilities are activated for the attack's cost, so
+    /// they make no mana for it. Null: none.</summary>
+    public IReadOnlyCollection<ICard>? Attacking { get; private init; }
+
+    /// <summary>This spend with <paramref name="attackers"/> tapped by
+    /// declaring them (<see cref="Attacking"/>).</summary>
+    public ManaSpendContext TappedByDeclaring(IReadOnlyCollection<ICard> attackers) =>
+        attackers.Count > 0 ? this with { Attacking = attackers } : this;
+
+    private ManaSpendContext(ISpell? spell, ICard? abilitySource, bool isAbilitySpend,
+        bool spendsAsAnyColor = false)
     {
         Spell = spell;
         AbilitySource = abilitySource;
         IsAbilitySpend = isAbilitySpend;
+        SpendsAsAnyColor = spendsAsAnyColor;
+    }
+
+    /// <summary>This spend with <paramref name="permanents"/> also tapped by
+    /// another cost of the same cast (<see cref="Tapped"/>).</summary>
+    public ManaSpendContext Withholding(IReadOnlyCollection<ICard>? permanents) =>
+        permanents is { Count: > 0 } ? this with { Tapped = Tapped is { } t ? [.. t, .. permanents] : permanents } : this;
+
+    /// <summary>This spend with <paramref name="objects"/> also taken away by
+    /// another cost of the same cast (<see cref="Taken"/>).</summary>
+    public ManaSpendContext Taking(IReadOnlyCollection<ICard>? objects) =>
+        objects is { Count: > 0 } ? this with { Taken = Taken is { } t ? [.. t, .. objects] : objects } : this;
+
+    /// <summary>
+    /// CR 601.2g-h — true when <paramref name="ability"/> makes no mana for
+    /// this spend, because another cost of the same cast uses what it would:
+    /// <list type="bullet">
+    /// <item>its source is tapped by a cost (it cannot be tapped twice, and a
+    /// mana ability that sacrifices it would take it from that cost);</item>
+    /// <item>its source is taken away by a cost and the ability would use it
+    /// up (a Treasure chosen for "sacrifice three artifacts"). Tapping such a
+    /// source for mana is legal: it is still there when costs are paid
+    /// (Fireblast's Mountains);</item>
+    /// <item>it sacrifices or discards something the player chooses later
+    /// (Phyrexian Tower, Lion's Eye Diamond) while a cost uses anything: it
+    /// could take that object.</item>
+    /// </list>
+    /// </summary>
+    public bool Withholds(Abilities.IManaAbility? ability)
+    {
+        if (ability is null) return false;
+        var source = ability.Source as ICard;
+        // An ability with no {T} in its cost (an Eldrazi Spawn's sacrifice)
+        // may still be activated (CR 508.1i).
+        if (source is not null && Attacking is { } attacking && ability is not Abilities.ManaAbility { TapsAsCost: false }
+            && attacking.Contains(source, ReferenceEqualityComparer.Instance))
+            return true;
+        if (Tapped is null && Taken is null) return false;
+        if (source is not null && Tapped is { } tapped && tapped.Contains(source, ReferenceEqualityComparer.Instance)) return true;
+        if (!ability.CostSacrificesOrDiscards) return false;
+        return !ability.CostSacrificesOnlyItsSource
+            || (source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance));
     }
 
     /// <summary>A spend with no spell and no ability context (CR 106.4 — a
@@ -76,7 +157,8 @@ public readonly struct ManaSpendContext
     /// <paramref name="abilitySource"/> may be null when the activator can't
     /// surface a card source.</summary>
     public static ManaSpendContext ForAbilityCost(ICard? abilitySource) =>
-        new(null, abilitySource, isAbilitySpend: true);
+        new(null, abilitySource, isAbilitySpend: true,
+            Costs.ManaColorSubstitutionPermission.AppliesToAbilityOf(abilitySource));
 
     /// <summary>
     /// CR 106.4 — whether mana carrying <paramref name="restriction"/> may be
@@ -97,12 +179,12 @@ public readonly struct ManaSpendContext
     /// the source is null. Used by restriction ability-predicates (Sunken
     /// Citadel "land sources").</summary>
     public bool SourceHasType(CardType type) =>
-        AbilitySource is not null && AbilitySource.HasType(type);
+        AbilitySource is not null && CurrentTypes.HasType(AbilitySource, type);
 
     /// <summary>Convenience: does the ability source carry
     /// <paramref name="subtype"/>? <c>false</c> when this isn't an ability spend
     /// or the source is null. Used by restriction ability-predicates (Eldrazi
     /// Temple "abilities of Eldrazi").</summary>
     public bool SourceHasSubtype(CardSubtype subtype) =>
-        AbilitySource is not null && AbilitySource.HasSubtype(subtype);
+        AbilitySource is not null && CurrentTypes.HasSubtype(AbilitySource, subtype);
 }

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -33,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   card is a Creature with the Spirit subtype, is NOT Mausoleum Wanderer
 ///   itself ("another"), and its controller matches Mausoleum Wanderer's
 ///   controller (CR 109.5). On resolution registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> for +1/+1 EOT against the
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> for +1/+1 EOT against the
 ///   supplied <see cref="ContinuousEffectsService"/> (CR 613.1f, Layer 7c).
 ///   When effects is null the pump is a no-op (shape-only path).
 /// - <b>Sac-self → counter-unless-pay-X activated ability</b> (CR 113.3b /
@@ -116,7 +117,7 @@ public static class MausoleumWandererFactory
     /// lands the pump on the stack automatically. May be null — the
     /// trigger is still attached to the card shape.</param>
     /// <param name="continuousEffects">Layers service — required for the
-    /// +1/+1 EOT pump (<see cref="PumpUntilEndOfTurnEffect"/>). May be
+    /// +1/+1 EOT pump (<see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>). May be
     /// null — the trigger fires but the pump is a no-op.</param>
     public static Creature Create(
         Player owner,
@@ -186,7 +187,7 @@ public static class MausoleumWandererFactory
             {
                 if (card.ActiveEffects == null) return;
                 card.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(card, 1, 1));
+                    PtEffects.PumpUntilEndOfTurn(card, 1, 1));
             });
 
         var pumpTrigger = new TriggeredAbility(
@@ -236,29 +237,16 @@ public static class MausoleumWandererFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { counterEffect },
             rebindSafe: true,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target instant or sorcery spell",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // CR 601.2c — choose-time legality. Enumerate the
-                    // live stack and filter to spells whose card is
-                    // an Instant or Sorcery. Counter intent in the bot
-                    // ranker picks the most expensive eligible spell.
-                    CandidateGatherer: ctx => ctx.Stack.GetAll()
-                        .OfType<ISpell>()
-                        .Where(s => s.Card != null
-                                    && (s.Card.HasType(CardType.Instant)
-                                        || s.Card.HasType(CardType.Sorcery)))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target instant or sorcery spell"),
+                    BotIntent.Counter,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(ability);
@@ -281,9 +269,10 @@ public static class MausoleumWandererFactory
 
         // CR 202.3b — capture X = the source's power BEFORE the sac fires so
         // any prior Spirit-ETB pumps still apply.
-        int x = subject is Creature creature ? creature.GetPower() : 0;
+        int x = subject is Creature creature ? ctx.SourceView(creature).Power : 0;
 
-        SacrificeSelf(subject, owner, eventBus);
+        // CR 400.7 — a Wanderer that came back is not the one sacrificed.
+        if (!ctx.SourceHasLeft(subject)) SacrificeSelf(subject, owner, eventBus);
 
         // Game-global stack: prefer the live context's stack, fall back to the
         // captured stack on the legacy sync path.
@@ -309,7 +298,7 @@ public static class MausoleumWandererFactory
         // fires crediting the controller; bus-less = move only.
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Majik.Core.Primitives.Fx.Sacrifice(card, controller, eventBus);
+        if (eventBus != null) Majik.Core.Primitives.Fx.Sacrifice(card);
         else Majik.Core.Primitives.Fx.Sacrifice(card);
     }
 

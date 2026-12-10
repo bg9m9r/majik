@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -29,8 +30,9 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class LordOfAtlantisTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ─── Lord of Atlantis identity ───────────────────────────────────────────
 
@@ -64,11 +66,11 @@ public class LordOfAtlantisTests
     [Fact]
     public void LordOfAtlantis_BuffsOwnMerfolk_Plus1Plus1AndIslandwalk()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var aliceMerfolk = MakeMerfolk("Silvergill Adept", _alice, svc);
         var lord = LordOfAtlantisFactory.Create(_alice, svc);
-        lord.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, lord);
         lord.ActiveEffects = svc;
 
         aliceMerfolk.GetPower().Should().Be(2,
@@ -83,11 +85,11 @@ public class LordOfAtlantisTests
     {
         // Lord of Atlantis says "Other Merfolk" — no "you control" qualifier,
         // so it's symmetric (allPlayers: true). Opponents' Merfolk also benefit.
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var bobMerfolk = MakeMerfolk("Merrow Reejerey", _bob, svc);
         var lord = LordOfAtlantisFactory.Create(_alice, svc);
-        lord.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, lord);
         lord.ActiveEffects = svc;
 
         bobMerfolk.GetPower().Should().Be(2,
@@ -100,10 +102,10 @@ public class LordOfAtlantisTests
     [Fact]
     public void LordOfAtlantis_DoesNotSelfBuff()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var lord = LordOfAtlantisFactory.Create(_alice, svc);
-        lord.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, lord);
         lord.ActiveEffects = svc;
 
         lord.GetPower().Should().Be(2, "Lord of Atlantis says 'Other' — no self-buff.");
@@ -113,11 +115,11 @@ public class LordOfAtlantisTests
     [Fact]
     public void LordOfAtlantis_DoesNotBuff_NonMerfolk()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var bear = MakeCreature("Grizzly Bears", _alice, power: 2, toughness: 2, CardSubtype.Bear, svc);
         var lord = LordOfAtlantisFactory.Create(_alice, svc);
-        lord.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, lord);
         lord.ActiveEffects = svc;
 
         bear.GetPower().Should().Be(2, "Lord of Atlantis only buffs Merfolk.");
@@ -128,16 +130,16 @@ public class LordOfAtlantisTests
     [Fact]
     public void LordOfAtlantis_LTB_LiftsBonus()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var aliceMerfolk = MakeMerfolk("Silvergill Adept", _alice, svc);
         var lord = LordOfAtlantisFactory.Create(_alice, svc);
-        lord.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, lord);
         lord.ActiveEffects = svc;
 
         aliceMerfolk.GetPower().Should().Be(2);
 
-        lord.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(lord, ZoneType.Battlefield, ZoneType.Graveyard);
 
         aliceMerfolk.GetPower().Should().Be(1, "bonus lifts when Lord leaves the battlefield.");
         aliceMerfolk.GetToughness().Should().Be(1);
@@ -177,11 +179,11 @@ public class LordOfAtlantisTests
     [Fact]
     public void MasterOfThePearlTrident_BuffsOwnMerfolk_Plus1Plus1AndIslandwalk()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var aliceMerfolk = MakeMerfolk("Silvergill Adept", _alice, svc);
         var master = MasterOfThePearlTridentFactory.Create(_alice, svc);
-        master.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, master);
         master.ActiveEffects = svc;
 
         aliceMerfolk.GetPower().Should().Be(2,
@@ -195,11 +197,11 @@ public class LordOfAtlantisTests
     public void MasterOfThePearlTrident_IsNotSymmetric_DoesNotBuffOpponentMerfolk()
     {
         // Master says "Other Merfolk you control" — scoped to controller only.
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var bobMerfolk = MakeMerfolk("Merrow Reejerey", _bob, svc);
         var master = MasterOfThePearlTridentFactory.Create(_alice, svc);
-        master.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, master);
         master.ActiveEffects = svc;
 
         bobMerfolk.GetPower().Should().Be(1,
@@ -212,10 +214,10 @@ public class LordOfAtlantisTests
     [Fact]
     public void MasterOfThePearlTrident_DoesNotSelfBuff()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var master = MasterOfThePearlTridentFactory.Create(_alice, svc);
-        master.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, master);
         master.ActiveEffects = svc;
 
         master.GetPower().Should().Be(2, "Master says 'Other' — no self-buff.");
@@ -225,11 +227,11 @@ public class LordOfAtlantisTests
     [Fact]
     public void MasterOfThePearlTrident_DoesNotBuff_NonMerfolk()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var bear = MakeCreature("Grizzly Bears", _alice, power: 2, toughness: 2, CardSubtype.Bear, svc);
         var master = MasterOfThePearlTridentFactory.Create(_alice, svc);
-        master.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, master);
         master.ActiveEffects = svc;
 
         bear.GetPower().Should().Be(2, "Master only buffs Merfolk.");
@@ -240,16 +242,16 @@ public class LordOfAtlantisTests
     [Fact]
     public void MasterOfThePearlTrident_LTB_LiftsBonus()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var aliceMerfolk = MakeMerfolk("Silvergill Adept", _alice, svc);
         var master = MasterOfThePearlTridentFactory.Create(_alice, svc);
-        master.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, master);
         master.ActiveEffects = svc;
 
         aliceMerfolk.GetPower().Should().Be(2);
 
-        master.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(master, ZoneType.Battlefield, ZoneType.Graveyard);
 
         aliceMerfolk.GetPower().Should().Be(1, "bonus lifts when Master leaves the battlefield.");
         aliceMerfolk.GetToughness().Should().Be(1);
@@ -264,16 +266,16 @@ public class LordOfAtlantisTests
     {
         // Put both lords on Alice's side and a Merfolk on Bob's side.
         // Only Lord of Atlantis should buff Bob's Merfolk.
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var bobMerfolk = MakeMerfolk("Merrow Reejerey", _bob, svc);
 
         var lord = LordOfAtlantisFactory.Create(_alice, svc);
-        lord.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, lord);
         lord.ActiveEffects = svc;
 
         var master = MasterOfThePearlTridentFactory.Create(_alice, svc);
-        master.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, master);
         master.ActiveEffects = svc;
 
         // Bob's Merfolk should get +1/+1 from Lord (1 base → 2),
@@ -286,10 +288,10 @@ public class LordOfAtlantisTests
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
-    private static Creature MakeMerfolk(string name, Player controller, ContinuousEffectsService svc)
+    private Creature MakeMerfolk(string name, Player controller, ContinuousEffectsService svc)
         => MakeCreature(name, controller, power: 1, toughness: 1, CardSubtype.Merfolk, svc);
 
-    private static Creature MakeCreature(
+    private Creature MakeCreature(
         string name,
         Player controller,
         int power,
@@ -297,13 +299,12 @@ public class LordOfAtlantisTests
         CardSubtype subtype,
         ContinuousEffectsService svc)
     {
-        var c = new Creature(name, "U", power, toughness, subtypes: new[] { subtype })
+        var c = _game.Place(controller, new Creature(name, "U", power, toughness, subtypes: new[] { subtype })
         {
             Owner = controller,
             Controller = controller,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
-        };
+        });
         return c;
     }
 

@@ -10,6 +10,7 @@ using Majik.Core.Rules.Sba.Checks;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -37,26 +38,25 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class AnnihilatorTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Creature Bear(string name, Player owner)
+    private Creature Bear(string name, Player owner)
     {
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 
-    private static Creature MakeAnnihilator(string name, Player owner, int n, int p = 5, int t = 5)
+    private Creature MakeAnnihilator(string name, Player owner, int n, int p = 5, int t = 5)
     {
         var c = new Creature(name, "{8}", p, t);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 
@@ -110,9 +110,9 @@ public class AnnihilatorTests
         var trigger = AnnihilatorFactory.Build(
             attacker, n: 2, agentSelector: p => p == _bob ? bobAgent : null);
 
-        trigger.Condition.Matches(new CreatureAttacksEvent(attacker, _bob), trigger)
+        trigger.IsTriggered(new CreatureAttacksEvent(attacker, _bob))
             .Should().BeTrue();
-        foreach (var effect in trigger.Effects) effect.Execute();
+        trigger.Resolve();
 
         // Agent picked b4 (turn 1), then b3 (turn 2) — both moved to
         // graveyard via Fx.Sacrifice. b1, b2 remain.
@@ -137,9 +137,9 @@ public class AnnihilatorTests
         // (legacy pre-agent posture).
         var trigger = AnnihilatorFactory.Build(attacker, n: 2);
 
-        trigger.Condition.Matches(new CreatureAttacksEvent(attacker, _bob), trigger)
+        trigger.IsTriggered(new CreatureAttacksEvent(attacker, _bob))
             .Should().BeTrue();
-        foreach (var effect in trigger.Effects) effect.Execute();
+        trigger.Resolve();
 
         b1.Zone.Should().Be(ZoneType.Graveyard);
         b2.Zone.Should().Be(ZoneType.Graveyard);
@@ -161,9 +161,9 @@ public class AnnihilatorTests
         // Annihilator 6 but Bob only has 2 permanents — sacrifices both
         // and stops cleanly (no exception, no underflow).
         var trigger = AnnihilatorFactory.Build(attacker, n: 6);
-        trigger.Condition.Matches(new CreatureAttacksEvent(attacker, _bob), trigger)
+        trigger.IsTriggered(new CreatureAttacksEvent(attacker, _bob))
             .Should().BeTrue();
-        foreach (var effect in trigger.Effects) effect.Execute();
+        trigger.Resolve();
 
         b1.Zone.Should().Be(ZoneType.Graveyard);
         b2.Zone.Should().Be(ZoneType.Graveyard);
@@ -206,15 +206,15 @@ public class AnnihilatorTests
         var trig2 = AnnihilatorFactory.Build(attacker2, n: 1);
 
         // Each attacker's condition fires only on its own attack event.
-        trig1.Condition.Matches(new CreatureAttacksEvent(attacker1, _bob), trig1)
+        trig1.IsTriggered(new CreatureAttacksEvent(attacker1, _bob))
             .Should().BeTrue();
-        trig1.Condition.Matches(new CreatureAttacksEvent(attacker2, _bob), trig1)
+        trig1.IsTriggered(new CreatureAttacksEvent(attacker2, _bob))
             .Should().BeFalse();
-        trig2.Condition.Matches(new CreatureAttacksEvent(attacker2, _bob), trig2)
+        trig2.IsTriggered(new CreatureAttacksEvent(attacker2, _bob))
             .Should().BeTrue();
 
-        foreach (var e in trig1.Effects) e.Execute();
-        foreach (var e in trig2.Effects) e.Execute();
+        trig1.Resolve();
+        trig2.Resolve();
 
         // Two sacrifices total — one per attacker. Deterministic
         // fallback picks the first permanent each time; after the
@@ -241,9 +241,9 @@ public class AnnihilatorTests
         token.Zone.Should().Be(ZoneType.Battlefield);
 
         var trigger = AnnihilatorFactory.Build(attacker, n: 1);
-        trigger.Condition.Matches(new CreatureAttacksEvent(attacker, _bob), trigger)
+        trigger.IsTriggered(new CreatureAttacksEvent(attacker, _bob))
             .Should().BeTrue();
-        foreach (var e in trigger.Effects) e.Execute();
+        trigger.Resolve();
 
         // Step 1: Fx.Sacrifice moved the token to Bob's graveyard.
         token.Zone.Should().Be(ZoneType.Graveyard);

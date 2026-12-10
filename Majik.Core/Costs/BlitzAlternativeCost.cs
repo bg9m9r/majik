@@ -48,7 +48,7 @@ public sealed class BlitzAlternativeCost : IAlternativeCost
     public ManaCost AlternativeManaCost { get; }
 
     /// <summary>The zone the card must be in for this blitz cost to be legal.
-    /// Hand for the generic case; Graveyard for Tenacious Underdog
+    /// Hand for the generic case (any zone a no-price permission casts from); Graveyard for Tenacious Underdog
     /// ("cast this card from your graveyard using its blitz ability").</summary>
     public ZoneType SourceZone { get; }
 
@@ -78,7 +78,12 @@ public sealed class BlitzAlternativeCost : IAlternativeCost
     /// </summary>
     public bool CanCastFor(ICard card, Player caster)
     {
-        if (card.Zone != SourceZone) return false;
+        // A blitz cast from the hand is a price like any other: CastFrom says
+        // where its card may be cast from (CR 601.3, 118.9a), so a permission
+        // that names no price lets it be paid from the top of the library or
+        // the command zone too. Only the graveyard blitz is tied to its zone
+        // (its card's own "cast this card from your graveyard").
+        if (SourceZone != ZoneType.Hand && card.Zone != SourceZone) return false;
         if (!ReferenceEquals(card.Owner, caster)) return false;
         return true;
     }
@@ -93,9 +98,9 @@ public sealed class BlitzAlternativeCost : IAlternativeCost
     /// </summary>
     public void OnResolved(ICard card, Player caster)
     {
-        if (card is Creature creature)
+        if (card is Permanent permanent)
         {
-            creature.BlitzWasPaid = true;
+            permanent.BlitzWasPaid = true;
         }
     }
 }

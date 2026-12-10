@@ -9,7 +9,9 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -43,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardMovedEvent"/> into <see cref="ZoneType.Battlefield"/>:
 ///   "tap target creature an opponent controls and put a stun counter on it."
 ///   - 1..1 TargetRequest "target creature an opponent controls" (mandatory —
-///     no printed "may"). CandidateGatherer enumerates creatures controlled by
+///     no printed "may"). target filter enumerates creatures controlled by
 ///     opponents (CR 109.5), mirroring <see cref="FrostLynxFactory"/>.
 ///   - On resolution (CR 608.2b legality re-check): if the target is still a
 ///     creature on the battlefield, it is tapped (CR 701.20) and one
@@ -57,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///     on Floodpits itself (the printed {T} symbol — CR 302.6 summoning sickness
 ///     applies via the central tap gate).
 ///   - 1..1 TargetRequest "target creature with a stun counter on it"; the
-///     CandidateGatherer offers only creatures whose
+///     target filter offers only creatures whose
 ///     <see cref="CounterCollection.Count"/> of <see cref="CounterType.Stun"/>
 ///     is &gt; 0 (any controller — the printed text is not opponent-scoped).
 ///   - Resolution (CR 608.2b) re-checks the target still has a stun counter,
@@ -122,9 +124,9 @@ public static class FloodpitsDrownerFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Floodpits Drowner — tap target opponent creature and put a stun counter on it",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -136,8 +138,8 @@ public static class FloodpitsDrownerFactory
                 if (!target.HasType(CardType.Creature)) return;
 
                 // CR 701.20 — tap. CR 122.1c — put one stun counter on it.
-                Fx.Tap(target);
-                target.Counters.Add(CounterType.Stun, StunCountersPlaced);
+                Fx.Tap(target, rc.You(card));
+                CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -149,20 +151,10 @@ public static class FloodpitsDrownerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 109.5 — creatures controlled by a player OTHER than
-                    // Floodpits' controller.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature an opponent controls"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         return etbTrigger;
@@ -180,8 +172,8 @@ public static class FloodpitsDrownerFactory
         // on the context-less legacy sync path (ResolutionContext.Legacy, Source =
         // null). The {T} portion of the cost is AdditionalCost.Tap, which RebindTo
         // Stage 1 re-homes onto the new source automatically (AdditionalCost
-        // .RebindSource). The target gatherer is NOT controller-scoped (any
-        // creature with a stun counter), so RebindController no-ops on it.
+        // .RebindSource). The target spec names no "you" (any creature with a
+        // stun counter), so a re-homed ability reads it as it is.
         // Marked RebindSafe so Agatha's Soul Cauldron re-homes this REAL ability
         // to a counter-bearing bearer via ActivatedAbility.RebindTo (CR 707.2 /
         // 613.1f): the BEARER (not the exiled Floodpits) taps + is shuffled away.
@@ -231,20 +223,16 @@ public static class FloodpitsDrownerFactory
             rebindSafe: true,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature with a stun counter on it",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Any creature with a stun counter (CR 122.1) — the printed
-                    // text is NOT opponent-scoped.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => c.Counters.Count(CounterType.Stun) > 0)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature with a stun counter on it",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => c.Counters.Count(CounterType.Stun) > 0)
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
     }
 
@@ -265,7 +253,6 @@ public static class FloodpitsDrownerFactory
         controller?.Zones.Battlefield.RemoveCard(permanent);
 
         cardOwner.Zones.Library.AddCard(permanent);
-        permanent.SetZone(ZoneType.Library);
 
         ShuffleLibrary(cardOwner);
     }

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Piranha Fly	hash	4c5d4ab79b039ab0	
+Piranha Fly	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Fish Insect 2/1
+Piranha Fly	1	family:combat-keyword(flying)	Flying
+Piranha Fly	2	family:enters-tapped(this)	This creature enters tapped.

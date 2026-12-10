@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -20,7 +21,7 @@ namespace Majik.Core.Tests.CardData;
 ///
 /// Validates the four-PR stack:
 ///   PR #150 — permanent-level layer system / characteristics aggregation.
-///   PR #151 — <see cref="SetSubtypesEffect"/> Layer 4 subtype rewriting.
+///   PR #151 — <see cref="TypeEffects.SetLandTypes"/> Layer 4 subtype rewriting.
 ///   PR #155 — <see cref="EffectiveManaAbilities"/> CR 305.6 mana-ability
 ///             derivation.
 ///   PR #1xx (this one) — <see cref="BloodMoonFactory"/> +
@@ -34,15 +35,11 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BloodMoonTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
-    private readonly ContinuousEffectsService _effects = new();
-    private readonly ZoneService _zones;
-
-    public BloodMoonTests()
-    {
-        _zones = new ZoneService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Effects.ContinuousEffectsService _effects => _game.Services.Effects;
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
 
     // -----------------------------------------------------------------------
     // Card identity
@@ -51,7 +48,7 @@ public class BloodMoonTests
     [Fact]
     public void BloodMoon_IsEnchantmentNamedBloodMoon_AtCost2R()
     {
-        var bm = BloodMoonFactory.Create(_alice);
+        var bm = (Enchantment)_game.Game.CreateCard(_alice, "Blood Moon");
 
         bm.Name.Should().Be("Blood Moon");
         bm.HasType(CardType.Enchantment).Should().BeTrue();
@@ -106,8 +103,8 @@ public class BloodMoonTests
 
         // Bring Blood Moon onto the battlefield — fully wired so its
         // RetypeLandsStaticEffect attaches to the bus and registers the
-        // SetSubtypesEffect when Blood Moon's CardMovedEvent fires.
-        var bloodMoon = BloodMoonFactory.Create(_alice, _effects, _bus);
+        // TypeEffects.SetLandTypes when Blood Moon's CardMovedEvent fires.
+        var bloodMoon = (Enchantment)_game.Game.CreateCard(_alice, "Blood Moon");
         _zones.MoveCard(bloodMoon, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         var underBloodMoon = EffectiveManaAbilities.For(bayou, _effects, _alice);
@@ -135,7 +132,7 @@ public class BloodMoonTests
         OracleManaBinder.BindBasicLandMana(forest, _alice);
         _zones.MoveCard(forest, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        var bloodMoon = BloodMoonFactory.Create(_alice, _effects, _bus);
+        var bloodMoon = (Enchantment)_game.Game.CreateCard(_alice, "Blood Moon");
         _zones.MoveCard(bloodMoon, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         var abilities = EffectiveManaAbilities.For(forest, _effects, _alice);
@@ -165,7 +162,7 @@ public class BloodMoonTests
         bayou.AddAbility(new ManaAbility(bayou, _alice, ManaCost.Parse("B")));
         _zones.MoveCard(bayou, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        var bloodMoon = BloodMoonFactory.Create(_alice, _effects, _bus);
+        var bloodMoon = (Enchantment)_game.Game.CreateCard(_alice, "Blood Moon");
         _zones.MoveCard(bloodMoon, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         // Sanity: Bayou is currently a Mountain.

@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -32,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>ETB triggered ability (CR 603.6a)</b> fired by
 ///   <see cref="CardMovedEvent"/> into <see cref="ZoneType.Battlefield"/>.
 ///   - 1..1 TargetRequest "target red or green creature an opponent controls"
-///     (mandatory — no printed "may"). CandidateGatherer enumerates creatures
+///     (mandatory — no printed "may"). target filter enumerates creatures
 ///     controlled by an opponent (CR 109.5) whose colour set
 ///     (<see cref="CardColors.GetColors"/>) contains Red or Green (CR 105).
 ///   - On resolution (CR 608.2b legality re-check): if the target is still a
@@ -127,22 +128,10 @@ public static class TidebinderMageFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target red or green creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 109.5 — creatures controlled by a player OTHER than
-                    // Tidebinder's controller, whose colour set (CR 105 /
-                    // CardColors.GetColors) contains Red or Green.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(IsRedOrGreen)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target red or green creature an opponent controls"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);
@@ -169,7 +158,7 @@ public static class TidebinderMageFactory
         if (!IsRedOrGreen(target)) return;
 
         // CR 701.20 / 701.26a — tap the target creature (no-op if already tapped).
-        Majik.Core.Primitives.Fx.Tap(target);
+        Majik.Core.Primitives.Fx.Tap(target, source.Controller);
 
         // CR 502.1 — "doesn't untap during its controller's untap step".
         // CR 611.2b — duration is "for as long as you control this creature",

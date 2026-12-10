@@ -1,0 +1,4 @@
+card	line	proved by	text
+Boreal Druid	hash	491876757a610af3	
+Boreal Druid	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Snow Creature — Elf Druid 1/1
+Boreal Druid	1	family:tap-for-mana(C)	{T}: Add {C}.

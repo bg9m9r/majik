@@ -72,11 +72,11 @@ public static class FiligreeFamiliarFactory
         // ETB triggered ability — CR 603.6a.
         //   "When this creature enters, you gain 2 life."  (CR 119.3)
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: you gain 2 life",
-            () =>
+            ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 Fx.GainLife(controller, 2); // CR 119.3
             });
 
@@ -96,11 +96,11 @@ public static class FiligreeFamiliarFactory
         // Active in Battlefield + Graveyard: ZoneService stamps the zone
         // before publishing the CardMovedEvent (mirrors Solemn Simulacrum).
         // ----------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName} dies: draw a card",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card); // CR 603.10a, 109.5: its controller as it died
                 Fx.DrawCards(controller, 1); // CR 121.1
             });
 

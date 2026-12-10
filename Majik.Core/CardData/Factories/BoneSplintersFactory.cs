@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -93,11 +94,7 @@ public static class BoneSplintersFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -108,7 +105,7 @@ public static class BoneSplintersFactory
                         $"{CardName}: destroy target creature",
                         () =>
                         {
-                            if (raw is not Creature target) return;
+                            if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                             // CR 608.2b — resolution-time legality check.
                             // Target must still be a creature on the

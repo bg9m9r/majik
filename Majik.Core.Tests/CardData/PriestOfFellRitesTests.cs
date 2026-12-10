@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,7 +32,8 @@ namespace Majik.Core.Tests.CardData;
 ///   ResolutionContext.Source — closing the
 ///   priest-of-fell-rites-exile-from-gy-reanimate-rebind deferral (it re-homes
 ///   to a bearer via ActivatedAbility.RebindTo).
-/// - Unearth {3}{W}{B} shape + resolution.
+///
+/// Unearth is bound from the keyword line (ZoneKeywords, #4863) and proved in real games (ZoneKeywordsInAGameTests).
 /// </summary>
 public class PriestOfFellRitesTests
 {
@@ -41,10 +43,6 @@ public class PriestOfFellRitesTests
         priest.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<AdditionalCost>()
                 .Any(c => c.CostType == AdditionalCostType.Sacrifice));
-
-    private static ActivatedAbility UnearthAbility(Creature priest) =>
-        priest.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.OfType<ManaCostCost>().Any());
 
     /// <summary>Resolve an activated ability through its async path with the
     /// chosen target threaded, so ResolutionContext.Source = the ability's own
@@ -270,7 +268,7 @@ public class PriestOfFellRitesTests
             currentPhase: null,
             stack: new Majik.Core.Stack.Stack());
 
-        var candidates = rebound.TargetRequests.Single().CandidateGatherer!(ctx);
+        var candidates = rebound.TargetRequests.Single().CandidatesIn(ctx);
 
         candidates.Should().Contain(bobZombie,
             "the re-homed gatherer scopes to the BEARER's controller's graveyard (Bob's)");
@@ -303,53 +301,5 @@ public class PriestOfFellRitesTests
             "RebindTo re-homes the {T} cost to the bearer (AdditionalCost.RebindSource)");
         sac.Description.Should().Contain(bearer.Name,
             "RebindTo re-homes the sacrifice cost to the bearer");
-    }
-
-    // -----------------------------------------------------------------------
-    // Unearth {3}{W}{B} — shape + resolution
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void PriestOfFellRites_Unearth_HasManaCostAndSorcerySpeed()
-    {
-        var priest = PriestOfFellRitesFactory.Create(_alice);
-        var unearth = UnearthAbility(priest);
-
-        unearth.Costs.OfType<ManaCostCost>().Should().ContainSingle("Unearth {3}{W}{B}");
-        unearth.IsSorcerySpeed.Should().BeTrue("'Unearth only as a sorcery.' (CR 702.84a)");
-    }
-
-    [Fact]
-    public void PriestOfFellRites_Unearth_ReturnsSelfFromGraveyardWithHaste()
-    {
-        var alice = new Player("Alice", 20);
-
-        var priest = PriestOfFellRitesFactory.Create(alice);
-        alice.Zones.Graveyard.AddCard(priest);
-        priest.SetZone(ZoneType.Graveyard);
-
-        var unearth = UnearthAbility(priest);
-        foreach (var effect in unearth.Effects) effect.Execute();
-
-        priest.Zone.Should().Be(ZoneType.Battlefield,
-            "Unearth returns the card from the graveyard to the battlefield (CR 702.84a)");
-        alice.Zones.Battlefield.GetCards().Should().Contain(priest);
-        priest.HasSummoningSickness.Should().BeFalse("Unearth grants Haste (CR 702.10)");
-    }
-
-    [Fact]
-    public void PriestOfFellRites_Unearth_NotInGraveyard_IsNoOp()
-    {
-        var alice = new Player("Alice", 20);
-
-        var priest = PriestOfFellRitesFactory.Create(alice);
-        alice.Zones.Battlefield.AddCard(priest);
-        priest.SetZone(ZoneType.Battlefield);
-
-        var unearth = UnearthAbility(priest);
-        var act = () => { foreach (var effect in unearth.Effects) effect.Execute(); };
-
-        act.Should().NotThrow("Unearth no-ops when the card is not in the graveyard");
-        priest.Zone.Should().Be(ZoneType.Battlefield);
     }
 }

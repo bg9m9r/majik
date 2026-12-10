@@ -9,6 +9,9 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Zones;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,10 +33,12 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EladamrisCallTests
 {
+    private readonly TestGame _game = new();
+
     private static ChosenSpellParams EmptyChoices() =>
         new(ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static void Resolve(SpellDefinition spell)
     {
@@ -46,8 +51,8 @@ public class EladamrisCallTests
     [Fact]
     public void Identity_NameTypeAndManaCost()
     {
-        var owner = new Player("A", 20);
-        var card = EladamrisCallFactory.Create(owner);
+        var owner = _game.Alice;
+        var card = (Instant)_game.Game.CreateCard(owner, "Eladamri's Call");
 
         card.Name.Should().Be("Eladamri's Call");
         card.ManaCost.Should().Be("{G}{W}");
@@ -59,7 +64,7 @@ public class EladamrisCallTests
     [Fact]
     public void NamedCardFactory_Dispatches_EladamrisCall()
     {
-        var owner = new Player("A", 20);
+        var owner = _game.Alice;
         var card = NamedCardFactory.Create("Eladamri's Call", owner);
 
         card.Should().BeOfType<Instant>();
@@ -70,16 +75,16 @@ public class EladamrisCallTests
     [Fact]
     public void Resolve_PicksCreatureCard()
     {
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(caster);
         bear.SetController(caster);
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(caster);
-        caster.Zones.Library.AddCard(bolt);
-        caster.Zones.Library.AddCard(bear);
+        _game.Place(caster, bolt, ZoneType.Library);
+        _game.Place(caster, bear, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         Resolve(EladamrisCallFactory.BuildSpellDefinition(caster));
 
@@ -93,12 +98,12 @@ public class EladamrisCallTests
     [Fact]
     public void Resolve_NoCreatureInLibrary_IsNoOp()
     {
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(caster);
-        caster.Zones.Library.AddCard(bolt);
+        _game.Place(caster, bolt, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeterministicBotAgent());
+        _game.SetAgent(caster, new DeterministicBotAgent());
 
         Resolve(EladamrisCallFactory.BuildSpellDefinition(caster));
 
@@ -112,13 +117,13 @@ public class EladamrisCallTests
     {
         // CR 701.19a — declining to find a card is legal even when
         // candidates exist.
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         bear.SetOwner(caster);
         bear.SetController(caster);
-        caster.Zones.Library.AddCard(bear);
+        _game.Place(caster, bear, ZoneType.Library);
 
-        AgentRegistry.Set(caster, new DeclineLibraryPickAgentForEladamri());
+        _game.SetAgent(caster, new DeclineLibraryPickAgentForEladamri());
 
         Resolve(EladamrisCallFactory.BuildSpellDefinition(caster));
 
@@ -133,12 +138,12 @@ public class EladamrisCallTests
     /// when candidates exist. Local copy mirrors the same shape used by
     /// <see cref="SylvanScryingTests"/>.
     /// </summary>
-    private sealed class DeclineLibraryPickAgentForEladamri : IPlayerAgent
+    private sealed class DeclineLibraryPickAgentForEladamri : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
 
@@ -156,7 +161,7 @@ public class EladamrisCallTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

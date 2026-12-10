@@ -1,0 +1,4 @@
+card	line	proved by	text
+Noggle Robber	hash	93872112317155e9	
+Noggle Robber	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R/G}{R/G} Creature — Noggle Rogue 3/3
+Noggle Robber	1	family:treasure(you;1;this enters or dies)	When this creature enters or dies, create a Treasure token.

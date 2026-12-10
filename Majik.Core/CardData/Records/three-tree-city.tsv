@@ -1,0 +1,6 @@
+card	line	proved by	text
+Three Tree City	hash	020c638362069d9a	
+Three Tree City	0	-	(no mana cost) Legendary Land
+Three Tree City	1	-	As Three Tree City enters, choose a creature type.
+Three Tree City	2	family:tap-for-mana(C)	{T}: Add {C}.
+Three Tree City	3	-	{2}, {T}: Choose a color. Add an amount of mana of that color equal to the number of creatures you control of the chosen type.

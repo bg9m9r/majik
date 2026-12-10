@@ -141,30 +141,20 @@ public static class BanditsTalentFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: each opponent discards two cards unless they discard a nonland",
-            ctx =>
+            async ctx =>
             {
-                var controller = card.Controller ?? owner;
-                foreach (var opponent in ContextOpponents.Of(ctx, controller))
-                {
-                    // CR 701.8 — each opponent makes the choice. v1: the
-                    // opponent discards one nonland card if they have one
-                    // (strictly less loss than discarding two), otherwise two
-                    // cards. "Last in hand" pick mirrors the Talent family's
-                    // deterministic discard policy.
-                    var nonland = opponent.Zones.Hand.GetCards()
-                        .LastOrDefault(c => !c.HasType(CardType.Land));
-
-                    if (nonland != null)
+                var controller = ctx.You(card);
+                // CR 701.9a, 101.4 — each opponent chooses, in APNAP order:
+                // two cards, or one nonland card instead. The chosen cards
+                // are discarded together.
+                await DiscardChoice.EachAsync(
+                    ctx,
+                    ContextOpponents.Of(ctx, controller),
+                    new DiscardRule(2)
                     {
-                        Fx.DiscardCard(opponent, nonland, wasCost: false);
-                    }
-                    else
-                    {
-                        Fx.Discard(opponent, 2);
-                    }
-                }
-
-                return ValueTask.CompletedTask;
+                        InsteadKind = static c => !CurrentTypes.HasType(c, CardType.Land),
+                        InsteadPrompt = "Discard a nonland card instead of two cards? (choose none to discard two)",
+                    }).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -181,8 +171,8 @@ public static class BanditsTalentFactory
         // Level-up activated abilities — CR 716.4 (sequential), sorcery speed
         // (CR 716.3). Mirrors StormchasersTalentFactory.
         // ----------------------------------------------------------------
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 2));
-        card.AddAbility(BuildLevelUpAbility(card, owner, classState, targetLevel: 3));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 2, CardName));
+        card.AddAbility(ClassLevelUp.Ability(card, owner, classState, 3, CardName));
 
         // ----------------------------------------------------------------
         // Level 2 — each-opponent's-upkeep punisher (CR 603.1).
@@ -196,11 +186,11 @@ public static class BanditsTalentFactory
         // ----------------------------------------------------------------
         Player? upkeepOpponent = null;
 
-        var upkeepCondition = new EventTriggerCondition<StepStartedEvent>((e, _) =>
+        var upkeepCondition = new EventTriggerCondition<StepStartedEvent>((e, ability) =>
         {
             if (e.StepType != StepStateType.Upkeep) return false;
             // CR 102.1 — an opponent is any player other than the controller.
-            if (ReferenceEquals(e.Player, card.Controller ?? owner)) return false;
+            if (ReferenceEquals(e.Player, Triggers.You(ability, owner))) return false;
             // CR 716.2 — the Level-2 ability is inactive below level 2.
             if (classState.CurrentLevel < 2) return false;
             upkeepOpponent = e.Player;
@@ -226,7 +216,7 @@ public static class BanditsTalentFactory
                 // lose life if the player still has one or fewer cards in hand.
                 if (victim.Zones.Hand.GetCards().Count() > 1) return ValueTask.CompletedTask;
 
-                victim.LoseLife(LifeLossPerUpkeep);
+                Fx.LoseLife(victim, LifeLossPerUpkeep);
                 return ValueTask.CompletedTask;
             });
 
@@ -258,7 +248,8 @@ public static class BanditsTalentFactory
                 // the level gate.
                 if (classState.CurrentLevel < 3) return ValueTask.CompletedTask;
 
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = ctx.You(card);
                 var extra = ContextOpponents.Of(ctx, controller)
                     .Count(o => o.Zones.Hand.GetCards().Count() <= 1);
 
@@ -282,27 +273,5 @@ public static class BanditsTalentFactory
         triggers?.RegisterTriggeredAbility(drawStepTrigger);
 
         return card;
-    }
-
-    /// <summary>
-    /// Build the "Level up to <paramref name="targetLevel"/>" sorcery-speed
-    /// activated ability (CR 716.3 / 716.4). Mirrors
-    /// <see cref="StormchasersTalentFactory"/>.
-    /// </summary>
-    private static ActivatedAbility BuildLevelUpAbility(
-        Enchantment card, Player owner, ClassState classState, int targetLevel)
-    {
-        var cost = classState.CostFor(targetLevel);
-
-        var effect = new Effect(
-            $"{CardName}: level up to {targetLevel}",
-            () => classState.LevelUpTo(targetLevel));
-
-        return new ActivatedAbility(
-            source: card,
-            controller: owner,
-            costs: new ICost[] { new ManaCostCost(cost) },
-            effects: new IEffect[] { effect },
-            sorcerySpeed: true);
     }
 }

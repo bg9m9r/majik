@@ -1,0 +1,6 @@
+card	line	proved by	text
+Thornwood Falls	hash	20e11e8119b298ca	
+Thornwood Falls	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Thornwood Falls	1	family:enters-tapped(this)	This land enters tapped.
+Thornwood Falls	2	family:land-enters-gain-life(1)	When this land enters, you gain 1 life.
+Thornwood Falls	3	family:tap-for-mana(G or U)	{T}: Add {G} or {U}.

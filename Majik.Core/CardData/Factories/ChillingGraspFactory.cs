@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -106,12 +107,7 @@ public static class ChillingGraspFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to two target creatures",
-                    MinTargets: 0,
-                    MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("up to two target creatures", min: 0, max: 2), BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -124,7 +120,7 @@ public static class ChillingGraspFactory
                         {
                             foreach (var token in rawTargets)
                             {
-                                Resolve(targetResolver(token), eventBus);
+                                Resolve(targetResolver(token), chosen.Caster, eventBus);
                             }
                         }),
                 };
@@ -135,7 +131,7 @@ public static class ChillingGraspFactory
     // Resolution body — per target (CR 608.2b / 701.20 / 502.1)
     // -------------------------------------------------------------------------
 
-    private static void Resolve(object resolved, IEventBus? eventBus)
+    private static void Resolve(object resolved, Player? caster, IEventBus? eventBus)
     {
         // CR 608.2b — illegal target: only Creatures still on the battlefield
         // are affected; everything else is a clean no-op.
@@ -144,10 +140,7 @@ public static class ChillingGraspFactory
 
         // CR 701.20 — tap the target creature. Permanent.Tap throws if already
         // tapped, but the skip-untap rider still applies regardless.
-        if (!target.IsTapped)
-        {
-            target.Tap();
-        }
+        Majik.Core.Primitives.Fx.Tap(target, caster);
 
         // CR 502.1 — "doesn't untap during their controller's next untap step".
         var skipToken = new object();

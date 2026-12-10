@@ -2,15 +2,17 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Services;
+
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -34,18 +36,15 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class ConvokeCastPromptTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ConvokeCastPromptTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, _zones, _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
     private GameContext NewContext() =>
@@ -54,21 +53,14 @@ public class ConvokeCastPromptTests
     /// <summary>A creature spell carrying the Convoke marker, in Alice's hand.</summary>
     private Creature ConvokeSpell(string name, string manaCost)
     {
-        var c = new Creature(name, manaCost, 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
-        c.SetController(_alice);
+        var c = _game.Place(_alice, new Creature(name, manaCost, 2, 2), ZoneType.Hand);
         c.AddAbility(new KeywordAbility("Convoke", c, _alice));
-        _alice.Zones.Hand.AddCard(c);
         return c;
     }
 
     /// <summary>An untapped creature Alice controls (a valid convoke tapper).</summary>
-    private Creature Tapper(string name, string manaCost)
-    {
-        var c = new Creature(name, manaCost, 2, 2) { Owner = _alice, Zone = ZoneType.Battlefield };
-        c.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(c);
-        return c;
-    }
+    private Creature Tapper(string name, string manaCost) =>
+        _game.Place(_alice, new Creature(name, manaCost, 2, 2));
 
     [Fact]
     public async Task ConvokeSpell_PromptsForCreatures_TapsThem_AndReducesCost()
@@ -79,7 +71,7 @@ public class ConvokeCastPromptTests
         var t2 = Tapper("Token B", "G");
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // Convoke prompt: tap both creatures.
         agent.QueueChoice(candidates => candidates);
 
@@ -91,8 +83,8 @@ public class ConvokeCastPromptTests
             TargetRequests: System.Array.Empty<TargetRequest>(),
             EffectFactory: _ => System.Array.Empty<IEffect>());
 
-        await _flow.CastAsync(_alice, baron, def, agent, NewContext(),
-            payManaCost: cost => { askedCost = cost; return true; });
+        await _flow.CastAsync(_alice, baron, def, agent, NewContext());
+        askedCost = agent.PaymentsAsked[^1].Mana;
 
         // CR 702.51a — both creatures tapped.
         t1.IsTapped.Should().BeTrue();
@@ -113,7 +105,7 @@ public class ConvokeCastPromptTests
         var t1 = Tapper("Token A", "G");
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // Decline convoke — tap no creatures.
         agent.QueueChoice(_ => System.Array.Empty<object>());
 
@@ -124,8 +116,8 @@ public class ConvokeCastPromptTests
             TargetRequests: System.Array.Empty<TargetRequest>(),
             EffectFactory: _ => System.Array.Empty<IEffect>());
 
-        await _flow.CastAsync(_alice, baron, def, agent, NewContext(),
-            payManaCost: cost => { askedCost = cost; return true; });
+        await _flow.CastAsync(_alice, baron, def, agent, NewContext());
+        askedCost = agent.PaymentsAsked[^1].Mana;
 
         t1.IsTapped.Should().BeFalse();
         askedCost.Should().Be(ManaCost.Parse("2B"));
@@ -135,13 +127,13 @@ public class ConvokeCastPromptTests
     [Fact]
     public async Task ConvokeSpell_ColouredTap_ReducesMatchingColouredPip()
     {
-        // {1}{B}, tap a Black creature → {1} generic eaten? no: generic-first
-        // means the single tap eats the {1}, leaving {B}.
+        // {1}{B}, tap a black creature: it pays the {B} (mana of its colour,
+        // CR 702.51a), leaving {1}, which any mana pays.
         var baron = ConvokeSpell("Convoke Bear", "1B");
         var black = Tapper("Black Token", "B");
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         agent.QueueChoice(candidates => candidates);
 
         ManaCost? askedCost = null;
@@ -151,12 +143,12 @@ public class ConvokeCastPromptTests
             TargetRequests: System.Array.Empty<TargetRequest>(),
             EffectFactory: _ => System.Array.Empty<IEffect>());
 
-        await _flow.CastAsync(_alice, baron, def, agent, NewContext(),
-            payManaCost: cost => { askedCost = cost; return true; });
+        await _flow.CastAsync(_alice, baron, def, agent, NewContext());
+        askedCost = agent.PaymentsAsked[^1].Mana;
 
         black.IsTapped.Should().BeTrue();
-        askedCost!.Generic.Should().Be(0);
-        askedCost.Black.Should().Be(1);
+        askedCost!.Generic.Should().Be(1);
+        askedCost.Black.Should().Be(0);
         _stack.Count.Should().Be(1);
     }
 
@@ -165,13 +157,11 @@ public class ConvokeCastPromptTests
     {
         // A plain creature (no Convoke marker) must NOT trigger the prompt —
         // the queued choice selector is left untouched.
-        var bear = new Creature("Plain Bear", "2B", 2, 2) { Owner = _alice, Zone = ZoneType.Hand };
-        bear.SetController(_alice);
-        _alice.Zones.Hand.AddCard(bear);
+        var bear = _game.Place(_alice, new Creature("Plain Bear", "2B", 2, 2), ZoneType.Hand);
         var t1 = Tapper("Token A", "G");
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         ManaCost? askedCost = null;
         var def = new SpellDefinition(
@@ -180,8 +170,8 @@ public class ConvokeCastPromptTests
             TargetRequests: System.Array.Empty<TargetRequest>(),
             EffectFactory: _ => System.Array.Empty<IEffect>());
 
-        await _flow.CastAsync(_alice, bear, def, agent, NewContext(),
-            payManaCost: cost => { askedCost = cost; return true; });
+        await _flow.CastAsync(_alice, bear, def, agent, NewContext());
+        askedCost = agent.PaymentsAsked[^1].Mana;
 
         t1.IsTapped.Should().BeFalse();
         askedCost.Should().Be(ManaCost.Parse("2B"));
@@ -200,7 +190,7 @@ public class ConvokeCastPromptTests
         var preBuilt = new ConvokeAdditionalCost(baron, new[] { t1 });
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         ManaCost? askedCost = null;
         var def = new SpellDefinition(
@@ -210,8 +200,8 @@ public class ConvokeCastPromptTests
             EffectFactory: _ => System.Array.Empty<IEffect>());
 
         await _flow.CastAsync(_alice, baron, def, agent, NewContext(),
-            additionalCosts: new[] { preBuilt },
-            payManaCost: cost => { askedCost = cost; return true; });
+            additionalCosts: new[] { preBuilt });
+        askedCost = agent.PaymentsAsked[^1].Mana;
 
         // Only the pre-supplied creature is tapped (one pip reduction).
         t1.IsTapped.Should().BeTrue();

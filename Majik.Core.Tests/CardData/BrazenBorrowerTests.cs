@@ -11,6 +11,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -39,8 +41,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BrazenBorrowerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -49,7 +52,7 @@ public class BrazenBorrowerTests
     [Fact]
     public void BrazenBorrower_IsCreature_FaerieRogue_3_1_AtCost1UU()
     {
-        var card = BrazenBorrowerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Brazen Borrower");
 
         card.Name.Should().Be("Brazen Borrower");
         card.ManaCost.Should().Be("{1}{U}{U}");
@@ -65,7 +68,7 @@ public class BrazenBorrowerTests
     [Fact]
     public void BrazenBorrower_HasFlashAndFlying()
     {
-        var card = BrazenBorrowerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Brazen Borrower");
 
         var keywords = card.Abilities.OfType<KeywordAbility>()
             .Select(k => k.Keyword)
@@ -78,9 +81,9 @@ public class BrazenBorrowerTests
     public void BrazenBorrower_CanBlockOnlyCreaturesWithFlying()
     {
         // CR 509.1b — "This creature can block only creatures with flying."
-        var borrower = BrazenBorrowerFactory.Create(_bob);
+        var borrower = (Creature)_game.Game.CreateCard(_bob, "Brazen Borrower");
         borrower.SetController(_bob);
-        borrower.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, borrower);
 
         Majik.Core.Combat.CombatAbilities.CanBlockOnlyCreaturesWithFlying(borrower)
             .Should().BeTrue("Brazen Borrower carries the CanBlockOnlyFlying rider");
@@ -149,15 +152,14 @@ public class BrazenBorrowerTests
             Owner = _bob,
             Controller = _bob,
         };
-        _bob.Zones.Battlefield.AddCard(goblin);
-        goblin.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, goblin);
 
         var def = BrazenBorrowerFactory.BuildAdventureSpell(_alice, o => o);
         var chosen = new ChosenSpellParams(
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { goblin } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -178,15 +180,14 @@ public class BrazenBorrowerTests
             Owner = _bob,
             Controller = _bob,
         };
-        _bob.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, land);
 
         var def = BrazenBorrowerFactory.BuildAdventureSpell(_alice, o => o);
         var chosen = new ChosenSpellParams(
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { land } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -203,24 +204,21 @@ public class BrazenBorrowerTests
             Owner = _alice,
             Controller = _alice,
         };
-        _alice.Zones.Battlefield.AddCard(aliceCreature);
-        aliceCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, aliceCreature);
 
         var bobCreature = new Creature("Goblin Guide", "{R}", power: 2, toughness: 2)
         {
             Owner = _bob,
             Controller = _bob,
         };
-        _bob.Zones.Battlefield.AddCard(bobCreature);
-        bobCreature.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bobCreature);
 
         var land = new Land("Island")
         {
             Owner = _bob,
             Controller = _bob,
         };
-        _bob.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, land);
 
         var def = BrazenBorrowerFactory.BuildAdventureSpell(_alice, o => o);
         var tr = def.TargetRequests[0];
@@ -231,9 +229,9 @@ public class BrazenBorrowerTests
             activePlayer: _alice,
             turnNumber: 1,
             currentPhase: null,
-            stack: new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
+            stack: _game.Services.Stack);
 
-        var candidates = tr.CandidateGatherer!(ctx).ToList();
+        var candidates = tr.CandidatesIn(ctx).ToList();
 
         // CR 109.5 — only the opponent's nonland permanent is a candidate.
         candidates.Should().Contain(bobCreature);

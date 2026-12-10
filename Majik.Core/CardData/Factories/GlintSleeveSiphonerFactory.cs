@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -184,20 +185,21 @@ public static class GlintSleeveSiphonerFactory
             $"{CardName}: may pay {{E}}{{E}} — if you do, draw a card and lose {UpkeepLifeLoss} life",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // "You" is the resolving ability's controller (CR 603.3a, #4225).
+                var controller = ctx.You(card);
 
                 // CR 117.5 — "you may pay" is optional and bounded by
                 // affordability. Decide first whether to pay.
                 if (controller.EnergyCounters < UpkeepEnergyCost) return;
 
-                var agent = ctx.AgentFor(controller);
                 bool pay;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
                     // Resolution-time optional-cost prompt (CR 603.4). A
                     // card for {E}{E} plus 1 life is card advantage with a
                     // small life downside.
-                    pay = await agent.ChooseOptionalAsync(
+                    pay = await ctx.Decisions.MayAsync(
+                            controller, ctx.Game,
                             $"{CardName}: pay {{E}}{{E}} to draw a card and lose {UpkeepLifeLoss} life?",
                             BotIntent.CardAdvantage | BotIntent.LoseLife, CardName)
                         .ConfigureAwait(false);
@@ -215,18 +217,10 @@ public static class GlintSleeveSiphonerFactory
 
                 // CR 120.2 — draw one card (library-top move). Empty library
                 // flags the draw-from-empty SBA (CR 704.5b).
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                }
-                else
-                {
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, 1);
 
                 // CR 119.3 — you lose 1 life.
-                controller.LoseLife(UpkeepLifeLoss);
+                Fx.LoseLife(controller, UpkeepLifeLoss);
             });
 
         var upkeepTrigger = new TriggeredAbility(

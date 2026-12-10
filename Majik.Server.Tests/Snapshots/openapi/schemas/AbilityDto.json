@@ -1,0 +1,71 @@
+{
+  "properties": {
+    "added": {
+      "default": false,
+      "type": "boolean"
+    },
+    "addedByCardId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "addedByCardName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "cost": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "description": {
+      "type": "string"
+    },
+    "grantedByCardId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "grantedFromCardId": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "grantedFromCardName": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "id": {
+      "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "kind": {
+      "type": "string"
+    },
+    "text": {
+      "type": [
+        "null",
+        "string"
+      ]
+    }
+  },
+  "required": [
+    "kind",
+    "description"
+  ],
+  "type": "object"
+}

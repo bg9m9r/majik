@@ -1,0 +1,4 @@
+card	line	proved by	text
+Obelisk of Esper	hash	c3b7b1eac066a1a5	
+Obelisk of Esper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Obelisk of Esper	1	family:tap-for-mana(W or U or B)	{T}: Add {W}, {U}, or {B}.

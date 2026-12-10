@@ -92,11 +92,12 @@ public static class AvenFisherFactory
         // "Dies" = Battlefield → Graveyard (CR 700.4). Active zones include
         // Graveyard so the trigger is still observable after ZoneService
         // stamps card.Zone = Graveyard before publishing the CardMovedEvent.
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName} dies: draw a card (you may — v1 auto-accepts)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 603.10a, 109.5 — "you" is the controller it had as it died (rc.Controller).
+                var controller = rc.You(card);
                 // CR 121.1 — "draw a card". Routes through Fx.DrawCards so
                 // any active draw-replacement effect (e.g. Dredge) can
                 // intercept it (CR 614).

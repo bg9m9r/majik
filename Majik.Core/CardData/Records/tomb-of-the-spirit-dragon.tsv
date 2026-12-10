@@ -1,0 +1,5 @@
+card	line	proved by	text
+Tomb of the Spirit Dragon	hash	936c76ac4edebd8c	
+Tomb of the Spirit Dragon	0	-	(no mana cost) Land
+Tomb of the Spirit Dragon	1	family:tap-for-mana(C)	{T}: Add {C}.
+Tomb of the Spirit Dragon	2	-	{2}, {T}: You gain 1 life for each colorless creature you control.

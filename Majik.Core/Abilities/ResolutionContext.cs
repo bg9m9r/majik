@@ -15,7 +15,7 @@ namespace Majik.Core.Abilities;
 ///
 /// <para>
 /// <see cref="Agent"/> and <see cref="Game"/> are nullable to support the
-/// legacy context-free synchronous execution path (<see cref="IEffect.Execute"/>
+/// context-free execution path (<see cref="Legacy"/>
 /// and effects built from the legacy <c>Effect(string, Action)</c> ctor that
 /// capture everything in a closure and never read the context). New async
 /// effects that DO need the agent / live game should read them off this
@@ -69,6 +69,49 @@ public sealed record ResolutionContext(
     /// </summary>
     public Player? TriggeringPlayer { get; init; }
 
+    /// <summary>CR 603.3 — the object the resolving TRIGGERED ability's event
+    /// named ("it gets -1/-0"), from
+    /// <see cref="TriggeredAbility.TriggeringObject"/>; else null.</summary>
+    public TriggeringObject? TriggeringObject { get; init; }
+
+    /// <summary>CR 603.2 / 608.2h — the "that much" / "that many" of the
+    /// resolving TRIGGERED ability's event, from
+    /// <see cref="TriggeredAbility.TriggeringAmount"/>; else null.</summary>
+    public int? TriggeringAmount { get; init; }
+
+    /// <summary>CR 508.1b, 802.2a — the attack the resolving TRIGGERED
+    /// ability's event named, from
+    /// <see cref="TriggeredAbility.TriggeringAttack"/>; else null.</summary>
+    public TriggeringAttack? TriggeringAttack { get; init; }
+
+    /// <summary>
+    /// CR 508.5, 802.2a — "defending player" for what is resolving: that of the
+    /// attack it triggered on, else that of its source, the attacking creature
+    /// the ability belongs to (the one it was attacking, once it has left
+    /// combat). Null when neither is attacking.
+    /// </summary>
+    public Player? DefendingPlayer => TriggeringAttack?.DefendingPlayer
+        ?? (SourceObject is { } self ? Majik.Core.Combat.CombatStatus.Of(Controller)?.DefendingPlayerOf(self) : null);
+
+    /// <summary>
+    /// #5274 — "you" for an effect that has no source card to ask: the
+    /// resolving ability's controller (CR 109.5, 603.3a), or
+    /// <paramref name="builtFor"/> when the context carries none (an effect run
+    /// by hand). The shared builders read their player through this, never from
+    /// the player they were built for.
+    /// </summary>
+    public Player YouOf(Player builtFor) => (Player?)Controller ?? builtFor;
+
+    /// <summary>
+    /// #4225 — "you" for an ability of <paramref name="source"/>: the
+    /// resolving ability's controller (CR 603.3a). A context with no
+    /// controller (<see cref="Legacy"/>, an effect run by hand) falls back to
+    /// the source's controller, then its owner.
+    /// </summary>
+    public Player You(ICard source) =>
+        (Player?)Controller ?? source.Controller ?? source.Owner
+        ?? throw new InvalidOperationException($"{source.Name} has no controller or owner");
+
     /// <summary>
     /// CR 101.4 / 113.3 — the agent that answers a decision <paramref name="chooser"/>
     /// makes (#4134). <see cref="Agent"/> is the resolving controller's agent, so
@@ -78,26 +121,167 @@ public sealed record ResolutionContext(
     /// </summary>
     public IPlayerAgent? AgentFor(Player chooser)
         => ReferenceEquals(chooser, Controller)
-            ? Agent ?? AgentRegistry.Get(chooser)
-            : AgentRegistry.Get(chooser);
+            ? Agent ?? Majik.Core.Decisions.PlayerDecisions.AgentOf(chooser)
+            : Majik.Core.Decisions.PlayerDecisions.AgentOf(chooser);
 
     /// <summary>
-    /// CR 400.7 — the zone-change count the resolving TRIGGERED ability's
-    /// source had when it triggered (<see cref="TriggeredAbility.SourceZoneChangesWhenTriggered"/>).
-    /// Null on the spell and activated-ability paths and for an ability
-    /// resolved without triggering.
+    /// CR 101.4 — how this resolution asks a player a question: the decisions
+    /// channel of the game it resolves in, which judges every answer. Who
+    /// answers is who <see cref="AgentFor"/> names: the agent the resolution
+    /// was handed answers its controller's decisions, and every other player
+    /// is asked at their own seat. An effect run by hand, with no game, asks
+    /// the same agents; a player with none takes the decision's fallback.
     /// </summary>
-    public int? SourceZoneChangesWhenTriggered { get; init; }
+    public Majik.Core.Decisions.IDecisions Decisions
+    {
+        get
+        {
+            if (Controller?.Game?.Services.Decisions is not { } channel)
+                return new Majik.Core.Decisions.AgentDecisions(AgentFor);
+            return Agent is null ? channel : new Majik.Core.Decisions.AgentDecisions(HandedAgent, channel);
+        }
+    }
+
+    private IPlayerAgent? HandedAgent(Player chooser) => ReferenceEquals(chooser, Controller) ? Agent : null;
+
+    /// <summary>
+    /// <see cref="Decisions"/> when somebody answers for
+    /// <paramref name="player"/>; else the seat <paramref name="otherwise"/>
+    /// names (the agent a card was built with, a test seat). Null when nobody
+    /// does: the effect then does what it does unasked, and no decision is
+    /// recorded.
+    /// </summary>
+    internal Majik.Core.Decisions.IDecisions? DecisionsOf(Player player, IPlayerAgent? otherwise = null)
+    {
+        var decisions = Decisions;
+        if (decisions.IsSeated(player)) return decisions;
+        return otherwise is null ? null : Majik.Core.Decisions.AgentDecisions.Of(otherwise);
+    }
+
+    /// <summary>
+    /// This game and token as a resolution in which <paramref name="player"/>
+    /// is "you", for an instruction another player carries out ("its
+    /// controller may search their library"). The agent this resolution was
+    /// handed goes along only if it is that player's.
+    /// </summary>
+    internal ResolutionContext AsYou(Player player) =>
+        For(player, HandedAgent(player), Game, chosenTargets: null, Ct);
+
+    /// <summary>
+    /// CR 701.27f — how many times the source of the resolving ACTIVATED
+    /// ability had transformed when the ability went on the stack
+    /// (<see cref="ActivatedAbility.SourceTransformsWhenActivated"/>). Null on
+    /// every other path and for a source with one face.
+    /// </summary>
+    public int? SourceTransformsWhenActivated { get; init; }
+
+    /// <summary>
+    /// CR 113.7a / 608.2h — the object of the source card the resolving spell or
+    /// ability is about (<see cref="TriggeredAbility.SourceObject"/>,
+    /// <see cref="ActivatedAbility.SourceObject"/>,
+    /// <see cref="Majik.Core.Spells.Spell.SourceObject"/>). Null for an effect
+    /// resolved outside the stack.
+    /// </summary>
+    public ObjectRef? SourceObject { get; init; }
+
+    /// <summary>
+    /// CR 106.3 — the source of mana this resolving spell or ability adds: the
+    /// object it is about (<see cref="SourceObject"/>). An effect run outside
+    /// the stack names <paramref name="known"/>, the card it belongs to, when
+    /// it has one.
+    /// </summary>
+    public ObjectRef ManaSource(Card? known = null) =>
+        SourceObject ?? known?.Ref ?? Source?.Ref ?? (SourceCard as Card)?.Ref ?? default;
+
+    /// <summary>What the resolving activated ability's cost sacrificed; null for
+    /// anything else.</summary>
+    public Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; init; }
+
+    /// <summary>The attacking creature the resolving activated ability's cost
+    /// returned to its owner's hand (ninjutsu, CR 702.49c); null for anything
+    /// else.</summary>
+    public Majik.Core.Costs.ReturnedAttacker? CostReturn { get; init; }
+
+    /// <summary>
+    /// CR 608.2h — <paramref name="card"/> as the object this resolution is
+    /// about: live while it is still that object, otherwise its last known
+    /// information, however often the card has moved since.
+    /// </summary>
+    public IObjectView SourceView(Card card) => ObjectViews.Of(card, SourceObject);
+
+    /// <summary>CR 400.7 — <paramref name="card"/> is no longer the object this
+    /// resolution is about: an instruction to do something to "it" does
+    /// nothing to the new object.</summary>
+    public bool SourceHasLeft(Card card) => HasLeft(card, SourceObject);
+
+    // The one comparison of a source card with the object a spell or ability
+    // names as its source.
+    private static bool HasLeft(Card card, ObjectRef? source) =>
+        source is { } named && named.CardId == card.Ref.CardId && named != card.Ref;
+
+    /// <summary>
+    /// CR 607.2a — the cards exiled with the object of <paramref name="source"/>
+    /// this resolution is about, that are still in exile. Not those of a later
+    /// object of the same card (CR 400.7).
+    /// </summary>
+    public IReadOnlyList<ICard> ExiledWith(Card source) => source.ExiledBy(source.ExilingObject(SourceObject));
+
+    /// <summary>CR 607.2a — that object of <paramref name="source"/> exiled
+    /// <paramref name="exiled"/>, which is in exile now.</summary>
+    public void RecordExiledWith(Card source, ICard exiled, bool imprinted = false) =>
+        source.RecordExiledBy(source.ExilingObject(SourceObject), exiled, imprinted);
+
+    /// <summary><paramref name="exiled"/> is no longer on that object's list.</summary>
+    internal void ForgetExiledWith(Card source, ICard exiled) =>
+        source.ForgetExiledBy(source.ExilingObject(SourceObject), exiled);
+
+    /// <summary>
+    /// CR 400.7, 608.2b — "this card" / "it" as a move out of a zone that is
+    /// not the battlefield finds it: <paramref name="source"/> is in
+    /// <paramref name="zone"/> and is still the card this ability means there.
+    /// Ask it before moving the source from a graveyard, exile, a hand or a
+    /// library: a card that has left is a new object, and the move does nothing.
+    /// <para>The card an ability means is its <see cref="SourceObject"/>, or,
+    /// for an ability that triggered on that object leaving (a "dies" or "put
+    /// into a graveyard from the battlefield" ability) or whose cost moved it,
+    /// the object it became then (CR 400.7e, 400.7j). With no object named (an
+    /// effect run outside any stack object) only the zone is asked.</para>
+    /// <para>For the battlefield, <see cref="SourceIsStillThatPermanent"/>.</para>
+    /// </summary>
+    public bool SourceIsStillThatCard(ICard source, ZoneType zone) => IsStillThatCard(source, SourceObject, zone);
+
+    /// <summary><see cref="SourceIsStillThatCard"/> for "that card": the object
+    /// the trigger event named (<see cref="TriggeringObject"/>).</summary>
+    public bool TriggeringCardIsStillThatCard(ICard card, ZoneType zone) =>
+        IsStillThatCard(card, TriggeringObject?.Object, zone);
+
+    // A card changes zone with every new object, so the object named and the one
+    // it became are the only two that can be meant, and the zone tells which.
+    private static bool IsStillThatCard(ICard card, ObjectRef? named, ZoneType zone)
+    {
+        ArgumentNullException.ThrowIfNull(card);
+        if (card.Zone != zone) return false;
+        if (named is not { } meant || card is not Card current || meant.CardId != current.Ref.CardId) return true;
+        return current.Ref.Incarnation - meant.Incarnation is 0 or 1;
+    }
 
     /// <summary>
     /// CR 400.7 / 610.3c — whether <paramref name="source"/> is still the
-    /// object the resolving ability triggered for: on the battlefield, and not
-    /// moved since (a permanent flickered in response is back as a new object).
-    /// Without a stamp (an ability resolved without triggering) only the zone
-    /// is read.
+    /// permanent the resolving ability is about (<see cref="SourceObject"/>:
+    /// the object that triggered, or whose ability was activated): on the
+    /// battlefield, and not moved since (a permanent flickered in response is
+    /// back as a new object). Without a named object (an ability resolved
+    /// without triggering) only the zone is read.
     /// </summary>
-    public bool SourceIsTheObjectThatTriggered(Majik.Core.Cards.ICard source) =>
-        Majik.Core.Primitives.ExileUntilSourceLeaves.IsSameObjectOnTheBattlefield(source, SourceZoneChangesWhenTriggered);
+    public bool SourceIsStillThatPermanent(ICard source) => IsStillThatPermanent(source, SourceObject);
+
+    /// <summary><see cref="SourceIsStillThatPermanent"/> for an ability's
+    /// <paramref name="sourceObject"/>, where no resolution context is at hand.</summary>
+    internal static bool IsStillThatPermanent(ICard source, ObjectRef? sourceObject)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return source.Zone == ZoneType.Battlefield && !(source is Card card && HasLeft(card, sourceObject));
+    }
 
     /// <summary>
     /// STAGE 1 (re-sourceable abilities) — the battlefield permanent that is
@@ -214,9 +398,9 @@ public sealed record ResolutionContext(
         new Dictionary<int, Player>();
 
     /// <summary>
-    /// Context for the legacy synchronous execution path — no controller,
-    /// agent, game or chosen targets. Used by <see cref="IEffect.Execute"/>
-    /// and any caller that re-runs a self-contained sync effect without a
+    /// Context for execution with no resolution frame — no controller,
+    /// agent, game or chosen targets. Used by tests that run one effect
+    /// and any caller that re-runs a self-contained effect without a
     /// live resolution frame (e.g. spell-copy, nested-effect composition).
     /// Effects built from the legacy <c>Action</c> ctor ignore the context
     /// entirely, so the null fields are never dereferenced on that path.

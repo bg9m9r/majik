@@ -1,0 +1,4 @@
+card	line	proved by	text
+Suntail Hawk	hash	6cb4c0b3900a6b31	
+Suntail Hawk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Bird 1/1
+Suntail Hawk	1	family:combat-keyword(flying)	Flying

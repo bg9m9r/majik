@@ -1,0 +1,4 @@
+card	line	proved by	text
+Infected Defector	hash	89e4d0697d4e6150	
+Infected Defector	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Phyrexian Knight 4/3
+Infected Defector	1	family:incubator(you;incubate 3;this dies)	When this creature dies, incubate 3.

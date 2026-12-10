@@ -1,0 +1,5 @@
+card	line	proved by	text
+Gavony Township	hash	3c4323c74d7e2800	
+Gavony Township	0	-	(no mana cost) Land
+Gavony Township	1	family:tap-for-mana(C)	{T}: Add {C}.
+Gavony Township	2	-	{2}{G}{W}, {T}: Put a +1/+1 counter on each creature you control.

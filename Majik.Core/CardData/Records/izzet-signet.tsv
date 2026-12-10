@@ -1,0 +1,4 @@
+card	line	proved by	text
+Izzet Signet	hash	d055a58a697b4757	
+Izzet Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Izzet Signet	1	family:pay-and-tap-for-mana(1;UR)	{1}, {T}: Add {U}{R}.

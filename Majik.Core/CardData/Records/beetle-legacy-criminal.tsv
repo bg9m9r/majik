@@ -1,0 +1,5 @@
+card	line	proved by	text
+Beetle, Legacy Criminal	hash	edbf4014a6cabcd3	
+Beetle, Legacy Criminal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Legendary Creature — Human Rogue Villain 3/3
+Beetle, Legacy Criminal	1	family:combat-keyword(flying)	Flying
+Beetle, Legacy Criminal	2	family:zone-ability(graveyard;{1}{U};Exile this card from your graveyard)	{1}{U}, Exile this card from your graveyard: Put a +1/+1 counter on target creature. It gains flying until end of turn. Activate only as a sorcery.

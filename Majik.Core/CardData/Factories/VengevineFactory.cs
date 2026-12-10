@@ -149,18 +149,11 @@ public static class VengevineFactory
                 // CR 608.2b — re-check the zone at resolution. If Vengevine
                 // has already left the graveyard (replay, second copy in
                 // the graveyard, etc.), the effect no-ops.
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                 if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                // "You may" — consult agent when wired; else auto-accept
-                // (same posture as Bloodghast / Narcomoeba).
-                if (agent != null)
-                {
-                    var yes = (await agent.ChooseOptionalAsync(
-                        "Return Vengevine from graveyard to the battlefield?",
-                        BotIntent.Reanimate, CardName).ConfigureAwait(false));
-                    if (!yes) return;
-                }
+                // CR 603.5 — "you may" is asked by the trigger itself as it resolves
+                // (OptionalTriggerBinder, #4141); a no never reaches this body.
 
                 if (zoneServiceInPlay != null)
                 {

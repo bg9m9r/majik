@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -62,7 +63,7 @@ namespace Majik.Core.CardData.Factories;
 /// stream) can see the keyword + counter count on the card. The full
 /// Impending mechanic — casting for {1}{B} with five Time counters
 /// (CR 122.1), the Layer-4 "isn't a creature" type-strip while counters
-/// remain (CR 613 / Layer4TypeStripEffect, same machinery Heliod uses),
+/// remain (CR 613 / TypeEffects.NotACreatureWhile, same machinery Heliod uses),
 /// and the end-step "remove a time counter" delayed trigger — is
 /// deferred. The card's printed gameplay payload (the enters-or-attacks
 /// trigger) is fully implemented; only the alternate way to pay for it is
@@ -190,13 +191,13 @@ public static class OverlordOfTheBalemurkFactory
         }
         else
         {
-            var agent = ctx.AgentFor(controller);
-            pick = agent != null
-                ? await agent.ChooseFromPileAsync(
-                    chooser: controller,
-                    candidates: candidates,
-                    pileLabel: "a non-Avatar creature or planeswalker in your graveyard",
-                    intent: BotIntent.Reanimate)
+            pick = ctx.Decisions.IsSeated(controller)
+                ? await ctx.Decisions
+                    .MayFromPileAsync(
+                        controller,
+                        candidates,
+                        "a non-Avatar creature or planeswalker in your graveyard",
+                        BotIntent.Reanimate)
                     .ConfigureAwait(false)
                 // No agent registered — deterministic accept-first (matches
                 // every retrofitted "may" factory's pre-agent posture; the

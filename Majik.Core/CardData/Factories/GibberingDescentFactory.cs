@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="AsylumVisitorFactory"/>). The active upkeep player is captured
 ///   off <see cref="StepStartedEvent.Player"/>. On resolution <b>that player</b>
 ///   (not the controller) loses 1 life (<see cref="Player.LoseLife"/>,
-///   CR 119.3) and discards a card (<see cref="Fx.Discard"/>, CR 701.8 — routes
+///   CR 119.3) and discards a card (<see cref="DiscardChoice"/>, CR 701.8 — routes
 ///   through the central discard funnel so a discarded Madness card is offered
 ///   for its madness cost automatically).
 /// - <b>Hellbent — "Skip your upkeep step if you have no cards in hand"
@@ -61,13 +61,10 @@ namespace Majik.Core.CardData.Factories;
 ///   for shape observability; nothing is registered on a trigger manager.
 /// - <see cref="Create(Player, TriggerManager?)"/> — upkeep trigger registered.
 ///
-/// ## Deferred (v1 gaps)
+/// ## Choices (CR 701.9a)
 ///
-/// - <b>First-listed-card discard</b>: <see cref="Fx.Discard"/> discards the
-///   first card in hand rather than prompting the upkeep player to choose
-///   (CR 701.8a "the player chooses"). Same agent-driven-choice gap as
-///   Faithless Looting / Liliana of the Veil; tracked engine-wide, not a
-///   Gibbering Descent regression.
+/// - <b>Discard</b>: the upkeep player chooses the card through
+///   <see cref="DiscardChoice"/>.
 /// - <b>True step-skip plumbing</b>: the engine has no first-class "skip this
 ///   step" surface (CR 725), so Hellbent is modeled as the trigger-suppression
 ///   above. The only observable difference would be OTHER abilities keyed off
@@ -139,7 +136,7 @@ public static class GibberingDescentFactory
 
         var upkeepEffect = new Effect(
             $"{CardName}: the active upkeep player loses {LifeLoss} life and discards a card",
-            () =>
+            async rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 var target = upkeepPlayer;
@@ -148,11 +145,11 @@ public static class GibberingDescentFactory
                 if (target.HasLost) return;
 
                 // CR 119.3 — life loss (not damage).
-                target.LoseLife(LifeLoss);
+                Fx.LoseLife(target, LifeLoss);
                 // CR 701.8 — discard a card. Routes through the central
                 // discard funnel (Fx.DiscardCard) so a discarded Madness card
                 // is offered for its madness cost automatically.
-                Fx.Discard(target, 1);
+                await DiscardChoice.DiscardAsync(rc, target, 1).ConfigureAwait(false);
             });
 
         var upkeepTrigger = new TriggeredAbility(

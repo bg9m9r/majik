@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -159,16 +160,12 @@ public static class LanternOfInsightFactory
                 AdditionalCost.Tap(lantern),
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent.
-                AdditionalCost.Sacrifice(lantern, eventBus),
+                AdditionalCost.Sacrifice(lantern),
             },
             effects: new IEffect[] { shuffleEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             });
 
         lantern.AddAbility(shuffleAbility);
@@ -190,7 +187,7 @@ public static class LanternOfInsightFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(lantern, controller, eventBus);
+            Fx.Sacrifice(lantern);
             return;
         }
 

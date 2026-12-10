@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sunspire Griffin	hash	7435dc9255cfa9e2	
+Sunspire Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{W} Creature — Griffin 2/3
+Sunspire Griffin	1	family:combat-keyword(flying)	Flying

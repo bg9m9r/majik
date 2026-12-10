@@ -1,11 +1,13 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -63,16 +65,11 @@ public static class KozileksCommandFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        // CR 205.3 — the printed type line is "Kindred Instant — Eldrazi",
-        // but the Kindred (formerly "Tribal") card type was removed by the
-        // 2024 type-line errata; the seed type line is just "Instant" with
-        // the Eldrazi subtype on the spell, and the engine no longer stamps
-        // CardType.Tribal (Tribal product decision — see the semantic-parity
-        // -tail PR). The Eldrazi subtype rides on the Instant ctor below.
         var card = new Instant(
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Eldrazi });
+        card.AddCardType(CardType.Kindred);
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -95,8 +92,8 @@ public static class KozileksCommandFactory
     /// </summary>
     /// <param name="caster">The casting player.</param>
     /// <param name="targetResolver">Resolves targets at effect time.</param>
-    /// <param name="allPlayers">All players (fallback target for the
-    /// player-targeting modes).</param>
+    /// <param name="allPlayers">Unused; part of the shape every named spell
+    /// definition shares.</param>
     /// <param name="chosenModes">Defaults to <c>new[]{0,1}</c> when null.</param>
     public static SpellDefinition BuildDefinition(
         Player caster,
@@ -113,20 +110,27 @@ public static class KozileksCommandFactory
         var targetRequests = new[]
         {
             // Mode 0 — target player (creates spawn).
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.Token),
+            TargetRequest.For(TargetSpec.Target("target player", min: 0, max: 1), BotIntent.Token),
             // Mode 1 — target player (scry/draw).
-            new TargetRequest("target player", 0, 1, Array.Empty<object>(), BotIntent.CardAdvantage),
+            TargetRequest.For(TargetSpec.Target("target player", min: 0, max: 1), BotIntent.CardAdvantage),
             // Mode 2 — target creature with mana value X or less.
-            new TargetRequest("target creature with mana value X or less", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(
+                TargetSpec.Target("target creature with mana value X or less", min: 0, max: 1),
+                BotIntent.Removal),
             // Mode 3 — up to X target cards in graveyards. MaxTargets is the
             // engine ceiling; the resolution body honours the "up to X" cap.
-            new TargetRequest("up to X target cards from graveyards", 0, int.MaxValue, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(
+                TargetSpec.Target("up to X target cards from graveyards", min: 0, max: int.MaxValue),
+                BotIntent.Removal),
         };
 
         var defaultModes = chosenModes ?? new[] { ModeCreateSpawn, ModeScryDraw };
 
         return new SpellDefinition(
             Modes: Modes,
+            // CR 700.2e — "Choose two —": exactly two distinct modes.
+            MinModes: PickCount,
+            MaxModes: PickCount,
             HasVariableX: true,
             TargetRequests: targetRequests,
             ModeIntents: new[]
@@ -157,10 +161,10 @@ public static class KozileksCommandFactory
                     switch (raw)
                     {
                         case ModeCreateSpawn:
-                            effects.Add(BuildCreateSpawnEffect(caster, p, x, targetResolver, allPlayers));
+                            effects.Add(BuildCreateSpawnEffect(p, x, targetResolver));
                             break;
                         case ModeScryDraw:
-                            effects.Add(BuildScryDrawEffect(caster, p, x, targetResolver, allPlayers));
+                            effects.Add(BuildScryDrawEffect(p, x, targetResolver));
                             break;
                         case ModeExileCreature:
                             effects.Add(BuildExileCreatureEffect(p, x, targetResolver));
@@ -178,34 +182,26 @@ public static class KozileksCommandFactory
     // Mode bodies
     // -----------------------------------------------------------------------
 
+    // CR 601.2c / 608.2b — a chosen mode needs its target; without one the mode
+    // does nothing.
     private static Player? ResolveTargetPlayer(
         ChosenSpellParams p,
         int modeIndex,
-        Func<object, object> resolver,
-        IReadOnlyList<Player>? allPlayers,
-        Player caster)
-    {
-        if (p.Targets.Count > modeIndex)
-        {
-            var slot = p.Targets[modeIndex];
-            if (slot.Count > 0 && resolver(slot[0]) is Player tp) return tp;
-        }
-        // v1 fallback: the caster (player-targeting modes default to "you").
-        return allPlayers?.FirstOrDefault() ?? caster;
-    }
+        Func<object, object> resolver) =>
+        p.Targets.Count > modeIndex && p.Targets[modeIndex] is { Count: > 0 } slot
+            ? resolver(slot[0]) as Player
+            : null;
 
     private static IEffect BuildCreateSpawnEffect(
-        Player caster,
         ChosenSpellParams p,
         int x,
-        Func<object, object> resolver,
-        IReadOnlyList<Player>? allPlayers) =>
+        Func<object, object> resolver) =>
         Fx.Inline(
             $"{CardName}: target player creates {x} Eldrazi Spawn token(s)",
             () =>
             {
                 if (x <= 0) return;
-                var target = ResolveTargetPlayer(p, ModeCreateSpawn, resolver, allPlayers, caster);
+                var target = ResolveTargetPlayer(p, ModeCreateSpawn, resolver);
                 if (target == null) return;
                 // CR 111.10 — each token is a 0/1 colourless Eldrazi Spawn
                 // with "Sacrifice this token: Add {C}." (sac-cost deferral
@@ -217,16 +213,14 @@ public static class KozileksCommandFactory
             });
 
     private static IEffect BuildScryDrawEffect(
-        Player caster,
         ChosenSpellParams p,
         int x,
-        Func<object, object> resolver,
-        IReadOnlyList<Player>? allPlayers) =>
+        Func<object, object> resolver) =>
         Fx.Inline(
             $"{CardName}: target player scries {x}, then draws a card",
-            () =>
+            async rc =>
             {
-                var target = ResolveTargetPlayer(p, ModeScryDraw, resolver, allPlayers, caster);
+                var target = ResolveTargetPlayer(p, ModeScryDraw, resolver);
                 if (target == null) return;
 
                 // CR 701.20 — Scry X. Agent partitions bottom/top when
@@ -235,15 +229,13 @@ public static class KozileksCommandFactory
                 if (x > 0)
                 {
                     var peeked = ScryAction.Peek(target, x);
-                    if (peeked.Count > 0)
+                    if (!ScryAction.NothingToSee(target, x, peeked))
                     {
-                        var agent = AgentRegistry.Get(target);
                         ScryAction.ScryDecision decision;
-                        if (agent != null)
+                        if (rc.Decisions.IsSeated(target))
                         {
-                            // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                            decision = agent.ChooseScryDecisionAsync(null, peeked)
-                                .GetAwaiter().GetResult();
+                            decision = await rc.Decisions.ScryAsync(target, null, peeked)
+                                .ConfigureAwait(false);
                         }
                         else
                         {
@@ -251,7 +243,7 @@ public static class KozileksCommandFactory
                                 ToBottom: peeked.ToList(),
                                 TopOrder: Array.Empty<ICard>());
                         }
-                        ScryAction.Apply(target, peeked.Count, decision);
+                        ScryAction.Apply(target, x, decision);
                     }
                 }
 
@@ -272,7 +264,7 @@ public static class KozileksCommandFactory
                 if (p.Targets.Count <= ModeExileCreature) return;
                 var slot = p.Targets[ModeExileCreature];
                 if (slot.Count == 0) return;
-                if (resolver(slot[0]) is not Creature creature) return;
+                if (resolver(slot[0]) is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality check.
                 if (creature.Zone != ZoneType.Battlefield) return;

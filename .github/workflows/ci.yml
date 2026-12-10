@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Kept so a merge queue can be turned on for `main` (#4834): the required
+  # check (build-test) must report on merge_group or a queue never moves, so
+  # do not remove this trigger or filter it by path.
   merge_group:
 
 # One run per pull request (or ref): a new push to a pull request cancels its
@@ -12,6 +15,17 @@ on:
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# #4869 — the counts that only fall (banned-API totals, the layer matrix's
+# expected failures and the like) are compared with what the change is merged
+# onto, not with a checked-in number: HEAD^1 is main's tip under a pull
+# request's merge commit, the entry ahead in the merge queue, and the commit
+# before on main. Every checkout below fetches two commits for it.
+# This holds while the merge queue squashes (one commit per pull request, ruleset
+# 28968594): under a rebase queue HEAD^1 could be the pull request's own earlier
+# commit, and the base would have to be github.event.merge_group.base_sha.
+env:
+  MAJIK_RATCHET_BASE: HEAD^1
 
 jobs:
   # #4209: the tests run in three parallel jobs, each building only what it
@@ -32,13 +46,34 @@ jobs:
   # on the project files (there is no lock file, so setup-dotnet's own cache
   # does not apply).
 
+  # #5261: core-tests and api-tests are split into shards by namespace
+  # (scripts/ci-shards.json; scripts/ci-shard.py prints each shard's filter, and
+  # the shard with no prefixes takes everything the others do not, so every test
+  # runs exactly once). Each leg builds on its own runner. The required check is
+  # still build-test below, which needs every leg of every job. A passing leg
+  # should stay under about 70% of its timeout-minutes; each job's step summary
+  # prints its time against the limit (JOB_LIMIT_MIN repeats timeout-minutes, and
+  # `ci-shard.py --self-test` fails when they differ).
+
   core-tests:
+    name: core-tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    env:
+      JOB_LIMIT_MIN: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [factories, card-data, engine]
     permissions:
       contents: read
     steps:
+      - name: Job start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # HEAD^1, for MAJIK_RATCHET_BASE
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -48,19 +83,56 @@ jobs:
           global-json-file: global.json
 
       - name: NuGet cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
 
       - name: Build
-        run: dotnet build Majik.Core.Tests/Majik.Core.Tests.csproj --configuration Release
+        # BannedApiReport writes each guarded project's analyzer report, for
+        # the step below.
+        run: dotnet build Majik.Core.Tests/Majik.Core.Tests.csproj --configuration Release -p:BannedApiReport=true
+
+      - name: Banned-API baseline
+        if: matrix.shard == 'engine'
+        # #4467 — a use over the baseline already fails the build. This step
+        # warns about rows that now allow more uses than there are, so they get
+        # lowered (python scripts/banned-api-baseline.py --update).
+        run: python3 scripts/banned-api-baseline.py --check
+
+      - name: Row merge of the generated tables
+        if: matrix.shard == 'engine'
+        # #4869 — the merge driver's own checks (scripts/merge-rows.py).
+        run: python3 scripts/merge-rows.py --self-test
+
+      - name: Pull request refresh script
+        if: matrix.shard == 'engine'
+        # #4925 — tools/pr-refresh.sh against a throwaway repository, and that
+        # it still knows every generated table and generator test.
+        run: tools/pr-refresh.tests.sh
+
+      - name: Codemod harness self-test
+        if: matrix.shard == 'engine'
+        # #5367: scripts/codemod, every rewrite over its fixtures (before, after,
+        # skips, CRLF and byte order mark, a second run that changes nothing) and
+        # the runner's own tests. Builds its own small project; no engine build.
+        run: dotnet run --project scripts/codemod --configuration Release -- --self-test
+
+      - name: Test shard layout
+        # #5261 — scripts/ci-shards.json against the test sources and this file.
+        if: matrix.shard == 'engine'
+        run: python3 scripts/ci-shard.py --self-test
 
       - name: Test Majik.Core.Tests
-        run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=Scanner"
+        run: |
+          SHARD_FILTER="$(python3 scripts/ci-shard.py filter Majik.Core.Tests '${{ matrix.shard }}')"
+          dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --verbosity normal \
+            --filter "(Category!=Scanner)&($SHARD_FILTER)" \
+            --logger "trx" --results-directory "$RUNNER_TEMP/trx"
 
       - name: Target-filter scanner
+        if: matrix.shard == 'card-data'
         # CR 115.1 / 601.2c — every template-bound target request in the
         # embedded pool against its oracle phrase; fails on a mismatch not on
         # the shrink-only allow-list in
@@ -69,13 +141,36 @@ jobs:
         # mismatch table (detailed logger) is readable in the log.
         run: dotnet test Majik.Core.Tests/Majik.Core.Tests.csproj --no-build --configuration Release --filter "Category=Scanner" --logger "console;verbosity=detailed"
 
+      - name: Job time and slowest classes
+        if: always()
+        run: |
+          {
+            python3 scripts/ci-job-summary.py duration "core-tests (${{ matrix.shard }})" "$JOB_START" "$JOB_LIMIT_MIN"
+            echo
+            python3 scripts/ci-job-summary.py classes "$RUNNER_TEMP/trx" 15 || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
   api-tests:
+    name: api-tests (${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Unsplit, passing runs reached 9 m 53 s on 2026-12-09 (#5259, #5261); each
+    # shard is a fraction of that.
+    timeout-minutes: 15
+    env:
+      JOB_LIMIT_MIN: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [deck-behaviour, families, rest]
     permissions:
       contents: read
     steps:
+      - name: Job start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # HEAD^1, for MAJIK_RATCHET_BASE
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -85,7 +180,7 @@ jobs:
           global-json-file: global.json
 
       - name: NuGet cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
@@ -95,18 +190,37 @@ jobs:
         run: dotnet build Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --configuration Release
 
       - name: Test Majik.Core.Api.Tests
-        run: dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=DeckCoverage"
+        run: |
+          SHARD_FILTER="$(python3 scripts/ci-shard.py filter Majik.Core.Api.Tests '${{ matrix.shard }}')"
+          dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --verbosity normal \
+            --filter "(Category!=DeckCoverage)&($SHARD_FILTER)" \
+            --logger "trx" --results-directory "$RUNNER_TEMP/trx"
 
       - name: Built-in deck coverage
+        if: matrix.shard == 'rest'
         # Every card of every built-in deck (main deck and sideboard) played in
         # a real game through GameFacade, against the checked-in tables in
-        # Majik.Core.Api.Tests/DeckCoverage (deck-coverage.tsv, card-lines.tsv,
-        # deck-coverage.md). Fails when a card's status or an ability line's
+        # Majik.Core.Api.Tests/DeckCoverage (deck-coverage.tsv, card-lines.tsv).
+        # The per-deck summary goes to the job summary. Fails when a card's status or an ability line's
         # verdict differs in either direction (~5 s on 4 cores). Its own step so
         # the differing rows (detailed logger) are readable in the log.
         run: dotnet test Majik.Core.Api.Tests/Majik.Core.Api.Tests.csproj --no-build --configuration Release --filter "Category=DeckCoverage" --logger "console;verbosity=detailed"
 
+      - name: Job time and slowest classes
+        if: always()
+        run: |
+          {
+            python3 scripts/ci-job-summary.py duration "api-tests (${{ matrix.shard }})" "$JOB_START" "$JOB_LIMIT_MIN"
+            echo
+            python3 scripts/ci-job-summary.py classes "$RUNNER_TEMP/trx" 15 || true
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # #5270: bot-server-gate runs as two legs, "tests" (whole-solution build and
+  # banned-API check, Server.Tests, Bot.Tests) and "gate" (the full-game gate,
+  # which builds only Majik.Bot.Tests). One job took 7 m 20 s of its 9 minute
+  # limit; each leg is about half of that (limit unchanged).
   bot-server-gate:
+    name: bot-server-gate (${{ matrix.leg }})
     # Read-only token: it is in the environment of the step that runs the
     # pull request's test code (the gate reads item states with it, #4199).
     permissions:
@@ -114,8 +228,19 @@ jobs:
       issues: read
     runs-on: ubuntu-latest
     timeout-minutes: 9
+    env:
+      JOB_LIMIT_MIN: 9
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [tests, gate]
     steps:
+      - name: Job start
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # HEAD^1, for MAJIK_RATCHET_BASE
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -125,54 +250,69 @@ jobs:
           global-json-file: global.json
 
       - name: NuGet cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ github.job }}-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Packages.props', 'global.json') }}
           restore-keys: nuget-${{ github.job }}-${{ runner.os }}-
 
+      - name: Build (gate)
+        if: matrix.leg == 'gate'
+        run: dotnet build Majik.Bot.Tests/Majik.Bot.Tests.csproj --configuration Release
+
       - name: Build
+        if: matrix.leg == 'tests'
         # The whole solution, so a project no other job builds still fails CI
         # when it does not compile. Majik.Bot.Tests.Integration is built but not
         # run: supplementary bot-vs-bot / SignalR smoke, mostly skipped, and the
         # flake class #1731 quarantined.
-        run: dotnet build Majik.sln --configuration Release
+        run: dotnet build Majik.sln --configuration Release -p:BannedApiReport=true
+
+      - name: Banned-API baseline (every guarded project)
+        if: matrix.leg == 'tests'
+        # #4512 — as in core-tests, over the bot and all the test projects.
+        run: python3 scripts/banned-api-baseline.py --check
 
       - name: Test Majik.Server.Tests
+        if: matrix.leg == 'tests'
         run: dotnet test Majik.Server.Tests/Majik.Server.Tests.csproj --no-build --configuration Release --verbosity normal
 
       - name: Test Majik.Bot.Tests
+        if: matrix.leg == 'tests'
         run: dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --verbosity normal --filter "Category!=FullGameGate"
 
       - name: Full-game gate
+        if: matrix.leg == 'gate'
         # #3543 — every ordered BotDeckCatalog archetype pair x 2 seeds,
         # heuristic bot on both seats, turn cap 30, in parallel shards (~7s on
         # 16 cores). Fails on a fault / zone-desync signature not on the
         # allow-list in Majik.Bot.Tests/FullGameGate/FullGameGateTests.cs, or on
-        # a listed one that no longer occurs. Also fails on a card name whose
+        # a stale listed one (below). Also fails on a card name whose
         # cast or activation changed nothing (NoChangeDetector) that is not on
-        # Majik.Bot.Tests/FullGameGate/NoChangeAllowList.cs, or on a listed one
-        # that no longer occurs (the detector adds about 3 s: ~10 s on 16
-        # cores, ~12 s with 4 shards). Its own step so the signature table
+        # Majik.Bot.Tests/FullGameGate/NoChangeAllowList.cs (the detector adds
+        # about 3 s: ~10 s on 16 cores, ~12 s with 4 shards). Its own step so the signature table
         # (detailed logger) is readable in the log.
-        # #4199: in CI (pull requests, the merge queue, main pushes) a listed
-        # entry (either list) that no longer occurs fails only when its item is
-        # closed, and otherwise is a warning (step summary and an annotation
-        # below), since which seeded games reach an open defect moves with bot
-        # play. A main push also lists every such entry on one rolling item
-        # (job gate-allow-list-item). Local and verifier runs stay strict. The
-        # token reads item states.
+        # #4199: a listed entry (either list) that no longer occurs fails only
+        # when its item is closed, and otherwise is a warning (step summary and
+        # an annotation below), since which seeded games reach an open defect
+        # moves with bot play. Local runs follow the same rule (#5060). A main
+        # push also lists every such entry on one rolling item (job
+        # gate-allow-list-item). The token reads item states; if GitHub still
+        # cannot be read after retries, the gate fails as UNREADABLE (re-run).
         env:
-          MAJIK_GATE_MODE: ci
           MAJIK_GATE_WARNINGS: ${{ runner.temp }}/gate-warnings.txt
           MAJIK_GATE_GONE: ${{ runner.temp }}/gate-gone.txt
           GITHUB_TOKEN: ${{ github.token }}
         run: dotnet test Majik.Bot.Tests/Majik.Bot.Tests.csproj --no-build --configuration Release --filter "Category=FullGameGate" --logger "console;verbosity=detailed"
 
+      - name: Job time
+        if: always()
+        run: python3 scripts/ci-job-summary.py duration "bot-server-gate (${{ matrix.leg }})" "$JOB_START" "$JOB_LIMIT_MIN" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Full-game gate warnings
         # Turn the gate's warnings (allow-list entries not reached on a pull
         # request, #4199) into annotations shown on the pull request's checks.
-        if: always()
+        if: always() && matrix.leg == 'gate'
         env:
           WARNINGS: ${{ runner.temp }}/gate-warnings.txt
         run: |
@@ -183,8 +323,8 @@ jobs:
       - name: Full-game gate allow-list entries not reached (for main)
         # The gate's list of entries that no longer occur, handed to
         # gate-allow-list-item, which keeps the rolling item on main pushes.
-        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        if: always() && matrix.leg == 'gate' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
         with:
           name: gate-gone
           path: ${{ runner.temp }}/gate-gone.txt
@@ -224,7 +364,7 @@ jobs:
       - name: Fetch the gate's list
         id: gone
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: gate-gone
           path: gate

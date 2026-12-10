@@ -1,11 +1,13 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -88,7 +90,7 @@ public static class DiabolicEdictFactory
     /// Annihilator / Bone Splinters test-fixture parity.</param>
     /// <param name="eventBus">Optional event bus. When supplied, the forced
     /// sacrifice routes through the bus-aware
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/> overload so a
+    /// <see cref="Fx.Sacrifice(ICard)"/> overload so a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) fires crediting the
     /// target player as the sacrificer — the surface "whenever an opponent
     /// sacrifices …" aristocrat payoffs (It That Betrays, Mayhem Devil,
@@ -106,14 +108,14 @@ public static class DiabolicEdictFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target player", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             },
             EffectFactory: chosen =>
             {
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect($"{CardName}: target player sacrifices a creature", () =>
+                    new Effect($"{CardName}: target player sacrifices a creature", async _ =>
                     {
                         // CR 608.2b — illegal-target guard. If the resolver
                         // returns something that is not a Player the spell
@@ -122,7 +124,7 @@ public static class DiabolicEdictFactory
 
                         // CR 701.21a — gather every creature the target player
                         // controls, whoever owns it (pre-filtered to legal picks).
-                        var creatures = SacrificeChoice.Eligible(victim, c => c is Creature)
+                        var creatures = SacrificeChoice.Eligible(victim, SacrificeChoice.IsCreature)
                             .Cast<ICard>()
                             .ToList();
 
@@ -137,27 +139,11 @@ public static class DiabolicEdictFactory
                         // its least-valuable creature). Deterministic fallback = first
                         // creature in battlefield order.
                         ICard? pick = null;
-                        if (agent != null)
-                        {
-                            pick = agent
-                                .ChooseFromBattlefieldAsync(victim, creatures, BotIntent.Sacrifice)
-                                .GetAwaiter().GetResult();
-
-                            // Validate the agent pick: must be a creature
-                            // still on the battlefield and controlled by
-                            // the victim. Invalid → deterministic fallback.
-                            if (pick == null
-                                || pick.Zone != ZoneType.Battlefield
-                                || !pick.HasType(CardType.Creature)
-                                || !ReferenceEquals(pick.Controller, victim))
-                            {
-                                pick = creatures[0];
-                            }
-                        }
-                        else
-                        {
-                            pick = creatures[0];
-                        }
+                        pick = agent != null
+                            ? await AgentDecisions.Of(agent)
+                                .FromBattlefieldAsync(victim, creatures, BotIntent.Sacrifice)
+                                .ConfigureAwait(false)
+                            : creatures[0];
 
                         // CR 701.16 — sacrifice: move permanent from
                         // battlefield to its owner's graveyard. Bypasses
@@ -169,7 +155,7 @@ public static class DiabolicEdictFactory
                         // overload preserves legacy posture.
                         if (eventBus != null)
                         {
-                            Fx.Sacrifice(pick, victim, eventBus);
+                            Fx.Sacrifice(pick);
                         }
                         else
                         {

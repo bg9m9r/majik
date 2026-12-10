@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -39,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   targets (CR 301, 302, 303 — only artifact, creature, and enchantment
 ///   types are named). Planeswalkers are NOT legal targets (only artifact,
 ///   creature, and enchantment types named). Target legality is validated
-///   at both target selection (CandidateGatherer) and resolution (CR
+///   at both target selection (target filter) and resolution (CR
 ///   608.2b re-check). The MV check uses
 ///   <see cref="ManaCost.Parse(string).TotalValue"/> on the card's printed
 ///   mana cost string (CR 202.3 — mana value of a permanent on the stack
@@ -114,7 +115,7 @@ public static class MarchOfOtherworldlyLightFactory
     /// exiles the chosen artifact, creature, or enchantment if its mana
     /// value is ≤ X (CR 608.2b re-checks legality at resolution).
     ///
-    /// Target legality (CandidateGatherer):
+    /// Target legality (target filter):
     ///   - Must be on the battlefield.
     ///   - Must be artifact, creature, OR enchantment.
     ///   - Lands and planeswalkers are NOT legal targets.
@@ -134,24 +135,17 @@ public static class MarchOfOtherworldlyLightFactory
             HasVariableX: true,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact, creature, or enchantment",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CandidateGatherer — all artifacts, creatures, and
-                    // enchantments on the battlefield. Lands and
-                    // planeswalkers are NOT in this list (CR oracle text
-                    // names only the three types). The MV ≤ X constraint
-                    // is validated at resolution (X is locked in at cast).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                            || c.HasType(CardType.Creature)
-                            || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact, creature, or enchantment",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact)
+                                || c.HasType(CardType.Creature)
+                                || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {

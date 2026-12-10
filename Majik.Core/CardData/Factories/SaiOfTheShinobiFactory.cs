@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -55,9 +56,7 @@ namespace Majik.Core.CardData.Factories;
 ///   as Puresteel Paladin's ETB-draw "may"; declining to untap is
 ///   never strategically interesting for the controller).
 /// - <b>Equip {1}</b> — activated ability (CR 702.6) via the shared
-///   <see cref="EquipActivatedAbility"/> primitive, with the
-///   <see cref="PuresteelPaladinFactory.ZeroEquipCostProvider"/> hook so
-///   metalcraft / Sigarda's Aid synergy reads through.
+///   <see cref="EquipActivatedAbility"/> primitive.
 ///
 /// ## Lifecycle
 ///
@@ -77,10 +76,10 @@ namespace Majik.Core.CardData.Factories;
 ///   Donate / control-swap shenanigans on the equipped creature would
 ///   diverge from paper (the granted ability should follow the
 ///   equipped creature's controller, not the equipment's).
-///   <see cref="GrantAbilityEffect"/> exists for the layer-6 path; a
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant exists for the layer-6 path; a
 ///   future revision can route through it once granted-trigger
 ///   registration with <see cref="TriggerManager"/> at grant time is
-///   wired up (today <c>GrantAbilityEffect</c> only adds the ability
+///   wired up (today a layer 6 grant only adds the ability
 ///   to <see cref="Card.Abilities"/>; the trigger manager has no
 ///   layer-6 binding hook).
 /// - <b>"You may" prompt</b>: the untap is unconditional in v1 (auto-
@@ -150,7 +149,7 @@ public static class SaiOfTheShinobiFactory
 
                 // Printed "untap target permanent" — only untap, never
                 // tap. Already-untapped target → no-op (CR 701.20).
-                if (target.IsTapped) target.Untap();
+                Majik.Core.Primitives.Fx.Untap(target);
             });
 
         damageTrigger = new TriggeredAbility(
@@ -168,11 +167,7 @@ public static class SaiOfTheShinobiFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target permanent", min: 0, max: 1)),
             });
 
         card.AddAbility(damageTrigger);
@@ -185,8 +180,7 @@ public static class SaiOfTheShinobiFactory
         // ----------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -102,7 +103,7 @@ public static class PactOfNegationFactory
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Spell()) },
             EffectFactory: p =>
             {
                 var raw = p.Targets[0][0];
@@ -154,6 +155,7 @@ public static class PactOfNegationFactory
                         var delayed = new DelayedTriggeredAbility(
                             source: caster,
                             controller: caster,
+                            about: About.NoObject,
                             condition: new EventTriggerCondition<StepStartedEvent>(
                                 (e, _) => e.StepType == StepStateType.Upkeep
                                           && ReferenceEquals(e.Player, caster)

@@ -219,10 +219,10 @@ public static class HangarbackWalkerFactory
             $"{CardName}: create N Thopter tokens (N = +1/+1 counters at dies)",
             rc =>
             {
-                var n = card.Counters.Count(CounterType.PlusOnePlusOne);
+                var n = rc.SourceView(card).Status.Counters.Count(CounterType.PlusOnePlusOne);
                 if (n <= 0) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card); // CR 603.10a, 109.5
                 for (var i = 0; i < n; i++)
                 {
                     var spec = new TokenFactory.TokenSpec(

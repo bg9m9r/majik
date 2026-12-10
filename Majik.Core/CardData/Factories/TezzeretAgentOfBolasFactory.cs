@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -75,8 +76,8 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1) — loyalty target prompts
 /// - <b>-1 / -4 declare real <see cref="TargetRequest"/>s</b> (CR 602.2b):
 ///   the -1 (target artifact) and -4 (target player) declare a TargetRequest
-///   with a live <c>CandidateGatherer</c> so the loyalty dispatch path
-///   (<c>TurnDriver.DispatchLoyalty</c> → <c>CandidateGatherer</c> →
+///   with a live target filter so the loyalty dispatch path
+///   (<c>TurnDriver.DispatchLoyalty</c> → target filter →
 ///   <c>agent.ChooseTargetsAsync</c> → <c>SetChosenTargets</c>) prompts the
 ///   activating player's agent. Each body reads the CHOSEN target off the
 ///   <see cref="ResolutionContext"/> (<c>rc.ChosenTargets[0][0]</c>) with a
@@ -150,7 +151,7 @@ public static class TezzeretAgentOfBolasFactory
     public static Planeswalker Create(
         Player owner,
         Func<IReadOnlyList<Permanent>>? targetArtifactResolver,
-        Func<IReadOnlyList<Player>>? targetPlayerResolver,
+        Func<Player?>? targetPlayerResolver,
         ContinuousEffectsService? effects)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -205,7 +206,6 @@ public static class TezzeretAgentOfBolasFactory
                 if (ReferenceEquals(card, artifact)) continue;
                 controller.Zones.Library.RemoveCard(card);
                 controller.Zones.Library.AddCard(card);
-                card.SetZone(ZoneType.Library);
             }
         }));
 
@@ -220,18 +220,16 @@ public static class TezzeretAgentOfBolasFactory
         // artifact off the ResolutionContext (slot 0) with a CR 608.2b legality
         // re-check, falling back to the captured targetArtifactResolver only on
         // the legacy direct-activation path.
-        var animateRequest = new TargetRequest(
-            Description: "Target artifact becomes a 5/5 artifact creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.None,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Permanent>()
-                .Where(c => c.HasType(CardType.Artifact))
-                .Cast<object>()
-                .ToList());
+        var animateRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Target artifact becomes a 5/5 artifact creature",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .OfType<Permanent>()
+                    .Where(c => c.HasType(CardType.Artifact))
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.None);
 
         tezzeret.AddAbility(new LoyaltyAbility(
             tezzeret,
@@ -276,13 +274,11 @@ public static class TezzeretAgentOfBolasFactory
         // CHOSEN player off the ResolutionContext (slot 0), falling back to the
         // captured targetPlayerResolver only on the legacy direct-activation
         // path.
-        var drainRequest = new TargetRequest(
-            Description: "Target player loses X life (X = twice your artifacts)",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Burn,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers.Cast<object>().ToList());
+        var drainRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Target player loses X life (X = twice your artifacts)",
+                static view => view.Game.AllPlayers.Cast<object>().ToList()),
+            BotIntent.Burn);
 
         tezzeret.AddAbility(new LoyaltyAbility(
             tezzeret,
@@ -295,7 +291,7 @@ public static class TezzeretAgentOfBolasFactory
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
-                        ?? targetPlayerResolver?.Invoke()?.FirstOrDefault();
+                        ?? targetPlayerResolver?.Invoke();
                     if (target == null) return default;
 
                     var x = Minus4ArtifactMultiplier * ArtifactCount(controller);
@@ -386,7 +382,7 @@ public sealed class TezzeretAnimateArtifactEffect : ContinuousEffect
 /// supplied values (5/5). Target-captured. Does NOT expire at end of turn.
 /// Overrides <see cref="AppliesTo(Permanent)"/> so the effect is selected
 /// during the pre-upgrade <c>applicable</c> filter (the artifact is not yet a
-/// creature row at that point), mirroring <see cref="AuraSetBasePTEffect"/>.
+/// creature row at that point), mirroring <see cref="Majik.Core.Effects.PtEffects.AuraSetBasePt"/>.
 /// </summary>
 public sealed class TezzeretSetBasePTEffect : ContinuousEffect
 {

@@ -9,6 +9,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -145,18 +146,13 @@ public static class BrutalCatharFactory
         // CR 702.21 — back-face Ward—Pay 3 life. Marker keyword for discovery;
         // the functional non-mana ward rider is exposed via BuildWardEffect /
         // WardEffect.Resolve (charges PayLifeCost(3)).
-        card.AddAbility(new KeywordAbility("Ward", card, owner));
-
-        // CR 702.7 — First strike marker (back face). Kept on the card for the
-        // discovery surface; gameplay reads it from BackFaceCharacteristics
-        // while back-face up.
-        card.AddAbility(new KeywordAbility("First strike", card, owner));
+        card.AddBackFaceAbility(new KeywordAbility("Ward", card, owner));
 
         // CR 702.145 — Daybound (front) + Nightbound (back) markers consumed
         // by DayboundNightbound. The Werewolf carries both; the transform
         // logic gates on the current face.
-        card.AddAbility(new KeywordAbility(DayboundNightbound.DayboundKeyword, card, owner));
-        card.AddAbility(new KeywordAbility(DayboundNightbound.NightboundKeyword, card, owner));
+        card.AddFrontFaceAbility(new KeywordAbility(DayboundNightbound.DayboundKeyword, card, owner));
+        card.AddBackFaceAbility(new KeywordAbility(DayboundNightbound.NightboundKeyword, card, owner));
 
         WireExileUntilLeavesTriggers(card, owner, triggers);
 
@@ -191,9 +187,9 @@ public static class BrutalCatharFactory
         TriggeredAbility? etbTrigger = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{FrontName}: exile target creature an opponent controls (CR 701.21)",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -205,7 +201,7 @@ public static class BrutalCatharFactory
                 // of the Cathar's controller.
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Creature)) return;
-                if (ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
+                if (ReferenceEquals(target.Controller, rc.You(card))) return;
 
                 // CR 701.21 — exile until the Cathar leaves.
                 until.Exile(etbTrigger, target);
@@ -220,15 +216,10 @@ public static class BrutalCatharFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.CreatureAnOpponentControls(), BotIntent.Removal),
             });
 
-        card.AddAbility(etbTrigger);
+        card.AddFrontFaceAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
     }
 }

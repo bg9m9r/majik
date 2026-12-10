@@ -1,0 +1,5 @@
+card	line	proved by	text
+Unwavering Initiate	hash	8874c33eeb7121cf	
+Unwavering Initiate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Warrior 3/2
+Unwavering Initiate	1	family:combat-keyword(vigilance)	Vigilance
+Unwavering Initiate	2	family:embalm({4}{W})	Embalm {4}{W}

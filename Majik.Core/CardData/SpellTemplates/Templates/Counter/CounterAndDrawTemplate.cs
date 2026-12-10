@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Counter;
 
@@ -50,7 +51,7 @@ public sealed class CounterAndDrawTemplate : ISpellTemplate
         var resolver = ctx.Resolver;
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Spell()) },
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
@@ -63,7 +64,7 @@ public sealed class CounterAndDrawTemplate : ISpellTemplate
                         if (!live.GetAll().Contains(spell)) return ValueTask.CompletedTask;
                         // CR 701.5b — an uncounterable spell survives; the draw still happens.
                         OracleSpellBinder.CounterSpell(live, spell, destination);
-                        Fx.DrawCards(caster, count);
+                        Fx.DrawCards(rc.YouOf(caster), count);
                         return ValueTask.CompletedTask;
                     }),
                 };

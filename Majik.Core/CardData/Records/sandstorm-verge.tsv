@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sandstorm Verge	hash	94f4ee31e4eaa051	
+Sandstorm Verge	0	-	(no mana cost) Land — Desert
+Sandstorm Verge	1	family:tap-for-mana(C)	{T}: Add {C}.
+Sandstorm Verge	2	-	{3}, {T}: Target creature can't block this turn. Activate only as a sorcery.

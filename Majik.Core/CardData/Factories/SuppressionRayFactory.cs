@@ -4,10 +4,13 @@ using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -150,8 +153,7 @@ public static class SuppressionRayFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target player", 1, 1, Array.Empty<object>(),
-                    BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -178,7 +180,7 @@ public static class SuppressionRayFactory
                                          .GetCards().OfType<Creature>().ToList())
                             {
                                 if (creature.IsTapped) continue;
-                                Fx.Tap(creature);
+                                Fx.Tap(creature, caster);
                                 tappedThisWay.Add(creature);
                             }
 
@@ -191,8 +193,7 @@ public static class SuppressionRayFactory
                             var maxStun = Math.Min(caster.EnergyCounters, tappedThisWay.Count);
                             if (maxStun <= 0) return;
 
-                            var agent = ctx.AgentFor(caster);
-                            if (agent == null) return;
+                            if (!ctx.Decisions.IsSeated(caster)) return;
 
                             var candidates = tappedThisWay.Cast<object>().ToList();
                             var req = new ChoiceRequest(
@@ -208,8 +209,8 @@ public static class SuppressionRayFactory
                             IReadOnlyList<object> picked;
                             try
                             {
-                                picked = await agent
-                                    .ChooseAsync(ctx.Game!, req, ctx.Ct)
+                                picked = await ctx.Decisions
+                                    .Ask(DeclarativeChoice.Of(caster, ctx.Game, req), ctx.Ct)
                                     .ConfigureAwait(false);
                             }
                             catch
@@ -221,10 +222,7 @@ public static class SuppressionRayFactory
                             }
 
                             var chosenCreatures = picked
-                                .OfType<Creature>()
-                                .Where(c => tappedThisWay.Contains(c))
-                                .Distinct()
-                                .Take(maxStun)
+                                .Cast<Creature>()
                                 .ToList();
                             if (chosenCreatures.Count == 0) return;
 
@@ -239,7 +237,7 @@ public static class SuppressionRayFactory
                             // untapping.
                             foreach (var creature in chosenCreatures)
                             {
-                                creature.Counters.Add(CounterType.Stun, 1);
+                                CountersService.Add(creature, CounterType.Stun, 1);
                             }
                         }),
                 };

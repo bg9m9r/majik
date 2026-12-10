@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -86,30 +87,22 @@ public static class AbradeFactory
             // Mode 0 — 3 damage to target creature. Live gatherer: every
             // creature on every battlefield (CR 301). Bot ranks opponent
             // creatures highest via Removal intent.
-            new TargetRequest(
-                "target creature",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .OfType<Creature>()
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Target("target creature", min: 0, max: 1),
+                BotIntent.Removal,
+                bringsItsPool: true),
             // Mode 1 — destroy target artifact. Live gatherer: every artifact
             // on every battlefield (CR 301).
-            new TargetRequest(
-                "target artifact",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Artifact))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target artifact",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Artifact))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
         };
 
         return new SpellDefinition(
@@ -164,7 +157,7 @@ public static class AbradeFactory
             // CR 608.2b — resolution-time legality re-check: the target must
             // still be a creature on the battlefield. (Same posture as
             // ShatterFactory's type re-check.)
-            if (resolved is not Creature creature) return;
+            if (resolved is not Permanent creature || !creature.IsEffectivelyCreature()) return;
             if (creature.Zone != ZoneType.Battlefield) return;
 
             OracleSpellBinder.DealDamage(creature, 3);

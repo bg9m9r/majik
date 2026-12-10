@@ -1,0 +1,6 @@
+card	line	proved by	text
+Hanweir Battlements	hash	52d8d1357301eb89	
+Hanweir Battlements	0	-	(no mana cost) Land
+Hanweir Battlements	1	family:tap-for-mana(C)	{T}: Add {C}.
+Hanweir Battlements	2	-	{R}, {T}: Target creature gains haste until end of turn.
+Hanweir Battlements	3	-	{3}{R}{R}, {T}: If you both own and control this land and a creature named Hanweir Garrison, exile them, then meld them into Hanweir, the Writhing Township.

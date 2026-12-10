@@ -4,6 +4,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Game;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -20,8 +21,11 @@ namespace Majik.Core.Tests.CardData;
 /// factory that no longer has it (fixed: remove it from the list, so the list
 /// cannot go stale).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class FactoryLiveStackScanTests
 {
+    private readonly TestGame _game = new();
+
     // Issue 3594: effects that need the stack and capture a null one.
     private static readonly string[] KnownCapturedNullStack =
     {
@@ -96,39 +100,24 @@ public class FactoryLiveStackScanTests
     [Fact]
     public void LiveStack_WithNoStackAnywhere_ReportsAContainedFault_InsteadOfSkippingSilently()
     {
-        var reports = new List<(Exception Ex, string Context)>();
-        void Record(Exception ex, string context) => reports.Add((ex, context));
-        EngineDiagnostics.Reported += Record;
-        try
-        {
-            var stack = OracleSpellBinder.LiveStack(null, ResolutionContext.Legacy, "Some Card");
+        using var faults = EngineDiagnostics.Collect();
 
-            stack.Should().BeNull();
-            reports.Should().ContainSingle(r => r.Context == "Some Card")
-                .Which.Ex.Message.Should().Contain("no stack");
-        }
-        finally
-        {
-            EngineDiagnostics.Reported -= Record;
-        }
+        var stack = OracleSpellBinder.LiveStack(null, ResolutionContext.Legacy, "Some Card");
+
+        stack.Should().BeNull();
+        faults.Faults.Should().ContainSingle(r => r.Context == "Some Card")
+            .Which.Exception.Message.Should().Contain("no stack");
     }
 
     [Fact]
     public void LiveStack_PrefersTheCapturedStack_AndReportsNothing()
     {
-        var reports = 0;
-        void Record(Exception _, string __) => reports++;
-        var captured = new Majik.Core.Stack.Stack();
-        EngineDiagnostics.Reported += Record;
-        try
-        {
-            OracleSpellBinder.LiveStack(captured, ResolutionContext.Legacy, "Some Card").Should().BeSameAs(captured);
-        }
-        finally
-        {
-            EngineDiagnostics.Reported -= Record;
-        }
-        reports.Should().Be(0);
+        var captured = _game.Services.Stack;
+        using var faults = EngineDiagnostics.Collect();
+
+        OracleSpellBinder.LiveStack(captured, ResolutionContext.Legacy, "Some Card").Should().BeSameAs(captured);
+
+        faults.Faults.Should().BeEmpty();
     }
 
     private static List<string> Scan(Func<string, bool> offends)

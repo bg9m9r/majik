@@ -1,0 +1,8 @@
+// #5023 — a process-wide fault sink in a test. Every game in the testhost
+// reports to it, so a test that reads it also sees the faults of the games
+// other tests are running. Applies to the test projects and Majik.TestSupport.
+// Read by CountedBanAnalyzer (MJKB05). The tests whose subject is a host's sink
+// are listed in BannedApiFunnels.tsv.
+E:Majik.Core.Game.EngineDiagnostics.Reported;Every game in the process reports here: collect the faults of your own games with EngineDiagnostics.Collect()
+P:Majik.Core.Api.GameFacade.OnEngineDiagnostic;This is the host's sink, shared by every game in the process: collect the faults of your own games with EngineDiagnostics.Collect()
+P:Majik.Core.Api.GameFacade.OnEventHandlerError;This hook is shared by every game in the process: set your own game's facade.EventBus.OnHandlerError

@@ -9,6 +9,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -23,7 +24,7 @@ namespace Majik.Core.Tests.CardData;
 ///   - ETB places three charge counters on Bankbuster (CR 122).
 ///   - Attack trigger adds a charge counter (CR 508.1f).
 ///   - Activated ability draws a card per activation.
-///   - Activated ability creates a Powerstone token only when no charge
+///   - Activated ability creates a Treasure token only when no charge
 ///     counters remain after the draw (CR 605 "then if" tail-clause).
 /// </summary>
 public class ReckonerBankbusterTests
@@ -43,12 +44,10 @@ public class ReckonerBankbusterTests
         c.ManaCost.Should().Be("{2}");
         c.HasType(CardType.Artifact).Should().BeTrue(
             "Reckoner Bankbuster is an Artifact (Vehicle)");
-        c.HasType(CardType.Creature).Should().BeTrue(
-            "v1 vehicle shell is a Creature so CrewAction flows P/T through " +
-            "VehicleCrewEffect");
+        c.HasType(CardType.Creature).Should().BeFalse(
+            "CR 301.7: a Vehicle is not a creature until it is crewed");
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
-        c.BasePower.Should().Be(0);
-        c.BaseToughness.Should().Be(4);
+        c.PrintedPowerToughness.Should().Be((4, 4));
         c.Owner.Should().BeSameAs(_alice);
         c.Controller.Should().BeSameAs(_alice);
     }
@@ -58,7 +57,7 @@ public class ReckonerBankbusterTests
     {
         var c = NamedCardFactory.Create("Reckoner Bankbuster", _alice);
 
-        c.Should().BeOfType<Creature>();
+        c.Should().BeOfType<Artifact>();
         c.Name.Should().Be("Reckoner Bankbuster");
         c.HasType(CardType.Artifact).Should().BeTrue();
         c.HasSubtype(CardSubtype.Vehicle).Should().BeTrue();
@@ -71,18 +70,13 @@ public class ReckonerBankbusterTests
     [Fact]
     public void Etb_PlacesThreeChargeCounters()
     {
-        var card = ReckonerBankbusterFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
-
-        var etb = card.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.IsTriggered(
-                new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield)));
-
-        foreach (var e in etb.Effects) e.Execute();
+        var card = EntersWithCountersHarness.Enter(ReckonerBankbusterFactory.Create(_alice));
 
         card.Counters.Count(CounterType.Charge).Should().Be(3,
-            "Bankbuster enters with three charge counters (CR 122)");
+            "Bankbuster enters with three charge counters, as it enters (CR 122.6, 614.1c)");
+        card.Abilities.OfType<TriggeredAbility>()
+            .Should().NotContain(t => t.IsTriggered(new CardMovedEvent(card, ZoneType.Hand, ZoneType.Battlefield)),
+                "#4050: no enters trigger adds them");
     }
 
     // -----------------------------------------------------------------------
@@ -107,11 +101,11 @@ public class ReckonerBankbusterTests
     }
 
     // -----------------------------------------------------------------------
-    // Activated ability — draw a card; Powerstone on zero-charge tail
+    // Activated ability — draw a card; Treasure on zero-charge tail
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Activated_Draws1_NoPowerstoneWhileChargesRemain()
+    public void Activated_Draws1_NoTreasureWhileChargesRemain()
     {
         var card = ReckonerBankbusterFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(card);
@@ -140,21 +134,21 @@ public class ReckonerBankbusterTests
             "one charge counter removed by the activation cost");
         _alice.Zones.Battlefield.GetCards()
             .OfType<Artifact>()
-            .Should().NotContain(t => t.HasSubtype(CardSubtype.Powerstone),
-                "Powerstone only spawns when no charge counters remain");
+            .Should().NotContain(t => t.HasSubtype(CardSubtype.Treasure),
+                "a Treasure only spawns when no charge counters remain");
     }
 
     [Fact]
-    public void Activated_LastChargeRemoval_SpawnsPowerstone()
+    public void Activated_LastChargeRemoval_SpawnsATreasure()
     {
         var card = ReckonerBankbusterFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(card);
         card.SetZone(ZoneType.Battlefield);
         // CR 302.6 — clear summoning sickness so the {T} activated ability's
-        // tap cost is payable; this test exercises the Powerstone tail clause.
+        // tap cost is payable; this test exercises the Treasure tail clause.
         card.ClearSummoningSickness();
         // Start with exactly one charge — this activation will remove the
-        // last one and trigger the "create a Powerstone token" tail clause.
+        // last one and trigger the "create a Treasure token" tail clause.
         card.Counters.Add(CounterType.Charge, 1);
 
         SeedLibrary(_alice, "Top1");
@@ -165,20 +159,20 @@ public class ReckonerBankbusterTests
 
         card.Counters.Count(CounterType.Charge).Should().Be(0);
 
-        var powerstones = _alice.Zones.Battlefield.GetCards()
+        var treasures = _alice.Zones.Battlefield.GetCards()
             .OfType<Artifact>()
-            .Where(t => t.HasSubtype(CardSubtype.Powerstone))
+            .Where(t => t.HasSubtype(CardSubtype.Treasure))
             .ToList();
-        powerstones.Should().ContainSingle(
-            "the zero-charge tail clause creates one Powerstone token");
+        treasures.Should().ContainSingle(
+            "the zero-charge tail clause creates one Treasure token");
 
-        var stone = powerstones[0];
-        stone.IsToken.Should().BeTrue();
-        stone.HasType(CardType.Artifact).Should().BeTrue();
-        stone.Controller.Should().BeSameAs(_alice);
+        var treasure = treasures[0];
+        treasure.IsToken.Should().BeTrue();
+        treasure.HasType(CardType.Artifact).Should().BeTrue();
+        treasure.Controller.Should().BeSameAs(_alice);
 
-        stone.Abilities.OfType<ManaAbility>().Should().ContainSingle(
-            "Powerstone produces a single mana — '{T}: Add {C}.'");
+        treasure.Abilities.OfType<ManaAbility>().Should().HaveCount(5,
+            "one mana of any color (CR 111.10a)");
     }
 
     // -----------------------------------------------------------------------

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Mana Geode	hash	8c5cc4834177dec7	
+Mana Geode	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Mana Geode	1	family:scry(you;1;this enters)	When this artifact enters, scry 1.
+Mana Geode	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

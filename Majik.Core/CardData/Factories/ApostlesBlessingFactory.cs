@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -32,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   ("Phyrexian"), same shape as Dismember / Surgical Extraction.
 /// - <see cref="BuildSpellDefinition"/> wires a 1..1 "target artifact or
 ///   creature you control" <see cref="TargetRequest"/> with a live
-///   <c>CandidateGatherer</c> filtering to controller-side artifacts +
+///   target filter filtering to controller-side artifacts +
 ///   creatures. <see cref="ChooseProtectionQuality(Player, ICard)"/> is
 ///   sampled at resolve time (delegated default: artifact-typed
 ///   incoming-removal contexts pick "artifacts", colour-incoming
@@ -47,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///      is deferred). The quality is one of "artifacts" / "white" /
 ///      "blue" / "black" / "red" / "green".
 ///   3. <b>Grant</b> — for Creature targets, register a
-///      <see cref="GrantAbilityEffect"/> (self-source) on the target's
+///      <see cref="Majik.Core.Effects.AbilityEffects"/> grant (self-source) on the target's
 ///      <see cref="Creature.ActiveEffects"/> that adds a
 ///      <see cref="ProtectionAbility"/> with the chosen quality until
 ///      end of turn (CR 514.2). For Artifact (non-Creature) targets the
@@ -170,16 +171,14 @@ public static class ApostlesBlessingFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection,
-                    CandidateGatherer: _ => caster.Zones.Battlefield.GetCards()
-                        .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or creature you control",
+                        static view => view.Viewer.Zones.Battlefield.GetCards()
+                            .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Protection),
             },
             EffectFactory: p =>
             {
@@ -226,16 +225,12 @@ public static class ApostlesBlessingFactory
         var quality = qualityPicker(caster, perm);
         if (string.IsNullOrWhiteSpace(quality)) quality = QualityArtifacts;
 
-        // Creature path: register a self-sourced GrantAbilityEffect on
+        // Creature path: register a self-sourced layer 6 grant on
         // the target's ActiveEffects so EOT cleanup runs through the
         // continuous-effects layer (CR 514.2 / CR 613.1f).
         if (perm is Creature c && c.ActiveEffects is not null)
         {
-            var grant = new GrantAbilityEffect(
-                source: c,
-                target: c,
-                ability: new ProtectionAbility(quality),
-                expiresAtEndOfTurn: true);
+            var grant = AbilityEffects.Gains(c, GrantedAbility.Protection(quality));
             c.ActiveEffects.Register(grant);
             // Sync immediately so target legality reads the grant on
             // the same priority window (CR 117.5 / CR 700.2a) — the

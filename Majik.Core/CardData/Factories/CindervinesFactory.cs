@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -129,9 +130,7 @@ public static class CindervinesFactory
         // "Whenever an opponent casts a noncreature spell, this enchantment
         //  deals 1 damage to that player." (CR 603.1)
         // ----------------------------------------------------------------
-        var pendingCaster = new Player?[] { null };
-
-        var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var condition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
             var caster = e.Spell.Controller;
             if (caster is null) return false;
@@ -144,16 +143,15 @@ public static class CindervinesFactory
             // spell's source card; same posture as Kambal / Eidolon).
             if (e.Spell.Card.HasType(CardType.Creature)) return false;
 
-            pendingCaster[0] = caster;
+            (ability as TriggeredAbility)?.SetTriggeringPlayer(caster);
             return true;
         });
 
-        var damageEffect = new Effect(
+        var damageEffect = Effect.WithContext(
             $"{CardName}: deal 1 to that opponent",
-            () =>
+            rc =>
             {
-                var caster = pendingCaster[0];
-                pendingCaster[0] = null;
+                var caster = rc.TriggeringPlayer; // this firing's "that player" (CR 603.2c)
                 if (caster is null) return;
 
                 // CR 119 — damage to a player. Fx.DealDamage routes a
@@ -225,17 +223,12 @@ public static class CindervinesFactory
                 new ManaCostCost("{1}"),
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or enchantment",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.ArtifactOrEnchantment(), BotIntent.Removal),
             });
 
         card.AddAbility(sacAbility);
@@ -260,7 +253,7 @@ public static class CindervinesFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

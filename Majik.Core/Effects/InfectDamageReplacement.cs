@@ -59,6 +59,15 @@ namespace Majik.Core.Effects;
 /// </summary>
 public sealed class InfectDamageReplacement : IReplacementEffect<DamageIntent>
 {
+    public DamageIntent? Preview(DamageIntent intent, IReadOnlyList<object> history) =>
+        Instead(intent) is null ? intent : null;
+
+    public string? Instead(DamageIntent intent) =>
+        intent.Amount <= 0 ? null
+        : intent.TargetPlayer is not null ? "as poison counters instead"
+        : intent.TargetCreature is not null ? "as -1/-1 counters instead"
+        : null;
+
     /// <summary>The keyword marker scanned on the damage source. Matches
     /// the literal stamped by <see cref="KeywordAbility"/> and the
     /// continuous-effect layer (<c>chars.Keywords.Add("Infect")</c>).</summary>
@@ -99,7 +108,8 @@ public sealed class InfectDamageReplacement : IReplacementEffect<DamageIntent>
             // CR 702.90b — poison counters instead of life loss. The 10-
             // counter loss is picked up by the PlayerLife SBA on the next
             // pass (CR 704.5c).
-            player.AddPoisonCounters(amount);
+            // CR 120.3b — the source's controller gives the player the counters.
+            player.AddPoisonCounters(amount, putBy: DamageSourceInfo.Of(intent.Source).Controller);
             return null;
         }
 
@@ -108,7 +118,9 @@ public sealed class InfectDamageReplacement : IReplacementEffect<DamageIntent>
             // CR 702.90c — -1/-1 counters instead of marked damage. Layer 7c
             // applies the P/T mod; CR 704.5q +1/+1 ↔ -1/-1 cancellation
             // SBA pairs them off.
-            creature.Counters.Add(CounterType.MinusOneMinusOne, amount);
+            Services.CountersService.Add(
+                creature, CounterType.MinusOneMinusOne, amount, replacements: null, byEffect: false,
+                putBy: DamageSourceInfo.Of(intent.Source).Controller);
             return null;
         }
 
@@ -130,11 +142,8 @@ public sealed class InfectDamageReplacement : IReplacementEffect<DamageIntent>
         if (permanent.Zone != ZoneType.Battlefield) return false;
 
         // Layer system source-of-truth (CR 613) for granted keywords.
-        if (permanent is Creature creature && creature.ActiveEffects != null)
-        {
-            var chars = creature.ActiveEffects.Compute(creature);
-            if (chars.Keywords.Contains(InfectKeyword)) return true;
-        }
+        if (permanent.ActiveEffects is { } layers
+            && layers.Compute(permanent).Keywords.Contains(InfectKeyword)) return true;
 
         // Fallback / additive — printed KeywordAbility markers.
         foreach (var ability in permanent.Abilities)

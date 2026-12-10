@@ -1,3 +1,4 @@
+using Majik.Core.Zones;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.MDFCs;
@@ -10,18 +11,21 @@ using Majik.Core.Simulation;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
 public sealed class CloneFidelityTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Clone_CopiesCardsIntoZones_PreservingInstanceIdAndOrder()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Grizzly Bears", manaCost: "{1}{G}", power: 2, toughness: 2);
         bear.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(alice, bear);
 
         var cloned = GameStateCloner.Clone(new[] { alice });
         var cAlice = cloned.PlayerFor(alice);
@@ -35,8 +39,9 @@ public sealed class CloneFidelityTests
     [Fact]
     public void Clone_CopiesLife_AndIsIndependent()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 17);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        bob.SetLifeTotal(17);
 
         var cloned = GameStateCloner.Clone(new[] { alice, bob });
 
@@ -53,7 +58,7 @@ public sealed class CloneFidelityTests
     [Fact]
     public void Clone_CopiesPlayerScalarState()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         alice.GainEnergy(3);                              // EnergyCounters
         alice.AddPoisonCounters(2);                       // PoisonCounters
         alice.AddManaToPool(ManaCost.Parse("{R}{R}"));    // _manaPool (Red = 2)
@@ -74,11 +79,11 @@ public sealed class CloneFidelityTests
     public void Clone_CopiesPermanentBoardState()
     {
         // Arrange: a creature with tap state, damage, a counter, and no summoning sickness.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Grizzly Bears", manaCost: "{1}{G}", power: 2, toughness: 2);
         bear.ChangeOwner(alice);
         bear.ClearSummoningSickness();          // clear the default sick flag
-        alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(alice, bear);
         bear.Tap();                             // IsTapped = true
         bear.TakeDamage(1);                     // Damage = 1
         bear.Counters.Add(CounterType.PlusOnePlusOne, 1); // one +1/+1 counter
@@ -102,13 +107,13 @@ public sealed class CloneFidelityTests
     [Fact]
     public void Clone_RelinksControllerAndAttachments_ToClones()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         var aura = new Enchantment("Holy Strength", "{W}");
         bear.ChangeOwner(alice); aura.ChangeOwner(alice);
         bear.ChangeController(alice); aura.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(bear);
-        alice.Zones.Battlefield.AddCard(aura);
+        _game.Place(alice, bear);
+        _game.Place(alice, aura);
         aura.AttachTo(bear);
 
         var cloned = GameStateCloner.Clone(new[] { alice });
@@ -126,35 +131,35 @@ public sealed class CloneFidelityTests
     public void Clone_PreservesRuntimeTypeForEachCardType()
     {
         // Arrange: one of each concrete card type in a zone.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
 
         var creature = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         creature.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(creature);
+        _game.Place(alice, creature);
 
         var land = new Land("Forest");
         land.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(land);
+        _game.Place(alice, land);
 
         var artifact = new Artifact("Sol Ring", "{1}");
         artifact.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(artifact);
+        _game.Place(alice, artifact);
 
         var enchantment = new Enchantment("Glorious Anthem", "{1}{W}{W}");
         enchantment.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(enchantment);
+        _game.Place(alice, enchantment);
 
         var planeswalker = new Planeswalker("Liliana of the Veil", "{1}{B}{B}", startingLoyalty: 3);
         planeswalker.ChangeOwner(alice);
-        alice.Zones.Battlefield.AddCard(planeswalker);
+        _game.Place(alice, planeswalker);
 
         var instant = new Instant("Lightning Bolt", "{R}");
         instant.ChangeOwner(alice);
-        alice.Zones.Graveyard.AddCard(instant);
+        _game.Place(alice, instant, ZoneType.Graveyard);
 
         var sorcery = new Sorcery("Cultivate", "{2}{G}");
         sorcery.ChangeOwner(alice);
-        alice.Zones.Graveyard.AddCard(sorcery);
+        _game.Place(alice, sorcery, ZoneType.Graveyard);
 
         // Act
         var cloned = GameStateCloner.Clone(new[] { alice });
@@ -184,11 +189,11 @@ public sealed class CloneFidelityTests
     public void Clone_RelinksRuntimeExileCastAllowedCaster_ToClone()
     {
         // Arrange: alice grants exile-cast permission on a card to bob (Ragavan style).
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.ChangeOwner(alice);
-        alice.Zones.Exile.AddCard(bolt);
+        _game.Place(alice, bolt, ZoneType.Exile);
 
         // Grant: bob may cast the card from exile for {R}.
         var cost = ManaCost.Parse("{R}");
@@ -222,11 +227,11 @@ public sealed class CloneFidelityTests
         // across the clone boundary, or a flip-back inside the MCTS sandbox
         // would fail to detach them. (Pairs with the _mdfcState sim deferral —
         // same clone-omission class.)
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var ral = new Creature("Ral, Monsoon Mage", "{1}{R}", 1, 3);
         ral.ChangeOwner(alice);
         ral.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(ral);
+        _game.Place(alice, ral);
 
         // Attach the planeswalker back face with loyalty + oracle text so the
         // transform path binds + records the loyalty abilities.
@@ -272,11 +277,11 @@ public sealed class CloneFidelityTests
         // the sim clone boundary so the MCTS determinized search can observe the
         // active face AND flip it. Previously _mdfcState was nulled on the clone,
         // so a sim clone could neither see "is this transformed?" nor transform.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var delver = new Creature("Delver of Secrets", "{U}", 1, 1);
         delver.ChangeOwner(alice);
         delver.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(delver);
+        _game.Place(alice, delver);
 
         delver.MdfcState = new MdfcState(
             "Delver of Secrets",
@@ -310,11 +315,11 @@ public sealed class CloneFidelityTests
         // whose OnTransformed callback fires against the CLONE permanent, not the
         // original (the source state's callback closes over the original). The
         // search must be able to model flipping an MDFC inside the sandbox.
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var delver = new Creature("Delver of Secrets", "{U}", 1, 1);
         delver.ChangeOwner(alice);
         delver.ChangeController(alice);
-        alice.Zones.Battlefield.AddCard(delver);
+        _game.Place(alice, delver);
 
         delver.MdfcState = new MdfcState(
             "Delver of Secrets",
@@ -341,14 +346,14 @@ public sealed class CloneFidelityTests
     [Fact]
     public void Clone_CopiesStackObjects_TargetingClones()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.ChangeOwner(alice);
-        alice.Zones.Hand.AddCard(bolt);
+        _game.Place(alice, bolt, ZoneType.Hand);
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
 
         // Build spell targeting Bob (a Player target) and push onto the stack.
         var spell = new Majik.Core.Spells.Spell(bolt, alice, new[] { Target.Player(bob) });

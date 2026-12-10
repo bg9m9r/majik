@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rakdos Ragemutt	hash	b24e7409d1420579	
+Rakdos Ragemutt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B}{R} Creature — Elemental Dog 3/3
+Rakdos Ragemutt	1	family:combat-keyword(lifelink;haste)	Lifelink, haste

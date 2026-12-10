@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - The candidate pool for the Layer 6 + 7b pair is a snapshot at ETB
 ///   time. Creatures entering AFTER Dress Down are NOT scoped — matches
-///   the conservative Humility wiring on <see cref="LoseAllAbilitiesEffect"/>.
+///   the conservative Humility wiring on <see cref="AbilityEffects.LoseAll"/>.
 ///   Extending coverage to later ETBs would need a CardMovedEvent watcher
 ///   that grows the pool.
 /// - The printed replacement-style ETB drawback ("As long as Dress Down is
@@ -105,9 +105,7 @@ public static class DressDownFactory
         // the supplied TriggerManager when present so it surfaces on the stack
         // in real games; the shape-only path still attaches it so dispatcher /
         // identity tests see the cantrip.
-        var drawEffect = new Effect(
-            $"{CardName}: enters — draw a card",
-            () => Fx.DrawCards(owner, 1));
+        var drawEffect = Fx.ControllerDraws(card, 1, $"{CardName}: enters — draw a card");
 
         var etbDraw = new TriggeredAbility(
             source: card,
@@ -119,25 +117,23 @@ public static class DressDownFactory
         card.AddAbility(etbDraw);
         triggers?.RegisterTriggeredAbility(etbDraw);
 
-        // CR 500.4 / CR 603.1 — "At the beginning of the end step,
-        // sacrifice Dress Down." Triggers.OnStepBegin filters
-        // StepStartedEvent on (End, controller) so it only fires on the
-        // controller's own end step. Resolution = move the source to its
-        // owner's graveyard (CR 701.16 sacrifice).
-        var sacEffect = new Effect(
+        // CR 513.1a / 603.2 — "At the beginning of the end step, sacrifice
+        // Dress Down." "The end step" is every player's, not only its
+        // controller's.
+        var sacEffect = Effect.WithContext(
             "Dress Down: sacrifice the source at the beginning of the end step",
-            () =>
+            rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                // CR 701.16 — sacrifice. Bypasses Indestructible /
-                // regeneration per CR 702.12b.
-                OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
+                // CR 701.21a — the ability's controller sacrifices it only if
+                // they still control it; bypasses indestructible (CR 702.12b).
+                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, rc.You(card));
             });
 
         var endStepSac = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: Triggers.OnStepBegin(owner, Majik.Core.StateMachine.StepStateType.End),
+            condition: new EventTriggerCondition<StepStartedEvent>(
+                static (e, _) => e.StepType == Majik.Core.StateMachine.StepStateType.End),
             effects: new IEffect[] { sacEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

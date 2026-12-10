@@ -1,0 +1,6 @@
+card	line	proved by	text
+Faerie Conclave	hash	8f96838e79e396a2	
+Faerie Conclave	0	-	(no mana cost) Land
+Faerie Conclave	1	family:enters-tapped(this)	This land enters tapped.
+Faerie Conclave	2	family:tap-for-mana(U)	{T}: Add {U}.
+Faerie Conclave	3	-	{1}{U}: This land becomes a 2/1 blue Faerie creature with flying until end of turn. It's still a land.

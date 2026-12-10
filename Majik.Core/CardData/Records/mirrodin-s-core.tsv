@@ -1,0 +1,6 @@
+card	line	proved by	text
+Mirrodin's Core	hash	2beef41fa0315439	
+Mirrodin's Core	0	-	(no mana cost) Land
+Mirrodin's Core	1	family:tap-for-mana(C)	{T}: Add {C}.
+Mirrodin's Core	2	-	{T}: Put a charge counter on this land.
+Mirrodin's Core	3	-	{T}, Remove a charge counter from this land: Add one mana of any color.

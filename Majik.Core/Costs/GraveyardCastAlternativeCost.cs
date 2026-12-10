@@ -40,6 +40,11 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
     /// </summary>
     public int LifeCost { get; }
 
+    /// <summary>CR 118.8 — the way of casting is the card's own "by … in
+    /// addition to paying its other costs": the cast-costs judge adds that
+    /// cost, read from the card (<see cref="Card.PrintedGraveyardCastCost"/>).</summary>
+    public bool PaysPrintedCost { get; init; }
+
     public GraveyardCastAlternativeCost(
         string description,
         ManaCost cost,
@@ -52,6 +57,13 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
         _gate = gate;
         LifeCost = lifeCost;
     }
+
+    /// <summary>Whether <paramref name="other"/> charges what this one does
+    /// beyond the mana: the life, and a limited permission to use up
+    /// (CR 601.3).</summary>
+    internal bool SameRidersAs(GraveyardCastAlternativeCost other) =>
+        LifeCost == other.LifeCost && PaysPrintedCost == other.PaysPrintedCost
+        && (_gate is null || other._gate is not null);
 
     public bool CanCastFor(ICard card, Player caster)
     {
@@ -66,19 +78,21 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
         return true;
     }
 
+    /// <summary>The gate is asked again once X and the targets are announced,
+    /// before anything is paid (CR 601.2e).</summary>
+    public bool CanPayAtCast(ICard card, Player caster) => _gate?.CanCast(card, caster) != false;
+
     /// <summary>
     /// CR 601.2h — paid as the spell is cast, not when it resolves: pay the life and use the once-per-turn permission.
     /// A spell that is countered or otherwise leaves the stack has still paid it.
     /// </summary>
+
     public void PayAtCast(ICard card, Player caster)
     {
         // Default destination — the card moves to the battlefield (for
         // permanents) via the normal post-resolution path.
         // CR 118.8 — pay the optional life rider (Festival of Embers' +1 life).
-        if (LifeCost > 0)
-        {
-            caster.LoseLife(LifeCost);
-        }
+        Majik.Core.Primitives.Fx.PayLife(caster, LifeCost);
         // Notify the optional gate that a cast was performed, so once-per-turn
         // predicates can tick.
         _gate?.NotePerformed(card, caster);

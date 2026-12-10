@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -174,27 +175,17 @@ public static class MemoryDelugeFactory
                     // taken (deterministic, matching Sleight of Hand). When
                     // fewer than two cards were peeked, all of them go to
                     // hand and there is nothing left to bottom.
-                    var agent = ctx.AgentFor(caster);
                     var toHand = new List<ICard>(PutIntoHandCount);
                     for (var i = 0; i < PutIntoHandCount && peeked.Count > 0; i++)
                     {
                         ICard pick;
-                        if (agent != null)
+                        if (ctx.Decisions.IsSeated(caster))
                         {
                             // TODO: drop sync-over-async once IEffect.Execute
                             // becomes async.
-                            var chosen = (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                                candidates: peeked,
-                                kindLabel: "card to put into your hand").ConfigureAwait(false));
-
-                            // "Put two of them into your hand" is mandatory
-                            // (no "may"); a null / off-list agent return is a
-                            // mis-wired agent, so fall back to the first
-                            // remaining peeked card. Same posture as Sleight
-                            // of Hand.
-                            pick = chosen != null && peeked.Contains(chosen)
-                                ? chosen
-                                : peeked[0];
+                            pick = (await ctx.Decisions.FromLookedAtAsync(
+                                caster, ctx.Game, peeked, peeked,
+                                "card to put into your hand", ctx.Ct, mayDecline: false).ConfigureAwait(false))!;
                         }
                         else
                         {
@@ -224,7 +215,6 @@ public static class MemoryDelugeFactory
                     {
                         caster.Zones.Library.RemoveCard(card);
                         caster.Zones.Library.AddCard(card);
-                        card.SetZone(ZoneType.Library);
                     }
                 }),
         };

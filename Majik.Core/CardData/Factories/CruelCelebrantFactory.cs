@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -110,19 +111,21 @@ public static class CruelCelebrantFactory
         // collapses to "a creature or planeswalker you control" — one
         // predicate, one trigger.
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)
-                && !e.Card.HasType(CardType.Planeswalker)) return false;
+            if (!e.LkiHasType(CardType.Creature)
+                && !e.LkiHasType(CardType.Planeswalker)) return false;
             // CR 603.10 — read the dying object's controller from last-known
             // information at the instant of death (e.LkiController), NOT off
             // the moved card. Once a permanent leaves the battlefield the
             // engine resets Controller back to the owner (CR 110.2), so the
             // live read is stale for a creature controlled via a control-change
             // effect (Act of Treason / Threaten).
-            return ReferenceEquals(e.LkiController, owner);
+            // "you" is its controller now (CR 603.2, 109.5); for its own death the one it had as it left (CR 603.10a).
+            var you = ReferenceEquals(e.DepartedCard, card) ? e.LkiController ?? owner : Triggers.You(ability, owner);
+            return ReferenceEquals(e.LkiController, you);
         });
 
         // "Each opponent" is read from the LIVE resolution context
@@ -134,12 +137,12 @@ public static class CruelCelebrantFactory
             $"{CardName}: each opponent loses 1 life + controller gains 1 life",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card); // CR 603.10a, 109.5: its controller as it died
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(DrainAmount);
+                    Fx.LoseLife(opp, DrainAmount);
                 }
-                controller.GainLife(GainAmount);
+                Fx.GainLife(controller, GainAmount);
                 return ValueTask.CompletedTask;
             });
 

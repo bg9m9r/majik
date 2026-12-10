@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Majik.Core.Events;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.FullGameGate;
 
@@ -19,7 +20,7 @@ public class FullGameGateRunnerTests
 {
     private static GateGame AnyGame()
     {
-        var a = Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(x => x, StringComparer.Ordinal).First();
+        var a = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(x => x, StringComparer.Ordinal).First();
         return new GateGame(a, a, 0);
     }
 
@@ -29,7 +30,7 @@ public class FullGameGateRunnerTests
         GateGameResult result;
         using (FullGameGateRunner.CaptureHandlerFaults())
         {
-            result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, TimeSpan.FromSeconds(20),
+            result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, HangGuard.Bound,
                 configure: f => f.EventBus.Subscribe<TurnStartedEvent>(
                     _ => throw new InvalidOperationException("injected handler fault")));
         }
@@ -41,6 +42,39 @@ public class FullGameGateRunnerTests
 
         var verdict = FullGameGateRunner.Evaluate(new[] { result }, Array.Empty<string>());
         verdict.Unlisted.Should().ContainSingle(u => u.StartsWith(sig), "an unlisted signature fails the gate");
+    }
+
+    [Fact]
+    [ExpectsContainedFault] // the faults are the subject
+    public async Task AContainedFault_OfTheGamesFlowOnly_IsASignature()
+    {
+        // #5023 — a game another flow runs at the same time reports its own
+        // faults; they are not this game's.
+        using var go = new ManualResetEventSlim();
+        using var done = new ManualResetEventSlim();
+        var otherFlow = new Thread(() =>
+        {
+            if (!go.Wait(HangGuard.Bound)) return;
+            Majik.Core.Game.EngineDiagnostics.Report(new ArgumentException("another game's"), "zz other");
+            done.Set();
+        });
+        otherFlow.Start();
+        var reported = false;
+
+        var result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, HangGuard.Bound,
+            configure: f => f.EventBus.Subscribe<TurnStartedEvent>(_ =>
+            {
+                if (reported) return;
+                reported = true;
+                go.Set();
+                done.Wait(HangGuard.Bound).Should().BeTrue();
+                Majik.Core.Game.EngineDiagnostics.Report(new InvalidOperationException("this game's"), "zz mine");
+            }));
+        otherFlow.Join();
+
+        var signature = result.Signatures.Should().ContainSingle(s => s.Key.StartsWith("ContainedFault|")).Which;
+        signature.Key.Should().StartWith("ContainedFault|InvalidOperationException|");
+        signature.Value.Should().Be("zz mine: this game's");
     }
 
     [Fact]
@@ -84,10 +118,11 @@ public class FullGameGateRunnerTests
         // pairs with whatever zone it went to next, which depends on the game
         // path (Battlefield, Graveyard, Exile, Library, Hand), so the other
         // zone is not part of the signature: one bug, one key.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         var opal = new Artifact("Mox Opal", "{0}");
-        alice.Zones.Battlefield.AddCard(opal);
+        game.Place(alice, opal);
         bob.Zones.Stack.AddCard(opal);
 
         var dup = ZoneIntegrity.FindDuplicates(new[] { alice, bob }).Should().ContainSingle().Subject;
@@ -123,7 +158,7 @@ public class FullGameGateRunnerTests
         // the draw signature, since the exception is built, never thrown, and
         // would read "<no engine frame>".
         var published = false;
-        var result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, TimeSpan.FromSeconds(20),
+        var result = await FullGameGateRunner.RunAsync(AnyGame(), maxTurns: 2, HangGuard.Bound,
             configure: f => f.EventBus.Subscribe<TurnStartedEvent>(_ =>
             {
                 if (published) return;

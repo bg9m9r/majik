@@ -1,0 +1,6 @@
+card	line	proved by	text
+Vivid Meadow	hash	4bf5c5723e10f5d1	
+Vivid Meadow	0	-	(no mana cost) Land
+Vivid Meadow	1	-	This land enters tapped with two charge counters on it.
+Vivid Meadow	2	family:tap-for-mana(W)	{T}: Add {W}.
+Vivid Meadow	3	-	{T}, Remove a charge counter from this land: Add one mana of any color.

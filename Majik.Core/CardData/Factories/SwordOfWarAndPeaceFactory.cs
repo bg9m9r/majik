@@ -6,6 +6,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -25,10 +26,10 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +2/+2"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c).
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c).
 /// - <b>"Protection from white and from red"</b> — CR 702.16. With a
 ///   <see cref="ContinuousEffectsService"/> wired, two
-///   <see cref="GrantAbilityEffect"/> instances re-project
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances re-project
 ///   <see cref="ProtectionAbility"/>("white") /
 ///   <see cref="ProtectionAbility"/>("red") onto the live equipped
 ///   creature.
@@ -101,7 +102,7 @@ public static class SwordOfWarAndPeaceFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
         }
 
         // --------------------------------------------------------------
@@ -110,14 +111,8 @@ public static class SwordOfWarAndPeaceFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("white")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("red")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("white")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("red")));
         }
         else
         {
@@ -138,13 +133,13 @@ public static class SwordOfWarAndPeaceFactory
         // --------------------------------------------------------------
         Player? capturedDamaged = null;
 
-        var combatEffect = new Effect(
+        var combatEffect = Effect.WithContext(
             $"{CardName}: deal damage = damaged player's hand size + gain life = your hand size",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // 1) Damage to the damaged player = THEIR hand size at
                 //    resolution (CR 119.3). Use LoseLife so it tracks as
@@ -164,7 +159,7 @@ public static class SwordOfWarAndPeaceFactory
                 var lifeGain = controller.Zones.Hand.GetCards().Count();
                 if (lifeGain > 0)
                 {
-                    controller.GainLife(lifeGain);
+                    Fx.GainLife(controller, lifeGain);
                 }
             });
 
@@ -191,8 +186,7 @@ public static class SwordOfWarAndPeaceFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

@@ -1,9 +1,11 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -109,15 +111,20 @@ public static class AetherGustFactory
         // burying the card disrupts the owner's plan); the heuristic bot
         // falls through its accept-by-default branch. Tests can supply
         // either hook for fine-grained control.
-        if (topChooser == null && agentSelector != null)
+        Func<Player, ValueTask<bool>>? chooseTop = null;
+        if (topChooser != null)
         {
-            topChooser = pl =>
+            chooseTop = pl => ValueTask.FromResult(topChooser(pl));
+        }
+        else if (agentSelector != null)
+        {
+            chooseTop = async pl =>
             {
                 var agent = agentSelector(pl);
                 if (agent == null) return false;
-                return agent.ChooseOptionalAsync(
-                    "Put the target on the top of its owner's library? (No = bottom)",
-                    BotIntent.None, CardName).GetAwaiter().GetResult();
+                return await AgentDecisions.Of(agent).MayAsync(
+                    pl, null, "Put the target on the top of its owner's library? (No = bottom)",
+                    BotIntent.None, CardName).ConfigureAwait(false);
             };
         }
 
@@ -126,9 +133,7 @@ public static class AetherGustFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target spell or permanent that's red or green",
-                    1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target spell or permanent that's red or green")),
             },
             EffectFactory: p =>
             {
@@ -138,15 +143,15 @@ public static class AetherGustFactory
                 {
                     new Effect(
                         "Aether Gust — put target red/green spell or permanent on top or bottom of its owner's library",
-                        () => Resolve(resolved, stack, topChooser)),
+                        _ => ResolveAsync(resolved, stack, chooseTop)),
                 };
             });
     }
 
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         object resolved,
         Majik.Core.Stack.Stack? stack,
-        Func<Player, bool>? topChooser)
+        Func<Player, ValueTask<bool>>? chooseTop)
     {
         // Resolve the target into the card to move + the owner that decides
         // top/bottom + the zone-removal side effect.
@@ -205,7 +210,7 @@ public static class AetherGustFactory
 
         // CR 109.4 / 701.20a — "Its owner puts it on the top or bottom".
         // Defer to the supplied chooser; default = bottom.
-        var putOnTop = topChooser != null && topChooser(owner);
+        var putOnTop = chooseTop != null && await chooseTop(owner).ConfigureAwait(false);
 
         if (putOnTop)
         {
@@ -215,6 +220,5 @@ public static class AetherGustFactory
         {
             owner.Zones.Library.AddCard(card);
         }
-        card.SetZone(ZoneType.Library);
     }
 }

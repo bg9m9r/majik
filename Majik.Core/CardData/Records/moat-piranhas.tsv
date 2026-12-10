@@ -1,0 +1,4 @@
+card	line	proved by	text
+Moat Piranhas	hash	b2fba560c6625b5f	
+Moat Piranhas	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Creature — Fish 3/3
+Moat Piranhas	1	family:combat-keyword(defender)	Defender

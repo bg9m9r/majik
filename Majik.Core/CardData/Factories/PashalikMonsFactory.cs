@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -138,10 +139,10 @@ public static class PashalikMonsFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasSubtype(CardSubtype.Goblin)) return false;
+            if (!e.LkiHasSubtype(CardSubtype.Goblin)) return false;
             // CR 109.5 — "you control": only Goblins the controller controls.
             // LKI controller is read off the moved card (v1 — see gap note).
-            return ReferenceEquals(e.Card.Controller, card.Controller ?? owner);
+            return ReferenceEquals(e.DepartedCard.Controller, card.Controller ?? owner);
         });
 
         var pingEffect = new Effect(
@@ -165,11 +166,7 @@ public static class PashalikMonsFactory
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         card.AddAbility(diesTrigger);

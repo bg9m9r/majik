@@ -106,18 +106,16 @@ public static class HellriderFactory
         // Attack trigger — CR 508.1f.
         //   "Whenever a creature you control attacks, this creature deals
         //    1 damage to the player or planeswalker it's attacking."
-        // The defender (player or planeswalker the attacker is attacking)
-        // is captured off the live CreatureAttacksEvent in the condition
-        // closure, then read by the resolution effect (same per-fire
-        // capture pattern as GoblinGuideFactory).
+        // What each attacker attacks is its own firing's (CR 802.2a), so
+        // attackers split over several players are each followed.
         // ----------------------------------------------------------------
-        object? capturedDefender = null;
-
-        var attackEffect = Fx.Inline(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: deal {DamageAmount} damage to the attacked player or planeswalker",
-            () =>
+            static rc =>
             {
-                var victim = capturedDefender;
+                // CR 802.2a — the one the creature that attacked is attacking:
+                // each attacker's firing has its own.
+                var victim = rc.TriggeringAttack?.Defender;
                 if (victim is null) return;
 
                 // CR 119 / CR 306.7 — route Player → life loss,
@@ -139,9 +137,6 @@ public static class HellriderFactory
                         return false;
                     }
 
-                    // CR 506.2 — capture the player/planeswalker this
-                    // attacker is attacking for the resolved effect.
-                    capturedDefender = e.DefendingPlayerOrPlaneswalker;
                     return true;
                 }),
             effects: new IEffect[] { attackEffect },

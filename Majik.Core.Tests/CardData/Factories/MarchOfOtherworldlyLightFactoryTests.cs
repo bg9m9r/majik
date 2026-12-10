@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -11,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -154,7 +156,7 @@ public class MarchOfOtherworldlyLightFactoryTests
             ModeIndex: null,
             X: 3,
             Targets: new IReadOnlyList<object>[] { new object[] { chalice } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -176,7 +178,7 @@ public class MarchOfOtherworldlyLightFactoryTests
             ModeIndex: null,
             X: 3,
             Targets: new IReadOnlyList<object>[] { new object[] { rod } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -195,7 +197,7 @@ public class MarchOfOtherworldlyLightFactoryTests
             ModeIndex: null,
             X: 3,
             Targets: new IReadOnlyList<object>[] { new object[] { wurmcoil } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -217,7 +219,7 @@ public class MarchOfOtherworldlyLightFactoryTests
             ModeIndex: null,
             X: 4,
             Targets: new IReadOnlyList<object>[] { new object[] { soldier } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -239,7 +241,7 @@ public class MarchOfOtherworldlyLightFactoryTests
             ModeIndex: null,
             X: 5,
             Targets: new IReadOnlyList<object>[] { new object[] { blood } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -262,7 +264,7 @@ public class MarchOfOtherworldlyLightFactoryTests
         PutOnBattlefield(_bob, creature);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
-        var candidates = request.ResolveCandidates(ctx)
+        var candidates = request.CandidatesIn(ctx)
             .Cast<ICard>()
             .ToList();
 
@@ -286,7 +288,7 @@ public class MarchOfOtherworldlyLightFactoryTests
         PutOnBattlefield(_bob, artifact);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
-        var candidates = request.ResolveCandidates(ctx)
+        var candidates = request.CandidatesIn(ctx)
             .Cast<ICard>()
             .ToList();
 
@@ -313,7 +315,7 @@ public class MarchOfOtherworldlyLightFactoryTests
             ModeIndex: null,
             X: 5,
             Targets: new IReadOnlyList<object>[] { new object[] { skull } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         // Should not throw — CR 608.2b illegal-target at resolution = fizzle.
         var act = () => { foreach (var e in def.EffectFactory(chosen)) e.Execute(); };

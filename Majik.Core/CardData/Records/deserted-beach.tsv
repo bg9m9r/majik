@@ -1,0 +1,5 @@
+card	line	proved by	text
+Deserted Beach	hash	a5e8b157f00341bf	
+Deserted Beach	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Deserted Beach	1	family:enters-tapped-unless-more-other-lands(2)	This land enters tapped unless you control two or more other lands.
+Deserted Beach	2	family:tap-for-mana(W or U)	{T}: Add {W} or {U}.

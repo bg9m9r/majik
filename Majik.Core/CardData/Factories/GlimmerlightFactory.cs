@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ArchitectOfRestorationFactory"/>.
 ///
 /// - <b>"Equipped creature gets +1/+1." (CR 613 Layer 7c)</b> — registered via
-///   <see cref="AttachedBoostEffect"/>, the same dynamic-<see cref="Permanent.AttachedTo"/>
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>, the same dynamic-<see cref="Permanent.AttachedTo"/>
 ///   shape Bone Saw / Skullclamp / Colossus Hammer use. Gated on Glimmerlight
 ///   being on the battlefield AND attached, so an unequipped (or off-battlefield)
 ///   Glimmerlight contributes nothing and re-equipping transfers the boost
@@ -118,7 +118,7 @@ public static class GlimmerlightFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 white Glimmer enchantment creature token",
-            rc => CreateGlimmerToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateGlimmerToken(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -138,7 +138,7 @@ public static class GlimmerlightFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 1));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 1));
         }
 
         // ----------------------------------------------------------------
@@ -149,8 +149,7 @@ public static class GlimmerlightFactory
         // ----------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

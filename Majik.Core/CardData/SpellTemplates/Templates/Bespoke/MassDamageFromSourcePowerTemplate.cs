@@ -5,6 +5,8 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -67,18 +69,13 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Wrath | BotIntent.Burn),
+                TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Wrath | BotIntent.Burn),
             },
             EffectFactory: param =>
             {
                 var source = resolver(param.Targets[0][0]);
                 var allPlayers = param.AllPlayers;
-                return new IEffect[] { new Effect("mass damage from source power", () =>
+                return new IEffect[] { Effect.WithContext("mass damage from source power", rc =>
                 {
                     if (source is not Creature sc) return;
                     var power = sc.Power;
@@ -89,11 +86,11 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
                     // canonical handle (plumbed through SpellCastFlow); for
                     // legacy callers that build params by hand, fall back to
                     // the caster's own battlefield view.
-                    var players = allPlayers ?? new[] { caster };
-                    var seen = new HashSet<Creature>();
-                    foreach (var pl in players)
+                    var players = allPlayers ?? new[] { rc.YouOf(caster) };
+                    var seen = new HashSet<Permanent>();
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())
                         {
                             if (ReferenceEquals(c, sc)) continue;
                             if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamageFrom(sc, c, power);
@@ -102,9 +99,9 @@ public sealed class MassDamageFromSourcePowerTemplate : ISpellTemplate
 
                     if (hitsOpponents && allPlayers is not null)
                     {
-                        foreach (var pl in allPlayers)
+                        foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                         {
-                            if (ReferenceEquals(pl, caster)) continue;
+                            if (ReferenceEquals(pl, rc.YouOf(caster))) continue;
                             Majik.Core.Primitives.Fx.DealDamageFrom(sc, pl, power);
                         }
                     }

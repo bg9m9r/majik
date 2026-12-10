@@ -58,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="SlickshotShowOffFactory"/>). On resolve it snapshots the
 ///   controller's battlefield, filters to permanents whose subtypes include
 ///   Bird, Frog, Otter or Rat, and for each registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, +1) (Layer 7c, end-of-turn
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +1) (Layer 7c, end-of-turn
 ///   expirable per CR 514.2) on that creature's
 ///   <see cref="Creature.ActiveEffects"/> and untaps it (guarded by
 ///   <see cref="Permanent.IsTapped"/> — <see cref="Permanent.Untap"/> throws
@@ -183,11 +183,11 @@ public static class ValleyFloodcallerFactory
             return !e.Spell.Card.HasType(CardType.Creature);
         });
 
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: Birds/Frogs/Otters/Rats you control get +1/+1 EOT and untap",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 608.2 — snapshot the battlefield before applying so any
                 // same-step zone moves don't disturb enumeration.
@@ -206,11 +206,11 @@ public static class ValleyFloodcallerFactory
                     // silently no-ops rather than NRE'ing (same posture as
                     // ZealousPersecutionFactory).
                     creature.ActiveEffects?.Register(
-                        new PumpUntilEndOfTurnEffect(creature, 1, 1));
+                        PtEffects.PumpUntilEndOfTurn(creature, 1, 1));
 
                     // "Untap them." Untap throws on an already-untapped
                     // permanent, so guard on IsTapped.
-                    if (creature.IsTapped) creature.Untap();
+                    Majik.Core.Primitives.Fx.Untap(creature);
                 }
             });
 

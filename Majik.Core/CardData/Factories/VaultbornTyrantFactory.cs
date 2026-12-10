@@ -143,11 +143,11 @@ public static class VaultbornTyrantFactory
             return entering.Power >= PowerThreshold;
         });
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: gain {LifeGain} life and draw a card",
-            () =>
+            ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 // CR 119.3 — gain 3 life.
                 Fx.GainLife(controller, LifeGain);
                 // CR 121.1 — draw a card (routes through the replacement bus +
@@ -180,7 +180,7 @@ public static class VaultbornTyrantFactory
         {
             var diesEffect = Effect.WithContext(
                 $"{CardName}: create an artifact token copy of it",
-                rc => CreateArtifactCopyToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zones), ResolvingGame.Triggers(rc, triggers)));
+                rc => CreateArtifactCopyToken(rc.You(card), ResolvingGame.Zones(rc, zones), ResolvingGame.Triggers(rc, triggers)));
 
             var diesTrigger = new TriggeredAbility(
                 source: card,
@@ -221,22 +221,9 @@ public static class VaultbornTyrantFactory
         // CR 706.2 "except" clause — artifact in addition to its other types.
         copy.AddCardType(CardType.Artifact);
 
-        // CR 111.6 — tokens enter the battlefield directly. Use the
-        // sentinel-library pattern ZoneService.MoveCardTo validates against so
-        // CardMovedEvent fires for downstream ETB listeners (incl. the copy's
-        // own power-4+ ETB trigger — it's a 6/6).
-        copy.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(copy);
-        if (zones != null)
-        {
-            zones.MoveCardTo(copy, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(copy);
-            copy.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(copy);
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(copy, controller, zones);
 
         // CR 603.6a — bind the copy so its power-4+ ETB trigger observes future
         // creature ETBs (no-op without a live TriggerManager).

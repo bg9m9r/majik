@@ -31,9 +31,9 @@ namespace Majik.Core.Tests.CardData;
 ///     condition matches the controller's gain, not an opponent's.
 ///   - Inert while unattached.
 ///
-/// Trigger resolution mirrors <c>VitoThornOfTheDuskRoseTests</c>: fire a
-/// <see cref="LifeChangedEvent"/> on the bus to stamp the "that many" amount
-/// slot, then execute the trigger's effects directly.
+/// Trigger resolution mirrors <c>VitoThornOfTheDuskRoseTests</c>: offer a
+/// <see cref="LifeChangedEvent"/> to the trigger's condition (which takes the
+/// "that many" amount), then execute the trigger's effects directly.
 /// </summary>
 public class SunbondTests
 {
@@ -122,14 +122,13 @@ public class SunbondTests
     [Fact]
     public void LifeGain_PutsThatManyCounters_OnEnchantedCreature()
     {
-        var bus = new EventBus();
-        var aura = SunbondFactory.Create(_alice, bus);
+        var aura = SunbondFactory.Create(_alice);
         PlaceOnBattlefield(aura, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear", _alice);
         aura.AttachTo(bear);
 
-        ResolveGain(bus, aura, _alice, +3);
+        ResolveGain(aura, _alice, +3);
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "controller gained 3 life → 'that many' = 3 counters on this creature");
@@ -138,15 +137,14 @@ public class SunbondTests
     [Fact]
     public void LifeGain_AccumulatesAcrossMultipleGains()
     {
-        var bus = new EventBus();
-        var aura = SunbondFactory.Create(_alice, bus);
+        var aura = SunbondFactory.Create(_alice);
         PlaceOnBattlefield(aura, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear", _alice);
         aura.AttachTo(bear);
 
-        ResolveGain(bus, aura, _alice, +2);
-        ResolveGain(bus, aura, _alice, +5);
+        ResolveGain(aura, _alice, +2);
+        ResolveGain(aura, _alice, +5);
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(7);
     }
@@ -154,14 +152,13 @@ public class SunbondTests
     [Fact]
     public void LifeLoss_PutsNoCounters()
     {
-        var bus = new EventBus();
-        var aura = SunbondFactory.Create(_alice, bus);
+        var aura = SunbondFactory.Create(_alice);
         PlaceOnBattlefield(aura, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear", _alice);
         aura.AttachTo(bear);
 
-        ResolveGain(bus, aura, _alice, -4); // life LOSS — not a gain
+        ResolveGain(aura, _alice, -4); // life LOSS — not a gain
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
@@ -170,15 +167,14 @@ public class SunbondTests
     public void LifeGain_ByNonControllingPlayer_PutsNoCounters()
     {
         // "you" = the enchanted creature's controller (CR 603.3c). Bob gaining
-        // life must not stamp the amount slot, so no counters land.
-        var bus = new EventBus();
-        var aura = SunbondFactory.Create(_alice, bus);
+        // life must not set the amount, so no counters land.
+        var aura = SunbondFactory.Create(_alice);
         PlaceOnBattlefield(aura, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear", _alice);
         aura.AttachTo(bear);
 
-        ResolveGain(bus, aura, _bob, +3);
+        ResolveGain(aura, _bob, +3);
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
@@ -186,14 +182,13 @@ public class SunbondTests
     [Fact]
     public void Inert_WhileUnattached()
     {
-        var bus = new EventBus();
-        var aura = SunbondFactory.Create(_alice, bus);
+        var aura = SunbondFactory.Create(_alice);
         PlaceOnBattlefield(aura, _alice);
 
         var bear = NewCreatureOnBattlefield("Bear", _alice);
         // Don't attach — the granted ability is on no creature.
 
-        ResolveGain(bus, aura, _alice, +3);
+        ResolveGain(aura, _alice, +3);
 
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
@@ -203,16 +198,15 @@ public class SunbondTests
     // -----------------------------------------------------------------------
 
     /// <summary>
-    /// Fire a <see cref="LifeChangedEvent"/> on the bus (stamps the "that many"
-    /// amount slot), then execute the granted trigger's effects directly —
+    /// Offer a <see cref="LifeChangedEvent"/> to the granted trigger's condition
+    /// (which takes the "that many" amount), then execute its effects directly —
     /// mirroring the resolution shape used by VitoThornOfTheDuskRoseTests.
     /// </summary>
-    private static void ResolveGain(EventBus bus, Enchantment aura, Player player, int delta)
+    private static void ResolveGain(Enchantment aura, Player player, int delta)
     {
         var prev = player.LifeTotal;
-        bus.Publish(new LifeChangedEvent(player, prev, prev + delta));
-
         var trigger = aura.Abilities.OfType<TriggeredAbility>().Single();
+        trigger.Condition.Matches(new LifeChangedEvent(player, prev, prev + delta), trigger);
         foreach (var e in trigger.Effects) e.Execute();
     }
 

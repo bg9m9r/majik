@@ -4,6 +4,8 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -110,7 +112,7 @@ public static class PiranhaMarshFactory
 
                 if (etbTrigger.ChosenTargets[0][0] is Player target)
                 {
-                    target.LoseLife(LifeLossAmount);
+                    Fx.LoseLife(target, LifeLossAmount);
                 }
             });
 
@@ -122,11 +124,7 @@ public static class PiranhaMarshFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             });
 
         card.AddAbility(etbTrigger);

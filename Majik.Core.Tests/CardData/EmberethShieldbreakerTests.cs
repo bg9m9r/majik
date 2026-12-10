@@ -10,6 +10,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,8 +33,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EmberethShieldbreakerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -41,7 +44,7 @@ public class EmberethShieldbreakerTests
     [Fact]
     public void EmberethShieldbreaker_IsCreature_HumanKnight_2_1_AtCost1R()
     {
-        var card = EmberethShieldbreakerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Embereth Shieldbreaker");
 
         card.Name.Should().Be("Embereth Shieldbreaker");
         card.ManaCost.Should().Be("{1}{R}");
@@ -102,15 +105,14 @@ public class EmberethShieldbreakerTests
             Owner = _bob,
             Controller = _bob,
         };
-        _bob.Zones.Battlefield.AddCard(solRing);
-        solRing.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, solRing);
 
         var def = EmberethShieldbreakerFactory.BuildAdventureSpell(_alice, o => o);
         var chosen = new ChosenSpellParams(
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { solRing } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -132,15 +134,14 @@ public class EmberethShieldbreakerTests
             Owner = _bob,
             Controller = _bob,
         };
-        _bob.Zones.Battlefield.AddCard(goblin);
-        goblin.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, goblin);
 
         var def = EmberethShieldbreakerFactory.BuildAdventureSpell(_alice, o => o);
         var chosen = new ChosenSpellParams(
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { goblin } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

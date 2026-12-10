@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -42,9 +43,7 @@ public sealed class TreeReuseEquivalenceTests
     {
         for (var i = 0; i < count; i++)
         {
-            var m = (Land)NamedCardFactory.Create("Mountain", p);
-            m.ChangeController(p);
-            p.Zones.Battlefield.AddCard(m);
+            p.Game!.Place(p, p.Game.CreateCard(p, "Mountain"), ZoneType.Battlefield);
         }
     }
 
@@ -54,7 +53,7 @@ public sealed class TreeReuseEquivalenceTests
         {
             var l = new Land("Forest");
             l.ChangeOwner(p);
-            p.Zones.GetZone(ZoneType.Library).AddCard(l);
+            p.Game!.Place(p, l, ZoneType.Library);
         }
     }
 
@@ -62,21 +61,19 @@ public sealed class TreeReuseEquivalenceTests
     {
         var c = new Creature(name, cost, power, toughness);
         c.ChangeOwner(p);
-        p.Zones.Battlefield.AddCard(c);
+        p.Game!.Place(p, c, ZoneType.Battlefield);
         c.ClearSummoningSickness();
         return c;
     }
 
     private static void AddToHand(Player p, string repoCardName)
     {
-        var card = new ScryfallCardFactory(Repo).Create(repoCardName, p);
-        p.Zones.Hand.AddCard(card);
+        p.Game!.Place(p, p.Game.CreateCard(p, repoCardName), ZoneType.Hand);
     }
 
     private static void AddLandToHand(Player p, string name = "Mountain")
     {
-        var land = (Land)NamedCardFactory.Create(name, p);
-        p.Zones.Hand.AddCard(land);
+        p.Game!.Place(p, p.Game.CreateCard(p, name), ZoneType.Hand);
     }
 
     // ── The gate runner ───────────────────────────────────────────────────────
@@ -92,7 +89,6 @@ public sealed class TreeReuseEquivalenceTests
         var sim = new EngineSimulator(ArchetypeWeights.ForArchetype("Burn"));
         var mcts = new Mcts(sim, new MctsConfig(
             MaxIterations: iterations,
-            MaxMillis: 600_000, // iteration-bounded — wall clock must never truncate the comparison
             DepthTurns: 1,
             ExplorationC: 1.41,
             TreeStateReuse: reuse));
@@ -153,8 +149,9 @@ public sealed class TreeReuseEquivalenceTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 1);
         AddLandToHand(alice);
         AddToHand(alice, "Lightning Bolt");
@@ -179,8 +176,9 @@ public sealed class TreeReuseEquivalenceTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 2);
         AddToHand(alice, "Lightning Bolt");
         AddToHand(alice, "Lightning Bolt");
@@ -203,8 +201,9 @@ public sealed class TreeReuseEquivalenceTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddReadyCreature(alice, "Grizzly Bears", "{1}{G}", 2, 2);
         AddReadyCreature(alice, "Hill Giant", "{3}{R}", 3, 3);
         AddReadyCreature(bob, "Craw Wurm", "{4}{G}{G}", 5, 5);
@@ -228,8 +227,9 @@ public sealed class TreeReuseEquivalenceTests
     {
         await Task.Yield();
 
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 30);
+        var game = new TestGame(bob: new(Life: 30));
+        var alice = game.Alice;
+        var bob = game.Bob;
         AddMountains(alice, 1);
         AddLandToHand(alice);
         AddToHand(alice, "Lightning Bolt");

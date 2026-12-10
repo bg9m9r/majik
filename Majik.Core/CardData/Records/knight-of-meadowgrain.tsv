@@ -1,0 +1,5 @@
+card	line	proved by	text
+Knight of Meadowgrain	hash	dc97173e7ec5206e	
+Knight of Meadowgrain	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Creature — Kithkin Knight 2/2
+Knight of Meadowgrain	1	family:combat-keyword(first strike)	First strike
+Knight of Meadowgrain	2	family:combat-keyword(lifelink)	Lifelink

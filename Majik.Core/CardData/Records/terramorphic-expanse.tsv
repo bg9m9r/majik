@@ -1,0 +1,4 @@
+card	line	proved by	text
+Terramorphic Expanse	hash	17b1504023eaf332	
+Terramorphic Expanse	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Terramorphic Expanse	1	family:sacrifice-for-a-basic-land(0;tapped)	{T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.

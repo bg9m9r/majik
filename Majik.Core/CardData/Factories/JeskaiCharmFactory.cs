@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -53,8 +54,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Mode 2 — "Creatures you control get +1/+1 and gain lifelink until end of
 ///   turn": Enumerates the caster's battlefield creatures and, for each,
-///   registers a <see cref="PumpUntilEndOfTurnEffect"/> (+1/+1, Layer 7c,
-///   CR 613.7c) and a <see cref="GrantKeywordUntilEndOfTurnEffect"/> for
+///   registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+1/+1, Layer 7c,
+///   CR 613.7c) and a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for
 ///   "Lifelink" (Layer 6, CR 702.15). Both expire at cleanup (CR 514.2).
 ///   Requires a live <see cref="ContinuousEffectsService"/>; when null the
 ///   mode performs no layer registration (shape-only path), same posture as
@@ -128,46 +129,38 @@ public static class JeskaiCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — put target creature on top of its owner's library.
-            new TargetRequest(
-                Description: "target creature",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Bounce,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Bounce),
 
             // Mode 1 — 4 damage to target opponent or planeswalker. Opponent
             // (CR 102.1) = a player other than the caster.
-            new TargetRequest(
-                Description: "target opponent or planeswalker",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Burn,
-                CandidateGatherer: ctx =>
-                {
-                    var candidates = new List<object>();
-                    foreach (var p in ctx.AllPlayers)
-                    {
-                        if (!ReferenceEquals(p, caster)) candidates.Add(p);
-                        candidates.AddRange(p.Zones.Battlefield.GetCards()
-                            .Where(c => c.HasType(CardType.Planeswalker))
-                            .Cast<object>());
-                    }
-                    return candidates;
-                }),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target opponent or planeswalker",
+                    static view => {
+                        var candidates = new List<object>();
+                        foreach (var p in view.Game.AllPlayers)
+                        {
+                            if (!ReferenceEquals(p, view.Viewer)) candidates.Add(p);
+                            candidates.AddRange(p.Zones.Battlefield.GetCards()
+                                .Where(c => c.HasType(CardType.Planeswalker))
+                                .Cast<object>());
+                        }
+                        return candidates;
+                    },
+                    min: 0, max: 1),
+                BotIntent.Burn),
 
             // Mode 2 — no target (creatures you control).
-            new TargetRequest(
-                Description: "no target",
-                MinTargets: 0,
-                MaxTargets: 0,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.CombatTrick),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.CombatTrick),
         };
 
         return new SpellDefinition(
@@ -228,7 +221,7 @@ public static class JeskaiCharmFactory
             var resolved = resolver(slot[0]);
 
             // CR 608.2b — resolution-time legality re-check.
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
 
             // CR 109.5 — "its owner's library" (NOT the controller's). The
@@ -239,7 +232,6 @@ public static class JeskaiCharmFactory
             if (owner == null) return;
             owner.Zones.Battlefield.RemoveCard(target);
             owner.Zones.Library.InsertCardAt(0, target);
-            target.SetZone(ZoneType.Library);
         });
 
     // -----------------------------------------------------------------------
@@ -262,7 +254,7 @@ public static class JeskaiCharmFactory
             // including the caster themself — are a no-op.
             switch (resolved)
             {
-                case Planeswalker:
+                case Permanent walker when walker.IsEffectivePlaneswalker():
                     Fx.DealDamageAny(resolved, DamageAmount);
                     break;
                 case Player player when !ReferenceEquals(player, caster):
@@ -288,12 +280,12 @@ public static class JeskaiCharmFactory
             // the caster controls on the battlefield.
             foreach (var creature in caster.Zones.Battlefield
                 .GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .ToList())
             {
-                continuousEffectsInPlay.Register(new PumpUntilEndOfTurnEffect(creature, 1, 1));
+                continuousEffectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(creature, 1, 1));
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, "Lifelink"));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, "Lifelink"));
             }
         });
 }

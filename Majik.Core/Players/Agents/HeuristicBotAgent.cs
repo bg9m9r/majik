@@ -168,7 +168,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // is the engine's live LandDropTracker truth (handles extra-drop caps).
         if (!ctx.LandPlayAvailable) return null;
         var land = ctx.Self.Zones.Hand.GetCards()
-            .FirstOrDefault(c => c.HasType(CardType.Land)
+            .FirstOrDefault(c => CurrentTypes.HasType(c, CardType.Land)
                 && !_failedThisTurn.Contains(c.InstanceId));
 
         // CR 601.3e / CR 305.6 — Courser of Kruphix / Augur of Autumn / Oracle
@@ -216,7 +216,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .Where(c => c is Card concrete
                 && ReferenceEquals(concrete.RuntimeExileCastAllowedCaster, ctx.Self));
         var pool = hand.Concat(graveyard).Concat(exile)
-            .Where(c => !c.HasType(CardType.Land))
+            .Where(c => !CurrentTypes.HasType(c, CardType.Land))
             .Where(IsCastableSpell)
             .Where(c => sorceryWindow || IsInstantSpeed(c))
             .Where(c => !_failedThisTurn.Contains(c.InstanceId))
@@ -411,7 +411,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             | BotIntent.CombatTrick | BotIntent.Protection | BotIntent.Bounce;
 
         var instants = ctx.Self.Zones.Hand.GetCards()
-            .Where(c => c.HasType(CardType.Instant))
+            .Where(c => CurrentTypes.HasType(c, CardType.Instant))
             .Where(c => !_failedThisTurn.Contains(c.InstanceId))
             .Where(c =>
                 _cardRepository == null
@@ -420,10 +420,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .ToList();
         if (instants.Count == 0) return 0;
 
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        if (opp == null) return 0;
-        var oppHasOffense = opp.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Any(c => !c.IsTapped);
+        var oppHasOffense = OpponentThreat.Others(ctx, ctx.Self)
+            .Any(o => o.Zones.Battlefield.GetCards().Creatures().Any(c => !c.IsTapped));
         if (!oppHasOffense) return 0;
 
         return Majik.Core.ValueObjects.ManaCost.Parse(instants[0].ManaCost ?? "").TotalValue;
@@ -467,18 +465,17 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     {
         var bonus = 0;
         var ourCreatures = ctx.Self.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Count();
+            .Creatures().Count();
         var ourLands = ctx.Self.Zones.Battlefield.GetCards()
-            .OfType<Land>().Count();
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        var oppHasFinisher = opp != null && opp.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Any(c => c.Power >= 5);
+            .Count(c => CurrentTypes.HasType(c, CardType.Land));
+        var oppHasFinisher = OpponentThreat.Others(ctx, ctx.Self)
+            .Any(o => o.Zones.Battlefield.GetCards().Creatures().Any(c => c.GetEffectivePower() >= 5));
 
-        if (card.HasType(CardType.Creature) && ourCreatures < 2) bonus += 3;
+        if (CurrentTypes.HasType(card, CardType.Creature) && ourCreatures < 2) bonus += 3;
         if (sorceryWindow)
         {
-            if (card.HasType(CardType.Sorcery)) bonus += 1;
-            if (card.HasType(CardType.Instant)) bonus -= 1;
+            if (CurrentTypes.HasType(card, CardType.Sorcery)) bonus += 1;
+            if (CurrentTypes.HasType(card, CardType.Instant)) bonus -= 1;
         }
 
         // Intent bias. No-ops when intent is None — legacy bonus shape preserved
@@ -504,11 +501,14 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // CR 602.2b — an ability whose required targets don't exist
             // can't be activated.
             .Where(a => a is not Majik.Core.Abilities.ActivatedAbility withTargets
-                || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx))
+                || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx, withTargets.Source))
             // #3699 — not when the only target left is a permanent its own
             // cost sacrifices (Ghost Quarter aimed at itself, CR 608.2b).
             .Where(a => a is not Majik.Core.Abilities.ActivatedAbility sacrificing
                 || TargetPoolDefaults.HasTargetSurvivingCosts(sacrificing, ctx))
+            // Not an activation that would change nothing now (crewing a
+            // Vehicle that is already a creature).
+            .Where(a => a is not Majik.Core.Abilities.ActivatedAbility idle || idle.WouldChangeAnythingNow(ctx))
             // CR 701.21a — not a sacrifice for a trivial gain (Claws of Gix).
             .Where(a => SacrificeTradePolicy.WorthActivating(a, self))
             .ToList();
@@ -531,25 +531,28 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     private static bool TargetsExist(ICard card, GameContext ctx)
     {
         if (SpellSupport.CannotBeCast(card, ctx.Self, ctx.SpellDefinitions)) return false;
+        // #4156 — the game refuses a card the engine does not implement.
+        if (ctx.RefusesUnimplementedCards
+            && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out _)) return false;
         return ctx.SpellDefinitions?.Invoke(card, ctx.Self) is not { } definition
-            || (Targeting.TargetFeasibility.HasLegalTargets(definition, ctx)
+            || (Targeting.TargetFeasibility.HasLegalTargets(definition, ctx, card)
                 && TargetPoolDefaults.HasOpposingStackTarget(definition, ctx));
     }
 
     private static bool IsCastableSpell(ICard c) =>
-        c.HasType(CardType.Creature)
-        || c.HasType(CardType.Artifact)
-        || c.HasType(CardType.Enchantment)
-        || c.HasType(CardType.Planeswalker)
-        || c.HasType(CardType.Instant)
-        || c.HasType(CardType.Sorcery);
+        CurrentTypes.HasType(c, CardType.Creature)
+        || CurrentTypes.HasType(c, CardType.Artifact)
+        || CurrentTypes.HasType(c, CardType.Enchantment)
+        || CurrentTypes.HasType(c, CardType.Planeswalker)
+        || CurrentTypes.HasType(c, CardType.Instant)
+        || CurrentTypes.HasType(c, CardType.Sorcery);
 
     /// <summary>Castable at instant speed: Instants, or permanents with the
     /// Flash keyword (CR 702.8). Sorcery-speed cards (sorceries, vanilla
     /// creatures, etc.) are filtered out during instant windows.</summary>
     private static bool IsInstantSpeed(ICard c)
     {
-        if (c.HasType(CardType.Instant)) return true;
+        if (CurrentTypes.HasType(c, CardType.Instant)) return true;
         return c.Abilities.OfType<KeywordAbility>().Any(k =>
             string.Equals(k.Keyword, "Flash", StringComparison.OrdinalIgnoreCase));
     }
@@ -664,7 +667,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // 60-card decks want 2–4 lands in their opening seven). Below
         // 2 = mana-screwed; above 5 = mana-flooded. Always keep after
         // 3 mulligans to avoid digging into a one-card hand.
-        var landCount = hand.Count(c => c.HasType(CardType.Land));
+        var landCount = hand.Count(c => CurrentTypes.HasType(c, CardType.Land));
         var keep = mulligansTaken >= 3 || (landCount >= 2 && landCount <= 5);
         return Task.FromResult(keep ? MulliganDecision.Keep : MulliganDecision.Mulligan);
     }
@@ -673,7 +676,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     {
         request = TargetPoolDefaults.WithoutSacrificed(request, _sacrificedByActivation);
         var label = (request.Description ?? "").ToLowerInvariant();
-        var opponent = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
+        var opponent = OpponentThreat.Top(ctx, ctx.Self);
         // Prefer self-side targets when the request's BotIntent flags a
         // self-favoring effect (Buff/Heal/Protection/Draw/Cantrip). Fall back
         // to the legacy label-sniff when no intent was stamped (e.g. older
@@ -721,9 +724,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 _ when label.Contains("player") || label.Contains("any target")
                     => PickPlayerTarget(ctx, opponent, preferSelf),
                 _ when label.Contains("creature")
-                    => PickCreatureTarget(ctx, opponent, preferSelf),
+                    => PickCreatureTarget(ctx, preferSelf),
                 _ when label.Contains("permanent")
-                    => PickPermanentTarget(ctx, opponent, preferSelf),
+                    => PickPermanentTarget(ctx, preferSelf),
                 _ when label.Contains("spell")
                     => ctx.Stack.Top,
                 _ => opponent,
@@ -764,11 +767,14 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 }
                 // Adversarial effect (Burn/Removal-on-player) — pick the
                 // closest-to-lethal opponent. Lower life = higher score.
+                // At a table the biggest threat that is offered: it first, then
+                // the others still in the game ahead of the bot itself.
                 if (ReferenceEquals(p, opponent)) return 1000 - p.LifeTotal;
-                return 0;
+                if (ReferenceEquals(p, self) || p.HasLost) return 0;
+                return (int)Math.Min(500, OpponentThreat.Score(self, p) / 4);
 
-            case Creature c:
-                var bigThreat = c.Power * 10 + c.Toughness;
+            case Permanent c when c.IsEffectivelyCreature():
+                var bigThreat = c.GetEffectivePower() * 10 + c.GetEffectiveToughness();
                 if (Majik.Core.Combat.CombatAbilities.HasFlying(c)) bigThreat += 5;
                 if (Majik.Core.Combat.CombatAbilities.HasTrample(c)) bigThreat += 5;
                 if (Majik.Core.Combat.CombatAbilities.HasLifelink(c)) bigThreat += 8;
@@ -778,11 +784,11 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 // prefer our attackers (power) over flat board stats.
                 if (intent.HasAny(BotIntent.Removal | BotIntent.Burn))
                 {
-                    bigThreat += c.Power * 5;                         // emphasise power
+                    bigThreat += c.GetEffectivePower() * 5;                         // emphasise power
                 }
                 if (intent.HasAny(BotIntent.Buff | BotIntent.CombatTrick))
                 {
-                    bigThreat += c.Power * 3;                         // bias toward existing attackers
+                    bigThreat += c.GetEffectivePower() * 3;                         // bias toward existing attackers
                 }
                 // For removal: opponent's biggest is BEST; ours is WORST.
                 // For buff: ours is BEST; opponent's is WORST.
@@ -797,6 +803,8 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 var spellCmc = src != null
                     ? ValueObjects.ManaCost.Parse(src.ManaCost ?? "").TotalValue
                     : 0;
+                // #4299 / CR 701.5b: countering one that can't be countered does nothing.
+                if (!TargetPoolDefaults.IsCounterable(spell)) return -100;
                 // Always positive — we WANT to counter the biggest spell.
                 return 100 + spellCmc * 10;
 
@@ -830,24 +838,21 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     private static object? PickPlayerTarget(GameContext ctx, Player? opponent, bool preferSelf)
         => preferSelf ? (object?)ctx.Self : opponent;
 
-    private static object? PickCreatureTarget(GameContext ctx, Player? opponent, bool preferSelf)
-    {
-        var pool = (preferSelf ? ctx.Self : opponent)?.Zones.Battlefield
-            .GetCards().OfType<Creature>();
-        if (pool == null) return null;
-        return pool
-            .OrderByDescending(c => c.Power * 10 + c.Toughness)
-            .FirstOrDefault();
-    }
+    // The biggest threat's permanent first; the next opponent's when it has none.
+    private static IEnumerable<Player> TargetSide(GameContext ctx, bool preferSelf) =>
+        preferSelf ? [ctx.Self] : OpponentThreat.Rank(ctx, ctx.Self).Select(r => r.Opponent);
 
-    private static object? PickPermanentTarget(GameContext ctx, Player? opponent, bool preferSelf)
-    {
-        var pool = (preferSelf ? ctx.Self : opponent)?.Zones.Battlefield.GetCards();
-        if (pool == null) return null;
-        return pool
-            .OrderByDescending(c => ValueObjects.ManaCost.Parse(c.ManaCost ?? "").TotalValue)
+    private static object? PickCreatureTarget(GameContext ctx, bool preferSelf) =>
+        TargetSide(ctx, preferSelf)
+            .SelectMany(p => p.Zones.Battlefield.GetCards().Creatures()
+                .OrderByDescending(c => c.GetEffectivePower() * 10 + c.GetEffectiveToughness()))
             .FirstOrDefault();
-    }
+
+    private static object? PickPermanentTarget(GameContext ctx, bool preferSelf) =>
+        TargetSide(ctx, preferSelf)
+            .SelectMany(p => p.Zones.Battlefield.GetCards()
+                .OrderByDescending(c => ValueObjects.ManaCost.Parse(c.ManaCost ?? "").TotalValue))
+            .FirstOrDefault();
 
     /// <summary>Pick X = the largest value affordable from untapped mana
     /// after subtracting the printed non-X cost. Caps at 10 to avoid
@@ -881,7 +886,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // of casting the bot proposed (an alternative cost when it chose one).
         // A spell whose definition reads no X (#4000) gains nothing from X.
         if (ctx.SpellDefinitions?.Invoke(source, ctx.Self) is { HasVariableX: false }
-            && (source.HasType(Majik.Core.Cards.Types.CardType.Instant) || source.HasType(Majik.Core.Cards.Types.CardType.Sorcery)))
+            && (CurrentTypes.HasType(source, Majik.Core.Cards.Types.CardType.Instant) || CurrentTypes.HasType(source, Majik.Core.Cards.Types.CardType.Sorcery)))
             return Task.FromResult(0);
         var alternative = _lastProposed == source.InstanceId ? _lastProposedAlternative : null;
         // The largest X whose TOTAL (X added, then every tax, reduction and
@@ -892,14 +897,19 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
         // Lethal-face heuristic: if there's an opponent at low life and the
         // card likely deals X damage, aim for exact-lethal.
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        if (opp != null && opp.LifeTotal > 0 && opp.LifeTotal <= available)
+        foreach (var (opp, _) in OpponentThreat.Rank(ctx, ctx.Self))
         {
-            return Task.FromResult(opp.LifeTotal);
+            if (opp.LifeTotal > 0 && opp.LifeTotal <= available
+                && Majik.Core.Costs.CostReduction.IsXAllowed(source, ctx.Self, opp.LifeTotal, alternative))
+            {
+                return Task.FromResult(opp.LifeTotal);
+            }
         }
 
         // Otherwise just spend everything we have on X (within sanity cap).
-        return Task.FromResult(Math.Min(available, 10));
+        return Task.FromResult(Majik.Core.Costs.CostReduction.LargestAffordableX(
+            source, ctx.Self, ctx.AllPlayers, total => total.CheapestTotal <= untapped,
+            upTo: Math.Min(untapped, 10), alternative) ?? 0);
     }
 
     /// <summary>Modal-spell mode pick. Without per-card semantics, score
@@ -919,6 +929,44 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         CancellationToken ct = default)
         => BotModeChoice.FromBestMode(
             await ChooseModeAsync(ctx, modes, modeIntents, ct).ConfigureAwait(false), modes.Count, minModes);
+
+    /// <summary>CR 601.2c / 700.2 (#3900) - only the modes the engine offers.</summary>
+    public async Task<int> ChooseModeAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+    {
+        var offered = BotModeChoice.Choosable(modes.Count, unavailableReasons);
+        if (offered.Count == 0 || offered.Count == modes.Count)
+            return await ChooseModeAsync(ctx, modes, modeIntents, ct).ConfigureAwait(false);
+        var best = await ChooseModeAsync(
+            ctx, offered.Select(i => modes[i]).ToList(), SubIntents(modeIntents, offered), ct).ConfigureAwait(false);
+        return offered[Math.Clamp(best, 0, offered.Count - 1)];
+    }
+
+    public async Task<IReadOnlyList<int>> ChooseModesAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        int minModes,
+        int maxModes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+    {
+        var offered = BotModeChoice.Choosable(modes.Count, unavailableReasons);
+        if (offered.Count == 0 || offered.Count == modes.Count)
+            return await ChooseModesAsync(ctx, modes, minModes, maxModes, modeIntents, ct).ConfigureAwait(false);
+        var best = await ChooseModeAsync(
+            ctx, offered.Select(i => modes[i]).ToList(), SubIntents(modeIntents, offered), ct).ConfigureAwait(false);
+        return BotModeChoice.FromOffered(best, offered, modes.Count, minModes);
+    }
+
+    private static IReadOnlyList<BotIntent>? SubIntents(IReadOnlyList<BotIntent>? intents, IReadOnlyList<int> offered)
+        => intents is null || intents.Count == 0
+            ? intents
+            : offered.Select(i => i < intents.Count ? intents[i] : BotIntent.None).ToList();
 
     public Task<int> ChooseModeAsync(
         GameContext ctx,
@@ -942,16 +990,15 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             return Task.FromResult(LegacyChooseMode(ctx, modes));
         }
 
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        var oppHasCreature = opp != null
-            && opp.Zones.Battlefield.GetCards().OfType<Creature>().Any();
+        var oppHasCreature = OpponentThreat.Others(ctx, ctx.Self)
+            .Any(o => o.Zones.Battlefield.GetCards().Creatures().Any());
         var ourCreatureCount = ctx.Self.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Count();
+            .Creatures().Count();
         var ourLifeLow = ctx.Self.LifeTotal <= 8;
         // A counter mode needs an opposing spell to aim at (CR 601.2c): with
         // only abilities or its own spells on the stack it has no target.
         var opposingSpell = ctx.Stack?.GetAll().OfType<Majik.Core.Spells.ISpell>()
-            .Any(s => !ReferenceEquals(s.Controller, ctx.Self)) == true;
+            .Any(s => !ReferenceEquals(s.Controller, ctx.Self) && TargetPoolDefaults.IsCounterable(s)) == true;
 
         var bestIdx = 0;
         var bestScore = int.MinValue;
@@ -981,11 +1028,10 @@ public sealed class HeuristicBotAgent : IPlayerAgent
 
     private int LegacyChooseMode(GameContext ctx, IReadOnlyList<string> modes)
     {
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self));
-        var oppHasCreature = opp != null
-            && opp.Zones.Battlefield.GetCards().OfType<Creature>().Any();
+        var oppHasCreature = OpponentThreat.Others(ctx, ctx.Self)
+            .Any(o => o.Zones.Battlefield.GetCards().Creatures().Any());
         var ourCreatureCount = ctx.Self.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Count();
+            .Creatures().Count();
         var ourLifeLow = ctx.Self.LifeTotal <= 8;
 
         var bestIdx = 0;
@@ -1036,62 +1082,69 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<ITriggeredAbility>>(mine.ToList());
 
-    /// <summary>No subject: restricted mana is left out (CR 106.4), so the pick
-    /// never names a source the payment refuses.</summary>
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-    {
-        var sources = TryPickManaSources(ctx.Self, cost, Majik.Core.Mana.ManaSpendContext.None) ?? new List<ICard>();
-        return Task.FromResult(new ManaPayment(sources));
-    }
-
     /// <summary>
     /// CR 106.4 / 601.2g — pick sources under the spend the payment uses: the
-    /// spell being cast, or the ability whose cost this is (a subject with no
-    /// stack entry). Delighted Halfling's coloured mana pays only a legendary
-    /// spell, so it is not picked for any other (#3673).
+    /// spell being cast, or the ability whose cost this is. Delighted
+    /// Halfling's coloured mana pays only a legendary spell, so it is not
+    /// picked for any other (#3673). No pick: the engine's proposal; an answer
+    /// that cannot pay is withdrawn (<see cref="Majik.Core.Payments.PaymentRequest.OrBackOut"/>).
     /// </summary>
-    public Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
     {
-        // #4249 — the spend the engine pays with; derived when not stated.
-        var spend = subject.Spend ?? (subject.StackEntryId is null
-            ? Majik.Core.Mana.ManaSpendContext.ForAbilityCost(subject.Source)
-            : Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(subject.Source, ctx.Self));
-        var sources = TryPickManaSources(ctx.Self, cost, spend) ?? new List<ICard>();
-        return Task.FromResult(new ManaPayment(sources));
+        var sources = TryPickManaSources(ctx.Self, request.Mana, request.Cost.Spend);
+        return Task.FromResult(request.OrBackOut(sources is { Count: > 0 }
+            ? request.AnswerFrom(sources)
+            : Majik.Core.Payments.PaymentAnswer.Proposed));
     }
 
     public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackersAll, CancellationToken ct = default)
     {
-        // Deferral animated-noncreature-as-combatant (4B) — the eligible list is
-        // now Permanent-typed (animated manlands may attack). The creature-tuned
-        // heuristic below runs on the real Creature subset; animated NON-creature
-        // combatants (a manland computing as a creature) are handled by the
-        // simple aggressive tail at the end (they have no ManaCost/CMC the
-        // trade-math keys off, so they swing when the board is profitable to
-        // swing — when we have lethal reach or aren't holding back).
-        var eligibleAttackers = eligibleAttackersAll.OfType<Creature>().ToList();
-        var animatedNonCreatureAttackers = eligibleAttackersAll
-            .Where(p => p is not Creature && p.IsEffectivelyCreature())
+        // Combat reads current types: a crewed Vehicle or an animated artifact
+        // is weighed like any creature (CR 301.7, 613.1d). An animated land is
+        // kept apart (it has no mana value the trade math keys off) and goes
+        // through the simple tail at the end.
+        var eligibleAttackers = eligibleAttackersAll
+            .Where(p => !CurrentTypes.HasType(p, CardType.Land) && p.IsEffectivelyCreature())
             .ToList();
-        var defender = ctx.AllPlayers.First(p => !ReferenceEquals(p, ctx.Self));
+        var animatedLandAttackers = eligibleAttackersAll
+            .Where(p => CurrentTypes.HasType(p, CardType.Land) && p.IsEffectivelyCreature())
+            .ToList();
+        // CR 508.1b, 802.3 — each attacker is declared against one of its own
+        // legal defenders. The one the board is weighed against is the biggest
+        // threat that can be attacked; the product's bot (Majik.Bot) spreads
+        // its attackers over the table.
+        var request = ctx.AttackDeclaration ?? new Majik.Core.Combat.AttackRequest(
+            ctx.Self, eligibleAttackersAll, ctx.AllPlayers, null, Majik.Core.Combat.AttackRestrictionRegistryProvider.Current);
+        var attackable = request.Defenders;
+        var targets = OpponentThreat.Rank(ctx, ctx.Self)
+            .Where(r => attackable.Contains(r.Opponent))
+            .ToList();
+        if (targets.Count == 0)
+            return Task.FromResult(CombatPlan.None);
+        var defender = targets[0].Opponent;
+        object AimOf(Permanent attacker)
+        {
+            var legal = request.DefendersFor(attacker);
+            return legal.Count == 0 || legal.Contains(defender) ? defender : legal[0];
+        }
         var defenderCreatures = defender.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Where(c => !c.IsTapped).ToList();
+            .Creatures().Where(c => !c.IsTapped).ToList();
         var ourBattlefield = ctx.Self.Zones.Battlefield.GetCards()
-            .OfType<Creature>().ToList();
+            .Creatures().ToList();
 
         // 1) Lethal this turn? Total attack power vs defender life. If we
         //    can kill them now (assuming worst-case blocks absorb just
         //    enough to keep them alive), swing with everything — race won.
         var totalAttackPower = eligibleAttackers.Sum(c => EffectivePower(c))
-            + animatedNonCreatureAttackers.Sum(p => p.GetEffectivePower());
+            + animatedLandAttackers.Sum(p => p.CombatDamagePower());
         var reach = totalAttackPower >= defender.LifeTotal;
 
         // 2) Are we under threat of lethal next turn? Sum opp's untapped
         //    power against our life (worst case: they untap + attack with
         //    everything next turn). When true, we want defenders home.
         var oppThreat = defender.Zones.Battlefield.GetCards()
-            .OfType<Creature>().Sum(c => c.Power);
+            .Creatures().Sum(c => c.CombatDamagePower());
         var threatenedNextTurn = oppThreat >= ctx.Self.LifeTotal;
 
         // 2a) Two-ply race lookahead. We can deal `totalAttackPower` this
@@ -1110,25 +1163,25 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         //    threatened. Greedy: pick the smallest set whose collective
         //    toughness can survive opp's biggest attackers. If not
         //    threatened, hold back nothing.
-        var holdBack = new HashSet<Creature>();
+        var holdBack = new HashSet<Permanent>();
         if (threatenedNextTurn && !reach && !raceWonLookahead)
         {
             // Need at least one blocker per opp attacker that we can't
             // afford to let through. Greedy: pair our biggest survivors
             // with their biggest attackers.
             var theirAttackersBySize = defenderCreatures
-                .OrderByDescending(c => c.Power).ToList();
+                .OrderByDescending(c => c.GetEffectivePower()).ToList();
             var ourSurvivorsBySize = eligibleAttackers
                 .Concat(ourBattlefield.Where(c => c.IsTapped))
                 .Distinct()
-                .OrderByDescending(c => c.Toughness)
+                .OrderByDescending(c => c.GetEffectiveToughness())
                 .ToList();
             foreach (var oppAtk in theirAttackersBySize)
             {
                 var blocker = ourSurvivorsBySize
                     .Where(c => !holdBack.Contains(c))
                     .Where(c => !c.IsTapped) // tapped already can't block
-                    .FirstOrDefault(c => c.Toughness > oppAtk.Power);
+                    .FirstOrDefault(c => c.GetEffectiveToughness() > oppAtk.GetEffectivePower());
                 if (blocker != null) holdBack.Add(blocker);
             }
         }
@@ -1145,38 +1198,31 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // valuable than the trade we'd avoid.
             if (!reach && !raceWonLookahead && IsSuicidalAttack(atk, defenderCreatures)) continue;
 
-            attacks.Add(new AttackerDeclaration(atk, defender));
+            attacks.Add(new AttackerDeclaration(atk, AimOf(atk)));
         }
 
-        // Deferral animated-noncreature-as-combatant (4B) — swing animated
-        // manlands. They cost no card to lose (a tapped land), so attack with
+        // Swing animated manlands. They cost no card to lose (a tapped land), so attack with
         // them when we have lethal reach OR we're not defensively holding back
         // (not threatened next turn). A conservative posture that avoids
         // throwing a manland into a strictly-losing block when we need to keep
         // mana up — but it still pressures the opponent on open boards.
         if (reach || !threatenedNextTurn || raceWonLookahead)
         {
-            foreach (var land in animatedNonCreatureAttackers)
+            foreach (var land in animatedLandAttackers)
             {
-                attacks.Add(new AttackerDeclaration(land, defender));
+                attacks.Add(new AttackerDeclaration(land, AimOf(land)));
             }
         }
 
         // CR 508.1 — settle the rules on the whole declaration ("can't attack
         // alone", "attacks each combat if able") the engine's way.
         var plan = new CombatPlan(attacks);
-        var restrictions = Majik.Core.Combat.AttackRestrictionRegistryProvider.Current;
-        return Task.FromResult(
-            Majik.Core.Combat.CombatDeclarationRules.ValidateAttacks(
-                plan, eligibleAttackersAll, ctx.Self, defender, ctx.AllPlayers, null, restrictions) is null
-                ? plan
-                : Majik.Core.Combat.CombatDeclarationRules.RepairAttacks(
-                    plan, eligibleAttackersAll, ctx.Self, defender, ctx.AllPlayers, null, restrictions));
+        return Task.FromResult(request.Check(plan) is null ? plan : request.Repair(plan));
     }
 
-    private static int EffectivePower(Creature c)
+    private static int EffectivePower(Permanent c)
     {
-        var p = c.Power;
+        var p = c.CombatDamagePower();
         if (Majik.Core.Combat.CombatAbilities.HasDoubleStrike(c)) p *= 2;
         return p;
     }
@@ -1184,7 +1230,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// <summary>True when EVERY untapped opposing creature can profitably
     /// block this attacker (kill it without dying). Reach honored (defender
     /// flier counts as a potential blocker for our flier).</summary>
-    private static bool IsSuicidalAttack(Creature atk, IReadOnlyList<Creature> defenders)
+    private static bool IsSuicidalAttack(Permanent atk, IReadOnlyList<Permanent> defenders)
     {
         if (defenders.Count == 0) return false;
         // Unblockable shortcut: flying with no flying/reach defenders.
@@ -1200,28 +1246,23 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         return defenders.All(b => DefenderWinsTrade(atk, b));
     }
 
-    private static bool DefenderWinsTrade(Creature atk, Creature blocker)
+    private static bool DefenderWinsTrade(Permanent atk, Permanent blocker)
     {
         // Defender "wins": blocker survives AND kills attacker.
         var atkDt = Majik.Core.Combat.CombatAbilities.HasDeathtouch(atk);
         var bDt = Majik.Core.Combat.CombatAbilities.HasDeathtouch(blocker);
-        var atkKillsBlocker = atkDt || atk.Power >= blocker.Toughness;
-        var blockerKillsAtk = bDt ? blocker.Power > 0 : blocker.Power >= atk.Toughness;
+        var atkKillsBlocker = atkDt || atk.GetEffectivePower() >= blocker.GetEffectiveToughness();
+        var blockerKillsAtk = bDt ? blocker.GetEffectivePower() > 0 : blocker.GetEffectivePower() >= atk.GetEffectiveToughness();
         return blockerKillsAtk && !atkKillsBlocker;
     }
 
     public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackersAll, IReadOnlyList<Permanent> eligibleBlockersAll, CancellationToken ct = default)
     {
-        // Deferral animated-noncreature-as-combatant (4B) — the lists are now
-        // Permanent-typed. The creature-tuned block heuristic runs on the real
-        // Creature subset; an animated manland among the ATTACKERS is simply not
-        // separately blocked (a v1 heuristic degradation, not a correctness bug:
-        // its combat damage is handled by the engine regardless), and a manland
-        // is not chosen as a BLOCKER by this heuristic. The full block solver in
-        // the search bot handles animated combatants on both sides.
-        var attackers = attackersAll.OfType<Creature>().ToList();
+        // Every attacking creature is blocked on its merits, whatever it was
+        // before it became one. An animated land is not chosen as a blocker.
+        var attackers = attackersAll.Where(p => p.IsEffectivelyCreature()).ToList();
         var assignments = new List<BlockerDeclaration>();
-        var available = eligibleBlockersAll.OfType<Creature>().ToList();
+        var available = eligibleBlockersAll.Where(p => !CurrentTypes.HasType(p, CardType.Land) && p.IsEffectivelyCreature()).ToList();
 
         // Sort attackers biggest-threat-first so best blockers get used on
         // the most dangerous creatures. Trample + lifelink + raw power
@@ -1232,7 +1273,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             .ThenByDescending(a => Cmc(a))
             .ToList();
 
-        var incomingDamage = attackers.Sum(a => a.Power);
+        var incomingDamage = attackers.Sum(a => a.CombatDamagePower());
         var lethalIncoming = incomingDamage >= ctx.Self.LifeTotal;
 
         foreach (var atk in sorted)
@@ -1255,7 +1296,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 .Where(b => Majik.Core.Combat.CombatAbilities.HasDeathtouch(b))
                 .Where(b => !atkFirstStrike
                     || Majik.Core.Combat.CombatAbilities.HasFirstStrike(b)
-                    || b.Toughness > atk.Power)
+                    || b.GetEffectiveToughness() > atk.GetEffectivePower())
                 .OrderBy(b => Cmc(b))            // sacrifice cheapest deathtoucher
                 .FirstOrDefault();
 
@@ -1264,7 +1305,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             //    blocker before its damage applies (blocker doesn't kill).
             var safeKill = able
                 .Where(b => CanSurvive(b, atk, atkFirstStrike) && CanKill(b, atk, atkDeathtouch))
-                .OrderBy(b => b.Power)            // preserve bigger blockers
+                .OrderBy(b => b.GetEffectivePower())            // preserve bigger blockers
                 .FirstOrDefault();
 
             // Prefer deathtouch when both options exist and trade-cost is
@@ -1314,11 +1355,11 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 if (atkTrample)
                 {
                     // Trample still deals leftover, but reduce by gang toughness.
-                    incomingDamage -= Math.Min(atk.Power, gang.Sum(b => b.Toughness));
+                    incomingDamage -= Math.Min(atk.CombatDamagePower(), gang.Sum(b => b.GetEffectiveToughness()));
                 }
                 else
                 {
-                    incomingDamage -= atk.Power;
+                    incomingDamage -= atk.CombatDamagePower();
                 }
                 lethalIncoming = incomingDamage >= ctx.Self.LifeTotal;
                 continue;
@@ -1327,7 +1368,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             // 5. Safe-but-doesn't-kill — smallest tough that survives.
             var safe = able
                 .Where(b => CanSurvive(b, atk, atkFirstStrike))
-                .OrderBy(b => b.Toughness)
+                .OrderBy(b => b.GetEffectiveToughness())
                 .FirstOrDefault();
             if (safe != null && !atkMenace)
             {
@@ -1347,7 +1388,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
                 {
                     assignments.Add(new BlockerDeclaration(chump, atk));
                     available.Remove(chump);
-                    incomingDamage -= atkTrample ? Math.Max(0, atk.Power - chump.Toughness) : atk.Power;
+                    incomingDamage -= atkTrample ? Math.Max(0, atk.CombatDamagePower() - chump.GetEffectiveToughness()) : atk.CombatDamagePower();
                     lethalIncoming = incomingDamage >= ctx.Self.LifeTotal;
                     continue;
                 }
@@ -1358,10 +1399,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // rules on the whole declaration ("must be blocked by all able",
         // "can't block alone"); settle them the engine's way.
         var plan = new BlockPlan(assignments);
-        return Task.FromResult(
-            Majik.Core.Combat.CombatDeclarationRules.ValidateBlocks(plan, attackersAll, eligibleBlockersAll, null) is null
-                ? plan
-                : Majik.Core.Combat.CombatDeclarationRules.RepairBlocks(plan, attackersAll, eligibleBlockersAll, null));
+        var request = ctx.BlockDeclaration
+            ?? new Majik.Core.Combat.BlockRequest(ctx.Self, attackersAll, eligibleBlockersAll);
+        return Task.FromResult(request.Check(plan) is null ? plan : request.Repair(plan));
     }
 
     // ----- combat-block helpers -----
@@ -1369,9 +1409,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// <summary>Effective threat used to prioritise blocking order. Power is
     /// the dominant axis; trample + lifelink scale up to reflect the urgency
     /// of stopping them.</summary>
-    private static int ThreatScore(Creature c)
+    private static int ThreatScore(Permanent c)
     {
-        var p = c.Power;
+        var p = c.GetEffectivePower();
         var score = p;
         if (Majik.Core.Combat.CombatAbilities.HasTrample(c)) score += 2;
         if (Majik.Core.Combat.CombatAbilities.HasLifelink(c)) score += 2;
@@ -1380,18 +1420,18 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         return score;
     }
 
-    private static int Cmc(Creature c) => ManaCost.Parse(c.ManaCost ?? "").TotalValue;
+    private static int Cmc(Permanent c) => ManaCost.Parse(c.ManaCost ?? "").TotalValue;
 
     /// <summary>True when blocker survives combat damage. Honors first-strike
     /// asymmetry: if attacker first-strikes and blocker doesn't, attacker
     /// damage applies before blocker can return fire — blocker dies unless
     /// its toughness exceeds attacker's power, since it dies before its own
     /// damage step. (Indestructible short-circuits this.)</summary>
-    private static bool CanSurvive(Creature blocker, Creature attacker, bool attackerFirstStrike)
+    private static bool CanSurvive(Permanent blocker, Permanent attacker, bool attackerFirstStrike)
     {
         if (Majik.Core.Combat.CombatAbilities.HasIndestructible(blocker)) return true;
         var atkLethal = Majik.Core.Combat.CombatAbilities.HasDeathtouch(attacker)
-                        || attacker.Power >= blocker.Toughness;
+                        || attacker.GetEffectivePower() >= blocker.GetEffectiveToughness();
         if (attackerFirstStrike
             && !Majik.Core.Combat.CombatAbilities.HasFirstStrike(blocker)
             && !Majik.Core.Combat.CombatAbilities.HasDoubleStrike(blocker)
@@ -1399,7 +1439,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         {
             return false;
         }
-        return blocker.Toughness > attacker.Power
+        return blocker.GetEffectiveToughness() > attacker.GetEffectivePower()
             && !Majik.Core.Combat.CombatAbilities.HasDeathtouch(attacker);
     }
 
@@ -1408,7 +1448,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// first-strikes and blocker doesn't, attacker's FS damage step happens
     /// first; if it would kill the blocker, the blocker never reaches the
     /// regular damage step and can't deal damage at all.</summary>
-    private static bool CanKill(Creature blocker, Creature attacker, bool attackerDeathtouch)
+    private static bool CanKill(Permanent blocker, Permanent attacker, bool attackerDeathtouch)
     {
         if (Majik.Core.Combat.CombatAbilities.HasIndestructible(attacker)) return false;
 
@@ -1419,24 +1459,24 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         if (atkFirstStrike && !blockerFirstStrike)
         {
             // Attacker damages blocker first; if lethal, blocker never deals damage.
-            var atkDealsLethal = attackerDeathtouch || attacker.Power >= blocker.Toughness;
+            var atkDealsLethal = attackerDeathtouch || attacker.GetEffectivePower() >= blocker.GetEffectiveToughness();
             if (atkDealsLethal && !Majik.Core.Combat.CombatAbilities.HasIndestructible(blocker)) return false;
         }
 
-        if (Majik.Core.Combat.CombatAbilities.HasDeathtouch(blocker) && blocker.Power > 0) return true;
-        return blocker.Power >= attacker.Toughness;
+        if (Majik.Core.Combat.CombatAbilities.HasDeathtouch(blocker) && blocker.GetEffectivePower() > 0) return true;
+        return blocker.GetEffectivePower() >= attacker.GetEffectiveToughness();
     }
 
     /// <summary>Picks the smallest set of blockers whose combined power kills
     /// the attacker. Returns null when no legal gang exists.</summary>
-    private static List<Creature>? PickGangBlock(
-        List<Creature> available, Creature atk,
+    private static List<Permanent>? PickGangBlock(
+        List<Permanent> available, Permanent atk,
         bool atkFirstStrike, bool atkDeathtouch,
         int minSize, int defenderLife, int incomingDamage)
     {
         var pool = available
             .OrderBy(b => Cmc(b))       // cheapest first — minimise loss
-            .ThenBy(b => b.Power)
+            .ThenBy(b => b.GetEffectivePower())
             .ToList();
         if (pool.Count < minSize) return null;
 
@@ -1444,20 +1484,20 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // blocker. So all gang blockers die regardless of their toughness.
         // Greedy: take smallest blockers whose combined power ≥ attacker
         // toughness.
-        var picked = new List<Creature>();
+        var picked = new List<Permanent>();
         var combinedPower = 0;
         foreach (var b in pool)
         {
             picked.Add(b);
-            combinedPower += b.Power;
-            if (combinedPower >= atk.Toughness && picked.Count >= minSize) break;
+            combinedPower += b.CombatDamagePower();
+            if (combinedPower >= atk.GetEffectiveToughness() && picked.Count >= minSize) break;
         }
-        return combinedPower >= atk.Toughness && picked.Count >= minSize ? picked : null;
+        return combinedPower >= atk.GetEffectiveToughness() && picked.Count >= minSize ? picked : null;
     }
 
     /// <summary>Gang-block is worth it if the lost blockers' combined CMC is
     /// less than the attacker's CMC, OR if we'd otherwise die.</summary>
-    private static bool ShouldGang(Creature atk, List<Creature> gang, bool atkTrample, bool lethalIncoming)
+    private static bool ShouldGang(Permanent atk, List<Permanent> gang, bool atkTrample, bool lethalIncoming)
     {
         if (lethalIncoming) return true;
         if (atkTrample) return false;     // trample punishes gang-blocks
@@ -1498,7 +1538,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
             TopOrder: Array.Empty<ICard>()));
 
     public Task<ICard?> ChooseLibraryPickAsync(
-        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, CancellationToken ct = default)
+        GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default)
         => Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
 
     /// <summary>
@@ -1562,22 +1602,36 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // CR 701.34 — proliferate: the policy shared with the client's bot.
         if (ProliferatePolicy.TryChoose(req, out var proliferateAnswer))
             return Task.FromResult(proliferateAnswer);
+        // What a tap cost taps: the policy shared by both bots.
+        if (TapCostPolicy.TryChoose(req, out var tapAnswer))
+            return Task.FromResult(tapAnswer);
         // A card discarded as a cost: the policy shared by both bots.
         if (DiscardCostPolicy.TryChoose(req, out var discardAnswer))
             return Task.FromResult(discardAnswer);
         // Graveyard cards exiled as a cost: the policy shared by both bots.
         if (GraveyardExileCostPolicy.TryChoose(req, out var exileAnswer))
             return Task.FromResult(exileAnswer);
+        // What pays part of a total cost (delve, improvise, convoke): the
+        // policy shared by both bots.
+        if (TotalCostPaymentPolicy.TryChoose(req, out var partAnswer))
+            return Task.FromResult(partAnswer);
+        // Which option of an "or" cost to pay: the policy shared by both bots.
+        if (CostOptionPolicy.TryChoose(req, out var optionAnswer))
+            return Task.FromResult(optionAnswer);
         // #3880 — a pick made for another player goes against them.
         if (PickForAnotherPlayer.TryChoose(req, out var againstThem))
             return Task.FromResult(againstThem);
+        // #4784 — a choice of player at a table: the policy shared by both bots.
+        if (OpponentThreat.TryChoosePlayers(ctx, req, out var playerAnswer))
+            return Task.FromResult(playerAnswer);
         if (req.Kind == ChoiceKind.YesNo)
         {
-            var yes = ChooseYesNoAsync(req.Description, req.Intent, ct).GetAwaiter().GetResult();
-            IReadOnlyList<object> r = yes
-                ? (candidates.Count > 0 ? new[] { candidates[0] } : new object[] { true })
-                : Array.Empty<object>();
-            return Task.FromResult(r);
+            return YesNoAsync();
+
+            async Task<IReadOnlyList<object>> YesNoAsync() =>
+                await ChooseYesNoAsync(req.Description, req.Intent, ct).ConfigureAwait(false)
+                    ? (candidates.Count > 0 ? new[] { candidates[0] } : new object[] { true })
+                    : Array.Empty<object>();
         }
         // CR 514.1 — a discard of exactly N cards (the cleanup discard): the
         // same highest-mana-value posture as ChooseFromHandAsync's discard.
@@ -1644,11 +1698,12 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// late-game); for <see cref="BotIntent.CheatIntoPlay"/> the bot picks
     /// the highest-CMC creature in the candidate list (biggest cheat).
     /// For everything else falls back to the deterministic first-card
-    /// pick used by the default interface implementation.
+    /// pick of <see cref="BaselineAnswers"/>.
     /// </summary>
     public Task<ICard?> ChooseFromHandAsync(
         Player chooser,
         IReadOnlyList<ICard> candidates,
+        bool optional,
         BotIntent intent,
         CancellationToken ct = default)
     {
@@ -1678,4 +1733,69 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         // Fallback to deterministic first pick.
         return Task.FromResult<ICard?>(candidates[0]);
     }
+
+    // #4610: IPlayerAgent has no default implementations. HeuristicBotAgent answers these
+    // prompts as the interface used to answer for it (BaselineAnswers).
+
+    public bool WantsSynthesizedTargetCandidates => false;
+
+    public Majik.Core.Decisions.SeatKind Kind => Majik.Core.Decisions.SeatKind.Bot;
+
+    public void NotifyActionReversed(string reason) { }
+
+    public bool RepromptsAfterReversal => false;
+
+    public Task<Player?> ChoosePlayerAsync(GameContext? ctx, IReadOnlyList<Player> candidates, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePlayerAsync(this, ctx, candidates, label, intent, ct);
+
+    public Task<IReadOnlyList<int>> ChooseDamageDivisionAsync(GameContext? ctx, ICard source, int totalDamage, IReadOnlyList<object> targets, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseDamageDivisionAsync(this, ctx, source, totalDamage, targets, ct);
+
+    public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(GameContext? ctx, Majik.Core.Combat.CombatDamageChoice choice, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCombatDamageAssignmentAsync(this, ctx, choice, ct);
+
+    public Task<ManaColor> ChooseColorAsync(GameContext? ctx, string sourceLabel, ManaColor fallback = ManaColor.White, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseColorAsync(this, ctx, sourceLabel, fallback, ct);
+
+    public Task<ICard?> ChooseRevealCardFromHandAsync(GameContext? ctx, IReadOnlyList<ICard> matching, string matchLabel, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseRevealCardFromHandAsync(this, ctx, matching, matchLabel, ct);
+
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, CardNameRequest request, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCardNameAsync(this, ctx, request, ct);
+
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, IReadOnlyList<string> suggested, string constraintLabel, string fallback = "", CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCardNameAsync(this, ctx, suggested, constraintLabel, fallback, ct);
+
+    public Task<int> ChooseReplacementOrderAsync(GameContext ctx, IReadOnlyList<string> orders, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseReplacementOrderAsync(this, ctx, orders, ct);
+
+    public Task<bool> ChooseExploreKeepOnTopAsync(GameContext? ctx, ICard exploringCreature, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseExploreKeepOnTopAsync(this, ctx, exploringCreature, revealedCard, ct);
+
+    public Task<bool> ChooseClashTopOrBottomAsync(GameContext? ctx, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseClashTopOrBottomAsync(this, ctx, revealedCard, ct);
+
+    public Task<bool> ChooseYesNoAsync(GameContext? ctx, string question, string? sourceCardName, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseYesNoAsync(this, ctx, question, sourceCardName, ct);
+
+    public Task<bool> ChooseOptionalAsync(string question, BotIntent intent, string? sourceCardName, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseOptionalAsync(this, question, intent, sourceCardName, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseAndOrderFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, int count, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseAndOrderFromHandAsync(this, chooser, candidates, count, intent, ct);
+
+    public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromBattlefieldAsync(this, chooser, candidates, optional, intent, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseSubsetToSacrificeAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, int minCount, int maxCount, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseSubsetToSacrificeAsync(this, ctx, candidates, minCount, maxCount, intent, ct);
+
+    public Task<(IReadOnlyList<ICard> PileOne, IReadOnlyList<ICard> PileTwo)> SplitIntoPilesAsync(GameContext? ctx, IReadOnlyList<ICard> objects, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.SplitIntoPilesAsync(this, ctx, objects, intent, ct);
+
+    public Task<int> ChoosePileAsync(GameContext? ctx, IReadOnlyList<ICard> pileOne, IReadOnlyList<ICard> pileTwo, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePileAsync(this, ctx, pileOne, pileTwo, label, intent, ct);
+
+    public Task<ICard?> ChooseFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromPileAsync(this, chooser, candidates, pileLabel, optional, intent, ct);
 }

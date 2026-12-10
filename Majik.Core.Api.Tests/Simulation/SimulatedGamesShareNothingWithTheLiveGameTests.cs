@@ -35,24 +35,41 @@ namespace Majik.Core.Api.Tests.Simulation;
 /// The walk is generic: a new card shape, a new ability class, a new field
 /// on a card is covered without being listed.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHelper output)
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();
 
     public static IEnumerable<object[]> Decks() =>
-        Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(d => d, StringComparer.Ordinal).Select(d => new object[] { d });
+        Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(d => d, StringComparer.Ordinal).Select(d => new object[] { d });
 
     [Theory]
     [MemberData(nameof(Decks))]
-    public void ACopyOfTheGame_ReachesNoLiveCardPlayerOrBehaviourObject(string deck)
+    public void ACopyOfTheGame_ReachesNoLiveCardPlayerOrBehaviourObject(string deck) =>
+        Check(deck, () => Cards(deck), deck);
+
+    /// <summary>#4441: the copy's casting restrictions are the copy's own too.</summary>
+    [Fact]
+    public void ACopyOfAGameUnderCastingRestrictions_ReachesNoLiveCardPlayerOrBehaviourObject() =>
+        Check("casting restrictions", () => new[]
+        {
+            "Drannith Magistrate", "Eidolon of Rhetoric", "Ethersworn Canonist", "Gaddock Teeg", "Grafdigger's Cage",
+            "Meddling Mage", "Sanctum Prelate", "Teferi, Time Raveler", "Voice of Victory", "Void Winnower",
+        }.Select(Shell).ToList(), "Burn");
+
+    private void Check(string deck, Func<List<ICard>> cards, string botDeck)
     {
-        var f = GameFacade.Create("Alice", "Bob", Cards(deck), Cards(deck), cardRepo: Repo);
+        var f = GameFacade.Create("Alice", "Bob", cards(), cards(), cardRepo: Repo);
+        // The game's own registries, as in a running game.
+        using var scope = f.Game.EnterScope();
         foreach (var p in new[] { f.Alice, f.Bob }) Lay(f, p);
         var live = new[] { f.Alice, f.Bob };
 
         var sandbox = SandboxGame.From(live, new GameRandom(1),
-            p => new Majik.Bot.BotPlayerAgent(p, new Majik.Bot.BotConfig(deck, RandomSeed: 1)), cardRepo: Repo);
+            p => new Majik.Bot.BotPlayerAgent(p, new Majik.Bot.BotConfig(botDeck, RandomSeed: 1)), cardRepo: Repo);
         var copy = sandbox.State.Players;
+        // #4508: the copy's services are a live game's, composed again.
+        ServiceGraph.ShouldMatch(sandbox.Game.Services, f.Services);
         // A library card is bound when first needed (Card.RebindBehaviourWhenNeeded);
         // bind them all, as the copy would on first use, and check the result.
         foreach (var p in copy)
@@ -69,7 +86,7 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         var leaks = new List<string>();
         // Every copied card is held by the copy's zone it is in, not a duplicate of it.
         foreach (var p in copy)
-            foreach (var zt in Enum.GetValues<ZoneType>())
+            foreach (var zt in Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None))
             {
                 var zone = p.Zones.GetZone(zt);
                 foreach (var c in zone.GetCards())
@@ -103,7 +120,7 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         foreach (var p in players)
         {
             set.Add(p.Zones);
-            foreach (var zt in Enum.GetValues<ZoneType>())
+            foreach (var zt in Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None))
                 try { set.Add(p.Zones.GetZone(zt)); } catch (KeyNotFoundException) { }
         }
         return set;
@@ -113,7 +130,9 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
     private static string Shape(string leak) => leak[(leak.IndexOf(':') + 1)..].Trim();
 
     private static List<ICard> Cards(string deck) =>
-        Majik.Bot.Decks.BotDeckCatalog.Get(deck).Select(n => DeckCardShellBuilder.Build(Repo.GetByName(n)!)).ToList();
+        Majik.Bot.Decks.BotDeckCatalog.Get(deck).Select(Shell).ToList();
+
+    private static ICard Shell(string name) => DeckCardShellBuilder.Build(Repo.GetByName(name)!);
 
     /// <summary>One of each permanent on the battlefield, one of each other card in hand.</summary>
     private static void Lay(GameFacade f, Player p)
@@ -146,7 +165,7 @@ public sealed class SimulatedGamesShareNothingWithTheLiveGameTests(ITestOutputHe
         var queue = new Queue<(object Obj, string Path, bool Inside)>();
         foreach (var p in players)
         {
-            foreach (var zone in Enum.GetValues<ZoneType>())
+            foreach (var zone in Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None))
                 foreach (var c in p.Zones.GetZone(zone).GetCards())
                     if (c is Card card && w.Cards.Add(card))
                         foreach (var fi in SimRebinder.Fields(card.GetType()))

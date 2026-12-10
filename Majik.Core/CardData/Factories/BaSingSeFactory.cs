@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -109,7 +110,7 @@ public static class BaSingSeFactory
             {
                 var you = land.Controller ?? owner;
                 var chosen = FirstChosen(ability);
-                if (chosen is not Land target) return;
+                if (chosen is not Permanent target) return;
                 // CR 608.2b — resolve-time legality recheck.
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Land)) return;
@@ -128,12 +129,7 @@ public static class BaSingSeFactory
             effects: new IEffect[] { earthbend },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land you control",
-                    MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: _ => GatherControllerLands(land, owner)),
+                TargetRequest.For(TargetSpec.Target("target land you control"), BotIntent.Buff),
             },
             sorcerySpeed: true);
 
@@ -148,14 +144,5 @@ public static class BaSingSeFactory
         var chosen = ability.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return null;
         return chosen[0][0];
-    }
-
-    private static IReadOnlyList<object> GatherControllerLands(Land land, Player owner)
-    {
-        var ctrl = land.Controller ?? owner;
-        return ctrl.Zones.Battlefield.GetCards()
-            .OfType<Land>()
-            .Cast<object>()
-            .ToList();
     }
 }

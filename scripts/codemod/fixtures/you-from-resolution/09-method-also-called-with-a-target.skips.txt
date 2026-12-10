@@ -1,0 +1,1 @@
+Resolve is also called with something other than an ability's source

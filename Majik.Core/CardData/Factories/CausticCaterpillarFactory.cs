@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -190,18 +191,13 @@ public static class CausticCaterpillarFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { sacEffect },
             rebindSafe: true,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or enchantment",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.ArtifactOrEnchantment(), BotIntent.Removal),
             });
 
         card.AddAbility(sacAbility);
@@ -226,7 +222,7 @@ public static class CausticCaterpillarFactory
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Fx.Sacrifice(card, controller, eventBus);
+        if (eventBus != null) Fx.Sacrifice(card);
         else Fx.Sacrifice(card);
     }
 }

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Vivid Grove	hash	56f9319f023645d1	
+Vivid Grove	0	-	(no mana cost) Land
+Vivid Grove	1	-	This land enters tapped with two charge counters on it.
+Vivid Grove	2	family:tap-for-mana(G)	{T}: Add {G}.
+Vivid Grove	3	-	{T}, Remove a charge counter from this land: Add one mana of any color.

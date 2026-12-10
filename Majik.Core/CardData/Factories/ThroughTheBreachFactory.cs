@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -38,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///      triggers on the placed creature fire (CR 603.6a). Falls back to
 ///      raw zone manipulation otherwise (shape-only path).
 ///   3. Grants Haste until end of turn via
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the placed
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the placed
 ///      creature's <see cref="Creature.ActiveEffects"/> when one is
 ///      attached (CR 613.1c Layer 6 / CR 702.10).
 ///   4. Registers a one-shot <see cref="DelayedTriggeredAbility"/>
@@ -97,6 +98,9 @@ public static class ThroughTheBreachFactory
             subtypes: new[] { CardSubtype.Arcane });
         card.SetOwner(owner);
         card.SetController(owner);
+        card.SetPrintedSplice(new PrintedSplice(ManaCost.Parse(SpliceOntoArcaneManaCost),
+            static controller => BuildResolveEffect(
+                controller, controller.Game?.Services.Zones, controller.Game?.Services.Triggers)));
         return card;
     }
 
@@ -169,7 +173,7 @@ public static class ThroughTheBreachFactory
         IPlayerAgent? agent,
         ResolutionContext ctx)
     {
-        agent = ctx.AgentFor(caster) ?? agent;
+        var decisions = ctx.DecisionsOf(caster, agent);
         // -------------------------------------------------------------------
         // "You may put a creature card from your hand onto the battlefield."
         // With an agent supplied: ChooseYesNoAsync(CheatIntoPlay) +
@@ -183,14 +187,14 @@ public static class ThroughTheBreachFactory
         if (creatures.Count == 0) return;
 
         Creature? pick;
-        if (agent != null)
+        if (decisions != null)
         {
-            var yes = await agent.ChooseOptionalAsync(
-                "Put a creature card from your hand onto the battlefield?",
+            var yes = await decisions.MayAsync(
+                caster, ctx.Game, "Put a creature card from your hand onto the battlefield?",
                 BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
             if (!yes) return;
-            var chosen = await agent.ChooseFromHandAsync(
-                caster, creatures, BotIntent.CheatIntoPlay)
+            var chosen = await decisions
+                .MayFromHandAsync(caster, creatures, BotIntent.CheatIntoPlay)
                 .ConfigureAwait(false);
             if (chosen is not Creature c) return;
             if (c.Zone != ZoneType.Hand) return;
@@ -222,14 +226,14 @@ public static class ThroughTheBreachFactory
         // -------------------------------------------------------------------
         // "That creature gains haste until end of turn."
         // CR 613.1c (Layer 6) — keyword grant via the standard
-        // GrantKeywordUntilEndOfTurnEffect that Reckless Charge / etc. use.
+        // AbilityEffects.GrantUntilEndOfTurn that Reckless Charge / etc. use.
         // No-op silently when no ActiveEffects service is wired
         // (test/shape mode).
         // -------------------------------------------------------------------
         if (pick.ActiveEffects != null)
         {
             pick.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(pick, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(pick, GrantedKeyword));
         }
         // Haste lifts summoning sickness for attack-declaration (CR 702.10b);
         // clear the flag so the placed creature is attack-ready immediately
@@ -279,6 +283,7 @@ public static class ThroughTheBreachFactory
         var delayed = new DelayedTriggeredAbility(
             source: caster,
             controller: caster,
+            about: About.Objects(pick),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

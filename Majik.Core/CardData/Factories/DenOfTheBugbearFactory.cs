@@ -1,3 +1,4 @@
+using Majik.Core.Combat;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -38,12 +39,12 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>{3}{R}</c>. Resolution registers two end-of-turn-expirable
 ///   continuous effects against the supplied
 ///   <see cref="ContinuousEffectsService"/> (shared manland-cycle effects):
-///     - Layer 4 (<see cref="ManlandCycleAnimateEffect"/>) — adds
+///     - Layer 4 (<see cref="TypeEffects.Animation"/>) — adds
 ///       <see cref="CardType.Creature"/> and the
 ///       <see cref="CardSubtype.Goblin"/> subtype. The printed Land type
 ///       is left intact ("It's still a land", CR 613.1c). No printed
 ///       keywords on the animated body.
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T 3/2 (CR 613.7b).
 ///   Both effects carry <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 ///   = true so <see cref="ContinuousEffectsService.ExpireEndOfTurn"/>
@@ -66,14 +67,6 @@ namespace Majik.Core.CardData.Factories;
 ///   should be red while animated; v1 records the intent but doesn't apply
 ///   it to the animated land (the token IS correctly red — TokenFactory
 ///   stamps the colour identity directly).
-/// - <b>"Tapped and attacking" token state</b> — the printed token enters
-///   already tapped and attacking. The engine exposes
-///   <see cref="Majik.Core.Combat.CombatManager.AddTappedAndAttackingToken"/>,
-///   but the per-instance attack trigger resolves through the standard
-///   ability pipeline without a CombatManager handle in the shape-only /
-///   factory path, so v1 ships the Goblin as a normal 1/1 ETB onto the
-///   battlefield (untapped, not in an attacker slot). Same deferral as
-///   <see cref="GeistOfSaintTraftFactory"/> / <see cref="DalkovanEncampmentFactory"/>.
 /// - <b>Combat math through Compute</b>: same gap as the rest of the
 ///   manland cycle — until
 ///   <see cref="ContinuousEffectsService.Compute(Permanent)"/> upgrades to
@@ -175,14 +168,12 @@ public static class DenOfTheBugbearFactory
                 // Layer 4 — add Creature type + Goblin subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Goblin },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Goblin }));
 
                 // Layer 7b — set base P/T 3/2.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -205,11 +196,11 @@ public static class DenOfTheBugbearFactory
         // GeistOfSaintTraftFactory.
         // ----------------------------------------------------------------
         var tokenEffect = new Effect(
-            $"{CardName}: create a 1/1 red Goblin token (attack trigger, CR 508.1f)",
-            () =>
+            $"{CardName}: create a tapped and attacking 1/1 red Goblin token",
+            async ctx =>
             {
-                var controller = land.Controller ?? owner;
-                CreateGoblinToken(controller);
+                var controller = ctx.You(land);
+                await EntersAttacking.CreateTokensAsync(ctx, controller, GoblinSpec).ConfigureAwait(false);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -225,26 +216,14 @@ public static class DenOfTheBugbearFactory
         return land;
     }
 
-    /// <summary>
-    /// CR 111 / CR 111.4 — create one 1/1 red Goblin creature token under
-    /// <paramref name="controller"/>'s control. The printed "tapped and
-    /// attacking" shape is deferred — see factory xmldoc.
-    /// </summary>
-    public static Creature CreateGoblinToken(Player controller)
-    {
-        ArgumentNullException.ThrowIfNull(controller);
-
-        var spec = new TokenFactory.TokenSpec(
-            Name: "Goblin",
-            Power: TokenPower,
-            Toughness: TokenToughness,
-            Subtypes: new[] { CardSubtype.Goblin },
-            Keywords: null,
-            // CR 105 / CR 111.4 — printed "1/1 red Goblin creature token".
-            Colors: new[] { ManaColor.Red });
-
-        return TokenFactory.CreateOnBattlefield(spec, controller);
-    }
+    /// <summary>CR 105 / 111.4 — "1/1 red Goblin creature token".</summary>
+    private static TokenFactory.TokenSpec GoblinSpec => new(
+        Name: "Goblin",
+        Power: TokenPower,
+        Toughness: TokenToughness,
+        Subtypes: new[] { CardSubtype.Goblin },
+        Keywords: null,
+        Colors: new[] { ManaColor.Red });
 
     /// <summary>
     /// CR 614 helper — count lands the controller controls excluding the
@@ -252,6 +231,6 @@ public static class DenOfTheBugbearFactory
     /// tapped predicate ("two or more OTHER lands").
     /// </summary>
     private static int CountOtherLands(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Count(c => !ReferenceEquals(c, self) && c.HasType(CardType.Land));
 }

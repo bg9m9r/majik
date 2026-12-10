@@ -6,6 +6,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
 
@@ -50,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///   SBA stamp (CR 704.5b / 120.3).
 /// - <b>Conditional legendary boost (CR 613 Layer 7c)</b>: "As long as
 ///   enchanted creature is legendary, it gets +1/+1." Wired with the dynamic-N
-///   constructor of <see cref="AttachedBoostEffect"/> — the power/toughness
+///   constructor of <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> — the power/toughness
 ///   closures sample <see cref="Permanent.AttachedTo"/> at each layer pass and
 ///   return +1/+1 only while the enchanted creature has the Legendary
 ///   supertype, +0/+0 otherwise. Re-evaluated continuously, so the boost
@@ -130,14 +131,14 @@ public static class CombatResearchFactory
         // creature AND TargetPlayer != null. On resolution, draw one card for
         // the enchanted creature's controller (CR 603.3c).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: enchanted creature dealt combat damage to a player — draw a card",
-            () =>
+            rc =>
             {
                 // CR 603.3c — the granted ability's controller is the
                 // controller of the enchanted creature. Fall back to the
                 // aura's controller if (somehow) detached at resolution.
-                var drawFor = card.AttachedTo?.Controller ?? card.Controller ?? owner;
+                var drawFor = rc.SourceView(card).Status.AttachedTo?.Controller ?? rc.You(card);
                 DrawOne(drawFor);
             });
 
@@ -170,10 +171,8 @@ public static class CombatResearchFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new AttachedBoostEffect(
-                source: card,
-                powerFn: () => IsAttachedToLegendary(card) ? LegendaryPowerBoost : 0,
-                toughnessFn: () => IsAttachedToLegendary(card) ? LegendaryToughnessBoost : 0));
+            continuousEffects.Register(PtEffects.AttachedBoostIf(card, ObjectFilter.Is(CardSupertype.Legendary),
+                power: LegendaryPowerBoost, toughness: LegendaryToughnessBoost));
 
             continuousEffects.Register(new ConditionalWardWhileLegendaryEffect(card));
         }
@@ -202,6 +201,15 @@ public static class CombatResearchFactory
             predicate: p => p != null && p.HasType(CardType.Creature));
     }
 
+
+
+    /// <summary>
+    /// Draw a single card for <paramref name="player"/> via raw library → hand
+    /// zone moves. Empty-library halts the draw and stamps
+    /// <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/> so the SBA loop
+    /// notes the loss condition (CR 704.5b / 120.3). Mirrors
+    /// <see cref="SwordOfFireAndIceFactory"/>'s simple-draw shape.
+    /// </summary>
     /// <summary>True iff the aura is attached to a creature with the Legendary
     /// supertype (CR 205.4 — Legendary supertype gates the bonus).</summary>
     internal static bool IsAttachedToLegendary(Permanent aura)
@@ -212,22 +220,9 @@ public static class CombatResearchFactory
             && enchanted.HasSupertype(CardSupertype.Legendary);
     }
 
-    /// <summary>
-    /// Draw a single card for <paramref name="player"/> via raw library → hand
-    /// zone moves. Empty-library halts the draw and stamps
-    /// <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/> so the SBA loop
-    /// notes the loss condition (CR 704.5b / 120.3). Mirrors
-    /// <see cref="SwordOfFireAndIceFactory"/>'s simple-draw shape.
-    /// </summary>
     private static void DrawOne(Player player)
     {
-        var top = player.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            player.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(player, top);
+        Fx.DrawCards(player, 1);
     }
 }
 
@@ -235,7 +230,7 @@ public static class CombatResearchFactory
 /// CR 613 Layer 6 / CR 702.21 — conditional Ward marker grant: while the aura
 /// is on the battlefield AND attached to a legendary creature, the enchanted
 /// creature gains the Ward marker keyword. Companion to the dynamic-N
-/// <see cref="AttachedBoostEffect"/> carrying the +1/+1 (which can't gate its
+/// <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying the +1/+1 (which can't gate its
 /// keyword list per-pass). Marker-only — the spell-resolution Ward
 /// consultation lands engine-wide in a follow-up (see
 /// <see cref="CombatResearchFactory"/> deferred notes).
@@ -259,8 +254,11 @@ internal sealed class ConditionalWardWhileLegendaryEffect : StaticAbilityEffect
         && _aura.AttachedTo.Zone == ZoneType.Battlefield
         && CombatResearchFactory.IsAttachedToLegendary(_aura);
 
-    public override bool AppliesTo(Creature creature) =>
-        ReferenceEquals(_aura.AttachedTo, creature);
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature) =>
+        IsCreatureForLaterLayer(creature) && ReferenceEquals(_aura.AttachedTo, creature);
 
     public override void Apply(CreatureCharacteristics chars)
     {

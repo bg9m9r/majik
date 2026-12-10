@@ -2,8 +2,8 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
-using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -30,19 +30,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CounterType.MinusZeroMinusOne"/> on Wall of Roots, which
 ///   under <see cref="Majik.Core.Effects.ContinuousEffectsService"/>'s
 ///   layer 7c rule reduces its toughness by 1 (CR 122.1g — counter type
-///   handler extended this PR). The <c>canActivateCheck</c> gates on
-///   <c>!usedThisTurn</c>; once-per-turn enforcement lives in a closure
-///   shared with the <see cref="TurnStartedEvent"/> reset handler
-///   (mirrors <see cref="LedgerShredderFactory"/> /
-///   <see cref="NaduWingedWisdomFactory"/>).
-/// - <b>"Activate only once each turn"</b> (CR 602.5e) — modelled as a
-///   <c>int[1] { 0 }</c> per-turn-counter closure. The activate path
-///   stamps <c>usedThisTurn[0] = 1</c> after applying the cost; the
-///   <see cref="TurnStartedEvent"/> handler installed by the
-///   <c>(owner, eventBus)</c> overload resets it to 0 at the start of
-///   each new turn (CR 500.1). The single-arg dispatcher path attaches
-///   the mana ability with the gate active but never resets the closure
-///   — suitable for shape / single-activation tests.
+///   handler extended this PR).
+/// - <b>"Activate only once each turn"</b> (CR 602.5b) —
+///   <see cref="ManaAbility.OnceEachTurnLine"/>.
 ///
 /// ## Source-of-truth — toughness reduction
 /// The toughness reduction on a -0/-1 counter is layered (CR 613 layer
@@ -75,28 +65,7 @@ public static class WallOfRootsFactory
     public const int Power = 0;
     public const int Toughness = 5;
 
-    /// <summary>
-    /// Construct Wall of Roots with no event bus wiring. The once-per-turn
-    /// activation gate is attached but the closure is never reset — first
-    /// activation succeeds, subsequent activations within the same Creature
-    /// lifetime are blocked. Suitable for card-shape / dispatcher tests
-    /// and single-turn scenarios.
-    /// </summary>
-    public static Creature Create(Player owner) => Create(owner, eventBus: null);
-
-    /// <summary>
-    /// Construct Wall of Roots with optional <see cref="TurnStartedEvent"/>
-    /// reset wiring. When <paramref name="eventBus"/> is supplied, the
-    /// per-turn activation lock is reset at the start of every turn
-    /// (CR 500.1) — mirrors <see cref="LedgerShredderFactory"/>'s
-    /// per-turn-count subscribe pattern.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="eventBus">Event bus that publishes
-    /// <see cref="TurnStartedEvent"/>. May be null — the closure is then
-    /// never reset and a second-activation-same-turn test is the only
-    /// path the gate exercises.</param>
-    public static Creature Create(Player owner, IEventBus? eventBus)
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -117,44 +86,26 @@ public static class WallOfRootsFactory
         card.AddAbility(new KeywordAbility("Defender", card, owner));
 
         // ----------------------------------------------------------------
-        // Per-turn activation lock (CR 602.5e — "Activate only once each
-        // turn"). Closure shared between the canActivateCheck and the
-        // TurnStartedEvent reset handler.
-        // ----------------------------------------------------------------
-        var usedThisTurn = new int[] { 0 };
-
-        // ----------------------------------------------------------------
         // Mana ability — "Put a -0/-1 counter on Wall of Roots: Add {G}."
         //
         // CR 605.1 — mana ability (no stack). The activation cost is the
         // place-counter-on-self side-effect; there is NO {T} component
-        // (the no-tap ManaAbility overload). The
-        // canActivateCheck gates the once-per-turn limit. The
-        // additionalCostPayer stamps a -0/-1 counter and flips the
-        // per-turn lock; layer 7c on the wired ContinuousEffectsService
+        // (the no-tap ManaAbility overload). CR 602.5b — OnceEachTurnLine is
+        // the once-per-turn limit. The
+        // additionalCostPayer stamps a -0/-1 counter; layer 7c on the wired ContinuousEffectsService
         // reduces toughness by 1 (CR 122.1g).
         // ----------------------------------------------------------------
         card.AddAbility(new ManaAbility(
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{G}"),
-            canActivateCheck: () => usedThisTurn[0] == 0,
+            canActivateCheck: static () => true,
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Puts a -0/-1 counter on it"), _ =>
-            {
-                card.Counters.Add(CounterType.MinusZeroMinusOne, 1);
-                usedThisTurn[0] = 1;
-            }),
-            tapsAsCost: false));
-
-        // CR 500.1 — reset the per-turn activation lock at the start of
-        // each turn. Mirrors LedgerShredderFactory's TurnStartedEvent
-        // subscription. When no event bus is supplied the closure
-        // remains permanently set after the first activation —
-        // acceptable for shape / single-turn tests.
-        if (eventBus != null)
+                CountersService.Add(card, CounterType.MinusZeroMinusOne, 1, byEffect: false)), // a cost (CR 614.16)
+            tapsAsCost: false)
         {
-            eventBus.Subscribe<TurnStartedEvent>(_ => usedThisTurn[0] = 0);
-        }
+            OnceEachTurnLine = "Put a -0/-1 counter on this creature: Add {G}.",
+        });
 
         return card;
     }

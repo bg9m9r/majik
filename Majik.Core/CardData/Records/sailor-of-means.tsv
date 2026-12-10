@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sailor of Means	hash	2635038eb5a7183f	
+Sailor of Means	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Human Pirate 1/4
+Sailor of Means	1	family:treasure(you;1;this enters)	When this creature enters, create a Treasure token.

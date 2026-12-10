@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -44,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///      optional <c>replacements</c> / <c>eventBus</c> are threaded through;
 ///      both null = a plain direct add (shape-only tests).
 ///   3. CR 702.11 — grant Hexproof until end of turn, registered as a
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 ///      <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at cleanup).
 ///      Skipped when no continuous-effects service is wired (shape tests).
 /// </summary>
@@ -64,6 +65,10 @@ public static class SnakeskinVeilFactory
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         return (Instant)CardDefinitionFactory.Build(def, owner);
     }
+
+    /// <summary>The live game's cast (#3979): the card's own definition, so its replacement rider is registered on the casting game's bus (before this the cast bound a generic template, which has no rider).</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Caster, ctx.Resolver, ctx.Replacements, ctx.EventBus);
 
     /// <summary>
     /// Build the resolve-time SpellDefinition. Single 1..1 "target creature
@@ -94,19 +99,7 @@ public static class SnakeskinVeilFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    // CR 109.5 / CR 608.2b — "you control" reads
-                    // Permanent.Controller at choose-time (controller-scoped).
-                    CandidateGatherer: ctx => caster.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
-                        .Where(c => ReferenceEquals(c.Controller, caster))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Buff, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -132,7 +125,7 @@ public static class SnakeskinVeilFactory
         IEventBus? eventBus)
     {
         // CR 608.2b — illegal target / non-Creature resolver → no-op.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         // CR 109.5 — "you control" re-checked at resolution.
         if (!ReferenceEquals(target.Controller, caster)) return;
@@ -147,7 +140,7 @@ public static class SnakeskinVeilFactory
         if (target.ActiveEffects != null)
         {
             target.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
+                AbilityEffects.GrantUntilEndOfTurn(target, GrantedHexproof));
         }
     }
 }

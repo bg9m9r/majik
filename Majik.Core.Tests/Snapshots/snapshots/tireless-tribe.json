@@ -7,7 +7,8 @@
   ],
   "supertypes": [],
   "subtypes": [
-    "Human"
+    "Human",
+    "Nomad"
   ],
   "power": 1,
   "toughness": 1,
@@ -22,8 +23,10 @@
       "list": []
     },
     "activated": {
-      "count": 0,
-      "list": []
+      "count": 1,
+      "list": [
+        "act:DiscardACardCost=\u003EEffect"
+      ]
     },
     "triggered": {
       "count": 0,

@@ -182,4 +182,24 @@ public class WildNacatlFactoryTests
         WildNacatlFactory.ControlsLandSubtype(_alice, CardSubtype.Plains, effects: null)
             .Should().BeFalse();
     }
+
+    [Fact]
+    public void TwoWildNacatls_EachCountTheLands_WithoutReadingEachOther()
+    {
+        // CR 613 — each pump asks whether its controller controls a Mountain.
+        // Read through the other Nacatl's full characteristics, the two layer
+        // passes would enter each other (a contained fault in the full-game gate).
+        using var game = new Majik.TestSupport.TestGame();
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+        var first = (Permanent)game.Place(game.Alice, "Wild Nacatl");
+        var second = (Permanent)game.Place(game.Alice, "Wild Nacatl");
+        game.Place(game.Alice, "Mountain");
+
+        var a = (Majik.Core.Effects.CreatureCharacteristics)game.Services.Effects.Compute(first);
+        var b = (Majik.Core.Effects.CreatureCharacteristics)game.Services.Effects.Compute(second);
+
+        (a.Power, a.Toughness).Should().Be((2, 2), "a Mountain: +1/+1");
+        (b.Power, b.Toughness).Should().Be((2, 2), "a Mountain: +1/+1");
+        faults.Faults.Should().BeEmpty("neither layer pass re-enters the other");
+    }
 }

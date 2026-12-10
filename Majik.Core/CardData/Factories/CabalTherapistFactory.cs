@@ -101,7 +101,7 @@ public static class CabalTherapistFactory
     /// <see cref="WeddingAnnouncementFactory.Create(Player)"/>.
     /// </summary>
     public static Creature Create(Player owner)
-        => Create(owner, eventBus: null, triggers: null, nameSelector: null, targetResolver: null);
+        => Create(owner, eventBus: null, triggers: null, targetResolver: null);
 
     /// <summary>
     /// Construct a fully-wired Cabal Therapist.
@@ -125,7 +125,6 @@ public static class CabalTherapistFactory
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
-        Func<Player, string?>? nameSelector,
         Func<object, object>? targetResolver)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -157,55 +156,51 @@ public static class CabalTherapistFactory
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var controller = card.Controller ?? owner;
-                if (SacrificeChoice.Eligible(controller, p => p is Creature).Count == 0) return;
-                if ((ctx.AgentFor(controller)) is null) return; // no decision-maker: "you may" declines.
+                // CR 603.3a (#4225): "you" is the ability's controller.
+                var controller = ctx.You(card);
+                if (SacrificeChoice.Eligible(controller, SacrificeChoice.IsCreature).Count == 0) return;
+                if (ctx.DecisionsOf(controller) is null) return; // no decision-maker: "you may" declines.
 
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: true,
                     question: "Sacrifice a creature? When you do, name a nonland card; target player reveals their hand and discards all cards with that name (Cabal Therapist)",
                     intent: BotIntent.Discard,
-                    givesUp: () => SacrificeChoice.Eligible(controller, p => p is Creature),
+                    givesUp: () => SacrificeChoice.Eligible(controller, SacrificeChoice.IsCreature),
                     action: async () =>
                     {
-                        var sacrificed = await SacrificeChoice.ChooseAsync(ctx, controller, p => p is Creature,
+                        var sacrificed = await SacrificeChoice.ChooseAsync(ctx, controller, SacrificeChoice.IsCreature,
                             "Choose a creature to sacrifice (Cabal Therapist)").ConfigureAwait(false);
                         if (sacrificed is null) return false;
                         // CR 701.21 — the event-publishing overload so the
                         // PermanentSacrificedEvent fires (aristocrat payoffs).
-                        if (eventBusInPlay != null) Fx.Sacrifice(sacrificed, controller, eventBusInPlay);
+                        if (eventBusInPlay != null) Fx.Sacrifice(sacrificed);
                         else Fx.Sacrifice(sacrificed);
                         return true;
                     },
                     trigger: () => ReflexiveTrigger.Create(card, controller,
                         "Choose a nonland card name; target player reveals their hand and discards all cards with that name",
-                        new IEffect[] { new Effect("name + discard", rc => { NameAndDiscard(rc, controller); return ValueTask.CompletedTask; }) },
+                        new IEffect[] { new Effect("name + discard", rc => NameAndDiscardAsync(rc, controller)) },
                         new[] { TargetFilters.ToTargetRequest("player", "reveal their hand and discard from", BotIntent.Discard) })).ConfigureAwait(false);
             });
 
-        void NameAndDiscard(ResolutionContext rc, Player controller)
+        async ValueTask NameAndDiscardAsync(ResolutionContext rc, Player controller)
         {
             if (rc.ChosenTargets.Count == 0 || rc.ChosenTargets[0].Count == 0) return;
             var rawTarget = rc.ChosenTargets[0][0];
             var resolved = targetResolver != null ? targetResolver(rawTarget) : rawTarget;
             if (resolved is not Player victim) return;
-
-            // CR 701.20 — "target player reveals their hand."
-            using var revealedHand = RevealHelper.RevealHand(eventBus, victim, CardName);
-
-            // CR 701.9 — "discards all cards with that name." A null / empty
-            // name matches nothing (defensive — no nameless sweep).
-            var name = nameSelector?.Invoke(controller);
+            // #3983 — CR 201.3, 608.2d: "choose a nonland card name" first, asked
+            // of the controller's seat (any nonland card; a bot names one it has seen).
+            var name = await CardNameChoice.AskAsync(rc, controller, nonlandOnly: true, CardName).ConfigureAwait(false);
+            var bus = ResolvingGame.EventBus(rc, eventBus);
+            // CR 701.20 — "then target player reveals their hand."
+            using var revealedHand = RevealHelper.RevealHand(bus, victim, CardName);
+            // CR 701.9 — "discards all cards with that name." No name matches nothing.
             if (string.IsNullOrEmpty(name)) return;
-
             var matches = victim.Zones.Hand.GetCards()
-                .Where(c => string.Equals(c.Name, name, StringComparison.Ordinal))
+                .Where(c => CardNames.Has(c, name))
                 .ToList();
             foreach (var match in matches)
-            {
-                victim.Zones.Hand.RemoveCard(match);
-                victim.Zones.Graveyard.AddCard(match);
-                match.SetZone(ZoneType.Graveyard);
-            }
+                Fx.DiscardCard(victim, match, wasCost: false, bus);
         }
 
         var trigger = new TriggeredAbility(

@@ -1,0 +1,25 @@
+{
+  "/matches/archetypes": {
+    "get": {
+      "operationId": "ListBotArchetypes",
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/BotArchetypeDto"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "description": "OK"
+        }
+      },
+      "tags": [
+        "Matches"
+      ]
+    }
+  }
+}

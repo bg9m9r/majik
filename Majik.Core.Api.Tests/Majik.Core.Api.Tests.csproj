@@ -26,6 +26,15 @@
     <!-- PriorityWedgeHumanVsBotLivePlayTests: production-shaped human-vs-bot
          priority-wedge repro needs the real BotPlayerAgent for the Bob seat. -->
     <ProjectReference Include="..\Majik.Bot\Majik.Bot.csproj" />
+    <ProjectReference Include="..\Majik.TestSupport\Majik.TestSupport.csproj" />
   </ItemGroup>
+
+  <!-- Synchronous forms of async engine calls, for tests only. -->
+  <ItemGroup>
+    <Using Include="Majik.TestSupport.Blocking" />
+    <Using Include="Majik.TestSupport.StartingMana" Static="true" />
+  </ItemGroup>
+
+  <Import Project="..\Majik.Core.Analyzers\BannedApi.Tests.props" />
 
 </Project>

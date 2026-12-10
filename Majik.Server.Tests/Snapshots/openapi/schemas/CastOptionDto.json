@@ -1,0 +1,32 @@
+{
+  "properties": {
+    "cardInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "kind": {
+      "type": "string"
+    },
+    "label": {
+      "type": "string"
+    },
+    "manaCost": {
+      "type": "string"
+    },
+    "zone": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "cardInstanceId",
+    "zone",
+    "kind",
+    "manaCost",
+    "label"
+  ],
+  "type": "object"
+}

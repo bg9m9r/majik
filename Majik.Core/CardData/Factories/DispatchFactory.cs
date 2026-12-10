@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -92,20 +93,7 @@ public static class DispatchFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer: all creatures on the battlefield across
-                    // every player. Bot ranks opponent creatures highest via
-                    // Removal intent.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -114,14 +102,14 @@ public static class DispatchFactory
                 {
                     new Effect($"{CardName}: tap target creature + Metalcraft exile", () =>
                     {
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                         // CR 608.2b — resolution-time legality. Target must
                         // still be a creature on the battlefield.
                         if (target.Zone != ZoneType.Battlefield) return;
 
                         // CR 701.21 — Tap target creature (unconditional).
-                        Fx.Tap(target);
+                        Fx.Tap(target, controller);
 
                         // Metalcraft — CR 702.95. "you" is the spell's
                         // controller (CR 109.5), counted live at resolution

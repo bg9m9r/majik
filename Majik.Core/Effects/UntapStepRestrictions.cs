@@ -48,9 +48,9 @@ namespace Majik.Core.Effects;
 /// Like its sibling <see cref="Majik.Core.Rules.CastingRestrictions"/>, the
 /// backing state is <b>not</b> a single process-global static. It lives in an
 /// <see cref="AmbientRegistryStore{TStore}"/> scoped per-game via
-/// <see cref="GameRegistryScope.PushForGame"/> (installed at game start),
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> (installed at game start),
 /// so concurrent matches see independent untap-skip state and a finished
-/// match's entries are reclaimed when its scope ends. Outside any game scope
+/// match's entries are reclaimed with its game. Outside any game scope
 /// (direct-construction unit tests) the static API resolves a process-wide
 /// fallback store, so the existing call sites keep working unchanged.
 /// </para>
@@ -70,7 +70,10 @@ public static class UntapStepRestrictions
         // Per-permanent skip: while at least one entry targets a permanent, it
         // does not untap. Entries keyed by source token so multiple effects can
         // stack without trampling each other.
-        internal readonly List<(object Token, Permanent Target)> PermanentSkips = new();
+        // A skip made for one player's untap step names that player, and the
+        // object it was made for (CR 400.7: it does not follow the card to a
+        // new object).
+        internal readonly List<(object Token, Permanent Target, Majik.Core.Players.Player? During, ObjectRef? Object)> PermanentSkips = new();
         // Subtype skip: while at least one entry targets a subtype, every
         // permanent with that subtype is skipped regardless of controller. The
         // token guarantees per-source removability.
@@ -97,9 +100,12 @@ public static class UntapStepRestrictions
     /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
     /// async flow until the returned scope is disposed. Used at game start so
-    /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.
+    /// concurrent matches are isolated. See <see cref="Majik.Core.Game.GameRegistries"/>.
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
+
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
 
     /// <summary>
     /// Internal record for a count cap. <see cref="IsActive"/> is consulted
@@ -144,7 +150,7 @@ public static class UntapStepRestrictions
                     return;
                 }
             }
-            store.PermanentSkips.Add((token, permanent));
+            store.PermanentSkips.Add((token, permanent, null, null));
         }
     }
 
@@ -277,26 +283,26 @@ public static class UntapStepRestrictions
     /// <summary>
     /// True if at least one registered restriction currently prevents
     /// <paramref name="permanent"/> from untapping during
-    /// <paramref name="untappingPlayer"/>'s untap step. The
-    /// <paramref name="untappingPlayer"/> argument is reserved for future
-    /// controller-scoped filters (e.g. "permanents you control don't
-    /// untap"); v1 predicates are either self-targeted or symmetric over
-    /// a subtype, so the player is informational only.
+    /// <paramref name="untappingPlayer"/>'s untap step. A restriction made
+    /// for one player's untap step (<see cref="SkipNextUntapStepOf"/>) holds
+    /// in that player's only; the others hold in every player's.
     /// </summary>
     public static bool ShouldSkipUntap(Permanent permanent, Player untappingPlayer)
     {
         if (permanent == null) return false;
-        _ = untappingPlayer; // reserved for future controller-scoped filters
         var store = Current;
         lock (store.Gate)
         {
             foreach (var entry in store.PermanentSkips)
             {
-                if (ReferenceEquals(entry.Target, permanent)) return true;
+                if (ReferenceEquals(entry.Target, permanent)
+                    && (entry.During is null || ReferenceEquals(entry.During, untappingPlayer))
+                    && (entry.Object is null || entry.Object == permanent.Ref))
+                    return true;
             }
             foreach (var entry in store.SubtypeSkips)
             {
-                if (permanent.HasSubtype(entry.Subtype)) return true;
+                if (CurrentTypes.HasSubtype(permanent, entry.Subtype)) return true;
             }
             return false;
         }
@@ -389,5 +395,74 @@ public static class UntapStepRestrictions
             store.CountCaps.Clear();
             store.ExtraUntaps.Clear();
         }
+    }
+
+    /// <summary>
+    /// "Tap that creature. It doesn't untap during its controller's next untap
+    /// step." Taps <paramref name="victim"/> (CR 701.21a; nothing happens to one
+    /// already tapped) and keeps it from untapping in the next untap step of the
+    /// player who controls it now (CR 502.3). The restriction lasts through that
+    /// step and ends as the step after it begins (CR 611.2b): the step-started
+    /// event of the untap step comes before its untap, so ending there would
+    /// end the restriction before it had applied. Nothing happens to a creature
+    /// that has left the battlefield.
+    /// </summary>
+    public static void TapAndSkipNextUntapStep(
+        Permanent victim, Majik.Core.Events.IEventBus eventBus, Majik.Core.Players.Player? causedBy = null)
+    {
+        ArgumentNullException.ThrowIfNull(victim);
+        ArgumentNullException.ThrowIfNull(eventBus);
+        if (victim.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
+
+        Majik.Core.Primitives.Fx.Tap(victim, causedBy);
+        // It follows the creature: it holds in any player's untap step until
+        // the untap step of the player who controls it now has passed.
+        if (victim.Controller is { } controller) SkipUntilAfterUntapStepOf(victim, controller, during: null, eventBus);
+    }
+
+    /// <summary>
+    /// "<paramref name="permanent"/> doesn't untap during
+    /// <paramref name="player"/>'s next untap step" (CR 502.3): exert's "your
+    /// next untap step" (CR 701.43a) and "its controller's next untap step".
+    /// It holds in that player's untap step only, whoever controls the
+    /// permanent then, and ends as the step after it begins (CR 611.2b): the
+    /// step-started event of the untap step comes before its untap, so ending
+    /// there would end the restriction before it had applied. Each call is its
+    /// own restriction; two for the same step end together (CR 701.43b).
+    /// Without a bus (a card built outside a game) it holds until removed.
+    /// </summary>
+    public static void SkipNextUntapStepOf(
+        Permanent permanent, Majik.Core.Players.Player player, Majik.Core.Events.IEventBus? eventBus)
+    {
+        ArgumentNullException.ThrowIfNull(permanent);
+        ArgumentNullException.ThrowIfNull(player);
+        SkipUntilAfterUntapStepOf(permanent, player, during: player, eventBus);
+    }
+
+    private static void SkipUntilAfterUntapStepOf(
+        Permanent permanent, Majik.Core.Players.Player player, Majik.Core.Players.Player? during,
+        Majik.Core.Events.IEventBus? eventBus)
+    {
+        var skipToken = new object();
+        var store = Current;
+        lock (store.Gate) store.PermanentSkips.Add((skipToken, permanent, during, during is null ? null : permanent.Ref));
+        if (eventBus is null) return;
+
+        var inThatUntapStep = false;
+        Action<Majik.Core.Events.StepStartedEvent>? cleanup = null;
+        cleanup = step =>
+        {
+            if (!inThatUntapStep)
+            {
+                inThatUntapStep = step.StepType == Majik.Core.StateMachine.StepStateType.Untap
+                    && ReferenceEquals(step.Player, player);
+                return;
+            }
+
+            // The untap step it was kept tapped through is over.
+            RemoveAll(skipToken);
+            if (cleanup != null) eventBus.Unsubscribe(cleanup);
+        };
+        eventBus.Subscribe(cleanup);
     }
 }

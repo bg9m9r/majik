@@ -1,0 +1,11 @@
+{
+  "properties": {
+    "archetype": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "archetype"
+  ],
+  "type": "object"
+}

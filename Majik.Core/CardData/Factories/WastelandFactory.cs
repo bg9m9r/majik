@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -92,10 +93,9 @@ public static class WastelandFactory
             {
                 if (destroyAbility == null) return;
 
-                // Self-sacrifice happens as part of the activated ability's
-                // resolution (the cost was paid on activation; visible state
-                // catches up here while AdditionalCost.Sacrifice is a stub).
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 if (destroyAbility.ChosenTargets.Count == 0) return;
                 if (destroyAbility.ChosenTargets[0].Count == 0) return;
@@ -113,36 +113,16 @@ public static class WastelandFactory
         destroyAbility = new ActivatedAbility(
             source: land,
             controller: owner,
-            costs: new ICost[] { AdditionalCost.Tap(land) },
+            costs: new ICost[] { AdditionalCost.Tap(land), new SacrificeSelfCost(land) },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonbasic land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target nonbasic land")),
             });
 
         land.AddAbility(destroyAbility);
 
         return land;
-    }
-
-    /// <summary>
-    /// Move <paramref name="self"/> from the battlefield to its owner's
-    /// graveyard as the sacrifice payment for the activated ability.
-    /// </summary>
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 
     /// <summary>

@@ -7,6 +7,7 @@ using Majik.Core.Rules;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Rules;
@@ -15,7 +16,7 @@ namespace Majik.Core.Tests.Rules;
 /// CR 601.2c / 602.1b — declared-target-type legality gate in
 /// <see cref="ActionValidator"/>. Pays down the
 /// "target-legality-in-actionvalidator" deferral: the validator now filters a
-/// chosen object against the declared <see cref="TargetSpec"/>'s type / zone /
+/// chosen object against the declared <see cref="TargetTypeFilter"/>'s type / zone /
 /// controller predicate at DECLARATION time (Forked Bolt, Demonic Dread,
 /// Rogue's Passage and the broad targeted-spell tail), instead of relying only
 /// on the resolution-time CR 608.2b fizzle.
@@ -32,25 +33,18 @@ namespace Majik.Core.Tests.Rules;
 public class ActionValidatorDeclaredTargetTests
 {
     private readonly ActionValidator _validator;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ActionValidatorDeclaredTargetTests()
     {
-        ActivatedAbilityRestrictions.Clear();
         _validator = new ActionValidator();
     }
 
     private Creature BattlefieldBear(Player owner)
     {
-        var bear = new Creature("Grizzly Bears", "1G", 2, 2)
-        {
-            Owner = owner,
-            Controller = owner,
-            Zone = ZoneType.Battlefield,
-        };
-        owner.Zones.Battlefield.AddCard(bear);
-        return bear;
+        return _game.Place(owner, new Creature("Grizzly Bears", "1G", 2, 2));
     }
 
     // ---- Cast path -------------------------------------------------------
@@ -62,7 +56,7 @@ public class ActionValidatorDeclaredTargetTests
         // creature on the battlefield is legal at declaration (CR 601.2c).
         var bolt = new Sorcery("Forked Bolt", "R") { Owner = _alice };
         var bear = BattlefieldBear(_bob);
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new CastSpellAction(
             bolt, _alice, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand,
@@ -72,12 +66,34 @@ public class ActionValidatorDeclaredTargetTests
     }
 
     [Fact]
+    public void Cast_HexproofFromTheSpellsColour_IsRejected_AtDeclaration()
+    {
+        // #5299 — the declaration gate asks the one targetability predicate
+        // with the spell as the source, so "hexproof from red" (CR 702.11d)
+        // refuses an opponent's red spell here as the prompt and the CR 608.2b
+        // recheck do, and lets a blue one through.
+        var bear = BattlefieldBear(_bob);
+        bear.AddAbility(new KeywordAbility("Hexproof from red", bear, _bob));
+        var spec = new TargetTypeFilter("target creature").Creatures();
+
+        var red = new CastSpellAction(
+            new Sorcery("Forked Bolt", "R") { Owner = _alice }, _alice, sorcerySpeedAvailable: true,
+            fromZone: ZoneType.Hand, targets: new object[] { bear }, targetSpec: spec);
+        var blue = new CastSpellAction(
+            new Sorcery("Blue Probe", "U") { Owner = _alice }, _alice, sorcerySpeedAvailable: true,
+            fromZone: ZoneType.Hand, targets: new object[] { bear }, targetSpec: spec);
+
+        _validator.ValidateAction(red).IsValid.Should().BeFalse();
+        _validator.ValidateAction(blue).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
     public void Cast_TargetCreature_PointedAtPlayer_IsRejected_AtDeclaration()
     {
         // "Target creature" can't be pointed at a player — rejected up front
         // (CR 601.2c) rather than fizzling at resolution.
         var bolt = new Sorcery("Forked Bolt", "R") { Owner = _alice };
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new CastSpellAction(
             bolt, _alice, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand,
@@ -95,13 +111,8 @@ public class ActionValidatorDeclaredTargetTests
         // A creature card in hand (not on the battlefield) is not a legal
         // "target creature" — CR 115.5 / 601.2c, enforced at declaration.
         var bolt = new Sorcery("Forked Bolt", "R") { Owner = _alice };
-        var inHand = new Creature("Grizzly Bears", "1G", 2, 2)
-        {
-            Owner = _bob,
-            Controller = _bob,
-            Zone = ZoneType.Hand,
-        };
-        var spec = new TargetSpec("target creature").Creatures();
+        var inHand = _game.Place(_bob, new Creature("Grizzly Bears", "1G", 2, 2), ZoneType.Hand);
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new CastSpellAction(
             bolt, _alice, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand,
@@ -117,7 +128,7 @@ public class ActionValidatorDeclaredTargetTests
         // battlefield creature and a player.
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
         var bear = BattlefieldBear(_bob);
-        var spec = new TargetSpec("any target").AnyTarget();
+        var spec = new TargetTypeFilter("any target").AnyTarget();
 
         new CastSpellAction(
                 bolt, _alice, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand,
@@ -139,7 +150,7 @@ public class ActionValidatorDeclaredTargetTests
         var bolt = new Sorcery("Forked Bolt", "R") { Owner = _alice };
         var bear = BattlefieldBear(_bob);
         bear.AddAbility(new KeywordAbility("Hexproof"));
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new CastSpellAction(
             bolt, _alice, sorcerySpeedAvailable: true, fromZone: ZoneType.Hand,
@@ -171,12 +182,13 @@ public class ActionValidatorDeclaredTargetTests
         // Rogue's Passage "{4}, {T}: Target creature can't be blocked this
         // turn." — the activated-ability target gate rejects a player target
         // at declaration (CR 602.1b / 601.2c).
-        var source = new Land("Rogue's Passage") { Owner = _alice, Controller = _alice };
+        // On the battlefield: an ability works only there unless it says otherwise (CR 113.6).
+        var source = _game.Place(_alice, new Land("Rogue's Passage"));
         var ability = new ActivatedAbility(
             source, _alice, null,
             new System.Collections.Generic.List<ICost>(),
             new System.Collections.Generic.List<IEffect>());
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new ActivateAbilityAction(
             ability, _alice, sorcerySpeedAvailable: true,
@@ -190,13 +202,14 @@ public class ActionValidatorDeclaredTargetTests
     [Fact]
     public void Activate_TargetCreature_PointedAtBattlefieldCreature_IsValid()
     {
-        var source = new Land("Rogue's Passage") { Owner = _alice, Controller = _alice };
+        // On the battlefield: an ability works only there unless it says otherwise (CR 113.6).
+        var source = _game.Place(_alice, new Land("Rogue's Passage"));
         var ability = new ActivatedAbility(
             source, _alice, null,
             new System.Collections.Generic.List<ICost>(),
             new System.Collections.Generic.List<IEffect>());
         var bear = BattlefieldBear(_alice);
-        var spec = new TargetSpec("target creature").Creatures();
+        var spec = new TargetTypeFilter("target creature").Creatures();
 
         var action = new ActivateAbilityAction(
             ability, _alice, sorcerySpeedAvailable: true,

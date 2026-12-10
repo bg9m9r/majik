@@ -1,0 +1,5 @@
+card	line	proved by	text
+Gohn, Town of Ruin	hash	ae24da7be213ac1d	
+Gohn, Town of Ruin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Town
+Gohn, Town of Ruin	1	family:enters-tapped(this)	This land enters tapped.
+Gohn, Town of Ruin	2	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.

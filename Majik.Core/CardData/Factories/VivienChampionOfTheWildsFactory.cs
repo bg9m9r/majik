@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   turn (CR 606 + CR 611 + CR 514.2)</b>: routed via the
 ///   <paramref name="targetResolver"/> — the first offered creature gains
 ///   Vigilance + Reach. When the continuous-effects service is wired the grant
-///   is a controller-keyed <see cref="GrantKeywordsUntilControllersNextTurnEffect"/>
+///   is a controller-keyed <see cref="AbilityEffects.GrantUntilNextTurnOf"/>
 ///   that ends precisely at Vivien's controller's next untap step; the
 ///   no-service shape build falls back to structural
 ///   <see cref="KeywordAbility"/> markers. No resolver / no target ⇒ no-op
@@ -156,7 +156,7 @@ public static class VivienChampionOfTheWildsFactory
                 {
                     if (creature.ActiveEffects == null) creature.ActiveEffects = continuousEffectsInPlay;
                     continuousEffectsInPlay.Register(
-                        new GrantKeywordsUntilControllersNextTurnEffect(
+                        AbilityEffects.GrantUntilNextTurnOf(
                             creature, controller, Vigilance, Reach));
                 }
                 else
@@ -173,10 +173,11 @@ public static class VivienChampionOfTheWildsFactory
         //    down and put the rest on the bottom. For as long as it remains
         //    exiled, you may cast it if it's a creature spell.
         //    (CR 606 + CR 701.15 + CR 601.3e) ----------------------------------
-        vivien.AddAbility(new LoyaltyAbility(vivien, Minus2Loyalty, () =>
+        vivien.AddAbility(new LoyaltyAbility(vivien, Minus2Loyalty, async rc =>
         {
             var controller = vivien.Controller ?? owner;
-            var picked = RevealAndChoose.RevealTopAndChoose(
+            var picked = await RevealAndChoose.RevealTopAndChooseAsync(
+                rc,
                 caster: controller,
                 count: DigCount,
                 eligiblePredicate: _ => true, // exile ANY one of the top three
@@ -184,10 +185,11 @@ public static class VivienChampionOfTheWildsFactory
                 label: "Card to exile face down",
                 pickedDestination: ZoneType.Exile,
                 restDestination: ZoneType.Library,
+                reveals: false,
                 sourceTag: Slug,
                 // CR 406.3 — exiled face down; its controller may look at it
                 // (they may cast it if it's a creature spell).
-                pickedFaceDownLookers: new[] { controller });
+                pickedFaceDownLookers: new[] { controller }).ConfigureAwait(false);
 
             // CR 601.3e — "you may cast it if it's a creature spell." Stamp a
             // runtime exile-cast grant for the printed cost on a creature pick;

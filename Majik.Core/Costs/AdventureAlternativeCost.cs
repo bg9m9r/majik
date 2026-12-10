@@ -21,11 +21,8 @@ namespace Majik.Core.Costs;
 /// Legality (see <see cref="CanCastFor"/>):
 ///   - card carries a non-null <see cref="Card.AdventureSpec"/>
 ///     (only adventurer cards expose this metadata),
-///   - card is in its owner's hand (CR 715.3 — "as a player plays an
-///     adventurer card, the player chooses whether they play the card
-///     normally or as an Adventure"; "plays" is restricted to the
-///     standard cast-from-hand zone unless another effect grants an
-///     alternative source),
+///   - nothing about the zone: the adventure is cast from wherever the card
+///     may be cast from (CR 715.3, 601.3), which <c>CastFrom</c> judges,
 ///   - caster is the card's owner (no opponent-cast permission here;
 ///     casts from opponent's library via Ragavan etc. take the printed
 ///     creature path through <see cref="ExileCastAlternativeCost"/>).
@@ -40,7 +37,12 @@ namespace Majik.Core.Costs;
 public sealed class AdventureAlternativeCost : IFaceCastCost
 {
     public string Description => $"Adventure {AlternativeManaCost}";
-    public ManaCost AlternativeManaCost { get; }
+    public ManaCost AlternativeManaCost => WithoutPayingManaCost ? ManaCost.Zero : _adventureCost;
+    private readonly ManaCost _adventureCost;
+
+    /// <summary>The adventure as an effect casts it without paying its mana
+    /// cost (CR 118.9a).</summary>
+    public bool WithoutPayingManaCost { get; init; }
 
     /// <summary>
     /// CR 715.3d — Adventure spells exile on resolution instead of being
@@ -58,7 +60,7 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
 
     public AdventureAlternativeCost(ManaCost adventureCost, bool isSorcerySpeed)
     {
-        AlternativeManaCost = adventureCost ?? throw new ArgumentNullException(nameof(adventureCost));
+        _adventureCost = adventureCost ?? throw new ArgumentNullException(nameof(adventureCost));
         IsSorcerySpeed = isSorcerySpeed;
     }
 
@@ -90,15 +92,17 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
             ? SpellFace.Spell(adventure.Name, adventure.ManaCost, adventure.AdventureType)
             : null;
 
-    public bool CanCastFor(ICard card, Player caster)
+    // CR 715.3 — an adventure is cast from any zone its card may be cast from;
+    // which zone is CastFrom's question (CR 601.3), not the cost's.
+    public bool CanCastFor(ICard card, Player caster) => ConditionsHold(card, caster);
+
+    public bool ConditionsHold(ICard card, Player caster)
     {
         if (card == null || caster == null) return false;
         // CR 715 — only adventurer cards. AdventureSpec lives on the
         // concrete Card type (not the ICard contract) since it is engine-
         // owned mutable metadata, mirroring MdfcState / RuntimeFlashbackCost.
         if (card is not Card concrete || concrete.AdventureSpec == null) return false;
-        // CR 715.3 — cast from hand only via this surface.
-        if (card.Zone != ZoneType.Hand) return false;
         // Owner-only cast permission.
         return ReferenceEquals(card.Owner, caster);
     }
@@ -124,28 +128,18 @@ public sealed class AdventureAlternativeCost : IFaceCastCost
     public void OnResolved(ICard card, Player caster)
     {
         // CR 715.3d — "while [the card] remains exiled, that player may
-        // play it." The card is on the stack at this point (the Spell
-        // wrapper's destination handover happens AFTER OnResolved runs,
-        // via Spell.PostResolutionZoneOverride). We stamp the runtime
-        // exile-cast permission for the printed mana cost so the player
-        // who cast the adventure (CR 715.3d) may cast the creature face from exile via the existing
-        // ExileCastAlternativeCost probe surface; the actual zone move
-        // (Stack → Exile) is performed by StackResolver consulting
-        // PostResolutionZoneOverride.
-        //
-        // The permission lapses when the card leaves exile (typically by
-        // being cast from exile — the cast moves Exile → Stack, which
-        // clears the exile-zone gate inside ExileCastAlternativeCost.
-        // CanCastFor; we additionally clear the runtime grant here in
-        // ExileCastAlternativeCost.OnResolved so the permission doesn't
-        // dangle if the card returns to exile by some other route).
+        // play it." The card is still on the stack here; StackResolver moves
+        // it to exile (Spell.PostResolutionZoneOverride) and the permission
+        // belongs to the exiled object (CR 400.7), so it is handed to the
+        // spell to give as it gets there. The player who cast the Adventure
+        // may then cast the creature face through ExileCastAlternativeCost.
         if (card is Card concreteCard)
         {
             // CR 715.4 — the creature is cast for its own mana cost, not the
             // adventure's (which the card still has while it resolves).
             ValueObjects.ManaCost printed;
             using (concreteCard.ReadAsFace(null)) printed = concreteCard.ManaCostValue;
-            concreteCard.GrantRuntimeExileCast(caster, printed);
+            concreteCard.GrantExileCastOnceExiled(caster, printed);
         }
     }
 }

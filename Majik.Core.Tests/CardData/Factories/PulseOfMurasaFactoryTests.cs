@@ -11,6 +11,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -104,7 +106,7 @@ public class PulseOfMurasaFactoryTests
         var def = PulseOfMurasaFactory.BuildSpellDefinition(
             _alice, new[] { _alice, _bob }, o => o);
 
-        var candidates = def.TargetRequests[0].LegalCandidates;
+        var candidates = def.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob));
         candidates.Should().Contain(aliceCreature);
         candidates.Should().Contain(bobLand, "candidates span ANY graveyard");
         candidates.Should().HaveCount(2, "the instant is filtered out (CR 700.6)");
@@ -199,7 +201,7 @@ public class PulseOfMurasaFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { creature } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         creature.Zone.Should().Be(ZoneType.Hand);
@@ -222,7 +224,7 @@ public class PulseOfMurasaFactoryTests
             ModeIndex: null,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 

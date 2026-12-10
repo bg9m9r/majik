@@ -1,0 +1,4 @@
+card	line	proved by	text
+Flooded Strand	hash	ea52002d517f151e	
+Flooded Strand	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Flooded Strand	1	family:fetch-land(Plains or Island)	{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Island card, put it onto the battlefield, then shuffle.

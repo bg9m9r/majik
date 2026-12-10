@@ -7,6 +7,8 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
+using Majik.Core.Decisions;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Misc;
 
@@ -131,9 +133,9 @@ public static class Edict
         bool Greatest(Permanent p)
         {
             if (among is null) return true;
-            var owner = p.Controller ?? p.Owner;
-            if (owner is null) return true;
-            var max = owner.Zones.Battlefield.GetCards().OfType<Permanent>()
+            var controller = p.Controller ?? p.Owner;
+            if (controller is null) return true;
+            var max = controller.Zones.Battlefield.GetCards().OfType<Permanent>()
                 .Where(q => among.Any(t => IsOfType(q, t)))
                 .Select(q => q.ManaCostValue.TotalValue)
                 .DefaultIfEmpty(int.MinValue).Max();
@@ -179,34 +181,40 @@ public static class Edict
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: targeted
-                ? new[] { new TargetRequest(who, 1, 1, Array.Empty<object>(), BotIntent.Removal) }
+                ? new[] { TargetRequest.For(TargetSpec.Target(who), BotIntent.Removal) }
                 : Array.Empty<TargetRequest>(),
             EffectFactory: p =>
             {
-                IReadOnlyList<Player> victims = targeted
-                    ? (p.Targets.Count > 0 && p.Targets[0].Count > 0 && ctx.Resolver(p.Targets[0][0]) is Player tp
+                IReadOnlyList<Player> targetedVictims =
+                    p.Targets.Count > 0 && p.Targets[0].Count > 0 && ctx.Resolver(p.Targets[0][0]) is Player tp
                         ? new[] { tp }
-                        : Array.Empty<Player>())
-                    : (p.AllPlayers ?? ctx.Players ?? Array.Empty<Player>())
-                        .Where(pl => !ReferenceEquals(pl, caster)).ToList();
+                        : Array.Empty<Player>();
                 return new IEffect[]
                 {
                     new Effect($"{who} sacrifices a {kind} of their choice", async rc =>
                     {
-                        foreach (var victim in victims)
-                        {
-                            // CR 701.21a — the victim chooses among every
-                            // permanent of the kind they control, whoever owns
-                            // it (the shared sacrifice choice).
-                            var pick = await SacrificeChoice.ChooseAsync(rc, victim, filter,
-                                $"Choose a {kind} to sacrifice").ConfigureAwait(false);
-                            if (pick is null) continue;
-                            // CR 701.16 — a sacrifice ignores indestructible and
-                            // regeneration. With a bus the sacrifice is published
-                            // for the sacrificing player (CR 701.16a).
-                            if (eventBus != null) Fx.Sacrifice(pick, victim, eventBus);
-                            else Fx.Sacrifice(pick);
-                        }
+                        // "Each opponent": the opponents of the spell's controller
+                        // as it resolves (CR 109.5; a copy's, CR 707.10).
+                        var you = rc.YouOf(caster);
+                        IReadOnlyList<Player> victims = targeted
+                            ? targetedVictims
+                            : (p.AllPlayers ?? ctx.Players ?? Array.Empty<Player>())
+                                .Where(pl => !ReferenceEquals(pl, you)).ToList();
+                        // CR 101.4 — the victims choose in APNAP order, then
+                        // the chosen permanents are sacrificed together. CR
+                        // 701.21a — each chooses among every permanent of the
+                        // kind they control, whoever owns it; with none, that
+                        // player sacrifices nothing.
+                        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+                            rc,
+                            victims.Where(static victim => victim is { HasLost: false }),
+                            (victim, _) => SacrificeChoice.Decision(
+                                rc, victim, filter, $"Choose a {kind} to sacrifice")).ConfigureAwait(false);
+
+                        // CR 701.16 — a sacrifice ignores indestructible and
+                        // regeneration. With a bus the sacrifice is published
+                        // for the sacrificing player (CR 701.16a).
+                        EachPlayer.Sacrifice(rc, chosen, eventBus);
                     }),
                 };
             });

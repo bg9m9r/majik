@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -43,7 +44,7 @@ public class SteelshapersGiftTests
     private static ChosenSpellParams EmptyChoices() =>
         new(ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static void Resolve(SpellDefinition spell)
     {
@@ -210,12 +211,12 @@ public class SteelshapersGiftTests
     /// exercising the CR 701.19a "no card found" branch even when
     /// candidates exist.
     /// </summary>
-    private sealed class DeclineLibraryPickAgent : IPlayerAgent
+    private sealed class DeclineLibraryPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
 
@@ -233,7 +234,7 @@ public class SteelshapersGiftTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

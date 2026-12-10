@@ -1,0 +1,5 @@
+card	line	proved by	text
+Slayers' Stronghold	hash	04cd5e91ca73607d	
+Slayers' Stronghold	0	-	(no mana cost) Land
+Slayers' Stronghold	1	family:tap-for-mana(C)	{T}: Add {C}.
+Slayers' Stronghold	2	-	{R}{W}, {T}: Target creature gets +2/+0 and gains vigilance and haste until end of turn.

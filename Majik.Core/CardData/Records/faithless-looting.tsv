@@ -1,0 +1,5 @@
+card	line	proved by	text
+Faithless Looting	hash	38c44c6691379027	
+Faithless Looting	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Sorcery
+Faithless Looting	1	SequentialClausesInAGameTests.FaithlessLooting_DrawsTwo_ThenDiscardsTheTwoCardsItsCasterChooses	Draw two cards, then discard two cards.
+Faithless Looting	2	SequentialClausesInAGameTests.Flashback_CastsFromTheGraveyardForItsCost_ThenExilesTheCard	Flashback {2}{R}

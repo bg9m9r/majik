@@ -1,0 +1,4 @@
+# #4467 — the funnels and layered reads that must use the raw member: symbol<TAB>file<TAB>reason.
+GameFacade.OnEngineDiagnostic	EventBusErrorSinkTests.cs	its subject is the host's sink; the class runs alone (#5023)
+GameFacade.OnEventHandlerError	EventBusErrorSinkTests.cs	its subject is the host's hook; the class runs alone (#5023)
+GameFacade.OnEventHandlerError	DeckCoverage/RealGameProbe.cs	the probe's one hook: an exception is attributed to the probe game of its flow, others go to the hook before (#5023)

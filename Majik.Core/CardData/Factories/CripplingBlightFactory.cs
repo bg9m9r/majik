@@ -23,12 +23,12 @@ namespace Majik.Core.CardData.Factories;
 ///   "Enchant creature" → any creature on the battlefield is a legal
 ///   target (CR 702.5b). BotIntent.Removal signals the debuff intent.
 /// - Static "enchanted creature gets -1/-1" while on the battlefield and
-///   attached, via <see cref="AttachedBoostEffect"/>(-1, -1) at Layer 7c
+///   attached, via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>(-1, -1) at Layer 7c
 ///   (CR 613.3c). Registered against the supplied
 ///   <see cref="ContinuousEffectsService"/> when provided.
 /// - Static "can't block" while on the battlefield and attached, via a
 ///   <see cref="CripplingBlightLifecycle"/> that registers one
-///   <see cref="CombatRestrictionEffect"/> (CannotBlock) on the bearer's
+///   <c>RuleEffects.Cant</c> (CannotBlock) on the bearer's
 ///   <see cref="ContinuousEffectsService"/>:
 ///     * CR 509.1c — creature can't be declared as a blocker.
 ///   The restriction uses <c>expiresAtEndOfTurn: false</c> — it persists
@@ -80,7 +80,7 @@ public static class CripplingBlightFactory
             // AttachedBoostEffect(-1, -1) reduces the enchanted creature's
             // power and toughness by 1 each while the aura is on the
             // battlefield and attached (IsActive check inside the effect).
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: PowerModifier,
                 toughness: ToughnessModifier));
@@ -125,7 +125,7 @@ public static class CripplingBlightFactory
 /// "Enchanted creature can't block" static effect.
 ///
 /// While the aura is on the battlefield AND attached to a creature, one
-/// <see cref="CombatRestrictionEffect"/> is registered against the
+/// <c>RuleEffects.Cant</c> is registered against the
 /// bearer's <see cref="ContinuousEffectsService"/>:
 ///   * <see cref="CombatRestriction.CannotBlock"/> — CR 509.1c.
 ///
@@ -145,7 +145,7 @@ public sealed class CripplingBlightLifecycle
     private readonly Action<CardMovedEvent> _handler;
 
     private Creature? _registeredOn;
-    private CombatRestrictionEffect? _cantBlock;
+    private DefinedEffect? _cantBlock;
     private bool _attached;
 
     public CripplingBlightLifecycle(Permanent auraSource, IEventBus eventBus)
@@ -220,10 +220,10 @@ public sealed class CripplingBlightLifecycle
             // creatureBearer/ActiveEffects checked non-null above.
             var effects = creatureBearer!.ActiveEffects!;
 
-            _cantBlock = new CombatRestrictionEffect(
+            _cantBlock = RuleEffects.Cant(
                 CombatRestriction.CannotBlock,
                 target: creatureBearer,
-                expiresAtEndOfTurn: false);
+                untilEndOfTurn: false);
 
             effects.Register(_cantBlock);
             _registeredOn = creatureBearer;

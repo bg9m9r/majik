@@ -1,0 +1,5 @@
+card	line	proved by	text
+Nephalia Drownyard	hash	a7ba2a01d891bc71	
+Nephalia Drownyard	0	-	(no mana cost) Land
+Nephalia Drownyard	1	family:tap-for-mana(C)	{T}: Add {C}.
+Nephalia Drownyard	2	-	{1}{U}{B}, {T}: Target player mills three cards.

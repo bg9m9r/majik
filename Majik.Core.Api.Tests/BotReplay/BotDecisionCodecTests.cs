@@ -10,7 +10,9 @@ using Majik.Core.Simulation;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Moq;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Api.Tests.BotReplay;
@@ -22,6 +24,7 @@ namespace Majik.Core.Api.Tests.BotReplay;
 /// against a REBUILT facade (modelled here by <see cref="GameStateCloner"/>
 /// clones, which preserve InstanceIds), resolving back to equivalent objects.
 /// </summary>
+[Trait("NotAGuard", "reflects only over the values it round-trips")]
 public class BotDecisionCodecTests
 {
     // -------------------------------------------------------------------
@@ -235,15 +238,59 @@ public class BotDecisionCodecTests
         var (self, opp) = BuildPlayers();
         var forest = SeedLand(self, "Forest");
 
-        var payload = BotDecisionCodec.EncodeManaSources(new ManaPayment(new ICard[] { forest }));
+        var request = Majik.TestSupport.TestPayments.Request(self, "{G}");
+        var payload = BotDecisionCodec.EncodePayment(request.AnswerFrom(new ICard[] { forest }));
         AssertIdLevelOnly(payload);
-        var decoded = BotDecisionCodec.DecodeManaSources(payload, Ctx(self, opp));
+        var decoded = BotDecisionCodec.DecodePayment(payload, Ctx(self, opp), request);
         decoded.IsCancelled.Should().BeFalse();
-        decoded.Sources.Should().ContainSingle().Which.InstanceId.Should().Be(forest.InstanceId);
+        Majik.TestSupport.TestPayments.SourcesOf(decoded, self).Should().ContainSingle().Which.InstanceId.Should().Be(forest.InstanceId);
 
-        var cancelled = BotDecisionCodec.DecodeManaSources(
-            BotDecisionCodec.EncodeManaSources(ManaPayment.Cancelled), Ctx(self, opp));
+        var cancelled = BotDecisionCodec.DecodePayment(
+            BotDecisionCodec.EncodePayment(PaymentAnswer.Cancelled), Ctx(self, opp), request);
         cancelled.IsCancelled.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Payment_RoundTripsThePlan_WithItsAbilitiesAndUnits_ThroughJson()
+    {
+        // #4599 — a recorded answer is the plan: each ability and each unit.
+        var (self, opp) = BuildPlayers();
+        _game.Place(self, "Forest");
+        _game.Place(self, "Mountain");
+        var request = TestPayments.Request(self, "{1}{G}");
+        var answer = PaymentAnswer.Of(request.Proposal!);
+        answer.Plan!.Activations.Should().HaveCount(2);
+        answer.Plan.Assignments.Should().HaveCount(2);
+
+        var payload = BotDecisionCodec.EncodePayment(answer);
+        AssertIdLevelOnly(payload);
+        var json = System.Text.Json.JsonSerializer.Serialize(payload);
+        var back = System.Text.Json.JsonSerializer.Deserialize<BotDecisionPayload>(json)!;
+        var decoded = BotDecisionCodec.DecodePayment(back, Ctx(self, opp), request);
+
+        decoded.Plan.Should().Be(answer.Plan);
+        request.Check(decoded).Should().BeNull("the decoded plan pays");
+    }
+
+    [Fact]
+    public void Payment_ALogWrittenBeforePlans_IsReadAsThePlanItsSourcesStandFor()
+    {
+        // #4599 — an old log has only the sources named; none meant auto-pay.
+        var (self, opp) = BuildPlayers();
+        var forest = _game.Place(self, "Forest");
+        var request = TestPayments.Request(self, "{G}");
+        var old = System.Text.Json.JsonSerializer.Deserialize<BotDecisionPayload>(
+            $$"""{"$type":"mana-sources","SourceIds":["{{forest.InstanceId}}"],"IsCancelled":false}""")!;
+
+        var decoded = BotDecisionCodec.DecodePayment(old, Ctx(self, opp), request);
+
+        decoded.Plan.Should().Be(request.PlanFrom(new ICard[] { forest }));
+        decoded.Plan!.Assignments.Should().ContainSingle("the adapter fills in the unit the Forest makes");
+        request.Check(decoded).Should().BeNull();
+
+        var autoPay = System.Text.Json.JsonSerializer.Deserialize<BotDecisionPayload>(
+            """{"$type":"mana-sources","SourceIds":[],"IsCancelled":false}""")!;
+        BotDecisionCodec.DecodePayment(autoPay, Ctx(self, opp), request).Should().BeSameAs(PaymentAnswer.Proposed);
     }
 
     [Fact]
@@ -367,26 +414,25 @@ public class BotDecisionCodecTests
     // Helpers
     // -------------------------------------------------------------------
 
-    private static (Player Self, Player Opp) BuildPlayers()
-        => (new Player("Bob", 20), new Player("Alice", 20));
+    private readonly TestGame _game = new();
+
+    private (Player Self, Player Opp) BuildPlayers() => (_game.Bob, _game.Alice);
 
     private static GameContext Ctx(Player self, Player opp) => new(
         self, new[] { self, opp }, activePlayer: self, turnNumber: 1,
-        currentPhase: null, stack: new Majik.Core.Stack.Stack());
+        currentPhase: null, stack: self.Game!.Services.Stack);
 
     private static Creature SeedCreature(Player p, string name, int power, int toughness)
     {
         var c = new Creature(name, "1", power, toughness) { Owner = p, Controller = p };
-        p.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        p.Game!.Place(p, c, ZoneType.Battlefield);
         return c;
     }
 
     private static Land SeedLand(Player p, string name)
     {
         var land = new Land(name) { Owner = p, Controller = p };
-        p.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        p.Game!.Place(p, land, ZoneType.Battlefield);
         return land;
     }
 
@@ -395,8 +441,7 @@ public class BotDecisionCodecTests
         ICard card = land
             ? new Land(name) { Owner = p, Controller = p }
             : new Creature(name, "1", 2, 2) { Owner = p, Controller = p };
-        p.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        p.Game!.Place(p, card, ZoneType.Hand);
         return card;
     }
 
@@ -405,16 +450,14 @@ public class BotDecisionCodecTests
         ICard card = land
             ? new Land(name) { Owner = p, Controller = p }
             : new Creature(name, "1", 2, 2) { Owner = p, Controller = p };
-        p.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        p.Game!.Place(p, card, ZoneType.Library);
         return card;
     }
 
     private static ICard SeedExiled(Player p, string name)
     {
         ICard card = new Creature(name, "1", 2, 2) { Owner = p, Controller = p };
-        p.Zones.GetZone(ZoneType.Exile).AddCard(card);
-        card.SetZone(ZoneType.Exile);
+        p.Game!.Place(p, card, ZoneType.Exile);
         return card;
     }
 

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Library;
 
@@ -56,7 +57,7 @@ public sealed class WheelTemplate : ISpellTemplate
             {
                 var players = p.AllPlayers;
                 if (players is null || players.Count == 0) return;
-                foreach (var pl in players)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                 {
                     MoveZoneToLibrary(pl, pl.Zones.Hand);
                     MoveZoneToLibrary(pl, pl.Zones.Graveyard);
@@ -73,17 +74,8 @@ public sealed class WheelTemplate : ISpellTemplate
         {
             zone.RemoveCard(c);
             pl.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
     }
 
-    private static void DrawN(Player pl, int n)
-    {
-        for (var i = 0; i < n; i++)
-        {
-            var top = pl.Zones.Library.GetCards().FirstOrDefault();
-            if (top is null) return;
-            Fx.CompleteDraw(pl, top);
-        }
-    }
+    private static void DrawN(Player pl, int n) => Fx.DrawCards(pl, n);
 }

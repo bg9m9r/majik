@@ -1,0 +1,4 @@
+card	line	proved by	text
+Tome Scour	hash	5440a782fabfbe03	
+Tome Scour	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Sorcery
+Tome Scour	1	family:mill(target player;5)	Target player mills five cards.

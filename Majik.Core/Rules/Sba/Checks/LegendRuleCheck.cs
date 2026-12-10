@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -36,7 +37,7 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
 {
     public string Name => "LegendRule";
 
-    public bool Execute(SbaContext ctx)
+    public async ValueTask<bool> ExecuteAsync(SbaContext ctx)
     {
         var groups = ctx.Permanents
             .Where(p => p.Zone == ZoneType.Battlefield)
@@ -44,6 +45,8 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
             // legendary" through a layer-4 grant (the Ring-bearer) counts, and
             // stops counting when the grant ends.
             .Where(p => p.HasEffectiveSupertype(CardSupertype.Legendary))
+            // CR 201.2a — legendary permanents with no name share none.
+            .Where(p => p.GetEffectiveName().Length > 0)
             .GroupBy(p => (Name: p.GetEffectiveName(), p.Controller))
             .Where(g => g.Count() > 1)
             .ToList();
@@ -54,17 +57,14 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
         foreach (var group in groups)
         {
             var ranked = RankToKeep(group);
-            var keep = ChooseToKeep(group.Key.Controller, group.Key.Name, ranked);
+            var keep = await ChooseToKeepAsync(group.Key.Controller, group.Key.Name, ranked)
+                .ConfigureAwait(false);
             losers.AddRange(ranked.Where(p => !ReferenceEquals(p, keep)));
         }
 
         foreach (var perm in losers)
         {
-            if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(perm, ZoneType.Graveyard);
-            else perm.SetZone(ZoneType.Graveyard);
-
-            ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
-                $"Legend rule: {perm.Name} put into graveyard (controlled by {perm.Controller?.Name})"));
+            ctx.PutIntoGraveyard(perm, $"Legend rule: {perm.Name} put into graveyard (controlled by {perm.Controller?.Name})");
         }
         return true;
     }
@@ -76,14 +76,14 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
     /// <summary>
     /// The same-named legends best first: the most counters (loyalty counts,
     /// -1/-1 counters count against), then untapped, then without summoning
-    /// sickness, then the oldest (CR 613.7d timestamp).
+    /// sickness, then the oldest (CR 613.7 timestamp).
     /// </summary>
     public static IReadOnlyList<Permanent> RankToKeep(IEnumerable<Permanent> legends) =>
         legends
             .OrderByDescending(CounterScore)
             .ThenBy(p => p.IsTapped)
             .ThenBy(p => p.HasSummoningSickness)
-            .ThenBy(p => p.EnteredBattlefieldTimestamp ?? DateTime.MaxValue)
+            .ThenBy(p => p.Timestamp)
             .ToList();
 
     private static int CounterScore(Permanent p)
@@ -94,7 +94,7 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
             if (type == CounterType.Loyalty) continue;
             score += type == CounterType.MinusOneMinusOne || type == CounterType.MinusZeroMinusOne ? -n : n;
         }
-        if (p is Planeswalker pw) score += pw.Loyalty;
+        score += p.GetEffectiveLoyalty() ?? 0;
         return score;
     }
 
@@ -102,19 +102,15 @@ public sealed class LegendRuleCheck : IStateBasedActionCheck
     /// Ask the controller's agent which to keep. No agent (a rules test with
     /// no seats) or an answer outside the candidates keeps the first ranked.
     /// </summary>
-    private static Permanent ChooseToKeep(Player? controller, string name, IReadOnlyList<Permanent> ranked)
+    private static async ValueTask<Permanent> ChooseToKeepAsync(Player? controller, string name, IReadOnlyList<Permanent> ranked)
     {
-        var agent = controller is null ? null : AgentRegistry.Get(controller);
-        if (agent is null) return ranked[0];
+        if (controller is null) return ranked[0];
+        var decisions = PlayerDecisions.Of(controller);
+        if (!decisions.IsSeated(controller)) return ranked[0];
 
-        var request = new ChoiceRequest(
-            ChoiceKind.PickOne, Question(name), Min: 1, Max: 1,
-            Candidates: ranked.Cast<object>().ToList());
-        // The SBA pass is synchronous; the seat answers on its own thread, as
-        // the resolution-time prompts of sacrifice effects do.
-        var picked = agent.ChooseAsync(null!, request).GetAwaiter().GetResult();
-        return picked.Count > 0 && picked[0] is Permanent p && ranked.Any(r => ReferenceEquals(r, p))
-            ? p
-            : ranked[0];
+        var picked = await decisions.Ask(new ChooseOne<ICard>(
+            controller, new DecisionContext(DecisionReason.Declarative, Question(name)), ranked))
+            .ConfigureAwait(false);
+        return (Permanent)picked!;
     }
 }

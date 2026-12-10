@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sacred Cat	hash	e11a9703d115060a	
+Sacred Cat	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Cat 1/1
+Sacred Cat	1	family:combat-keyword(lifelink)	Lifelink
+Sacred Cat	2	family:embalm({W})	Embalm {W}

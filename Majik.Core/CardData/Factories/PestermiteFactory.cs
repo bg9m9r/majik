@@ -5,6 +5,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -96,9 +97,9 @@ public static class PestermiteFactory
         TriggeredAbility? etbTrigger = null;
         var condition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — tap or untap target permanent",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -115,8 +116,8 @@ public static class PestermiteFactory
                 // pairing relies on this: the spawned token's ETB
                 // un-taps the original Pestermite so the next Twin
                 // activation can re-tap it.
-                if (target.IsTapped) target.Untap();
-                else target.Tap();
+                if (target.IsTapped) Majik.Core.Primitives.Fx.Untap(target);
+                else Majik.Core.Primitives.Fx.Tap(target, rc.You(card));
             });
 
         etbTrigger = new TriggeredAbility(
@@ -128,11 +129,7 @@ public static class PestermiteFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target permanent", min: 0, max: 1)),
             });
 
         card.AddAbility(etbTrigger);

@@ -4,17 +4,19 @@ using Majik.Core.Cards;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
+using Majik.Core.Players.Agents;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
 /// <summary>
 /// CR 702.21 — exercises the shared <see cref="Majik.Core.Keywords.WardTriggerWiring"/>
-/// helper through the cards it newly wires: Tolarian Terror (Ward {3} — a
+/// helper through the cards it newly wires: Tolarian Terror (Ward {2} — a
 /// mana ward) and Sedgemoor Witch (Ward—Pay 3 life — a non-mana ward).
 ///
 /// Asserts the four ward outcomes (CR 702.21e/f / 701.5b):
@@ -26,8 +28,9 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class WardTriggerWiringTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static TriggeredAbility WardTrigger(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>().Single(t =>
@@ -53,13 +56,12 @@ public class WardTriggerWiringTests
     [Fact]
     public void TolarianTerror_OpponentSpellTargetsIt_TriggersWard()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         var terror = TolarianTerrorFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(terror);
-        terror.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, terror);
         triggers.RegisterTriggeredAbility(WardTrigger(terror));
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };
@@ -67,19 +69,18 @@ public class WardTriggerWiringTests
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
 
         triggers.PendingCount.Should().Be(1,
-            "an opponent's spell targeting Tolarian Terror triggers Ward {3} (CR 702.21e)");
+            "an opponent's spell targeting Tolarian Terror triggers Ward {2} (CR 702.21e)");
     }
 
     [Fact]
     public void TolarianTerror_OpponentTargetsSomethingElse_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         var terror = TolarianTerrorFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(terror);
-        terror.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, terror);
         triggers.RegisterTriggeredAbility(WardTrigger(terror));
 
         var bear = new Creature("Bear", "{1}{G}", 2, 2) { Owner = _alice, Controller = _alice };
@@ -94,13 +95,12 @@ public class WardTriggerWiringTests
     [Fact]
     public void TolarianTerror_ControllersOwnSpell_DoesNotTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
         var terror = TolarianTerrorFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(terror);
-        terror.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, terror);
         triggers.RegisterTriggeredAbility(WardTrigger(terror));
 
         // Alice targets her OWN Tolarian Terror — "an opponent controls" gate.
@@ -115,25 +115,24 @@ public class WardTriggerWiringTests
     [Fact]
     public void TolarianTerror_ControllerCannotPay_SpellCountered()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
 
-        var triggers = new TriggerManager(stack, bus);
+        var triggers = _game.Services.Triggers;
         var terror = TolarianTerrorFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(terror);
-        terror.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, terror);
         triggers.RegisterTriggeredAbility(WardTrigger(terror));
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };
         var spell = new Majik.Core.Spells.Spell(bolt, _bob, new[] { Target.Permanent(terror) });
-        bolt.SetZone(ZoneType.Stack);
+        _game.Place(_bob, bolt, ZoneType.Stack);
         stack.Push(spell);
 
-        // Bob has no mana floating → can't pay Ward {3} → spell countered.
+        // Bob has no mana floating → can't pay Ward {2} → spell countered.
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
         ResolveWard(WardTrigger(terror), stack);
 
-        stack.GetAll().Should().NotContain(spell, "Bob can't pay {3}, so his spell is countered");
+        stack.GetAll().Should().NotContain(spell, "Bob can't pay {2}, so his spell is countered");
         bolt.Zone.Should().Be(ZoneType.Graveyard,
             "a countered spell goes to its owner's graveyard (CR 701.5b)");
     }
@@ -141,48 +140,48 @@ public class WardTriggerWiringTests
     [Fact]
     public void TolarianTerror_ControllerPays_SpellSurvives()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
 
-        var triggers = new TriggerManager(stack, bus);
+        var triggers = _game.Services.Triggers;
         var terror = TolarianTerrorFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(terror);
-        terror.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, terror);
         triggers.RegisterTriggeredAbility(WardTrigger(terror));
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };
         var spell = new Majik.Core.Spells.Spell(bolt, _bob, new[] { Target.Permanent(terror) });
-        bolt.SetZone(ZoneType.Stack);
+        _game.Place(_bob, bolt, ZoneType.Stack);
         stack.Push(spell);
 
-        // Bob floats {3} → auto-pays the ward → spell survives.
-        _bob.AddManaToPool(ManaCost.Zero.AddGenericCost(3));
+        // Bob floats {2} → auto-pays the ward → spell survives (no agent to ask).
+        AgentRegistry.Remove(_bob);
+        _bob.AddManaToPool(ManaCost.Zero.AddGenericCost(2));
 
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
         ResolveWard(WardTrigger(terror), stack);
 
-        stack.GetAll().Should().Contain(spell, "Bob paid Ward {3}, so the spell stays on the stack");
+        stack.GetAll().Should().Contain(spell, "Bob paid Ward {2}, so the spell stays on the stack");
         bolt.Zone.Should().Be(ZoneType.Stack);
-        _bob.ManaPool.Total.Should().Be(0, "the {3} ward cost was charged");
+        _bob.ManaPool.Total.Should().Be(0, "the {2} ward cost was charged");
     }
 
     [Fact]
     public void SedgemoorWitch_LifeWard_ControllerPaysLife_SpellSurvives()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
 
-        var triggers = new TriggerManager(stack, bus);
+        var triggers = _game.Services.Triggers;
         var witch = SedgemoorWitchFactory.Create(_alice, eventBus: null, triggers: null);
-        _alice.Zones.Battlefield.AddCard(witch);
-        witch.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, witch);
         triggers.RegisterTriggeredAbility(WardTrigger(witch));
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _bob };
         var spell = new Majik.Core.Spells.Spell(bolt, _bob, new[] { Target.Permanent(witch) });
-        bolt.SetZone(ZoneType.Stack);
+        _game.Place(_bob, bolt, ZoneType.Stack);
         stack.Push(spell);
 
+        AgentRegistry.Remove(_bob); // no agent to ask → pays
         var lifeBefore = _bob.LifeTotal;
         bus.Publish(new TargetsChosenEvent(spell, spell.Targets));
         ResolveWard(WardTrigger(witch), stack);

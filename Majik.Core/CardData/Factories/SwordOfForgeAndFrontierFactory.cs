@@ -28,13 +28,13 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +2/+2"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c). The
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c). The
 ///   effect reads <see cref="Permanent.AttachedTo"/> dynamically, so
 ///   re-equipping transfers the boost without re-registration. Mirrors
 ///   <see cref="SwordOfFireAndIceFactory"/>.
 /// - <b>"Protection from red and from green"</b> — CR 702.16. With a
 ///   <see cref="ContinuousEffectsService"/> wired, two
-///   <see cref="GrantAbilityEffect"/> instances (CR 613.1f, Layer 6)
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances (CR 613.1f, Layer 6)
 ///   re-project <see cref="ProtectionAbility"/>("red") /
 ///   <see cref="ProtectionAbility"/>("green") onto the live equipped
 ///   creature. Same grant shape as Sword of Fire and Ice — selectors read
@@ -150,7 +150,7 @@ public static class SwordOfForgeAndFrontierFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
         }
 
         // --------------------------------------------------------------
@@ -159,14 +159,8 @@ public static class SwordOfForgeAndFrontierFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("red")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("green")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("red")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("green")));
         }
         else
         {
@@ -180,13 +174,13 @@ public static class SwordOfForgeAndFrontierFactory
         //    draw a card, then you may discard a card. If you don't,
         //    you may play an additional land this turn."
         // --------------------------------------------------------------
-        var combatEffect = new Effect(
+        var combatEffect = Effect.WithContext(
             $"{CardName}: draw 1; v1 decline discard → bump land cap",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // 1) Draw a card. Empty-library stamps the loss flag
                 //    (CR 704.5b / 120.3).
@@ -229,8 +223,7 @@ public static class SwordOfForgeAndFrontierFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 
@@ -244,12 +237,6 @@ public static class SwordOfForgeAndFrontierFactory
     /// </summary>
     private static void DrawOne(Player player)
     {
-        var top = player.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            player.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(player, top);
+        Fx.DrawCards(player, 1);
     }
 }

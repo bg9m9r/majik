@@ -89,8 +89,9 @@ public sealed class NextSpellCopyTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => new IEffect[] { new Effect("register next-spell copy trigger", () =>
+            EffectFactory: _ => new IEffect[] { Effect.WithContext("register next-spell copy trigger", rc =>
             {
+                var you = rc.YouOf(caster);
                 // The delayed trigger fires on the controller's next instant
                 // or sorcery SpellCastEvent. The triggering spell isn't
                 // visible to the pre-built effect list — TriggeredAbility's
@@ -111,7 +112,7 @@ public sealed class NextSpellCopyTemplate : ISpellTemplate
                 var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
                 {
                     var spell = e.Spell;
-                    if (!ReferenceEquals(spell.Controller, caster)) return false;
+                    if (!ReferenceEquals(spell.Controller, you)) return false;
                     var card = spell.Card;
                     if (card is null) return false;
                     var isInstantOrSorcery =
@@ -121,15 +122,19 @@ public sealed class NextSpellCopyTemplate : ISpellTemplate
                     return true;
                 });
 
-                var copyEffect = new Effect("copy next spell", () =>
+                // CR 707.10c — "You may choose new targets for the copy."
+                var copyEffect = new Effect("copy next spell", async rc =>
                 {
                     if (capturedSpell is null) return;
-                    SpellCopier.PushCopyOfTopSpell(stack, capturedSpell);
+                    await SpellCopier.PushCopyAsync(rc, stack, capturedSpell).ConfigureAwait(false);
                 });
 
                 var delayed = new DelayedTriggeredAbility(
-                    source: caster,
-                    controller: caster,
+                    source: you,
+                    // CR 603.7d — the delayed trigger's controller is the player
+                    // the spell that made it resolved for.
+                    controller: you,
+                    about: About.NoObject,
                     condition: condition,
                     effects: new IEffect[] { copyEffect });
                 triggers.RegisterDelayed(delayed);

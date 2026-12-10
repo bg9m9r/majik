@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -34,12 +35,12 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionFactory"/>.
 /// - <b>"Up to two target creatures each get +1/+0"</b> — a fixed Layer 7c
 ///   pump (CR 613.4d) registered per legal target via
-///   <see cref="PumpUntilEndOfTurnEffect"/> (+1/+0). Up-to-two targeting is
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (+1/+0). Up-to-two targeting is
 ///   MinTargets 0 / MaxTargets 2 (CR 601.2c), mirroring the multi-target
 ///   shape of <see cref="ForkedBoltFactory"/>.
 /// - <b>"and gain first strike until end of turn"</b> — Layer 6 grant
 ///   (CR 613.1c) per target via
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> ("First strike",
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> ("First strike",
 ///   CR 702.7). Same grant pattern as <see cref="LegionLeadershipFactory"/>.
 /// - CR 514.2 — both effects expire at cleanup.
 /// - <b>CR 608.2b guards</b>: each chosen target is independently resolved
@@ -92,12 +93,9 @@ public static class AbandonReasonFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to two target creatures",
-                    MinTargets: 0,
-                    MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CombatTrick),
+                TargetRequest.For(
+                    TargetSpec.Target("up to two target creatures", min: 0, max: 2),
+                    BotIntent.CombatTrick),
             },
             EffectFactory: chosen =>
             {
@@ -125,17 +123,17 @@ public static class AbandonReasonFactory
     {
         // CR 608.2b — illegal target: only Creatures on the battlefield with a
         // live continuous-effects service are affected.
-        if (resolved is not Creature target) return;
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
         // CR 613.4d Layer 7c — fixed +1/+0 until end of turn.
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
         // CR 613.1c Layer 6 — grant First strike until end of turn (CR 702.7).
         // CR 514.2 — both effects expire at cleanup.
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedKeyword));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedKeyword));
     }
 }

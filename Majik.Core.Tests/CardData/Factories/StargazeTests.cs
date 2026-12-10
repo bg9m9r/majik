@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -124,11 +125,10 @@ public class StargazeTests
     }
 
     // -----------------------------------------------------------------------
-    // Production binding — the seed oracle text resolves through the live
-    // OracleSpellBinder (NOT just the factory helper). This is the path the
-    // real cast flow takes: cards are resolved AT CAST TIME BY NAME via the
-    // binder registry, so a working factory helper is meaningless unless a
-    // template binds the printed text to it.
+    // Production binding — the definition the real cast flow uses: the card's
+    // own, found by name in NamedSpellDefinitions (the factory declares
+    // Definition(SpellBindContext)). A builder nothing in a game calls would
+    // prove nothing.
     // -----------------------------------------------------------------------
 
     [Fact]
@@ -136,7 +136,10 @@ public class StargazeTests
     {
         FillLibrary(_alice, 8);
 
-        var def = OracleSpellBinder.Bind(
+        // #3741 — the cast path asks the card for its own definition, by name,
+        // before any text template.
+        NamedSpellDefinitions.TryGet("Stargaze", out var definition).Should().BeTrue();
+        var def = definition(new Majik.Core.CardData.SpellTemplates.SpellBindContext(
             new CardEntity
             {
                 Name = "Stargaze",
@@ -144,16 +147,16 @@ public class StargazeTests
                 OracleText =
                     "Look at twice X cards from the top of your library. Put X cards from among them into your hand and the rest into your graveyard. You lose X life.",
             },
-            _alice, raw => raw, null);
+            _alice, raw => raw, Effects: null, Stack: null));
 
-        def.Should().NotBeNull("the binder must recognise Stargaze's printed text");
+        def.Should().NotBeNull("Stargaze has a definition for a game");
         def!.HasVariableX.Should().BeTrue("{X}{B}{B} is an X-spell — the cast flow must prompt for X");
         def.TargetRequests.Should().BeEmpty("Stargaze chooses no targets");
 
         var chosen = new ChosenSpellParams(
             ModeIndex: null, X: 2,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         _alice.Zones.Hand.Count.Should().Be(2, "X = 2 cards go to hand on resolution");

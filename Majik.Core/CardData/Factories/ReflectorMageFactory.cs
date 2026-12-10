@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -180,7 +181,7 @@ public static class ReflectorMageFactory
                     // not the affected player's).
                     if (eventBusInPlay != null)
                     {
-                        var benController = card.Controller ?? owner;
+                        var benController = rc.You(card);
                         Action<TurnStartedEvent>? handler = null;
                         handler = ev =>
                         {
@@ -202,22 +203,10 @@ public static class ReflectorMageFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // Agent-prompt MVP: enumerate creatures owned/controlled
-                    // by anyone other than this card's controller. Bounce
-                    // intent in the bot's ranker picks the most-expensive
-                    // opposing creature.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature an opponent controls"),
+                    BotIntent.Bounce,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);

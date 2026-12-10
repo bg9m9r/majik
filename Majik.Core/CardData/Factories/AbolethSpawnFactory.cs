@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -30,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>ETB triggered ability (CR 603.6a)</b>: declares a 1..1 "target
 ///   creature an opponent controls" <see cref="TargetRequest"/>
 ///   (<see cref="BotIntent.Removal"/> — same intent the bot uses for any
-///   "steal-and-attack" effect). <see cref="TargetRequest.CandidateGatherer"/>
+///   "steal-and-attack" effect). target filter
 ///   enumerates every battlefield creature whose controller is not the
 ///   Spawn's controller (CR 109.1 — "opponent" = any other player).
 ///   Resolution-time legality re-checks zone + opponent control
@@ -39,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Untap that creature" half is anaphoric on the targeted creature
 ///   (CR 700.2 / no separate target request).
 /// - <b>Haste until end of turn (CR 702.10)</b>: registered as a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the target's
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the target's
 ///   <see cref="Creature.ActiveEffects"/>. Lifts summoning sickness for
 ///   attack-declaration (CR 702.10b) so the stolen creature can swing
 ///   the same turn it's borrowed — matching Reckless Charge's haste-EOT
@@ -47,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"Gain control … until end of turn"</b>: no EOT-bounded
-///   control-change primitive exists yet — <see cref="ControlChangeEffect"/>
+///   control-change primitive exists yet — <see cref="ControlEffects"/>
 ///   is sealed and ties IsActive to battlefield presence only. v1 ships
 ///   the untap + haste-EOT halves (the parts that compose cleanly with
 ///   the granted haste's attack-declaration check via Reckless Charge's
@@ -122,14 +123,14 @@ public static class AbolethSpawnFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: untap target opponent creature + haste EOT (control-grant deferred)",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
                 if (etb.ChosenTargets.Count == 0 || etb.ChosenTargets[0].Count == 0) return;
 
-                if (etb.ChosenTargets[0][0] is not Creature target) return;
+                if (etb.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality.
                 if (target.Zone != ZoneType.Battlefield) return;
@@ -138,7 +139,7 @@ public static class AbolethSpawnFactory
                 // resolution. If the target's controller is now the same as
                 // Aboleth Spawn's, the printed text no longer applies (and
                 // gaining control of your own creature is a no-op anyway).
-                var myController = card.Controller ?? owner;
+                var myController = rc.You(card);
                 if (ReferenceEquals(target.Controller, myController)) return;
 
                 // CR 701.20 — Untap. The "Untap that creature" half is
@@ -154,7 +155,7 @@ public static class AbolethSpawnFactory
                 if (target.ActiveEffects != null)
                 {
                     target.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(target, GrantedKeyword));
+                        AbilityEffects.GrantUntilEndOfTurn(target, GrantedKeyword));
                 }
             });
 
@@ -167,21 +168,10 @@ public static class AbolethSpawnFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 109.1 — opponent-scoped gather. Mirrors Ravenous
-                    // Chupacabra's "destroy target creature an opponent
-                    // controls" gatherer.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature an opponent controls"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);

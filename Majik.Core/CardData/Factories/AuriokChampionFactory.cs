@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -94,12 +95,12 @@ public static class AuriokChampionFactory
         // effects route the gain to the new controller. "may" auto-accepts
         // (see class doc). Active only on the battlefield.
         // ----------------------------------------------------------------
-        var lifegainEffect = new Effect(
+        var lifegainEffect = Effect.WithContext(
             $"{CardName}: controller gains {LifeGainAmount} life",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
-                controller.GainLife(LifeGainAmount);
+                var controller = rc.You(card);
+                Fx.GainLife(controller, LifeGainAmount);
             });
 
         var etbOtherCreatureTrigger = new TriggeredAbility(

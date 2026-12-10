@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -133,7 +134,7 @@ public static class GlenElendraArchmageFactory
                 if (card.Zone == ZoneType.Battlefield)
                 {
                     var controller = card.Controller ?? owner;
-                    if (eventBusInPlay != null) Fx.Sacrifice(card, controller, eventBusInPlay);
+                    if (eventBusInPlay != null) Fx.Sacrifice(card);
                     else Fx.Sacrifice(card);
                 }
 
@@ -159,16 +160,12 @@ public static class GlenElendraArchmageFactory
             costs: new ICost[]
             {
                 new ManaCostCost(ActivationCost),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { counterEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target noncreature spell",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.NoncreatureSpell()),
             });
 
         card.AddAbility(ability);

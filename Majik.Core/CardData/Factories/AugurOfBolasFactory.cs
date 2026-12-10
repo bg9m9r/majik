@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
@@ -137,7 +138,7 @@ public static class AugurOfBolasFactory
             "rest on bottom",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var result = await ResolveEtbAsync(controller, ctx, choosePick).ConfigureAwait(false);
                 onEtbResolved?.Invoke(result);
             });
@@ -210,20 +211,13 @@ public static class AugurOfBolasFactory
             }
             else
             {
-                var agent = ctx.AgentFor(controller);
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    pick = await agent.ChooseLibraryPickAsync(
-                        ctx.Game,
-                        candidates: eligible,
-                        kindLabel: "instant or sorcery card")
+                    pick = await ctx.Decisions.FromLookedAtAsync(
+                        controller, ctx.Game, peeked, eligible,
+                        "instant or sorcery card", ctx.Ct)
                         .ConfigureAwait(false);
 
-                    // Defensive — never accept a pick outside the eligible pile.
-                    if (pick != null && !eligible.Contains(pick))
-                    {
-                        pick = null;
-                    }
                 }
                 else
                 {
@@ -259,7 +253,6 @@ public static class AugurOfBolasFactory
             if (ReferenceEquals(remainder, pick)) continue;
             library.RemoveCard(remainder);
             library.AddCard(remainder);
-            remainder.SetZone(ZoneType.Library);
         }
 
         return new Result(

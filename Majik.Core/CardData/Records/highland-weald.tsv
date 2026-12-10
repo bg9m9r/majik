@@ -1,0 +1,5 @@
+card	line	proved by	text
+Highland Weald	hash	aea0953bdb141135	
+Highland Weald	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Snow Land
+Highland Weald	1	family:enters-tapped(this)	This land enters tapped.
+Highland Weald	2	family:tap-for-mana(R or G)	{T}: Add {R} or {G}.

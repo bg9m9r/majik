@@ -34,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Card identity: Enchantment, mana cost {2}{G}, owner / controller wiring.
 /// - <b>Static "Creatures you control have trample"</b> (CR 613.1f Layer 6 —
 ///   ability-adding keyword grant; CR 702.19 Trample): registered as a
-///   <see cref="LordStaticEffect"/> via the canonical constructor with BOTH
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> via the canonical constructor with BOTH
 ///   membership gates null (no subtype, no keyword filter), <c>power: 0,
 ///   toughness: 0</c> (no P/T change — keyword grant only),
 ///   <c>grantedKeywords: ["Trample"]</c>, <c>includeSelf: true</c> (Garruk's
@@ -68,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///   with power 4+, so it cannot trigger itself.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/> stays
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/> stays
 ///   on the <see cref="ContinuousEffectsService"/> across zone changes;
 ///   <see cref="ContinuousEffect.IsActive"/> gates it off when the source isn't
 ///   on the battlefield, but a future Prune pass could drop the entry. Same
@@ -130,7 +130,7 @@ public static class GarruksUprisingFactory
         // no P/T change (power/toughness 0), granting Trample, controller-
         // scoped ("you control", CR 109.5).
         // ----------------------------------------------------------------
-        continuousEffects?.Register(new LordStaticEffect(
+        continuousEffects?.Register(PtEffects.Lord(
             source: card,
             matchingSubtype: null,
             matchingKeyword: null,
@@ -160,11 +160,11 @@ public static class GarruksUprisingFactory
         //   "When this enchantment enters, if you control a creature with
         //    power 4 or greater, draw a card."
         // ----------------------------------------------------------------
-        var etbDrawEffect = new Effect(
+        var etbDrawEffect = Effect.WithContext(
             $"{CardName}: draw a card (ETB, if you control a creature with power {PowerThreshold}+)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 
@@ -198,11 +198,11 @@ public static class GarruksUprisingFactory
             return entering.Power >= PowerThreshold;
         });
 
-        var entersDrawEffect = new Effect(
+        var entersDrawEffect = Effect.WithContext(
             $"{CardName}: draw a card (a creature you control with power {PowerThreshold}+ entered)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 

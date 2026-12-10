@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -30,13 +31,14 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class BurrentonForgeTenderFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void Burrenton_Identity()
     {
-        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice));
+        var c = (Creature)_game.Game.CreateCard(_alice, "Burrenton Forge-Tender");
 
         c.Name.Should().Be("Burrenton Forge-Tender");
         c.ManaCost.Should().Be("{W}");
@@ -51,7 +53,7 @@ public class BurrentonForgeTenderFactoryTests
     [Fact]
     public void Burrenton_HasProtectionFromRed()
     {
-        var c = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice));
+        var c = (Creature)_game.Game.CreateCard(_alice, "Burrenton Forge-Tender");
 
         var protection = c.Abilities.OfType<ProtectionAbility>().Single();
         protection.Quality.Should().Be("red");
@@ -60,10 +62,9 @@ public class BurrentonForgeTenderFactoryTests
     [Fact]
     public void Burrenton_Activate_NullTarget_NoOpResolution()
     {
-        var bus = new ReplacementBus();
-        var burrenton = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice, bus));
-        burrenton.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(burrenton);
+        var bus = _game.Services.Replacements;
+        var burrenton = (Creature)_game.Game.CreateCard(_alice, "Burrenton Forge-Tender");
+        _game.Place(_alice, burrenton);
 
         var ability = burrenton.Abilities.OfType<BurrentonForgeTenderAbility>().Single();
         // Don't set PreventionTarget — resolution should no-op cleanly
@@ -76,12 +77,11 @@ public class BurrentonForgeTenderFactoryTests
     }
 
     [Fact]
-    public void Burrenton_Activate_RegistersShieldOnBusForTarget()
+    public async Task Burrenton_Activate_RegistersShieldOnBusForTarget()
     {
-        var bus = new ReplacementBus();
-        var burrenton = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice, bus));
-        burrenton.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(burrenton);
+        var bus = _game.Services.Replacements;
+        var burrenton = (Creature)_game.Game.CreateCard(_alice, "Burrenton Forge-Tender");
+        _game.Place(_alice, burrenton);
 
         // Target: Alice's creature we want to protect.
         var protectee = new Creature("Mox-Tapper", "{1}{W}", 2, 2)
@@ -89,13 +89,12 @@ public class BurrentonForgeTenderFactoryTests
             Owner = _alice,
             Controller = _alice,
         };
-        protectee.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(protectee);
+        _game.Place(_alice, protectee);
 
         var ability = burrenton.Abilities.OfType<BurrentonForgeTenderAbility>().Single();
         ability.PreventionTarget = protectee;
 
-        foreach (var e in ability.Effects) e.Execute();
+        await ability.ResolveAsync(_game.Script(_alice), _game.Context(_alice));
 
         ability.LastResolution.Should().NotBeNull();
         ability.LastResolution!.Target.Should().BeSameAs(protectee);
@@ -111,10 +110,9 @@ public class BurrentonForgeTenderFactoryTests
     [Fact]
     public void Burrenton_SacrificeCost_SendsBurrentonToOwnerGraveyard()
     {
-        var bus = new ReplacementBus();
-        var burrenton = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice, bus));
-        burrenton.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(burrenton);
+        var bus = _game.Services.Replacements;
+        var burrenton = (Creature)_game.Game.CreateCard(_alice, "Burrenton Forge-Tender");
+        _game.Place(_alice, burrenton);
 
         var ability = burrenton.Abilities.OfType<BurrentonForgeTenderAbility>().Single();
         ability.SacrificeChoice.CanPay(_alice).Should().BeTrue(
@@ -130,10 +128,9 @@ public class BurrentonForgeTenderFactoryTests
     [Fact]
     public void Burrenton_SacrificeCost_FailsWhenNotOnBattlefield()
     {
-        var burrenton = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice));
+        var burrenton = (Creature)_game.Game.CreateCard(_alice, "Burrenton Forge-Tender");
         // Burrenton in hand — sacrifice cost cannot be paid.
-        burrenton.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(burrenton);
+        _game.Place(_alice, burrenton, ZoneType.Hand);
 
         var ability = burrenton.Abilities.OfType<BurrentonForgeTenderAbility>().Single();
         ability.SacrificeChoice.CanPay(_alice).Should().BeFalse(
@@ -143,10 +140,9 @@ public class BurrentonForgeTenderFactoryTests
     [Fact]
     public void Burrenton_DoesNotBlockNonRedDamage()
     {
-        var bus = new ReplacementBus();
-        var burrenton = Majik.Core.Tests.Helpers.PrintedKeywords.With(BurrentonForgeTenderFactory.Create(_alice, bus));
-        burrenton.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(burrenton);
+        var bus = _game.Services.Replacements;
+        var burrenton = (Creature)_game.Game.CreateCard(_alice, "Burrenton Forge-Tender");
+        _game.Place(_alice, burrenton);
 
         var protectee = new Creature("Mox-Tapper", "{1}{W}", 2, 2)
         {

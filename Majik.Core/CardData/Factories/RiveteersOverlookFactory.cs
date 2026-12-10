@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -91,14 +92,14 @@ public static class RiveteersOverlookFactory
             $"{CardName}: ETB sacrifice self; when you do, tutor basic Swamp/Mountain/Forest -> battlefield tapped, shuffle, gain 1 life",
             async ctx =>
             {
-                var controller = land.Controller ?? land.Owner;
+                var controller = ctx.You(land);
                 if (controller == null) return;
 
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,
                     question: string.Empty,
                     intent: BotIntent.None,
                     // CR 701.21 — self-sacrifice.
-                    action: () => ValueTask.FromResult(SacrificeToOwnersGraveyard(land)),
+                    action: () => ValueTask.FromResult(ctx.SourceIsStillThatPermanent(land) && SacrificeToOwnersGraveyard(land)),
                     trigger: () => ReflexiveTrigger.Create(land, controller,
                         "Search your library for a basic Swamp, Mountain, or Forest card, put it onto the battlefield tapped, then shuffle and you gain 1 life",
                         new IEffect[]
@@ -109,7 +110,7 @@ public static class RiveteersOverlookFactory
                                     .ConfigureAwait(false);
 
                                 // "and you gain 1 life" (CR 119.3).
-                                controller.GainLife(LifeGain);
+                                Fx.GainLife(controller, LifeGain);
                             }),
                         })).ConfigureAwait(false);
             });
@@ -167,25 +168,7 @@ public static class RiveteersOverlookFactory
         if (pick != null)
         {
             var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent perm)
-                {
-                    if (!perm.IsTapped) perm.Tap();
-                }
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
         }
 
         // CR 701.20a — shuffle whether or not a card was found.

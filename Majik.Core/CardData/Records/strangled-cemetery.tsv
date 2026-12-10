@@ -1,0 +1,5 @@
+card	line	proved by	text
+Strangled Cemetery	hash	9cf8174993111df2	
+Strangled Cemetery	0	-	(no mana cost) Land
+Strangled Cemetery	1	-	This land enters tapped unless a player has 13 or less life.
+Strangled Cemetery	2	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Glimmervoid	hash	68b6d5a7f8b5ed90	
+Glimmervoid	0	-	(no mana cost) Land
+Glimmervoid	1	-	At the beginning of the end step, if you control no artifacts, sacrifice this land.
+Glimmervoid	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

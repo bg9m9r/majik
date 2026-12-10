@@ -15,6 +15,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,22 +32,19 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EnduranceTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private TriggerManager _triggers => _game.Services.Triggers;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public EnduranceTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // ── Shape ─────────────────────────────────────────────────────────────────
@@ -53,7 +52,7 @@ public class EnduranceTests
     [Fact]
     public void Create_HasCorrectShape()
     {
-        var endurance = EnduranceFactory.Create(_alice);
+        var endurance = (Creature)_game.Game.CreateCard(_alice, "Endurance");
 
         endurance.Name.Should().Be("Endurance");
         endurance.BasePower.Should().Be(3);
@@ -98,16 +97,14 @@ public class EnduranceTests
         var endurance = EnduranceInHand(_alice);
 
         var bobGyA = new Creature("Tarmogoyf", "1G", 0, 1) { Owner = _bob };
-        bobGyA.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bobGyA);
+        _game.Place(_bob, bobGyA, ZoneType.Graveyard);
         var bobGyB = new Creature("Dark Confidant", "1B", 2, 1) { Owner = _bob };
-        bobGyB.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bobGyB);
+        _game.Place(_bob, bobGyB, ZoneType.Graveyard);
 
         var bobLibBefore = _bob.Zones.Library.GetCards().Count();
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -159,14 +156,12 @@ public class EnduranceTests
         var endurance = EnduranceInHand(_alice);
 
         var aliceGy1 = new Creature("Wild Mongrel", "1G", 2, 2) { Owner = _alice };
-        aliceGy1.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(aliceGy1);
+        _game.Place(_alice, aliceGy1, ZoneType.Graveyard);
         var aliceGy2 = new Creature("Stinkweed Imp", "2B", 1, 2) { Owner = _alice };
-        aliceGy2.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(aliceGy2);
+        _game.Place(_alice, aliceGy2, ZoneType.Graveyard);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -210,18 +205,16 @@ public class EnduranceTests
         // sends Endurance to the graveyard.
         var endurance = EnduranceInHand(_alice);
         var pitchCard = new Creature("Tarmogoyf", "1G", 0, 1) { Owner = _alice };
-        pitchCard.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(pitchCard);
+        _game.Place(_alice, pitchCard, ZoneType.Hand);
 
         var bobGy = new Creature("Tarmogoyf", "1G", 0, 1) { Owner = _bob };
-        bobGy.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(bobGy);
+        _game.Place(_bob, bobGy, ZoneType.Graveyard);
 
         var evokeCost = new EvokeAlternativeCost(
             ManaCost.Zero, ManaColor.Green, pitchCard);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -273,12 +266,11 @@ public class EnduranceTests
 
         // Seed Bob's library so we can assert it's unchanged.
         var bobLibCard = new Creature("Wild Nacatl", "G", 3, 3) { Owner = _bob };
-        bobLibCard.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(bobLibCard);
+        _game.Place(_bob, bobLibCard, ZoneType.Library);
         var bobLibBefore = _bob.Zones.Library.GetCards().Count();
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -314,9 +306,8 @@ public class EnduranceTests
 
     private Creature EnduranceInHand(Player owner)
     {
-        var e = EnduranceFactory.Create(owner);
-        e.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(e);
+        var e = (Creature)_game.Game.CreateCard(owner, "Endurance");
+        _game.Place(owner, e, ZoneType.Hand);
         return e;
     }
 }

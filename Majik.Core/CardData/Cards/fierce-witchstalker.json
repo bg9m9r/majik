@@ -1,0 +1,23 @@
+{
+  "name": "Fierce Witchstalker",
+  "manaCost": "{2}{G}{G}",
+  "types": ["Creature"],
+  "subtypes": ["Wolf"],
+  "power": 4,
+  "toughness": 4,
+  "keywords": ["Trample"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Food"
+        }
+      ]
+    }
+  ]
+}

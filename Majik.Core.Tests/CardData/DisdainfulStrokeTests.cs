@@ -13,6 +13,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,26 +31,24 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DisdainfulStrokeTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public DisdainfulStrokeTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     [Fact]
     public void Create_HasInstantShape_Blue()
     {
-        var stroke = DisdainfulStrokeFactory.Create(_alice);
+        var stroke = (Instant)_game.Game.CreateCard(_alice, "Disdainful Stroke");
 
         stroke.Name.Should().Be("Disdainful Stroke");
         stroke.HasType(CardType.Instant).Should().BeTrue();
@@ -82,9 +82,8 @@ public class DisdainfulStrokeTests
     [Fact]
     public async Task TargetingManaValue4Spell_CountersIt()
     {
-        var stroke = DisdainfulStrokeFactory.Create(_alice);
-        stroke.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(stroke);
+        var stroke = (Instant)_game.Game.CreateCard(_alice, "Disdainful Stroke");
+        _game.Place(_alice, stroke, ZoneType.Hand);
 
         // Bob casts a mv-4 spell ({2}{U}{U} = mv 4).
         var bobSpellCard = new Instant("Mystic Confluence", "{3}{U}{U}") { Owner = _bob, Controller = _bob };
@@ -93,7 +92,7 @@ public class DisdainfulStrokeTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -111,9 +110,8 @@ public class DisdainfulStrokeTests
     [Fact]
     public async Task TargetingManaValue4ExactSpell_CountersIt()
     {
-        var stroke = DisdainfulStrokeFactory.Create(_alice);
-        stroke.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(stroke);
+        var stroke = (Instant)_game.Game.CreateCard(_alice, "Disdainful Stroke");
+        _game.Place(_alice, stroke, ZoneType.Hand);
 
         // Bob casts an exactly-mv-4 spell ({2}{U}{U} = mv 4).
         var bobSpellCard = new Instant("Cryptic Command", "{1}{U}{U}{U}") { Owner = _bob, Controller = _bob };
@@ -122,7 +120,7 @@ public class DisdainfulStrokeTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -141,9 +139,8 @@ public class DisdainfulStrokeTests
     [Fact]
     public async Task TargetingManaValue3Spell_IsIllegal_CastReversed()
     {
-        var stroke = DisdainfulStrokeFactory.Create(_alice);
-        stroke.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(stroke);
+        var stroke = (Instant)_game.Game.CreateCard(_alice, "Disdainful Stroke");
+        _game.Place(_alice, stroke, ZoneType.Hand);
 
         // Bob casts a mv-3 spell (Cancel {1}{U}{U} = mv 3).
         var bobCancel = new Instant("Cancel", "{1}{U}{U}") { Owner = _bob, Controller = _bob };
@@ -152,7 +149,7 @@ public class DisdainfulStrokeTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         // CR 601.2c — a mana value 3 spell is not a legal target for "target spell with mana value 4 or greater":
@@ -175,7 +172,7 @@ public class DisdainfulStrokeTests
     {
         // With nothing on the stack, the bind effect resolver has nothing
         // valid to point at — confirm the stack is empty and the shape holds.
-        var stroke = DisdainfulStrokeFactory.Create(_alice);
+        var stroke = (Instant)_game.Game.CreateCard(_alice, "Disdainful Stroke");
         _stack.Count.Should().Be(0);
 
         var def = DisdainfulStrokeFactory.BuildDefinition(o => o, _stack);

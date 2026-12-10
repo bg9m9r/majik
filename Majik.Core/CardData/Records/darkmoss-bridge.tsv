@@ -1,0 +1,6 @@
+card	line	proved by	text
+Darkmoss Bridge	hash	f35201f64bcfe100	
+Darkmoss Bridge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Artifact Land
+Darkmoss Bridge	1	family:enters-tapped(this)	This land enters tapped.
+Darkmoss Bridge	2	family:indestructible(this)	Indestructible
+Darkmoss Bridge	3	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.

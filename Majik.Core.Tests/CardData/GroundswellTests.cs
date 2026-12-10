@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,7 +37,7 @@ namespace Majik.Core.Tests.CardData;
 /// check, not a printed trigger — sampled via
 /// <see cref="TurnState.LandEnteredThisTurn(Player)"/>, the same gate
 /// Searing Blaze uses. The pump is a self-on-target
-/// <see cref="Majik.Core.Effects.PumpUntilEndOfTurnEffect"/> (Layer 7c
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c
 /// CR 613.1g) like Giant Growth.
 /// </summary>
 public class GroundswellTests
@@ -172,7 +173,7 @@ public class GroundswellTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { creature });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);

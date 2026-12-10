@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -59,7 +60,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Targeting
 ///
 /// "target player or planeswalker" (CR 115.1 — creatures excluded). The trigger
-/// carries a 1..1 <see cref="TargetRequest"/> whose CandidateGatherer surfaces
+/// carries a 1..1 <see cref="TargetRequest"/> whose target filter surfaces
 /// every live player plus every planeswalker on any battlefield (agent-driven
 /// production path, identical to Viashino Pyromancer). For deterministic unit
 /// tests an optional <paramref name="targetResolver"/> short-circuits the agent
@@ -169,9 +170,9 @@ public static class SpitefulPranksterFactory
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // "another" — exclude Spiteful Prankster itself (CR 603.1).
-            return !ReferenceEquals(e.Card, card);
+            return !ReferenceEquals(e.DepartedCard, card);
         });
 
         TriggeredAbility? diesTrigger = null;
@@ -191,7 +192,7 @@ public static class SpitefulPranksterFactory
                 }
 
                 // CR 608.2b — only Player / Planeswalker are legal targets.
-                if (target is Player || target is Planeswalker)
+                if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                     Fx.DealDamageAny(target, DamageAmount);
             });
 
@@ -204,24 +205,10 @@ public static class SpitefulPranksterFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    // CR 115.1 — legal targets are players and planeswalkers
-                    // only (creatures excluded). Every live player plus every
-                    // planeswalker on any battlefield; the resolve-time
-                    // Player/Planeswalker gate (CR 608.2b) further validates.
-                    CandidateGatherer: ctx =>
-                    {
-                        var candidates = new List<object>(ctx.AllPlayers);
-                        candidates.AddRange(ctx.AllPlayers
-                            .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Planeswalker>());
-                        return candidates;
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Target("target player or planeswalker"),
+                    BotIntent.Burn,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(diesTrigger);

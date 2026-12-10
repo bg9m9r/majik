@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -31,7 +32,8 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class CyclingFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Shape — KeywordAbility marker + activated-ability cost stack
@@ -86,8 +88,7 @@ public class CyclingFactoryTests
     {
         var card = new Card("Krosan Tusker", "{4}{G}");
         card.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        _game.Place(_alice, card, ZoneType.Library);
 
         var ability = CyclingFactory.Build(card, new ManaCostCost("{G}"));
         var discard = ability.Costs.OfType<DiscardSelfCost>().Single();
@@ -106,15 +107,14 @@ public class CyclingFactoryTests
         // Seed library with one card so the draw resolves.
         var topCard = new Card("Lightning Bolt", "{R}");
         topCard.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, topCard, ZoneType.Library);
 
         var card = MakeCardInHand("Krosan Tusker");
         _alice.AddManaToPool(ManaCost.Parse("G"));
 
         var ability = CyclingFactory.Build(card, new ManaCostCost("{G}"));
 
-        // Pay both costs — mirrors SpellCastFlow / AbilityActivator order.
+        // Pay both costs — mirrors SpellCastFlow / ActivationPipeline order.
         foreach (var cost in ability.Costs)
         {
             cost.CanPay(_alice).Should().BeTrue($"{cost.Description}");
@@ -140,8 +140,7 @@ public class CyclingFactoryTests
     {
         var topCard = new Card("Dark Confidant", "{1}{B}");
         topCard.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(_alice, topCard, ZoneType.Library);
 
         var card = MakeCardInHand("Street Wraith (test stub)");
         _alice.LifeTotal = 20;
@@ -170,12 +169,12 @@ public class CyclingFactoryTests
     {
         var topCard = new Card("Lightning Bolt", "{R}");
         topCard.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(topCard);
+        _game.Place(_alice, topCard, ZoneType.Library);
 
         var card = MakeCardInHand("Krosan Tusker");
         _alice.AddManaToPool(ManaCost.Parse("G"));
 
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         CardCycledEvent? captured = null;
         bus.Subscribe<CardCycledEvent>(e => captured = e);
 
@@ -243,8 +242,7 @@ public class CyclingFactoryTests
     {
         var card = new Card(name, "{4}{G}");
         card.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand);
         return card;
     }
 }

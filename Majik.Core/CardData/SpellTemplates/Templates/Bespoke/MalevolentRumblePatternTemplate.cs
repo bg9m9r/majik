@@ -58,6 +58,7 @@ public sealed class MalevolentRumblePatternTemplate : ISpellTemplate
     internal static IReadOnlyList<IEffect> ResolveEffects(Player caster) =>
         new IEffect[] { new Effect("Malevolent Rumble", async ctx =>
         {
+            var youPlayer = ctx.YouOf(caster);
             // CR 701.15 — reveal top 4, may put a permanent card into hand,
             // rest into graveyard. Shared helper handles agent prompting
             // (including the "you may" opt-out + empty-eligible reveal so
@@ -66,17 +67,18 @@ public sealed class MalevolentRumblePatternTemplate : ISpellTemplate
             // see the discarded cards.
             await RevealAndChoose.RevealTopAndChooseAsync(
                 ctx: ctx,
-                caster: caster,
+                caster: youPlayer,
                 count: 4,
                 eligiblePredicate: IsPermanentCard,
                 optional: true,
                 label: "Permanent to put into hand",
                 pickedDestination: ZoneType.Hand,
                 restDestination: ZoneType.Graveyard,
+                reveals: true,
                 sourceTag: "malevolent-rumble").ConfigureAwait(false);
 
             // Token creation is unconditional — not gated on library size.
-            TokenFactory.CreateEldraziSpawn(caster);
+            TokenFactory.CreateEldraziSpawn(youPlayer);
         }) };
 
     // CR 110.1 — permanent card types (artifact, creature, enchantment,

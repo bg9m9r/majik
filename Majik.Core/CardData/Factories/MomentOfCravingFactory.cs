@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -26,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///   via <see cref="BuildSpellDefinition(Player, Func{object, object})"/>.
 ///   Single 1..1 "target creature" <see cref="TargetRequest"/>. On resolution
 ///   (one resolution, both clauses): register a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(-2, -2) on the target creature's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-2, -2) on the target creature's
 ///   <see cref="Creature.ActiveEffects"/> (CR 613 Layer 7c / CR 514.2 —
 ///   expires at EOT), then the spell's controller gains 2 life (CR 119.3).
 ///   The lifegain combines a controller-side effect with the targeted pump,
@@ -79,20 +80,7 @@ public static class MomentOfCravingFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: enumerate every creature live; the
-                    // bot ranks the opponent's biggest small threat via the
-                    // Removal intent. Mirrors DisfigureFactory.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -115,7 +103,7 @@ public static class MomentOfCravingFactory
     {
         // CR 608.2b — the pump can only apply to a creature still on the
         // battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // Register a -2/-2 EOT-scoped Layer 7c effect on the target creature
@@ -124,6 +112,6 @@ public static class MomentOfCravingFactory
         // ContinuousEffectsService), the registration is a silent no-op.
         if (target.ActiveEffects == null) return;
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PowerReduction, ToughnessReduction));
+            PtEffects.PumpUntilEndOfTurn(target, PowerReduction, ToughnessReduction));
     }
 }

@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -43,7 +44,7 @@ public class MortivoreTests
 
     private Creature WireMortivore(Player owner)
     {
-        var morti = MortivoreFactory.Create(owner, _effects, _bus, AllGraveyards);
+        var morti = MortivoreFactory.Create(owner).InGame(_effects, _alice, _bob);
         morti.ActiveEffects = _effects;
         return morti;
     }

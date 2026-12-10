@@ -1,0 +1,4 @@
+card	line	proved by	text
+Aegis of the Heavens	hash	779da97666fba8f8	
+Aegis of the Heavens	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Instant
+Aegis of the Heavens	1	family:target-creature-gets(+1/+7)	Target creature gets +1/+7 until end of turn.

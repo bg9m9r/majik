@@ -12,6 +12,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -26,9 +28,12 @@ namespace Majik.Core.Tests.CardData;
 /// - LTB trigger sacrifices the attached creature on leave-battlefield.
 /// - Static -1/-0 boost via AttachedBoostEffect at Layer 7c.
 /// </summary>
+// Animate Dead is not in the card data, so no game can build it by name: these
+// tests call its factory, with the game's services where they pass one.
 public class AnimateDeadFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void AnimateDead_Identity()
@@ -59,25 +64,19 @@ public class AnimateDeadFactoryTests
     [Fact]
     public void AnimateDead_BuildSpellDefinition_ListsCreatureCardsInGraveyardsAsTargets()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
 
         // Mix of cards in graveyards — only creature cards should be
         // returned as candidates.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(bear);
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, bear, ZoneType.Graveyard);
 
         var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(bolt);
-        bolt.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, bolt, ZoneType.Graveyard);
 
         var giant = new Creature("Hill Giant", "{3}{R}", 3, 3);
-        giant.SetOwner(bob);
-        bob.Zones.Graveyard.AddCard(giant);
-        giant.SetZone(ZoneType.Graveyard);
+        _game.Place(bob, giant, ZoneType.Graveyard);
 
         var aura = AnimateDeadFactory.Create(alice);
 
@@ -88,23 +87,21 @@ public class AnimateDeadFactoryTests
         var request = def.TargetRequests[0];
         request.MinTargets.Should().Be(1);
         request.MaxTargets.Should().Be(1);
-        request.LegalCandidates.Should().Contain(new object[] { bear, giant },
+        request.CandidatesIn(_game.Context(_game.Alice)).Should().Contain(new object[] { bear, giant },
             "creature cards in any graveyard are legal targets (CR 700.6)");
-        request.LegalCandidates.Should().NotContain(bolt,
+        request.CandidatesIn(_game.Context(_game.Alice)).Should().NotContain(bolt,
             "Lightning Bolt is an instant — not a creature card");
     }
 
     [Fact]
     public void AnimateDead_Resolve_ReanimatesChosenCard_AndAttachesAuraToIt()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
 
         var giant = new Creature("Hill Giant", "{3}{R}", 3, 3);
-        giant.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(giant);
-        giant.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, giant, ZoneType.Graveyard);
 
         var aura = AnimateDeadFactory.Create(
             alice, continuousEffects: null, zoneService: zones, eventBus: bus, triggers: null);
@@ -116,7 +113,7 @@ public class AnimateDeadFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new[] { new object[] { giant } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -131,23 +128,19 @@ public class AnimateDeadFactoryTests
     [Fact]
     public void AnimateDead_StaticMinusOneZero_AppliesViaContinuousEffects()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService();
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(alice);
-        bear.SetController(alice);
-        alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bear);
 
         var aura = AnimateDeadFactory.Create(
             alice, continuousEffects: effects, zoneService: null, eventBus: bus, triggers: null);
 
         // Put the aura on the battlefield and attach to the bear so the
         // AttachedBoostEffect's IsActive predicate evaluates true.
-        alice.Zones.Battlefield.AddCard(aura);
-        aura.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, aura);
         aura.AttachTo(bear);
 
         var chars = effects.Compute(bear);
@@ -159,23 +152,19 @@ public class AnimateDeadFactoryTests
     [Fact]
     public void AnimateDead_LTB_SacrificesAttachedCreature_OnLeaveBattlefield()
     {
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var alice = _game.Alice;
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
 
         // Put a creature directly on the battlefield.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(alice);
-        bear.SetController(alice);
-        alice.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, bear);
 
         var aura = AnimateDeadFactory.Create(
             alice, continuousEffects: null, zoneService: zones, eventBus: bus, triggers: null);
 
         // Place aura on the battlefield and attach to bear.
-        alice.Zones.Battlefield.AddCard(aura);
-        aura.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, aura);
         aura.AttachTo(bear);
 
         // Resolve the LTB effect directly: AnimateDead leaves the

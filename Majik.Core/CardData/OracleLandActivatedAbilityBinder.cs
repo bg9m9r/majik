@@ -66,10 +66,16 @@ public static class OracleLandActivatedAbilityBinder
     // Passage conditional-untap rider is detected separately via
     // FabledPassageUntapRider below — its presence flips the effect to the
     // four-or-more-lands variant.
+    //
+    // #4999 — the line may print a mana cost before {T} (Promising Vein, Shire
+    // Terrace and Unexplored Territory with {1}, Warped Landscape with {2}).
+    // The pattern starts at the start of the line and reads that cost: read
+    // from {T} on, it built those lands' abilities with no mana to pay.
     private static readonly Regex BasicLandFetchTapped = new(
+        @"^(?:(?<mana>(?:\{[0-9WUBRGC]+\})+)\s*,\s*)?" +
         @"\{T\}\s*,\s*Sacrifice\s+[^:]+:\s*Search\s+your\s+library\s+for\s+a\s+" +
         @"basic\s+land\s+card\s*,\s*put\s+it\s+onto\s+the\s+battlefield\s+tapped",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Compiled);
 
     // Fabled Passage's printed rider, appended after the tapped-fetch line:
     //   "Then if you control four or more lands, untap that land."
@@ -135,7 +141,7 @@ public static class OracleLandActivatedAbilityBinder
         if (controller == null) throw new ArgumentNullException(nameof(controller));
 
         // Only bind to Land permanents.
-        if (card is not Land land) return false;
+        if (BuiltCard.AsLand(card) is not { } land) return false;
 
         var text = entity.OracleText;
         if (string.IsNullOrWhiteSpace(text)) return false;
@@ -155,10 +161,11 @@ public static class OracleLandActivatedAbilityBinder
         // Expanse) + Fabled Passage's conditional-untap rider. NO "Pay 1 life"
         // in the cost and the basic enters TAPPED — both distinguish this from
         // the Prismatic Vista form below, so ordering is for clarity.
-        if (BasicLandFetchTapped.IsMatch(text))
+        if (BasicLandFetchTapped.Match(text) is { Success: true } tapped)
         {
             var untapsWhenFourLands = FabledPassageUntapRider.IsMatch(text);
-            BindBasicLandFetchTapped(land, controller, untapsWhenFourLands, eventBus);
+            var mana = tapped.Groups["mana"].Success ? tapped.Groups["mana"].Value : null;
+            BindBasicLandFetchTapped(land, controller, untapsWhenFourLands, eventBus, mana);
             return true;
         }
 
@@ -194,13 +201,13 @@ public static class OracleLandActivatedAbilityBinder
             {
                 AdditionalCost.Tap(fetchLand),
                 AdditionalCost.PayLife(1),
-                AdditionalCost.Sacrifice(fetchLand, eventBus),
+                AdditionalCost.Sacrifice(fetchLand),
             },
             effects: new IEffect[]
             {
                 new Effect(
                     $"search library for {subtypeNameA} or {subtypeNameB} and put onto battlefield",
-                    ctx => FetchEffectAsync(ctrl, subtypeA, subtypeB, ctx)),
+                    ctx => FetchEffectAsync(ctx.YouOf(controller), subtypeA, subtypeB, ctx)),
             });
 
         fetchLand.AddAbility(ability);
@@ -224,13 +231,13 @@ public static class OracleLandActivatedAbilityBinder
             {
                 AdditionalCost.Tap(fetchLand),
                 AdditionalCost.PayLife(1),
-                AdditionalCost.Sacrifice(fetchLand, eventBus),
+                AdditionalCost.Sacrifice(fetchLand),
             },
             effects: new IEffect[]
             {
                 new Effect(
                     "search library for a basic land and put onto battlefield",
-                    ctx => BasicLandFetchEffectAsync(ctrl, ctx)),
+                    ctx => BasicLandFetchEffectAsync(ctx.YouOf(controller), ctx)),
             });
 
         fetchLand.AddAbility(ability);
@@ -243,7 +250,7 @@ public static class OracleLandActivatedAbilityBinder
         // binder path matches the (test-only) factory path exactly.
         var candidates = controller.Zones.Library
             .GetCards()
-            .Where(c => c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic))
+            .Where(c => CurrentTypes.HasType(c, CardType.Land) && c.HasSupertype(CardSupertype.Basic))
             .ToList();
 
         var pick = await Majik.Core.Zones.LibrarySearch.PromptOnlyAsync(
@@ -289,7 +296,10 @@ public static class OracleLandActivatedAbilityBinder
     /// not). Mirrors <c>TerramorphicExpanseFactory</c> / <c>FabledPassageFactory</c>
     /// so the live binder path matches the (test-only) factory path exactly.
     /// </summary>
-    private static void BindBasicLandFetchTapped(Land land, Player controller, bool untapsWhenFourLands, IEventBus? eventBus = null)
+    /// <param name="mana">The mana cost printed before {T}, in braces
+    /// ("{1}"); null when the line prints none.</param>
+    private static void BindBasicLandFetchTapped(
+        Land land, Player controller, bool untapsWhenFourLands, IEventBus? eventBus = null, string? mana = null)
     {
         var fetchLand = land;
         var ctrl = controller;
@@ -310,18 +320,20 @@ public static class OracleLandActivatedAbilityBinder
                 // for the bus-less shape path where no service mutated zones.
                 SacrificeToOwnersGraveyard(fetchLand);
 
-                await BasicLandFetchTappedEffectAsync(ctrl, untapsWhenFourLands, ctx)
+                await BasicLandFetchTappedEffectAsync(ctx.YouOf(controller), untapsWhenFourLands, ctx)
                     .ConfigureAwait(false);
             });
+
+        // CR 602.2b — the whole printed cost: the mana, {T} and the sacrifice.
+        var costs = new List<ICost>();
+        if (mana is not null) costs.Add(new ManaCostCost(mana));
+        costs.Add(AdditionalCost.Tap(fetchLand));
+        costs.Add(AdditionalCost.Sacrifice(fetchLand));
 
         fetchAbility = new ActivatedAbility(
             source: fetchLand,
             controller: ctrl,
-            costs: new ICost[]
-            {
-                AdditionalCost.Tap(fetchLand),
-                AdditionalCost.Sacrifice(fetchLand, eventBus),
-            },
+            costs: costs,
             effects: new IEffect[] { fetchEffect });
 
         fetchLand.AddAbility(fetchAbility);
@@ -346,7 +358,7 @@ public static class OracleLandActivatedAbilityBinder
         // CR 205.4a — basic lands are those with the Basic supertype.
         var candidates = controller.Zones.Library
             .GetCards()
-            .Where(c => c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic))
+            .Where(c => CurrentTypes.HasType(c, CardType.Land) && c.HasSupertype(CardSupertype.Basic))
             .ToList();
 
         // CR 701.19a — prompt the agent even on zero candidates so a human
@@ -361,25 +373,7 @@ public static class OracleLandActivatedAbilityBinder
             // of Vigor untap, bounce-land ETB triggers) fire; then apply the
             // printed "tapped" rider (CR 305 / 614).
             var zones = ZoneServiceRegistry.Get(controller);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, controller);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                controller.Zones.Library.RemoveCard(pick);
-                controller.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(controller);
-                if (pick is Permanent perm)
-                {
-                    if (!perm.IsTapped) perm.Tap();
-                }
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, controller, zones);
 
             // Fabled Passage rider: "Then if you control four or more lands,
             // untap that land." The just-fetched land is already on the
@@ -387,11 +381,11 @@ public static class OracleLandActivatedAbilityBinder
             if (untapsWhenFourLands)
             {
                 var landCount = controller.Zones.Battlefield.GetCards()
-                    .Count(c => c.HasType(CardType.Land));
+                    .Count(c => CurrentTypes.HasType(c, CardType.Land));
                 if (landCount >= FabledPassageUntapLandThreshold
-                    && pick is Permanent permUntap && permUntap.IsTapped)
+                    && pick is Permanent permUntap)
                 {
-                    permUntap.Untap();
+                    Majik.Core.Primitives.Fx.Untap(permUntap);
                 }
             }
         }
@@ -425,8 +419,8 @@ public static class OracleLandActivatedAbilityBinder
         // Both paths now match FetchLandCycleFactory.TutorLandToBattlefield.
         var candidates = controller.Zones.Library
             .GetCards()
-            .Where(c => c.HasType(CardType.Land)
-                     && (c.HasSubtype(subtypeA) || c.HasSubtype(subtypeB)))
+            .Where(c => CurrentTypes.HasType(c, CardType.Land)
+                     && (CurrentTypes.HasSubtype(c, subtypeA) || CurrentTypes.HasSubtype(c, subtypeB)))
             .ToList();
 
         // CR 701.19a — LibrarySearch.PromptOnly always prompts the agent

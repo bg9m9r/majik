@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -32,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   2. Deals <c>N</c> damage to the chosen creature via
 ///      <see cref="Fx.DealDamage"/> (CR 119 — damage is "marked" on the
 ///      creature until cleanup, lethal damage triggers SBAs CR 704.5g).
-///   3. Registers a <see cref="PumpUntilEndOfTurnEffect"/>(<c>-N</c>,
+///   3. Registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(<c>-N</c>,
 ///      <c>-N</c>) on the target's <see cref="Creature.ActiveEffects"/>
 ///      (CR 514.2 — expires EOT). Cumulative with the damage half:
 ///      marked damage ≥ effective toughness still triggers lethal
@@ -100,17 +101,7 @@ public static class DefileFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -128,7 +119,7 @@ public static class DefileFactory
     private static void Resolve(Player caster, object target)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (target is not Creature creature) return;
+        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Battlefield) return;
 
         var n = CountSwamps(caster);
@@ -143,6 +134,6 @@ public static class DefileFactory
         // toughness ≤ 0 lethals via 704.5h. Same shape as Last Gasp /
         // Dismember's pure pump path.
         if (creature.ActiveEffects == null) return;
-        creature.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(creature, -n, -n));
+        creature.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(creature, -n, -n));
     }
 }

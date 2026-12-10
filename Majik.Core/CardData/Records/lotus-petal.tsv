@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lotus Petal	hash	7734dabba2fde966	
+Lotus Petal	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{0} Artifact
+Lotus Petal	1	PoolWideningCardsInAGameTests.LotusPetal_IsSacrificedForOneManaOfTheChosenColor, PoolWideningCardsInAGameTests.LotusPetal_SacrificeIsSeen	{T}, Sacrifice this artifact: Add one mana of any color.

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Coldsteel Heart	hash	3747d8c9fd136f5c	
+Coldsteel Heart	0	-	{2} Snow Artifact
+Coldsteel Heart	1	family:enters-tapped(this)	This artifact enters tapped.
+Coldsteel Heart	2	-	As this artifact enters, choose a color.
+Coldsteel Heart	3	-	{T}: Add one mana of the chosen color.

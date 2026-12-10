@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
@@ -40,11 +41,10 @@ namespace Majik.Core.CardData.Factories;
 /// as a self-ETB <see cref="TriggeredAbility"/>
 /// (<see cref="Triggers.OnEnterBattlefieldSelf"/>) whose resolution effect
 /// mirrors <see cref="AncientStirringsFactory"/>'s peek/partition/bottom shape:
-/// peek the top four, take the FIRST card that is neither a creature nor a land
-/// (CR 105 type test) to hand, then re-bottom the rest in a shuffled (random,
-/// CR 701.20a) order. Like Ancient Stirrings, the "may" opt-out and the
-/// agent-driven choice of WHICH eligible card to reveal are v1 deferrals: the
-/// default selector always reveals the first eligible card. Both halves attach
+/// peek the top four; the controller may pick a card that is neither a creature
+/// nor a land (CR 105 type test) to put into their hand, or decline (#4370:
+/// asked through the resolving seat, CR 603.5, 608.2d); then re-bottom the rest
+/// in a shuffled (random, CR 701.20a) order. Both halves attach
 /// to the card via <see cref="Permanent.AddAbility"/> so the centralised ETB
 /// event pump queues them in a real match; the optional
 /// <paramref name="triggers"/> registration mirrors the Offspring analogues for
@@ -110,24 +110,25 @@ public static class ThundertrapTrainerFactory
     {
         var digEffect = new Effect(
             $"{CardName}: look at the top four, may reveal a noncreature/nonland card to hand, rest to the bottom in a random order",
-            () =>
+            async ctx =>
             {
-                var controller = otter.Controller ?? owner;
+                var controller = ctx.You(otter);
                 var lib = controller.Zones.Library;
                 var peeked = lib.GetCards().Take(4).ToList();
                 if (peeked.Count == 0) return;
 
-                // "a noncreature, nonland card" — first eligible among the top
-                // four (CR 105 type test). The "may" opt-out + agent choice of
-                // WHICH eligible card is a v1 deferral (same posture as
-                // AncientStirringsFactory): default to revealing the first.
-                ICard? toHand = null;
-                foreach (var c in peeked)
+                // "You may reveal a noncreature, nonland card" (CR 105 type
+                // test): #4370 — the controller picks one or declines as the
+                // ability resolves (CR 603.5, 608.2d), through the resolving
+                // seat. No seat to ask (a shape-only build): the first.
+                var eligible = peeked.Where(c => !c.HasType(CardType.Creature) && !c.HasType(CardType.Land)).ToList();
+                ICard? toHand = eligible.FirstOrDefault();
+                if (eligible.Count > 0 && ctx.Decisions.IsSeated(controller))
                 {
-                    if (c.HasType(CardType.Creature)) continue;
-                    if (c.HasType(CardType.Land)) continue;
-                    toHand = c;
-                    break;
+                    toHand = await ctx.Decisions.FromLookedAtAsync(
+                        controller, ctx.Game, peeked, eligible,
+                        "noncreature, nonland card", ctx.Ct)
+                        .ConfigureAwait(false);
                 }
 
                 if (toHand != null)
@@ -147,7 +148,6 @@ public static class ThundertrapTrainerFactory
                 foreach (var c in rest)
                 {
                     lib.AddCard(c);
-                    c.SetZone(ZoneType.Library);
                 }
             });
 

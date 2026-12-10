@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TriggeredAbility"/> over <see cref="SpellCastEvent"/> that fires
 ///   whenever this card's controller casts an Instant or Sorcery spell
 ///   (CR 205.3). On resolve it:
-///     * registers a <see cref="PumpUntilEndOfTurnEffect"/>(+3, 0) on Nivix
+///     * registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, 0) on Nivix
 ///       Cyclops' own <see cref="Creature.ActiveEffects"/> (Layer 7c +P/+T,
 ///       end-of-turn-expirable per CR 514.2) — same shape as
 ///       <see cref="WeeDragonautsFactory"/>'s +2/+0, here +3/+0;
@@ -137,7 +137,7 @@ public static class NivixCyclopsFactory
                 // ExpiresAtEndOfTurn flag (Layer 7c). Without a live effects
                 // service the pump silently no-ops.
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
 
                 // CR 508.1a relaxation — permit attacking as though no defender
                 // for the rest of the turn. The flag lives on the Creature, so

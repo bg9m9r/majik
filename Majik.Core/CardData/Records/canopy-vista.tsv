@@ -1,0 +1,4 @@
+card	line	proved by	text
+Canopy Vista	hash	281a61547f163631	
+Canopy Vista	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Forest Plains
+Canopy Vista	1	family:enters-tapped-unless-basic-lands(2)	This land enters tapped unless you control two or more basic lands.

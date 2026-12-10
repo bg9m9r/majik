@@ -1,0 +1,4 @@
+card	line	proved by	text
+Elvish Mystic	hash	030c587a086dbb6e	
+Elvish Mystic	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Elf Druid 1/1
+Elvish Mystic	1	family:tap-for-mana(G)	{T}: Add {G}.

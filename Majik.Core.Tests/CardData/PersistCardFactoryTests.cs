@@ -15,6 +15,9 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
+using Majik.TestSupport;
+using Majik.Core.Tests.Helpers;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -50,7 +53,7 @@ public class PersistCardFactoryTests
         return new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
     }
 
     [Fact]
@@ -86,10 +89,10 @@ public class PersistCardFactoryTests
         var spell = PersistCardFactory.BuildSpellDefinition(_alice, _zones, triggers: null);
         var request = spell.TargetRequests.Should().ContainSingle().Subject;
 
-        request.LegalCandidates.Should().BeEquivalentTo(new object[] { smallGuy, atCap },
+        request.CandidatesIn(ContextResolve.Game(_alice, _alice)).Should().BeEquivalentTo(new object[] { smallGuy, atCap },
             "only creature cards in caster's graveyard with mv ≤ 3 are legal targets");
-        request.LegalCandidates.Should().NotContain(exactlyThree, "mv 4 > 3 — excluded");
-        request.LegalCandidates.Should().NotContain(tooBig, "mv 5 > 3 — excluded");
+        request.CandidatesIn(ContextResolve.Game(_alice, _alice)).Should().NotContain(exactlyThree, "mv 4 > 3 — excluded");
+        request.CandidatesIn(ContextResolve.Game(_alice, _alice)).Should().NotContain(tooBig, "mv 5 > 3 — excluded");
     }
 
     [Fact]

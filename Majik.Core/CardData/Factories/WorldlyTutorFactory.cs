@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -82,19 +83,23 @@ public static class WorldlyTutorFactory
                     static bool Pred(ICard c) => c.HasType(CardType.Creature);
 
                     var candidates = caster.Zones.Library.GetCards().Where(Pred).ToList();
-                    if (candidates.Count == 0) return;
 
                     // Mirror MysticalTutorFactory: agent-driven pick with a
                     // deterministic first-match fallback. The kindLabel is
                     // the prompt string surfaced to the agent so
                     // LibraryPickPolicy can score by oracle wording.
-                    var agent = ctx.AgentFor(caster);
-                    ICard? pick = agent != null
-                        ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                            candidates,
-                            "creature card").ConfigureAwait(false))
-                        : candidates[0];
-                    if (pick == null) return;
+                    var asks = candidates.Count > 0 && ctx.Decisions.IsSeated(caster);
+                    ICard? pick = asks
+                        ? (await ctx.Decisions.SearchLibraryAsync(
+                            caster, ctx.Game, candidates,
+                            "creature card", ctx.Ct).ConfigureAwait(false))
+                        : candidates.FirstOrDefault();
+                    if (pick == null)
+                    {
+                        // The library was searched: it is shuffled all the same.
+                        Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "worldly-tutor");
+                        return;
+                    }
 
                     // CR 701.18 — "reveal that card": surface the found
                     // creature publicly before it moves to the top of library.
@@ -112,7 +117,6 @@ public static class WorldlyTutorFactory
                     // canonical engine convention used elsewhere).
                     Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "worldly-tutor");
                     caster.Zones.Library.InsertCardAt(0, pick);
-                    pick.SetZone(ZoneType.Library);
                 }),
             });
     }

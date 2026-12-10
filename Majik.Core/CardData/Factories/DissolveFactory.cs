@@ -2,11 +2,13 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -69,7 +71,7 @@ public static class DissolveFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target spell", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Spell()),
             },
             EffectFactory: p =>
             {
@@ -92,14 +94,13 @@ public static class DissolveFactory
                         // the pre-agent default sends the peeked card to the
                         // bottom (same fallback as OptFactory / SerumVisionsFactory).
                         var peeked = ScryAction.Peek(caster, 1);
-                        if (peeked.Count == 0) return;
+                        if (ScryAction.NothingToSee(caster, 1, peeked)) return;
 
-                        var agent = ctx.AgentFor(caster);
                         ScryAction.ScryDecision decision;
-                        if (agent != null)
+                        if (ctx.Decisions.IsSeated(caster))
                         {
                             // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                            decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
                         }
                         else
                         {
@@ -107,7 +108,7 @@ public static class DissolveFactory
                                 ToBottom: peeked.ToList(),
                                 TopOrder: Array.Empty<ICard>());
                         }
-                        ScryAction.Apply(caster, peeked.Count, decision);
+                        ScryAction.Apply(caster, 1, decision);
                     }),
                 };
             });

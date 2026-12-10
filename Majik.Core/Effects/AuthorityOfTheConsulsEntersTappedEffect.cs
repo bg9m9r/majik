@@ -54,6 +54,12 @@ public sealed class AuthorityOfTheConsulsEntersTappedEffect
     private readonly IEventBus? _eventBus;
     private readonly Action<CardMovedEvent> _handler;
     private readonly LambdaReplacement<ZoneMoveIntent> _effect;
+
+    /// <summary>#4006 — the replacement itself, for the card-build path, which
+    /// holds it on the game's bus while the source is on the battlefield
+    /// (<c>CardBuildContext.ReplacementsWhileOnBattlefield</c>) instead of
+    /// attaching this event-driven lifecycle.</summary>
+    internal IReplacementEffect<ZoneMoveIntent> Replacement => _effect;
     private bool _attached;
     private bool _registered;
 
@@ -80,12 +86,13 @@ public sealed class AuthorityOfTheConsulsEntersTappedEffect
             applies: (intent, _) =>
                 intent.ToZone == ZoneType.Battlefield
                 && intent.FromZone != ZoneType.Battlefield
-                && intent.Card.HasType(CardType.Creature)
+                && CurrentTypes.HasType(intent.Card, CardType.Creature)
                 && ControlledByOpponentOfSource(intent),
             replace: static (intent, _) =>
                 intent.EntersTapped ? intent : intent with { EntersTapped = true },
             oneShot: false,
-            tag: this);
+            tag: this,
+            source: _source);
     }
 
     /// <summary>Whether the replacement is currently registered.</summary>

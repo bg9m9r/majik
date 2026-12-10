@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ActivatedAbility"/> whose only cost is
 ///   <see cref="SacrificeSelfCost"/>. On resolution it grants every creature
 ///   the controller controls Indestructible until end of turn via
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> (reuses
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> (reuses
 ///   <see cref="BorosCharmFactory"/> mode-1's pattern) and then tempts the
 ///   controller (CR 701.54a) — incrementing the tempt count and designating
 ///   a Ring-bearer through <see cref="Player.TheRingTemptsYou"/>.
@@ -135,18 +135,16 @@ public static class BoromirWardenOfTheTowerFactory
         //   "Whenever an opponent casts a spell, if no mana was spent to
         //    cast it, counter that spell."
         // Gated on (1) the caster is NOT Boromir's controller (opponent),
-        // and (2) the spell's WasFreeCast sentinel. The captured spell is
-        // countered at resolution via Fx.Counter against the live stack.
+        // and (2) the spell's WasFreeCast sentinel. Each firing names its own
+        // spell's card (CR 603.2c) and counters it on the live stack.
         // ----------------------------------------------------------------
-        Majik.Core.Spells.ISpell? capturedFreeSpell = null;
-
-        var counterCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var counterCondition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
             if (e.Spell is not Majik.Core.Spells.Spell s) return false;
             if (!s.WasFreeCast) return false;
             // "an opponent" — only opponents of Boromir's controller (CR 102.5).
             if (ReferenceEquals(s.Controller, card.Controller ?? owner)) return false;
-            capturedFreeSpell = s;
+            if (s.Card is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
@@ -155,9 +153,7 @@ public static class BoromirWardenOfTheTowerFactory
             rc =>
             {
                 var stackInPlay = ResolvingGame.Stack(rc, stack);
-                var spell = capturedFreeSpell;
-                capturedFreeSpell = null;
-                if (spell == null || stackInPlay == null) return;
+                if (stackInPlay == null || ResolvingGame.TriggeringSpell(rc, stackInPlay) is not { } spell) return;
                 Majik.Core.Primitives.Fx.Counter(stackInPlay, spell);
             });
 
@@ -204,18 +200,18 @@ public static class BoromirWardenOfTheTowerFactory
                 {
                     foreach (var creature in controller.Zones.Battlefield
                         .GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .ToList())
                     {
                         continuousEffectsInPlay.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
+                            AbilityEffects.GrantUntilEndOfTurn(creature, "Indestructible"));
                     }
                 }
                 else
                 {
                     foreach (var creature in controller.Zones.Battlefield
                         .GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .ToList())
                     {
                         // Fallback path (no live game CES supplied). Mint the
@@ -230,7 +226,7 @@ public static class BoromirWardenOfTheTowerFactory
                             ? new ContinuousEffectsService(eventBusInPlay)
                             : new ContinuousEffectsService();
                         creature.ActiveEffects.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
+                            AbilityEffects.GrantUntilEndOfTurn(creature, "Indestructible"));
                     }
                 }
 
@@ -239,7 +235,7 @@ public static class BoromirWardenOfTheTowerFactory
                 // creature, overridable via ringBearerChooser).
                 var chosen = ringBearerChooser?.Invoke(controller)
                     ?? controller.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .FirstOrDefault();
                 controller.TheRingTemptsYou(chosen, eventBusInPlay, ResolvingGame.Triggers(ctx, triggers), allPlayersResolver);
                 return ValueTask.CompletedTask;

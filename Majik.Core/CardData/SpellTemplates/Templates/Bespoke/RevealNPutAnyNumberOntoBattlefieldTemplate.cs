@@ -77,28 +77,32 @@ public sealed class RevealNPutAnyNumberOntoBattlefieldTemplate : ISpellTemplate
     private static SpellDefinition RevealNPutAnyNumberSpell(Player caster, int n, bool restToHand) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: _ => new IEffect[] { new Effect("RevealNPutAnyNumberOntoBattlefield", () =>
+        EffectFactory: _ => new IEffect[] { new Effect("RevealNPutAnyNumberOntoBattlefield", async rc =>
         {
-            var revealed = caster.Zones.Library.GetCards().Take(n).ToList();
+            var youPlayer = rc.YouOf(caster);
+            var revealed = youPlayer.Zones.Library.GetCards().Take(n).ToList();
 
             foreach (var card in revealed)
             {
-                caster.Zones.Library.RemoveCard(card);
                 if (IsPermanent(card))
                 {
-                    caster.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
+                    // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                    // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                    // enters, choose") is asked.
+                    await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(card, youPlayer, rc).ConfigureAwait(false);
+                    continue;
                 }
-                else if (restToHand)
+
+                youPlayer.Zones.Library.RemoveCard(card);
+                if (restToHand)
                 {
-                    caster.Zones.Hand.AddCard(card);
+                    youPlayer.Zones.Hand.AddCard(card);
                     card.SetZone(ZoneType.Hand);
                 }
                 else
                 {
                     // Bottomed — append in reveal order (lossy "random order" v1).
-                    caster.Zones.Library.AddCard(card);
-                    card.SetZone(ZoneType.Library);
+                    youPlayer.Zones.Library.AddCard(card);
                 }
             }
         }) });

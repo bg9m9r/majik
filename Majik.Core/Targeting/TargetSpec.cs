@@ -1,120 +1,141 @@
-using Majik.Core.Cards;
-using Majik.Core.Cards.Types;
-using Majik.Core.Players;
-
 namespace Majik.Core.Targeting;
 
 /// <summary>
-/// CR 115 — declarative spec for what a spell or ability can target.
-/// Composable via the fluent builder; predicates evaluated against any
-/// candidate (card or player) at cast time AND at resolution time
-/// (CR 608.2b). Combined with the predicate-form, enumeration helpers
-/// walk game state to find every legal candidate.
+/// #4601 (structural step 7.4) — one target requirement of a spell or ability,
+/// as data (CR 115.1, 601.2c, 602.2b, 603.3d): what can be chosen
+/// (<see cref="Filter"/>), how many (<see cref="Min"/> to <see cref="Max"/>; "up
+/// to" and "any number" have a minimum of 0, CR 115.1d, 601.2c), and the rules
+/// on the choice (<see cref="Rules"/>).
+///
+/// <para>Every question about a target is answered from the spec by
+/// <see cref="TargetEvaluator"/>, one evaluation: the candidates offered when
+/// the spell is cast or the ability is put on the stack (CR 601.2c), the
+/// client's highlight (the prompt carries exactly those candidates), whether
+/// the action can be taken at all (the dry run, CR 601.2c / 602.2b) and whether
+/// a chosen target is still legal as the spell or ability resolves (CR 608.2b).
+/// They cannot disagree.</para>
+///
+/// <para><see cref="Description"/> is the printed phrase. It labels the prompt
+/// and its kind words ("spell", "player", "ability") are the CR 115.1 check
+/// every choice passes (<see cref="TargetCandidateService.IsLegalChoice"/>).</para>
 /// </summary>
-public sealed class TargetSpec
+public sealed record TargetSpec(Selector Filter, int Min, int Max, TargetRules Rules)
 {
-    public string Description { get; }
-    public bool AcceptsCreatures { get; private set; }
-    public bool AcceptsPlayers { get; private set; }
-    public bool AcceptsPlaneswalkers { get; private set; }
-    public bool AcceptsArtifacts { get; private set; }
-    public bool AcceptsEnchantments { get; private set; }
-    public bool AcceptsLands { get; private set; }
-    public Player? RequiredController { get; private set; }
-    public Player? ExcludedController { get; private set; }
+    /// <summary>The printed target phrase ("target creature an opponent controls").</summary>
+    public string Description { get; init; } = string.Empty;
 
-    /// <summary>Custom predicate run after the type filters.</summary>
-    public Func<object, bool>? AdditionalPredicate { get; private set; }
+    /// <summary>A spec read from a printed phrase: the engine's reading of the
+    /// phrase is the filter (<see cref="Selector.Described"/>), and "another"
+    /// in it excludes the source (CR 115.1).</summary>
+    public static TargetSpec Target(string phrase, int min = 1, int max = 1) =>
+        new(Selector.Described(phrase), min, max, TargetRules.FromPhrase(phrase)) { Description = phrase };
 
-    public TargetSpec(string description) { Description = description; }
+    /// <summary>A requirement the phrase reader cannot express yet: the printed
+    /// phrase with its filter written as a static function
+    /// (<see cref="Selector.Custom"/>, counted with it). "Another" in the phrase
+    /// excludes the source, as in <see cref="Target"/>.</summary>
+    public static TargetSpec Matching(
+        string phrase, Func<SelectorView, IReadOnlyList<object>> select, int min = 1, int max = 1) =>
+        new(Selector.Custom(select), min, max, TargetRules.FromPhrase(phrase)) { Description = phrase };
 
-    public TargetSpec AnyCreatureOrPlayer()
-    { AcceptsCreatures = true; AcceptsPlayers = true; return this; }
+    /// <summary><see cref="Matching(string, Func{SelectorView, IReadOnlyList{object}}, int, int)"/>
+    /// for a filter with a parameter
+    /// (<see cref="Selector.Custom{TArgument}"/>).</summary>
+    public static TargetSpec Matching<TArgument>(
+        string phrase, TArgument argument, Func<SelectorView, TArgument, IReadOnlyList<object>> select,
+        int min = 1, int max = 1) =>
+        new(Selector.Custom(argument, select), min, max, TargetRules.FromPhrase(phrase)) { Description = phrase };
 
-    public TargetSpec AnyTarget()
-    {
-        AcceptsCreatures = AcceptsPlayers = AcceptsPlaneswalkers = true;
-        return this;
-    }
+    /// <summary>A choice among objects an effect has already worked out, raised
+    /// as it resolves or as a spell's definition is built
+    /// (<see cref="Selector.Objects"/>).</summary>
+    public static TargetSpec Among(string phrase, IReadOnlyList<object> objects, int min = 1, int max = 1) =>
+        new(Selector.Objects(objects), min, max, TargetRules.FromPhrase(phrase)) { Description = phrase };
 
-    public TargetSpec Creatures() { AcceptsCreatures = true; return this; }
-    public TargetSpec Players() { AcceptsPlayers = true; return this; }
-    public TargetSpec Planeswalkers() { AcceptsPlaneswalkers = true; return this; }
-    public TargetSpec Artifacts() { AcceptsArtifacts = true; return this; }
-    public TargetSpec Enchantments() { AcceptsEnchantments = true; return this; }
-    public TargetSpec Lands() { AcceptsLands = true; return this; }
+    // ---- Builders for the common shapes (the histogram in #4601's PR). Each
+    // reads exactly what the phrase says through the one engine reading, so a
+    // builder and a template that prints the same phrase agree by construction.
 
-    public TargetSpec ControlledBy(Player p) { RequiredController = p; return this; }
-    public TargetSpec NotControlledBy(Player p) { ExcludedController = p; return this; }
+    /// <summary>"target creature".</summary>
+    public static TargetSpec Creature() => Target("target creature");
+    /// <summary>"target creature you control".</summary>
+    public static TargetSpec CreatureYouControl() => Target("target creature you control");
+    /// <summary>"target creature you don't control".</summary>
+    public static TargetSpec CreatureYouDontControl() => Target("target creature you don't control");
+    /// <summary>"target creature an opponent controls".</summary>
+    public static TargetSpec CreatureAnOpponentControls() => Target("target creature an opponent controls");
+    /// <summary>"any target" (CR 115.4: a creature, a player, a planeswalker or a battle).</summary>
+    public static TargetSpec AnyTarget() => Target("any target");
+    /// <summary>"target player".</summary>
+    public static TargetSpec Player() => Target("target player");
+    /// <summary>"target opponent".</summary>
+    public static TargetSpec Opponent() => Target("target opponent");
+    /// <summary>"target planeswalker".</summary>
+    public static TargetSpec Planeswalker() => Target("target planeswalker");
+    /// <summary>"target creature or planeswalker".</summary>
+    public static TargetSpec CreatureOrPlaneswalker() => Target("target creature or planeswalker");
+    /// <summary>"target permanent".</summary>
+    public static TargetSpec Permanent() => Target("target permanent");
+    /// <summary>"target nonland permanent".</summary>
+    public static TargetSpec NonlandPermanent() => Target("target nonland permanent");
+    /// <summary>"target artifact".</summary>
+    public static TargetSpec Artifact() => Target("target artifact");
+    /// <summary>"target enchantment".</summary>
+    public static TargetSpec Enchantment() => Target("target enchantment");
+    /// <summary>"target artifact or enchantment".</summary>
+    public static TargetSpec ArtifactOrEnchantment() => Target("target artifact or enchantment");
+    /// <summary>"target land".</summary>
+    public static TargetSpec Land() => Target("target land");
+    /// <summary>"target spell".</summary>
+    public static TargetSpec Spell() => Target("target spell");
+    /// <summary>"target creature spell".</summary>
+    public static TargetSpec CreatureSpell() => Target("target creature spell");
+    /// <summary>"target noncreature spell".</summary>
+    public static TargetSpec NoncreatureSpell() => Target("target noncreature spell");
 
-    public TargetSpec Where(Func<object, bool> predicate)
-    { AdditionalPredicate = predicate; return this; }
+    /// <summary>"up to <paramref name="n"/>" of this spec (CR 115.1d, 601.2c): a minimum of 0.</summary>
+    public TargetSpec UpTo(int n) => this with { Min = 0, Max = n };
 
-    /// <summary>Test whether the candidate satisfies type + controller +
-    /// predicate filters (untargetability is enforced separately by
-    /// <see cref="TargetLegality"/>).</summary>
-    public bool Matches(object candidate)
-    {
-        if (candidate is Player) return AcceptsPlayers
-            && AdditionalPredicateOk(candidate);
+    /// <summary>Exactly <paramref name="n"/> targets ("two target creatures").</summary>
+    public TargetSpec Exactly(int n) => this with { Min = n, Max = n };
 
-        if (candidate is not ICard card) return false;
+    /// <summary>"another …" (CR 115.1): the source is not a candidate.</summary>
+    public TargetSpec Another() => this with { Rules = Rules with { NotItsSource = true } };
 
-        // CR 115.4 / 613.1c / 711 — classify the creature / planeswalker
-        // type slots by the EFFECTIVE (layer-computed) characteristics, not the
-        // lingering printed C# instance type. A creature-front transform DFC
-        // flipped to its planeswalker BACK face (Ral, Monsoon Mage // Ral,
-        // Leyline Prodigy) is still a Creature instance whose printed
-        // HasType(Creature) reads true and HasType(Planeswalker) reads false,
-        // yet it is EFFECTIVELY a planeswalker (carries a transient loyalty
-        // body, CR 306.5b) and NOT a creature. Without this widening a "target
-        // planeswalker" / "any target" removal spell could never OFFER such a
-        // permanent (the candidate-gather half of the v1-deferral), while a
-        // "target creature"-only spell would wrongly offer it. An animated
-        // non-creature (a manland computing as a creature via a Layer-4 grant)
-        // is symmetrically offered as a creature. Non-Permanent cards (and the
-        // artifact / enchantment / land slots) keep the printed-type check.
-        var matchesCreature = AcceptsCreatures && IsEffectivelyCreature(card);
-        var matchesPlaneswalker = AcceptsPlaneswalkers && IsEffectivelyPlaneswalker(card);
+    /// <summary>"any other target" (Arc Trail): not a target of the earlier
+    /// requirement <paramref name="requirement"/> (CR 601.2c).</summary>
+    public TargetSpec DistinctFrom(int requirement) => this with { Rules = Rules with { DistinctFromRequest = requirement } };
 
-        var typeOk =
-            matchesCreature ||
-            matchesPlaneswalker ||
-            (AcceptsArtifacts && card.HasType(CardType.Artifact)) ||
-            (AcceptsEnchantments && card.HasType(CardType.Enchantment)) ||
-            (AcceptsLands && card.HasType(CardType.Land));
-        if (!typeOk) return false;
+    /// <summary>"target creature that player controls" (Searing Blaze): controlled
+    /// by the earlier requirement <paramref name="requirement"/>'s pick (CR 601.2c).</summary>
+    public TargetSpec ControlledByPickOf(int requirement) => this with { Rules = Rules with { ControlledByRequest = requirement } };
+}
 
-        if (RequiredController != null && !ReferenceEquals(card.Controller, RequiredController))
-            return false;
-        if (ExcludedController != null && ReferenceEquals(card.Controller, ExcludedController))
-            return false;
+/// <summary>
+/// #4601 — the rules on choosing a requirement's targets that are not a property
+/// of each object alone (CR 115.1, 601.2c).
+/// </summary>
+/// <param name="NotItsSource">"another target …": the spell's or ability's own
+/// source is not a candidate.</param>
+/// <param name="DistinctFromRequest">"any other target": not one of the targets
+/// chosen for that earlier requirement (index among the spell's or ability's
+/// requirements).</param>
+/// <param name="ControlledByRequest">"target creature that player controls":
+/// controlled by the player that earlier requirement chose (or that
+/// planeswalker's controller).</param>
+public sealed record TargetRules(
+    bool NotItsSource = false,
+    int? DistinctFromRequest = null,
+    int? ControlledByRequest = null)
+{
+    /// <summary>No rule beyond the filter.</summary>
+    public static TargetRules None { get; } = new();
 
-        return AdditionalPredicateOk(candidate);
-    }
+    private static readonly System.Text.RegularExpressions.Regex AnotherRx = new(
+        @"\banother\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    private bool AdditionalPredicateOk(object c) =>
-        AdditionalPredicate == null || AdditionalPredicate(c);
-
-    /// <summary>
-    /// CR 613.1c / 711 — effective creature classification. A
-    /// <see cref="Permanent"/> defers to
-    /// <see cref="Permanent.IsEffectivelyCreature"/> (layer-computed, so a
-    /// flipped planeswalker-back DFC is NOT a creature and an animated land
-    /// IS); any other card (stack object, off-battlefield card) falls back to
-    /// the printed <see cref="Card.HasType"/> flag.
-    /// </summary>
-    private static bool IsEffectivelyCreature(ICard card) =>
-        card is Permanent p ? p.IsEffectivelyCreature() : card.HasType(CardType.Creature);
-
-    /// <summary>
-    /// CR 306.5b / 711 — effective planeswalker classification. A
-    /// <see cref="Permanent"/> defers to
-    /// <see cref="Permanent.IsEffectivePlaneswalker"/> (true for a real
-    /// planeswalker OR a creature-front DFC flipped to its planeswalker back
-    /// carrying a transient loyalty body); any other card falls back to the
-    /// printed <see cref="Card.HasType"/> flag.
-    /// </summary>
-    private static bool IsEffectivelyPlaneswalker(ICard card) =>
-        card is Permanent p ? p.IsEffectivePlaneswalker() : card.HasType(CardType.Planeswalker);
+    /// <summary>The rules a printed phrase states: "another" excludes the source.</summary>
+    public static TargetRules FromPhrase(string? phrase) =>
+        AnotherRx.IsMatch(phrase ?? string.Empty) ? new TargetRules(NotItsSource: true) : None;
 }

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Wastewood Verge	hash	7bac57e8bd04a44e	
+Wastewood Verge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Wastewood Verge	1	DeckLandLinesInAGameTests.WastewoodVerge_TapsForGreen, family:tap-for-mana(G)	{T}: Add {G}.
+Wastewood Verge	2	DeckLandLinesInAGameTests.WastewoodVerge_TapsForBlack_OnlyWithASwampOrAForest	{T}: Add {B}. Activate only if you control a Swamp or a Forest.

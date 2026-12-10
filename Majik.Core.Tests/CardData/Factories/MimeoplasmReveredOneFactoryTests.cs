@@ -107,8 +107,8 @@ public class MimeoplasmReveredOneFactoryTests
         // Both creature cards exiled + linked to this Mimeoplasm.
         grizzly.Zone.Should().Be(ZoneType.Exile);
         elf.Zone.Should().Be(ZoneType.Exile);
-        grizzly.ExiledWith.Should().Be(m.InstanceId);
-        elf.ExiledWith.Should().Be(m.InstanceId);
+        m.CardsExiledWithThis.Should().Contain(grizzly);
+        m.CardsExiledWithThis.Should().Contain(elf);
 
         // 3 counters per creature card exiled = 6.
         m.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(6);
@@ -187,7 +187,7 @@ public class MimeoplasmReveredOneFactoryTests
             c.SetZone(ZoneType.Exile);
             _alice.Zones.Exile.AddCard(c);
         }
-        linked.SetExiledWith(m.InstanceId);
+        m.RecordExiledBy(m.Ref, linked);
 
         var candidates = MimeoplasmReveredOneFactory.ExiledWithThis(m);
         candidates.Should().ContainSingle().Which.Should().BeSameAs(linked);
@@ -211,7 +211,7 @@ public class MimeoplasmReveredOneFactoryTests
             { Owner = _alice, Controller = _alice };
         beast.SetZone(ZoneType.Exile);
         _alice.Zones.Exile.AddCard(beast);
-        beast.SetExiledWith(m.InstanceId);
+        m.RecordExiledBy(m.Ref, beast);
 
         var ability = CopyAbility(m);
         ability.SetChosenTargets(new[] { new object[] { beast } });

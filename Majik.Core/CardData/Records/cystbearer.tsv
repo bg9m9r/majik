@@ -1,0 +1,4 @@
+card	line	proved by	text
+Cystbearer	hash	204f127ef44621d4	
+Cystbearer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Phyrexian Beast 2/3
+Cystbearer	1	family:infect(this)	Infect

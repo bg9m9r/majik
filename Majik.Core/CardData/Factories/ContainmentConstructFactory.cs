@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -150,20 +151,21 @@ public static class ContainmentConstructFactory
         // ----------------------------------------------------------------
         ICard? capturedDiscard = null;
 
-        var discardCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var discardCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Hand) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
             // "Nonland card" — CR 109.3 / 305. Multi-type cards that
             // include Land (artifact lands etc.) are still lands per
             // CR 305.7 and do NOT fire this trigger.
-            if (e.Card.HasType(CardType.Land)) return false;
+            if (e.ArrivedCard.HasType(CardType.Land)) return false;
             // "You discard" — gate to Construct's controller (CR 109.5).
             // The discarded card's owner is the discarder.
-            if (!ReferenceEquals(e.Card.Owner, card.Controller ?? owner))
+            if (!ReferenceEquals(e.ArrivedCard.Owner, card.Controller ?? owner))
                 return false;
 
-            capturedDiscard = e.Card;
+            capturedDiscard = e.ArrivedCard;
+            if (e.ArrivedCard is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
@@ -171,7 +173,10 @@ public static class ContainmentConstructFactory
             $"{CardName}: may exile discarded card + grant may-play-this-turn",
             async ctx =>
             {
-                var discarded = capturedDiscard;
+                // CR 400.7 — "that card" is the card as it was discarded.
+                var discarded = ctx.TriggeringObject is { Card: var named }
+                    ? ctx.TriggeringCardIsStillThatCard(named, ZoneType.Graveyard) ? named : null
+                    : capturedDiscard;
                 capturedDiscard = null;
                 await ResolveDiscardTriggerAsync(discarded, card, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
             });
@@ -203,7 +208,7 @@ public static class ContainmentConstructFactory
     {
         if (discarded == null) return;
 
-        var controller = card.Controller ?? owner;
+        var controller = ctx.You(card);
         if (!await ShouldExileDiscardAsync(discarded, controller, ctx).ConfigureAwait(false)) return;
 
         if (!MoveDiscardToExile(discarded)) return;
@@ -218,11 +223,11 @@ public static class ContainmentConstructFactory
 
     private static async ValueTask<bool> ShouldExileDiscardAsync(ICard discarded, Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
         // CR 603.1 may-clause. Default auto-accept (BotIntent.CardAdvantage)
         // so tests with no agent registered take the upside branch.
-        if (agent == null) return true;
-        return await agent.ChooseOptionalAsync(
+        if (!ctx.Decisions.IsSeated(controller)) return true;
+        return await ctx.Decisions.MayAsync(
+            controller, ctx.Game,
             $"Exile {discarded.Name} discarded by {controller.Name}?",
             BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
     }

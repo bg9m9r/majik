@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -39,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Battlefield → Graveyard transition (via
 ///   <see cref="Triggers.OnDies"/>). Declares a 1..1
 ///   <see cref="TargetRequest"/> for "target creature" with a
-///   <see cref="TargetRequest.CandidateGatherer"/> enumerating every
+///   target filter enumerating every
 ///   creature on every player's battlefield at resolution. On resolution
 ///   the "you may" is consulted via <see cref="IPlayerAgent.ChooseYesNoAsync"/>
 ///   when an agent is supplied (auto-accepts otherwise — same legacy
@@ -147,7 +148,7 @@ public static class NecropedeFactory
 
         var diesEffect = Effect.WithContext(
             $"{CardName}: may put a -1/-1 counter on target creature",
-            rc => ResolveDeathCounter(card, owner, diesTrigger, ResolvingGame.Replacements(rc, replacements), agent));
+            rc => ResolveDeathCounter(card, rc.You(card), diesTrigger, ResolvingGame.Replacements(rc, replacements), agent));
 
         diesTrigger = new TriggeredAbility(
             source: card,
@@ -161,17 +162,15 @@ public static class NecropedeFactory
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(diesTrigger);
@@ -192,7 +191,7 @@ public static class NecropedeFactory
     /// </summary>
     private static void ResolveDeathCounter(
         Creature necropede,
-        Player owner,
+        Player you,
         TriggeredAbility? trigger,
         ReplacementBus? replacements,
         IPlayerAgent? agent)
@@ -210,9 +209,9 @@ public static class NecropedeFactory
 
         // 2) Deterministic fallback — first opponent creature on the
         //    controller's local view (no live GameContext here).
-        picked ??= owner.Zones.Battlefield.GetCards()
+        picked ??= you.Zones.Battlefield.GetCards()
             .OfType<Creature>()
-            .FirstOrDefault(c => !ReferenceEquals(c.Controller, owner));
+            .FirstOrDefault(c => !ReferenceEquals(c.Controller, you));
 
         if (picked == null) return;
 
@@ -220,15 +219,8 @@ public static class NecropedeFactory
         if (picked.Zone != ZoneType.Battlefield) return;
         if (!picked.HasType(CardType.Creature)) return;
 
-        // "You may" — CR 117.x. Default posture is accept on
-        // BotIntent.Removal; null-agent path auto-accepts (legacy).
-        if (agent != null)
-        {
-            var yes = agent.ChooseOptionalAsync(
-                "Put a -1/-1 counter on target creature?",
-                BotIntent.Removal, CardName).GetAwaiter().GetResult();
-            if (!yes) return;
-        }
+        // CR 603.5 — "you may" is asked by the trigger itself as it resolves
+        // (OptionalTriggerBinder, #4141); a no never reaches this body.
 
         // CR 122 / CR 614 — counter placement routed through
         // CountersService so any replacement-bus rewrites apply.

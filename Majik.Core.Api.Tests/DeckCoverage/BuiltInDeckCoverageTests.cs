@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -11,14 +12,16 @@ namespace Majik.Core.Api.Tests.DeckCoverage;
 /// Every card of every built-in deck, judged in a real game
 /// (<see cref="DeckCoverage"/>), against the checked-in tables next to this
 /// file: <c>deck-coverage.tsv</c> (deck, card, status), <c>card-lines.tsv</c>
-/// (each printed ability line: present, absent or cannot tell) and the
-/// generated <c>deck-coverage.md</c> summary. The test fails when reality
+/// (each printed ability line: present, absent or cannot tell). The per-deck
+/// summary is written to the test output and the CI job summary, not checked
+/// in (#4869: its totals changed with every card fix). The test fails when reality
 /// differs from the tables in either direction: a card that breaks fails, and
 /// a card that starts working fails until the tables are regenerated, so the
 /// list of defects can only shrink deliberately. Regenerate with
 /// <c>MAJIK_UPDATE_DECK_COVERAGE=1</c>.
 /// </summary>
 [Trait("Category", "DeckCoverage")]
+[Trait("Category", "Guard")]
 public class BuiltInDeckCoverageTests(ITestOutputHelper output)
 {
     private static string Here([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
@@ -57,8 +60,16 @@ public class BuiltInDeckCoverageTests(ITestOutputHelper output)
         {
             ["deck-coverage.tsv"] = DeckCoverage.DeckTable(entries, sorted),
             ["card-lines.tsv"] = DeckCoverage.LineTable(sorted),
-            ["deck-coverage.md"] = DeckCoverage.Summary(entries, sorted),
         };
+        // #4869 — the per-deck totals are derived here, not checked in: every
+        // card fix changed them, so every two card fixes conflicted.
+        var summary = DeckCoverage.Summary(entries, sorted);
+        if (only is null)
+        {
+            output.WriteLine(summary);
+            if (Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } stepSummary)
+                File.AppendAllText(stepSummary, summary + "\n");
+        }
         if (only is not null)
         {
             foreach (var line in actual["deck-coverage.tsv"].Split('\n')) output.WriteLine(line);
@@ -79,8 +90,8 @@ public class BuiltInDeckCoverageTests(ITestOutputHelper output)
             foreach (var l in added.Take(40)) output.WriteLine($"{file} actual:   {l}");
             (gone.Count + added.Count).Should().Be(0,
                 $"{file} must match the real game exactly ({gone.Count} checked-in rows differ, {added.Count} new): " +
-                "a card that got worse is a regression; one that got better must be recorded by regenerating the tables " +
-                "with MAJIK_UPDATE_DECK_COVERAGE=1");
+                "a card that got worse is a regression; one that got better must be recorded: " +
+                GeneratedTables.HowToRegenerate("coverage"));
         }
     }
 }

@@ -7,8 +7,10 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -25,11 +27,12 @@ namespace Majik.Core.Tests.CardData;
 ///   - animates to a <see cref="CardSubtype.Blinkmoth"/> body (no infect),
 ///   - adds a third <b>{1}, {T}: target Blinkmoth creature gets +1/+1 EOT</b>
 ///     activated ability, modelled with the Shadowspear target-creature
-///     pattern + the shared <see cref="PumpUntilEndOfTurnEffect"/> primitive.
+///     pattern + the shared <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> primitive.
 /// </summary>
 public class BlinkmothNexusTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Card identity + dispatch
@@ -38,7 +41,7 @@ public class BlinkmothNexusTests
     [Fact]
     public void BlinkmothNexus_IsPlainLand_WithCorrectIdentity()
     {
-        var land = BlinkmothNexusFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Blinkmoth Nexus");
 
         land.HasType(CardType.Land).Should().BeTrue();
         land.HasType(CardType.Creature).Should().BeFalse("printed shape is plain Land");
@@ -72,7 +75,7 @@ public class BlinkmothNexusTests
     [Fact]
     public void BlinkmothNexus_TapForColorless_TapsLandAndProducesOneGeneric()
     {
-        var land = BlinkmothNexusFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Blinkmoth Nexus");
 
         var manaAbility = land.Abilities.OfType<ManaAbility>().Single();
 
@@ -97,9 +100,9 @@ public class BlinkmothNexusTests
     [Fact]
     public void Animate_RegistersLayer4Effect_GrantingArtifactCreatureBlinkmothFlying()
     {
-        var effects = new ContinuousEffectsService();
-        var land = BlinkmothNexusFactory.Create(_alice, effects);
-        land.SetZone(ZoneType.Battlefield);
+        var effects = _game.Services.Effects;
+        var land = (Land)_game.Game.CreateCard(_alice, "Blinkmoth Nexus");
+        _game.Place(_alice, land);
 
         var animate = BlinkmothNexusFactory.GetAnimateAbility(land);
         animate.Resolve();
@@ -129,9 +132,9 @@ public class BlinkmothNexusTests
     [Fact]
     public void Animate_EndOfTurnExpiration_RevertsLand()
     {
-        var effects = new ContinuousEffectsService();
-        var land = BlinkmothNexusFactory.Create(_alice, effects);
-        land.SetZone(ZoneType.Battlefield);
+        var effects = _game.Services.Effects;
+        var land = (Land)_game.Game.CreateCard(_alice, "Blinkmoth Nexus");
+        _game.Place(_alice, land);
 
         BlinkmothNexusFactory.GetAnimateAbility(land).Resolve();
 
@@ -159,7 +162,7 @@ public class BlinkmothNexusTests
     [Fact]
     public void PumpAbility_HasCorrectCostShape_ManaAndTapAndOneTarget()
     {
-        var land = BlinkmothNexusFactory.Create(_alice);
+        var land = (Land)_game.Game.CreateCard(_alice, "Blinkmoth Nexus");
 
         var pump = BlinkmothNexusFactory.GetPumpAbility(land);
 
@@ -174,9 +177,9 @@ public class BlinkmothNexusTests
     [Fact]
     public void PumpAbility_OnResolution_RegistersPlusOnePlusOneUntilEndOfTurn()
     {
-        var effects = new ContinuousEffectsService();
-        var land = BlinkmothNexusFactory.Create(_alice, effects);
-        land.SetZone(ZoneType.Battlefield);
+        var effects = _game.Services.Effects;
+        var land = (Land)_game.Game.CreateCard(_alice, "Blinkmoth Nexus");
+        _game.Place(_alice, land);
 
         // A target Blinkmoth creature on the battlefield (e.g. another
         // animated Blinkmoth Nexus). Use a plain creature primed with the
@@ -188,7 +191,7 @@ public class BlinkmothNexusTests
         };
         target.SetOwner(_alice);
         target.SetController(_alice);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, target);
 
         var pump = BlinkmothNexusFactory.GetPumpAbility(land);
         pump.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
@@ -196,7 +199,7 @@ public class BlinkmothNexusTests
 
         // A +1/+1 EOT pump is registered against the target's effects.
         var registered = GetRegisteredEffects(effects)
-            .OfType<ManlandCyclePumpEffect>()
+            .PumpsUntilEndOfTurn()
             .SingleOrDefault();
         registered.Should().NotBeNull("the pump registers a +1/+1 until-end-of-turn effect on the target");
 
@@ -215,8 +218,9 @@ public class BlinkmothNexusTests
     public void PumpAbility_NoEffectsService_NoOp_DoesNotThrow()
     {
         // Single-arg dispatcher path — no ContinuousEffectsService wired.
+        // The premise is the single-argument factory, which wires no services.
         var land = BlinkmothNexusFactory.Create(_alice);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var pump = BlinkmothNexusFactory.GetPumpAbility(land);
         // No target primed + no effects service — resolving must not throw.

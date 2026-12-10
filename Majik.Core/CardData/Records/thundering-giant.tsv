@@ -1,0 +1,4 @@
+card	line	proved by	text
+Thundering Giant	hash	e1866248df7a372b	
+Thundering Giant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R}{R} Creature — Giant 4/3
+Thundering Giant	1	family:combat-keyword(haste)	Haste

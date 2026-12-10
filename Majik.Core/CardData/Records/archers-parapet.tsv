@@ -1,0 +1,5 @@
+card	line	proved by	text
+Archers' Parapet	hash	3ef0a61e038cb0e8	
+Archers' Parapet	0	-	{1}{G} Creature — Wall 0/5
+Archers' Parapet	1	family:combat-keyword(defender)	Defender
+Archers' Parapet	2	-	{1}{B}, {T}: Each opponent loses 1 life.

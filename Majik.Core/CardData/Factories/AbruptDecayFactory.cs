@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -20,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant shape, mana cost {B}{G}, owner / controller.
 /// - <b>Can't be countered</b> — a <see cref="KeywordAbility"/> marker
 ///   "Can't Be Countered" is attached to the card shape (structural;
-///   actual enforcement via SpellCaster / StackResolver is deferred —
+///   actual enforcement via CastPipeline / StackResolver is deferred —
 ///   same posture as Veil of Summer's turn-scoped uncounterable rider
 ///   and Force of Will's text interaction). See
 ///   <see cref="CantBeCounteredMarker"/>.
@@ -46,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - <b>Can't-be-countered enforcement</b>: the keyword marker is attached
 ///   but counter effects (Force of Negation, Mana Leak, etc.) do not yet
-///   consult it at the StackResolver / SpellCaster layer. See
+///   consult it at the StackResolver / CastPipeline layer. See
 ///   <c>CastingRestrictions.SpellsCannotBeCountered</c> as the existing
 ///   precedent for the wiring pattern.
 /// </summary>
@@ -92,10 +93,8 @@ public static class AbruptDecayFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target nonland permanent with mana value 3 or less",
-                    1, 1,
-                    Array.Empty<object>(),
+                TargetRequest.For(
+                    TargetSpec.Target("target nonland permanent with mana value 3 or less"),
                     BotIntent.Removal),
             },
             EffectFactory: chosen =>

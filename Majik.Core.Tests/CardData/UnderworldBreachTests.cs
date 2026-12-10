@@ -200,7 +200,7 @@ public class UnderworldBreachTests
     }
 
     [Fact]
-    public void Breach_EndStepOnOpponentsTurn_DoesNotSacrifice()
+    public void Breach_EndStepTrigger_FiresOnAnOpponentsEndStep_NotOnAnUpkeep()
     {
         var stack = new Majik.Core.Stack.Stack(_bus);
         var triggers = new TriggerManager(stack, _bus);
@@ -210,12 +210,11 @@ public class UnderworldBreachTests
         ub.SetZone(ZoneType.Library);
         _zones.MoveCard(ub, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        _bus.Publish(new StepStartedEvent(StepStateType.End, _bob));
         _bus.Publish(new StepStartedEvent(StepStateType.Upkeep, _alice));
+        triggers.PendingCount.Should().Be(0, "an upkeep is not the end step");
 
-        triggers.PendingCount.Should().Be(0,
-            "the trigger only fires on the controller's End step");
-        ub.Zone.Should().Be(ZoneType.Battlefield);
+        _bus.Publish(new StepStartedEvent(StepStateType.End, _bob));
+        triggers.PendingCount.Should().Be(1, "\"the end step\" is every player's (CR 513.1a)");
     }
 
     [Fact]
@@ -235,5 +234,30 @@ public class UnderworldBreachTests
             "Alice's graveyard card is granted escape");
         bobCard.RuntimeEscapeCost.Should().BeNull(
             "the grant is scoped to the controller's graveyard");
+    }
+
+    // CR 400.7 — a card that left the graveyard and came back is a new object;
+    // Breach gives it escape like any other nonland card that arrives.
+    [Fact]
+    public void Breach_ACardThatArrivesInTheGraveyard_HasEscape()
+    {
+        var ub = UnderworldBreachFactory.Create(_alice, _bus, triggers: null);
+        ub.SetZone(ZoneType.Library);
+        _zones.MoveCard(ub, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var bolt = new Instant("Bolt", "{R}") { Owner = _alice };
+        bolt.SetZone(ZoneType.Hand);
+        _alice.Zones.Hand.AddCard(bolt);
+
+        _zones.MoveCard(bolt, ZoneType.Hand, ZoneType.Graveyard);
+        bolt.RuntimeEscapeCost.Should().NotBeNull();
+
+        _zones.MoveCard(bolt, ZoneType.Graveyard, ZoneType.Stack);
+        _zones.MoveCard(bolt, ZoneType.Stack, ZoneType.Graveyard);
+        bolt.RuntimeEscapeCost.Should().NotBeNull("it escaped once and may again");
+
+        _zones.MoveCard(ub, ZoneType.Battlefield, ZoneType.Graveyard);
+        _zones.MoveCard(bolt, ZoneType.Graveyard, ZoneType.Hand);
+        _zones.MoveCard(bolt, ZoneType.Hand, ZoneType.Graveyard);
+        bolt.RuntimeEscapeCost.Should().BeNull("Breach is gone");
     }
 }

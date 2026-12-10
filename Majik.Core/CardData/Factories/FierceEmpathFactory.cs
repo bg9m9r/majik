@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -94,7 +95,7 @@ public static class FierceEmpathFactory
             $"{CardName}: search a creature (mana value >= {MinManaValue}) -> hand, then shuffle",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return TutorOneBigCreatureToHandAsync(controller, ctx);
             });
 
@@ -126,15 +127,14 @@ public static class FierceEmpathFactory
             c.HasType(CardType.Creature)
             && ValueObjects.ManaCost.Parse(c.ManaCost).TotalValue >= MinManaValue;
 
-        var agent = ctx.AgentFor(player);
-
         var candidates = player.Zones.Library.GetCards().Where(IsEligible).ToList();
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "creature card with mana value 6 or greater to put into your hand")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, candidates,
+                    "creature card with mana value 6 or greater to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

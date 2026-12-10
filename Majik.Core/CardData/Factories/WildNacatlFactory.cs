@@ -168,6 +168,11 @@ public static class WildNacatlFactory
             // reading its characteristics here would re-enter the layer pass
             // computing them (CR 613).
             if (ReferenceEquals(permanent, except)) continue;
+            // CR 205.3i — Mountain and Plains are land types: only a land has
+            // one. The card types need the type layers alone (CR 613.1d), so a
+            // second Wild Nacatl is passed over without reading its full
+            // characteristics, which would read this one's in turn.
+            if (effects is not null && !effects.EffectiveTypes(permanent).Contains(CardType.Land)) continue;
 
             IEnumerable<CardSubtype> subtypes = effects is not null
                 ? effects.Compute(permanent).Subtypes

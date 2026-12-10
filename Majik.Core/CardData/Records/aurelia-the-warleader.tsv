@@ -1,0 +1,5 @@
+card	line	proved by	text
+Aurelia, the Warleader	hash	2b367cdb584e017f	
+Aurelia, the Warleader	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R}{R}{W}{W} Legendary Creature — Angel 3/4
+Aurelia, the Warleader	1	family:combat-keyword(flying;vigilance;haste)	Flying, vigilance, haste
+Aurelia, the Warleader	2	CommanderDeckCardsInAGameTests.Aurelia_AttackingForTheFirstTimeInATurn_UntapsHerControllersCreatures_AndAddsOneCombatPhase, CommanderDeckCardsInAGameTests.Aurelia_TriggersAgainInALaterTurn_AndNotWhenAnotherCreatureAttacksAlone	Whenever Aurelia attacks for the first time each turn, untap all creatures you control. After this phase, there is an additional combat phase.

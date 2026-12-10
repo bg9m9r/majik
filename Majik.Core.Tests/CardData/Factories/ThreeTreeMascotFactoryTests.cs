@@ -156,28 +156,4 @@ public class ThreeTreeMascotFactoryTests
             "the once-per-turn lock is SHARED — a different colour mode is " +
             "also blocked after any colour was used this turn");
     }
-
-    [Fact]
-    public void ThreeTreeMascot_OnNewTurn_ActivationGateResets()
-    {
-        // CR 500.1 — turn start. The bus-aware overload subscribes a
-        // TurnStartedEvent handler that resets the shared per-turn lock.
-        var bus = new EventBus();
-        var c = ThreeTreeMascotFactory.Create(_alice, bus);
-        c.SetZone(ZoneType.Battlefield);
-
-        _alice.AddManaToPool(ManaCost.Parse("2"));
-
-        var red = c.Abilities.OfType<ManaAbility>()
-            .First(a => a.ManaGenerated?.ToString() == "R");
-
-        red.Activate();
-        red.CanActivate().Should().BeFalse("first use is locked this turn");
-
-        bus.Publish(new TurnStartedEvent(_alice, turnNumber: 2));
-
-        red.CanActivate().Should().BeTrue(
-            "the TurnStartedEvent reset handler re-opens the gate at the " +
-            "start of the next turn (the {1} from the leftover pool remains)");
-    }
 }

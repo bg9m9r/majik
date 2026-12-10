@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -94,18 +95,15 @@ public static class GalvanizeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal,
-                    // Agent-prompt: every creature on the battlefield across all
-                    // players (CR 302).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -119,7 +117,7 @@ public static class GalvanizeFactory
                             // CR 608.2b — only a creature is a legal target;
                             // anything else (left the battlefield / changed
                             // type) is a no-op.
-                            if (target is not Creature creature) return ValueTask.CompletedTask;
+                            if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return ValueTask.CompletedTask;
 
                             // CR 608.2 / CR 608.2g — read the caster's draw tally
                             // live at resolution. Galvanize itself never draws,

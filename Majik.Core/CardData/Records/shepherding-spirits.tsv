@@ -1,0 +1,5 @@
+card	line	proved by	text
+Shepherding Spirits	hash	4fd3a4c83d5b7ee7	
+Shepherding Spirits	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W}{W} Creature — Spirit 4/5
+Shepherding Spirits	1	family:combat-keyword(flying)	Flying
+Shepherding Spirits	2	family:typecycling(Plainscycling;{2})	Plainscycling {2}

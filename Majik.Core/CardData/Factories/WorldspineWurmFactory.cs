@@ -157,7 +157,7 @@ public static class WorldspineWurmFactory
         // Doomed Traveler / Young Wolf).
         // ----------------------------------------------------------------
         var diesCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.DepartedCard, card)
                       && e.FromZone == ZoneType.Battlefield
                       && e.ToZone == ZoneType.Graveyard);
 
@@ -165,7 +165,8 @@ public static class WorldspineWurmFactory
             $"{CardName} dies: create three 5/5 green Wurm tokens with trample",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
+                var controller = rc.You(card);
 
                 // CR 111 / CR 111.4 / CR 702.19 — three 5/5 green Wurm tokens
                 // with Trample. Routed through the token-doubler bus (CR 614)
@@ -206,22 +207,23 @@ public static class WorldspineWurmFactory
         // only the Wurm itself into the OWNER's library.
         // ----------------------------------------------------------------
         var shuffleCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.ArrivedCard, card)
                       && e.ToZone == ZoneType.Graveyard);
 
-        var shuffleEffect = new Effect(
+        var shuffleEffect = Effect.WithContext(
             $"{CardName}: shuffle it into its owner's library",
-            () =>
+            ctx =>
             {
                 // CR 701.20 — move the Wurm itself (and only itself) from the
                 // graveyard to the owner's library, then shuffle. Guard the
                 // remove so a stray fire (card already elsewhere) is a no-op.
-                if (owner.Zones.Graveyard.GetCards().Contains(card))
+                // CR 400.7 — a Wurm that has left the graveyard stays where it is;
+                // its owner still shuffles (CR 701.24).
+                if (ctx.SourceIsStillThatCard(card, ZoneType.Graveyard))
                 {
                     owner.Zones.Graveyard.RemoveCard(card);
+                    owner.Zones.Library.AddCard(card);
                 }
-                owner.Zones.Library.AddCard(card);
-                card.SetZone(ZoneType.Library);
 
                 // Shared shuffle hook — Fisher-Yates with the registered
                 // GameRandom + a LibraryShuffledEvent publish (CR 701.20).

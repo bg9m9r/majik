@@ -8,6 +8,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Random;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -175,19 +176,28 @@ public sealed class PriorityWedgeHumanVsBotLivePlayTests
         // the bot cast even if Alice is silently auto-passed (the wedge). All
         // engine events bridge to the public EventDto channel (SubscribeAll).
         var spellCastEvents = 0;
+        // DIAGNOSTIC: the live stack, sampled at every event, so we can
+        // observe a Bob-controlled spell SITTING on the stack even when no
+        // prompt ever fires for Alice — the exact signature of the silent
+        // auto-pass wedge (bot spell present, Alice never asked). The stack
+        // only changes with an event, so no clock is needed.
+        var sawBotSpellViaPoll = false;
+        var aliceHadPriorityWindowWhileBotSpellUp = false;
         using var evSub = facade.Subscribe(ev =>
         {
             if (ev.Type == nameof(Majik.Core.Domain.DomainEvents.SpellCastEvent))
                 System.Threading.Interlocked.Increment(ref spellCastEvents);
-        });
 
-        // DIAGNOSTIC: a continuous poller sampling the live stack so we can
-        // observe a Bob-controlled spell SITTING on the stack even when no
-        // prompt ever fires for Alice — the exact signature of the silent
-        // auto-pass wedge (bot spell present, Alice never asked).
-        var sawBotSpellViaPoll = false;
-        var aliceHadPriorityWindowWhileBotSpellUp = false;
-        var pollCts = new CancellationTokenSource();
+            var st = facade.GetState();
+            if (st.Stack.Count > 0 && st.Stack[^1].ControllerId == bobId)
+            {
+                sawBotSpellViaPoll = true;
+                // If the active player is Bob and a Bob spell is on the
+                // stack, the next priority belongs to Alice (CR 117.3c) —
+                // her response window is owed but may be silently swallowed.
+                aliceHadPriorityWindowWhileBotSpellUp = true;
+            }
+        });
 
         await facade.StartFullGameAsync(
             maxTurns: 12,
@@ -195,23 +205,6 @@ public sealed class PriorityWedgeHumanVsBotLivePlayTests
             logicalClock: new LogicalClock(),
             autoPassPrefsProvider: player => player.Id == aliceId ? new HumanPrefs() : null);
         var game = facade.FullGameTask!;
-
-        var poller = Task.Run(async () =>
-        {
-            while (!pollCts.IsCancellationRequested && !game.IsCompleted)
-            {
-                var st = facade.GetState();
-                if (st.Stack.Count > 0 && st.Stack[^1].ControllerId == bobId)
-                {
-                    sawBotSpellViaPoll = true;
-                    // If the active player is Bob and a Bob spell is on the
-                    // stack, the next priority belongs to Alice (CR 117.3c) —
-                    // her response window is owed but may be silently swallowed.
-                    aliceHadPriorityWindowWhileBotSpellUp = true;
-                }
-                try { await Task.Delay(1, pollCts.Token); } catch { break; }
-            }
-        });
 
         // ── Drive Alice's seat: keep, never act, just PASS every prompt. The
         //    point is NOT for Alice to do anything — it's to observe whether the
@@ -248,17 +241,18 @@ public sealed class PriorityWedgeHumanVsBotLivePlayTests
             }
         });
 
-        // ── BOUNDED wait: a wedge = Alice is never offered the response window
-        //    while the bot's spell is on the stack. Wait for the game to FINISH
-        //    its (short) run OR the decisive prompt, whichever first — then judge.
+        // ── A wedge = Alice is never offered the response window while the
+        //    bot's spell is on the stack. Wait for the game to FINISH its
+        //    (short) run OR the decisive prompt, whichever first — then judge.
+        //    Prompt and event callbacks run on the engine's own thread, so
+        //    both have been seen by the time either signal completes. The drive
+        //    loop ending (the decisive prompt, a refused answer) stalls the game
+        //    for good, so it ends the wait too. Only a hang reaches the bound.
         await Task.WhenAny(
             aliceRespondToBotSpell.Task,
             game,
-            Task.Delay(TimeSpan.FromSeconds(20)));
-        // Give a brief settle so late prompts/stack reads land.
-        await Task.WhenAny(aliceRespondToBotSpell.Task, Task.Delay(TimeSpan.FromSeconds(2)));
-
-        pollCts.Cancel();
+            driveLoop,
+            Task.Delay(HangGuard.Bound));
 
         _out.WriteLine($"alice prompted to RESPOND to bot spell on stack: {aliceRespondToBotSpell.Task.IsCompleted}");
         _out.WriteLine($"saw bot spell on stack AT A PROMPT: {sawBotSpellOnStack}");
@@ -372,7 +366,9 @@ public sealed class PriorityWedgeHumanVsBotLivePlayTests
 
         var completed = await Task.WhenAny(
             aliceAnyPriorityPrompt.Task,
-            Task.Delay(TimeSpan.FromSeconds(15)));
+            game,
+            driveLoop,
+            Task.Delay(HangGuard.Bound));
 
         _out.WriteLine($"alice priority prompt delivered (full control): {aliceAnyPriorityPrompt.Task.IsCompleted}");
         _out.WriteLine($"game completed: {game.IsCompleted}");
@@ -429,10 +425,34 @@ public sealed class PriorityWedgeHumanVsBotLivePlayTests
 
         var prompts = new List<PromptDto>();
         var spellCastEvents = 0;
+
+        // The stack life-cycle, sampled at every event and prompt (the stack
+        // only changes with one): did a Bob spell appear, and did the stack
+        // subsequently DRAIN back to empty (= the spell resolved and the game
+        // advanced)?
+        var sawBotSpellOnStack = false;
+        var stackDrainedAfterBotSpell = false;
+        var drained = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void SampleStack()
+        {
+            var st = facade.GetState();
+            var botTop = st.Stack.Count > 0 && st.Stack[^1].ControllerId == bobId;
+            if (botTop) sawBotSpellOnStack = true;
+            // The spell drained: we had previously seen a Bob spell, and now
+            // the stack is empty again → it resolved (or was countered) and
+            // the engine advanced past it.
+            if (sawBotSpellOnStack && st.Stack.Count == 0)
+            {
+                stackDrainedAfterBotSpell = true;
+                drained.TrySetResult();
+            }
+        }
+
         using var evSub = facade.Subscribe(ev =>
         {
             if (ev.Type == nameof(Majik.Core.Domain.DomainEvents.SpellCastEvent))
                 System.Threading.Interlocked.Increment(ref spellCastEvents);
+            SampleStack();
         });
 
         var channel = System.Threading.Channels.Channel.CreateUnbounded<PromptDto>();
@@ -440,14 +460,8 @@ public sealed class PriorityWedgeHumanVsBotLivePlayTests
         {
             prompts.Add(p);
             channel.Writer.TryWrite(p);
+            SampleStack();
         });
-
-        // Poller observes the stack life-cycle: did a Bob spell appear, and did
-        // the stack subsequently DRAIN back to empty (= the spell resolved and
-        // the game advanced)?
-        var sawBotSpellOnStack = false;
-        var stackDrainedAfterBotSpell = false;
-        var pollCts = new CancellationTokenSource();
 
         await facade.StartFullGameAsync(
             maxTurns: 12,
@@ -455,22 +469,6 @@ public sealed class PriorityWedgeHumanVsBotLivePlayTests
             logicalClock: new LogicalClock(),
             autoPassPrefsProvider: player => player.Id == aliceId ? new HumanPrefs() : null);
         var game = facade.FullGameTask!;
-
-        var poller = Task.Run(async () =>
-        {
-            while (!pollCts.IsCancellationRequested && !game.IsCompleted)
-            {
-                var st = facade.GetState();
-                var botTop = st.Stack.Count > 0 && st.Stack[^1].ControllerId == bobId;
-                if (botTop) sawBotSpellOnStack = true;
-                // The spell drained: we had previously seen a Bob spell, and now
-                // the stack is empty again → it resolved (or was countered) and
-                // the engine advanced past it.
-                if (sawBotSpellOnStack && st.Stack.Count == 0)
-                    stackDrainedAfterBotSpell = true;
-                try { await Task.Delay(1, pollCts.Token); } catch { break; }
-            }
-        });
 
         var driveLoop = Task.Run(async () =>
         {
@@ -494,12 +492,10 @@ public sealed class PriorityWedgeHumanVsBotLivePlayTests
             }
         });
 
-        // Bounded wait: succeed the moment the spell drains (game advanced), or
-        // cap at 20s so a true wedge fails fast rather than hanging forever.
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
-        while (!stackDrainedAfterBotSpell && !game.IsCompleted && DateTime.UtcNow < deadline)
-            await Task.Delay(25);
-        pollCts.Cancel();
+        // Succeed the moment the spell drains (game advanced), or when the game
+        // ends or the drive loop stops (a refused answer stalls the game for
+        // good); only a hang reaches the bound.
+        await Task.WhenAny(drained.Task, game, driveLoop, Task.Delay(HangGuard.Bound));
 
         _out.WriteLine($"SpellCastEvents fired (any seat): {spellCastEvents}");
         _out.WriteLine($"saw bot spell on stack (poll): {sawBotSpellOnStack}");

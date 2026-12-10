@@ -21,7 +21,7 @@ public sealed class DestroyCreatureTemplate : ISpellTemplate
     // Before, every form bound a plain "target creature".
     private static readonly Regex Pattern = new(
         @"destroy\s+(?<t>target\s+(?:(?:[\w-]+|or)\s*,?\s*){0,6}(?<!non)(?<!non-)creature\b(?:\s+or\s+planeswalker\b)?(?:\s+(?:you\s+control|you\s+don't\s+control|an\s+opponent\s+controls))?(?:\s+with\s+mana\s+value\s+\d+\s+or\s+(?:less|greater))?(?:\s+with(?:out)?\s+(?:flying|reach))?)",
-        RegexOptions.IgnoreCase);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public int Priority => 30;
     public string Name => "DestroyCreature";

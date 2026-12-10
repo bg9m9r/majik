@@ -1,0 +1,6 @@
+card	line	proved by	text
+Fervent Champion	hash	67c4b24b5e4d7acd	
+Fervent Champion	0	-	{R} Creature — Human Knight 1/1
+Fervent Champion	1	family:combat-keyword(first strike;haste)	First strike, haste
+Fervent Champion	2	-	Whenever this creature attacks, another target attacking Knight you control gets +1/+0 until end of turn.
+Fervent Champion	3	-	Equip abilities you activate that target this creature cost {3} less to activate.

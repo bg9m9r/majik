@@ -1,6 +1,8 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Game;
@@ -11,7 +13,8 @@ namespace Majik.Core.Game;
 /// the library, SHUFFLE THE LIBRARY (CR 103.4 — "shuffles their hand
 /// into their library"), then re-prompt (cap at 7 mulligans). When
 /// the agent finally keeps, the player puts N cards on the bottom of
-/// their library where N = mulligans taken.
+/// their library where N = mulligans taken, less the free ones of the
+/// game's <see cref="StartRules"/> (CR 103.5c).
 ///
 /// The shuffle goes through <see cref="LibraryShuffle.ShuffleLibrary"/>
 /// so it uses the per-player <see cref="GameRandom"/> registered in
@@ -27,7 +30,8 @@ public sealed class MulliganController
         GameContext ctx,
         int handSize = 7,
         int maxMulligans = 7,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        int freeMulligans = 0)
     {
         if (player == null) throw new ArgumentNullException(nameof(player));
         if (agent == null) throw new ArgumentNullException(nameof(agent));
@@ -38,19 +42,25 @@ public sealed class MulliganController
             // Draw 7 (always, per London).
             Draw(player, handSize);
 
+            // CR 103.5c — a free mulligan costs no card, so the agent is told
+            // (and the cap counts) the mulligans that do: what it decides on
+            // is the size of the hand it would keep.
+            var cardsOwed = Math.Max(0, mulligansTaken - freeMulligans);
             var hand = player.Zones.Hand.GetCards().ToList();
-            var decision = await agent.ChooseMulliganAsync(ctx, hand, mulligansTaken, ct);
+            var decisions = AgentDecisions.Of(agent);
+            var decision = await decisions.Ask(new ChooseMulligan(
+                player, new DecisionContext(DecisionReason.Mulligan) { View = ctx }, hand, cardsOwed), ct);
 
-            if (decision == MulliganDecision.Keep || mulligansTaken >= maxMulligans)
+            if (decision == MulliganDecision.Keep || cardsOwed >= maxMulligans)
             {
-                if (mulligansTaken > 0)
+                if (cardsOwed > 0)
                 {
-                    var chosen = await agent.ChooseCardsToBottomAsync(ctx, hand, mulligansTaken, ct);
+                    var chosen = await decisions.Ask(new ChooseSome<ICard>(
+                        player, new DecisionContext(DecisionReason.MulliganBottom) { View = ctx },
+                        hand, cardsOwed, cardsOwed), ct);
                     foreach (var c in chosen)
                     {
-                        player.Zones.Hand.RemoveCard(c);
-                        player.Zones.Library.AddCard(c);
-                        c.SetZone(ZoneType.Library);
+                        ZoneService.PutIntoLibraryForMulligan((Card)c, player);
                     }
                 }
                 return mulligansTaken;
@@ -66,9 +76,7 @@ public sealed class MulliganController
             // shuffle.
             foreach (var card in hand)
             {
-                player.Zones.Hand.RemoveCard(card);
-                player.Zones.Library.AddCard(card);
-                card.SetZone(ZoneType.Library);
+                ZoneService.PutIntoLibraryForMulligan((Card)card, player);
             }
             LibraryShuffle.ShuffleLibrary(player, "mulligan");
             mulligansTaken++;
@@ -84,18 +92,6 @@ public sealed class MulliganController
             player.Zones.Library.RemoveCard(top);
             player.Zones.Hand.AddCard(top);
             top.SetZone(ZoneType.Hand);
-        }
-    }
-
-    private static void BottomCards(Player player, int count)
-    {
-        for (var i = 0; i < count; i++)
-        {
-            var top = player.Zones.Hand.GetCards().FirstOrDefault();
-            if (top == null) return;
-            player.Zones.Hand.RemoveCard(top);
-            player.Zones.Library.AddCard(top);
-            top.SetZone(ZoneType.Library);
         }
     }
 }

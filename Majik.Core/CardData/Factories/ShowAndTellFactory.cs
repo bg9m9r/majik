@@ -1,10 +1,12 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -112,46 +114,49 @@ public static class ShowAndTellFactory
         // IPlayerAgent.ChooseYesNoAsync(CheatIntoPlay) +
         // ChooseFromHandAsync(CheatIntoPlay). Tests / production callers
         // wanting raw control supply their own picker (takes precedence).
+        Func<Player, IReadOnlyList<Permanent>, ValueTask<Permanent?>> pickFor;
         if (picker == null && agentSelector != null)
         {
-            picker = (pl, cands) =>
+            pickFor = async (pl, cands) =>
             {
                 var agent = agentSelector(pl);
                 if (agent == null) return cands.FirstOrDefault();
                 if (cands.Count == 0) return null;
-                var yes = agent.ChooseOptionalAsync(
-                    "Put a permanent card from your hand onto the battlefield?",
-                    BotIntent.CheatIntoPlay, CardName).GetAwaiter().GetResult();
+                var yes = await AgentDecisions.Of(agent).MayAsync(
+                    pl, null, "Put a permanent card from your hand onto the battlefield?",
+                    BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
                 if (!yes) return null;
-                var chosen = agent.ChooseFromHandAsync(
-                    pl, cands.Cast<ICard>().ToList(), BotIntent.CheatIntoPlay)
-                    .GetAwaiter().GetResult();
+                var chosen = await AgentDecisions.Of(agent)
+                    .MayFromHandAsync(pl, cands.Cast<ICard>().ToList(), BotIntent.CheatIntoPlay)
+                    .ConfigureAwait(false);
                 return chosen as Permanent;
             };
         }
-
-        picker ??= DefaultPicker;
+        else
+        {
+            var pickNow = picker ?? DefaultPicker;
+            pickFor = (pl, cands) => ValueTask.FromResult(pickNow(pl, cands));
+        }
 
         return new IEffect[]
         {
-            Effect.WithContext(
+            new Effect(
                 "Show and Tell: each player may put a permanent card from their hand onto the battlefield.",
-                rc =>
+                async rc =>
                 {
                     var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
-                    foreach (var pl in allPlayers)
+                    // CR 101.4 — the players choose in APNAP order, each
+                    // without seeing what the others chose (CR 101.4a: a card
+                    // of a hand stays hidden until all have chosen), and then
+                    // every chosen card is put onto the battlefield together.
+                    var picks = new List<(Player Player, Permanent Card)>();
+                    foreach (var pl in EachPlayer.Of(rc, allPlayers))
                     {
-                        // CR 117.1a — choose the card to put in at resolution
-                        // time. Snapshot the eligible hand-permanents so the
-                        // selector sees a stable view. CR 110.4 — Permanent
-                        // covers artifact / creature / enchantment / land
-                        // (+ planeswalker / battle); Sorcery / Instant in
-                        // hand are filtered out by the OfType<Permanent>().
                         var candidates = pl.Zones.Hand.GetCards()
                             .OfType<Permanent>()
                             .ToList();
 
-                        var pick = picker(pl, candidates);
+                        var pick = await pickFor(pl, candidates).ConfigureAwait(false);
 
                         // CR 605.1 / 117.x — "may" decline path. No eligible
                         // permanent in hand, or the selector opts out, is a
@@ -162,6 +167,12 @@ public static class ShowAndTellFactory
                         // is no longer in the player's hand. Skip silently
                         // rather than mis-route the move.
                         if (pick.Zone != ZoneType.Hand) continue;
+                        picks.Add((pl, pick));
+                    }
+
+                    foreach (var (pl, pick) in picks)
+                    {
+                        if (pick.Zone != ZoneType.Hand) continue;
 
                         // Move hand → battlefield. Prefer ZoneService so ETB
                         // triggers / replacements on the permanent fire
@@ -169,7 +180,12 @@ public static class ShowAndTellFactory
                         // manipulation when no service is wired (test path).
                         if (zoneServiceInPlay != null)
                         {
-                            zoneServiceInPlay.MoveCard(pick, ZoneType.Hand, ZoneType.Battlefield, pl);
+                            // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                            // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                            // enters, choose") is asked.
+                            // Each player is asked for their own card.
+                            await zoneServiceInPlay.MoveCardAsync(pick, ZoneType.Hand, ZoneType.Battlefield, rc, pl)
+                                .ConfigureAwait(false);
                         }
                         else
                         {

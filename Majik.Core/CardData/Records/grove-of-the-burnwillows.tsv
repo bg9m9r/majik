@@ -1,0 +1,5 @@
+card	line	proved by	text
+Grove of the Burnwillows	hash	08487aeb0505a3fb	
+Grove of the Burnwillows	0	-	(no mana cost) Land
+Grove of the Burnwillows	1	family:tap-for-mana(C)	{T}: Add {C}.
+Grove of the Burnwillows	2	-	{T}: Add {R} or {G}. Each opponent gains 1 life.

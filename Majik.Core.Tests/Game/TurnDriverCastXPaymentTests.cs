@@ -1,19 +1,14 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
-using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
-using Majik.Core.Combat;
-using Majik.Core.Effects;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -43,38 +38,25 @@ public class TurnDriverCastXPaymentTests
     [Fact]
     public async Task XSpell_DispatchPath_PromptsAndPays_XInclusiveCost_CR601()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(bus, replacements);
-        var triggers = new TriggerManager(stack, bus);
-        var resolver = new StackResolver(bus, zones);
-        var sba = new StateBasedActions(bus, zones, triggers);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var players = new List<Player> { alice, bob };
-        var priority = new PriorityManager(players, stack, bus, triggers);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
         // Four Mountains — exactly the X=3 + {R} = 4-mana bill.
         var mountains = new List<Permanent>();
         for (var i = 0; i < 4; i++)
         {
-            var m = (Permanent)NamedCardFactory.Create("Mountain", alice);
-            m.SetZone(ZoneType.Battlefield);
-            alice.Zones.Battlefield.AddCard(m);
+            var m = (Permanent)game.Place(alice, "Mountain");
             mountains.Add(m);
         }
 
-        var fireball = new Instant("Fireball", "X{R}") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(fireball);
+        var fireball = game.Place(alice, new Instant("Fireball", "X{R}"), ZoneType.Hand);
 
-        foreach (var p in players)
+        foreach (var p in game.Players)
         {
             for (var i = 0; i < 5; i++)
             {
-                var c = NamedCardFactory.Create("Island", p);
-                c.SetZone(ZoneType.Library);
-                p.Zones.Library.AddCard(c);
+                game.Place(p, "Island", ZoneType.Library);
             }
         }
 
@@ -91,22 +73,24 @@ public class TurnDriverCastXPaymentTests
         var inner = new ScriptedAgent();
         inner.QueueX(3);
         // The agent taps all four Mountains to cover {3}{R}.
-        inner.QueueMana(new ManaPayment(mountains.Cast<ICard>().ToList()));
+        inner.QueueManaFrom(mountains.Cast<ICard>().ToList());
         var recorder = new CostRecordingCastAgent(inner, fireball, alice);
 
         var bobAgent = new ScriptedAgent();
         for (var i = 0; i < 30; i++) bobAgent.QueuePriority(PriorityAction.Pass);
 
+        // The spell definition is the test's, so the driver is too, over the
+        // game's services.
         var driver = new TurnDriver(
-            players,
+            game.Players,
             new Dictionary<Player, IPlayerAgent> { [alice] = recorder, [bob] = bobAgent },
-            stack, zones, triggers, resolver, sba, priority,
-            new CombatFlow(bus, sba),
-            continuousEffects: null,
+            game.Services.Stack, game.Services.Zones, game.Services.Triggers, game.Services.Resolver,
+            game.Services.StateBasedActions, game.Services.Priority, game.Services.Combat,
+            continuousEffects: game.Services.Effects,
             spellDefinitionResolver: defResolver,
-            replacements: replacements,
-            landDropTracker: new LandDropTracker(),
-            eventBus: bus);
+            replacements: game.Services.Replacements,
+            landDropTracker: game.Services.LandDrops,
+            eventBus: game.Services.EventBus);
 
         await driver.RunTurnAsync(alice, turnNumber: 2);
 
@@ -142,7 +126,7 @@ public class TurnDriverCastXPaymentTests
     /// the mana-source prompt + how many times X was asked, so the test can
     /// assert the dispatcher prompts the X-inclusive cost exactly once.
     /// </summary>
-    private sealed class CostRecordingCastAgent : IPlayerAgent
+    private sealed class CostRecordingCastAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly MainPhaseCastAgent _inner;
 
@@ -152,11 +136,11 @@ public class TurnDriverCastXPaymentTests
         public CostRecordingCastAgent(ScriptedAgent inner, ICard card, Player self)
             => _inner = new MainPhaseCastAgent(inner, card, self);
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
         {
-            PromptedCost = cost;
-            return _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+            PromptedCost = cost.Mana;
+            return _inner.ChoosePaymentAsync(ctx, cost, ct);
         }
 
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)

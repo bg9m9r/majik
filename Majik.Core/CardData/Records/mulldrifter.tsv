@@ -1,0 +1,6 @@
+card	line	proved by	text
+Mulldrifter	hash	b85dfddee5d38005	
+Mulldrifter	0	-	{4}{U} Creature — Elemental 2/2
+Mulldrifter	1	family:combat-keyword(flying)	Flying
+Mulldrifter	2	-	When this creature enters, draw two cards.
+Mulldrifter	3	-	Evoke {2}{U}

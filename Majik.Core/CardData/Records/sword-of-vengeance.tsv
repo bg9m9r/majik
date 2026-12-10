@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sword of Vengeance	hash	35362ed9cdc8cf47	
+Sword of Vengeance	0	-	{3} Artifact — Equipment
+Sword of Vengeance	1	-	Equipped creature gets +2/+0 and has first strike, vigilance, trample, and haste.
+Sword of Vengeance	2	family:equip({3})	Equip {3}

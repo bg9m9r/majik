@@ -1,0 +1,5 @@
+card	line	proved by	text
+Phyrexian Obliterator	hash	0d088c188ac64fd5	
+Phyrexian Obliterator	0	-	{B}{B}{B}{B} Creature — Phyrexian Horror 5/5
+Phyrexian Obliterator	1	family:combat-keyword(trample)	Trample
+Phyrexian Obliterator	2	-	Whenever a source deals damage to this creature, that source's controller sacrifices that many permanents of their choice.

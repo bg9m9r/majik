@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -136,16 +137,15 @@ public static class CuratorOfMysteriesFactory
             $"{CardName}: scry {ScryAmount}",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (peeked.Count == 0) return;
+                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
-                var agent = ctx.AgentFor(controller);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {
@@ -155,7 +155,7 @@ public static class CuratorOfMysteriesFactory
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                ScryAction.Apply(controller, peeked.Count, decision);
+                ScryAction.Apply(controller, ScryAmount, decision);
             });
 
         var cycleCondition = new EventTriggerCondition<CardCycledEvent>(

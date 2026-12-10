@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Players;
@@ -46,6 +47,7 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
     // #4023 — the wrapped ability's costs are its costs.
     public Majik.Core.Abilities.ManaAbilityCost? ExtraCost => _inner.ExtraCost;
     public bool HasAdditionalCost => _inner.HasAdditionalCost;
+    public bool IsUsedUpThisTurn => _inner.IsUsedUpThisTurn;
     public bool CostSacrificesOrDiscards => _inner.CostSacrificesOrDiscards;
     public bool CostSacrificesOnlyItsSource => _inner.CostSacrificesOnlyItsSource;
 
@@ -79,7 +81,7 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
         var wrapped = new List<IManaAbility>(abilities.Count);
         foreach (var a in abilities)
         {
-            wrapped.Add(a.Source is Land ? new DampingSphereCappedManaAbility(a) : a);
+            wrapped.Add(a.Source is ICard source && CurrentTypes.HasType(source, CardType.Land) ? new DampingSphereCappedManaAbility(a) : a);
         }
         return wrapped;
     }

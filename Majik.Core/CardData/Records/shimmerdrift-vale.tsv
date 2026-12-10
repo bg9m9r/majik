@@ -1,0 +1,6 @@
+card	line	proved by	text
+Shimmerdrift Vale	hash	5b94a504e23110ee	
+Shimmerdrift Vale	0	-	(no mana cost) Snow Land
+Shimmerdrift Vale	1	family:enters-tapped(this)	This land enters tapped.
+Shimmerdrift Vale	2	-	As this land enters, choose a color.
+Shimmerdrift Vale	3	-	{T}: Add one mana of the chosen color.

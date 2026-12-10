@@ -41,18 +41,19 @@ internal static class ExploreEtb
             label,
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 for (var i = 0; i < exploreCount; i++)
                 {
                     await ExploreAction.ExploreAsync(
                         creature: card,
                         controller: controller,
-                        agent: ctx.AgentFor(controller),
+                        decisions: ctx.Decisions,
                         game: ctx.Game,
                         replacements: null,
                         eventBus: null,
                         zones: ZoneServiceRegistry.Get(controller),
-                        ct: ctx.Ct).ConfigureAwait(false);
+                        ct: ctx.Ct,
+                        permanentHasLeft: ctx.SourceHasLeft(card)).ConfigureAwait(false);
                 }
             });
 

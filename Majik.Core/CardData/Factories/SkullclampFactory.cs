@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +1/-1"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (P/T modification, CR
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (P/T modification, CR
 ///   613 Layer 7c). The effect reads the source's
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping
 ///   transfers the boost without re-registration. The -1 toughness is
@@ -31,10 +31,10 @@ namespace Majik.Core.CardData.Factories;
 ///   triggers the dies clause below.
 /// - <b>Dies trigger (CR 603.6c / 700.4)</b> — fires when the creature
 ///   currently attached to Skullclamp moves from Battlefield to
-///   Graveyard. The trigger condition captures the equipped creature
-///   off the source's <see cref="Permanent.AttachedTo"/> at evaluation
-///   time, so re-equipping mid-turn is handled (CR 603.10 — the trigger
-///   fires only if the equipped creature is the one that died). On
+///   Graveyard. The trigger condition looks back at what was attached to
+///   the creature as it left (<see cref="CardMovedEvent.LeftWithAttached"/>),
+///   so re-equipping mid-turn is handled (CR 603.10a — the trigger fires
+///   only if the equipped creature is the one that died). On
 ///   resolution, the controller draws two cards.
 /// - <b>Equip {1}</b> — activated ability (CR 702.6a / 702.6d). Cost is
 ///   <c>{1}</c>. v1 picker is deterministic: the first creature on the
@@ -113,23 +113,23 @@ public static class SkullclampFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: -1));
+                PtEffects.AttachedBoost(card, power: 1, toughness: -1));
         }
 
         // --------------------------------------------------------------
         // Dies trigger — CR 603.6c / 700.4.
         //   "Whenever equipped creature dies, draw two cards."
-        // The trigger evaluates the source's CURRENT AttachedTo at
-        // event time — re-equipping mid-turn shifts which creature's
-        // death matches. The trigger source is Skullclamp itself so
-        // activeZones is the battlefield (Skullclamp stays attached
-        // while the equipped creature dies).
+        // It matches the creature Skullclamp was on as that creature
+        // died (CR 603.10a) — re-equipping mid-turn shifts which death
+        // matches. The trigger source is Skullclamp itself, which stays
+        // on the battlefield, so that is the one active zone.
         // --------------------------------------------------------------
-        var diesEffect = new Effect(
+        var diesEffect = Effect.WithContext(
             $"{CardName}: equipped creature died — draw 2",
-            () =>
+            rc =>
             {
-                DrawCards(owner, 2);
+                // CR 109.5, 603.3a — "you" is Skullclamp's controller as the ability resolves.
+                DrawCards(rc.You(card), 2);
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -139,15 +139,9 @@ public static class SkullclampFactory
             {
                 if (e.FromZone != ZoneType.Battlefield) return false;
                 if (e.ToZone != ZoneType.Graveyard) return false;
-                // The equipped creature at the moment the death event
-                // fires is the one whose death is triggering the
-                // ability. ZoneService publishes CardMovedEvent AFTER
-                // it sets card.Zone = Graveyard, but the trigger
-                // matches on the moved card, not Skullclamp's
-                // AttachedTo (CR 603.10 — last-known information).
-                var equipped = card.AttachedTo;
-                if (equipped == null) return false;
-                return ReferenceEquals(e.Card, equipped);
+                // CR 603.10a — look back: was Skullclamp on the creature
+                // as it died? (It is unattached by now.)
+                return e.LeftWithAttached(card);
             }),
             effects: new IEffect[] { diesEffect },
             activeZones: new[] { ZoneType.Battlefield });
@@ -163,8 +157,7 @@ public static class SkullclampFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 
@@ -181,15 +174,6 @@ public static class SkullclampFactory
     /// </summary>
     private static void DrawCards(Player player, int count)
     {
-        for (var i = 0; i < count; i++)
-        {
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null)
-            {
-                player.MarkTriedToDrawFromEmptyLibrary();
-                return;
-            }
-            Fx.CompleteDraw(player, top);
-        }
+        Fx.DrawCards(player, count);
     }
 }

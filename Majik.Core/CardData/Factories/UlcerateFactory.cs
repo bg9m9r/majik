@@ -5,6 +5,8 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -19,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant {B}, black.
 /// - <see cref="DisfigureFactory"/>-shape -X/-X: a single 1..1 "target
 ///   creature" request; on resolve register a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(-3, -3) on the target's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-3, -3) on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires EOT). When
 ///   ActiveEffects is null (shape tests) the registration is skipped.
 /// - <b>You lose 3 life</b> (CR 119.3) — applied to the caster as part of
@@ -54,17 +56,7 @@ public static class UlcerateFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -77,17 +69,17 @@ public static class UlcerateFactory
                         {
                             // CR 608.2b — illegal target → the spell does
                             // nothing, including the life cost.
-                            if (raw is not Creature target) return;
+                            if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             if (target.ActiveEffects != null)
                             {
                                 target.ActiveEffects.Register(
-                                    new PumpUntilEndOfTurnEffect(target, -LifeLoss, -LifeLoss));
+                                    PtEffects.PumpUntilEndOfTurn(target, -LifeLoss, -LifeLoss));
                             }
 
                             // CR 119.3 — "You lose 3 life."
-                            caster.LoseLife(LifeLoss);
+                            Fx.LoseLife(caster, LifeLoss);
                         }),
                 };
             });

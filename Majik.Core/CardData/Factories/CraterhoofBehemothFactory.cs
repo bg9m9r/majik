@@ -44,9 +44,9 @@ namespace Majik.Core.CardData.Factories;
 ///      number of creatures you control" is locked at resolution, not a
 ///      continuous recount).
 ///   2. For each creature the controller controls, registers a
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample", CR 702.19,
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Trample", CR 702.19,
 ///      Layer 6 per CR 613.1c) and a
-///      <see cref="PumpUntilEndOfTurnEffect"/>(+X/+X, Layer 7c). Both expire
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+X/+X, Layer 7c). Both expire
 ///      at cleanup (CR 514.2). Creatures without a wired
 ///      <see cref="ContinuousEffectsService"/> no-op cleanly (shape-only
 ///      guard, mirrors <see cref="ViolentOutburstFactory.ApplyPumpAndHaste"/>).
@@ -107,9 +107,9 @@ public static class CraterhoofBehemothFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: creatures you control gain trample and get +X/+X until end of turn (X = creatures you control)",
-            () => ApplyTrampleAndPump(card.Controller ?? owner));
+            rc => ApplyTrampleAndPump(rc.You(card)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -141,7 +141,7 @@ public static class CraterhoofBehemothFactory
         // Snapshot to a list so any same-step side effects don't disturb the
         // enumeration (mirrors ViolentOutburstFactory.ApplyPumpAndHaste).
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         // CR 608.2 — X is locked at resolution: the creature count at the
@@ -157,11 +157,11 @@ public static class CraterhoofBehemothFactory
 
             // CR 613.1c Layer 6 — Trample grant (CR 702.19).
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, GrantedTrample));
+                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedTrample));
 
             // CR 613.1c Layer 7c — +X/+X pump.
             creature.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(creature, x, x));
+                PtEffects.PumpUntilEndOfTurn(creature, x, x));
         }
     }
 }

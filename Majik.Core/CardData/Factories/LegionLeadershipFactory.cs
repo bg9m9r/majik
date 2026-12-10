@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -37,11 +38,11 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"Double target creature's power"</b> — Layer 7c effect
 ///   (CR 613.4d): samples the target's current power X at the moment
 ///   the spell starts resolving, then registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> of +X/+0 (effectively ×2)
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of +X/+0 (effectively ×2)
 ///   via the target's <see cref="Creature.ActiveEffects"/> service.
 ///   Same snapshot-at-resolution pattern as <see cref="BerserkFactory"/>.
 /// - <b>"Gains first strike until end of turn"</b> — Layer 6 grant
-///   (CR 613.1c) via <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   (CR 613.1c) via <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///   ("First strike"). Same pattern as <see cref="BorosCharmFactory"/>
 ///   mode 2 (double strike swap). CR 514.2 — both effects expire at
 ///   cleanup.
@@ -82,7 +83,11 @@ public static class LegionLeadershipFactory
         // CR 711 / 712 — attach the MDFC face tracker so the printed
         // back-face name (Legion Stronghold) is observable from the
         // front-face card object. Starts on the front face.
-        card.MdfcState = new MdfcState(CardName, BackName);
+        // CR 712.3, 712.4 — the land back face is played with no stack
+        // (MdfcCastFlow): without this descriptor it could not be played at
+        // all (#4006 review: the inventory's face check).
+        card.MdfcState = new MdfcState(CardName, BackName,
+            MdfcFace.Land(BackName, (landOwner, replacements) => LegionStrongholdFactory.Create(landOwner, replacements)));
         return card;
     }
 
@@ -94,9 +99,9 @@ public static class LegionLeadershipFactory
     /// <list type="number">
     ///   <item>CR 613.4d — sample current power X.</item>
     ///   <item>Layer 7c — +X/+0 EOT via
-    ///     <see cref="PumpUntilEndOfTurnEffect"/>.</item>
+    ///     <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>.</item>
     ///   <item>Layer 6 — First strike EOT via
-    ///     <see cref="GrantKeywordUntilEndOfTurnEffect"/>.</item>
+    ///     <see cref="AbilityEffects.GrantUntilEndOfTurn"/>.</item>
     /// </list>
     /// CR 608.2b — non-Creature or off-battlefield target → no-op.
     /// </summary>
@@ -112,12 +117,7 @@ public static class LegionLeadershipFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CombatTrick),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.CombatTrick),
             },
             EffectFactory: p =>
             {
@@ -138,9 +138,10 @@ public static class LegionLeadershipFactory
 
     private static void Resolve(object resolved)
     {
-        // CR 608.2b — illegal target: only Creatures on the battlefield
-        // with a live continuous-effects service are affected.
-        if (resolved is not Creature target) return;
+        // CR 608.2b — illegal target: only creatures on the battlefield
+        // with a live continuous-effects service are affected. #4352 — a
+        // creature by its current types (an animated land too, CR 613.1d).
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
@@ -148,20 +149,21 @@ public static class LegionLeadershipFactory
         // creature's current power) at the moment Legion Leadership starts
         // resolving. Registers a Layer 7c +X/+0 pump via the target's own
         // ActiveEffects service (same snapshot pattern as BerserkFactory).
-        var x = target.GetPower();
-        if (x > 0)
+        var x = target.GetEffectivePower();
+        // CR 107.1b — doubling keeps a negative value: -X/-0.
+        if (x != 0)
         {
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, x, 0));
+                PtEffects.PumpUntilEndOfTurn(target, x, 0));
         }
 
         // CR 613.1c Layer 6 — grant First strike until end of turn.
         // CR 514.2 — expires at cleanup.
-        // Same GrantKeywordUntilEndOfTurnEffect pattern as
+        // Same AbilityEffects.GrantUntilEndOfTurn pattern as
         // BorosCharmFactory mode 2 (double-strike) and
         // TemurBattleRageFactory.
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedKeyword));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedKeyword));
     }
 
     /// <summary>

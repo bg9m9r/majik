@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -156,18 +157,10 @@ public static class FootstepsOfTheGoryoFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card from your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Reanimate,
-                    // "your graveyard" — only the caster's graveyard is a
-                    // legal source (CR 608.2b enforced again at resolution).
-                    CandidateGatherer: _ => caster.Zones.Graveyard.GetCards()
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature card from your graveyard"),
+                    BotIntent.Reanimate,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen => new IEffect[]
             {
@@ -195,7 +188,7 @@ public static class FootstepsOfTheGoryoFactory
 
         // CR 608.2b — illegal-on-resolution checks: must be a creature card,
         // still in the graveyard, still owned by the caster ("your graveyard").
-        if (live is not Creature creature) return;
+        if (live is not Permanent creature || !creature.IsEffectivelyCreature()) return;
         if (creature.Zone != ZoneType.Graveyard) return;
         if (!ReferenceEquals(creature.Owner, caster)) return;
 
@@ -229,6 +222,7 @@ public static class FootstepsOfTheGoryoFactory
         var delayed = new DelayedTriggeredAbility(
             source: caster,
             controller: caster,
+            about: About.Objects(creature),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

@@ -10,6 +10,7 @@ using Majik.Core.Rules;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -24,8 +25,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Sacrifice activated ability: registers a turn-scoped noncreature-spell
 ///   restriction against each opponent (CR 601.3); validator rejects
 ///   noncreature casts; creature casts still pass.
-/// - Restriction clears via <see cref="TurnEndedEvent"/> when an event
-///   bus is supplied (CR 514.2).
+/// - Restriction ends with the turn (CR 514.2).
 /// </summary>
 public class RangerCaptainOfEosTests : IDisposable
 {
@@ -156,21 +156,19 @@ public class RangerCaptainOfEosTests : IDisposable
         // threads it, so paying the cost publishes PermanentSacrificedEvent
         // (CR 701.16a) — the seam aristocrat "whenever an opponent sacrifices…"
         // payoffs read.
-        var bus = new EventBus();
-        var captured = new List<Majik.Core.Events.PermanentSacrificedEvent>();
-        bus.Subscribe<Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<Majik.Core.Events.PermanentSacrificedEvent>();
 
-        var rc = RangerCaptainOfEosFactory.Create(_alice, eventBus: bus, triggers: null);
-        _alice.Zones.Battlefield.AddCard(rc);
-        rc.SetZone(ZoneType.Battlefield);
+        var rc = (Creature)game.Place(alice, "Ranger-Captain of Eos");
 
         var sacCost = rc.Abilities.OfType<ActivatedAbility>().First()
             .Costs.OfType<Majik.Core.Costs.AdditionalCost>().Single();
-        sacCost.Pay(_alice);
+        sacCost.Pay(alice);
 
         captured.Should().ContainSingle()
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(rc);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
+        alice.Zones.Graveyard.GetCards().Should().Contain(rc);
     }
 
     [Fact]
@@ -199,7 +197,7 @@ public class RangerCaptainOfEosTests : IDisposable
     }
 
     [Fact]
-    public void TurnEnd_ClearsRestriction_WhenEventBusWired()
+    public void TurnEnd_ClearsRestriction()
     {
         var bus = new EventBus();
         var rc = RangerCaptainOfEosFactory.Create(
@@ -214,9 +212,28 @@ public class RangerCaptainOfEosTests : IDisposable
         ContextResolve.Resolve(ability, _alice, _alice, _bob);
         CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeTrue();
 
-        // Publish a TurnEndedEvent — handler clears the restriction.
-        bus.Publish(new TurnEndedEvent(_alice, 1));
+        // The cleanup step ends "this turn" restrictions.
+        CastingRestrictions.EndTurn();
 
+        CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeFalse();
+    }
+
+    [Fact]
+    public void TurnEnd_LiftsOnlyItsOwnRestriction_NotALongerOneOnTheSamePlayer()
+    {
+        // CR 611.2b — Hope of Ghirapur's restriction on Bob lasts until its controller's next turn; the
+        // end of this turn ends Ranger-Captain's "this turn" restriction and leaves Hope's.
+        var bus = new EventBus();
+        var rc = RangerCaptainOfEosFactory.Create(_alice, eventBus: bus, triggers: null);
+        _alice.Zones.Battlefield.AddCard(rc);
+        rc.SetZone(ZoneType.Battlefield);
+        CastingRestrictions.AddNoncreatureSpellRestriction(_bob); // Hope's, until Alice's next turn
+
+        ContextResolve.Resolve(rc.Abilities.OfType<ActivatedAbility>().First(), _alice, _alice, _bob);
+        CastingRestrictions.EndTurn();
+        CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeTrue("Hope's restriction outlives the turn");
+
+        CastingRestrictions.RemoveNoncreatureSpellRestriction(_bob); // Alice's next turn begins
         CastingRestrictions.CannotCastNoncreatureSpell(_bob).Should().BeFalse();
     }
 

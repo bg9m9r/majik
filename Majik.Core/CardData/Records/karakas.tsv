@@ -1,0 +1,5 @@
+card	line	proved by	text
+Karakas	hash	2483ca3feb24e627	
+Karakas	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Legendary Land
+Karakas	1	PoolWideningCardsInAGameTests.Karakas_TapsForWhite, family:tap-for-mana(W)	{T}: Add {W}.
+Karakas	2	PoolWideningCardsInAGameTests.Karakas_TapsForWhite_OrReturnsALegendaryCreature	{T}: Return target legendary creature to its owner's hand.

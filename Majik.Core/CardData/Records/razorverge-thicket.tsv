@@ -1,0 +1,5 @@
+card	line	proved by	text
+Razorverge Thicket	hash	ed73d5453660e16b	
+Razorverge Thicket	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Razorverge Thicket	1	family:enters-tapped-unless-fewer-other-lands(2)	This land enters tapped unless you control two or fewer other lands.
+Razorverge Thicket	2	family:tap-for-mana(G or W)	{T}: Add {G} or {W}.

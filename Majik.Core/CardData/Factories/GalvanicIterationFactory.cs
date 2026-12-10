@@ -147,17 +147,19 @@ public static class GalvanicIterationFactory
                         return true;
                     });
 
-                    var copyEffect = Effect.WithContext(
+                    // CR 707.10c — "You may choose new targets for the copy."
+                    var copyEffect = new Effect(
                         $"{CardName}: copy captured spell",
-                        ctx =>
+                        async ctx =>
                         {
                             if (captured is null) return;
-                            SpellCopier.PushCopyOfTopSpell(stackInPlay, captured);
+                            await SpellCopier.PushCopyAsync(ctx, stackInPlay, captured).ConfigureAwait(false);
                         });
 
                     var delayed = new DelayedTriggeredAbility(
                         source: caster,
                         controller: caster,
+                        about: About.NoObject,
                         condition: condition,
                         effects: new IEffect[] { copyEffect });
                     triggersInPlay.RegisterDelayed(delayed);

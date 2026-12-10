@@ -8,6 +8,8 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -48,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 115.1b — an optional <see cref="TargetRequest"/> with MinTargets 0 /
 ///   MaxTargets 1; the controller may decline), then the controller draws a
 ///   card (CR 120.1). The counter half reads <see cref="ActivatedAbility.ChosenTargets"/>
-///   and stamps one -1/-1 counter (CR 122) via <see cref="Fx.PlaceCounter"/>;
+///   and stamps one -1/-1 counter (CR 122) via <see cref="Majik.Core.Services.CountersService.Add"/>;
 ///   the draw happens whether or not a target was chosen.
 ///
 /// ## Wiring overloads
@@ -87,7 +89,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.CardData.KeywordBinder"/> (#3892) and read by
 ///   <see cref="Majik.Core.Rules.Protection.IsProtectedFrom"/>. Blocking,
 ///   targeting, attachment and combat damage work. Noncombat ability damage is
-///   prevented only once bg9m9r/majik#3991 routes it through the replacement
+///   prevented only once Majik-Gaming-LLC/majik#3991 routes it through the replacement
 ///   bus.
 ///
 /// ## "{B}{B}, Discard a card: Proliferate."
@@ -101,7 +103,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Sacrifice cost — prompted (the fix)
 /// - The "Sacrifice another creature" cost now implements
 ///   <see cref="Costs.ISacrificeChoiceCost"/>, so the activation
-///   dispatch (<c>GameFacade.DispatchActivate</c> / <c>TurnDriver.DispatchActivate</c>)
+///   dispatch (<c>TurnDriver.DispatchActivate</c>)
 ///   prompts the controller — via the existing <c>ChooseAsync</c> sink the
 ///   portal renders as a <c>ChoiceCommand</c> — to choose WHICH creature to
 ///   sacrifice BEFORE the cost is paid (CR 700.6). Previously the cost silently
@@ -176,15 +178,17 @@ public static class YawgmothFactory
                 if (ctx.ChosenTargets.Count == 0) return ValueTask.CompletedTask;
                 if (ctx.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask; // declined the optional target
 
-                if (ctx.ChosenTargets[0][0] is not Creature target) return ValueTask.CompletedTask;
-                if (!target.HasType(CardType.Creature)) return ValueTask.CompletedTask;
+                // CR 205.1b / 613.1d — a creature by current type: an animated
+                // land is a legal target (#4348).
+                if (ctx.ChosenTargets[0][0] is not Permanent target) return ValueTask.CompletedTask;
+                if (!target.IsEffectivelyCreature()) return ValueTask.CompletedTask;
                 if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
 
                 // CR 122 — put one -1/-1 counter on the chosen creature. Any
                 // creature (Yawgmoth's or an opponent's) is a legal target.
                 // Subsequent SBAs (CR 704.5q — toughness 0 → graveyard) are the
                 // engine's responsibility once the counter lands.
-                Fx.PlaceCounter(target, CounterType.MinusOneMinusOne, 1);
+                CountersService.Add(target, CounterType.MinusOneMinusOne, 1);
                 return ValueTask.CompletedTask;
             });
 
@@ -200,19 +204,10 @@ public static class YawgmothFactory
         // where Controller is null).
         var drawEffect = new Effect(
             $"{CardName}: you draw a card",
-            ctx =>
+            async ctx =>
             {
                 var drawer = ctx.Controller ?? owner;
-                var top = drawer.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 120.3: drawing from an empty library is noted;
-                    // SBA will handle loss at next opportunity.
-                    drawer.MarkTriedToDrawFromEmptyLibrary();
-                    return ValueTask.CompletedTask;
-                }
-                Fx.CompleteDraw(drawer, top);
-                return ValueTask.CompletedTask;
+                await Fx.DrawCardsAsync(drawer, 1, ctx).ConfigureAwait(false);
             });
 
         ability = new ActivatedAbility(
@@ -234,21 +229,14 @@ public static class YawgmothFactory
             targetRequests: new[]
             {
                 // CR 115.1b — "up to one target creature": MinTargets 0 (the
-                // controller may decline) / MaxTargets 1. The CandidateGatherer
+                // controller may decline) / MaxTargets 1. The target filter
                 // enumerates every creature on the battlefield (either player's)
                 // so the prompt ships the legal pool the portal renders, and
                 // declining (zero picks) is honoured.
-                new TargetRequest(
-                    Description: "up to one target creature",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("up to one target creature", min: 0, max: 1),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(ability);

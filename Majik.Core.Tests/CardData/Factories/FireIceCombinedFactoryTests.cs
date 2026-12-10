@@ -10,6 +10,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColorEnum = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -81,7 +82,7 @@ public class FireIceCombinedFactoryTests
         def.TargetRequests[0].MaxTargets.Should().Be(2);
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob, creature } }, ManaPayment.Empty);
+            new[] { new object[] { _bob, creature } }, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         _bob.LifeTotal.Should().Be(19, "default split is 1 damage to each of two targets (CR 119.4)");
@@ -93,7 +94,7 @@ public class FireIceCombinedFactoryTests
     {
         var def = FireIceFactory.BuildFireDefinition(resolver: x => x);
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { _bob } }, ManaPayment.Empty);
+            new[] { new object[] { _bob } }, PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
@@ -119,7 +120,7 @@ public class FireIceCombinedFactoryTests
         def.TargetRequests[0].MaxTargets.Should().Be(1);
 
         var chosen = new ChosenSpellParams(null, null,
-            new[] { new object[] { creature } }, ManaPayment.Empty);
+            new[] { new object[] { creature } }, PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
 
         creature.IsTapped.Should().BeTrue("Ice taps the target permanent (CR 701.27)");

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Prosperous Pirates	hash	645df7599b829cba	
+Prosperous Pirates	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Human Pirate 3/4
+Prosperous Pirates	1	family:treasure(you;2;this enters)	When this creature enters, create two Treasure tokens.

@@ -60,3 +60,10 @@ MagicCompRules*.txt
 # the file is checkout-only by convention — refresh with a Scryfall
 # `banned:modern` search.
 ModernBanlist.txt
+
+# Python build output
+__pycache__/
+*.pyc
+
+# Test run output (coverage reports hold local paths)
+**/TestResults/

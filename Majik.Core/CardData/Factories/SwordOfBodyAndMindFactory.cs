@@ -28,11 +28,11 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +2/+2"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c).
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c).
 ///   Mirrors <see cref="SwordOfFireAndIceFactory"/>.
 /// - <b>"Protection from green and from blue"</b> — CR 702.16. With a
 ///   <see cref="ContinuousEffectsService"/> wired, two
-///   <see cref="GrantAbilityEffect"/> instances (CR 613.1f, Layer 6)
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances (CR 613.1f, Layer 6)
 ///   re-project <see cref="ProtectionAbility"/>("green") /
 ///   <see cref="ProtectionAbility"/>("blue") onto the live equipped
 ///   creature. Shape-only path leaves both markers on the equipment card.
@@ -112,7 +112,7 @@ public static class SwordOfBodyAndMindFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
         }
 
         // --------------------------------------------------------------
@@ -121,14 +121,8 @@ public static class SwordOfBodyAndMindFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("green")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("blue")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("green")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("blue")));
         }
         else
         {
@@ -155,7 +149,7 @@ public static class SwordOfBodyAndMindFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // 1) Create a 2/2 green Wolf creature token (CR 111 /
                 //    TokenFactory). Routes through ZoneService when
@@ -203,8 +197,7 @@ public static class SwordOfBodyAndMindFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

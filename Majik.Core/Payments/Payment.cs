@@ -1,0 +1,717 @@
+using Majik.Core.Decisions;
+using System.Collections.Immutable;
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Costs;
+using Majik.Core.Effects;
+using Majik.Core.Game;
+using Majik.Core.Mana;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.ValueObjects;
+
+namespace Majik.Core.Payments;
+
+/// <summary>
+/// CR 601.2g-h — the one way a <see cref="TotalCost"/> is paid: a
+/// <see cref="PaymentPlan"/> is checked against it (<see cref="Validate"/>),
+/// and only a plan that passes is carried out (<see cref="Execute"/>, which
+/// checks again, so no plan runs unchecked). <see cref="Propose"/> is the plan
+/// the engine would choose; a player returns it or their own.
+/// </summary>
+public static class Payment
+{
+    /// <summary>
+    /// Whether <paramref name="plan"/> pays <paramref name="cost"/>, as the
+    /// game stands. Changes nothing.
+    /// <list type="bullet">
+    /// <item>Each mana ability named is one the payer can activate now
+    /// (CR 605.3a), of a source no other cost of the same cast uses.</item>
+    /// <item>Each unit assigned is in the pool once those abilities have made
+    /// their mana, may be spent on this (CR 106.6) and is of a type its
+    /// symbol takes (CR 107.4).</item>
+    /// <item>The symbols paid are the cost's: one way to pay its hybrid
+    /// symbols (CR 107.4e), with each Phyrexian symbol paid by mana or by the
+    /// 2 life the plan names, which the payer can pay (CR 107.4f, 119.4).</item>
+    /// <item>Every component that is not mana can be paid (CR 601.2h).</item>
+    /// </list>
+    /// </summary>
+    public static PaymentCheck Validate(TotalCost cost, PaymentPlan plan, PaymentContext context)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(context);
+        if (ManaProblem(cost, plan, context, out _) is { } problem) return new PaymentCheck(problem);
+        return Unpayable(cost, context.Payer) is { } why ? new PaymentCheck(null, why) : PaymentCheck.Valid;
+    }
+
+    /// <summary>
+    /// Pay <paramref name="cost"/> as <paramref name="plan"/> says. The plan
+    /// is validated first; one that does not pay is refused with nothing done.
+    /// Then the mana abilities are activated (CR 601.2g) and, once they all
+    /// have been, the costs are paid (CR 601.2h): the units spent, each rider
+    /// happening (CR 106.6); the life for Phyrexian symbols; every additional
+    /// cost, what delve, improvise and convoke pay among them; the alternative
+    /// cost's own payment.
+    /// <para>A payment that cannot be completed pays nothing. The mana its
+    /// abilities made stays in the pool; a cast takes the abilities back too
+    /// (<see cref="ProducedMana.Reverse"/>, CR 732.1).</para>
+    /// </summary>
+    /// <exception cref="InvalidOperationException">A component that was
+    /// payable when it was checked could not be paid.</exception>
+    public static PaymentReceipt Execute(TotalCost cost, PaymentPlan plan, PaymentContext context)
+    {
+        if (ActivateFor(cost, plan, context, out var mana) is { } refused) return refused;
+        var receipt = PayActivated(cost, plan, context, mana);
+        // CR 602.2b, 732.1 — a mana ability may have taken what a cost needs
+        // (it tapped or sacrificed it): nothing is paid, and the mana
+        // abilities activated for it are reversed. Mana that turns out not to
+        // pay stays in the pool, as a resolved mana ability does.
+        if (receipt.Paid || receipt.Check.IsValid || mana.IsEmpty) return receipt;
+        mana.Reverse();
+        return receipt with { Reversed = true };
+    }
+
+    /// <summary>CR 601.2g — validate the plan, then activate its mana
+    /// abilities, before any cost is paid. Null when every one was activated;
+    /// else why not, with nothing paid. <paramref name="mana"/> holds what was
+    /// activated either way.</summary>
+    internal static PaymentReceipt? ActivateFor(
+        TotalCost cost, PaymentPlan plan, PaymentContext context, out ProducedMana mana)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(context);
+        mana = ProducedMana.None;
+        if (ManaProblem(cost, plan, context, out var uses) is { } problem)
+            return Failed(ManaFailure(cost), new PaymentCheck(problem), mana);
+        if (Unpayable(cost, context.Payer) is { } why)
+            return Failed(why, new PaymentCheck(null, why), mana);
+        mana = Activate(uses, context, out var all);
+        if (all) return null;
+        return Failed(ManaFailure(cost), PaymentCheck.Valid, mana);
+    }
+
+    /// <summary>
+    /// CR 601.2h — pay the costs, once the mana abilities have been activated.
+    /// Everything is checked before anything is paid: a mana ability may have
+    /// used up what a cost needs (a card it discards, life it takes).
+    /// <para>When a mana ability made other mana than it said it would, the
+    /// units the plan names may not be there: the mana that is there pays, by
+    /// the default choice, or nothing is paid.</para>
+    /// </summary>
+    internal static PaymentReceipt PayActivated(
+        TotalCost cost, PaymentPlan plan, PaymentContext context, ProducedMana mana)
+    {
+        var payer = context.Payer;
+        if (Unpayable(cost, payer) is { } why)
+            return Failed(why, new PaymentCheck(null, why), mana);
+
+        // CR 106.6 — the units the plan names are spent, and each one's rider
+        // happens for the spell they paid for.
+        var named = plan.Units.ToList();
+        var spent = payer.SpendUnits(named, cost.Spend.Spell?.Card)
+            ? named
+            : payer.SpendFor(cost.MatchWith(plan.LifePips), cost.Spend);
+        if (spent is null) return Failed(ManaFailure(cost), PaymentCheck.Valid, mana);
+
+        // CR 107.4f, 119.4 — 2 life for each Phyrexian symbol not paid with mana.
+        if (plan.LifePips.Count > 0) Primitives.Fx.PayLife(payer, 2 * plan.LifePips.Count, context.Bus);
+
+        // CR 602.2b, 601.2h — the parts of a cost that is no spell's.
+        foreach (var part in cost.Parts)
+        {
+            // CR 701.21 — a cost that announces itself (a sacrifice, life
+            // paid) does so on the game's bus.
+            if (part is IBusAwareCost announced && context.Bus is { } bus) announced.Pay(payer, bus);
+            else part.Pay(payer);
+        }
+
+        PayComponents(cost, payer);
+
+        // CR 118.9, 601.2h — the alternative cost's own payment (a pitched
+        // card, a sacrificed creature, life, energy): a cost, paid as the
+        // spell is cast.
+        if (cost.Spell is { } spell) cost.Alternative?.PayAtCast(spell, payer);
+
+        return new PaymentReceipt(true, null, PaymentCheck.Valid, spent, mana.Produced) { Mana = mana };
+    }
+
+    private static PaymentReceipt Failed(string why, PaymentCheck check, ProducedMana mana) =>
+        new(false, why, check, Array.Empty<ManaUnit>(), mana.Produced) { Mana = mana };
+
+    /// <summary>CR 601.2g, 605.3a — activate each ability of <paramref name="uses"/>
+    /// in order, stopping at one that is refused.</summary>
+    private static ProducedMana Activate(
+        List<(ICard Source, IManaAbility Ability)> uses, PaymentContext context, out bool all)
+    {
+        var mana = new ProducedMana(context.Payer);
+        var search = context.Search;
+        all = false;
+        foreach (var (_, ability) in uses)
+        {
+            // #3949 — an ability that costs mana was judged before the mana for
+            // it was made; if it still cannot be activated, the payment fails.
+            if ((ability.ExtraCost?.Mana is not null && !ManaPaymentResolver.SafeCanActivate(ability))
+                || !mana.Activate(ability, search))
+                return mana;
+        }
+        all = true;
+        return mana;
+    }
+
+    /// <summary>The permanent <paramref name="use"/> activates an ability of;
+    /// null when it is not the payer's.</summary>
+    internal static ICard? SourceOf(ManaAbilityUse use, PaymentContext context) => Find(context.Payer, use.Source);
+
+    /// <summary>The source <paramref name="use"/> sacrifices by activating its
+    /// ability (a Treasure); null when it stays.</summary>
+    internal static ICard? SourceUsedUp(ManaAbilityUse use, PaymentContext context)
+    {
+        if (Find(context.Payer, use.Source) is not { } source) return null;
+        var abilities = AbilitiesOf(source, context.Layers);
+        return use.Ability >= 0 && use.Ability < abilities.Count && abilities[use.Ability].CostSacrificesOnlyItsSource
+            ? source
+            : null;
+    }
+
+    /// <summary>
+    /// Pay <paramref name="cost"/> from the floating mana alone: no mana
+    /// ability is activated and the units are the default choice. For a cost
+    /// whose mana is made before it is paid (a mana ability's own cost,
+    /// CR 605.3a) and for a cost with no mana (a sacrifice, a discard).
+    /// </summary>
+    public static PaymentReceipt PayFromPool(TotalCost cost, PaymentContext context) =>
+        Execute(cost, PlanWith(cost, context, []), context);
+
+    /// <summary>
+    /// CR 601.2g, 602.2b — how a cost that is no spell's is paid: from the
+    /// floating mana when it pays (no prompt), else the player's answer to the
+    /// payment prompt, naming <paramref name="source"/>. Nothing is paid here.
+    /// Null when the player cancelled. When a part of the cost or the mana
+    /// cannot be paid at all there is no prompt with no answer: the plan
+    /// returned is refused by <see cref="Execute"/>.
+    /// </summary>
+    public static async Task<PaymentPlan?> ChooseAsync(TotalCost cost, PaymentContext context, ICard? source,
+        IDecisions decisions, GameContext ctx, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(context);
+        if (UnpayablePart(cost, context.Payer) is not null || context.Payer.SpendablePool(cost.Spend).CanPay(cost.Match))
+            return PlanWith(cost, context, []);
+        var request = new PaymentRequest(cost, context, source);
+        // A source the engine does not propose (one whose cost sacrifices,
+        // #3683) still counts: the player names it at the prompt.
+        if (!request.AutoPayAvailable && cost.ManaToPay.PhyrexianPips.Count == 0 && !IsPayable(cost, context))
+            return PaymentPlan.Empty;
+        return await AskAsync(request, decisions, ctx, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <see cref="ChooseAsync"/> then <see cref="Execute"/>. Null when the
+    /// player cancelled: nothing is paid.
+    /// </summary>
+    public static async Task<PaymentReceipt?> PayAsync(TotalCost cost, PaymentContext context, ICard? source,
+        IDecisions decisions, GameContext ctx, CancellationToken ct = default) =>
+        await ChooseAsync(cost, context, source, decisions, ctx, ct).ConfigureAwait(false) is { } plan
+            ? Execute(cost, plan, context)
+            : null;
+
+    /// <summary>
+    /// CR 601.2h — pay <paramref name="cost"/>, a part of a cost paid with no
+    /// prompt of its own (escalate's extra mana, a cost increase on a free
+    /// cast): as the engine proposes (the floating mana, else selected
+    /// sources); when it has no proposal (only a source that is sacrificed
+    /// can pay, a Treasure, #3683), the player is asked as for any cost. Null
+    /// when it is not paid.
+    /// </summary>
+    public static async Task<PaymentReceipt?> PayAsProposedAsync(TotalCost cost, PaymentContext context, ICard? source,
+        IDecisions decisions, GameContext ctx, CancellationToken ct = default)
+    {
+        var plan = Propose(cost, context)
+            ?? await AskAsync(new PaymentRequest(cost, context, source), decisions, ctx, ct).ConfigureAwait(false);
+        if (plan is null) return null;
+        var receipt = Execute(cost, plan, context);
+        return receipt.Paid ? receipt : null;
+    }
+
+    /// <summary>
+    /// The plan the engine would pay <paramref name="cost"/> with: the
+    /// floating mana when it pays, else the fewest untapped sources, none
+    /// whose mana ability sacrifices or discards or costs the last life (the
+    /// player names those), a rider that affects the spell preferred
+    /// (CR 106.6), and each Phyrexian symbol paid with mana when the sources
+    /// can and with life otherwise. Null when the engine will not choose: the
+    /// player makes their own plan, or the cost cannot be paid.
+    /// </summary>
+    public static PaymentPlan? Propose(TotalCost cost, PaymentContext context) =>
+        TryPlan(cost, context, SourceChoice.Empty, out var plan) ? plan : null;
+
+    /// <summary>
+    /// The plan a list of sources stands for: each makes the mana the cost
+    /// needs of it and the units are the default choice
+    /// (<see cref="ManaUnitSelection"/>). How an answer that names only its
+    /// sources is read (a bot's, an older client's, a recorded game's). No
+    /// source named: the engine selects them, for the life named.
+    /// <para>When those sources cannot pay, the plan returned names them and
+    /// assigns nothing, so <see cref="Validate"/> refuses it.</para>
+    /// </summary>
+    /// <param name="phyrexianLife">The colours of the Phyrexian symbols paid
+    /// with life; null: left to the payment (fewest life, never the last).</param>
+    public static PaymentPlan PlanFrom(TotalCost cost, PaymentContext context, IReadOnlyList<ICard> sources,
+        IReadOnlyList<ManaColor>? phyrexianLife = null)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        TryPlan(cost, context, new SourceChoice(sources) { PhyrexianLife = phyrexianLife }, out var plan);
+        return plan;
+    }
+
+    /// <summary>
+    /// The plan that activates exactly <paramref name="activations"/> and
+    /// spends the default choice of units (<see cref="ManaUnitSelection"/>):
+    /// for a player who chose each source's ability and left the units to the
+    /// engine. When that does not pay, the plan returned assigns nothing, so
+    /// <see cref="Validate"/> refuses it.
+    /// </summary>
+    public static PaymentPlan PlanWith(TotalCost cost, PaymentContext context, IReadOnlyList<ManaAbilityUse> activations,
+        IReadOnlyList<ManaColor>? phyrexianLife = null)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(activations);
+        var life = phyrexianLife ?? Array.Empty<ManaColor>();
+        var plan = new PaymentPlan(activations.ToImmutableArray(), [],
+            life.Select(c => (NonManaChoice)new PhyrexianLife(c)).ToImmutableArray());
+        var abilities = new List<IManaAbility>(activations.Count);
+        foreach (var use in activations)
+        {
+            if (Find(context.Payer, use.Source) is not { } source) return plan;
+            var options = AbilitiesOf(source, context.Layers);
+            if (use.Ability < 0 || use.Ability >= options.Count) return plan;
+            abilities.Add(options[use.Ability]);
+        }
+        var match = cost.MatchWith(life);
+        if (PoolAfter(context.Payer, abilities) is not { } pool
+            || ManaUnitSelection.Select(pool, match, cost.Spend) is not { } units
+            || Assign(units, match) is not { } assignments)
+            return plan;
+        return plan with { Assignments = assignments };
+    }
+
+    /// <summary>
+    /// CR 605.3a — every mana ability the payer could activate for
+    /// <paramref name="cost"/> now, with the units it says it makes: what a
+    /// player chooses between when they make their own plan.
+    /// </summary>
+    public static IReadOnlyList<ManaAbilityOffer> Offers(TotalCost cost, PaymentContext context)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(context);
+        var offers = new List<ManaAbilityOffer>();
+        foreach (var card in context.Payer.Zones.Battlefield.GetCards())
+        {
+            if (card is not Permanent permanent || ReferenceEquals(card, context.Exclude)) continue;
+            var abilities = AbilitiesOf(permanent, context.Layers);
+            for (var i = 0; i < abilities.Count; i++)
+            {
+                var ability = abilities[i];
+                if (cost.Spend.Withholds(ability) || !ManaPaymentResolver.CouldActivate(ability)) continue;
+                offers.Add(new ManaAbilityOffer(permanent, ManaAbilityUse.Of(permanent, i), ability,
+                    ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated)));
+            }
+        }
+        return offers;
+    }
+
+    /// <summary>
+    /// CR 118.3, 601.2g, 605.3a — whether <paramref name="cost"/> can be paid:
+    /// each of its <see cref="TotalCost.Parts"/>, and its mana from the
+    /// floating pool and any of the payer's untapped sources, one whose cost
+    /// sacrifices among them.
+    /// </summary>
+    public static bool IsPayable(TotalCost cost, PaymentContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return IsPayable(cost, context, new ManaAvailability(context), subject: null);
+    }
+
+    /// <summary><see cref="IsPayable(TotalCost, PaymentContext)"/> against mana
+    /// already read: a priority's offer asks about many costs on one board.</summary>
+    internal static bool IsPayable(TotalCost cost, PaymentContext context, ManaAvailability mana, ICard? subject)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        return UnpayablePart(cost, context.Payer) is null
+            && mana.CanPayWithAnySource(cost.Match, cost.Spend, cost.Spell ?? subject,
+                context.Exclude is Permanent spent ? new HashSet<Permanent> { spent } : null);
+    }
+
+    /// <summary>
+    /// CR 601.2g-h — ask through <paramref name="decisions"/> how <paramref name="request"/>
+    /// is paid, and return the plan: the engine's proposal when the answer
+    /// returns it, else the player's own. A source whose mana ability
+    /// sacrifices a permanent of the player's choice (Phyrexian Tower) is
+    /// asked for it here, before anything is activated. Null when the player
+    /// cancelled, at either prompt; nothing is paid (CR 732.1).
+    /// </summary>
+    public static Task<PaymentPlan?> AskAsync(PaymentRequest request, IDecisions decisions, GameContext ctx,
+        CancellationToken ct = default) => AskAsync(request, decisions, ctx, sacrificed: null, ct);
+
+    /// <summary>As <see cref="AskAsync(PaymentRequest, IDecisions, GameContext, CancellationToken)"/>,
+    /// adding to <paramref name="sacrificed"/> the permanents chosen for the
+    /// plan's mana abilities to sacrifice.</summary>
+    internal static async Task<PaymentPlan?> AskAsync(PaymentRequest request, IDecisions decisions, GameContext ctx,
+        ICollection<ICard>? sacrificed, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(decisions);
+        var answer = await decisions.Ask(new Pay(
+            request.Context.Payer,
+            new DecisionContext(DecisionReason.Mana) { View = ctx, Source = request.Source },
+            request), ct).ConfigureAwait(false);
+        if (answer.IsCancelled) return null;
+        var plan = answer.Plan ?? request.Proposal ?? PaymentPlan.Empty;
+        try { await ChooseSacrificesAsync(request, plan, decisions, ctx, sacrificed, ct).ConfigureAwait(false); }
+        catch (CastCancelledException) { return null; }
+        return plan;
+    }
+
+    /// <summary>
+    /// CR 601.2h / 602.2b / 605.3a — the plan names mana abilities that
+    /// sacrifice a permanent the payer chooses (Phyrexian Tower, Phyrexian
+    /// Altar, Gilded Goose): ask which, through the shared sacrifice choice,
+    /// before any is activated. Cancel throws
+    /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
+    /// </summary>
+    public static Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
+        GameContext ctx, CancellationToken ct = default) =>
+        ChooseSacrificesAsync(request, plan, decisions, ctx, sacrificed: null, ct);
+
+    private static async Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
+        GameContext ctx, ICollection<ICard>? sacrificed, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(plan);
+        if (plan.Activations.IsEmpty) return;
+        if (ManaProblem(request.Cost, plan, request.Context, out var uses) is not null) return;
+        var sacrifices = uses.Select(u => u.Ability).OfType<ManaAbility>()
+            .Select(a => a.SacrificeChoiceCost).OfType<ISacrificeChoiceCost>().Distinct().ToList();
+        foreach (var sacrifice in sacrifices)
+        {
+            var chosen = await SacrificeCostPrompt.ChooseAsync(sacrifice,
+                (sacrifice as ICost)?.Description ?? "add mana", request.Context.Payer, null, decisions, ctx, ct).ConfigureAwait(false);
+            foreach (var permanent in chosen) sacrificed?.Add(permanent);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Validation
+    // ------------------------------------------------------------------
+
+    /// <summary>Why the mana of <paramref name="plan"/> does not pay; null
+    /// when it does. <paramref name="uses"/> is each activation resolved, in
+    /// the plan's order.</summary>
+    private static ManaPaymentProblem? ManaProblem(TotalCost cost, PaymentPlan plan, PaymentContext context,
+        out List<(ICard Source, IManaAbility Ability)> uses)
+    {
+        var payer = context.Payer;
+        uses = new List<(ICard, IManaAbility)>(plan.Activations.Length);
+
+        // CR 107.4f / 119.4 — the Phyrexian symbols paid with life are symbols
+        // of this cost, and the payer can pay that life.
+        var life = plan.LifePips;
+        if (life.Count > 0)
+        {
+            if (cost.ManaToPay.PhyrexianPips.Count == 0 || !cost.ManaToPay.HasPhyrexianPips(life))
+                return new(ManaPaymentProblemKind.LifeNotPayable, Array.Empty<ICard>(),
+                    $"{cost.ManaToPay.ToBraceString()} for {cost.What} does not have those Phyrexian pips to pay with life (CR 107.4f).");
+            if (!Rules.LifePayment.CanPay(payer, 2 * life.Count))
+                return new(ManaPaymentProblemKind.LifeNotPayable, Array.Empty<ICard>(),
+                    $"You cannot pay {2 * life.Count} life with {payer.LifeTotal} life (CR 119.4).");
+        }
+
+        // CR 605.3a — each ability named is one the payer can activate now.
+        foreach (var use in plan.Activations)
+        {
+            if (Find(payer, use.Source) is not { } source)
+                return new(ManaPaymentProblemKind.SourceCannotPay, Array.Empty<ICard>(),
+                    $"A source named to pay for {cost.What} is not yours to tap for mana (CR 605.3a).");
+            if (context.Exclude is { } exclude && ReferenceEquals(source, exclude))
+                return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { source },
+                    $"{source.Name} is tapped or sacrificed by {cost.What}'s own cost, so it cannot also pay its mana (CR 602.2b).");
+            if (uses.Any(u => ReferenceEquals(u.Source, source)))
+                return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source },
+                    $"{source.Name} is named twice; a payment activates each source once. Activate it before casting to float more mana (CR 605.3a).");
+            var abilities = AbilitiesOf(source, context.Layers);
+            if (abilities.Count == 0)
+                return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source }, $"{source.Name} has no mana ability.");
+            if (use.Ability < 0 || use.Ability >= abilities.Count)
+                return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source }, $"{source.Name} has no such mana ability.");
+            var ability = abilities[use.Ability];
+            if (cost.Spend.Withholds(ability))
+                return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { source },
+                    $"{source.Name} is used by another cost of {cost.What}, so it cannot also pay its mana (CR 601.2h).");
+            if (!ManaPaymentResolver.CouldActivate(ability))
+                return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source },
+                    $"{source.Name}'s mana ability cannot be activated now (CR 605.3a).");
+            uses.Add((source, ability));
+        }
+
+        var named = uses.Select(u => u.Source).ToList();
+        ManaPaymentProblem DoNotPay() => new(ManaPaymentProblemKind.SourcesDoNotPay, named,
+            $"That does not pay all of {cost.ManaToPay.ToBraceString()} for {cost.What} (CR 601.2h).");
+
+        // The pool once the abilities have made their mana, each one's own
+        // mana cost paid from what was made before it (#3949).
+        if (PoolAfter(payer, uses.Select(u => u.Ability)) is not { } pool) return DoNotPay();
+
+        // CR 106.6, 107.4 — each unit is there, may be spent on this, and is
+        // of a type its symbol takes.
+        var units = plan.Units.ToList();
+        if (pool.Remove(units).Total != pool.Total - units.Count)
+            return new(ManaPaymentProblemKind.SourcesDoNotPay, named,
+                $"That payment for {cost.What} spends mana you would not have (CR 601.2h).");
+        foreach (var assignment in plan.Assignments)
+        {
+            if (!assignment.Unit.CanSpendOn(cost.Spend))
+                return new(ManaPaymentProblemKind.RestrictedMana, named,
+                    $"Mana that can be spent only {assignment.Unit.Restriction?.Description ?? "another way"} cannot pay for {cost.What} (CR 106.6).");
+            if (!assignment.Pays.IsPaidBy(assignment.Unit.Color)) return DoNotPay();
+        }
+
+        // CR 107.4e — the symbols paid are one way to pay the cost's.
+        var paid = SymbolCounts(plan.Assignments.Select(a => a.Pays));
+        foreach (var plain in cost.MatchWith(life).HybridResolutions())
+        {
+            if (paid.SequenceEqual(SymbolCounts(plain))) return null;
+        }
+        return DoNotPay();
+    }
+
+    /// <summary>Why a component of <paramref name="cost"/> that is not mana
+    /// cannot be paid; null when each can (CR 601.2h).</summary>
+    private static string? Unpayable(TotalCost cost, Player payer)
+    {
+        if (cost.Spell is { } spell && cost.Alternative is { } alternative && !alternative.CanPayAtCast(spell, payer))
+            return $"Cannot cast {spell.Name}: {alternative.Description} can no longer be paid (CR 601.2h).";
+        foreach (var component in cost.Additional)
+        {
+            if (!component.CanPay(payer)) return $"Cannot pay additional cost: {component.Description}";
+        }
+        return UnpayablePart(cost, payer);
+    }
+
+    /// <summary>Why one of the <see cref="TotalCost.Parts"/> cannot be paid;
+    /// null when each can (CR 118.3).</summary>
+    private static string? UnpayablePart(TotalCost cost, Player payer)
+    {
+        foreach (var part in cost.Parts)
+        {
+            if (!part.CanPay(payer)) return $"Cannot pay cost: {part.Description}";
+        }
+        return null;
+    }
+
+    /// <summary>CR 601.2h — pay the additional costs: all checked, then all
+    /// paid, those that take a permanent off the battlefield last (it may be
+    /// tapped for another of them first).</summary>
+    private static void PayComponents(TotalCost cost, Player payer)
+    {
+        foreach (var component in cost.Additional)
+        {
+            if (!component.CanPay(payer))
+                throw new InvalidOperationException($"Cannot pay additional cost: {component.Description}");
+        }
+        foreach (var component in cost.Additional.OrderBy(c => c is IRemovesPermanentCost))
+        {
+            if (!component.Pay(payer))
+                throw new InvalidOperationException($"Failed to pay additional cost: {component.Description}");
+        }
+    }
+
+    private static string ManaFailure(TotalCost cost) =>
+        $"Cannot {(cost.Spell is null ? "pay for" : "cast")} {cost.What}: mana payment failed (CR 601.2h).";
+
+    // ------------------------------------------------------------------
+    // Making a plan
+    // ------------------------------------------------------------------
+
+    /// <summary>The plan <paramref name="choice"/> stands for. False, with a
+    /// plan that names the sources and assigns nothing, when it cannot pay.</summary>
+    private static bool TryPlan(TotalCost cost, PaymentContext context, SourceChoice choice, out PaymentPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(cost);
+        ArgumentNullException.ThrowIfNull(context);
+        var payer = context.Payer;
+        var search = context.Search;
+        var life = (choice.PhyrexianLife ?? Array.Empty<ManaColor>()).Select(c => (NonManaChoice)new PhyrexianLife(c));
+        plan = new PaymentPlan(
+            choice.Sources.Select(s => new ManaAbilityUse(RefOf(s), 0)).ToImmutableArray(), [], life.ToImmutableArray());
+
+        // No source named: the floating mana when it pays, else the sources
+        // the search selects (CR 601.2g).
+        if (choice.Sources.Count == 0 && !payer.SpendablePool(cost.Spend).CanPay(cost.Match))
+        {
+            if (search.TryAutoSelectSources(payer, cost.Match, choice, out var selected, context.Exclude, cost.Spend))
+                choice = selected;
+        }
+
+        List<IManaAbility>? abilities;
+        IReadOnlyList<ManaColor> lifePips;
+        ManaCost match;
+        try { abilities = search.PlanFor(payer, cost.ManaToPay, choice, cost.Spend, cost.SpendAsAnyColor, out lifePips, out match); }
+        catch (InvalidOperationException) { return false; } // a named source has no mana ability
+        if (abilities is null) return false;
+        if (PoolAfter(payer, abilities) is not { } pool) return false;
+        if (ManaUnitSelection.Select(pool, match, cost.Spend) is not { } units) return false;
+        if (Assign(units, match) is not { } assignments) return false;
+
+        plan = new PaymentPlan(
+            abilities.Select(a => UseOf(a, context.Layers)).ToImmutableArray(),
+            assignments,
+            lifePips.Select(c => (NonManaChoice)new PhyrexianLife(c)).ToImmutableArray());
+        return true;
+    }
+
+    /// <summary>Each unit with the symbol of <paramref name="match"/> it
+    /// pays: a coloured symbol while one of its colour is unpaid, {C} for
+    /// colourless mana while one is, else generic. Null when the units pay no
+    /// way of its hybrid symbols exactly.</summary>
+    private static ImmutableArray<UnitAssignment>? Assign(IReadOnlyList<ManaUnit> units, ManaCost match)
+    {
+        var have = ManaPool.CountOf(units);
+        foreach (var plain in match.HybridResolutions())
+        {
+            if (units.Count != plain.TotalValue) continue;
+            var need = new Dictionary<ManaColor, int>
+            {
+                [ManaColor.White] = plain.White, [ManaColor.Blue] = plain.Blue, [ManaColor.Black] = plain.Black,
+                [ManaColor.Red] = plain.Red, [ManaColor.Green] = plain.Green, [ManaColor.Colorless] = plain.Colorless,
+            };
+            if (need.Any(n => have[n.Key] < n.Value)) continue;
+            var assignments = ImmutableArray.CreateBuilder<UnitAssignment>(units.Count);
+            foreach (var unit in units)
+            {
+                if (need[unit.Color] > 0)
+                {
+                    need[unit.Color]--;
+                    assignments.Add(new UnitAssignment(unit, CostSymbol.Of(unit.Color)));
+                }
+                else
+                {
+                    assignments.Add(new UnitAssignment(unit, CostSymbol.Generic));
+                }
+            }
+            return assignments.ToImmutable();
+        }
+        return null;
+    }
+
+    // ------------------------------------------------------------------
+    // Shared
+    // ------------------------------------------------------------------
+
+    /// <summary>The pool once <paramref name="abilities"/> are activated in
+    /// order, by what each says it makes: its own mana cost is paid from the
+    /// mana that may pay an ability's cost (CR 106.4, 106.6), then its units
+    /// are added. Null when one's cost cannot be paid.</summary>
+    private static ManaPool? PoolAfter(Player payer, IEnumerable<IManaAbility> abilities)
+    {
+        var pool = payer.ManaPool;
+        foreach (var ability in abilities)
+        {
+            if (ability.ExtraCost?.Mana is { IsZero: false } own)
+            {
+                if (ManaUnitSelection.Select(pool, own, ManaSpendContext.ForAbilityCost(ability.Source as ICard)) is not { } paid)
+                    return null;
+                pool = pool.Remove(paid);
+            }
+            pool = pool.Add(ManaAbilityActivator.UnitsOf(ability, ability.ManaGenerated));
+        }
+        return pool;
+    }
+
+    /// <summary>How many of each symbol: W, U, B, R, G, {C}, generic.</summary>
+    private static int[] SymbolCounts(ManaCost plain) =>
+    [
+        plain.White, plain.Blue, plain.Black, plain.Red, plain.Green, plain.Colorless, plain.Generic - plain.Colorless,
+    ];
+
+    private static int[] SymbolCounts(IEnumerable<CostSymbol> symbols)
+    {
+        var counts = new int[7];
+        foreach (var symbol in symbols)
+        {
+            counts[symbol.Kind switch
+            {
+                CostSymbolKind.Generic => 6,
+                CostSymbolKind.Colorless => 5,
+                _ => symbol.Color switch
+                {
+                    ManaColor.White => 0, ManaColor.Blue => 1, ManaColor.Black => 2, ManaColor.Red => 3, _ => 4,
+                },
+            }]++;
+        }
+        return counts;
+    }
+
+    /// <summary>The mana abilities of <paramref name="source"/> as they are
+    /// now (CR 305.6), in the order a <see cref="ManaAbilityUse"/> counts them.</summary>
+    public static IReadOnlyList<IManaAbility> AbilitiesOf(ICard source, ContinuousEffectsService? layers)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return source is Permanent permanent
+            ? EffectiveManaAbilities.For(permanent, layers)
+            : source.Abilities.OfType<IManaAbility>().ToList();
+    }
+
+    /// <summary>The use of <paramref name="ability"/> by its source.</summary>
+    public static ManaAbilityUse UseOf(IManaAbility ability, ContinuousEffectsService? layers)
+    {
+        ArgumentNullException.ThrowIfNull(ability);
+        if (ability.Source is not ICard source) return new ManaAbilityUse(default, 0);
+        var abilities = AbilitiesOf(source, layers);
+        for (var i = 0; i < abilities.Count; i++)
+        {
+            if (ReferenceEquals(abilities[i], ability)) return new ManaAbilityUse(RefOf(source), i);
+        }
+        // CR 305.6 — the ability a basic land type gives is built anew on each
+        // read, so it is found by what it makes. Those follow the printed ones.
+        for (var i = abilities.Count - 1; i >= 0; i--)
+        {
+            if (IsPlain(abilities[i]) && IsPlain(ability) && abilities[i].ManaGenerated.Equals(ability.ManaGenerated))
+                return new ManaAbilityUse(RefOf(source), i);
+        }
+        return new ManaAbilityUse(RefOf(source), 0);
+    }
+
+    private static bool IsPlain(IManaAbility ability) =>
+        ability is ManaAbility { ExtraCost: null, SpendRestriction: null };
+
+    private static ObjectRef RefOf(ICard card) => card is Card concrete ? concrete.Ref : default;
+
+    /// <summary>The payer's object <paramref name="reference"/> names: a
+    /// permanent they control, or a card of theirs with a mana ability in
+    /// another zone.</summary>
+    private static ICard? Find(Player payer, ObjectRef reference)
+    {
+        foreach (var card in payer.Zones.Battlefield.GetCards())
+        {
+            if (card is Card c && c.Ref == reference) return card;
+        }
+        foreach (var card in payer.Zones.Hand.GetCards().Concat(payer.Zones.Graveyard.GetCards()))
+        {
+            if (card is Card c && c.Ref == reference) return card;
+        }
+        return null;
+    }
+}
+
+/// <summary>A mana ability a payer could activate for a cost
+/// (<see cref="Payment.Offers"/>).</summary>
+/// <param name="Source">Its permanent.</param>
+/// <param name="Use">How a plan names it.</param>
+/// <param name="Ability">The ability.</param>
+/// <param name="Makes">The units it says it makes (an ability whose amount is
+/// known only when it is activated may make others).</param>
+public sealed record ManaAbilityOffer(ICard Source, ManaAbilityUse Use, IManaAbility Ability, IReadOnlyList<ManaUnit> Makes);

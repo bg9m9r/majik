@@ -2,11 +2,14 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -150,7 +153,7 @@ public static class KnightOfAutumnFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
@@ -160,7 +163,7 @@ public static class KnightOfAutumnFactory
                         break;
 
                     case ModeDestroy:
-                        ExecuteDestroy(card, owner, etbTrigger);
+                        ExecuteDestroy(card, ctx.You(card), etbTrigger);
                         break;
 
                     case ModeGainLife:
@@ -192,21 +195,19 @@ public static class KnightOfAutumnFactory
                 // Mode 1 target slot. MinTargets=0 so modes 0 and 2 don't
                 // require a target (CR 700.2d — only the chosen mode's
                 // targeting is relevant).
-                new TargetRequest(
-                    Description: "target artifact or enchantment",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 1; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or enchantment",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact)
+                                     || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Removal,
+                    printedMinTargets: 1,
+                    modeIndex: 1),
             });
 
         card.AddAbility(etbTrigger);
@@ -238,18 +239,17 @@ public static class KnightOfAutumnFactory
             return recorded;
         }
 
-        var agent = ctx.AgentFor(controller);
-        if (agent == null) return defaultMode;
+        if (!ctx.Decisions.IsSeated(controller)) return defaultMode;
 
         try
         {
-            var pick = await agent.ChooseModeAsync(
-                    ctx.Game!,
+            var pick = await ctx.Decisions.ModeAsync(
+                    controller, ctx.Game,
                     modes: Modes,
-                    modeIntents: ModeIntents)
+                    intents: ModeIntents)
                 .ConfigureAwait(false);
 
-            if (pick >= 0 && pick < Modes.Count) return pick;
+            return pick;
         }
         catch
         {
@@ -267,7 +267,7 @@ public static class KnightOfAutumnFactory
     /// </summary>
     private static void ExecuteAddCounters(Creature card)
     {
-        card.Counters.Add(CounterType.PlusOnePlusOne, CounterCount);
+        CountersService.Add(card, CounterType.PlusOnePlusOne, CounterCount);
     }
 
     /// <summary>
@@ -279,7 +279,7 @@ public static class KnightOfAutumnFactory
     /// destroying. Identical destroy body to
     /// <see cref="ReclamationSageFactory"/>.
     /// </summary>
-    private static void ExecuteDestroy(Creature card, Player owner, TriggeredAbility etb)
+    private static void ExecuteDestroy(Creature card, Player you, TriggeredAbility etb)
     {
         Permanent? picked = null;
 
@@ -293,7 +293,7 @@ public static class KnightOfAutumnFactory
 
         // 2) Deterministic fallback — first legal artifact/enchantment on the
         //    controller's battlefield (no-agent dispatcher posture).
-        picked ??= owner.Zones.Battlefield.GetCards()
+        picked ??= you.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .FirstOrDefault(c => c.HasType(CardType.Artifact)
                               || c.HasType(CardType.Enchantment));
@@ -315,6 +315,6 @@ public static class KnightOfAutumnFactory
     /// </summary>
     private static void ExecuteGainLife(Player controller)
     {
-        controller.GainLife(LifeGainAmount);
+        Fx.GainLife(controller, LifeGainAmount);
     }
 }

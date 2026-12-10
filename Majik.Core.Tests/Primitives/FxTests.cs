@@ -11,6 +11,7 @@ using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Primitives;
 
@@ -22,6 +23,8 @@ namespace Majik.Core.Tests.Primitives;
 /// </summary>
 public class FxTests
 {
+    private readonly TestGame _game = new();
+
     // ------------------------------------------------------------------
     // DealDamage / DealDamageAny
     // ------------------------------------------------------------------
@@ -29,7 +32,7 @@ public class FxTests
     [Fact]
     public void DealDamage_ToPlayer_LosesLife()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         Fx.DealDamage(p, 3);
         p.LifeTotal.Should().Be(17);
     }
@@ -49,6 +52,7 @@ public class FxTests
         // loyalty. #3991: DealDamage goes through the damage funnel, which
         // applies the result for every kind of target.
         var pw = new Planeswalker("Liliana", "{1}{B}{B}", startingLoyalty: 3);
+        _game.Place(_game.Alice, pw);
         Fx.DealDamage(pw, 2);
         pw.Loyalty.Should().Be(1);
     }
@@ -57,6 +61,7 @@ public class FxTests
     public void DealDamageAny_ToPlaneswalker_RemovesLoyalty()
     {
         var pw = new Planeswalker("Liliana", "{1}{B}{B}", startingLoyalty: 3);
+        _game.Place(_game.Alice, pw);
         Fx.DealDamageAny(pw, 2);
         pw.Loyalty.Should().Be(1);
     }
@@ -65,14 +70,13 @@ public class FxTests
     // Fight (CR 701.12)
     // ------------------------------------------------------------------
 
-    private static Creature FightCreature(
+    private Creature FightCreature(
         string name, int power, int toughness, Player owner, string? keyword = null)
     {
         var c = new Creature(name, "{G}", power, toughness);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         if (keyword != null) c.AddAbility(new KeywordAbility(keyword, c, owner));
         return c;
     }
@@ -80,8 +84,8 @@ public class FxTests
     [Fact]
     public void Fight_BothCreatures_TakeEachOthersPowerSimultaneously()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var a = FightCreature("A", 3, 4, alice);
         var b = FightCreature("B", 2, 5, bob);
 
@@ -97,8 +101,8 @@ public class FxTests
     {
         // CR 701.12a — both fighters die, yet each still dealt its full power
         // because the powers are snapshotted before any damage applies.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var a = FightCreature("A", 2, 2, alice);
         var b = FightCreature("B", 2, 2, bob);
 
@@ -115,8 +119,8 @@ public class FxTests
     {
         // CR 702.2b — 1 damage from a deathtouch source marks for destruction
         // even though it is not combat damage.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var snake = FightCreature("Snake", 1, 1, alice, "Deathtouch");
         var giant = FightCreature("Giant", 0, 8, bob); // 0 power: deals no damage back
 
@@ -132,8 +136,8 @@ public class FxTests
     public void Fight_Lifelink_GainsControllerLife()
     {
         // CR 702.15a — lifelink applies to any damage the source deals.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var vamp = FightCreature("Vampire", 3, 3, alice, "Lifelink");
         var bear = FightCreature("Bear", 2, 2, bob);
 
@@ -145,8 +149,8 @@ public class FxTests
     [Fact]
     public void Fight_ZeroPower_DealsNoDamage()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var wall = FightCreature("Wall", 0, 4, alice);
         var bear = FightCreature("Bear", 2, 2, bob);
 
@@ -159,7 +163,7 @@ public class FxTests
     [Fact]
     public void Fight_NullFighter_IsNoOp()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var a = FightCreature("A", 2, 2, alice);
         Fx.Fight(a, null);
         Fx.Fight(null, a);
@@ -169,7 +173,7 @@ public class FxTests
     [Fact]
     public void DealDamageAny_ToPlayer_LosesLife()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         Fx.DealDamageAny(p, 5);
         p.LifeTotal.Should().Be(15);
     }
@@ -177,7 +181,7 @@ public class FxTests
     [Fact]
     public void DealDamage_NegativeAmount_IsNoOp()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         Fx.DealDamage(p, -3);
         Fx.DealDamage(p, 0);
         p.LifeTotal.Should().Be(20);
@@ -190,7 +194,7 @@ public class FxTests
     [Fact]
     public void GainLife_AddsToLifeTotal()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         Fx.GainLife(p, 5);
         p.LifeTotal.Should().Be(25);
     }
@@ -198,7 +202,7 @@ public class FxTests
     [Fact]
     public void LoseLife_SubtractsFromLifeTotal()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         Fx.LoseLife(p, 7);
         p.LifeTotal.Should().Be(13);
     }
@@ -217,12 +221,11 @@ public class FxTests
     [Fact]
     public void DrawCards_MovesTopNToHand()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var a = MakeCard("A"); var b = MakeCard("B"); var c = MakeCard("C");
         foreach (var card in new[] { a, b, c })
         {
-            p.Zones.Library.AddCard(card);
-            card.SetZone(ZoneType.Library);
+            _game.Place(p, card, ZoneType.Library);
         }
 
         var drawn = Fx.DrawCards(p, 2);
@@ -235,7 +238,7 @@ public class FxTests
     [Fact]
     public void DrawCards_EmptyLibrary_MarksLossCondition()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var drawn = Fx.DrawCards(p, 1);
         drawn.Should().BeEmpty();
         p.TriedToDrawFromEmptyLibrary.Should().BeTrue();
@@ -244,7 +247,7 @@ public class FxTests
     [Fact]
     public void DrawCards_NegativeCount_IsNoOp()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         Fx.DrawCards(p, 0).Should().BeEmpty();
         Fx.DrawCards(p, -1).Should().BeEmpty();
         p.TriedToDrawFromEmptyLibrary.Should().BeFalse();
@@ -254,15 +257,14 @@ public class FxTests
     // DrawCards — CR 614.12 quantity tier (DrawCountIntent)
     // ------------------------------------------------------------------
 
-    private static Player PlayerWithLibrary(int libraryCount, ReplacementBus? bus = null)
+    private Player PlayerWithLibrary(int libraryCount, ReplacementBus? bus = null)
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         if (bus != null) p.AttachReplacementBus(bus);
         for (var i = 0; i < libraryCount; i++)
         {
             var c = MakeCard($"L{i}");
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, c, ZoneType.Library);
         }
         return p;
     }
@@ -272,7 +274,7 @@ public class FxTests
     {
         // A "draw that many plus one instead" replacement bumps Count;
         // the loop then draws the modified number.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new LambdaReplacement<DrawCountIntent>(
             applies: (i, _) => true,
             replace: (i, _) => i with { Count = i.Count + 1 }));
@@ -287,7 +289,7 @@ public class FxTests
     public void DrawCards_DrawCountIntent_CanCapAdditionalDraws()
     {
         // Necrodominance-style "skip additional draws" — cap at 1.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new LambdaReplacement<DrawCountIntent>(
             applies: (i, _) => i.Count > 1,
             replace: (i, _) => i with { Count = 1 }));
@@ -301,7 +303,7 @@ public class FxTests
     [Fact]
     public void DrawCards_DrawCountIntent_NullCancelsWholeInstruction()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new LambdaReplacement<DrawCountIntent>(
             applies: (i, _) => true,
             replace: (i, _) => null));
@@ -321,7 +323,7 @@ public class FxTests
         // instruction (CR 616.1c self-replacement dedup) — not once per
         // resolved card, which would cascade.
         var fireCount = 0;
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new LambdaReplacement<DrawCountIntent>(
             applies: (i, _) => true,
             replace: (i, _) => { fireCount++; return i with { Count = i.Count + 1 }; }));
@@ -338,7 +340,7 @@ public class FxTests
     {
         // Count tier bumps 1 -> 2; per-card tier (DrawCardIntent) cancels
         // the FIRST resolved draw. Net: 1 card lands in hand.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new LambdaReplacement<DrawCountIntent>(
             applies: (i, _) => true,
             replace: (i, _) => i with { Count = i.Count + 1 }));
@@ -359,14 +361,14 @@ public class FxTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void Discard_MovesFirstNFromHandToGraveyard()
+    public async Task DiscardChoice_NoSeat_TakesTheDecisionsFallback_FirstCardOfTheHand()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var a = MakeCard("A"); var b = MakeCard("B");
-        p.Zones.Hand.AddCard(a); a.SetZone(ZoneType.Hand);
-        p.Zones.Hand.AddCard(b); b.SetZone(ZoneType.Hand);
+        _game.Place(p, a, ZoneType.Hand); 
+        _game.Place(p, b, ZoneType.Hand); 
 
-        var discarded = Fx.Discard(p, 1);
+        var discarded = await DiscardChoice.DiscardAsync(ResolutionContext.For(p, null, null, null), p, 1);
 
         discarded.Select(c => c.Name).Should().Equal("A");
         p.Zones.Hand.GetCards().Select(c => c.Name).Should().Equal("B");
@@ -374,10 +376,10 @@ public class FxTests
     }
 
     [Fact]
-    public void Discard_EmptyHand_HaltsCleanly()
+    public async Task DiscardChoice_EmptyHand_HaltsCleanly()
     {
-        var p = new Player("Alice", 20);
-        var discarded = Fx.Discard(p, 3);
+        var p = _game.Alice;
+        var discarded = await DiscardChoice.DiscardAsync(ResolutionContext.For(p, null, null, null), p, 3);
         discarded.Should().BeEmpty();
     }
 
@@ -388,10 +390,10 @@ public class FxTests
     [Fact]
     public void Mill_DelegatesToMillAction()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var a = MakeCard("A"); var b = MakeCard("B");
-        p.Zones.Library.AddCard(a); a.SetZone(ZoneType.Library);
-        p.Zones.Library.AddCard(b); b.SetZone(ZoneType.Library);
+        _game.Place(p, a, ZoneType.Library); 
+        _game.Place(p, b, ZoneType.Library); 
 
         var milled = Fx.Mill(p, 1);
 
@@ -402,10 +404,10 @@ public class FxTests
     [Fact]
     public void LookAtTopN_Peeks_DoesNotMutate()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var a = MakeCard("A"); var b = MakeCard("B");
-        p.Zones.Library.AddCard(a); a.SetZone(ZoneType.Library);
-        p.Zones.Library.AddCard(b); b.SetZone(ZoneType.Library);
+        _game.Place(p, a, ZoneType.Library); 
+        _game.Place(p, b, ZoneType.Library); 
 
         var peek = Fx.LookAtTopN(p, 2);
 
@@ -420,11 +422,10 @@ public class FxTests
     [Fact]
     public void MoveToGraveyard_BattlefieldToGraveyard()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         bear.SetOwner(p);
-        p.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(p, bear);
 
         Fx.MoveToGraveyard(bear);
 
@@ -436,11 +437,10 @@ public class FxTests
     [Fact]
     public void BounceToHand_RawZoneFallback_MovesToOwnersHand()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         bear.SetOwner(p);
-        p.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(p, bear);
 
         Fx.BounceToHand(bear);
 
@@ -451,13 +451,12 @@ public class FxTests
     [Fact]
     public void ReturnFromGraveyardToBattlefield_RawZoneFallback_AssignsController()
     {
-        var owner = new Player("Alice", 20);
+        var owner = _game.Alice;
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
         bear.SetOwner(owner);
-        owner.Zones.Graveyard.AddCard(bear);
-        bear.SetZone(ZoneType.Graveyard);
+        _game.Place(owner, bear, ZoneType.Graveyard);
 
-        var newCtrl = new Player("Bob", 20);
+        var newCtrl = _game.Bob;
         Fx.ReturnFromGraveyardToBattlefield(bear, newCtrl);
 
         bear.Zone.Should().Be(ZoneType.Battlefield);
@@ -473,13 +472,13 @@ public class FxTests
     [Fact]
     public void Counter_RemovesSpellAndPlacesCardInGraveyard()
     {
-        var caster = new Player("Alice", 20);
+        var caster = _game.Alice;
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(caster);
         bolt.SetController(caster);
         var spell = new Majik.Core.Spells.Spell(bolt, caster);
 
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         stack.Push(spell);
 
         Fx.Counter(stack, spell);
@@ -496,7 +495,7 @@ public class FxTests
     public void PlaceCounter_AddsCounters()
     {
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        Fx.PlaceCounter(bear, CounterType.PlusOnePlusOne, 3);
+        Majik.Core.Services.CountersService.Add(bear, CounterType.PlusOnePlusOne, 3);
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
     }
 
@@ -513,8 +512,8 @@ public class FxTests
     public void PlaceCounter_NegativeAmount_IsNoOp()
     {
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        Fx.PlaceCounter(bear, CounterType.PlusOnePlusOne, -2);
-        Fx.PlaceCounter(bear, CounterType.PlusOnePlusOne, 0);
+        Majik.Core.Services.CountersService.Add(bear, CounterType.PlusOnePlusOne, -2);
+        Majik.Core.Services.CountersService.Add(bear, CounterType.PlusOnePlusOne, 0);
         bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
 
@@ -526,7 +525,7 @@ public class FxTests
     public void Tap_Untap_RoundTrips()
     {
         var bear = new Creature("Bear", "{1}{G}", 2, 2);
-        Fx.Tap(bear);
+        Fx.Tap(bear, null);
         bear.IsTapped.Should().BeTrue();
         Fx.Untap(bear);
         bear.IsTapped.Should().BeFalse();
@@ -554,7 +553,7 @@ public class FxTests
     [Fact]
     public void Investigate_CreatesClueOnBattlefield()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var clue = Fx.Investigate(p);
 
         clue.Name.Should().Contain("Clue");
@@ -568,24 +567,24 @@ public class FxTests
     [Fact]
     public void AddMana_AddsParsedManaToPool()
     {
-        var p = new Player("Alice", 20);
-        Fx.AddMana(p, "{R}{R}{R}");
+        var p = _game.Alice;
+        Fx.AddMana(p, "{R}{R}{R}", source: default);
         p.ManaPool.Red.Should().Be(3);
     }
 
     [Fact]
     public void AddMana_EmptyOrWhitespace_NoOp()
     {
-        var p = new Player("Alice", 20);
-        Fx.AddMana(p, "");
-        Fx.AddMana(p, "   ");
+        var p = _game.Alice;
+        Fx.AddMana(p, "", source: default);
+        Fx.AddMana(p, "   ", source: default);
         p.ManaPool.Total.Should().Be(0);
     }
 
     [Fact]
     public void AddMana_NullPlayer_Throws()
     {
-        Action act = () => Fx.AddMana(null!, "{R}");
+        Action act = () => Fx.AddMana(null!, "{R}", source: default);
         act.Should().Throw<ArgumentNullException>();
     }
 
@@ -596,20 +595,18 @@ public class FxTests
     [Fact]
     public void Connive_NonZero_AddsCounterOnNonlandDiscard()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var creature = new Creature("Conniver", "{1}{U}", 1, 1);
         creature.SetOwner(p);
         creature.SetController(p);
-        p.Zones.Battlefield.AddCard(creature);
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(p, creature);
 
         // One card in library to draw, then it is discarded (nonland) →
         // a +1/+1 counter lands on the conniver.
         var spell = new Instant("Some Spell", "{R}");
-        p.Zones.Library.AddCard(spell);
-        spell.SetZone(ZoneType.Library);
+        _game.Place(p, spell, ZoneType.Library);
 
-        Fx.Connive(creature, 1);
+        Fx.ConniveAsync(creature, 1).Sync();
 
         creature.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1);
     }
@@ -617,12 +614,12 @@ public class FxTests
     [Fact]
     public void Connive_ZeroOrNegative_NoOp()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var creature = new Creature("Conniver", "{1}{U}", 1, 1);
         creature.SetOwner(p);
         creature.SetController(p);
 
-        Fx.Connive(creature, 0);
+        Fx.ConniveAsync(creature, 0).Sync();
 
         creature.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0);
     }
@@ -630,7 +627,7 @@ public class FxTests
     [Fact]
     public void Connive_NullCreature_Throws()
     {
-        Action act = () => Fx.Connive(null!, 1);
+        Action act = () => Fx.ConniveAsync(null!, 1).Sync();
         act.Should().Throw<ArgumentNullException>();
     }
 

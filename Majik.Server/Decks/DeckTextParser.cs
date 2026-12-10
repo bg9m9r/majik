@@ -102,6 +102,13 @@ public sealed class DeckTextParser
             bucket[entity.Name] = bucket.GetValueOrDefault(entity.Name) + count;
         }
 
+        // #4156 — a card a game would refuse as built (an Aura, a vanilla
+        // shell, a spell with no definition) though its name is implemented.
+        var implemented = main.Keys.Concat(side.Keys).Distinct(StringComparer.Ordinal)
+            .Where(n => _cards.GetByName(n) is { IsImplemented: true }).ToList();
+        foreach (var (_, reason) in Majik.Core.Api.CardPlayability.NotPlayableIn(implemented, _cards))
+            warnings.Add($"Card not playable: {reason}");
+
         var result = new DeckTextParseResult(
             Mainboard: main.Select(kv => new DeckCardEntry { Name = kv.Key, Count = kv.Value }).ToList(),
             Sideboard: side.Select(kv => new DeckCardEntry { Name = kv.Key, Count = kv.Value }).ToList(),

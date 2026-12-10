@@ -69,7 +69,8 @@ public static class CascadeAction
             $"{cardName} — Cascade (CR 702.85)",
             async rc =>
             {
-                var result = await CascadeAsync(rc, controller, sourceManaValue, willCast)
+                var you = rc.YouOf(controller);
+                var result = await CascadeAsync(rc, you, sourceManaValue, willCast)
                     .ConfigureAwait(false);
                 onCascadeResolved?.Invoke(result);
             });
@@ -79,7 +80,7 @@ public static class CascadeAction
     /// CR 702.85a — cascade in a live game: exile from the top until a
     /// nonland card with lesser mana value, ask the controller whether to
     /// cast it without paying its mana cost, cast it through the game's
-    /// cast path (<see cref="GameContext.CastWithoutPayingManaCost"/>), then
+    /// cast path (<see cref="GameContext.CastWhileResolving"/>), then
     /// put every exiled card that was not cast on the bottom in a random
     /// order.
     ///
@@ -99,7 +100,9 @@ public static class CascadeAction
         ArgumentNullException.ThrowIfNull(controller);
 
         var exiled = ExileUntilEligible(controller, sourceManaValue, out var eligible);
-        var castPath = rc.Game?.CastWithoutPayingManaCost;
+        var castPath = rc.Game?.CastWhileResolving;
+        // CR 702.85a — the resulting spell's mana value is less too.
+        var free = EffectCast.WithoutPaying(sourceManaValue);
 
         var keepInExile = false;
         var wasCast = false;
@@ -107,24 +110,32 @@ public static class CascadeAction
         {
             keepInExile = (willCast ?? (static _ => true))(eligible);
         }
-        else if (eligible != null)
+        // A cast the game would refuse (no legal target, an unpayable cost
+        // increase, "only at sorcery speed") is not offered.
+        else if (eligible != null && rc.Game!.WhyNotCastWhileResolving?.Invoke(controller, eligible, free) is null)
         {
             // CR 702.85a — "you may cast that card without paying its mana
             // cost if the resulting spell's mana value is less than this
             // spell's mana value". The card was chosen for its lesser mana
-            // value; the cast path casts its front face, whose mana value
-            // that is.
+            // value; the cast path offers only the faces whose mana value is
+            // lesser too.
             var wants = willCast != null
                 ? willCast(eligible)
                 : rc.Agent == null
-                    || await rc.Agent.ChooseYesNoAsync(
-                        rc.Game,
-                        $"Cascade: cast {eligible.Name} without paying its mana cost?",
-                        eligible.Name,
+                    || await Majik.Core.Decisions.AgentDecisions.Of(rc.Agent).Ask(
+                        new Majik.Core.Decisions.YesNo(
+                            controller,
+                            new Majik.Core.Decisions.DecisionContext(
+                                Majik.Core.Decisions.DecisionReason.CastOffer,
+                                $"Cascade: cast {eligible.Name} without paying its mana cost?")
+                            {
+                                View = rc.Game,
+                                SourceName = eligible.Name,
+                            }),
                         rc.Ct).ConfigureAwait(false);
             if (wants && ManaValueOf(eligible) < sourceManaValue)
             {
-                wasCast = await castPath!(controller, eligible, rc.Ct).ConfigureAwait(false);
+                wasCast = await castPath!(controller, eligible, free, rc.Ct).ConfigureAwait(false);
             }
         }
 
@@ -238,7 +249,6 @@ public static class CascadeAction
         {
             exile.RemoveCard(card);
             library.AddCard(card); // AddCard appends — that's the bottom.
-            card.SetZone(ZoneType.Library);
         }
 
         return toBottom;
@@ -254,7 +264,7 @@ public static class CascadeAction
     /// </summary>
     private static bool IsEligible(ICard card, int sourceManaValue)
     {
-        if (card.HasType(CardType.Land)) return false;
+        if (CurrentTypes.HasType(card, CardType.Land)) return false;
         return ManaValueOf(card) < sourceManaValue;
     }
 

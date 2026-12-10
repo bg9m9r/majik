@@ -1,0 +1,7 @@
+card	line	proved by	text
+Restless Ridgeline	hash	b902f3e026d79ac3	
+Restless Ridgeline	0	-	(no mana cost) Land
+Restless Ridgeline	1	family:enters-tapped(this)	This land enters tapped.
+Restless Ridgeline	2	family:tap-for-mana(R or G)	{T}: Add {R} or {G}.
+Restless Ridgeline	3	-	{2}{R}{G}: This land becomes a 3/4 red and green Dinosaur creature until end of turn. It's still a land.
+Restless Ridgeline	4	-	Whenever this land attacks, another target attacking creature gets +2/+0 until end of turn. Untap that creature.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Jungle Weaver	hash	6001386a1c15f5e4	
+Jungle Weaver	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{G}{G} Creature — Spider 5/6
+Jungle Weaver	1	family:combat-keyword(reach)	Reach
+Jungle Weaver	2	family:cycling({2})	Cycling {2}

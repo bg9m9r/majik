@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -66,6 +67,10 @@ public static class MagmaSprayFactory
     public static Instant Create(Player owner) =>
         (Instant)CardDefRuntime.Build(Define(), owner);
 
+    /// <summary>The live game's cast (#3979): the card's own definition, so its replacement rider is registered on the casting game's bus (before this the cast bound a generic template, which has no rider).</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Replacements);
+
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Magma Spray is cast.
     ///
@@ -94,7 +99,7 @@ public static class MagmaSprayFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {

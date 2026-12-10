@@ -1,0 +1,4 @@
+card	line	proved by	text
+Precision Bolt	hash	450dcf0415916302	
+Precision Bolt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Sorcery
+Precision Bolt	1	family:damage-to-any-target(3)	Precision Bolt deals 3 damage to any target.

@@ -6,11 +6,13 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Services;
+
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -25,17 +27,17 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class DivideDamagePromptTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new(carol: new());
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly Player _carol = new("Carol", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Player _carol => _game.Carol;
 
     public DivideDamagePromptTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     private SpellDefinition Def() =>
@@ -54,13 +56,12 @@ public class DivideDamagePromptTests
         // for two targets would also be 2/1, so use a skew the even split
         // would never produce: all 3 on Bob requires a single target, so use
         // Bob 1 / Carol 2 — the OPPOSITE of the front-loaded even split).
-        var spell = new Sorcery("Arc Lightning", "{2}{R}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Sorcery("Arc Lightning", "{2}{R}"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob, _carol });
         agent.QueueDamageDivision(1, 2); // Bob 1, Carol 2
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var bobL = _bob.LifeTotal;
         var carolL = _carol.LifeTotal;
@@ -77,12 +78,11 @@ public class DivideDamagePromptTests
     {
         // No QueueDamageDivision → the agent default (even split, remainder
         // front-loaded). 3 among two → Bob 2, Carol 1.
-        var spell = new Sorcery("Arc Lightning", "{2}{R}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Sorcery("Arc Lightning", "{2}{R}"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob, _carol });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var bobL = _bob.LifeTotal;
         var carolL = _carol.LifeTotal;
@@ -97,13 +97,12 @@ public class DivideDamagePromptTests
     [Fact]
     public async Task SingleTarget_AllDamageToIt()
     {
-        var spell = new Sorcery("Arc Lightning", "{2}{R}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Sorcery("Arc Lightning", "{2}{R}"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob });
         // Even split of 3 among 1 → [3]; no need to queue a custom division.
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var bobL = _bob.LifeTotal;
 
@@ -119,13 +118,12 @@ public class DivideDamagePromptTests
         // Agent returns an over-allocation (5 + 5 = 10 for a 3-damage spell).
         // CR 119.4 — the engine normalises to exactly 3 (each ≥ 1; surplus
         // shaved off the last target): clamp → [5, 5] → shave to [1, 2].
-        var spell = new Sorcery("Arc Lightning", "{2}{R}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Sorcery("Arc Lightning", "{2}{R}"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob, _carol });
         agent.QueueDamageDivision(5, 5);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var bobL = _bob.LifeTotal;
         var carolL = _carol.LifeTotal;
@@ -156,13 +154,12 @@ public class DivideDamagePromptTests
             },
             DamageDivision: new DamageDivisionSpec(3, TargetSlotIndex: 0));
 
-        var spell = new Sorcery("Arc Lightning", "{2}{R}") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(spell);
+        var spell = _game.Place(_alice, new Sorcery("Arc Lightning", "{2}{R}"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { _bob, _carol });
         agent.QueueDamageDivision(1, 2);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await _flow.CastAsync(_alice, spell, def, agent, Ctx());
 

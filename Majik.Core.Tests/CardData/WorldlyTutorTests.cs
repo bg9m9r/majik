@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -44,7 +45,7 @@ public class WorldlyTutorTests
     private static ChosenSpellParams EmptyChoices() =>
         new(ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static void Resolve(SpellDefinition spell)
     {
@@ -155,7 +156,7 @@ public class WorldlyTutorTests
     }
 
     [Fact]
-    public void Resolve_NoCreatureInLibrary_IsNoOp()
+    public void Resolve_NoCreatureInLibrary_FindsNothing()
     {
         var caster = new Player("A", 20);
         var forest = new Land("Forest",
@@ -171,14 +172,11 @@ public class WorldlyTutorTests
 
         Resolve(WorldlyTutorFactory.BuildSpellDefinition(caster));
 
-        // No creature in library — predicate produces an empty candidate
-        // list, so the entire effect (including the post-search shuffle)
-        // is a no-op. Library order untouched.
+        // No creature in library: nothing is found. The library is still
+        // shuffled, so only its contents are fixed.
         caster.Zones.Hand.GetCards().Should().BeEmpty();
-        var libCards = caster.Zones.Library.GetCards().ToList();
-        libCards.Should().HaveCount(2);
-        libCards[0].Name.Should().Be("Forest");
-        libCards[1].Name.Should().Be("Lightning Bolt");
+        caster.Zones.Library.GetCards().Select(c => c.Name)
+            .Should().BeEquivalentTo("Forest", "Lightning Bolt");
     }
 
     [Fact]
@@ -204,12 +202,12 @@ public class WorldlyTutorTests
     /// exercising the CR 701.19a "no card found" branch even when
     /// candidates exist.
     /// </summary>
-    private sealed class DeclineLibraryPickAgent : IPlayerAgent
+    private sealed class DeclineLibraryPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
 
@@ -228,7 +226,7 @@ public class WorldlyTutorTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

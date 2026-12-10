@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -57,9 +58,8 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="TriggeredAbility"/> firing on the controller's precombat main
 /// step (<see cref="Triggers.OnStepBegin"/> with
 /// <see cref="Majik.Core.StateMachine.StepStateType.PreCombatMain"/>; the
-/// "first" qualifier degrades to the precombat main, the standard posture
-/// <see cref="CabalTherapistFactory"/> takes — in a 1v1 game with no
-/// additional-main-phase effects the precombat main IS the first main phase).
+/// precombat main is the turn's first main phase and later ones are
+/// postcombat, CR 505.1a).
 /// The effect reads the charge-counter count, removes them all (CR 122),
 /// then adds that many mana of a single chosen color to the controller's pool
 /// (CR 106.6 — "mana of any color" lets the controller choose the color).
@@ -140,7 +140,7 @@ public static class CoalitionRelicFactory
             () =>
             {
                 if (relic.Zone != ZoneType.Battlefield) return;
-                relic.Counters.Add(CounterType.Charge, 1);
+                CountersService.Add(relic, CounterType.Charge, 1);
             });
 
         relic.AddAbility(new ActivatedAbility(
@@ -156,20 +156,21 @@ public static class CoalitionRelicFactory
         // CR 122 — remove counters; CR 106.6 — color of the controller's
         // choice.)
         // ----------------------------------------------------------------
-        var cashEffect = new Effect(
+        var cashEffect = Effect.WithContext(
             $"{CardName}: remove all charge counters; add that much mana of a chosen color",
-            () =>
+            rc =>
             {
                 if (relic.Zone != ZoneType.Battlefield) return;
-                var controller = relic.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = rc.You(relic);
 
                 var removed = relic.Counters.Count(CounterType.Charge);
                 if (removed <= 0) return; // nothing banked → no mana (CR 106.6).
 
-                relic.Counters.Remove(CounterType.Charge, removed);
+                CountersService.Remove(relic, CounterType.Charge, removed);
 
                 var color = (colorSelector?.Invoke(controller)) ?? ManaColor.Green;
-                controller.AddManaToPool(ManaForColor(color, removed));
+                controller.AddManaToPool(ManaForColor(color, removed), rc.ManaSource(relic), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var cashTrigger = new TriggeredAbility(

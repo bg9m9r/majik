@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
@@ -145,7 +146,7 @@ public static class BloodtitheHarvesterFactory
                 // no Blood is available; activator is expected to gate
                 // on this themselves until the subtype-sac cost
                 // primitive lands.
-                var blood = owner.Zones.Battlefield.GetCards()
+                var blood = (card.Controller ?? owner).Zones.Battlefield.GetCards()
                     .OfType<Permanent>()
                     .FirstOrDefault(p => p.HasSubtype(CardSubtype.Blood));
 
@@ -179,11 +180,7 @@ public static class BloodtitheHarvesterFactory
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         card.AddAbility(damageAbility);

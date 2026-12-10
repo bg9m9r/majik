@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -27,12 +28,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DesperateRitualTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void DesperateRitual_HasExpectedShape()
     {
-        var card = DesperateRitualFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Desperate Ritual");
 
         card.Name.Should().Be("Desperate Ritual");
         card.ManaCost.Should().Be("{1}{R}");
@@ -56,7 +58,7 @@ public class DesperateRitualTests
     [Fact]
     public void DesperateRitual_HasSpliceOntoArcaneKeywordMarker()
     {
-        var card = DesperateRitualFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Desperate Ritual");
 
         card.Abilities.OfType<KeywordAbility>()
             .Should().ContainSingle(k => k.Keyword == "Splice onto Arcane",
@@ -76,7 +78,7 @@ public class DesperateRitualTests
         _alice.ManaPool.Blue.Should().Be(0);
         _alice.ManaPool.Black.Should().Be(0);
         _alice.ManaPool.Green.Should().Be(0);
-        _alice.ManaPool.Generic.Should().Be(0);
+        _alice.ManaPool.Colorless.Should().Be(0);
         _alice.ManaPool.Total.Should().Be(3);
     }
 

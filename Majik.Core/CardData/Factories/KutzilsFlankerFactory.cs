@@ -3,9 +3,13 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -141,7 +145,7 @@ public static class KutzilsFlankerFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var chosenMode = PickMode(mode, ctx);
 
                 switch (chosenMode)
@@ -181,18 +185,12 @@ public static class KutzilsFlankerFactory
                 // Mode 2 target slot. MinTargets=0 so modes 0 and 1 don't
                 // require a target (CR 700.2d — only the chosen mode's
                 // targeting is relevant).
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 0,
-                    // CR 700.2 / 603.3c — this request belongs to mode 2; choosing that mode needs a target.
-                    PrintedMinTargets: 1,
-                    ModeIndex: 2,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target player", min: 0, max: 1),
+                    BotIntent.Removal,
+                    printedMinTargets: 1,
+                    modeIndex: 2,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);
@@ -238,7 +236,7 @@ public static class KutzilsFlankerFactory
     {
         var n = ctx.Game?.TurnState?.CreaturesDiedByController(controller) ?? 0;
         if (n <= 0) return;
-        card.Counters.Add(CounterType.PlusOnePlusOne, n);
+        CountersService.Add(card, CounterType.PlusOnePlusOne, n);
     }
 
     /// <summary>
@@ -248,16 +246,15 @@ public static class KutzilsFlankerFactory
     /// </summary>
     private static async ValueTask ExecuteLifeAndScryAsync(Player controller, ResolutionContext ctx)
     {
-        controller.GainLife(LifeGainAmount);
+        Fx.GainLife(controller, LifeGainAmount);
 
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
-        var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
                 .ConfigureAwait(false);
         }
         else
@@ -268,7 +265,7 @@ public static class KutzilsFlankerFactory
                 TopOrder: Array.Empty<ICard>());
         }
 
-        ScryAction.Apply(controller, peeked.Count, decision);
+        ScryAction.Apply(controller, ScryAmount, decision);
     }
 
     /// <summary>

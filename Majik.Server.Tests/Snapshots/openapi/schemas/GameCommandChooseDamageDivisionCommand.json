@@ -1,0 +1,23 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "chooseDamageDivision"
+      ],
+      "type": "string"
+    },
+    "allocations": {
+      "items": {
+        "$ref": "#/components/schemas/DamageDivisionAllocationDto"
+      },
+      "type": "array"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "allocations"
+  ]
+}

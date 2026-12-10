@@ -5,6 +5,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -100,18 +101,8 @@ public static class SunscorchedDesertFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // Enters-tapped replacement — CR 614.1c.
-        //   "Sunscorched Desert enters tapped."
-        // Unconditional; no gate (contrast Valakut's 5-mountain check).
-        // Shape-only path (no ReplacementBus) skips registration and
-        // the Desert enters untapped, matching every other always-tapped
-        // factory's posture (Creeping Tar Pit / Geralf's Messenger).
-        // ----------------------------------------------------------------
-        if (replacements != null)
-        {
-            replacements.Register(new EntersTappedReplacement(card));
-        }
+        // The printed card does not enter tapped (#4006 review: the
+        // factory registered an enters-tapped replacement it does not have).
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.
@@ -144,11 +135,7 @@ public static class SunscorchedDesertFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         card.AddAbility(etbTrigger);

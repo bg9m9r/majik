@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// On resolution (CR 608.2e — left-to-right clause ordering):
 ///   1. Mass keyword grant — enumerate the caster's battlefield and register
-///      a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "First strike"
+///      a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "First strike"
 ///      (CR 702.7) to every <see cref="Creature"/> the caster controls
 ///      (CR 613.1c Layer 6; expires at cleanup CR 514.2). Creatures-only scope,
 ///      same as <see cref="CrashThroughFactory"/> (which grants Trample to the
@@ -96,13 +96,13 @@ public static class WarlordsFuryFactory
                         // CrashThroughFactory).
                         foreach (var creature in caster.Zones.Battlefield
                             .GetCards()
-                            .OfType<Creature>()
+                            .Creatures()
                             .ToList())
                         {
                             var svc = continuousEffects ?? creature.ActiveEffects;
                             if (svc == null) continue;
                             svc.Register(
-                                new GrantKeywordUntilEndOfTurnEffect(creature, GrantedFirstStrike));
+                                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedFirstStrike));
                         }
 
                         // CR 608.2e step 2 — cantrip rider: draw a card.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Mesa Unicorn	hash	0d1c92b9223b6591	
+Mesa Unicorn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Unicorn 2/2
+Mesa Unicorn	1	family:combat-keyword(lifelink)	Lifelink

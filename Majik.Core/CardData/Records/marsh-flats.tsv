@@ -1,0 +1,4 @@
+card	line	proved by	text
+Marsh Flats	hash	bc93125763c162e9	
+Marsh Flats	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Marsh Flats	1	family:fetch-land(Plains or Swamp)	{T}, Pay 1 life, Sacrifice this land: Search your library for a Plains or Swamp card, put it onto the battlefield, then shuffle.

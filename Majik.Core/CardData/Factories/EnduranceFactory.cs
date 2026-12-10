@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -106,7 +107,6 @@ public static class EnduranceFactory
                 {
                     targetPlayer.Zones.Graveyard.RemoveCard(c);
                     targetPlayer.Zones.Library.AddCard(c); // AddCard appends to the bottom.
-                    c.SetZone(ZoneType.Library);
                 }
             });
 
@@ -119,11 +119,7 @@ public static class EnduranceFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target player",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("up to one target player", min: 0, max: 1)),
             });
 
         card.AddAbility(shuffleTrigger);

@@ -14,6 +14,7 @@ namespace Majik.Server.Tests.Matches;
 ///   2. phase vocabulary is always disambiguated (never raw "Main"),
 ///   3. seat identity (Creator → Alice).
 /// </summary>
+[Trait("NotAGuard", "plays server matches; its list is a vocabulary")]
 public class LayerAgreementInvariantTests : IClassFixture<TestMongoFixture>
 {
     private readonly TestMongoFixture _fixture;

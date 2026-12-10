@@ -1,0 +1,6 @@
+card	line	proved by	text
+Ominous Seas	hash	2610feb3ed730993	
+Ominous Seas	0	-	{1}{U} Enchantment
+Ominous Seas	1	-	Whenever you draw a card, put a foreshadow counter on this enchantment.
+Ominous Seas	2	-	Remove eight foreshadow counters from this enchantment: Create an 8/8 blue Kraken creature token.
+Ominous Seas	3	family:cycling({2})	Cycling {2}

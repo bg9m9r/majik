@@ -1,0 +1,5 @@
+card	line	proved by	text
+Darkslick Shores	hash	483eacd1b9e2134c	
+Darkslick Shores	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Darkslick Shores	1	family:enters-tapped-unless-fewer-other-lands(2)	This land enters tapped unless you control two or fewer other lands.
+Darkslick Shores	2	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.

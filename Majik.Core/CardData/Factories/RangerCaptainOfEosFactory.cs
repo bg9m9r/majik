@@ -47,14 +47,9 @@ namespace Majik.Core.CardData.Factories;
 ///   rejects any cast whose <see cref="CastSpellAction.Card"/> is not a
 ///   Creature. Creature spells pass through (CR 601.3 — the restriction is
 ///   strictly "noncreature").
-/// - <b>Turn-end clearing</b>: when an <see cref="IEventBus"/> is supplied,
-///   the factory subscribes a one-shot
-///   <see cref="TurnEndedEvent"/> handler that calls
-///   <see cref="CastingRestrictions.ClearNoncreatureRestrictionForTurn"/>
-///   when the current turn ends (CR 514.2 — "this turn" effects expire at
-///   cleanup). Without a bus the caller is responsible for clearing the
-///   restriction (matching Veil of Summer's posture — see
-///   <see cref="CastingRestrictions.ClearUncounterableForTurn"/>).
+/// - <b>Turn-end clearing</b>: a "this turn" restriction, ended by the turn
+///   driver in the cleanup step (<see cref="CastingRestrictions.EndTurn"/>,
+///   CR 514.2).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Agent-driven tutor prompt</b>: the ETB body picks the first
@@ -106,9 +101,8 @@ public static class RangerCaptainOfEosFactory
     /// noncreature-spell restriction against each opponent read from the LIVE
     /// resolution context (<c>ContextOpponents.Of</c>) at resolution — no
     /// captured opponent resolver, so it is correct on the production routed
-    /// build (mirrors #2551). When <paramref name="eventBus"/> is supplied, a
-    /// one-shot <see cref="TurnEndedEvent"/> handler clears the restriction at
-    /// end of turn (CR 514.2). When <paramref name="triggers"/> is
+    /// build (mirrors #2551). <paramref name="eventBus"/> carries the sacrifice
+    /// cost's event. When <paramref name="triggers"/> is
     /// supplied, the ETB tutor trigger is registered so a
     /// <see cref="CardMovedEvent"/> to the battlefield places it on the
     /// stack automatically.
@@ -209,6 +203,7 @@ public static class RangerCaptainOfEosFactory
                 var controller = card.Controller ?? owner;
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
+                    // CR 514.2 — ends in the cleanup step.
                     CastingRestrictions.AddNoncreatureSpellRestrictionForTurn(opp);
                 }
 
@@ -220,25 +215,10 @@ public static class RangerCaptainOfEosFactory
             controller: owner,
             // CR 701.16a — pass the in-scope bus so paying the sac cost
             // publishes PermanentSacrificedEvent for aristocrat payoffs.
-            costs: new ICost[] { AdditionalCost.Sacrifice(card, eventBus) },
+            costs: new ICost[] { AdditionalCost.Sacrifice(card) },
             effects: new IEffect[] { sacEffect });
 
         card.AddAbility(sacAbility);
-
-        // ----------------------------------------------------------------
-        // Turn-end cleanup — CR 514.2.
-        // When an event bus is supplied, subscribe a long-lived
-        // TurnEndedEvent handler that clears the turn-scoped
-        // noncreature-spell restriction at the end of every turn. The
-        // global registry is the single shared source of truth for the
-        // rider — one subscription suffices, even if the ability is
-        // activated multiple times across turns.
-        // ----------------------------------------------------------------
-        if (eventBus != null)
-        {
-            eventBus.Subscribe<TurnEndedEvent>(_ =>
-                CastingRestrictions.ClearNoncreatureRestrictionForTurn());
-        }
 
         return card;
     }

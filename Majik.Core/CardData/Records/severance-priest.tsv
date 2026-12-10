@@ -1,0 +1,6 @@
+card	line	proved by	text
+Severance Priest	hash	404e1721fa676c65	
+Severance Priest	0	-	{W}{B}{G} Creature — Djinn Cleric 3/3
+Severance Priest	1	family:combat-keyword(deathtouch)	Deathtouch
+Severance Priest	2	-	When this creature enters, target opponent reveals their hand. You may choose a nonland card from it. If you do, exile that card.
+Severance Priest	3	-	When this creature leaves the battlefield, the exiled card's owner creates an X/X white Spirit creature token, where X is the mana value of the exiled card.

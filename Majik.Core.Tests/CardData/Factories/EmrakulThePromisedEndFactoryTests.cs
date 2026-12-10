@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -169,7 +170,7 @@ public class EmrakulThePromisedEndFactoryTests
             new[] { CardSupertype.Basic }, new[] { CardSubtype.Plains }));
         AddToGraveyard(_alice, new Planeswalker("Jace", "{1}{U}{U}", 3));
         AddToGraveyard(_alice, new Sorcery("Divination", "{2}{U}"));
-        AddToGraveyard(_alice, new TribalStub());
+        AddToGraveyard(_alice, new KindredStub());
 
         var effective = CostReduction.GetEffectiveCost(emrakul, _alice);
 
@@ -232,7 +233,7 @@ public class EmrakulThePromisedEndFactoryTests
             currentPhase: Majik.Core.StateMachine.StepStateType.PreCombatMain,
             stack: new Majik.Core.Stack.Stack());
 
-        var candidates = req.ResolveCandidates(ctx);
+        var candidates = req.CandidatesIn(ctx);
 
         // CR 720.1 — "target opponent": Bob is a legal target; Alice (the
         // controller) is not.
@@ -294,13 +295,12 @@ public class EmrakulThePromisedEndFactoryTests
     }
 
     /// <summary>
-    /// Minimal card carrying the (legacy) Tribal card type so the
-    /// all-eight-types assertion can exercise the Tribal branch without a
-    /// real Tribal printing in the pool.
+    /// Minimal card carrying only the Kindred card type, so the all-eight-types
+    /// assertion adds exactly one type per card.
     /// </summary>
-    private sealed class TribalStub : Card
+    private sealed class KindredStub : Card
     {
-        public TribalStub() : base("Tribal Stub", "{B}", new[] { CardType.Tribal })
+        public KindredStub() : base("Kindred Stub", "{B}", new[] { CardType.Kindred })
         {
         }
     }

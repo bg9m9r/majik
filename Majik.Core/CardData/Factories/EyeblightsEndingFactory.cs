@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -27,9 +28,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 701.7) iff it is still a Creature on the Battlefield and does not
 ///   have the Elf subtype (CR 608.2b — illegal target at resolution → no-op).
 ///
-/// Note: Eyeblight's Ending is printed as "Kindred Instant — Elf" but the
-/// Kindred/Elf typing is cosmetic in this engine; it is treated as a plain
-/// black Instant.
+/// Eyeblight's Ending is a "Kindred Instant — Elf" (CR 308).
 ///
 /// Indestructible (CR 702.12) and regeneration shields (CR 701.15) are
 /// honoured by <see cref="OracleSpellBinder.MoveToGraveyard"/>'s
@@ -45,12 +44,9 @@ public static class EyeblightsEndingFactory
     /// <summary>CardDef DSL — card shape only. Resolve behaviour (destroy
     /// target non-Elf creature) is built on demand via
     /// <see cref="BuildDefinition"/>.</summary>
-    // CR 205.3 — seed type line is "Kindred Instant — Elf"; the Kindred
-    // (legacy Tribal) card type is not modelled (TypeLineParser drops it and
-    // the engine no longer stamps it — see the Tribal product decision), but
-    // the Elf creature subtype rides on the spell itself and IS carried.
     public static CardDef Define() => CardDef
         .Instant(CardName, PrintedManaCost)
+        .WithType(CardType.Kindred)
         .WithSubtype(CardSubtype.Elf);
 
     public static Instant Create(Player owner) =>
@@ -79,21 +75,16 @@ public static class EyeblightsEndingFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target non-Elf creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every non-Elf creature on
-                    // any battlefield. Removal intent in the bot's ranker
-                    // pushes the opponent's biggest eligible threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => !c.HasSubtype(CardSubtype.Elf))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target non-Elf creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => !c.HasSubtype(CardSubtype.Elf))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -106,7 +97,7 @@ public static class EyeblightsEndingFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
                             // CR 205.3m — subtype filter: Elf is an illegal target.
                             if (target.HasSubtype(CardSubtype.Elf)) return;

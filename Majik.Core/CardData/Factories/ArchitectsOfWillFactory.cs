@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -32,13 +33,10 @@ namespace Majik.Core.CardData.Factories;
 ///   the top three cards of target player's library, then put them back
 ///   in any order." Wired via <see cref="Triggers.OnEnterBattlefieldSelf"/>
 ///   with one 1..1 "target player" <see cref="Targeting.TargetRequest"/>.
-///   On resolve the controller's <see cref="IPlayerAgent"/> partitions
-///   the peeked top three via the standard <see cref="ScryAction"/>
-///   pipeline — Architects of Will is "reorder-only" (no put-to-bottom
-///   option in the current oracle), so any agent-supplied
-///   <see cref="ScryAction.ScryDecision.ToBottom"/> entries are collapsed
-///   into the top-order tail (preserves relative ordering) before the
-///   ScryAction.Apply call. With no agent registered, the peeked cards
+///   On resolve the controller's <see cref="IPlayerAgent"/> puts the
+///   peeked top three back in any order through the shared reorder question
+///   <see cref="Majik.Core.Decisions.EffectQuestions.ReorderTopAsync"/> (CR 401.4; not a scry, nothing goes to the
+///   bottom). With no agent registered, the peeked cards
 ///   are returned in their original order (pre-agent legacy fallback —
 ///   same shape as <see cref="PonderFactory"/>'s default-keep posture).
 ///
@@ -118,10 +116,8 @@ public static class ArchitectsOfWillFactory
         //   "When this creature enters, look at the top three cards of
         //    target player's library, then put them back in any order."
         // Single 1..1 "target player" TargetRequest; on resolve the
-        // controller's agent partitions the peeked top three via the
-        // standard ScryAction pipeline (reorder-only — any ToBottom
-        // entries are collapsed into the top-order tail to keep
-        // everything on top).
+        // controller orders the peeked top three through the
+        // shared reorder question (CR 401.4; not a scry).
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
@@ -142,46 +138,12 @@ public static class ArchitectsOfWillFactory
                     return;
                 }
 
-                var peeked = ScryAction.Peek(target, LookAtCount);
-                if (peeked.Count == 0) return;
-
-                var controller = card.Controller ?? owner;
-                var agent = ctx.AgentFor(controller);
-                ScryAction.ScryDecision decision;
-                if (agent != null)
-                {
-                    // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    var agentDecision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
-                    // Architects of Will is reorder-only — current oracle
-                    // does not include "you may put them on the bottom".
-                    // Collapse any ToBottom entries into the TopOrder
-                    // tail so everything stays on top, preserving the
-                    // agent's relative ordering. Same defensive collapse
-                    // PonderFactory uses.
-                    if (agentDecision.ToBottom.Count > 0)
-                    {
-                        var collapsed = agentDecision.TopOrder
-                            .Concat(agentDecision.ToBottom)
-                            .ToList();
-                        decision = new ScryAction.ScryDecision(
-                            ToBottom: Array.Empty<ICard>(),
-                            TopOrder: collapsed);
-                    }
-                    else
-                    {
-                        decision = agentDecision;
-                    }
-                }
-                else
-                {
-                    // No agent: keep original order on top (pre-agent
-                    // legacy posture — matches PonderFactory).
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: Array.Empty<ICard>(),
-                        TopOrder: peeked.ToList());
-                }
-
-                ScryAction.Apply(target, peeked.Count, decision);
+                var controller = ctx.You(card);
+                // CR 401.4 — the controller puts the target player's top cards
+                // back in any order; not a scry (CR 701.22).
+                await ctx.Decisions.ReorderTopAsync(
+                    controller, target, ctx.Game, LookAtCount, "Put the cards back on top of the library in any order")
+                    .ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -192,12 +154,7 @@ public static class ArchitectsOfWillFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.LibraryReorder),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.LibraryReorder),
             });
 
         card.AddAbility(etbTrigger);

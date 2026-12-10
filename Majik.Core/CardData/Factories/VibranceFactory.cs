@@ -2,12 +2,14 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -119,9 +121,9 @@ public static class VibranceFactory
         // CR 603.4 — intervening-if gates stack placement on SpentAtLeast.
         // ----------------------------------------------------------------
         TriggeredAbility? rrTrigger = null;
-        var rrEffect = new Effect(
+        var rrEffect = Effect.WithContext(
             $"{CardName}: deal {EtbDamage} damage to any target (if RR spent)",
-            () =>
+            rc =>
             {
                 if (rrTrigger == null) return;
                 var chosen = rrTrigger.ChosenTargets;
@@ -131,7 +133,7 @@ public static class VibranceFactory
                 }
                 // Consume the spent ledger so a later non-cast re-entry
                 // (blink, token copy) doesn't reuse this cast's colors.
-                card.ClearPendingCastColors();
+                if (!rc.SourceHasLeft(card)) card.ClearPendingCastColors();
             });
 
         rrTrigger = new TriggeredAbility(
@@ -139,15 +141,11 @@ public static class VibranceFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { rrEffect },
-            interveningIf: () => card.SpentAtLeast(ManaColor.Red, 2),
+            interveningIfFor: firing => firing.SourceView(card).SpentAtLeast(ManaColor.Red, 2),
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         card.AddAbility(rrTrigger);
@@ -161,10 +159,10 @@ public static class VibranceFactory
             $"{CardName}: tutor a land to hand + gain {LifeGain} life (if GG spent)",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await TutorOneLandToHandAsync(controller, ctx).ConfigureAwait(false);
-                controller.GainLife(LifeGain);
-                card.ClearPendingCastColors();
+                Fx.GainLife(controller, LifeGain);
+                if (!ctx.SourceHasLeft(card)) card.ClearPendingCastColors();
             });
 
         var ggTrigger = new TriggeredAbility(
@@ -172,7 +170,7 @@ public static class VibranceFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { ggEffect },
-            interveningIf: () => card.SpentAtLeast(ManaColor.Green, 2),
+            interveningIfFor: firing => firing.SourceView(card).SpentAtLeast(ManaColor.Green, 2),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(ggTrigger);
@@ -193,15 +191,15 @@ public static class VibranceFactory
     {
         bool IsLand(ICard c) => c.HasType(CardType.Land);
 
-        var agent = ctx.AgentFor(player);
         var candidates = player.Zones.Library.GetCards().Where(IsLand).ToList();
 
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "land card to put into your hand")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, candidates,
+                    "land card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

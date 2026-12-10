@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -28,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target artifact or creature</b> — <see cref="BuildDefinition"/>
 ///   returns a <see cref="SpellDefinition"/> with a single 1..1
 ///   "target artifact or creature" <see cref="TargetRequest"/>. The live
-///   <c>CandidateGatherer</c> walks every player's battlefield, yielding
+///   target filter walks every player's battlefield, yielding
 ///   permanents that have type Artifact or type Creature (CR 301 / CR 302).
 ///   This widens <see cref="AncientGrudgeFactory"/>'s artifact-only predicate
 ///   to the artifact-or-creature predicate (also covers artifact creatures,
@@ -85,20 +86,16 @@ public static class PutrefyFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt: walk every battlefield, yield permanents
-                    // that are artifacts (CR 301) or creatures (CR 302).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact)
+                                     || c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

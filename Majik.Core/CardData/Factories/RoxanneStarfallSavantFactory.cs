@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -147,7 +148,7 @@ public static class RoxanneStarfallSavantFactory
             $"{CardName}: create a tapped colorless Meteorite artifact token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateMeteorite(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers));
             });
 
@@ -200,9 +201,9 @@ public static class RoxanneStarfallSavantFactory
             return true;
         });
 
-        var addManaEffect = new Effect(
+        var addManaEffect = Effect.WithContext(
             $"{CardName} — add one mana of the type the artifact token produced",
-            () =>
+            rc =>
             {
                 var controller = pendingController;
                 var bonus = pendingBonus;
@@ -210,7 +211,7 @@ public static class RoxanneStarfallSavantFactory
                 pendingBonus = null;
                 if (controller != null && bonus != null)
                 {
-                    controller.AddManaToPool(bonus);
+                    controller.AddManaToPool(bonus, rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
                 }
             });
 
@@ -297,39 +298,15 @@ public static class RoxanneStarfallSavantFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
         token.AddAbility(etbTrigger);
         triggers?.RegisterTriggeredAbility(etbTrigger);
 
-        // Put the token onto the battlefield. Sentinel-library pattern shared
-        // by TokenFactory.CreateTreasure so CardMovedEvent fires correctly (the
-        // Meteorite's own ETB damage trigger observes it).
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-        if (zoneService != null)
-        {
-            zoneService.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.Library.RemoveCard(token);
-            token.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(token);
-        }
-
-        // CR 111.8 — "create a tapped … token": the Meteorite enters tapped.
-        // Tapped AFTER the zone move (entering the battlefield clears tapped
-        // status, CR 614 — see Permanent.ClearTappedOnLeaveBattlefield) so the
-        // final state is tapped.
-        if (!token.IsTapped)
-        {
-            token.Tap();
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        // "create a tapped … token": the Meteorite enters tapped (CR 110.5b).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zoneService, entersTapped: true);
 
         return token;
     }

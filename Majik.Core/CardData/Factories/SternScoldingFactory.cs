@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -56,7 +57,12 @@ public static class SternScoldingFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature spell with power 2 or less or toughness 2 or less", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature spell with power 2 or less or toughness 2 or less",
+                        static view => view.Game.Stack.GetAll().OfType<ISpell>()
+                            .Where(sp => sp.Card is Creature c && (c.Power <= 2 || c.Toughness <= 2))
+                            .Cast<object>().ToList())),
             },
             EffectFactory: p =>
             {
@@ -78,6 +84,14 @@ public static class SternScoldingFactory
                         OracleSpellBinder.CounterSpell(stack, spell);
                     }),
                 };
-            });
+            })
+        {
+            // #3899 / #4046 — only a creature spell with power or toughness 2 or
+            // less counters; aimed at a bigger one it does nothing on resolution.
+            WouldChangeSomething = probe => probe.Ctx.Stack.GetAll()
+                .OfType<ISpell>()
+                .Any(sp => !ReferenceEquals(sp.Controller, probe.Caster)
+                    && sp.Card is Creature c && (c.Power <= 2 || c.Toughness <= 2)),
+        };
     }
 }

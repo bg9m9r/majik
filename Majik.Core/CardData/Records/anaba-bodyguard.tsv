@@ -1,0 +1,4 @@
+card	line	proved by	text
+Anaba Bodyguard	hash	193c88246102eeff	
+Anaba Bodyguard	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Minotaur 2/3
+Anaba Bodyguard	1	family:combat-keyword(first strike)	First strike

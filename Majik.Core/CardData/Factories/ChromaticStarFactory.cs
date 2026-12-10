@@ -103,13 +103,9 @@ public static class ChromaticStarFactory
                 canActivateCheck: () => !star.IsTapped
                                         && star.Zone == ZoneType.Battlefield
                                         && (star.Controller ?? owner).ManaPool.CanPay(OneGeneric),
-                // #3949 — "{1}, {T}, Sacrifice this artifact": the {1} is paid
-                // from the pool before the sacrifice (CR 602.2b, 601.2h).
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: OneGeneric), payer =>
-                {
-                    payer.PayMana(OneGeneric);
-                    SacrificeSelf(star, owner);
-                })) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                // #3949 — "{1}, {T}, Sacrifice this artifact": the ability pays
+                // the declared {1} before the sacrifice (CR 602.2b, 601.2h).
+                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: OneGeneric), _ => SacrificeSelf(star, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         // ----------------------------------------------------------------
@@ -121,9 +117,10 @@ public static class ChromaticStarFactory
         // Graveyard} so the gate matches whether the engine evaluates
         // pre- or post-move (mirrors Wurmcoil Engine's dies-trigger).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        // CR 603.10a, 109.5 — "you" is the controller it had as it left.
+        var drawEffect = Effect.WithContext(
             "Chromatic Star: draw a card on LTB battlefield->graveyard",
-            () => Fx.DrawCards(owner, 1));
+            rc => Fx.DrawCards(rc.You(star), 1));
 
         var ltbTrigger = new TriggeredAbility(
             source: star,

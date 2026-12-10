@@ -12,6 +12,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -37,17 +39,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FireProphecyTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public FireProphecyTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -58,7 +59,7 @@ public class FireProphecyTests
     [Fact]
     public void FireProphecy_IsInstant_At1R()
     {
-        var fp = FireProphecyFactory.Create(_alice);
+        var fp = (Instant)_game.Game.CreateCard(_alice, "Fire Prophecy");
 
         fp.Name.Should().Be("Fire Prophecy");
         fp.ManaCost.Should().Be("{1}{R}");
@@ -116,9 +117,9 @@ public class FireProphecyTests
         var target = MakeCreature(_bob, "Tarmogoyf", 4, 5);
 
         var handCard = new Instant("Opt", "{U}") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(handCard);
+        _game.Place(_alice, handCard, ZoneType.Hand);
         var topOfLibrary = new Sorcery("Lava Spike", "{R}") { Owner = _alice };
-        _alice.Zones.Library.AddCard(topOfLibrary);
+        _game.Place(_alice, topOfLibrary, ZoneType.Library);
 
         // Decline the "may" — no bottom, no draw.
         var def = FireProphecyFactory.BuildSpellDefinition(
@@ -140,9 +141,9 @@ public class FireProphecyTests
 
         // Hand has one card to bottom; library top is a distinct card to draw.
         var handCard = new Instant("Opt", "{U}") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(handCard);
+        _game.Place(_alice, handCard, ZoneType.Hand);
         var topOfLibrary = new Sorcery("Lava Spike", "{R}") { Owner = _alice };
-        _alice.Zones.Library.AddCard(topOfLibrary);
+        _game.Place(_alice, topOfLibrary, ZoneType.Library);
 
         var def = FireProphecyFactory.BuildSpellDefinition(
             _alice, t => t,
@@ -171,7 +172,7 @@ public class FireProphecyTests
 
         // Empty hand — "if you do" never fires because nothing was bottomed.
         var topOfLibrary = new Sorcery("Lava Spike", "{R}") { Owner = _alice };
-        _alice.Zones.Library.AddCard(topOfLibrary);
+        _game.Place(_alice, topOfLibrary, ZoneType.Library);
 
         var def = FireProphecyFactory.BuildSpellDefinition(
             _alice, t => t,
@@ -207,7 +208,7 @@ public class FireProphecyTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { target },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
     private void ResolveDamage(SpellDefinition def, object target)
@@ -216,25 +217,23 @@ public class FireProphecyTests
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 
-    private static Creature MakeCreature(Player owner, string name, int p, int t)
+    private Creature MakeCreature(Player owner, string name, int p, int t)
     {
         var c = new Creature(name, "{1}{G}", p, t);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
     private async Task CastAndResolveTargeting(object target)
     {
-        var fp = FireProphecyFactory.Create(_alice);
-        fp.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(fp);
+        var fp = (Instant)_game.Game.CreateCard(_alice, "Fire Prophecy");
+        _game.Place(_alice, fp, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);

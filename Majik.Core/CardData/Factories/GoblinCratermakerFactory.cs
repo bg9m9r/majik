@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -121,7 +122,7 @@ public static class GoblinCratermakerFactory
                 if (damageAbility != null
                     && damageAbility.ChosenTargets.Count > 0
                     && damageAbility.ChosenTargets[0].Count > 0
-                    && damageAbility.ChosenTargets[0][0] is Creature target
+                    && damageAbility.ChosenTargets[0][0] is Permanent target && target.IsEffectivelyCreature()
                     && target.Zone == ZoneType.Battlefield)
                 {
                     Fx.DealDamage(target, DamageAmount);
@@ -136,17 +137,12 @@ public static class GoblinCratermakerFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{1}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal),
             });
 
         card.AddAbility(damageAbility);
@@ -180,17 +176,12 @@ public static class GoblinCratermakerFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{1}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target colorless nonland permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target colorless nonland permanent"), BotIntent.Removal),
             });
 
         card.AddAbility(destroyAbility);
@@ -215,7 +206,7 @@ public static class GoblinCratermakerFactory
     /// owner's graveyard. Idempotent — no-op if already off the
     /// battlefield. When <paramref name="eventBus"/> is supplied (prod
     /// effects-aware build) the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). In the live
     /// activation path the cost already moved + published, so this no-ops
     /// (single publish either way). Null bus = bare owner-routed move.
@@ -226,7 +217,7 @@ public static class GoblinCratermakerFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(cratermaker, cratermaker.Controller ?? owner, eventBus);
+            Fx.Sacrifice(cratermaker);
             return;
         }
 

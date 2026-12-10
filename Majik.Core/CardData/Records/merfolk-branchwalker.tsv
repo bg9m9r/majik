@@ -1,0 +1,4 @@
+card	line	proved by	text
+Merfolk Branchwalker	hash	c846f33cc9048ad9	
+Merfolk Branchwalker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Merfolk Scout 2/1
+Merfolk Branchwalker	1	family:explore(it;1;this enters)	When this creature enters, it explores.

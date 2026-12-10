@@ -2,11 +2,13 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -110,7 +112,7 @@ public static class StockpilingCelebrantFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 603.5 — "you may". With no chosen target the optional
                 // bounce was declined; the scry ("if you do") does not happen.
@@ -132,22 +134,19 @@ public static class StockpilingCelebrantFactory
             {
                 // "you may return another target nonland permanent you control"
                 // MinTargets=0 — optional (CR 603.5): controller may decline.
-                new TargetRequest(
-                    Description: "another target nonland permanent you control",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // "nonland permanent you control", excluding the Celebrant
-                    // itself ("another", CR 115.5b).
-                    CandidateGatherer: ctx => (ctx.AllPlayers
-                            .FirstOrDefault(p => ReferenceEquals(p, card.Controller ?? owner))
-                            ?.Zones.Battlefield.GetCards() ?? Enumerable.Empty<Card>())
-                        .OfType<Permanent>()
-                        .Where(p => !p.HasType(CardType.Land))
-                        .Where(p => !ReferenceEquals(p, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "another target nonland permanent you control",
+                        static view => (view.Game.AllPlayers
+                                .FirstOrDefault(p => ReferenceEquals(p, view.Viewer))
+                                ?.Zones.Battlefield.GetCards() ?? Enumerable.Empty<Card>())
+                            .OfType<Permanent>()
+                            .Where(p => !p.HasType(CardType.Land))
+                            .Where(p => !ReferenceEquals(p, view.SourceCard))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Bounce),
             });
 
         card.AddAbility(etbTrigger);
@@ -214,13 +213,12 @@ public static class StockpilingCelebrantFactory
     private static async ValueTask ScryTwoAsync(Player controller, ResolutionContext ctx)
     {
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
-        var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
                 .ConfigureAwait(false);
         }
         else
@@ -231,6 +229,6 @@ public static class StockpilingCelebrantFactory
                 TopOrder: Array.Empty<ICard>());
         }
 
-        ScryAction.Apply(controller, peeked.Count, decision);
+        ScryAction.Apply(controller, ScryAmount, decision);
     }
 }

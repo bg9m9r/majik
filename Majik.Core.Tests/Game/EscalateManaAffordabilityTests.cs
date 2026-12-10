@@ -1,3 +1,4 @@
+using Majik.Core.Payments;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -11,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
 
@@ -29,19 +31,17 @@ public class EscalateManaAffordabilityTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly Majik.Core.Effects.ContinuousEffectsService _effects;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Effects.ContinuousEffectsService _effects => _game.Services.Effects;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public EscalateManaAffordabilityTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _effects = new Majik.Core.Effects.ContinuousEffectsService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -53,10 +53,7 @@ public class EscalateManaAffordabilityTests
         var lands = new List<Land>();
         for (var i = 0; i < n; i++)
         {
-            var land = (Land)NamedCardFactory.Create(name, _alice);
-            land.SetOwner(_alice); land.SetController(_alice);
-            land.ActiveEffects = _effects;
-            _alice.Zones.Battlefield.AddCard(land); land.SetZone(ZoneType.Battlefield);
+            var land = (Land)_game.Place(_alice, name);
             lands.Add(land);
         }
         return lands;
@@ -64,29 +61,22 @@ public class EscalateManaAffordabilityTests
 
     private Creature Bear(Player owner)
     {
-        var c = new Creature("Bear", "{1}{G}", 2, 2);
-        c.SetOwner(owner); c.SetController(owner); c.ActiveEffects = _effects;
-        owner.Zones.Battlefield.AddCard(c); c.SetZone(ZoneType.Battlefield);
-        return c;
+        return _game.Place(owner, new Creature("Bear", "{1}{G}", 2, 2));
     }
 
-    /// <summary>Cast as the dispatcher does: pick sources for the base cost
-    /// up front, pay them through the CR 601.2h callback.</summary>
+    /// <summary>Cast as the dispatcher does: the flow locks in the total, with
+    /// escalate in it, and asks the player to pay it (CR 601.2f-h).</summary>
     private Task<Spell> CastLive(ICard card, SpellDefinition def, ScriptedAgent agent)
     {
         var resolver = new ManaPaymentResolver(_effects, _bus);
-        var baseCost = CostReduction.GetEffectiveCost(card, _alice, new[] { _alice, _bob });
-        resolver.TryAutoSelectSources(_alice, baseCost, out var payment).Should().BeTrue();
+        agent.QueueMana(PaymentAnswer.Proposed);
         return _flow.CastAsync(_alice, card, def, agent, Ctx(),
-            preChosenMana: payment,
-            payManaCost: _ => resolver.Pay(_alice, baseCost, payment));
+            payment: CastPayment.Asked(resolver.Context(_alice)));
     }
 
     private Sorcery Defiance()
     {
-        var cd = CollectiveDefianceFactory.Create(_alice);
-        cd.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(cd);
-        return cd;
+        return (Sorcery)_game.Place(_alice, "Collective Defiance", ZoneType.Hand);
     }
 
     private ScriptedAgent DefianceAgent(Creature bear)
@@ -135,11 +125,9 @@ public class EscalateManaAffordabilityTests
         var lands = Lands(3, "Swamp");
         var mine = Bear(_alice);
         var theirs = Bear(_bob);
-        var card = DeckCardBuilder.Build("Borrowed Malevolence", _alice, Repo,
-            replacements: new Majik.Core.Effects.ReplacementBus(), effects: _effects,
-            triggers: null, zones: _zones, eventBus: _bus, routeThroughNamedFactories: true);
+        var card = _game.Game.CreateCard(_alice, "Borrowed Malevolence");
         card.ManaCost.ToString().Should().Be("{B}");
-        card.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Hand);
         var def = SpellDefinitionResolverFactory.Create(Repo, effects: _effects, eventBus: _bus, zones: _zones)!(card, _alice, _stack)!;
         def.Escalate.Should().NotBeNull("the template binds escalate");
         var agent = new ScriptedAgent();

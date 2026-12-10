@@ -2,15 +2,17 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Services;
+
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -31,14 +33,14 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class ConvokeTests
 {
-    private sealed class CostCapturingAgent : IPlayerAgent
+    private sealed class CostCapturingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ScriptedAgent _inner = new();
         public List<ManaCost> AskedCosts { get; } = new();
-        public CostCapturingAgent() { _inner.QueueMana(ManaPayment.Empty); }
+        public CostCapturingAgent() { _inner.QueueMana(PaymentAnswer.Proposed); }
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        { AskedCosts.Add(cost); return _inner.ChooseManaSourcesAsync(ctx, cost, ct); }
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
+        { AskedCosts.Add(request.Mana); return _inner.ChoosePaymentAsync(ctx, request, ct); }
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext c, CancellationToken ct = default) => _inner.ChoosePriorityActionAsync(c, ct);
         public Task<MulliganDecision> ChooseMulliganAsync(GameContext c, IReadOnlyList<ICard> h, int m, CancellationToken ct = default) => _inner.ChooseMulliganAsync(c, h, m, ct);
         public Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(GameContext c, IReadOnlyList<ICard> h, int n, CancellationToken ct = default) => _inner.ChooseCardsToBottomAsync(c, h, n, ct);
@@ -50,7 +52,7 @@ public class ConvokeTests
         public Task<BlockPlan> DeclareBlockersAsync(GameContext c, IReadOnlyList<Permanent> a, IReadOnlyList<Permanent> e, CancellationToken ct = default) => _inner.DeclareBlockersAsync(c, a, e, ct);
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? c, IReadOnlyList<ICard> p, CancellationToken ct = default) => _inner.ChooseScryDecisionAsync(c, p, ct);
         public Task<Majik.Core.Keywords.SurveilAction.SurveilDecision> ChooseSurveilDecisionAsync(GameContext? c, IReadOnlyList<ICard> p, CancellationToken ct = default) => _inner.ChooseSurveilDecisionAsync(c, p, ct);
-        public Task<ICard?> ChooseLibraryPickAsync(GameContext? c, IReadOnlyList<ICard> cs, string label, CancellationToken ct = default) => _inner.ChooseLibraryPickAsync(c, cs, label, ct);
+        public Task<ICard?> ChooseLibraryPickAsync(GameContext? c, IReadOnlyList<ICard> cs, string label, bool optional, CancellationToken ct = default) => _inner.ChooseLibraryPickAsync(c, cs, label, optional, ct);
     }
 
     [Fact]
@@ -113,14 +115,13 @@ public class ConvokeTests
         // it would without Convoke. Pins the lossy behaviour so the
         // follow-up that wires real reduction will trip this and force
         // the implementer to choose.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var spell = new Sorcery("Gather Courage", "G") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(spell);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var spell = game.Place(alice, new Sorcery("Gather Courage", "G"), ZoneType.Hand);
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var stack = game.Services.Stack;
+        var flow = new SpellCastFlow(stack, game.Services.Zones, game.Services.EventBus);
         var agent = new CostCapturingAgent();
         var ctxGame = new GameContext(alice, new[] { alice, bob }, alice, 1, StepStateType.PreCombatMain, stack);
 
@@ -142,16 +143,14 @@ public class ConvokeTests
     [Fact]
     public void ConvokeAlternativeCost_CanCastFor_RequiresHand()
     {
-        var alice = new Player("Alice", 20);
-        var card = new Sorcery("Gather Courage", "G") { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(card);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var card = game.Place(alice, new Sorcery("Gather Courage", "G"), ZoneType.Hand);
         var convoke = new ConvokeAlternativeCost(ManaCost.Parse("G"));
         convoke.CanCastFor(card, alice).Should().BeTrue();
 
         // Move to graveyard — Convoke is only legal from hand (no Flashback semantics).
-        alice.Zones.Hand.RemoveCard(card);
-        alice.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        game.Services.Zones.MoveCard(card, ZoneType.Hand, ZoneType.Graveyard);
         convoke.CanCastFor(card, alice).Should().BeFalse();
     }
 

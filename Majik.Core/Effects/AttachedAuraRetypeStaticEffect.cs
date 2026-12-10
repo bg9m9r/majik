@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
@@ -11,7 +12,7 @@ namespace Majik.Core.Effects;
 ///
 /// Family: Spreading Seas, Sea's Claim — "Enchanted land is an Island."
 /// While the aura is on the battlefield, register a
-/// <see cref="SetSubtypesEffect"/> whose scope is exactly the permanent
+/// <see cref="TypeEffects.SetLandTypes"/> whose scope is exactly the permanent
 /// the aura is attached to. When the aura leaves the battlefield, the
 /// layer effect unregisters. CR 305.6 (PR #155's
 /// <see cref="EffectiveManaAbilities"/>) then derives the new basic-mana
@@ -38,7 +39,7 @@ public sealed class AttachedAuraRetypeStaticEffect
     private readonly IEventBus? _eventBus;
     private readonly IReadOnlySet<CardSubtype> _newSubtypes;
     private readonly Action<CardMovedEvent> _handler;
-    private SetSubtypesEffect? _registered;
+    private DefinedStaticEffect? _registered;
     private bool _attached;
 
     /// <summary>
@@ -49,7 +50,7 @@ public sealed class AttachedAuraRetypeStaticEffect
     /// <see cref="Permanent.AttachedTo"/> identifies the single target the
     /// retype applies to.</param>
     /// <param name="layers">The continuous-effects service the
-    /// <see cref="SetSubtypesEffect"/> will be registered against.</param>
+    /// <see cref="TypeEffects.SetLandTypes"/> will be registered against.</param>
     /// <param name="eventBus">The bus to subscribe for
     /// <see cref="CardMovedEvent"/>. May be null — the effect will still
     /// activate on <see cref="Attach"/> if the aura is already on the
@@ -110,18 +111,9 @@ public sealed class AttachedAuraRetypeStaticEffect
         var shouldBeActive = _source.Zone == ZoneType.Battlefield;
         if (shouldBeActive && _registered == null)
         {
-            // The scope predicate reads _source.AttachedTo at call time —
-            // SetSubtypesEffect.AppliesTo evaluates it on every layer
-            // computation, so it tracks the aura's attachment slot
-            // dynamically. If AttachedTo is null (aura just entered, not
-            // yet attached, or its bearer LTB'd before this aura did),
-            // the predicate returns false and no permanent is affected.
-            _registered = new SetSubtypesEffect(
-                _source,
-                scope: p => _source.AttachedTo != null
-                            && ReferenceEquals(p, _source.AttachedTo),
-                category: LandSubtypes.All,
-                newSubtypes: _newSubtypes);
+            // CR 305.7 — the enchanted permanent, whichever it is now: nothing
+            // while the Aura is unattached.
+            _registered = TypeEffects.SetLandTypes(_source, Selector.AttachedTo, _newSubtypes);
             _effects.Register(_registered);
         }
         else if (!shouldBeActive)

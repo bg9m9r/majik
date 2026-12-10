@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -22,9 +23,9 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Legendary supertype + Equipment subtype</b>, mana cost {1}.
 /// - <b>Static "equipped creature gets +1/+1 and has trample and lifelink"</b>:
 ///     - +1/+1 P/T boost (CR 613 Layer 7c) via
-///       <see cref="AttachedBoostEffect"/>.
+///       <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>.
 ///     - Granted "Trample" + "Lifelink" (CR 613.1c — Layer 6 ability
-///       addition) via a parallel <see cref="AttachedBoostEffect"/> with
+///       addition) via a parallel <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> with
 ///       <c>grantedKeywords</c> registered at <see cref="Layer.Abilities"/>.
 ///       Same paired-effect shape as <see cref="CoriSteelCutterFactory"/>'s
 ///       "+1/+1 and has trample and haste". <see cref="Majik.Core.Combat.CombatAbilities.HasTrample"/>
@@ -38,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///       (not restricted to controller). The agent prompt is honoured via
 ///       <see cref="ActivatedAbility.ChosenTargets"/>.
 ///     - Resolution registers TWO
-///       <see cref="LoseKeywordUntilEndOfTurnEffect"/> instances against
+///       <see cref="AbilityEffects.RemoveUntilEndOfTurn"/> instances against
 ///       the supplied <see cref="ContinuousEffectsService"/> — one
 ///       stripping "Indestructible" (CR 702.12), one stripping "Hexproof"
 ///       (CR 702.11). Both effects expire in the cleanup step (CR 514.2)
@@ -57,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 /// boost (Layer 7c) and the Trample / Lifelink grant (Layer 6) are
 /// registered immediately; each gates on Shadowspear being on the
 /// battlefield AND attached to a battlefield permanent (see
-/// <see cref="AttachedBoostEffect.IsActive"/>). The activated keyword-
+/// <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>). The activated keyword-
 /// strip ability also requires the service: without it the resolve closure
 /// is a no-op so factory-shape / dispatch tests don't need to wire
 /// continuous-effects plumbing.
@@ -74,7 +75,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Target-creature prompt</b> for the keyword-strip activation — the
 ///   activating player's agent populates
 ///   <see cref="ActivatedAbility.ChosenTargets"/> via
-///   <see cref="Majik.Core.Services.AbilityActivationFlow"/> when one is
+///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> when one is
 ///   wired; absent that, callers prime targets directly via
 ///   <see cref="ActivatedAbility.SetChosenTargets"/> (same posture as
 ///   Umezawa's Jitte's modal minus-1/-1 mode).
@@ -104,7 +105,7 @@ public static class ShadowspearFactory
     /// grant (Layer 6) are registered against it; both gate on Shadowspear
     /// being on the battlefield AND attached. The keyword-strip activated
     /// ability also resolves against the same service (registers two
-    /// <see cref="LoseKeywordUntilEndOfTurnEffect"/> instances per
+    /// <see cref="AbilityEffects.RemoveUntilEndOfTurn"/> instances per
     /// activation).
     /// </summary>
     public static Artifact Create(
@@ -132,10 +133,10 @@ public static class ShadowspearFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 1));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 1));
 
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     source: card,
                     power: 0,
                     toughness: 0,
@@ -153,7 +154,7 @@ public static class ShadowspearFactory
         // is unrestricted; HasProtectionFromColor etc. will filter at
         // target-selection time when the agent layer ships full target
         // legality).
-        // Resolve: register two LoseKeywordUntilEndOfTurnEffect instances
+        // Resolve: register two AbilityEffects.RemoveUntilEndOfTurn instances
         // (Indestructible + Hexproof) against the live continuous-effects
         // service. Without a service the activation no-ops (shape-only
         // path).
@@ -168,7 +169,7 @@ public static class ShadowspearFactory
                 if (continuousEffectsInPlay == null) return;
                 if (stripAbility.ChosenTargets.Count == 0) return;
                 if (stripAbility.ChosenTargets[0].Count == 0) return;
-                if (stripAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (stripAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — if the target is illegal on resolution
                 // (left the battlefield), the rules engine will have
@@ -177,9 +178,9 @@ public static class ShadowspearFactory
                 if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
 
                 continuousEffectsInPlay.Register(
-                    new LoseKeywordUntilEndOfTurnEffect(creature, "Indestructible"));
+                    AbilityEffects.RemoveUntilEndOfTurn(creature, "Indestructible"));
                 continuousEffectsInPlay.Register(
-                    new LoseKeywordUntilEndOfTurnEffect(creature, "Hexproof"));
+                    AbilityEffects.RemoveUntilEndOfTurn(creature, "Hexproof"));
             });
 
         stripAbility = new ActivatedAbility(
@@ -193,11 +194,7 @@ public static class ShadowspearFactory
             effects: new IEffect[] { stripEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             });
 
         card.AddAbility(stripAbility);
@@ -209,8 +206,7 @@ public static class ShadowspearFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

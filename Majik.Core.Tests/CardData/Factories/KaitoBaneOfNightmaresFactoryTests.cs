@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -76,20 +77,6 @@ public class KaitoBaneOfNightmaresFactoryTests
             .Should().BeEquivalentTo(new[] { +1, 0, -2 });
     }
 
-    [Fact]
-    public void Kaito_HasNinjutsuMarker_At1UB()
-    {
-        var kaito = KaitoBaneOfNightmaresFactory.Create(_alice);
-
-        // CR 702.49 — Kaito carries a Ninjutsu {1}{U}{B} marker.
-        var ninjutsu = kaito.Abilities
-            .OfType<Majik.Core.Keywords.NinjutsuAbility>()
-            .SingleOrDefault();
-        ninjutsu.Should().NotBeNull("Kaito has Ninjutsu");
-        ninjutsu!.ManaCost.Should().Be(
-            Majik.Core.ValueObjects.ManaCost.Parse("{1}{U}{B}"),
-            "Kaito's printed ninjutsu cost is {1}{U}{B}");
-    }
     // -----------------------------------------------------------------------
     // +1: emblem "Ninjas you control get +1/+1"
     // -----------------------------------------------------------------------
@@ -265,7 +252,7 @@ public class KaitoBaneOfNightmaresFactoryTests
 
         var minus2 = kaito.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2);
         var game = ContextResolve.Game(_alice, _alice, _bob);
-        var candidates = minus2.TargetRequests[0].CandidateGatherer!(game);
+        var candidates = minus2.TargetRequests[0].CandidatesIn(game);
 
         candidates.Should().Contain(bear, "an opponent's creature is a legal target");
         candidates.Should().Contain(myBear, "\"target creature\" can be your own creature");
@@ -425,7 +412,7 @@ public class KaitoBaneOfNightmaresFactoryTests
 
         // The emblem exists AND its anthem is live in the service.
         _alice.Emblems.Should().HaveCount(1);
-        GetRegisteredEffects(effects).OfType<EmblemAnthemEffect>().Should().ContainSingle(
+        GetRegisteredEffects(effects).EmblemAnthems().Should().ContainSingle(
             "the +1 emblem's \"Ninjas you control get +1/+1\" anthem auto-registers live");
 
         ninja.GetPower().Should().Be(3, "the live emblem anthem now boosts Alice's Ninja");

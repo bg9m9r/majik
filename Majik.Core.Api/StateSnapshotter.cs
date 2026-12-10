@@ -3,6 +3,7 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Spells;
 using Majik.Core.Stack;
@@ -39,13 +40,17 @@ public static class StateSnapshotter
         ArgumentNullException.ThrowIfNull(stack);
 
         var entryIds = EntryIdsByObject(stack);
+        // One game seats every player; a player seated in none (a snapshot of
+        // hand-made players) has no format and no commanders.
+        var game = players.Select(p => p.Game).FirstOrDefault(g => g is not null);
+        var commanders = game?.Commanders is { Commanders.Count: > 0 } state ? state : null;
 
         return new GameStateDto(
             GameId: gameId,
             TurnNumber: turnNumber,
             Phase: PhaseLabelResolver.Resolve(phase, turnState),
             ActivePlayerId: activePlayer.Id,
-            Players: players.Select(p => SnapshotPlayer(p, viewer, stack.BeingCast)).ToList(),
+            Players: players.Select(p => SnapshotPlayer(p, viewer, stack.BeingCast, players, commanders)).ToList(),
             // CR 603.3 — one entry per stack object, keyed by its entry id (a
             // repeat firing of one triggered ability gets its own id).
             Stack: stack.GetAll().Zip(stack.GetEntryIds(),
@@ -57,11 +62,28 @@ public static class StateSnapshotter
                 .ToList(),
             YouPlayerId: viewer?.Id,
             Seq: seq,
-            PriorityPlayerId: priorityPlayer?.Id);
+            PriorityPlayerId: priorityPlayer?.Id,
+            Format: game?.Options.Format.ToString(),
+            // CR 903.10a / 704.6c — the rule exists where commanders do.
+            LethalCommanderDamage: commanders is null ? null : CommanderState.LethalCombatDamage,
+            Standing: SnapshotStanding(
+                game is not null
+                    ? game.Standing
+                    : Majik.Core.Game.GameStanding.Of(players, Array.Empty<Majik.Core.Game.Departure>())));
+    }
+
+    /// <summary>CR 104.2a, 800.4 — <paramref name="standing"/> for the wire.</summary>
+    public static StandingDto SnapshotStanding(Majik.Core.Game.GameStanding standing)
+    {
+        ArgumentNullException.ThrowIfNull(standing);
+        return new StandingDto(
+            standing.Rows.Select(r => new StandingRowDto(r.Player.Id, r.Place, r.Left?.ToString(), r.LeftOnTurn)).ToList(),
+            standing.Winner?.Id);
     }
 
     private static PlayerDto SnapshotPlayer(
-        Player p, Player? viewer, IReadOnlyList<Majik.Core.Stack.CastInProgress> beingCast)
+        Player p, Player? viewer, IReadOnlyList<Majik.Core.Stack.CastInProgress> beingCast,
+        IReadOnlyList<Player> players, CommanderState? commanders)
     {
         // CR 601.2a — a card being cast from the graveyard or exile is shown
         // on the stack (BeingCast), not also in the zone it is leaving.
@@ -79,14 +101,62 @@ public static class StateSnapshotter
             Battlefield: SnapshotZone(p.Zones.Battlefield, viewer),
             Graveyard: SnapshotZone(p.Zones.Graveyard, viewer, NotBeingCast),
             Library: HiddenZone(p.Zones.Library),       // always hidden, even to owner
-            Exile: SnapshotZone(p.Zones.Exile, viewer, NotBeingCast));
+            Exile: SnapshotZone(p.Zones.Exile, viewer, NotBeingCast),
+            // CR 400.2 — the command zone is public. A commander being cast
+            // from it is shown on the stack (CR 601.2a), not also here.
+            Command: SnapshotZone(p.Zones.Command, viewer, NotBeingCast),
+            Commanders: commanders is null ? NoCommanders : CommandersOf(p, commanders),
+            CommanderDamage: commanders is null ? NoCommanderDamage : CommanderDamageTo(p, players, commanders));
+    }
+
+    private static readonly IReadOnlyList<CommanderDto> NoCommanders = System.Array.Empty<CommanderDto>();
+    private static readonly IReadOnlyList<CommanderDamageDto> NoCommanderDamage = System.Array.Empty<CommanderDamageDto>();
+
+    private static readonly (ColorSet Color, string Name)[] IdentityOrder =
+    {
+        (ColorSet.White, nameof(ColorSet.White)), (ColorSet.Blue, nameof(ColorSet.Blue)),
+        (ColorSet.Black, nameof(ColorSet.Black)), (ColorSet.Red, nameof(ColorSet.Red)),
+        (ColorSet.Green, nameof(ColorSet.Green)),
+    };
+
+    /// <summary>CR 903.3 / 903.8 — <paramref name="owner"/>'s commanders, each
+    /// with the tax its owner's next cast from the command zone has. All of it
+    /// is public: the same for every viewer.</summary>
+    private static IReadOnlyList<CommanderDto> CommandersOf(Player owner, CommanderState commanders) =>
+        commanders.Of(owner).Select(c => new CommanderDto(
+            CardId: c.Card,
+            Name: c.Name,
+            ColorIdentity: IdentityOrder.Where(i => (c.IdentityAtStart & i.Color) != 0).Select(i => i.Name).ToList(),
+            CastsFromCommandZone: commanders.CastsFromCommandZone(c.Card, owner.Id),
+            CommandZoneCastTax: "{" + commanders.CommandZoneCastTax(c.Card, owner.Id) + "}")).ToList();
+
+    /// <summary>CR 903.10a — what each commander of the game has dealt to
+    /// <paramref name="damaged"/> in combat: one entry per commander, in the
+    /// order of the players and of each player's commanders.</summary>
+    private static IReadOnlyList<CommanderDamageDto> CommanderDamageTo(
+        Player damaged, IReadOnlyList<Player> players, CommanderState commanders) =>
+        players.SelectMany(commanders.Of)
+            .Select(c => new CommanderDamageDto(c.Card, commanders.CombatDamageDealt(c.Card, damaged.Id)))
+            .ToList();
+
+    /// <summary>CR 903.3 — whether <paramref name="card"/> is shown to
+    /// <paramref name="viewer"/> as a commander: it is one, and the viewer may
+    /// see which card it is. A face-down permanent or a card exiled face down
+    /// is marked only for a player who may look at it (CR 708.2, 406.3).</summary>
+    private static bool IsShownAsCommander(ICard card, Player? viewer)
+    {
+        if (card.Owner?.Game?.Commanders is not { Commanders.Count: > 0 } commanders) return false;
+        if (!commanders.IsCommander(card)) return false;
+        if (card is Card { IsExiledFaceDown: true } exiled) return exiled.MayLookAtFaceDownExile(viewer);
+        return !IsFaceDown(card) || MayLookAt(card, viewer);
     }
 
     /// <summary>Zone whose contents are hidden — DTO carries only the count.</summary>
     private static ZoneDto HiddenZone(IZone zone) =>
-        new(zone.GetCards().Select(_ => HiddenCard()).ToList());
+        new(zone.GetCards().Select(HiddenCard).ToList());
 
-    private static CardSnapshotDto HiddenCard() => new(
+    /// <summary>CR 400.2 — identity masked; the zone and owner of a hidden card are public.</summary>
+    private static CardSnapshotDto HiddenCard(ICard hidden) => new(
         InstanceId: Guid.Empty,
         Name: "(hidden)",
         ManaCost: "",
@@ -95,7 +165,9 @@ public static class StateSnapshotter
         Toughness: null,
         Tapped: false,
         SummoningSickness: false,
-        Abilities: System.Array.Empty<AbilityDto>());
+        Abilities: System.Array.Empty<AbilityDto>(),
+        Zone: hidden.Zone.ToString(),
+        OwnerId: hidden.Owner?.Id);
 
     /// <summary>CR 400.2 / CR 701.20 — a hand as <paramref name="viewer"/> sees
     /// it. Another player's hand: placeholders, except a card currently revealed
@@ -108,12 +180,14 @@ public static class StateSnapshotter
         if (viewer is null) return SnapshotZone(p.Zones.Hand, viewer);
         return new ZoneDto(p.Zones.Hand.GetCards().Select(c =>
             hideHidden
-                ? HandReveals.IsVisibleTo(c, viewer) ? SnapshotCard(c, viewer) with { IsRevealed = true } : HiddenCard()
+                ? HandReveals.IsVisibleTo(c, viewer) ? SnapshotCard(c, viewer) with { IsRevealed = true } : HiddenCard(c)
                 : SnapshotCard(c, viewer) with { IsRevealed = HandReveals.IsSeenByAnotherPlayer(c) }).ToList());
     }
 
     private static ManaPoolDto SnapshotMana(ManaPool pool) => new(
-        Generic: pool.Generic,
+        // Mana of no colour is colorless mana (CR 106.1b). The wire keeps its one
+        // count for it under the name it has always had.
+        Generic: pool.Colorless,
         White: pool.White,
         Blue: pool.Blue,
         Black: pool.Black,
@@ -139,27 +213,51 @@ public static class StateSnapshotter
     /// Champion of the Wilds, Necropotence).</summary>
     internal static bool IsExiledFaceDown(ICard? card) => card is Card { IsExiledFaceDown: true };
 
-    // CR 708.2 / 708.9 — only a permanent is face down: one that left the
-    // battlefield was revealed, and its card is face up in its new zone.
-    internal static bool IsFaceDown(ICard? card) => card is Permanent { IsFaceDown: true, Zone: ZoneType.Battlefield };
+    // CR 708.2 / 708.4 / 708.9 — a face-down permanent or spell: one that left
+    // the battlefield or stack was revealed, and its card is face up in its new
+    // zone.
+    internal static bool IsFaceDown(ICard? card) =>
+        card is Permanent { IsFaceDown: true, Zone: ZoneType.Battlefield or ZoneType.Stack };
 
-    /// <summary>CR 708.6 — the controller of a face-down permanent may look at
-    /// it; a null viewer is the all-revealed (spectator / debug) view.</summary>
-    internal static bool MayLookAt(ICard card, Player? viewer) =>
-        viewer is null || (card is Permanent p && ReferenceEquals(p.Controller ?? p.Owner, viewer));
+    /// <summary>CR 708.5 / 406.3 — may <paramref name="viewer"/> look at this
+    /// face-down object: the controller of a face-down permanent or spell, the
+    /// players an exiling effect names for a card exiled face down. A null
+    /// viewer is the all-revealed (spectator / debug) view.</summary>
+    internal static bool MayLookAt(ICard card, Player? viewer) => viewer is null || card switch
+    {
+        Card { IsExiledFaceDown: true } exiled => exiled.MayLookAtFaceDownExile(viewer),
+        Permanent p => ReferenceEquals(p.Controller ?? p.Owner, viewer),
+        _ => false,
+    };
+
+    /// <summary>True when <paramref name="card"/> is a face-down object that
+    /// <paramref name="viewer"/> may not look at: they get none of its identity.</summary>
+    internal static bool IsFaceDownTo(ICard? card, Player? viewer) =>
+        card is Card { FaceDownId: not null } && !MayLookAt(card, viewer);
+
+    /// <summary>
+    /// The id <paramref name="viewer"/> knows <paramref name="card"/> by: its
+    /// <see cref="ICard.InstanceId"/>, or for a face-down object they may not
+    /// look at, <see cref="Card.FaceDownId"/> (CR 708.2, 406.3). Every card id
+    /// given to a player (snapshots, prompts, events) comes from here, and a
+    /// player's command is looked up the same way.
+    /// </summary>
+    internal static Guid IdFor(ICard card, Player? viewer) =>
+        card is Card { FaceDownId: { } hidden } && !MayLookAt(card, viewer) ? hidden : card.InstanceId;
 
     /// <summary>The card a face-down permanent is: a manifested / cloaked
     /// permanent is a wrapper around the card it represents (CR 708.2c).</summary>
     internal static ICard RepresentedCard(ICard card) => card is ManifestedCreature m ? m.UnderlyingCard : card;
 
     /// <summary>The name to show <paramref name="viewer"/> for <paramref name="card"/>:
-    /// its name, or for a face-down permanent the represented card's name to
-    /// whoever may look at it and <see cref="FaceDownName"/> to everyone else.</summary>
+    /// its name; for a face-down permanent or spell the represented card's name
+    /// to whoever may look at it; for a face-down object they may not look at,
+    /// <see cref="FaceDownName"/> or <see cref="FaceDownExileName"/>.</summary>
     internal static string DisplayName(ICard? card, Player? viewer)
     {
         if (card is null) return "";
-        if (!IsFaceDown(card)) return card.Name;
-        return MayLookAt(card, viewer) ? RepresentedCard(card).Name : FaceDownName;
+        if (IsFaceDownTo(card, viewer)) return IsExiledFaceDown(card) ? FaceDownExileName : FaceDownName;
+        return IsFaceDown(card) ? RepresentedCard(card).Name : card.Name;
     }
 
     /// <summary>Snapshot of <paramref name="card"/> as <paramref name="viewer"/>
@@ -184,7 +282,17 @@ public static class StateSnapshotter
     /// "with" this permanent, so a client renders them UNDER it. False on the
     /// nested pass so the snapshot stays SHALLOW (an imprinted card never
     /// carries its own imprints).</param>
-    private static CardSnapshotDto SnapshotCard(ICard card, bool includeImprints, Player? viewer)
+    private static CardSnapshotDto SnapshotCard(ICard card, bool includeImprints, Player? viewer) =>
+        // Zone fan (#4397), CR 400.2: zone and owner are public, so every
+        // snapshot (face-up, face-down, face-down exile) states them here.
+        SnapshotCardCore(card, includeImprints, viewer) with
+        {
+            Zone = card.Zone.ToString(),
+            OwnerId = card.Owner?.Id,
+            IsCommander = IsShownAsCommander(card, viewer),
+        };
+
+    private static CardSnapshotDto SnapshotCardCore(ICard card, bool includeImprints, Player? viewer)
     {
         // CR 406.3 — same shape as a face-down permanent (CR 708.2): the object
         // has no characteristics; IsFaceDown; the real card (name + FaceDownCard)
@@ -193,7 +301,7 @@ public static class StateSnapshotter
         {
             var looks = exiledFaceDown.MayLookAtFaceDownExile(viewer);
             return new CardSnapshotDto(
-                InstanceId: card.InstanceId,
+                InstanceId: IdFor(card, viewer),
                 Name: looks ? card.Name : FaceDownExileName,
                 ManaCost: "",
                 Types: System.Array.Empty<string>(),
@@ -210,7 +318,7 @@ public static class StateSnapshotter
 
     private static CardSnapshotDto SnapshotFaceUp(ICard card, bool includeImprints, Player? viewer)
     {
-        var f = BuildPermanentFields(card);
+        var f = BuildPermanentFields(card, viewer: viewer);
         var chars = CharacteristicsOf(card);
 
         // CR 702.49 — imprinted cards are exiled face up: visible to all.
@@ -222,14 +330,18 @@ public static class StateSnapshotter
                 .ToList();
         }
 
-        if (card is Permanent { IsFaceDown: true, Zone: ZoneType.Battlefield } faceDown)
-            return SnapshotFaceDown(faceDown, f, imprinted, viewer);
+        if (IsFaceDown(card))
+            return SnapshotFaceDown((Permanent)card, f, imprinted, viewer);
 
-        var keywords = SplitKeywords(card);
+        var keywords = KeywordsWithOrigins(card, viewer);
+        var playable = CardPlayability.Of(card);
         return new CardSnapshotDto(
+            IsPlayable: playable.IsPlayable,
+            NotPlayableReason: playable.Reason,
+            NotPlayableSummary: playable.Summary,
             InstanceId: card.InstanceId,
             Name: card.Name,
-            ManaCost: WireMana.Cost(card.ManaCost),
+            ManaCost: WireMana.Cost(card),
             Types: EffectiveTypes(card).Select(t => t.ToString()).ToList(),
             Power: f.Power,
             Toughness: f.Toughness,
@@ -241,12 +353,14 @@ public static class StateSnapshotter
             ImprintedCards: imprinted,
             Keywords: keywords.Enforced,
             UnprovenKeywords: keywords.Unproven,
+            KeywordDetails: keywords.Details,
             Colors: chars.Colors,
             Supertypes: chars.Supertypes,
             Subtypes: chars.Subtypes,
             ManaValue: chars.ManaValue,
             Loyalty: chars.Loyalty,
-            ChosenCreatureType: card.Zone == ZoneType.Battlefield ? Majik.Core.Effects.CreatureTypes.ChosenFor(card) : null);
+            ChosenCreatureType: card.Zone == ZoneType.Battlefield ? Majik.Core.Effects.CreatureTypes.ChosenFor(card) : null,
+            ChosenCardName: card.Zone == ZoneType.Battlefield ? Majik.Core.CardData.CardNameChoice.ChosenFor(card) : null);
     }
 
     /// <summary>#4118 — a card's colours, supertypes, subtypes, mana value and
@@ -265,9 +379,11 @@ public static class StateSnapshotter
         var colorSet = colors.ToHashSet();
         var supertypes = layered?.Supertypes.AsEnumerable() ?? card.Supertypes;
         var subtypes = layered?.Subtypes.AsEnumerable() ?? card.Subtypes;
+        // A creature-front card transformed into a planeswalker carries its
+        // loyalty too (CR 306.5b, 712.8e).
         int? loyalty = card is Planeswalker pw
             ? (card.Zone == ZoneType.Battlefield ? pw.Loyalty : pw.StartingLoyalty)
-            : null;
+            : card is Permanent { Zone: ZoneType.Battlefield } walker ? walker.GetEffectiveLoyalty() : null;
         return new Characteristics(
             ColorOrder.Where(colorSet.Contains).Select(c => c.ToString()).ToList(),
             supertypes.Select(s => s.ToString()).ToList(),
@@ -277,9 +393,9 @@ public static class StateSnapshotter
     }
 
     /// <summary>
-    /// CR 708.2 — what a face-down permanent is: a 2/2 creature with no name,
-    /// text, subtypes, colour or mana cost. Every viewer gets the permanent's
-    /// own state (id, its computed P/T, tapped, summoning sickness, counters,
+    /// CR 708.2 / 708.4 — what a face-down permanent or spell is: a 2/2
+    /// creature with no name, text, subtypes, colour or mana cost. Every viewer
+    /// gets the object's own state (its id as they know it, its computed P/T, tapped, summoning sickness, counters,
     /// attachments) and <see cref="CardSnapshotDto.IsFaceDown"/>. Whoever may
     /// look at it (CR 708.6: its controller; the spectator view) also gets the
     /// represented card's name, the permanent's real abilities (so it can be
@@ -293,25 +409,32 @@ public static class StateSnapshotter
     {
         var looks = MayLookAt(perm, viewer);
         var represented = RepresentedCard(perm);
-        var keywords = SplitKeywords(perm);
+        // Off the battlefield the card's own lists are its printed ones, which
+        // a face-down spell does not have (CR 708.2a).
+        var onBattlefield = perm.Zone == ZoneType.Battlefield;
+        var keywords = onBattlefield
+            ? KeywordsWithOrigins(perm, viewer)
+            : (Enforced: System.Array.Empty<string>(), Unproven: System.Array.Empty<string>(),
+                Details: System.Array.Empty<KeywordDto>());
         return new CardSnapshotDto(
-            InstanceId: perm.InstanceId,
+            InstanceId: IdFor(perm, viewer),
             Name: looks ? represented.Name : FaceDownName,
             ManaCost: "",
             Types: new[] { nameof(CardType.Creature) },
-            Power: f.Power ?? 2,
-            Toughness: f.Toughness ?? 2,
+            Power: onBattlefield ? f.Power ?? 2 : 2,
+            Toughness: onBattlefield ? f.Toughness ?? 2 : 2,
             Tapped: f.Tapped,
             SummoningSickness: f.SummoningSickness,
             Abilities: looks
                 ? f.Abilities
-                : perm.EffectiveAbilities.Where(a => a is not FaceDownActivatedAbility).Select(SnapshotAbility).ToList(),
+                : SnapshotAbilities(perm, perm.EffectiveAbilities.Where(a => a is not FaceDownActivatedAbility), viewer),
             ProducedManaColors: "",
             Counters: f.Counters,
             ImprintedCards: imprinted,
             IsFaceDown: true,
             Keywords: keywords.Enforced,
             UnprovenKeywords: keywords.Unproven,
+            KeywordDetails: keywords.Details,
             FaceDownCard: looks && !ReferenceEquals(represented, perm)
                 ? SnapshotCard(represented, includeImprints: false, viewer: null)
                 : null);
@@ -357,32 +480,39 @@ public static class StateSnapshotter
     /// <param name="zone">The zone the card is shown in (a move event passes
     /// its destination); defaults to the card's current zone. Counters are
     /// emitted only for the battlefield.</param>
-    internal static PermanentFields BuildPermanentFields(ICard card, ZoneType? zone = null)
+    internal static PermanentFields BuildPermanentFields(
+        ICard card, ZoneType? zone = null, Player? viewer = null)
     {
         int? power = null;
         int? toughness = null;
         bool tapped = false;
         bool summoningSickness = false;
 
-        if (card is Creature c)
+        // CR 208.3 — on the battlefield only a creature has power and
+        // toughness, whatever object class it is: a crewed Vehicle or animated
+        // land does, an uncrewed Vehicle (or a copy of one) does not, and nor
+        // does a planeswalker back face (CR 712.8e).
+        // CR 604.3 / 113.6 — a card whose own ability gives it a body off the
+        // battlefield (Grist, the Hunger Tide: a 1/1 Insect creature there).
+        if (card is Card { OffBattlefieldPower: { } offPower, OffBattlefieldToughness: { } offToughness } && (zone ?? card.Zone) != ZoneType.Battlefield)
         {
-            power = c.Power;
-            toughness = c.Toughness;
+            power = offPower;
+            toughness = offToughness;
         }
-        // CR 613.1c / 613.7b — an animated land / manland is NOT a Creature
-        // runtime instance (it stays a Land/Artifact), so the branch above
-        // misses its P/T. When such a permanent is effectively a creature via a
-        // Layer-4 type-changing continuous effect, Compute(perm) yields a
-        // CreatureCharacteristics carrying the animated body's P/T (the same
-        // CreatureCharacteristics the combat / SBA paths read). Surface it so
-        // the snapshot reports e.g. an Earthbend'd land as a 1/1, not a P/T-less
-        // land. Real Creatures keep the c.Power/c.Toughness path above (which
-        // already consults the layer system).
-        else if (card is Permanent { ActiveEffects: { } fx } animated
-                 && fx.Compute(animated) is CreatureCharacteristics cc)
+        else if (card is Permanent body)
         {
-            power = cc.Power;
-            toughness = cc.Toughness;
+            if ((zone ?? card.Zone) != ZoneType.Battlefield)
+            {
+                // The card's own: what it prints (a Vehicle card too).
+                (power, toughness) = body.CardPowerAndToughness() is { } printed
+                    ? (printed.Power, printed.Toughness)
+                    : ((int?)null, (int?)null);
+            }
+            else if (body.IsEffectivelyCreature())
+            {
+                power = body.GetEffectivePower();
+                toughness = body.GetEffectiveToughness();
+            }
         }
 
         IReadOnlyDictionary<string, int> counters = EmptyCounters;
@@ -408,7 +538,7 @@ public static class StateSnapshotter
             Toughness: toughness,
             Tapped: tapped,
             SummoningSickness: summoningSickness,
-            Abilities: card.Abilities.Select(SnapshotAbility).ToList(),
+            Abilities: SnapshotAbilities(card, card.Abilities, viewer),
             ProducedManaColors: ComputeProducedManaColors(card),
             Counters: counters);
     }
@@ -424,13 +554,9 @@ public static class StateSnapshotter
     {
         var all = perm.Counters.All;
 
-        // CR 306.5b — a planeswalker's loyalty lives in a dedicated field
-        // (Planeswalker.Loyalty / Permanent.GetEffectiveLoyalty), NOT in the
-        // generic Counters collection. The portal renders a "Loyalty" pip from
-        // this counters map, so project the effective loyalty into it under the
-        // "Loyalty" key. Positive loyalty only (a 0-loyalty walker is about to
-        // die to the SBA; a negative value is impossible). This is purely a
-        // client surface — the authoritative loyalty stays on the field.
+        // CR 306.5c — loyalty is the loyalty counters, so it is already in the
+        // bag; the effective loyalty is written under the "Loyalty" key too so
+        // the client's pip reads one value for every planeswalker shape.
         var effectiveLoyalty = perm.IsEffectivePlaneswalker()
             ? perm.GetEffectiveLoyalty()
             : null;
@@ -512,16 +638,34 @@ public static class StateSnapshotter
     /// </summary>
     internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> Unproven) SplitKeywords(ICard card)
     {
+        var (enforced, unproven, _) = KeywordsWithOrigins(card, viewer: null);
+        return (enforced, unproven);
+    }
+
+    /// <summary>
+    /// <see cref="SplitKeywords"/> and, for every keyword in either list, where it
+    /// comes from (#5351): native (printed, or copied, CR 707.2) or added by an
+    /// effect, with the object the effect came from (CR 613.1f). The origin is the
+    /// layer pass's (<see cref="Majik.Core.Effects.ContinuousEffectsService.OriginsOf"/>),
+    /// one answer for every way a keyword is added.
+    /// </summary>
+    internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> Unproven, IReadOnlyList<KeywordDto> Details)
+        KeywordsWithOrigins(ICard card, Player? viewer)
+    {
         var printed = card.Abilities.OfType<KeywordAbility>().ToList();
         var unproven = new List<string>();
         bool LabelOnly(string name) => KeywordEnforcement.EnforcedBy(card, name) is null;
+        var origins = OriginsOf(card);
         IEnumerable<string> names = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm
             ? fx.Compute(perm).Keywords
             : printed.Select(k => k.Keyword);
         var result = new List<string>();
-        void Add(string name)
+        var details = new Dictionary<string, KeywordDto>(StringComparer.OrdinalIgnoreCase);
+        void Add(string name, AbilityOrigin? origin)
         {
-            if (!result.Contains(name, StringComparer.OrdinalIgnoreCase)) result.Add(name);
+            if (result.Contains(name, StringComparer.OrdinalIgnoreCase)) return;
+            result.Add(name);
+            details[name] = KeywordDtoOf(name, origin, unproven: false, viewer);
         }
         foreach (var name in names)
         {
@@ -529,11 +673,16 @@ public static class StateSnapshotter
             var arg = printed.FirstOrDefault(k => k.Arg is not null
                 && string.Equals(k.Keyword, name, StringComparison.OrdinalIgnoreCase))?.Arg;
             var display = arg is int n ? $"{shown} {n}" : shown;
+            var origin = origins.OfKeyword(name);
             if (LabelOnly(name))
             {
-                if (!unproven.Contains(display, StringComparer.OrdinalIgnoreCase)) unproven.Add(display);
+                if (!unproven.Contains(display, StringComparer.OrdinalIgnoreCase))
+                {
+                    unproven.Add(display);
+                    details[display] = KeywordDtoOf(display, origin, unproven: true, viewer);
+                }
             }
-            else Add(display);
+            else Add(display, origin);
         }
         foreach (var p in card.Abilities.OfType<ProtectionAbility>().Where(p => p.IsCurrentlyActive))
         {
@@ -541,14 +690,68 @@ public static class StateSnapshotter
             // names the qualities its protection abilities carry.
             if (result.Any(r => r.StartsWith("Protection from ", StringComparison.OrdinalIgnoreCase)
                     && r.Contains(p.Quality, StringComparison.OrdinalIgnoreCase))) continue;
-            if (KeywordNames.TryCanonical("Protection from " + p.Quality, out var shown)) Add(shown);
+            if (KeywordNames.TryCanonical("Protection from " + p.Quality, out var shown)) Add(shown, origins.Of(p));
         }
         unproven.RemoveAll(n => result.Contains(n, StringComparer.OrdinalIgnoreCase));
-        return (result, unproven);
+        var listed = result.Concat(unproven).Select(n => details[n]).ToList();
+        return (result, unproven, listed);
+    }
+
+    /// <summary>#5351 — the layer pass's answer for a permanent on the battlefield;
+    /// every other card has only what it prints, native.</summary>
+    private static AbilityOrigins OriginsOf(ICard card) =>
+        card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm ? fx.OriginsOf(perm) : AbilityOrigins.None;
+
+    private static KeywordDto KeywordDtoOf(string name, AbilityOrigin? origin, bool unproven, Player? viewer)
+    {
+        if (origin is null) return new KeywordDto(name, Unproven: unproven);
+        var (id, by) = OriginIdentity(origin, viewer);
+        return new KeywordDto(name, Added: true, AddedByCardId: id, AddedByCardName: by, Unproven: unproven);
+    }
+
+    /// <summary>#5351 — the id and name of the object an ability was added by, as
+    /// <paramref name="viewer"/> may know them: none for a face-down object they may
+    /// not look at (CR 708.2), and for a card in a zone hidden from them (CR 706).</summary>
+    internal static (Guid? Id, string? Name) OriginIdentity(AbilityOrigin origin, Player? viewer)
+    {
+        if (origin.By is not { } by) return (null, null);
+        if (by is Card { FaceDownId: not null } && IsFaceDownTo(by, viewer)) return (null, null);
+        if (IsHiddenFrom(by, viewer)) return (null, null);
+        return (IdFor(by, viewer), DisplayName(by, viewer));
+    }
+
+    /// <summary>#5351 — every ability of <paramref name="card"/> as a DTO, each saying
+    /// whether it is native or added and by what (<see cref="AbilityOrigin"/>).</summary>
+    private static IReadOnlyList<AbilityDto> SnapshotAbilities(
+        ICard card, IEnumerable<IAbility> abilities, Player? viewer)
+    {
+        var origins = OriginsOf(card);
+        return abilities.Select(a => SnapshotAbility(a, origins.Of(a), viewer)).ToList();
+    }
+
+    private static AbilityDto SnapshotAbility(IAbility ability, AbilityOrigin? origin, Player? viewer)
+    {
+        var dto = SnapshotAbility(ability);
+        if (origin is null) return dto;
+        var (id, by) = OriginIdentity(origin, viewer);
+        return dto with { Added = true, AddedByCardId = id, AddedByCardName = by };
     }
 
     private static AbilityDto SnapshotAbility(IAbility ability) => ability switch
     {
+        // #4350 — CR 613.1f / 607.2a: an ability granted from another card
+        // (Agatha's Soul Cauldron) is labelled with its own text and the card it
+        // came from; the bearer's printed text does not describe it.
+        ActivatedAbility { GrantedFrom: { } g } a => new AbilityDto(
+            "Activated",
+            $"{g.Text} (from {g.FromCardName})",
+            a.Id,
+            Text: g.Text,
+            Cost: GrantedCost(g.Text),
+            GrantedFromCardName: g.FromCardName,
+            GrantedFromCardId: g.FromCardId,
+            GrantedByCardId: g.GrantedById),
+        ActivatedAbility { Label: { } label } a => new AbilityDto("Activated", label, a.Id),
         IActivatedAbility a => new AbilityDto("Activated", a.GetType().Name, a.Id),
         // CR 606 — loyalty abilities are their own shape (not IActivatedAbility).
         // Surface them with a distinct "Loyalty" kind, the signed cost as the
@@ -560,6 +763,13 @@ public static class StateSnapshotter
         IStaticAbility => new AbilityDto("Static", "static ability"),
         _ => new AbilityDto(ability.GetType().Name, ability.ToString() ?? ""),
     };
+
+    /// <summary>CR 602.1a — the cost of a granted ability: its text before the colon.</summary>
+    private static string? GrantedCost(string text)
+    {
+        var colon = text.IndexOf(':', StringComparison.Ordinal);
+        return colon > 0 ? text[..colon].Trim() : null;
+    }
 
     /// <summary>CR 603.3 — every stack entry id of each object on the stack,
     /// bottom to top (an ability that triggered twice has two).</summary>
@@ -607,7 +817,7 @@ public static class StateSnapshotter
             _ => null,
         };
         if (obj is ISpell) return null;
-        if (source is ICard c && (IsHiddenFrom(c, viewer) || HidesFaceDownSource(c, viewer))) return null;
+        if (source is ICard c && (IsHiddenFrom(c, viewer) || IsFaceDownTo(c, viewer))) return null;
         return obj switch
         {
             ITriggeredAbility t => EventPayloadBuilder.TriggerText(t),
@@ -618,6 +828,8 @@ public static class StateSnapshotter
 
     private static string ActivatedText(IActivatedAbility a)
     {
+        // #4350 — a granted ability reads as its printed text (CR 201.5).
+        if (a is ActivatedAbility { GrantedFrom: { } granted }) return granted.Text;
         var costs = string.Join(", ", a.Costs
             .Select(c => c is Majik.Core.Costs.ManaCostCost m ? WireMana.Amount(m.Cost) : c.Description)
             .Where(d => !string.IsNullOrWhiteSpace(d)));
@@ -627,11 +839,12 @@ public static class StateSnapshotter
         return costs.Length > 0 ? $"{costs}: {effects}" : effects;
     }
 
-    /// <summary>The source card's InstanceId (kept across zone moves), or null
-    /// when there is none or it is in a zone hidden from <paramref name="viewer"/>
-    /// (CR 706): the id would let that player track the hidden card.</summary>
+    /// <summary>The source card's id as <paramref name="viewer"/> knows it
+    /// (<see cref="IdFor"/>), or null when there is none or it is in a zone
+    /// hidden from them (CR 706): the id would let that player track the hidden
+    /// card.</summary>
     private static Guid? SourceCardId(ICard? card, Player? viewer) =>
-        card is null || IsHiddenFrom(card, viewer) ? null : card.InstanceId;
+        card is null || (!IsFaceDownTo(card, viewer) && IsHiddenFrom(card, viewer)) ? null : IdFor(card, viewer);
 
     // Same shape as a pushed spell (SnapshotStackObjectCore), flagged.
     private static StackObjectDto SnapshotBeingCast(Majik.Core.Stack.CastInProgress cast, Player? viewer,
@@ -639,7 +852,7 @@ public static class StateSnapshotter
         new(Id: cast.Id,
             Kind: "Spell",
             ControllerId: cast.Caster.Id,
-            Description: cast.Card.Name,
+            Description: DisplayName(cast.Card, viewer),
             Targets: TargetRefs(cast.Targets.SelectMany(s => s), viewer, entryIds),
             IsBeingCast: true,
             SourceCardId: SourceCardId(cast.Card, viewer));
@@ -688,7 +901,7 @@ public static class StateSnapshotter
                         refs.Add(new TargetRefDto(so.Id, "Spell"));
                     break;
                 case ICard c:
-                    refs.Add(new TargetRefDto(IsHiddenFrom(c, viewer) ? Guid.Empty : c.InstanceId, "Card"));
+                    refs.Add(new TargetRefDto(SourceCardId(c, viewer) ?? Guid.Empty, "Card"));
                     break;
             }
         }
@@ -719,9 +932,10 @@ public static class StateSnapshotter
             Id: spell.Id,
             Kind: "Spell",
             ControllerId: spell.Controller.Id,
-            Description: spell.Card.Name,
-            // #4118 — the spell's card, with its characteristics on the stack.
-            Card: HidesFaceDownSource(spell.Card, viewer) ? null : SnapshotCard(spell.Card, includeImprints: false, viewer)),
+            Description: DisplayName(spell.Card, viewer),
+            // #4118 — the spell's card, with its characteristics on the stack
+            // (a face-down spell's are the face-down 2/2's, CR 708.4).
+            Card: SnapshotCard(spell.Card, includeImprints: false, viewer)),
         ITriggeredAbility t => new StackObjectDto(
             Id: t.Id,
             Kind: "TriggeredAbility",
@@ -739,16 +953,11 @@ public static class StateSnapshotter
             // label clients saw before. CR 708.2 — an ability of a face-down
             // permanent is not described to a player who may not look at it
             // (its text could name the card, e.g. "Turn face up: restore X").
-            Description: HidesFaceDownSource(a.Source, viewer)
-                ? FaceDownName + " ability"
+            Description: IsFaceDownTo(a.Source as ICard, viewer)
+                ? DisplayName(a.Source as ICard, viewer) + " ability"
                 : BuildActivatedAbilityDescription(a, viewer)),
         _ => new StackObjectDto(obj.Id, obj.GetType().Name, null, obj.GetType().Name),
     };
-
-    /// <summary>True when <paramref name="source"/> is a face-down permanent
-    /// that <paramref name="viewer"/> may not look at (CR 708.2 / 708.6).</summary>
-    internal static bool HidesFaceDownSource(object? source, Player? viewer) =>
-        source is ICard c && IsFaceDown(c) && !MayLookAt(c, viewer);
 
     internal static string BuildActivatedAbilityDescription(IActivatedAbility a, Player? viewer)
     {

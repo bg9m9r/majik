@@ -1,3 +1,4 @@
+using Majik.Core.Events;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -5,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -60,8 +62,8 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1) — loyalty target prompts
 /// - <b>+2 / -1 / -12 declare real <see cref="TargetRequest"/>s</b>
 ///   (CR 602.2b): each targeted loyalty ability declares a TargetRequest
-///   with a live <c>CandidateGatherer</c> so the loyalty dispatch path
-///   (<c>TurnDriver.DispatchLoyalty</c> → <c>CandidateGatherer</c> →
+///   with a live target filter so the loyalty dispatch path
+///   (<c>TurnDriver.DispatchLoyalty</c> → target filter →
 ///   <c>agent.ChooseTargetsAsync</c> → <c>SetChosenTargets</c>) prompts the
 ///   activating player's agent. Each effect body reads the CHOSEN target off
 ///   the <see cref="ResolutionContext"/> (<c>rc.ChosenTargets[0][0]</c>) with
@@ -117,7 +119,7 @@ public static class JaceTheMindSculptorFactory
     /// null — the -1 clause no-ops.</param>
     public static Planeswalker Create(
         Player owner,
-        Func<IReadOnlyList<Player>>? targetPlayerResolver,
+        Func<Player?>? targetPlayerResolver,
         Func<IReadOnlyList<Creature>>? targetCreatureResolver)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -142,13 +144,9 @@ public static class JaceTheMindSculptorFactory
         // targetPlayerResolver only on the legacy direct-activation path. v1
         // auto-accepts the optional "may bottom" — sending top → bottom is the
         // heuristic default (filter the opponent's draw, or scry your own).
-        var peekPlayerRequest = new TargetRequest(
-            Description: "Target player (look at top card; may bottom it)",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.None,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers.Cast<object>().ToList());
+        var peekPlayerRequest = TargetRequest.For(
+            TargetSpec.Target("Target player (look at top card; may bottom it)"),
+            bringsItsPool: true);
 
         jace.AddAbility(new LoyaltyAbility(
             jace,
@@ -160,18 +158,19 @@ public static class JaceTheMindSculptorFactory
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
-                        ?? targetPlayerResolver?.Invoke()?.FirstOrDefault();
+                        ?? targetPlayerResolver?.Invoke();
                     if (target == null) return default;
                     var top = target.Zones.Library.GetCards().FirstOrDefault();
                     if (top == null) return default;
-                    // "Look at the top card" is a PRIVATE peek (CR 701.15) —
-                    // only the activating player sees it — so no CardRevealedEvent
-                    // is published (that public-reveal surface is reserved for
-                    // "you may reveal" abilities, CR 701.16). "May put on bottom"
+                    // "Look at the top card" is a PRIVATE look (CR 401.7): only
+                    // the activating player sees it, so the CardRevealedEvent
+                    // names them as its sole viewer (a public reveal, CR 701.20,
+                    // would show it to all; #4391). "May put on bottom"
                     // — auto-accept the move. CR 400.7 — route the Library→Library
                     // bottom hop through the registered ZoneService so a
                     // CardMovedEvent publishes (the movement-provenance fix);
                     // raw-zone fallback when no service is registered.
+                    LookAt.TopOfLibrary(ResolvingGame.EventBus(rc, null), jace.Controller ?? owner, target, "Jace, the Mind Sculptor");
                     BottomHop(target, top);
                     return default;
                 }),
@@ -205,7 +204,6 @@ public static class JaceTheMindSculptorFactory
             {
                 controller.Zones.Hand.RemoveCard(c);
                 controller.Zones.Library.InsertCardAt(0, c);
-                c.SetZone(ZoneType.Library);
             }
         }));
 
@@ -219,17 +217,15 @@ public static class JaceTheMindSculptorFactory
         // legacy direct-activation path. Routes through Fx.BounceToHand so the
         // move respects owner-resolution (CR 400.3 — cards return to their
         // owner's zone, not the controller's).
-        var bounceRequest = new TargetRequest(
-            Description: "Return target creature to its owner's hand",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .SelectMany(p => p.Zones.Battlefield.GetCards())
-                .OfType<Creature>()
-                .Cast<object>()
-                .ToList());
+        var bounceRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Return target creature to its owner's hand",
+                static view => view.Game.AllPlayers
+                    .SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .Creatures()
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         jace.AddAbility(new LoyaltyAbility(
             jace,
@@ -262,13 +258,11 @@ public static class JaceTheMindSculptorFactory
         // TargetRequest; the body reads the CHOSEN player off the
         // ResolutionContext (slot 0), falling back to the captured resolver
         // only on the legacy direct-activation path.
-        var ultimatePlayerRequest = new TargetRequest(
-            Description: "Exile target player's library; they shuffle hand into library",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.None,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers.Cast<object>().ToList());
+        var ultimatePlayerRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Exile target player's library; they shuffle hand into library",
+                static view => view.Game.AllPlayers.Cast<object>().ToList()),
+            BotIntent.None);
 
         jace.AddAbility(new LoyaltyAbility(
             jace,
@@ -280,7 +274,7 @@ public static class JaceTheMindSculptorFactory
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
-                        ?? targetPlayerResolver?.Invoke()?.FirstOrDefault();
+                        ?? targetPlayerResolver?.Invoke();
                     if (target == null) return default;
 
                     // 1. Bulk move library → exile. Snapshot first (GetCards
@@ -359,6 +353,5 @@ public static class JaceTheMindSculptorFactory
         }
         player.Zones.Library.RemoveCard(top);
         player.Zones.Library.AddCard(top); // AddCard appends → bottom.
-        top.SetZone(ZoneType.Library);
     }
 }

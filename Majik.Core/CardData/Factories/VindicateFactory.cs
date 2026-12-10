@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -20,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target permanent</b> — <see cref="BuildDefinition"/>
 ///   returns a <see cref="SpellDefinition"/> with a single 1..1
 ///   "target permanent" <see cref="TargetRequest"/>. The live
-///   <c>CandidateGatherer</c> walks every player's battlefield, yielding
+///   target filter walks every player's battlefield, yielding
 ///   <i>every</i> permanent (any type — creatures, artifacts, enchantments,
 ///   lands, planeswalkers, battles). Vindicate notably hits lands, unlike
 ///   <see cref="HerosDownfallFactory"/> (creature/PW only) or
@@ -71,20 +72,14 @@ public static class VindicateFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every permanent on any
-                    // battlefield (any card type — CR 110.1). Removal
-                    // intent + ownership flip pushes the opponent's most
-                    // valuable permanent to the top.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target permanent",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

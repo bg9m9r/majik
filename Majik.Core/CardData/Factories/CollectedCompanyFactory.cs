@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -131,9 +132,9 @@ public static class CollectedCompanyFactory
     /// <param name="zoneService">Optional zone service for routing the
     /// Library → Battlefield move so ETB triggers fire.</param>
     /// <param name="agent">Optional explicit agent that owns the
-    /// "up to two" pick decisions. When null, falls back to
-    /// <see cref="AgentRegistry.Get"/>; when no agent is registered
-    /// either, picks the first eligible candidate each slot
+    /// "up to two" pick decisions. When null, asks through the
+    /// resolution's decisions (<c>ResolutionContext.Decisions</c>); when nobody
+    /// answers either, picks the first eligible candidate each slot
     /// (deterministic pre-agent posture).</param>
     public static async ValueTask ResolveAsync(
         Player caster,
@@ -156,7 +157,7 @@ public static class CollectedCompanyFactory
 
         // 3. Sequentially prompt for up to MaxPicks; agent may decline
         //    at any slot (null) per the printed "you may" / "up to" clause.
-        agent = ctx.AgentFor(caster) ?? agent;
+        var decisions = agent is null || ctx.Decisions.IsSeated(caster) ? ctx.Decisions : AgentDecisions.Of(agent);
         var picks = new List<ICard>(MaxPicks);
         var alreadyPicked = new HashSet<ICard>();
 
@@ -167,18 +168,15 @@ public static class CollectedCompanyFactory
                 .ToList();
             if (candidates.Count == 0) break;
 
-            ICard? pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(
-                    ctx.Game,
-                    candidates: candidates,
-                    kindLabel: $"creature card with mana value {MaxManaValue} or less")
+            ICard? pick = decisions.IsSeated(caster)
+                ? await decisions.FromLookedAtAsync(
+                    caster, ctx.Game, peeked, candidates,
+                    $"creature card with mana value {MaxManaValue} or less", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
 
             // CR 117.x — "you may" / "up to two" lets the agent decline.
             if (pick == null) break;
-            // Defensive: agent must pick from the offered candidates.
-            if (!candidates.Contains(pick)) break;
 
             picks.Add(pick);
             alreadyPicked.Add(pick);
@@ -219,7 +217,6 @@ public static class CollectedCompanyFactory
             foreach (var c in remainder)
             {
                 library.AddCard(c);
-                c.SetZone(ZoneType.Library);
             }
         }
     }

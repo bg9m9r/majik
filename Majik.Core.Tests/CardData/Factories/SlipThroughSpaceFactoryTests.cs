@@ -9,6 +9,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -169,7 +170,7 @@ public class SlipThroughSpaceFactoryTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)target } },
-            Majik.Core.Players.Agents.ManaPayment.Empty);
+            PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen))
         {
             effect.Execute();

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Steel Wall	hash	bfc3a2692e3c5ad6	
+Steel Wall	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact Creature — Wall 0/4
+Steel Wall	1	family:combat-keyword(defender)	Defender

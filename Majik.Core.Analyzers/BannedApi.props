@@ -1,0 +1,20 @@
+<Project>
+
+  <!-- Imported by the engine projects: raw state mutators and printed
+       characteristic reads (#4467; BannedSymbols.txt also switches on MJKB01 to
+       MJKB03, MJKB06, the ban on blocking on a task, #4614, MJKB07, the move
+       event's card, #4458, MJKB08, one player of several, #4782, MJKB09, static
+       lambdas in card code, #4624, and MJKB10, a card factory named by engine
+       code, #4619), and the game-construction guard. -->
+
+  <Import Project="BannedApi.GameConstruction.props" />
+  <Import Project="BannedApi.Payment.props" />
+  <Import Project="BannedApi.Decisions.props" />
+
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
+    <!-- L5 (#4623, R8, R11): the old pumps and CardDef's entry points, counted per file. -->
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CountedBans.Definitions.txt" />
+  </ItemGroup>
+
+</Project>

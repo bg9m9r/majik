@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,39 +31,37 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EmpyreanEagleTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Creature Flyer(string name, int p, int t, Player ctrl, ContinuousEffectsService svc)
+    private Creature Flyer(string name, int p, int t, Player ctrl, ContinuousEffectsService svc)
     {
         var c = new Creature(name, "1U", p, t) { Owner = ctrl, Controller = ctrl, ActiveEffects = svc };
         c.AddAbility(new KeywordAbility("Flying", c, ctrl));
-        c.SetZone(ZoneType.Battlefield);
-        ctrl.Zones.Battlefield.AddCard(c);
+        _game.Place(ctrl, c);
         return c;
     }
 
-    private static Creature Grounder(string name, int p, int t, Player ctrl, ContinuousEffectsService svc)
+    private Creature Grounder(string name, int p, int t, Player ctrl, ContinuousEffectsService svc)
     {
         var c = new Creature(name, "1G", p, t) { Owner = ctrl, Controller = ctrl, ActiveEffects = svc };
-        c.SetZone(ZoneType.Battlefield);
-        ctrl.Zones.Battlefield.AddCard(c);
+        _game.Place(ctrl, c);
         return c;
     }
 
     private Creature Eagle(ContinuousEffectsService svc)
     {
-        var eagle = EmpyreanEagleFactory.Create(_alice, svc);
+        var eagle = (Creature)_game.Game.CreateCard(_alice, "Empyrean Eagle");
         eagle.ActiveEffects = svc;
-        eagle.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(eagle);
+        _game.Place(_alice, eagle);
         return eagle;
     }
 
     [Fact]
     public void Identity()
     {
-        var c = EmpyreanEagleFactory.Create(_alice);
+        var c = (Creature)_game.Game.CreateCard(_alice, "Empyrean Eagle");
 
         c.Name.Should().Be("Empyrean Eagle");
         c.ManaCost.Should().Be("{1}{W}{U}");
@@ -88,7 +87,7 @@ public class EmpyreanEagleTests
     [Fact]
     public void PumpsControllerFlyer_NotGroundCreature()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var eagle = Eagle(svc);
         var flyer = Flyer("Flyer", 1, 1, _alice, svc);
         var grounder = Grounder("Grounder", 1, 1, _alice, svc);
@@ -105,12 +104,12 @@ public class EmpyreanEagleTests
     [Fact]
     public void GrantingFlyingMakesGroundCreatureQualify()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         Eagle(svc);
         var grounder = Grounder("Grounder", 1, 1, _alice, svc);
         grounder.Power.Should().Be(1);
 
-        svc.Register(new GrantKeywordUntilEndOfTurnEffect(grounder, "Flying"));
+        svc.Register(AbilityEffects.GrantUntilEndOfTurn(grounder, "Flying"));
 
         grounder.Power.Should().Be(2);
         grounder.Toughness.Should().Be(2);
@@ -119,7 +118,7 @@ public class EmpyreanEagleTests
     [Fact]
     public void OpponentFlyer_NotPumped()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         Eagle(svc);
         var bobFlyer = Flyer("BobFlyer", 1, 1, _bob, svc);
 
@@ -130,7 +129,7 @@ public class EmpyreanEagleTests
     [Fact]
     public void TwoEagles_EachPumpsTheOther_BothBecome3_4()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var eagleA = Eagle(svc);
         var eagleB = Eagle(svc);
 
@@ -144,12 +143,12 @@ public class EmpyreanEagleTests
     [Fact]
     public void LtbLiftsTheBonus()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var eagle = Eagle(svc);
         var flyer = Flyer("Flyer", 1, 1, _alice, svc);
         flyer.Power.Should().Be(2);
 
-        eagle.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(eagle, ZoneType.Battlefield, ZoneType.Graveyard);
         flyer.Power.Should().Be(1);
         flyer.Toughness.Should().Be(1);
     }

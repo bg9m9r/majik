@@ -150,7 +150,7 @@ public static class TuneBotWeightsCommand
         System.Console.WriteLine($"[TUNE] tune-bot-weights archetype={archetype} games={games} rounds={rounds} strategy={strategy} step={step} bad-start={badStart}");
         System.Console.WriteLine($"[TUNE] loading embedded card repository...");
 
-        var repo = new EmbeddedCardRepository();
+        var repo = EmbeddedCardRepository.Shared;
 
         System.Console.WriteLine($"[TUNE] repository loaded. starting tuner.");
 

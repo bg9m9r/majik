@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -24,14 +25,14 @@ namespace Majik.Core.CardData.Factories;
 ///   code (UI, bot probes, action validator) can introspect the keyword.
 ///   The actual Delve mechanic (CR 702.66) lives in
 ///   <see cref="Majik.Core.Costs.DelveCost"/> + <see cref="SpellCastFlow"/>;
-///   callers cast Become Immense via the cast-flow's <c>delveCost</c>
-///   parameter when they want to substitute graveyard exiles for generic
+///   callers cast Become Immense through the cast flow's part-payment prompt (<c>TotalCostPayments</c>)
+///    when they want to substitute graveyard exiles for generic
 ///   mana — same wire-up as Treasure Cruise / Murderous Cut.
 /// - Resolve-time <see cref="SpellDefinition"/> via
 ///   <see cref="BuildSpellDefinition"/> declares a single 1..1
 ///   "target creature" request. On resolution the targeted creature gets
 ///   +6/+6 until end of turn, registered as a
-///   <see cref="PumpUntilEndOfTurnEffect"/> on the target's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at cleanup).
 /// - CR 608.2b — illegal target / missing continuous-effects service →
 ///   no-op (no throw).
@@ -81,7 +82,7 @@ public static class BecomeImmenseFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -91,14 +92,14 @@ public static class BecomeImmenseFactory
                     new Effect($"{CardName}: target creature gets +{Pump}/+{Pump} until end of turn", () =>
                     {
                         // CR 608.2b — fizzle on illegal target at resolve time.
-                        if (raw is not Creature target) return;
+                        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         if (target.Zone != ZoneType.Battlefield) return;
                         if (target.ActiveEffects == null) return;
 
                         // Layer 7c +P/+T grant with EOT expiry. Same pattern
                         // as MutagenicGrowthFactory.
                         target.ActiveEffects.Register(
-                            new PumpUntilEndOfTurnEffect(target, Pump, Pump));
+                            PtEffects.PumpUntilEndOfTurn(target, Pump, Pump));
                     }),
                 };
             });

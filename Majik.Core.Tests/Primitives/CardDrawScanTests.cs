@@ -1,3 +1,4 @@
+using Majik.Core.Zones;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Cards;
@@ -5,12 +6,14 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Primitives;
 
 /// <summary>
 /// #3720 — CR 121.1 / 121.2: every card draw publishes one
-/// <see cref="CardDrawnEvent"/>, through <see cref="Fx.CompleteDraw"/>.
+/// <see cref="CardDrawnEvent"/>, through the one draw primitive
+/// (<see cref="Fx.DrawCards(Player,int)"/> and <see cref="Fx.DrawCardsAsync"/>).
 /// A draw that moves the top card by hand (library remove, hand add) skips
 /// the event, and with it every "whenever a player draws a card" trigger,
 /// miracle and the per-turn draw tally.
@@ -19,15 +22,27 @@ namespace Majik.Core.Tests.Primitives;
 /// <c>Majik.Core</c>. Each one left is not a draw (a search, a reveal or a
 /// "look at the top N, put one into your hand"), and is listed below with
 /// its count per file. A new hand-written move fails the scan: if it is a
-/// draw, call <see cref="Fx.CompleteDraw"/> (or <see cref="Fx.DrawCards"/>);
-/// if it is not, list it. A listed file whose count drops must be updated,
-/// so the list cannot go stale.</para>
+/// draw, call <see cref="Fx.DrawCards(Player,int)"/> (or
+/// <see cref="Fx.DrawCardsAsync"/> where the effect has a resolution
+/// context); if it is not, list it. A listed file whose count drops must be
+/// updated, so the list cannot go stale.</para>
+///
+/// <para>CR 121.1, 614.1a, 704.5b (#5298): the primitive applies the draw
+/// replacements (count, then each card; dredge, CR 702.52a), moves the card,
+/// publishes the event and, with no card to draw, flags the player for the
+/// state-based loss. Nothing else calls <c>CompleteDraw</c> (private to
+/// <c>Fx</c>) or sets the empty-library flag
+/// (<see cref="OnlyThePrimitive_DrawsOrFlagsAnEmptyLibrary"/>).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class CardDrawScanTests
 {
+    private readonly TestGame _game = new();
     /// <summary>Library-to-hand moves that are not draws, per file.</summary>
     private static readonly Dictionary<string, int> NotADraw = new()
     {
+        // A searched card put into hand, on the path with no zone service (#4616).
+        ["CardData/Definitions/CardDefRuntime.cs"] = 1,
         ["CardData/Factories/AnticipateFactory.cs"] = 1,
         ["CardData/Factories/ArmillarySphereFactory.cs"] = 1,
         ["CardData/Factories/AsmoranomardicadaistinaculdacarFactory.cs"] = 1,
@@ -37,7 +52,6 @@ public class CardDrawScanTests
         ["CardData/Factories/ChannelLandCycleFactory.cs"] = 1,
         ["CardData/Factories/ConsultTheStarChartsFactory.cs"] = 1,
         ["CardData/Factories/DarkConfidantFactory.cs"] = 1,
-        ["CardData/Factories/DriftOfPhantasmsFactory.cs"] = 1,
         ["CardData/Factories/ExpeditionMapFactory.cs"] = 1,
         ["CardData/Factories/ExpressiveIterationFactory.cs"] = 1,
         ["CardData/Factories/EyeOfUginFactory.cs"] = 1,
@@ -87,9 +101,12 @@ public class CardDrawScanTests
         ["CardData/OracleTriggeredAbilityBinder.cs"] = 2,
         ["CardData/SagaBinder.cs"] = 2,
         ["CardData/SpellTemplates/Templates/Bespoke/ExpressiveIterationTemplate.cs"] = 1,
+        // "Put the rest into your hand" of a reveal: not a draw. The move was
+        // there before #4710; it now stands next to its removal.
+        ["CardData/SpellTemplates/Templates/Bespoke/RevealNPutAnyNumberOntoBattlefieldTemplate.cs"] = 1,
         ["CardData/SpellTemplates/Templates/Bespoke/RevealUntilNonlandToHandTemplate.cs"] = 1,
         ["CardData/SpellTemplates/Templates/Library/LibrarySpellFactory.cs"] = 1,
-        ["CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs"] = 2,
+        ["CardData/SpellTemplates/Templates/Search/SearchSpellFactory.cs"] = 1,
         // Opening hands (CR 103.5) are dealt before the game starts; no
         // draw trigger, miracle or turn tally applies to them.
         ["Game/MulliganController.cs"] = 1,
@@ -124,26 +141,60 @@ public class CardDrawScanTests
         var unlisted = found.Where(kv => kv.Value > NotADraw.GetValueOrDefault(kv.Key))
             .Select(kv => $"{kv.Key} ({kv.Value})").ToList();
         unlisted.Should().BeEmpty(
-            "a draw must go through Fx.CompleteDraw so its CardDrawnEvent is published (CR 121.1); " +
+            "a draw must go through Fx.DrawCards so its replacements apply and its CardDrawnEvent is published (CR 121.1, 614.1a); " +
             "a library-to-hand move that is not a draw goes on the NotADraw list");
         var stale = NotADraw.Where(kv => found.GetValueOrDefault(kv.Key) < kv.Value)
             .Select(kv => $"{kv.Key} ({found.GetValueOrDefault(kv.Key)} of {kv.Value})").ToList();
         stale.Should().BeEmpty("a listed move is gone: lower or remove its entry");
     }
 
+    /// <summary>#5298 — the primitive is the only caller of
+    /// <c>CompleteDraw</c> and the only place that sets the empty-library flag
+    /// (CR 704.5b). A direct call skips the draw replacements (dredge, Spirit
+    /// of the Labyrinth, Narset, Necrodominance, Laboratory Maniac) and, with
+    /// the flag set by hand, loses the Laboratory Maniac win.</summary>
+    [Fact]
+    public void OnlyThePrimitive_DrawsOrFlagsAnEmptyLibrary()
+    {
+        var repo = Directory.GetParent(CoreProjectRoot())!.FullName;
+        var direct = new Regex(@"\bCompleteDraw\s*\(|\bMarkTriedToDrawFromEmptyLibrary\s*\(|\bTriedToDrawFromEmptyLibrary\s*=[^=]");
+        var allowed = new[] { "Majik.Core/Primitives/Fx.cs", "Majik.Core/Players/Player.cs" };
+        var offenders = new List<string>();
+        foreach (var project in new[] { "Majik.Core", "Majik.Core.Api", "Majik.Bot", "Majik.Server" })
+        {
+            var dir = Path.Combine(repo, project);
+            if (!Directory.Exists(dir)) continue;
+            foreach (var file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            {
+                var rel = Path.GetRelativePath(repo, file).Replace('\\', '/');
+                if (rel.Contains("/bin/") || rel.Contains("/obj/") || allowed.Contains(rel)) continue;
+                var lines = File.ReadAllLines(file);
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var code = lines[i].TrimStart();
+                    if (code.StartsWith("//", StringComparison.Ordinal)) continue;
+                    if (direct.IsMatch(code)) offenders.Add($"{rel}:{i + 1}");
+                }
+            }
+        }
+
+        offenders.Should().BeEmpty(
+            "a draw is Fx.DrawCards / Fx.DrawCardsAsync: they apply the draw replacements (CR 614.1a, 702.52a), " +
+            "publish the event (CR 121.1) and flag an empty library (CR 704.5b); no card, binder or driver draws by hand");
+    }
+
     [Fact]
     public void DrawCards_PublishesOneEventPerCardDrawn_InOrder()
     {
-        var p = new Player("Alice", 20);
+        var p = _game.Alice;
         var first = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
         var second = new Instant("Lightning Bolt", "{R}");
         foreach (var c in new ICard[] { first, second })
         {
             c.SetOwner(p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(Majik.Core.Zones.ZoneType.Library);
+            _game.Place(p, c, ZoneType.Library);
         }
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var seen = new List<CardDrawnEvent>();
         bus.Subscribe<CardDrawnEvent>(seen.Add);
         using var scope = EventBusRegistry.PushScope();

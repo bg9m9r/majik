@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   BlockersDeclaredEvent binding pattern as
 ///   <see cref="WallOfFrostFactory"/>'s blocks trigger, here filtered to the
 ///   attacker side. On resolution the effect registers a self-targeted
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) on the Myr's own
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) on the Myr's own
 ///   <see cref="Creature.ActiveEffects"/> (Layer 7c CR 613.1g; expiry
 ///   CR 514.2). When <see cref="Creature.ActiveEffects"/> is null (shape-only
 ///   tests with no live <see cref="Majik.Core.Services.ContinuousEffectsService"/>)
@@ -132,17 +132,16 @@ public static class IchorclawMyrFactory
             () =>
             {
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
             });
 
         var becomesBlockedTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<BlockersDeclaredEvent>((e, _) =>
-                // CR 509.1h — "becomes blocked": this card is a declared
-                // attacker that has at least one declared blocker.
-                e.Combat.Attackers.Any(a =>
-                    ReferenceEquals(a.Creature, card) && a.Blockers.Count > 0)),
+                // CR 509.1h — "becomes blocked": this card is an attacking
+                // creature a blocker was declared for.
+                e.Combat.IsBlocked(card)),
             effects: new IEffect[] { pumpEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -41,20 +42,15 @@ namespace Majik.Core.CardData.Factories;
 ///   searches their library for a basic land card, puts it onto the battlefield
 ///   tapped with a stun counter on it, then shuffles."
 ///   - 1..1 TargetRequest "target nonbasic land an opponent controls"
-///     (mandatory — no printed "may"). The CandidateGatherer enumerates lands
+///     (mandatory — no printed "may"). The target filter enumerates lands
 ///     that are NOT Basic (CR 305.6 — Basic supertype) controlled by an
 ///     opponent (CR 109.5), mirroring <see cref="FieldOfRuinFactory"/>'s
 ///     destroy-half scoping.
 ///   - On resolution (CR 608.2b legality re-check): if the chosen target is
-///     still a nonbasic land on the battlefield controlled by an opponent, its
-///     controller is snapshotted (CR 608.2b last-known-information — "its
-///     controller" is the land's controller at resolution, before it leaves),
-///     the land is destroyed to its owner's graveyard (CR 701.7), then THAT
-///     controller searches their library for a basic land card, puts it onto
-///     the battlefield TAPPED with one <see cref="CounterType.Stun"/> counter on
-///     it (CR 701.18 / CR 122.1c), and shuffles (CR 701.20a). If the target is
-///     illegal at resolution the whole ability does nothing (it has only the
-///     one target — the tutor rider's "its controller" pronoun has no referent).
+///     still a nonbasic land on the battlefield controlled by an opponent, it
+///     is destroyed and its controller searches
+///     (<see cref="LandSearchRider"/>). If the target is illegal the whole
+///     ability does nothing.
 ///   - The stun counter is honoured by the untap-step replacement in
 ///     <c>TurnDriver.UntapStep</c> (CR 122.1g — same source of truth Floodpits'
 ///     and Kaito's stun counters read).
@@ -140,22 +136,13 @@ public static class MagmaticHellkiteFactory
                 if (!target.HasType(CardType.Land)) return;
                 if (target.HasSupertype(CardSupertype.Basic)) return;
                 if (target.Controller == null) return;
-                if (ReferenceEquals(target.Controller, card.Controller ?? owner)) return;
+                if (ReferenceEquals(target.Controller, ctx.You(card))) return;
 
-                // Snapshot "its controller" BEFORE the land leaves the
-                // battlefield (CR 608.2b last-known-information). This is the
-                // player who searches for the basic — the opponent, not the
-                // Hellkite's controller.
-                var landController = target.Controller;
-
-                // CR 701.7 — destroy the land to its owner's graveyard.
-                DestroyToOwnersGraveyard(target);
-
-                // "Its controller searches their library for a basic land card,
-                // puts it onto the battlefield tapped with a stun counter on it,
-                // then shuffles." (CR 701.18 search + CR 122.1c stun + CR 701.20a
-                // shuffle.) Mandatory search (no "may") — may still fail to find.
-                await TutorBasicToBattlefieldTappedStunnedAsync(landController, ctx)
+                // CR 701.8 — destroy it. "Its controller searches their library
+                // for a basic land card, puts it onto the battlefield tapped
+                // with a stun counter on it, then shuffles." Mandatory (no
+                // "may"); the search can still find nothing (CR 701.23b).
+                await StunnedBasicLand.DestroyThenSearchAsync(ctx, target, CardName)
                     .ConfigureAwait(false);
             });
 
@@ -167,99 +154,27 @@ public static class MagmaticHellkiteFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonbasic land an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 109.5 + CR 305.6 — lands that are NOT Basic, controlled
-                    // by a player OTHER than the Hellkite's controller.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Land)
-                                    && !c.HasSupertype(CardSupertype.Basic))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonbasic land an opponent controls",
+                        static view => view.Game.AllPlayers
+                            .Where(p => !ReferenceEquals(p, view.Viewer))
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Land)
+                                        && !c.HasSupertype(CardSupertype.Basic))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         return etbTrigger;
     }
 
-    /// <summary>
-    /// CR 701.18 + CR 122.1c — search <paramref name="player"/>'s library for ONE
-    /// basic land card (CR 305.6 — Basic supertype + Land card type), consult the
-    /// agent (deterministic first-basic fallback when no agent), move the pick to
-    /// the battlefield via <see cref="ZoneServiceRegistry"/> (so ETB-tapped
-    /// replacements + <c>CardMovedEvent</c> subscribers fire), apply the printed
-    /// "tapped" rider plus one stun counter after the move, then shuffle once
-    /// (CR 701.20a). The search is mandatory but can fail to find when no basic
-    /// land is in the library. Mirrors <see cref="TopiaryStomperFactory"/>'s
-    /// tutor blended with <see cref="FloodpitsDrownerFactory"/>'s stun counter.
-    /// </summary>
-    private static async ValueTask TutorBasicToBattlefieldTappedStunnedAsync(Player player, ResolutionContext ctx)
+    // CR 122.1d — the found land enters tapped with one stun counter.
+    private static readonly LandSearchRider StunnedBasicLand = LandSearchRider.BasicLandCard with
     {
-        if (player == null) return;
-
-        bool IsBasicLand(ICard c) =>
-            c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
-
-        var agent = ctx.AgentFor(player);
-
-        var candidates = player.Zones.Library.GetCards().Where(IsBasicLand).ToList();
-        ICard? pick = null;
-        if (candidates.Count > 0)
-        {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "basic land card to put onto the battlefield tapped with a stun counter")
-                    .ConfigureAwait(false)
-                : candidates[0];
-        }
-
-        if (pick != null)
-        {
-            var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-            }
-
-            if (pick is Permanent perm)
-            {
-                // CR 701.18 — onto the battlefield tapped.
-                if (!perm.IsTapped) perm.Tap();
-                // CR 122.1c — with one stun counter on it.
-                perm.Counters.Add(CounterType.Stun, StunCountersPlaced);
-            }
-        }
-
-        // CR 701.20a — a search effect shuffles the searched library even when
-        // zero cards were found (the search still happened).
-        LibraryShuffle.ShuffleLibrary(player, Slug);
-    }
-
-    /// <summary>
-    /// CR 701.7 — move <paramref name="card"/> from the battlefield to its
-    /// OWNER's graveyard (destroy). Mirrors
-    /// <see cref="FieldOfRuinFactory"/>'s destroy helper.
-    /// </summary>
-    private static void DestroyToOwnersGraveyard(ICard card)
-    {
-        var ownerOfCard = card.Owner;
-        if (ownerOfCard == null) return;
-
-        var holder = card.Controller ?? ownerOfCard;
-        holder.Zones.Battlefield.RemoveCard(card);
-        ownerOfCard.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
-    }
+        Optional = false,
+        EntersTapped = true,
+        OnEntered = land => CountersService.Add(land, CounterType.Stun, StunCountersPlaced),
+    };
 }

@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -67,7 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Target-selection prompt
 /// Spell Queller's ETB target is filled by the agent-prompt pipeline via the
-/// <see cref="TargetRequest.CandidateGatherer"/> that enumerates the live
+/// target filter that enumerates the live
 /// stack at trigger-resolve time and filters to spells with mana value ≤ 4.
 /// <see cref="HeuristicBotAgent"/>'s Counter intent ranks the most-expensive
 /// eligible spell first; the resolve effect tolerates missing / illegal
@@ -132,8 +133,6 @@ public static class SpellQuellerFactory
         // Captured-exile slot shared between the ETB effect (writer) and
         // the LTB effect (reader). Null until the ETB resolves with a
         // legal target.
-        ICard? exiled = null;
-
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.21 (Exile).
         //   "When Spell Queller enters, exile target spell with mana value
@@ -176,7 +175,8 @@ public static class SpellQuellerFactory
                 if (liveStack == null) return;
                 if (!OracleSpellBinder.CounterSpell(liveStack, spell, ZoneType.Exile)) return;
 
-                exiled = targetCard;
+                // CR 607.2a — linked to the leave ability.
+                ctx.RecordExiledWith(card, targetCard);
             });
 
         etb = new TriggeredAbility(
@@ -188,22 +188,10 @@ public static class SpellQuellerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell with mana value 4 or less",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter,
-                    // Agent-prompt MVP: enumerate stack spells whose mana
-                    // value is ≤ 4 (CR 601.2c — choose-time legality).
-                    // Counter intent in the bot's ranker picks the most-
-                    // expensive eligible spell (ISpell.Card mana value).
-                    CandidateGatherer: ctx => ctx.Stack.GetAll()
-                        .OfType<Majik.Core.Spells.ISpell>()
-                        .Where(s => Majik.Core.ValueObjects.ManaCost
-                            .Parse(s.Card?.ManaCost ?? "").TotalValue <= 4)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target spell with mana value 4 or less"),
+                    BotIntent.Counter,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);
@@ -224,15 +212,14 @@ public static class SpellQuellerFactory
             (e, _) => ReferenceEquals(e.Card, card)
                       && e.FromZone == ZoneType.Battlefield);
 
-        var ltbEffect = new Effect(
+        var ltbEffect = Effect.WithContext(
             "Spell Queller — exiled card's owner may cast it without paying its mana cost (CR 702.85a)",
-            () =>
+            rc =>
             {
-                if (exiled == null) return;
-                // CR 400.7 — if the card has moved out of exile since
-                // (extraction effects etc.), the release no-ops.
-                if (exiled.Zone != ZoneType.Exile) return;
-                onExiledCardReleased?.Invoke(exiled);
+                // CR 607.2a — the card this object exiled; none once it has
+                // moved out of exile (CR 400.7).
+                var exiled = rc.ExiledWith(card).FirstOrDefault();
+                if (exiled != null) onExiledCardReleased?.Invoke(exiled);
             });
 
         var ltb = new TriggeredAbility(

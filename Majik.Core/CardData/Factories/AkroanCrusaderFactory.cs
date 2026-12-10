@@ -111,9 +111,9 @@ public static class AkroanCrusaderFactory
         // Predicate: spell.Controller is Crusader's controller AND at
         // least one chosen target references Crusader (CR 115.6).
         // ----------------------------------------------------------------
-        var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var condition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
-            if (!ReferenceEquals(e.Spell.Controller, card.Controller ?? owner)) return false;
+            if (!ReferenceEquals(e.Spell.Controller, Triggers.You(ability, owner))) return false;
             return FavoredHopliteFactory.SpellTargetsCreature(e.Spell.Targets, card);
         });
 
@@ -121,7 +121,7 @@ public static class AkroanCrusaderFactory
             $"{CardName}: heroic — create a 1/1 red Soldier creature token with haste",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateSoldierToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

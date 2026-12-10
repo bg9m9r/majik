@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -20,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target tapped creature</b> — <see cref="BuildDefinition"/>
 ///   builds a <see cref="SpellDefinition"/> with a single 1..1
 ///   "target tapped creature" <see cref="TargetRequest"/>. The
-///   <see cref="TargetRequest.CandidateGatherer"/> restricts legal
+///   target filter restricts legal
 ///   targets to <see cref="Creature"/>s whose <see cref="Permanent.IsTapped"/>
 ///   flag is <see langword="true"/> at targeting time (CR 115.5 — a target
 ///   must be legal when chosen).
@@ -52,7 +53,7 @@ public static class TakeVengeanceFactory
     /// <summary>
     /// Build the "destroy target tapped creature" <see cref="SpellDefinition"/>.
     ///
-    /// The <see cref="TargetRequest.CandidateGatherer"/> enumerates every
+    /// The target filter enumerates every
     /// <see cref="Creature"/> on any player's battlefield that is currently
     /// tapped. On resolve, the legality guard re-checks that the target is
     /// still a creature on the battlefield AND still tapped (CR 608.2b).
@@ -69,20 +70,7 @@ public static class TakeVengeanceFactory
             HasVariableX:  false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description:      "target tapped creature",
-                    MinTargets:       1,
-                    MaxTargets:       1,
-                    LegalCandidates:  Array.Empty<object>(),
-                    Intent:           BotIntent.Removal,
-                    // CR 115.5 — a target must be legal when chosen.
-                    // Gather every tapped creature on any battlefield.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => c.IsTapped)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("target tapped creature"), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -96,7 +84,7 @@ public static class TakeVengeanceFactory
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // Target must still be a creature on the battlefield.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield)  return;
 
                             // CR 608.2b — tapped restriction: if the creature

@@ -2,10 +2,12 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -133,19 +135,11 @@ public static class BushwhackFactory
         var targetRequests = new[]
         {
             // Mode 0 — tutor a basic land to hand (no target).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Ramp),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Ramp),
             // Mode 1 — your creature.
-            new TargetRequest(
-                "target creature you control",
-                0, 1,
-                Array.Empty<object>(),
-                BotIntent.Burn),
+            TargetRequest.For(TargetSpec.Target("target creature you control", min: 0, max: 1), BotIntent.Burn),
             // Mode 1 — their creature.
-            new TargetRequest(
-                "target creature you don't control",
-                0, 1,
-                Array.Empty<object>(),
-                BotIntent.Burn),
+            TargetRequest.For(TargetSpec.Target("target creature you don't control", min: 0, max: 1), BotIntent.Burn),
         };
 
         return new SpellDefinition(
@@ -203,17 +197,16 @@ public static class BushwhackFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.AgentFor(player);
-
         var candidates = player.Zones.Library.GetCards().Where(IsBasicLand).ToList();
         ICard? pick = null;
         if (candidates.Count > 0)
         {
             // CR 701.19c — a search may legally find nothing if no basic land is
             // present; here at least one candidate exists, so consult the agent.
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "basic land card to put into your hand")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, candidates,
+                    "basic land card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

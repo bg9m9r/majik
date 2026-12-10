@@ -5,6 +5,8 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -120,20 +122,16 @@ public static class BoomBustFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target land you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => GatherLands(ctx, caster, youControl: true)),
-                new TargetRequest(
-                    "target land you don't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => GatherLands(ctx, caster, youControl: false)),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target land you control",
+                        static view => GatherLands(view.AsViewer, view.Viewer, youControl: true)),
+                    BotIntent.Removal),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target land you don't control",
+                        static view => GatherLands(view.AsViewer, view.Viewer, youControl: false)),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -176,7 +174,7 @@ public static class BoomBustFactory
             {
                 // Snapshot every battlefield up front — MoveToGraveyard
                 // mutates the source zone in place.
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     if (pl == null) continue;
                     var lands = pl.Zones.Battlefield.GetCards()

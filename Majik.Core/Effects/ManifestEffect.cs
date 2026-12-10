@@ -1,3 +1,4 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
@@ -91,9 +92,9 @@ public static class ManifestEffect
 
         // If the underlying card is a creature, grant the "turn face up
         // for its mana cost" activated ability (CR 701.31c / CR 708.6).
-        if (card is Creature creatureUnderneath)
+        if (CurrentTypes.HasType(card, CardType.Creature))
         {
-            var manaCost = creatureUnderneath.ManaCost;
+            var manaCost = card.ManaCost;
             var cost = string.IsNullOrWhiteSpace(manaCost)
                 ? new ManaCostCost(Majik.Core.ValueObjects.ManaCost.Zero)
                 : new ManaCostCost(manaCost);
@@ -101,7 +102,7 @@ public static class ManifestEffect
             ManifestedCreature wrapperRef = wrapper;
             ZoneService? zonesRef = zones;
             var flipEffect = new Effect(
-                $"Turn face up: restore {creatureUnderneath.Name}",
+                $"Turn face up: restore {card.Name}",
                 () => wrapperRef.TryTurnFaceUp(zonesRef));
 
             var turnFaceUp = new FaceDownActivatedAbility(
@@ -119,23 +120,13 @@ public static class ManifestEffect
         // card; the underlying card object is what we swap onto the
         // battlefield on flip. Setting Zone to Exile keeps a stray SBA
         // pass from finding it lingering in the library.
+        var from = card.Zone;
         ZoneService.StashUnderFaceDown((Card)card);
 
-        // Put the wrapper onto the controller's battlefield.
-        if (zones is not null)
-        {
-            // ZoneService.MoveCard expects the card to be in `fromZone`;
-            // the wrapper isn't anywhere yet, so we sentinel it through
-            // the library exactly like TokenFactory does for tokens.
-            wrapper.SetZone(ZoneType.Library);
-            controller.Zones.Library.AddCard(wrapper);
-            zones.MoveCardTo(wrapper, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            wrapper.SetZone(ZoneType.Battlefield);
-            controller.Zones.Battlefield.AddCard(wrapper);
-        }
+        // CR 701.40a — the face-down permanent is put onto the battlefield
+        // from the zone the card was in (its library): a new object, replaced
+        // and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(wrapper, controller, zones, from);
 
         return wrapper;
     }

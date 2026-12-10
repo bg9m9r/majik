@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -117,7 +118,7 @@ public class LairOfTheHydraFactoryTests
         foreach (var e in animate.Effects) e.Execute();
 
         var pt = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .Single();
         pt.NewPower.Should().Be(4, "X = 4 → 4/4 body");
         pt.NewToughness.Should().Be(4, "X = 4 → 4/4 body");
@@ -141,7 +142,7 @@ public class LairOfTheHydraFactoryTests
         foreach (var e in animate.Effects) e.Execute();
 
         var pt = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .Single();
         pt.NewPower.Should().Be(LairOfTheHydraFactory.MinX,
             "\"X can't be 0\" clamps the animated body to a minimum 1/1");
@@ -166,7 +167,7 @@ public class LairOfTheHydraFactoryTests
         Majik.Core.Tests.Helpers.ContextResolve.Resolve(animate, _alice);
 
         var pt = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .Single();
         pt.NewPower.Should().Be(4, "X=4 from the ledger → 4/4 body (was 0/0 before GAP 2)");
         pt.NewToughness.Should().Be(4);

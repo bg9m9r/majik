@@ -16,7 +16,7 @@ namespace Majik.Bot.Search;
 ///
 /// <para><b>Card-build path.</b> Each sampled opponent card is built into a live,
 /// castable instance via <see cref="ScryfallCardFactory"/> — the same canonical
-/// shell+bind path the prod match loader uses. <c>GameFacade.BuildDeckCard</c> takes
+/// shell+bind path the prod match loader uses. <c>DeckCardBuilder.BuildFromShell</c> takes
 /// a shell built from a <see cref="CardEntity"/> and runs the binder chain on it;
 /// <see cref="ScryfallCardFactory.Create(string, Player)"/> does both steps in one
 /// call (build the typed shell from <c>GetByName</c>, set the owner, then run the
@@ -91,8 +91,8 @@ internal static class DeterminizationSampler
             ?? throw new ArgumentException(
                 $"No player with Id {searchedSeatId} in the supplied players.",
                 nameof(searchedSeatId));
-        var opp = players.FirstOrDefault(p => p.Id != searchedSeatId);
-        if (opp == null) return; // solo seat — nothing hidden to resample.
+        var opponents = players.Where(p => p.Id != searchedSeatId).ToList();
+        if (opponents.Count == 0) return; // solo seat — nothing hidden to resample.
 
         var build = factory ?? DefaultFactory.Value;
 
@@ -100,7 +100,11 @@ internal static class DeterminizationSampler
         // reshuffle, so the whole operation is a pure function of worldSeed.
         var rng = new GameRandom(worldSeed);
 
-        ResampleOpponentHidden(opp, opponentDecklist, observedPublic, build, buildCard, rng);
+        // The search plays two seats (#4784), so this is the one opponent.
+        foreach (var opp in opponents)
+        {
+            ResampleOpponentHidden(opp, opponentDecklist, observedPublic, build, buildCard, rng);
+        }
         ReshuffleSelfLibrary(self, rng);
     }
 
@@ -199,8 +203,16 @@ internal static class DeterminizationSampler
     /// known on-board permanent is never double-counted into a hidden zone.
     /// </summary>
     private static IEnumerable<string> VisibleCardNames(Player opp)
-        => opp.Zones.Battlefield.GetCards()
+        // CR 108.3 — owned by them, on whichever side of the battlefield.
+        => (opp.Game?.Players ?? [opp])
+            .SelectMany(p => p.Zones.Battlefield.GetCards())
+            .Where(c => ReferenceEquals(c.Owner, opp))
             .Concat(opp.Zones.Graveyard.GetCards())
             .Concat(opp.Zones.GetZone(ZoneType.Exile).GetCards())
-            .Select(c => c.Name);
+            .Select(DecklistName);
+
+    /// <summary>The name a decklist has <paramref name="card"/> under: a
+    /// transforming card is named after the face that is up (CR 712.8d-e).</summary>
+    internal static string DecklistName(ICard card) =>
+        card is Card { MdfcState.BackFaceCharacteristics: not null } transforming ? transforming.PrintedName : card.Name;
 }

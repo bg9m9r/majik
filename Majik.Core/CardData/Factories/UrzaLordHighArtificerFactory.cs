@@ -145,7 +145,7 @@ public static class UrzaLordHighArtificerFactory
             rc =>
             {
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 KarnScionOfUrzaFactory.CreateConstructToken(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
             });
 
@@ -172,7 +172,7 @@ public static class UrzaLordHighArtificerFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("U"),
             canActivateCheck: () => tapArtifact.CanPay(card.Controller ?? owner),
-            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped artifact you control"), p => tapArtifact.Pay(p)),
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped artifact you control"), ManaAbilityCosts.Pays(tapArtifact)),
             tapsAsCost: false);
         card.AddAbility(manaAbility);
 

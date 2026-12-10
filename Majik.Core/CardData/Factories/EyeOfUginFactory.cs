@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -118,11 +119,10 @@ public static class EyeOfUginFactory
                 // deterministic first-match fallback. The kindLabel is
                 // the prompt string surfaced to the agent so policies
                 // can score / filter by oracle wording.
-                var agent = ctx.AgentFor(owner);
-                ICard? pick = agent != null
-                    ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                        candidates,
-                        "colorless creature card").ConfigureAwait(false))
+                ICard? pick = ctx.Decisions.IsSeated(owner)
+                    ? (await ctx.Decisions.SearchLibraryAsync(
+                        owner, ctx.Game, candidates,
+                        "colorless creature card", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];
 
                 if (pick == null)
@@ -132,6 +132,7 @@ public static class EyeOfUginFactory
                     return;
                 }
 
+                Majik.Core.Zones.LibrarySearch.PublishRevealIfRequested(owner, pick, CardName);
                 owner.Zones.Library.RemoveCard(pick);
                 owner.Zones.Hand.AddCard(pick);
                 pick.SetZone(ZoneType.Hand);

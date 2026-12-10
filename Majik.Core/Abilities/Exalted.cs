@@ -26,20 +26,20 @@ public static class Exalted
     /// <summary>The exalted trigger of <paramref name="source"/> (any permanent:
     /// Cathedral of War is a land). <paramref name="attackingCreatures"/> reads
     /// the creatures declared as attackers; it defaults to the game's combat
-    /// (<see cref="Majik.Core.Combat.LiveCombat"/>).</summary>
+    /// (<see cref="Majik.Core.Combat.CombatState"/>).</summary>
     public static TriggeredAbility Build(
         Permanent source,
         Player controller,
-        Func<IReadOnlyList<Creature>>? attackingCreatures = null)
+        Func<IReadOnlyList<Permanent>>? attackingCreatures = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
-        attackingCreatures ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
+        attackingCreatures ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(controller);
 
         // Exalted triggers once per declaration (CR 508.1m), and the trigger
         // resolves before attackers can be declared again, so one captured
         // creature per instance is enough.
-        Creature? alone = null;
+        Permanent? alone = null;
         var condition = new EventTriggerCondition<CreatureAttacksEvent>((e, _) =>
         {
             if (AttacksAlone(e.Attacker, source.Controller ?? controller, attackingCreatures()) is not { } lone)
@@ -59,7 +59,7 @@ public static class Exalted
                     var lone = alone;
                     alone = null;
                     if (lone is null || lone.Zone != ZoneType.Battlefield || lone.ActiveEffects is null) return;
-                    lone.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(lone, 1, 1));
+                    lone.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(lone, 1, 1));
                 }),
             },
             activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Exalted" };
@@ -69,13 +69,15 @@ public static class Exalted
     /// <paramref name="attacker"/> is declared: it, if it is
     /// <paramref name="controller"/>'s and the only creature of theirs among
     /// <paramref name="declared"/>; otherwise null.</summary>
-    internal static Creature? AttacksAlone(Permanent attacker, Player controller, IReadOnlyList<Creature>? declared)
+    internal static Permanent? AttacksAlone(Permanent attacker, Player controller, IReadOnlyList<Permanent>? declared)
     {
-        if (attacker is not Creature creature || !ReferenceEquals(creature.Controller, controller)) return null;
-        var mine = (declared ?? Array.Empty<Creature>())
+        // Every declared attacker is a creature (CR 508.1a), whatever object
+        // class it is: a crewed Vehicle, an animated land.
+        if (!ReferenceEquals(attacker.Controller, controller)) return null;
+        var mine = (declared ?? Array.Empty<Permanent>())
             .Where(c => c is not null && ReferenceEquals(c.Controller, controller))
             .Distinct()
             .ToList();
-        return mine.Count == 1 && ReferenceEquals(mine[0], creature) ? creature : null;
+        return mine.Count == 1 && ReferenceEquals(mine[0], attacker) ? attacker : null;
     }
 }

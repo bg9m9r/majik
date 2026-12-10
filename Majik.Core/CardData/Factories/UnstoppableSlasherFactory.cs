@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -133,7 +134,7 @@ public static class UnstoppableSlasherFactory
                 // live LifeTotal gives the printed semantics for positive life.
                 var amount = (int)Math.Ceiling(target.LifeTotal / 2.0);
                 if (amount <= 0) return;
-                target.LoseLife(amount);
+                Fx.LoseLife(target, amount);
             });
 
         return new TriggeredAbility(
@@ -156,54 +157,39 @@ public static class UnstoppableSlasherFactory
     private static TriggeredAbility BuildDiesTrigger(Creature card, Player owner)
     {
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
-            ReferenceEquals(e.Card, card)
+            ReferenceEquals(e.DepartedCard, card)
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);
 
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"{CardName} — return to battlefield tapped with two stun counters",
-            () =>
+            ctx =>
             {
                 // Guard: creature must still be in the graveyard (a replacement
                 // effect could have moved it elsewhere).
-                if (card.Zone != ZoneType.Graveyard) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
 
                 var cardOwner = card.Owner;
                 if (cardOwner == null) return;
 
                 // CR 110.2 — return under its OWNER's control.
-                cardOwner.Zones.Graveyard.RemoveCard(card);
-                cardOwner.Zones.Battlefield.AddCard(card);
-                card.SetZone(ZoneType.Battlefield);
-                card.SetController(cardOwner);
+                // "tapped": the status it enters with (CR 110.5b).
+                Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(card, cardOwner, Majik.Core.Services.ZoneServiceRegistry.Get(cardOwner));
 
-                // CR 121.2 — counters left the battlefield with the permanent;
-                // clear the bag so the intervening-if of a SECOND death reads
-                // an accurate count.
-                card.Counters.Clear();
-
-                // CR 122.1 / CR 122.1g — two stun counters on the returned
-                // permanent. (Honoured by TurnDriver.UntapStep's untap
-                // replacement.)
-                card.Counters.Add(CounterType.Stun, StunCountersOnReturn);
-
-                // "tapped" — CR 701.20a. Tap after re-entering the battlefield.
-                Fx.Tap(card);
-
-                // Permanent ETB bookkeeping (new object on the battlefield).
-                card.MarkEnteredBattlefield();
+                // CR 122.1d — two stun counters on the returned permanent.
+                // (Honoured by Fx.Untap.)
+                CountersService.Add(card, CounterType.Stun, StunCountersOnReturn);
             });
 
         // interveningIf: "if it had no counters on it" (CR 603.4). ANY counter
         // type suppresses the return — broader than Undying's +1/+1-only check.
-        // Counters survive on the graveyard object, so this accurately reflects
-        // the state at death.
+        // "Had" is last known information (CR 603.10a).
         return new TriggeredAbility(
             source: card,
             controller: owner,
             condition: condition,
             effects: new IEffect[] { returnEffect },
-            interveningIf: () => !card.Counters.HasAny,
+            interveningIfFor: firing => !firing.SourceView(card).Status.Counters.HasAny,
             // {Battlefield, Graveyard} so SyncCardRegistration keeps the trigger
             // registered after the move and IsTriggered's zone-guard passes with
             // the creature in the graveyard (same posture as UndyingFactory).

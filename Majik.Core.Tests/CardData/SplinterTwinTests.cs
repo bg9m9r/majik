@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -23,20 +24,17 @@ namespace Majik.Core.Tests.CardData;
 ///    the next end step.'"
 ///
 /// Validates the grant-activated-ability-on-attach lifecycle wired via
-/// <see cref="AttachedAuraAbilityGrantStaticEffect"/>, the {T}-activate
+/// <c>AbilityEffects</c>, the {T}-activate
 /// flow that spawns a haste-token copy of the bearer, and the delayed
 /// end-step exile (CR 603.7).
 /// </summary>
 public class SplinterTwinTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-
-    public SplinterTwinTests()
-    {
-        _zones = new ZoneService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
 
     // -----------------------------------------------------------------------
     // Card identity + dispatch
@@ -87,11 +85,12 @@ public class SplinterTwinTests
 
         var preAttachAbilityCount = bears.Abilities.OfType<ActivatedAbility>().Count();
 
-        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers: null);
+        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers: null, _effects);
         // Bypass cast-time targeting: attach BEFORE moving onto the
         // battlefield so the lifecycle Sync sees AttachedTo populated.
         st.AttachTo(bears);
         _zones.MoveCard(st, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _effects.SyncAbilityGrants();
 
         var granted = bears.Abilities.OfType<ActivatedAbility>().ToList();
         granted.Should().HaveCount(preAttachAbilityCount + 1,
@@ -122,9 +121,10 @@ public class SplinterTwinTests
         _zones.MoveCard(bears, ZoneType.Library, ZoneType.Battlefield, _alice);
         bears.HasSummoningSickness = false;
 
-        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers: null);
+        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers: null, _effects);
         st.AttachTo(bears);
         _zones.MoveCard(st, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _effects.SyncAbilityGrants();
 
         var ability = bears.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -133,7 +133,7 @@ public class SplinterTwinTests
         var bfBefore = _alice.Zones.Battlefield.GetCards().Count();
 
         // Pay the {T} cost manually (Resolve() runs Effects only — the
-        // cost stage lives in AbilityActivationFlow which we don't wire
+        // cost stage lives in ActivationPipeline which we don't wire
         // here). Tapping is the visible side effect; tests below assert
         // the bearer ends up tapped via the resolve path on its own.
         ability.Resolve();
@@ -175,12 +175,13 @@ public class SplinterTwinTests
         _zones.MoveCard(bears, ZoneType.Library, ZoneType.Battlefield, _alice);
         bears.HasSummoningSickness = false;
 
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
 
-        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers);
+        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers, _effects);
         st.AttachTo(bears);
         _zones.MoveCard(st, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _effects.SyncAbilityGrants();
 
         var ability = bears.Abilities.OfType<ActivatedAbility>().Single();
         ability.Resolve();
@@ -229,9 +230,10 @@ public class SplinterTwinTests
 
         var preAttachAbilityCount = bears.Abilities.OfType<ActivatedAbility>().Count();
 
-        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers: null);
+        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers: null, _effects);
         st.AttachTo(bears);
         _zones.MoveCard(st, ZoneType.Library, ZoneType.Battlefield, _alice);
+        _effects.SyncAbilityGrants();
 
         bears.Abilities.OfType<ActivatedAbility>().Should().HaveCount(preAttachAbilityCount + 1,
             "sanity: grant is live while attached + on battlefield");
@@ -239,28 +241,9 @@ public class SplinterTwinTests
         // Send Splinter Twin to the graveyard — lifecycle should revoke
         // the granted ability via the CardMovedEvent hook.
         _zones.MoveCard(st, ZoneType.Battlefield, ZoneType.Graveyard);
+        _effects.SyncAbilityGrants();
 
         bears.Abilities.OfType<ActivatedAbility>().Should().HaveCount(preAttachAbilityCount,
             "the granted ability is removed when the aura leaves the battlefield");
-    }
-
-    /// <summary>
-    /// Lifecycle accessor handle. The factory's bus-aware overload stashes
-    /// the live <see cref="AttachedAuraAbilityGrantStaticEffect"/> against
-    /// the aura so tests / runtime code can call <c>Sync()</c> after
-    /// mutating attachment outside the bus path.
-    /// </summary>
-    [Fact]
-    public void GrantLifecycle_IsRetrievable_ViaAccessor()
-    {
-        var st = SplinterTwinFactory.Create(_alice, _bus, _zones, triggers: null);
-
-        var lifecycle = SplinterTwinLifecycleAccessor.GetLifecycle(st);
-        lifecycle.Should().NotBeNull("Create(owner, eventBus, ...) wires the grant lifecycle");
-
-        // Single-arg path does NOT wire a lifecycle.
-        var plain = SplinterTwinFactory.Create(_alice);
-        SplinterTwinLifecycleAccessor.GetLifecycle(plain).Should().BeNull(
-            "single-arg dispatcher path produces a shape-only card");
     }
 }

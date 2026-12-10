@@ -1,0 +1,234 @@
+using System.Collections.Immutable;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Combat;
+using Majik.Core.Game;
+using Majik.Core.Layers;
+using Majik.Core.Players;
+using Majik.Core.Targeting;
+using Majik.Core.ValueObjects;
+
+namespace Majik.Core.Effects;
+
+/// <summary>
+/// #4588 — the data of a definition read from the live game, for the legacy
+/// service, which applies a <see cref="ContinuousEffectDef"/> until the game's
+/// reads switch to the layer engine (step 6.10, #4592); this file goes with the
+/// service. The engine's own reading is on the kinds themselves and reads no
+/// game. A kind with no case here, a function among them, is refused.
+/// </summary>
+internal static class LiveDefinition
+{
+    /// <summary>Whether <paramref name="selector"/> picks <paramref name="permanent"/>.</summary>
+    public static bool Picks(Selector selector, in LiveScope scope, Permanent permanent) => selector switch
+    {
+        SourceSelector source => ReferenceEquals(permanent, scope.Source) && Matches(source.Filter, scope, permanent),
+        AttachedToSelector attached =>
+            ReferenceEquals(scope.Source?.AttachedTo, permanent) && Matches(attached.Filter, scope, permanent),
+        ZoneSelector zone => permanent.Zone == zone.Zone && Matches(zone.Filter, scope, permanent),
+        _ => throw Refused(selector),
+    };
+
+    public static bool Matches(ObjectFilter filter, in LiveScope scope, Card obj) => filter switch
+    {
+        ObjectFilter.AnyObject => true,
+        ObjectFilter.HasCardType f => scope.BeforeTypeLayer
+            ? ContinuousEffectsService.SeedHasType(obj, f.Type)
+            : LiveRead.HasType(obj, f.Type),
+        ObjectFilter.HasCardSubtype f => scope.BeforeTypeLayer
+            ? ContinuousEffectsService.SeedHasSubtype(obj, f.Subtype)
+            : CurrentTypes.HasSubtype(obj, f.Subtype),
+        ObjectFilter.HasCardSupertype f => scope.BeforeTypeLayer
+            ? obj.Supertypes.Contains(f.Supertype)
+            : LiveRead.HasSupertype(obj, f.Supertype),
+        ObjectFilter.SourceIsAttached => scope.Source?.AttachedTo is not null,
+        ObjectFilter.YouControlOne f => YouControl(f.Matching, scope),
+        ObjectFilter.IsAttachedToTheSource => obj is Permanent { AttachedTo: { } host } && ReferenceEquals(host, scope.Source),
+        ObjectFilter.DevotionBelow f => Devotion.To(scope.You, f.Colors.AsSpan()) < f.Threshold,
+        ObjectFilter.HasColor f => LiveRead.Colors(obj).Contains(f.Color),
+        ObjectFilter.WithKeyword f => obj is Permanent permanent && permanent.HasEffectiveKeyword(f.Keyword),
+        ObjectFilter.ControlledByYou => ReferenceEquals(obj.Controller, scope.You),
+        ObjectFilter.NotTheSource => !ReferenceEquals(obj, scope.Source),
+        ObjectFilter.And f => Matches(f.A, scope, obj) && Matches(f.B, scope, obj),
+        ObjectFilter.Or f => Matches(f.A, scope, obj) || Matches(f.B, scope, obj),
+        ObjectFilter.Not f => !Matches(f.A, scope, obj),
+        ObjectFilter.IsAToken => obj is Permanent { IsToken: true },
+        ObjectFilter.IsTappedNow => obj is Permanent { IsTapped: true },
+        ObjectFilter.IsAttackingNow => obj is Permanent permanent && permanent.IsAttacking(),
+        ObjectFilter.InYourTurn => scope.Effects?.ActivePlayer is { } active && ReferenceEquals(active, scope.You),
+        ObjectFilter.NoSpellCastByYouThisTurn => scope.You is { SpellsCastThisTurn: 0 },
+        ObjectFilter.OwnedByTheController => ReferenceEquals(obj.Owner, scope.You),
+        ObjectFilter.SourceCounters f => Within(scope.Source?.Counters.Count(f.Kind) ?? 0, f.Min, f.Max),
+        ObjectFilter.WithCounters f => obj is Permanent counted
+            && (f.Kind is { } kind ? counted.Counters.Count(kind) > 0 : counted.Counters.HasAny),
+        ObjectFilter.IsTheAttachedHost => ReferenceEquals(scope.Source?.AttachedTo, obj),
+        ObjectFilter.SharesTypeWithHost => SharesCreatureType(scope.Source?.AttachedTo, obj),
+        _ => throw Refused(filter),
+    };
+
+    public static int Evaluate(Quantity quantity, in LiveScope scope) => quantity switch
+    {
+        Quantity.Constant q => q.Value,
+        Quantity.CountOf { Selector: ZoneSelector zone } => Count(zone, scope),
+        Quantity.LifeOfYou => LifeOf(scope.You),
+        Quantity.Sum q => Evaluate(q.A, scope) + Evaluate(q.B, scope),
+        Quantity.Negated q => -Evaluate(q.A, scope),
+        Quantity.SourceCounterCount q => scope.Source?.Counters.Count(q.Kind) ?? 0,
+        Quantity.BandedByCounters q => q.At(scope.Source?.Counters.Count(q.Kind) ?? 0),
+        _ => throw Refused(quantity),
+    };
+
+    /// <summary><see cref="Evaluate"/> for an effect of <paramref name="source"/>.</summary>
+    public static int In(this Quantity quantity, Permanent source) =>
+        Evaluate(quantity, new LiveScope(source, source.Controller ?? source.Owner, source.ActiveEffects));
+
+    /// <summary>An ability change to what the legacy working set holds of an
+    /// object's abilities (CR 613.1f): its keywords and, for a removal of all of
+    /// them, the power and toughness abilities that would apply in layers 7a and
+    /// 7c (613.4a, 613.4c).</summary>
+    public static void Apply(AbilityChange change, PermanentCharacteristics chars)
+    {
+        switch (change)
+        {
+            case AbilityChange.AddAbilities add:
+                foreach (var added in add.Added)
+                {
+                    // The view's other kinds have no place in the working set:
+                    // their ability objects are on the permanent (step 9.1).
+                    if (added is not AbilityDef.Keyword keyword) continue;
+                    chars.Keywords.Add(keyword.Name);
+                    // The seed has the number already while the granted object is on the permanent.
+                    if (keyword.Value is { } value && !chars.KeywordValues.Contains((keyword.Name, value)))
+                        chars.KeywordValues.Add((keyword.Name, value));
+                }
+                break;
+            case AbilityChange.RemoveKeywordAbility remove:
+                chars.Keywords.Remove(remove.Keyword);
+                break;
+            case AbilityChange.RemoveAllAbilities:
+                chars.ClearKeywords();
+                if (chars is not CreatureCharacteristics creature) break;
+                creature.CharacteristicPowerToughness = null;
+                creature.PowerToughnessModifier = null;
+                break;
+            default:
+                throw Refused(change);
+        }
+    }
+
+    /// <summary>CR 613.2a, 707.2 — the copiable values replace the object's own,
+    /// on the legacy working set.</summary>
+    public static void Apply(CopySpec copy, PermanentCharacteristics chars, AbilityOrigin? exceptionsFrom = null)
+    {
+        var values = copy.Values;
+        chars.Name = values.Name;
+        chars.ManaCost = values.ManaCost;
+        Replace(chars.Types, values.Types);
+        Replace(chars.Subtypes, values.Subtypes);
+        Replace(chars.Supertypes, values.Supertypes);
+        Replace(chars.Colors, values.Colors);
+        chars.ClearKeywords();
+        // CR 707.2, 707.9a — the copied keywords are the object's own; what the copy
+        // effect's exceptions add is added, by the object the effect came from.
+        foreach (var keyword in values.Keywords)
+            if (!copy.ExceptionKeywords.Contains(keyword, StringComparer.OrdinalIgnoreCase)) chars.Keywords.Add(keyword);
+        chars.Keywords.Applying = exceptionsFrom;
+        foreach (var keyword in copy.ExceptionKeywords) chars.Keywords.Add(keyword);
+        chars.Keywords.Applying = null;
+        chars.KeywordValues.AddRange(copy.KeywordValues);
+        if (chars is not CreatureCharacteristics creature) return;
+        creature.Power = values.Power ?? 0;
+        creature.Toughness = values.Toughness ?? 0;
+        creature.CharacteristicPowerToughness = copy.DefinedPowerToughness;
+        creature.PowerToughnessModifier = copy.PowerToughnessModifier;
+    }
+
+    private static void Replace<T>(ISet<T> set, IEnumerable<T> values)
+    {
+        set.Clear();
+        set.UnionWith(values);
+    }
+
+    /// <summary>A change to the type line (CR 613.1d), on the legacy working set.
+    /// The abilities a land loses to a new land type (CR 305.7) are not in the set:
+    /// the service answers them (<see cref="ContinuousEffectsService.LosesRulesTextAbilities"/>).</summary>
+    public static void Apply(TypeChange change, PermanentCharacteristics chars)
+    {
+        switch (change)
+        {
+            case TypeChange.AddTypes add:
+                chars.Types.UnionWith(add.Types);
+                chars.Subtypes.UnionWith(add.Subtypes);
+                chars.Supertypes.UnionWith(add.Supertypes);
+                break;
+            case TypeChange.RemoveTypes remove:
+                chars.Types.ExceptWith(remove.Types);
+                chars.Subtypes.ExceptWith(remove.Subtypes);
+                chars.Supertypes.ExceptWith(remove.Supertypes);
+                break;
+            case TypeChange.SetLandSubtypes land:
+                chars.Subtypes.RemoveWhere(LandSubtypes.All.Contains);
+                chars.Subtypes.UnionWith(land.LandTypes);
+                break;
+            default:
+                throw Refused(change);
+        }
+    }
+
+    /// <summary>A change of colours (CR 613.1e, 105.3), on the legacy working set.</summary>
+    public static void Apply(ColorChange change, PermanentCharacteristics chars)
+    {
+        switch (change)
+        {
+            case ColorChange.SetColors set:
+                chars.Colors.Clear();
+                chars.Colors.UnionWith(set.Colors);
+                break;
+            case ColorChange.AddColors add:
+                chars.Colors.UnionWith(add.Colors);
+                break;
+            default:
+                throw Refused(change);
+        }
+    }
+
+    /// <summary>The number of objects of the live game <paramref name="selector"/> picks.</summary>
+    private static int Count(ZoneSelector selector, in LiveScope scope)
+    {
+        var count = 0;
+        foreach (var player in scope.Players)
+        {
+            var cards = player.Zones.GetZone(selector.Zone).CardsView;
+            for (var i = 0; i < cards.Count; i++)
+                if (cards[i] is Card card && Matches(selector.Filter, scope, card)) count++;
+        }
+        return count;
+    }
+
+    private static bool YouControl(ObjectFilter matching, in LiveScope scope)
+    {
+        if (scope.You is not { } you) return false;
+        var cards = you.Zones.Battlefield.CardsView;
+        for (var i = 0; i < cards.Count; i++)
+            if (cards[i] is Card card && Matches(matching, scope, card)) return true;
+        return false;
+    }
+
+    private static bool SharesCreatureType(Permanent? host, Card obj)
+    {
+        if (host is null) return false;
+        foreach (var subtype in CurrentTypes.Subtypes(host))
+            if (CreatureTypes.IsCreatureType(subtype) && CurrentTypes.HasSubtype(obj, subtype)) return true;
+        return false;
+    }
+
+    private static bool Within(int count, int min, int max) => count >= min && count <= max;
+
+    private static int LifeOf(Player? you)
+    {
+        return you?.LifeTotal ?? 0;
+    }
+
+    private static NotSupportedException Refused(object kind) =>
+        new($"The legacy service does not read {kind.GetType().Name} from the game.");
+}

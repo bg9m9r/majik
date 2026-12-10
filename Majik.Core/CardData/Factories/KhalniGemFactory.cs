@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -91,8 +92,7 @@ public static class KhalniGemFactory
             $"{CardName}: return two lands you control to their owner's hand",
             async ctx =>
             {
-                var controller = gem.Controller ?? owner;
-                var agent = ctx.AgentFor(controller);
+                var controller = ctx.You(gem);
                 var zones = ZoneServiceRegistry.Get(controller);
 
                 // Return two lands, choosing one at a time so the second pick
@@ -104,18 +104,11 @@ public static class KhalniGemFactory
                         .ToList();
                     if (candidates.Count == 0) break; // CR 608.2b — nothing left.
 
-                    ICard pick = candidates[0];
-                    if (agent != null)
-                    {
-                        var chosen = await agent.ChooseFromBattlefieldAsync(
-                            controller, candidates, BotIntent.Bounce)
-                            .ConfigureAwait(false);
-                        // Re-validate the agent's pick at resolution (CR 608.2b).
-                        if (chosen != null && candidates.Contains(chosen))
-                        {
-                            pick = chosen;
-                        }
-                    }
+                    var pick = ctx.Decisions.IsSeated(controller)
+                        ? await ctx.Decisions
+                            .FromBattlefieldAsync(controller, candidates, BotIntent.Bounce)
+                            .ConfigureAwait(false)
+                        : candidates[0];
 
                     Fx.BounceToHand(pick, zones);
                 }

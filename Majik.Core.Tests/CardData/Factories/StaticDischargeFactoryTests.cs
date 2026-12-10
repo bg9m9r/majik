@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -84,7 +85,7 @@ public class StaticDischargeFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new[] { (IReadOnlyList<object>)new object[] { _bob } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -103,12 +104,12 @@ public class StaticDischargeFactoryTests
 
         // First cast: 3 damage, intensity → 4.
         foreach (var e in def.EffectFactory(new ChosenSpellParams(
-            null, null, new[] { (IReadOnlyList<object>)new object[] { _bob } }, ManaPayment.Empty)))
+            null, null, new[] { (IReadOnlyList<object>)new object[] { _bob } }, PaymentPlan.Empty)))
             e.Execute();
 
         // Second cast: reads the accumulated intensity (4).
         foreach (var e in def.EffectFactory(new ChosenSpellParams(
-            null, null, new[] { (IReadOnlyList<object>)new object[] { _bob } }, ManaPayment.Empty)))
+            null, null, new[] { (IReadOnlyList<object>)new object[] { _bob } }, PaymentPlan.Empty)))
             e.Execute();
 
         _bob.LifeTotal.Should().Be(20 - 3 - 4, "second cast deals the accumulated intensity 4");
@@ -131,7 +132,7 @@ public class StaticDischargeFactoryTests
 
         var def = StaticDischargeFactory.BuildSpellDefinition(_alice, resolver: x => x);
         foreach (var e in def.EffectFactory(new ChosenSpellParams(
-            null, null, new[] { (IReadOnlyList<object>)new object[] { wall } }, ManaPayment.Empty)))
+            null, null, new[] { (IReadOnlyList<object>)new object[] { wall } }, PaymentPlan.Empty)))
             e.Execute();
 
         wall.Damage.Should().Be(3, "intensity 3 damage to a creature target");

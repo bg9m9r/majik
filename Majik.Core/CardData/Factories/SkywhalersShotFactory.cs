@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -8,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -76,21 +78,16 @@ public static class SkywhalersShotFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature with power 3 or greater",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: gather every creature with power ≥ 3
-                    // on any battlefield. Removal intent in the bot ranker
-                    // prioritises the opponent's largest threat.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => c.Power >= 3)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature with power 3 or greater",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .OfType<Creature>()
+                            .Where(c => c.Power >= 3)
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -103,9 +100,9 @@ public static class SkywhalersShotFactory
                         {
                             // CR 608.2e step 1 — destroy target creature (power ≥ 3).
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is Creature target
+                            if (resolved is Permanent target && target.IsEffectivelyCreature()
                                 && target.Zone == ZoneType.Battlefield
-                                && target.Power >= 3)
+                                && target.GetEffectivePower() >= 3)
                             {
                                 // CR 701.7 — Destroy. Normal destroy (no "can't be
                                 // regenerated" rider on Skywhaler's Shot). Active
@@ -117,16 +114,15 @@ public static class SkywhalersShotFactory
                             // CR 608.2e step 2 / CR 701.20 — Scry 1 for the caster.
                             // Unconditional: fires even if the destroy was a no-op.
                             var peeked = ScryAction.Peek(caster, 1);
-                            if (peeked.Count == 0)
+                            if (ScryAction.NothingToSee(caster, 1, peeked))
                             {
                                 return; // empty library — scry short-circuits cleanly.
                             }
 
-                            var agent = ctx.AgentFor(caster);
                             ScryAction.ScryDecision decision;
-                            if (agent != null)
+                            if (ctx.Decisions.IsSeated(caster))
                             {
-                                decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                                decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
                                     .ConfigureAwait(false);
                             }
                             else
@@ -137,7 +133,7 @@ public static class SkywhalersShotFactory
                                     TopOrder: Array.Empty<ICard>());
                             }
 
-                            ScryAction.Apply(caster, peeked.Count, decision);
+                            ScryAction.Apply(caster, 1, decision);
                         }),
                 };
             });

@@ -135,7 +135,7 @@ public static class GoblinRingleaderFactory
             $"{CardName}: reveal top {RevealCount}, Goblins to hand, rest to bottom",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var library = controller.Zones.Library;
 
                 // Snapshot the top four (or fewer) — these are the revealed
@@ -170,7 +170,6 @@ public static class GoblinRingleaderFactory
                         // Non-Goblin → bottom of library. AddCard appends =
                         // bottom in the index-0-is-top contract.
                         library.AddCard(seen);
-                        seen.SetZone(ZoneType.Library);
                     }
                 }
             });

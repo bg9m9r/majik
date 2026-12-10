@@ -9,6 +9,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -86,7 +88,7 @@ public class NeedleDropFactoryTests : IDisposable
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
-        var candidates = def.TargetRequests[0].ResolveCandidates(ctx);
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(damaged, "it was dealt damage this turn");
         candidates.Should().Contain(_bob, "Bob was dealt damage this turn");
@@ -147,7 +149,7 @@ public class NeedleDropFactoryTests : IDisposable
             ModeIndex: null,
             X:         null,
             Targets:   new[] { (IReadOnlyList<object>)new[] { target } },
-            Mana:      ManaPayment.Empty);
+            Mana:      PaymentPlan.Empty);
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
     }
 

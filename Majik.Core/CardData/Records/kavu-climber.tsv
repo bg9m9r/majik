@@ -1,0 +1,4 @@
+card	line	proved by	text
+Kavu Climber	hash	8fcb046de0c24223	
+Kavu Climber	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G}{G} Creature — Kavu 3/3
+Kavu Climber	1	family:enters-draw(1)	When this creature enters, draw a card.

@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -18,11 +19,13 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class PhyrexianPaymentTests
 {
-    private static void Basic(Player p, string name)
+    private readonly TestGame _game = new();
+
+    private void Basic(Player p, string name)
     {
         var land = (Land)NamedCardFactory.Create(name, p);
         land.ChangeController(p);
-        p.Zones.Battlefield.AddCard(land);
+        _game.Place(p, land);
     }
 
     [Theory]
@@ -30,10 +33,11 @@ public class PhyrexianPaymentTests
     [InlineData(3, true, 1)]
     public void AutoPay_NeverPaysLethalLife(int life, bool pays, int lifeAfter)
     {
-        var payer = new Player("Alice", life);
+        var payer = _game.Alice;
+        payer.SetLifeTotal(life);
         var resolver = new ManaPaymentResolver();
 
-        resolver.Pay(payer, ManaCost.Parse("{R/P}"), ManaPayment.Empty).Should().Be(pays);
+        resolver.Pay(payer, ManaCost.Parse("{R/P}"), Array.Empty<ICard>()).Should().Be(pays);
 
         payer.LifeTotal.Should().Be(lifeAfter);
     }
@@ -41,12 +45,12 @@ public class PhyrexianPaymentTests
     [Fact]
     public void AutoPay_PaysWithMana_BeforeLife()
     {
-        var payer = new Player("Alice", 20);
+        var payer = _game.Alice;
         Basic(payer, "Mountain");
 
         var resolver = new ManaPaymentResolver();
         resolver.TryAutoSelectSources(payer, ManaCost.Parse("{R/P}"), out var picked).Should().BeTrue();
-        resolver.Pay(payer, ManaCost.Parse("{R/P}"), picked).Should().BeTrue();
+        resolver.Pay(payer, ManaCost.Parse("{R/P}"), picked.Sources).Should().BeTrue();
 
         payer.LifeTotal.Should().Be(20, "auto-pay picks the Mountain: the split with the least life first");
     }
@@ -54,10 +58,10 @@ public class PhyrexianPaymentTests
     [Fact]
     public void TheNamedSplit_IsTheOnlyOne_EvenWhenManaCouldPay()
     {
-        var payer = new Player("Alice", 20);
+        var payer = _game.Alice;
         Basic(payer, "Mountain");
 
-        new ManaPaymentResolver().Pay(payer, ManaCost.Parse("{R/P}"), ManaPayment.Empty with { PhyrexianLife = [ManaColor.Red] })
+        new ManaPaymentResolver().Pay(payer, ManaCost.Parse("{R/P}"), Array.Empty<ICard>(), phyrexianLife: [ManaColor.Red])
             .Should().BeTrue();
 
         payer.LifeTotal.Should().Be(18);
@@ -66,8 +70,8 @@ public class PhyrexianPaymentTests
     [Fact]
     public void ThePool_PaysAnUnsplitPip_OnlyWithManaOfItsColour()
     {
-        var red = ManaPool.Empty.Add(ManaCost.Parse("{R}"));
-        var green = ManaPool.Empty.Add(ManaCost.Parse("{G}"));
+        var red = ManaCounts.None.Add(ManaCost.Parse("{R}"));
+        var green = ManaCounts.None.Add(ManaCost.Parse("{G}"));
 
         red.CanPay(ManaCost.Parse("{R/P}")).Should().BeTrue();
         red.Pay(ManaCost.Parse("{R/P}")).Success.Should().BeTrue();

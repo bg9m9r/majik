@@ -13,6 +13,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -42,9 +43,10 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EiganjoCastleTests
 {
-    private readonly Majik.Core.Events.EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameContext NewContext(Majik.Core.Stack.Stack stack) =>
         new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
@@ -60,27 +62,31 @@ public class EiganjoCastleTests
         (Land)CardDefinitionFactory.Build(
             CardDefinitionLoader.FromEmbeddedResource("eiganjo-castle"), _alice, bus);
 
-    private static Creature OnBattlefield(Creature creature, Player owner)
+    private Creature OnBattlefield(Creature creature, Player owner)
     {
         creature.SetOwner(owner);
         creature.SetController(owner);
-        owner.Zones.Battlefield.AddCard(creature);
-        creature.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, creature);
         return creature;
     }
 
     private async Task ActivateAndResolve(ActivatedAbility ability, object? chosen)
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var flow = new AbilityActivationFlow(stack, _bus);
-        var ctx = NewContext(stack);
+        var ctx = NewContext(_game.Services.Stack);
 
         var agent = new ScriptedAgent();
-        agent.QueueTargets(chosen != null ? new[] { chosen } : System.Array.Empty<object>());
-
-        await flow.ActivateAsync(
-            _alice, ability, targetRequests: ability.TargetRequests,
-            cost: null, agent: agent, ctx: ctx);
+        if (chosen != null)
+        {
+            agent.QueueTargets(new[] { chosen });
+            await ChooseTargets(ability, agent, ctx);
+        }
+        else
+        {
+            // No seat may answer "none" for a required target (#4611): the
+            // ability is arranged as holding none.
+            ability.SetChosenTargets(ability.TargetRequests
+                .Select(_ => (IReadOnlyList<object>)System.Array.Empty<object>()).ToList());
+        }
         await ability.ResolveAsync(agent, ctx);
     }
 
@@ -195,7 +201,7 @@ public class EiganjoCastleTests
     [Fact]
     public void Eiganjo_PreventAbility_DeclaresATargetRequest()
     {
-        var eiganjo = BuildEiganjoWithBus(new ReplacementBus());
+        var eiganjo = BuildEiganjoWithBus(_game.Services.Replacements);
         var ability = eiganjo.Abilities.OfType<ActivatedAbility>().Single();
 
         ability.TargetRequests.Should().HaveCount(1,
@@ -207,7 +213,7 @@ public class EiganjoCastleTests
     [Fact]
     public async Task Eiganjo_PreventsNext2Damage_ToChosenLegendaryCreature()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var eiganjo = BuildEiganjoWithBus(bus);
         var ability = eiganjo.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -225,7 +231,7 @@ public class EiganjoCastleTests
     [Fact]
     public async Task Eiganjo_DoesNotPrevent_DamageToOtherCreatures()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var eiganjo = BuildEiganjoWithBus(bus);
         var ability = eiganjo.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -243,7 +249,7 @@ public class EiganjoCastleTests
     [Fact]
     public async Task Eiganjo_NoTargetChosen_FizzlesCleanly_NoShieldRegistered()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var eiganjo = BuildEiganjoWithBus(bus);
         var ability = eiganjo.Abilities.OfType<ActivatedAbility>().Single();
 
@@ -257,4 +263,10 @@ public class EiganjoCastleTests
         bus.Apply(new DamageIntent(src, 3, TargetCreature: legend))!
             .Amount.Should().Be(3, "no target was chosen, so no damage is prevented");
     }
+
+    /// <summary>CR 601.2c — choose the ability's targets and record them. No
+    /// cost is paid: these tests are about the effect.</summary>
+    private async Task ChooseTargets(ActivatedAbility ability, ScriptedAgent agent, GameContext ctx) =>
+        ability.SetChosenTargets(await Majik.Core.Targeting.TargetCollection.CollectAsync(
+            ability.TargetRequests, card: null, ctx, agent, throwOnInsufficient: false, ct: default));
 }

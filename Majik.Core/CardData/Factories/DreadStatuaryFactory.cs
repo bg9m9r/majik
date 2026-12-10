@@ -40,9 +40,9 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{4}: become a 4/2 Golem artifact creature until EOT; still a
 ///   land</b> — wired as an <see cref="ActivatedAbility"/> with a
 ///   <see cref="ManaCostCost"/> of <c>{4}</c>. Resolution registers a
-///   <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — adds Creature +
+///   <see cref="TypeEffects.Animation"/> (Layer 4 — adds Creature +
 ///   Artifact types and the <see cref="CardSubtype.Golem"/> subtype, no
-///   keyword grants) and a <see cref="ManlandCycleBecomesPTEffect"/>
+///   keyword grants) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 ///   (Layer 7b — base 4/2). Both flagged
 ///   <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so cleanup
 ///   (CR 514.2) lifts the animation. The printed Land type stays through
@@ -110,14 +110,13 @@ public static class DreadStatuaryFactory
 
                 // Layer 4 — add Creature + Artifact types and the Golem
                 // subtype. Printed Land type stays ("it's still a land").
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Golem },
                     extraTypes: new[] { CardType.Artifact }));
 
                 // Layer 7b — set base P/T 4/2.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 

@@ -94,9 +94,7 @@ internal static class DeckStrategyHelpers
                 .Any(c => ReferenceEquals(c.Card, card) && c.AlternativeCost is null && c.AdditionalCosts is not { Count: > 0 }))
             return null;
 
-        // Construct CastSpell identically to LegalActionEnumerator (line 75):
-        //   new PriorityAction.CastSpell(card, Array.Empty<object>())
-        // plus optional explicit target folded into the list.
+        // An optional explicit target is folded into the list.
         IReadOnlyList<object> targets = target is null
             ? Array.Empty<object>()
             : new[] { target };
@@ -106,38 +104,14 @@ internal static class DeckStrategyHelpers
 
     /// <summary>
     /// Build a <see cref="PriorityAction.ActivateAbility"/> for the first
-    /// non-mana activated ability on the named permanent controlled by
-    /// <paramref name="self"/>, mirroring
-    /// <see cref="LegalActionEnumerator.ForPriority"/> (lines 80–88).
-    ///
-    /// <para>Gates applied (same as the enumerator):</para>
-    /// <list type="bullet">
-    ///   <item>Permanent must be on <paramref name="self"/>'s battlefield.</item>
-    ///   <item>Ability must not be a mana ability (<see cref="IManaAbility"/>).</item>
-    ///   <item>CR 602.5c "Activate only if" gate honoured via the
-    ///     context-aware <c>CanActivateNow(ctx)</c> overload — same as the
-    ///     enumerator.</item>
-    ///   <item>Affordability symmetric with casting (CR 116.2a / 602.2): mana
-    ///     portion checked against
-    ///     <see cref="LegalActionEnumerator.UntappedManaSources"/> (floating +
-    ///     untapped tappable sources — the engine's <c>ManaPaymentResolver</c>
-    ///     auto-taps at resolution), non-mana costs via <c>CanPay(self)</c>
-    ///     (<see cref="LegalActionEnumerator.CanAffordAbility"/>).</item>
-    /// </list>
-    ///
-    /// The optional <paramref name="target"/> is folded into a single-element
-    /// targets list, matching the enumerator's
-    /// <c>Array.Empty&lt;object&gt;()</c> baseline. Loyalty abilities and mana
-    /// abilities are excluded (handled separately by the enumerator and never
-    /// needed by the common win-line patterns).
-    ///
-    /// Returns null when the permanent is absent or no payable non-mana
-    /// activated ability is found.
+    /// ability of the named permanent that the engine offers
+    /// <paramref name="self"/> now. The optional <paramref name="target"/> is
+    /// folded into a single-element targets list. Loyalty and mana abilities are
+    /// not covered. Null when the permanent is absent or nothing of it is offered.
     /// </summary>
     public static PriorityAction? BuildActivate(
         GameContext ctx, Player self, string sourceName, object? target = null)
     {
-        // Find the permanent on the battlefield — mirrors enumerator line 81.
         var permanent = self.Zones.Battlefield.GetCards()
             .FirstOrDefault(c => c.Name == sourceName);
         if (permanent is null) return null;

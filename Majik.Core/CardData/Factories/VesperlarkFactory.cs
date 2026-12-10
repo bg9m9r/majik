@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -157,7 +158,8 @@ public static class VesperlarkFactory
 
         var ltbEffect = Effect.WithContext(
             $"{CardName}: return target creature card with power 1 or less from your graveyard to the battlefield",
-            rc => ResolveReanimate(card, owner, ltb, ResolvingGame.Zones(rc, zones)));
+            // CR 109.5, 603.3a, 603.10a — "your graveyard": the controller the card had as it left.
+            rc => ResolveReanimate(card, rc.You(card), ltb, ResolvingGame.Zones(rc, zones)));
 
         ltb = new TriggeredAbility(
             source: card,
@@ -173,11 +175,8 @@ public static class VesperlarkFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card with power 1 or less in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: LegalTargets(owner).Cast<object>().ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature card with power 1 or less in your graveyard")),
             });
 
         card.AddAbility(ltb);
@@ -194,7 +193,7 @@ public static class VesperlarkFactory
     private static IReadOnlyList<Creature> LegalTargets(Player controller) =>
         controller.Zones.Graveyard.GetCards()
             .OfType<Creature>()
-            .Where(c => c.BasePower <= MaxReturnedPower)
+            .Where(c => c.Power <= MaxReturnedPower)
             .ToList();
 
     /// <summary>
@@ -210,13 +209,12 @@ public static class VesperlarkFactory
     /// </summary>
     private static void ResolveReanimate(
         Creature vesperlark,
-        Player owner,
+        Player controller,
         TriggeredAbility? ltb,
         ZoneService? zones)
     {
-        // CR 110.2 — "your graveyard" is the controller's graveyard. Snapshot
-        // the controller as of the event (control-change edge cases).
-        var controller = vesperlark.Controller ?? owner;
+        // CR 110.2 — "your graveyard" is the controller's graveyard: the
+        // caller passes the resolving ability's controller (CR 603.10a).
 
         Creature? pick = null;
 
@@ -249,7 +247,7 @@ public static class VesperlarkFactory
         //   (b) still a creature card with power 1 or less.
         if (pick.Zone != ZoneType.Graveyard) return;
         if (!controller.Zones.Graveyard.GetCards().Contains(pick)) return;
-        if (pick.BasePower > MaxReturnedPower) return;
+        if (pick.Power > MaxReturnedPower) return;
 
         // CR 701.20 — graveyard → battlefield under the controller's control.
         // ZoneService path fires the reanimated creature's ETB triggers

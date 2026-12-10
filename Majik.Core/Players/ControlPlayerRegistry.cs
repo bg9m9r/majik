@@ -96,7 +96,29 @@ public sealed class ControlPlayerRegistry
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(controlled);
         if (ReferenceEquals(controller, controlled)) return;
+        // CR 800.4b — a player is not controlled by a player who has left the game.
+        if (controller.HasLost) return;
         _pending[controlled.Id] = (controller, extraTurnAfter);
+    }
+
+    /// <summary>
+    /// CR 800.4a — <paramref name="player"/> has left the game: every effect
+    /// that gives them control of a player ends, the one in force and the ones
+    /// still to begin. A grant that controls them goes too: their turn does not
+    /// begin (CR 800.4k).
+    /// </summary>
+    internal void PlayerLeft(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        foreach (var controlled in _pending.Where(g => ReferenceEquals(g.Value.Controller, player)).Select(g => g.Key).ToList())
+        {
+            _pending.Remove(controlled);
+        }
+        _pending.Remove(player.Id);
+        if (_active is { } a && (ReferenceEquals(a.Controller, player) || ReferenceEquals(a.Controlled, player)))
+        {
+            _active = null;
+        }
     }
 
     /// <summary>True when a control grant is pending for

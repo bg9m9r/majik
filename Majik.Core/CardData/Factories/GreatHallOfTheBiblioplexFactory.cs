@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Plain Land + <c>{T}: Add {C}</c> mana ability (CR 605.1).
 /// - <b>{5}: animate to a 2/4 Wizard</b> (conditional on the land not already
 ///   being a creature) granting a Kiln-Fiend-shaped cast-pump trigger
-///   (<see cref="ManlandCyclePumpEffect"/> +1/+0 EOT on each of
+///   (<see cref="Majik.Core.Effects.PtEffects.AnimatedPump"/> +1/+0 EOT on each of
 ///   the controller's instant/sorcery casts, CR 603.1). Land stays (CR 613.1c).
 ///
 /// ## Deferred (v1 gaps)
@@ -84,21 +84,19 @@ public static class GreatHallOfTheBiblioplexFactory
                 // CR 613.1c — no-op if already a creature.
                 if (effectsInPlay.Compute(land).Types.Contains(CardType.Creature)) return;
 
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.Wizard },
-                    extraTypes: null,
-                    expiresAtEndOfTurn: false));
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
-                    land, Power, Toughness, expiresAtEndOfTurn: false));
+                    untilEndOfTurn: false));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
+                    land, Power, Toughness, untilEndOfTurn: false));
 
                 // CR 603.1 — granted "Whenever you cast an instant or sorcery
                 // spell, this creature gets +1/+0 until end of turn." trigger.
                 var pump = Effect.WithContext(
                     $"{CardName}: +{PumpAmount}/+0 until end of turn (cast instant or sorcery)",
                     ctx => effectsInPlay.Register(
-                        new ManlandCyclePumpEffect(land, PumpAmount, 0)));
+                        PtEffects.AnimatedPump(land, PumpAmount, 0)));
                 var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
                 {
                     var caster = land.Controller ?? owner;

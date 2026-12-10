@@ -1,0 +1,4 @@
+card	line	proved by	text
+Annul	hash	6fbfd54998ef472e	
+Annul	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Annul	1	family:counter-target-spell(artifact or enchantment)	Counter target artifact or enchantment spell.

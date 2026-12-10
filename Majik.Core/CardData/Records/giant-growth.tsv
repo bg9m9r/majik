@@ -1,0 +1,4 @@
+card	line	proved by	text
+Giant Growth	hash	f1f86d3571374857	
+Giant Growth	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Instant
+Giant Growth	1	family:target-creature-gets(+3/+3)	Target creature gets +3/+3 until end of turn.

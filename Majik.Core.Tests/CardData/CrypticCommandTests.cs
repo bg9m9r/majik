@@ -14,6 +14,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -30,17 +32,17 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CrypticCommandTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private readonly SpellCastFlow _flow;
 
     public CrypticCommandTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     private GameContext Ctx() =>
@@ -48,9 +50,8 @@ public class CrypticCommandTests
 
     private Instant NewCryptic()
     {
-        var cc = CrypticCommandFactory.Create(_alice);
-        cc.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(cc);
+        var cc = (Instant)_game.Game.CreateCard(_alice, "Cryptic Command");
+        _game.Place(_alice, cc, ZoneType.Hand);
         return cc;
     }
 
@@ -87,16 +88,17 @@ public class CrypticCommandTests
         // CR 601.2c — a CHOSEN targeted mode (mode 1, bounce) that the agent
         // can't supply a legal target for makes the WHOLE cast illegal (the
         // cast rewinds) rather than no-opping on resolution. Alice chooses
-        // modes 1 (bounce) + 3 (draw); there is no permanent to bounce, so the
-        // agent returns an empty target slot. The cast must throw, and the
+        // modes 1 (bounce) + 3 (draw); there is a permanent (a mode with none
+        // can't be chosen, CR 700.2) but the agent returns an empty target slot. The cast must throw, and the
         // Cryptic Command must remain in Alice's hand (it never reached the
         // stack).
         var cc = NewCryptic();
+        _game.Place(_bob, "Grizzly Bears");
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CrypticCommandFactory.ModeBounce, CrypticCommandFactory.ModeDraw);
-        agent.QueueTargets(System.Array.Empty<object>()); // no legal permanent to bounce
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueTargets(System.Array.Empty<object>()); // names none
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -120,11 +122,11 @@ public class CrypticCommandTests
         // succeeds even with nothing to target.
         var cc = NewCryptic();
         var top = new Instant("Counterspell", "{U}{U}") { Owner = _alice };
-        _alice.Zones.Library.AddCard(top);
+        _game.Place(_alice, top, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CrypticCommandFactory.ModeTapOpponents, CrypticCommandFactory.ModeDraw);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -145,16 +147,15 @@ public class CrypticCommandTests
         var cc = NewCryptic();
 
         var bobEnch = new Enchantment("Sigil of Sleep", "{U}") { Owner = _bob, Controller = _bob };
-        bobEnch.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobEnch);
+        _game.Place(_bob, bobEnch);
 
         var top = new Instant("Counterspell", "{U}{U}") { Owner = _alice };
-        _alice.Zones.Library.AddCard(top);
+        _game.Place(_alice, top, ZoneType.Library);
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CrypticCommandFactory.ModeBounce, CrypticCommandFactory.ModeDraw);
         agent.QueueTargets(new object[] { bobEnch }); // bounce target
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -170,7 +171,7 @@ public class CrypticCommandTests
     [Fact]
     public void Create_HasInstantShape_Blue()
     {
-        var cc = CrypticCommandFactory.Create(_alice);
+        var cc = (Instant)_game.Game.CreateCard(_alice, "Cryptic Command");
 
         cc.Name.Should().Be("Cryptic Command");
         cc.HasType(CardType.Instant).Should().BeTrue();
@@ -214,7 +215,7 @@ public class CrypticCommandTests
         _stack.Push(bobSpell);
 
         var aliceTopCard = new Instant("Counterspell", "{U}{U}") { Owner = _alice };
-        _alice.Zones.Library.AddCard(aliceTopCard);
+        _game.Place(_alice, aliceTopCard, ZoneType.Library);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -231,7 +232,7 @@ public class CrypticCommandTests
             ModeIndex: CrypticCommandFactory.ModeCounter,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -257,22 +258,18 @@ public class CrypticCommandTests
         // Bob's enchantment for bounce (an enchantment, not a creature,
         // so it survives the mass tap and is the bounce target).
         var bobEnch = new Enchantment("Sigil of Sleep", "{U}") { Owner = _bob, Controller = _bob };
-        bobEnch.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobEnch);
+        _game.Place(_bob, bobEnch);
 
         var bobBear1 = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bobBear1.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear1);
+        _game.Place(_bob, bobBear1);
 
         var bobBear2 = new Creature("Runeclaw Bear", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bobBear2.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bobBear2);
+        _game.Place(_bob, bobBear2);
 
         // Alice's own creature must NOT get tapped — mass tap is
         // opponents-only (CR 700.2d, mode body).
         var aliceCreature = new Creature("Hill Giant", "{3}{R}", 3, 3) { Owner = _alice, Controller = _alice };
-        aliceCreature.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(aliceCreature);
+        _game.Place(_alice, aliceCreature);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -286,7 +283,7 @@ public class CrypticCommandTests
             ModeIndex: CrypticCommandFactory.ModeBounce,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -316,8 +313,8 @@ public class CrypticCommandTests
         // overflow.
         var aliceCard1 = new Instant("Counterspell", "{U}{U}") { Owner = _alice };
         var aliceCard2 = new Instant("Lightning Bolt", "{R}") { Owner = _alice };
-        _alice.Zones.Library.AddCard(aliceCard1);
-        _alice.Zones.Library.AddCard(aliceCard2);
+        _game.Place(_alice, aliceCard1, ZoneType.Library);
+        _game.Place(_alice, aliceCard2, ZoneType.Library);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -329,7 +326,7 @@ public class CrypticCommandTests
                 Array.Empty<object>(),
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             // All four modes requested — only the first two should fire.
             ModeIndexes: new[]
@@ -358,7 +355,7 @@ public class CrypticCommandTests
         // the runtime then refuses to expand to a second effect on the
         // duplicate.
         var topCard = new Instant("Counterspell", "{U}{U}") { Owner = _alice };
-        _alice.Zones.Library.AddCard(topCard);
+        _game.Place(_alice, topCard, ZoneType.Library);
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
 
@@ -370,7 +367,7 @@ public class CrypticCommandTests
                 Array.Empty<object>(),
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {
@@ -390,8 +387,7 @@ public class CrypticCommandTests
     {
         // Mass tap is a no-op for already-tapped creatures. Idempotent.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
         bear.Tap(); // pre-tapped
 
         var def = CrypticCommandFactory.BuildDefinition(_alice, o => o, _stack);
@@ -404,7 +400,7 @@ public class CrypticCommandTests
                 Array.Empty<object>(),
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob },
             ModeIndexes: new[]
             {

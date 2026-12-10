@@ -93,7 +93,7 @@ public static class SunbeamSpellbombFactory
             "Sunbeam Spellbomb: gain 5 life + sac self",
             () =>
             {
-                owner.GainLife(LifeGainAmount);
+                Fx.GainLife(owner, LifeGainAmount);
                 SacrificeSelf(spellbomb, owner);
             });
 
@@ -103,7 +103,7 @@ public static class SunbeamSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{W}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { lifegainEffect });
 
@@ -118,9 +118,7 @@ public static class SunbeamSpellbombFactory
             {
                 SacrificeSelf(spellbomb, owner);
 
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return; // empty-library loss handled by SBAs
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
             });
 
         var drawAbility = new ActivatedAbility(
@@ -129,7 +127,7 @@ public static class SunbeamSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{1}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { drawEffect });
 

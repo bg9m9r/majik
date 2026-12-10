@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -146,7 +147,7 @@ public static class SoulherderFactory
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
                 e.FromZone == ZoneType.Battlefield
                 && e.ToZone == ZoneType.Exile
-                && e.Card.HasType(CardType.Creature)),
+                && e.LkiHasType(CardType.Creature)),
             effects: new IEffect[] { exileEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -173,7 +174,8 @@ public static class SoulherderFactory
                 if (slots.Count == 0 || slots[0].Count == 0) return;
                 if (slots[0][0] is not Creature target) return;
 
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225) — "you control": the resolving ability's controller.
+                var controller = ctx.You(card);
                 if (!ReferenceEquals(target.Controller, controller)) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
@@ -188,12 +190,9 @@ public static class SoulherderFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
-            });
+                TargetRequest.For(TargetSpec.Target("target creature you control", min: 0, max: 1)),
+            },
+            optionalPrompt: new OptionalTriggerPrompt("Soulherder: exile the target creature, then return it?", BotIntent.None));
 
         card.AddAbility(flickerTrigger);
         triggers?.RegisterTriggeredAbility(flickerTrigger);

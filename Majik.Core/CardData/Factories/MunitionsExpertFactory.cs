@@ -5,6 +5,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -95,8 +96,9 @@ public static class MunitionsExpertFactory
 
         // ----------------------------------------------------------------
         // ETB damage trigger — CR 603.6a + CR 107.1b (variable X).
-        //   "When Munitions Expert enters, you may have it deal X damage
-        //    to any target, where X is the number of Goblins you control."
+        //   "When this creature enters, you may have it deal damage equal to
+        //    the number of Goblins you control to target creature or
+        //    planeswalker."
         //
         // X-count semantics mirror Krenko: counts Goblins on controller's
         // battlefield INCLUDING Munitions Expert itself (oracle has no
@@ -106,9 +108,9 @@ public static class MunitionsExpertFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
-            $"{CardName}: deal X damage to any target (X = Goblins you control)",
-            () =>
+        var etbEffect = Effect.WithContext(
+            $"{CardName}: deal X damage to target creature or planeswalker (X = Goblins you control)",
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -121,7 +123,7 @@ public static class MunitionsExpertFactory
                 // CR 608.2 — X read at resolution. Includes Munitions
                 // Expert itself ("Goblins you control" — no "other"
                 // qualifier).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 int x = controller.Zones.Battlefield.GetCards()
                     .Count(c => c.HasSubtype(CardSubtype.Goblin));
 
@@ -138,11 +140,7 @@ public static class MunitionsExpertFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.CreatureOrPlaneswalker()),
             });
 
         card.AddAbility(etbTrigger);

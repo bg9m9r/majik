@@ -1,0 +1,5 @@
+card	line	proved by	text
+Ethereal Usher	hash	bf438705e7c328f5	
+Ethereal Usher	0	-	{5}{U} Creature — Spirit 2/3
+Ethereal Usher	1	-	{U}, {T}: Target creature can't be blocked this turn.
+Ethereal Usher	2	family:transmute({1}{U}{U})	Transmute {1}{U}{U}

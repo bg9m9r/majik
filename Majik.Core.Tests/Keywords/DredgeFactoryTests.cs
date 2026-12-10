@@ -8,6 +8,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -32,7 +34,8 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class DredgeFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Shape — KeywordAbility marker
@@ -100,7 +103,7 @@ public class DredgeFactoryTests
     [Fact]
     public async Task Dredge_AgentYes_MillsN_ReturnsSourceToHand_CancelsDraw()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -140,7 +143,7 @@ public class DredgeFactoryTests
     [Fact]
     public void Dredge_AgentNo_DrawResolvesNormally()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -175,7 +178,7 @@ public class DredgeFactoryTests
     [Fact]
     public void Dredge_LibraryFewerThanN_OfferGated_AgentNotPrompted()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -208,7 +211,7 @@ public class DredgeFactoryTests
     [Fact]
     public void Dredge_SourceNotInGraveyard_ReplacementDoesNotApply()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -217,9 +220,7 @@ public class DredgeFactoryTests
         FillLibrary(_alice, 8);
 
         // Move the source out of graveyard (e.g. exiled / reanimated).
-        _alice.Zones.Graveyard.RemoveCard(imp);
-        _alice.Zones.Exile.AddCard(imp);
-        imp.SetZone(ZoneType.Exile);
+        _game.Services.Zones.MoveCard(imp, ZoneType.Graveyard, ZoneType.Exile);
 
         var agent = new ScriptedAgent();
         AgentRegistry.Set(_alice, agent);
@@ -246,7 +247,7 @@ public class DredgeFactoryTests
         // passes; the mill empties the library completely. Subsequent
         // draws would fire the empty-library loss flag but Dredge
         // consumed THIS draw so the flag stays clear.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -273,7 +274,7 @@ public class DredgeFactoryTests
     [Fact]
     public void Dredge_NoAgent_DefaultsToStraightDraw()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -281,7 +282,8 @@ public class DredgeFactoryTests
 
         FillLibrary(_alice, 8);
 
-        // No AgentRegistry.Set call.
+        // A TestGame registers a script for each seat; this test has none.
+        AgentRegistry.Remove(_alice);
         var drawn = Fx.DrawCards(_alice, 1);
 
         drawn.Should().HaveCount(1, "no agent -> conservative posture: straight draw");
@@ -296,7 +298,7 @@ public class DredgeFactoryTests
     [Fact]
     public async Task Dredge_Async_AgentYes_MillsN_ReturnsSourceToHand_CancelsDraw()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -317,7 +319,7 @@ public class DredgeFactoryTests
     [Fact]
     public async Task Dredge_Async_GenuinelyAwaitsHuman_NoSyncBridge()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _alice.AttachReplacementBus(bus);
 
         var imp = MakeCardInGraveyard("Stinkweed Imp");
@@ -349,20 +351,18 @@ public class DredgeFactoryTests
     {
         var card = new Card(name, "{1}{B}");
         card.SetOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        _game.Place(_alice, card, ZoneType.Graveyard);
         return card;
     }
 
-    private static List<Card> FillLibrary(Player p, int count)
+    private List<Card> FillLibrary(Player p, int count)
     {
         var made = new List<Card>(count);
         for (int i = 0; i < count; i++)
         {
             var c = new Card($"Lib-{i}", "{0}");
             c.SetOwner(p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, c, ZoneType.Library);
             made.Add(c);
         }
         return made;
@@ -374,7 +374,7 @@ public class DredgeFactoryTests
     /// awaits the agent (no sync-over-async bridge). Only the yes/no prompt is
     /// exercised; the rest of the surface throws.
     /// </summary>
-    private sealed class DeferredDredgeAgent : Majik.Core.Players.Agents.IPlayerAgent
+    private sealed class DeferredDredgeAgent : Majik.TestSupport.StubAgent, Majik.Core.Players.Agents.IPlayerAgent
     {
         private readonly TaskCompletionSource<bool> _yesNo =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -395,7 +395,7 @@ public class DredgeFactoryTests
         public Task<int> ChooseXAsync(Majik.Core.Game.GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> ChooseModeAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(Majik.Core.Game.GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(Majik.Core.Game.GameContext ctx, PaymentRequest cost, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Majik.Core.Players.Agents.CombatPlan> DeclareAttackersAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Majik.Core.Players.Agents.BlockPlan> DeclareBlockersAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotSupportedException();

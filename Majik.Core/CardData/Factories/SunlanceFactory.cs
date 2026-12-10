@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -75,21 +76,16 @@ public static class SunlanceFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonwhite creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every nonwhite creature on
-                    // any battlefield. Removal intent pushes the opponent's
-                    // biggest nonwhite threat up the bot's ranker.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => !CardColors.GetColors(c).Contains(ManaColor.White))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonwhite creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => !CardColors.GetColors(c).Contains(ManaColor.White))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -99,7 +95,7 @@ public static class SunlanceFactory
                     Fx.Inline("Sunlance: 3 damage to target nonwhite creature", () =>
                     {
                         // CR 608.2b — resolution-time legality re-check.
-                        if (target is not Creature creature) return;
+                        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         // CR 105 — nonwhite filter (no {W} pip in colours).
                         if (CardColors.GetColors(creature).Contains(ManaColor.White)) return;
                         Fx.DealDamageAny(creature, Damage);

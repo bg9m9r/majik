@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -27,10 +28,10 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="BuildDefinition"/> wires the resolve effect: a 1..1
 ///   "target creature" <see cref="TargetRequest"/>. On resolve
 ///   (CR 608.2b illegal-target guard first):
-///   1. Register a <see cref="PumpUntilEndOfTurnEffect"/>(+2, +2) on the
+///   1. Register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) on the
 ///      target's <see cref="Creature.ActiveEffects"/> (CR 613.1g Layer 7c,
 ///      CR 514.2 EOT expiry).
-///   2. Register a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///   2. Register a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///      "Trample" (CR 702.19). Layer-6 keyword grant with EOT expiry
 ///      (CR 514.2).
 ///
@@ -72,9 +73,9 @@ public static class DistemperOfTheBloodFactory
     /// <list type="bullet">
     /// <item>If the target is no longer a <see cref="Creature"/> on the
     ///   battlefield, the whole effect no-ops (CR 608.2b).</item>
-    /// <item>Otherwise register a <see cref="PumpUntilEndOfTurnEffect"/>
+    /// <item>Otherwise register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
     ///   (+2, +2) (CR 613.1g) and a
-    ///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+    ///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
     ///   <see cref="GrantedTrample"/> (CR 702.19), both expiring at
     ///   cleanup (CR 514.2).</item>
     /// </list>
@@ -85,11 +86,7 @@ public static class DistemperOfTheBloodFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -105,17 +102,17 @@ public static class DistemperOfTheBloodFactory
     private static void Resolve(object raw)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
         // CR 613.1g — Layer 7c +2/+2 with EOT expiry (CR 514.2).
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpAmount, PumpAmount));
+            PtEffects.PumpUntilEndOfTurn(target, PumpAmount, PumpAmount));
 
         // CR 702.19 — Trample. Layer-6 keyword grant with EOT expiry
         // (CR 514.2).
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
     }
 }

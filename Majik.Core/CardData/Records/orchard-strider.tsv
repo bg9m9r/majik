@@ -1,0 +1,5 @@
+card	line	proved by	text
+Orchard Strider	hash	193c10c8d7d546ed	
+Orchard Strider	0	-	{4}{G}{G} Creature — Treefolk 6/4
+Orchard Strider	1	-	When this creature enters, create two Food tokens.
+Orchard Strider	2	family:typecycling(Basic landcycling;{1}{G})	Basic landcycling {1}{G}

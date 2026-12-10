@@ -8,8 +8,10 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -47,8 +49,8 @@ namespace Majik.Core.CardData.Factories;
 /// a battlefield <see cref="Creature"/> controlled by the caster (CR 608.2b —
 /// "you control" is re-evaluated at resolution), then places one
 /// <see cref="CounterType.PlusOnePlusOne"/> counter (CR 122 / CR 121.2) via
-/// <see cref="Fx.PlaceCounter"/> and registers a layer-6
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Indestructible"
+/// <see cref="Majik.Core.Services.CountersService.Add"/> and registers a layer-6
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Indestructible"
 /// (CR 613.1f / 702.12, expiring at cleanup CR 514.2) — same indestructible
 /// grant shape as <see cref="BorosCharmFactory"/>'s mode 1.
 ///
@@ -122,32 +124,29 @@ public static class OriginOfMetalbendingFactory
         var targetRequests = new[]
         {
             // Mode 0 — destroy target artifact or enchantment.
-            new TargetRequest(
-                "target artifact or enchantment",
-                0, 1,
-                Array.Empty<object>(),
-                BotIntent.Removal,
-                // Agent-prompt: every artifact + enchantment on the
-                // battlefield across all players (CR 301 / CR 303).
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Artifact)
-                             || c.HasType(CardType.Enchantment))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target artifact or enchantment",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Artifact)
+                                 || c.HasType(CardType.Enchantment))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
 
             // Mode 1 — +1/+1 counter on target creature you control.
-            new TargetRequest(
-                "target creature you control",
-                0, 1,
-                Array.Empty<object>(),
-                BotIntent.Buff,
-                // Agent-prompt: only creatures the caster controls (CR 302).
-                CandidateGatherer: ctx => caster.Zones.Battlefield
-                    .GetCards()
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature you control",
+                    static view => view.Viewer.Zones.Battlefield
+                        .GetCards()
+                        .Where(c => c.HasType(CardType.Creature))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Buff),
         };
 
         return new SpellDefinition(
@@ -238,12 +237,12 @@ public static class OriginOfMetalbendingFactory
             // CR 608.2b — resolution-time legality re-check. "Target creature
             // you control": still a battlefield creature AND still controlled
             // by the caster (control is re-evaluated at resolution).
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
             if (!ReferenceEquals(target.Controller, caster)) return;
 
             // CR 122 / CR 121.2 — place one +1/+1 counter.
-            Fx.PlaceCounter(target, CounterType.PlusOnePlusOne, 1);
+            CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
 
             // CR 613.1f / 702.12 — grant indestructible until end of turn
             // (CR 514.2 cleanup expiry). Prefer the supplied continuous-effects
@@ -251,6 +250,6 @@ public static class OriginOfMetalbendingFactory
             // still registers when the caller didn't pass one (mirrors
             // BorosCharm / TemurBattleRage).
             var svc = continuousEffects ?? target.ActiveEffects;
-            svc?.Register(new GrantKeywordUntilEndOfTurnEffect(target, "Indestructible"));
+            svc?.Register(AbilityEffects.GrantUntilEndOfTurn(target, "Indestructible"));
         });
 }

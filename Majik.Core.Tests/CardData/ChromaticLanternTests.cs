@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -22,7 +23,7 @@ namespace Majik.Core.Tests.CardData;
 ///    {T}: Add one mana of any color."
 ///
 /// Validates the CR 613.1f Layer-6 ability-adding group static
-/// (<see cref="GrantAbilityToGroupStaticEffect"/> /
+/// (<c>AbilityEffects</c> /
 /// <see cref="GrantAbilityToGroupLifecycle"/>): the any-color mana ability
 /// is granted to EVERY land the controller controls, live-membership
 /// recomputed as lands enter / leave (CR 611.2c), and surfaces through
@@ -31,17 +32,12 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ChromaticLanternTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly EventBus _bus = new();
-    private readonly ContinuousEffectsService _effects;
-    private readonly ZoneService _zones;
-
-    public ChromaticLanternTests()
-    {
-        _effects = new ContinuousEffectsService(_bus);
-        _zones = new ZoneService(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Effects.ContinuousEffectsService _effects => _game.Services.Effects;
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
 
     private Land Forest()
     {
@@ -69,7 +65,7 @@ public class ChromaticLanternTests
 
     private void PutOnBattlefield(ICard card, Player owner)
     {
-        owner.Zones.Library.AddCard(card);
+        _game.Place(owner, card, ZoneType.Library);
         _zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield, owner);
     }
 
@@ -94,7 +90,7 @@ public class ChromaticLanternTests
     [Fact]
     public void ChromaticLantern_IsThreeManaArtifact()
     {
-        var lantern = ChromaticLanternFactory.Create(_alice);
+        var lantern = (Artifact)_game.Game.CreateCard(_alice, "Chromatic Lantern");
 
         lantern.Name.Should().Be("Chromatic Lantern");
         lantern.HasType(CardType.Artifact).Should().BeTrue();
@@ -117,7 +113,7 @@ public class ChromaticLanternTests
     [Fact]
     public void ChromaticLantern_OwnAnyColorManaAbility_FiveColors()
     {
-        var lantern = ChromaticLanternFactory.Create(_alice);
+        var lantern = (Artifact)_game.Game.CreateCard(_alice, "Chromatic Lantern");
 
         var own = lantern.Abilities.OfType<IManaAbility>().ToList();
         own.Should().HaveCount(5, "the lantern's own {T}: Add any color = five single-colour abilities");
@@ -135,7 +131,7 @@ public class ChromaticLanternTests
         var forest = Forest();
         PutOnBattlefield(forest);
 
-        var lantern = ChromaticLanternFactory.Create(_alice, _effects, _bus);
+        var lantern = (Artifact)_game.Game.CreateCard(_alice, "Chromatic Lantern");
         PutOnBattlefield(lantern);
 
         var abilities = EffectiveManaAbilities.For(forest, _effects, _alice);
@@ -151,7 +147,7 @@ public class ChromaticLanternTests
     [Fact]
     public void ChromaticLantern_LandEnteringLater_AlsoGainsAnyColor()
     {
-        var lantern = ChromaticLanternFactory.Create(_alice, _effects, _bus);
+        var lantern = (Artifact)_game.Game.CreateCard(_alice, "Chromatic Lantern");
         PutOnBattlefield(lantern);
 
         // Forest enters AFTER the lantern — live membership must pick it up.
@@ -167,7 +163,7 @@ public class ChromaticLanternTests
     [Fact]
     public void ChromaticLantern_DoesNotGrantToNonLands()
     {
-        var lantern = ChromaticLanternFactory.Create(_alice, _effects, _bus);
+        var lantern = (Artifact)_game.Game.CreateCard(_alice, "Chromatic Lantern");
         PutOnBattlefield(lantern);
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
@@ -185,7 +181,7 @@ public class ChromaticLanternTests
         var forest = Forest();
         PutOnBattlefield(forest);
 
-        var lantern = ChromaticLanternFactory.Create(_alice, _effects, _bus);
+        var lantern = (Artifact)_game.Game.CreateCard(_alice, "Chromatic Lantern");
         PutOnBattlefield(lantern);
 
         // Sanity: granted while on battlefield.
@@ -233,7 +229,7 @@ public class ChromaticLanternTests
         PutOnBattlefield(stolen, _bob);
         stolen.ChangeController(_alice); // Alice now controls Bob's land.
 
-        var lantern = ChromaticLanternFactory.Create(_alice, _effects, _bus, AllPlayers);
+        var lantern = (Artifact)_game.Game.CreateCard(_alice, "Chromatic Lantern");
         PutOnBattlefield(lantern, _alice);
 
         var abilities = EffectiveManaAbilities.For(stolen, _effects, _alice);
@@ -257,7 +253,7 @@ public class ChromaticLanternTests
         PutOnBattlefield(forest, _alice);
         forest.ChangeController(_bob); // Bob steals it (still in Alice's zone).
 
-        var lantern = ChromaticLanternFactory.Create(_alice, _effects, _bus, AllPlayers);
+        var lantern = (Artifact)_game.Game.CreateCard(_alice, "Chromatic Lantern");
         PutOnBattlefield(lantern, _alice);
 
         var abilities = EffectiveManaAbilities.For(forest, _effects, _bob);
@@ -276,7 +272,7 @@ public class ChromaticLanternTests
     [Fact]
     public void ChromaticLantern_WholeBoard_PicksUpControlChangeOnReconcile()
     {
-        var lantern = ChromaticLanternFactory.Create(_alice, _effects, _bus, AllPlayers);
+        var lantern = (Artifact)_game.Game.CreateCard(_alice, "Chromatic Lantern");
         PutOnBattlefield(lantern, _alice);
 
         var bobForest = new Land(

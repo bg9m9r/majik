@@ -144,8 +144,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -170,8 +169,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         // Printed land is colourless before animating.
         facade.ContinuousEffects.Compute((Permanent)land).Colors
@@ -204,8 +202,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -239,8 +236,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         // The non-targeted rummage attack trigger IS bound in prod.
         live.Abilities.OfType<TriggeredAbility>().Should().ContainSingle(
@@ -256,11 +252,12 @@ public class ManlandBinderPipelineTests
         var gyBefore = alice.Zones.Graveyard.GetCards().Count();
         var toDiscard = new Land("Mountain", new[] { CardSupertype.Basic }, new[] { CardSubtype.Mountain });
         toDiscard.SetOwner(alice);
-        alice.Zones.Hand.AddCard(toDiscard);
-        toDiscard.SetZone(ZoneType.Hand);
+        facade.Place(alice, toDiscard, ZoneType.Hand);
 
+        // CR 701.9a — the rummage now asks which card to discard; a scripted
+        // seat with nothing queued takes the first card of the hand.
         var trigger = live.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        CollectAndExecute(trigger, Ctx(facade), new ScriptedAgent());
 
         alice.Zones.Graveyard.GetCards().Count().Should().Be(gyBefore + 1,
             "the rummage discards exactly one card (proving the prod-bound trigger fires)");
@@ -278,8 +275,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         live.Abilities.OfType<ActivatedAbility>()
             .Count(a => a.Costs.OfType<ManaCostCost>().Any())
@@ -340,8 +336,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         // Two of the controller's creatures: the agent must pick the SECOND
         // (proving the agent's choice is honoured, not first-eligible).
@@ -350,7 +345,7 @@ public class ManlandBinderPipelineTests
         foreach (var c in new[] { first, second })
         {
             c.SetOwner(alice); c.SetController(alice);
-            alice.Zones.Battlefield.AddCard(c); c.SetZone(ZoneType.Battlefield);
+            facade.Place(alice, c, ZoneType.Battlefield);
         }
 
         var trigger = live.Abilities.OfType<TriggeredAbility>().Single();
@@ -375,15 +370,14 @@ public class ManlandBinderPipelineTests
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
         var bob = facade.Bob;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         // Give Bob a known library so the mill is observable.
         for (var i = 0; i < 6; i++)
         {
             var c = new Land("Island", new[] { CardSupertype.Basic }, new[] { CardSubtype.Island });
             c.SetOwner(bob);
-            bob.Zones.Library.AddCard(c); c.SetZone(ZoneType.Library);
+            facade.Place(bob, c, ZoneType.Library);
         }
         var bobLibBefore = bob.Zones.Library.GetCards().Count();
         var bobGyBefore = bob.Zones.Graveyard.GetCards().Count();
@@ -419,8 +413,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         live.Abilities.OfType<ActivatedAbility>()
             .Count(a => a.Costs.OfType<ManaCostCost>().Any())
@@ -474,17 +467,18 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var first = new Creature("Bear A", "{G}", 2, 2, null, new[] { CardSubtype.Bear });
         var second = new Creature("Bear B", "{G}", 2, 2, null, new[] { CardSubtype.Bear });
         foreach (var c in new[] { first, second })
         {
             c.SetOwner(alice); c.SetController(alice);
-            alice.Zones.Battlefield.AddCard(c); c.SetZone(ZoneType.Battlefield);
+            facade.Place(alice, c, ZoneType.Battlefield);
         }
         second.Tap(); // tapped (attacking) — the trigger should untap it.
+        // CR 506.2, 508.1k — both bears attack; only an attacking creature is a target.
+        Majik.TestSupport.LiveAttack.Declare(alice, facade.Bob, first, second);
 
         var trigger = live.Abilities.OfType<TriggeredAbility>().Should().ContainSingle(
             "the targeted pump+untap trigger is bound in prod").Subject;
@@ -522,15 +516,14 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var hill = new Creature("Hill Giant", "{3}{G}", 3, 3, null, new[] { CardSubtype.Giant });
         var grizzly = new Creature("Grizzly", "{1}{G}", 7, 7, null, new[] { CardSubtype.Bear });
         foreach (var c in new[] { hill, grizzly })
         {
             c.SetOwner(alice); c.SetController(alice);
-            alice.Zones.Battlefield.AddCard(c); c.SetZone(ZoneType.Battlefield);
+            facade.Place(alice, c, ZoneType.Battlefield);
         }
 
         var trigger = live.Abilities.OfType<TriggeredAbility>().Should().ContainSingle(
@@ -571,8 +564,7 @@ public class ManlandBinderPipelineTests
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
         var bob = facade.Bob;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         // Two cards in Bob's graveyard — the agent picks the second to exile.
         var gy1 = new Creature("Goblin", "{R}", 1, 1, null, new[] { CardSubtype.Goblin });
@@ -580,7 +572,7 @@ public class ManlandBinderPipelineTests
         foreach (var c in new[] { gy1, gy2 })
         {
             c.SetOwner(bob);
-            bob.Zones.Graveyard.AddCard(c); c.SetZone(ZoneType.Graveyard);
+            facade.Place(bob, c, ZoneType.Graveyard);
         }
 
         var trigger = live.Abilities.OfType<TriggeredAbility>().Should().ContainSingle(
@@ -608,14 +600,12 @@ public class ManlandBinderPipelineTests
         "gain 2 life.";
 
     [Fact]
-    public void Prod_RestlessFortress_DefenderDrain_CapturesDefenderOffCreatureAttacksEvent()
+    public void Prod_RestlessFortress_DefenderDrain_DrainsTheDefendingPlayer()
     {
         // The headline of the manland-targeted-restless-triggers deferral:
-        // Fortress's drain captures the defending player off the live
-        // CreatureAttacksEvent (CR 506.2) — non-targeted. Verify the trigger
-        // binds through the prod binder chain (NOT the [CardName] factory,
-        // which is land-dead) and, once its condition observes the event,
-        // drains the captured defender and the controller gains.
+        // Fortress's drain reads its firing's defending player (CR 508.5) —
+        // non-targeted. Verify the trigger binds through the prod binder chain
+        // and, when it fires, drains the defender and the controller gains.
         var repo = new FakeCardRepo();
         repo.Add("Restless Fortress", "Land", oracleText: RestlessFortressOracle, colors: "W,B");
         var land = new Land("Restless Fortress", supertypes: null, subtypes: null);
@@ -623,36 +613,23 @@ public class ManlandBinderPipelineTests
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
         var bob = facade.Bob;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var trigger = live.Abilities.OfType<TriggeredAbility>().Should().ContainSingle(
             "the defender-drain trigger is bound in prod").Subject;
         trigger.TargetRequests.Should().BeEmpty(
-            "the drain is non-targeted — the defender is captured off the event");
+            "the drain is non-targeted — the defender is the firing's");
 
         var aliceBefore = alice.LifeTotal;
         var bobBefore = bob.LifeTotal;
 
-        // CR 506.2 — the binder's EventTriggerCondition captures the defending
-        // player off the live CreatureAttacksEvent as a SIDE EFFECT when the
-        // condition runs (same posture as RestlessFortressFactory's unit test).
-        // CreatureAttacksEvent.Attacker is typed Creature, so the unit-level
-        // event carries a dummy Creature in the attacker slot; the capture of
-        // the defender (Bob) is what resolution reads. (Live combat firing the
-        // event with the animated land itself as attacker rides the broader
-        // "a Land instance is never a Creature" combat-integration gap shared
-        // by EVERY Restless attack trigger — out of scope here; the BINDING +
-        // defender capture + drain are what this prod-path test asserts.)
-        var dummyAttacker = new Creature("dummy", "{0}", 1, 1);
-        var ev = new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(
-            attacker: dummyAttacker, defendingPlayerOrPlaneswalker: bob);
-        trigger.Condition.Matches(ev, trigger);
-
-        foreach (var e in trigger.Effects) e.Execute();
+        // CR 508.5 — the firing keeps the attack it triggered on.
+        trigger.IsTriggered(new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent((Permanent)live, bob))
+            .Should().BeTrue();
+        trigger.Resolve();
 
         bob.LifeTotal.Should().Be(bobBefore - 2,
-            "the captured defending player loses 2 life");
+            "the defending player loses 2 life");
         alice.LifeTotal.Should().Be(aliceBefore + 2, "you gain 2 life");
     }
 
@@ -685,8 +662,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         // No granted attack trigger before animating.
         live.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
@@ -730,8 +706,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -767,8 +742,7 @@ public class ManlandBinderPipelineTests
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
         var bob = facade.Bob;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -787,8 +761,11 @@ public class ManlandBinderPipelineTests
         // A card in Bob's graveyard; the agent picks it; resolution exiles it.
         var gyCard = new Creature("Goblin", "{R}", 1, 1, null, new[] { CardSubtype.Goblin });
         gyCard.SetOwner(bob);
-        bob.Zones.Graveyard.AddCard(gyCard); gyCard.SetZone(ZoneType.Graveyard);
+        facade.Place(bob, gyCard, ZoneType.Graveyard);
 
+        // CR 508.5, 603.3d — it fires on the attack, and then targets.
+        trigger.IsTriggered(new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent((Permanent)live, bob))
+            .Should().BeTrue();
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { gyCard });
         CollectAndExecute(trigger, Ctx(facade), agent);
@@ -813,8 +790,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -849,8 +825,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -887,8 +862,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -926,8 +900,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -962,8 +935,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -993,8 +965,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -1032,14 +1003,13 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Should().ContainSingle("the {X}{G} animate ability binds in prod").Subject;
 
         // GAP 2 — the X paid is threaded via ResolutionContext.ChosenX. Drive
-        // the effect with X = 5 (the same path AbilityActivator uses).
+        // the effect with X = 5 (the same path ActivationPipeline uses).
         var rctx = ResolutionContext.For(alice, agent: null, game: null, chosenTargets: null, chosenX: 5);
         foreach (var e in animate.Effects)
             await e.ExecuteAsync(rctx);
@@ -1083,8 +1053,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -1145,8 +1114,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<ManaCostCost>().Any());
@@ -1185,8 +1153,7 @@ public class ManlandBinderPipelineTests
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
         var bob = facade.Bob;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
         var bobGyBefore = bob.Zones.Graveyard.GetCards().Count();
 
         var trigger = live.Abilities.OfType<TriggeredAbility>().Single();
@@ -1224,8 +1191,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         // Three creature cards + one non-creature in Alice's graveyard.
         foreach (var c in new ICard[]
@@ -1236,11 +1202,11 @@ public class ManlandBinderPipelineTests
                  })
         {
             c.SetOwner(alice);
-            alice.Zones.Graveyard.AddCard(c); c.SetZone(ZoneType.Graveyard);
+            facade.Place(alice, c, ZoneType.Graveyard);
         }
         var instant = new Majik.Core.Cards.Instant("Shock", "{R}");
         instant.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(instant); instant.SetZone(ZoneType.Graveyard);
+        facade.Place(alice, instant, ZoneType.Graveyard);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Should().ContainSingle("the {3}{B}{G} animate ability binds in prod").Subject;
@@ -1259,15 +1225,13 @@ public class ManlandBinderPipelineTests
             Majik.Core.ValueObjects.ManaColor.Green,
         });
 
-        // CDA recomputes — add a fourth creature card → P/T becomes 4/4. In a
-        // real game a card reaching the graveyard rides a CardMovedEvent, which
-        // bumps the continuous-effects generation (invalidating the P/T cache);
-        // publish it here to mirror that (the test adds to the zone directly).
+        // CDA recomputes — add a fourth creature card → P/T becomes 4/4. The
+        // move's CardMovedEvent bumps the continuous-effects generation
+        // (invalidating the P/T cache).
         var wurm = new Creature("Wurm", "{4}{G}", 5, 5, null, new[] { CardSubtype.Wurm });
         wurm.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(wurm); wurm.SetZone(ZoneType.Graveyard);
-        facade.EventBus.Publish(new Majik.Core.Events.CardMovedEvent(
-            wurm, ZoneType.Library, ZoneType.Graveyard));
+        facade.Place(alice, wurm, ZoneType.Library);
+        facade.Game.Services.Zones.MoveCard(wurm, ZoneType.Library, ZoneType.Graveyard);
         facade.ContinuousEffects.Compute((Permanent)land)
             .Should().BeOfType<CreatureCharacteristics>().Subject.Power.Should().Be(4,
             "the CDA recomputes from the live graveyard creature count");
@@ -1296,8 +1260,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         var animate = live.Abilities.OfType<ActivatedAbility>()
             .Should().ContainSingle("the animate ability binds in prod").Subject;
@@ -1310,7 +1273,7 @@ public class ManlandBinderPipelineTests
         exileCost.CanPay(alice).Should().BeFalse("no land card in graveyard yet");
         var deadLand = new Land("Forest", new[] { CardSupertype.Basic }, new[] { CardSubtype.Forest });
         deadLand.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(deadLand); deadLand.SetZone(ZoneType.Graveyard);
+        facade.Place(alice, deadLand, ZoneType.Graveyard);
         exileCost.CanPay(alice).Should().BeTrue("a land card is now in the graveyard");
 
         // Resolution animates to a 3/4 Elemental, still a land.
@@ -1345,8 +1308,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
 
         // No granted cast trigger before animating.
         live.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
@@ -1399,8 +1361,7 @@ public class ManlandBinderPipelineTests
 
         var (facade, live) = BuildThroughProd(land, repo);
         var alice = facade.Alice;
-        alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        facade.Place(alice, land, ZoneType.Battlefield);
         land.Controller = alice;
         land.ActiveEffects = facade.ContinuousEffects; // IsEffectivelyCreature reads this
         land.HasSummoningSickness = false; // a land you've controlled since your last turn

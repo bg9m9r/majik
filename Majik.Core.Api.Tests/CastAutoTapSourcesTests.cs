@@ -40,12 +40,10 @@ public class CastAutoTapSourcesTests
 
         var forest1 = BuildBasicLand("Forest", CardSubtype.Forest, facade.Alice);
         var forest2 = BuildBasicLand("Forest", CardSubtype.Forest, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(forest1);
-        facade.Alice.Zones.Battlefield.AddCard(forest2);
+        facade.Place(facade.Alice, forest1, ZoneType.Battlefield);
+        facade.Place(facade.Alice, forest2, ZoneType.Battlefield);
 
-        facade.Alice.Zones.Library.RemoveCard(bear);
-        facade.Alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, bear, ZoneType.Hand);
 
         await facade.StartAsync();
         var aliceId = facade.Alice.Id;
@@ -81,11 +79,9 @@ public class CastAutoTapSourcesTests
             new ICard[] { bear }, Array.Empty<ICard>());
 
         var forest = BuildBasicLand("Forest", CardSubtype.Forest, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(forest);
+        facade.Place(facade.Alice, forest, ZoneType.Battlefield);
 
-        facade.Alice.Zones.Library.RemoveCard(bear);
-        facade.Alice.Zones.Hand.AddCard(bear);
-        bear.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, bear, ZoneType.Hand);
         facade.Alice.AddManaToPool(ManaCost.Parse("G"));
 
         await facade.StartAsync();
@@ -120,12 +116,10 @@ public class CastAutoTapSourcesTests
 
         var forest = BuildBasicLand("Forest", CardSubtype.Forest, facade.Alice);
         var mountain = BuildBasicLand("Mountain", CardSubtype.Mountain, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(forest);
-        facade.Alice.Zones.Battlefield.AddCard(mountain);
+        facade.Place(facade.Alice, forest, ZoneType.Battlefield);
+        facade.Place(facade.Alice, mountain, ZoneType.Battlefield);
 
-        facade.Alice.Zones.Library.RemoveCard(goblin);
-        facade.Alice.Zones.Hand.AddCard(goblin);
-        goblin.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, goblin, ZoneType.Hand);
 
         await facade.StartAsync();
         var aliceId = facade.Alice.Id;
@@ -150,37 +144,31 @@ public class CastAutoTapSourcesTests
     [Fact]
     public async Task Cast_InsufficientSources_FailsGracefully_NothingTapped()
     {
-        // {G}{G} but only one untapped Forest. Auto-select can't cover the
-        // cost → cast fails; the spell stays/returns to hand and NO land is
-        // tapped (atomicity — Pay simulates before committing).
+        // {G}{G} but only one untapped Forest: the cast is not offered, so the
+        // command is refused (CR 601.3) and NO land is tapped.
         var hydra = new Creature("Greenwheel Hydra", "GG", 3, 3);
         var facade = GameFacade.Create("Alice", "Bob",
             new ICard[] { hydra }, Array.Empty<ICard>());
 
         var forest = BuildBasicLand("Forest", CardSubtype.Forest, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(forest);
+        facade.Place(facade.Alice, forest, ZoneType.Battlefield);
 
-        facade.Alice.Zones.Library.RemoveCard(hydra);
-        facade.Alice.Zones.Hand.AddCard(hydra);
-        hydra.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, hydra, ZoneType.Hand);
 
         await facade.StartAsync();
         var aliceId = facade.Alice.Id;
 
-        await facade.SubmitAsync(new CastSpellCommand(
+        var cast = () => facade.SubmitAsync(new CastSpellCommand(
             CardInstanceId: hydra.InstanceId,
             TargetInstanceIds: Array.Empty<Guid>(),
             XValue: null,
             ModeIndex: null)
         { PlayerId = aliceId });
 
-        await facade.SubmitAsync(new ChooseManaCommand(Array.Empty<Guid>())
-        { PlayerId = aliceId });
-
+        await cast.Should().ThrowAsync<InvalidOperationException>().WithMessage("*not offered*");
         facade.Alice.Zones.Hand.GetCards().Should().Contain(hydra,
-            "auto-select couldn't cover {G}{G}, so the cast failed and the spell stays in hand.");
-        forest.IsTapped.Should().BeFalse(
-            "atomicity — Pay simulates before tapping, so a failed pay leaves the land untapped.");
+            "{G}{G} cannot be paid, so the spell stays in hand.");
+        forest.IsTapped.Should().BeFalse("a refused cast taps nothing.");
         facade.Alice.ManaPool.IsEmpty.Should().BeTrue("no mana was generated for a failed cast.");
     }
 
@@ -194,7 +182,6 @@ public class CastAutoTapSourcesTests
             subtypes: new[] { subtype });
         land.SetOwner(controller);
         land.ChangeController(controller);
-        land.SetZone(ZoneType.Battlefield);
         OracleManaBinder.BindBasicLandMana(land, controller);
         return land;
     }

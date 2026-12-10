@@ -5,6 +5,7 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 
@@ -18,7 +19,7 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Counters;
 /// indestructible), plus the broader "gains [kw1] and [kw2]" pattern.
 ///
 /// v1 stub: parse up to two keywords from the known set and register a
-/// GrantKeywordUntilEndOfTurnEffect for each on the target creature.
+/// AbilityEffects.GrantUntilEndOfTurn for each on the target creature.
 /// </summary>
 public sealed class MultiKeywordGrantTilEotTemplate : ISpellTemplate
 {
@@ -55,15 +56,15 @@ public sealed class MultiKeywordGrantTilEotTemplate : ISpellTemplate
         var resolver = ctx.Resolver;
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
             EffectFactory: param =>
             {
                 var target = resolver(param.Targets[0][0]);
                 return new IEffect[] { new Effect($"grants {kw1} + {kw2} EOT", () =>
                 {
-                    if (target is not Creature c || c.ActiveEffects is null) return;
-                    c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, kw1));
-                    c.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(c, kw2));
+                    if (target is not Permanent c || !c.IsEffectivelyCreature() || c.ActiveEffects is null) return;
+                    c.ActiveEffects.Register(AbilityEffects.GrantUntilEndOfTurn(c, kw1));
+                    c.ActiveEffects.Register(AbilityEffects.GrantUntilEndOfTurn(c, kw2));
                 }) };
             });
     }

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Prophetic Prism	hash	9fffed6dc38ed1a6	
+Prophetic Prism	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Prophetic Prism	1	family:enters-draw(1)	When this artifact enters, draw a card.
+Prophetic Prism	2	family:pay-and-tap-for-mana(1;any color)	{1}, {T}: Add one mana of any color.

@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -50,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///        picks one of the controller's nonland permanents (CR 109.5 — "you
 ///        control"; the land filter is CR 305.1 — a Land card is not a legal
 ///        sacrifice here) via <see cref="IPlayerAgent.ChooseFromBattlefieldAsync"/>
-///        and sacrifices it through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>
+///        and sacrifices it through <see cref="Fx.Sacrifice(ICard)"/>
 ///        (publishes the CR 701.16 <see cref="PermanentSacrificedEvent"/> so
 ///        aristocrat payoffs observe it). A decline OR no nonland permanents to
 ///        sacrifice skips the reflexive clause entirely (CR 603.2.2).
@@ -181,10 +182,9 @@ public static class FelotharDawnOfTheAbzanFactory
         {
             var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
             // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-            var controller = card.Controller ?? owner;
+            var controller = ctx.You(card);
 
-            var agent = ctx.AgentFor(controller);
-            if (agent == null) return; // no decision-maker → "you may" defaults to declining.
+            if (!ctx.Decisions.IsSeated(controller)) return; // no decision-maker → "you may" defaults to declining.
 
             // 1. "you may sacrifice a nonland permanent" (CR 601.2b — optional;
             //    the reflexive clause is gated behind actually taking it). CR
@@ -196,8 +196,8 @@ public static class FelotharDawnOfTheAbzanFactory
             var fodder = SacrificeChoice.Eligible(controller, c => !c.HasType(CardType.Land));
             if (fodder.Count == 0) return; // nothing to sacrifice → the "may" can't be taken.
 
-            var wantsTo = await agent
-                .ChooseYesNoAsync(ctx.Game, "Sacrifice a nonland permanent?", CardName, ctx.Ct)
+            var wantsTo = await ctx.Decisions
+                .MayAsync(controller, ctx.Game, "Sacrifice a nonland permanent?", BotIntent.Buff, CardName, ctx.Ct)
                 .ConfigureAwait(false);
             if (!wantsTo) return;
 
@@ -213,7 +213,7 @@ public static class FelotharDawnOfTheAbzanFactory
                     // CR 701.21 — sacrifice the chosen permanent. The
                     // event-publishing overload when a bus is present so the
                     // PermanentSacrificedEvent fires (aristocrat payoffs observe it).
-                    if (eventBusInPlay != null) Fx.Sacrifice(sacrificed, controller, eventBusInPlay);
+                    if (eventBusInPlay != null) Fx.Sacrifice(sacrificed);
                     else Fx.Sacrifice(sacrificed);
                     return true;
                 },
@@ -229,7 +229,7 @@ public static class FelotharDawnOfTheAbzanFactory
                     {
                         new Effect("Put a +1/+1 counter on each creature you control", rc =>
                         {
-                            foreach (var creature in controller.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                            foreach (var creature in controller.Zones.Battlefield.GetCards().Creatures().ToList())
                                 CountersService.Add(creature, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements), eventBusInPlay);
                             return ValueTask.CompletedTask;
                         }),

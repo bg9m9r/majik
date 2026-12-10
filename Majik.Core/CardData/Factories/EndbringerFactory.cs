@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -49,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 ///   target is still a creature on the battlefield (CR 608.2b) and registers
 ///   BOTH a <see cref="CombatRestriction.CannotAttack"/> and a
 ///   <see cref="CombatRestriction.CannotBlock"/>
-///   <see cref="CombatRestrictionEffect"/> on the target's
+///   <c>RuleEffects.Cant</c> on the target's
 ///   <see cref="Permanent.ActiveEffects"/> (default EOT expiry — the printed
 ///   "this turn", CR 514.2). Same posture as Earthshaker Khenra's
 ///   "can't block this turn".
@@ -165,12 +166,7 @@ public static class EndbringerFactory
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn),
+                TargetRequest.For(TargetSpec.AnyTarget(), BotIntent.Burn),
             },
             rebindSafe: true));
 
@@ -181,7 +177,7 @@ public static class EndbringerFactory
         // "target creature" TargetRequest. Resolution rechecks the chosen
         // target is still a creature on the battlefield (CR 608.2b —
         // illegal-on-resolution fails silently) and registers BOTH a
-        // CannotAttack and a CannotBlock CombatRestrictionEffect on the
+        // CannotAttack and a CannotBlock RuleEffects.Cant on the
         // target's ContinuousEffectsService (default EOT expiry — the
         // printed "this turn", CR 514.2). The combat validator queries those
         // restrictions directly. When ActiveEffects is null (shape tests),
@@ -202,7 +198,7 @@ public static class EndbringerFactory
             {
                 if (ctx.ChosenTargets.Count == 0
                     || ctx.ChosenTargets[0].Count == 0
-                    || ctx.ChosenTargets[0][0] is not Creature target)
+                    || ctx.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                 {
                     return ValueTask.CompletedTask;
                 }
@@ -213,9 +209,9 @@ public static class EndbringerFactory
                 if (target.ActiveEffects == null) return ValueTask.CompletedTask;
 
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(CombatRestriction.CannotAttack, target));
+                    RuleEffects.Cant(CombatRestriction.CannotAttack, target));
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(CombatRestriction.CannotBlock, target));
+                    RuleEffects.Cant(CombatRestriction.CannotBlock, target));
                 return ValueTask.CompletedTask;
             });
 
@@ -230,12 +226,7 @@ public static class EndbringerFactory
             effects: new IEffect[] { cantAttackOrBlockEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal),
             },
             rebindSafe: true));
 

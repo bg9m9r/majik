@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -57,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Real agent-driven target prompt</b>: production callers wire
 ///   <see cref="TriggeredAbility.SetChosenTargets"/> from an agent prompt
 ///   before triggers resolve via the
-///   <see cref="TargetRequest.CandidateGatherer"/>. The factory falls back to
+///   target filter. The factory falls back to
 ///   the first legal target deterministically when no agent picked — same
 ///   posture as <see cref="ReclamationSageFactory"/>.
 /// - <b>Target legality in ActionValidator</b>: the validator does not filter
@@ -111,9 +112,9 @@ public static class AcidicSlimeFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact, enchantment, or land",
-            () => ResolveDestroy(owner, etb));
+            rc => ResolveDestroy(rc.You(card), etb));
 
         etb = new TriggeredAbility(
             source: card,
@@ -124,17 +125,10 @@ public static class AcidicSlimeFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact, enchantment, or land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: GatherTargets(owner).Cast<object>().ToList(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(IsLegalTarget)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact, enchantment, or land"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);
@@ -155,14 +149,14 @@ public static class AcidicSlimeFactory
     /// <summary>
     /// Snapshot the controller-visible legal-target set at trigger-creation
     /// time. Production callers refresh via
-    /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
+    /// target filter at resolution.
     /// </summary>
-    private static IReadOnlyList<ICard> GatherTargets(Player owner) =>
+    private static IReadOnlyList<ICard> GatherTargets(Player you) =>
         // Conservatively scan the controller's battlefield only — additional
-        // opponents become visible once a game-scoped CandidateGatherer
+        // opponents become visible once a game-scoped target filter
         // context is supplied. Keeps this overload safe for shape tests where
         // no game context exists.
-        owner.Zones.Battlefield.GetCards().Where(IsLegalTarget).ToList();
+        you.Zones.Battlefield.GetCards().Where(IsLegalTarget).ToList();
 
     /// <summary>
     /// Resolve the ETB destroy. Honours
@@ -173,7 +167,7 @@ public static class AcidicSlimeFactory
     /// still a legal artifact / enchantment / land on the battlefield
     /// (CR 608.2b) before destroying (CR 701.7).
     /// </summary>
-    private static void ResolveDestroy(Player owner, TriggeredAbility? etb)
+    private static void ResolveDestroy(Player you, TriggeredAbility? etb)
     {
         Permanent? picked = null;
 
@@ -190,7 +184,7 @@ public static class AcidicSlimeFactory
         //    controller's battlefield (no-agent dispatcher posture). The
         //    trigger's gatherer needs a live GameContext we don't have
         //    here, so we fall back to the controller-scoped snapshot.
-        picked ??= GatherTargets(owner).OfType<Permanent>().FirstOrDefault();
+        picked ??= GatherTargets(you).OfType<Permanent>().FirstOrDefault();
 
         if (picked == null) return;
 

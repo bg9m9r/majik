@@ -9,7 +9,9 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Tests.Game;
@@ -22,36 +24,29 @@ public class LiveBoundSpellShapeTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly Majik.Core.Effects.ContinuousEffectsService _effects;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Effects.ContinuousEffectsService _effects => _game.Services.Effects;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public LiveBoundSpellShapeTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _effects = new Majik.Core.Effects.ContinuousEffectsService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     private Creature Bear(Player owner, int power = 2, int toughness = 2)
     {
-        var c = new Creature("Bear", "{1}{G}", power, toughness);
-        c.SetOwner(owner); c.SetController(owner); c.ActiveEffects = _effects;
-        owner.Zones.Battlefield.AddCard(c); c.SetZone(ZoneType.Battlefield);
-        return c;
+        return _game.Place(owner, new Creature("Bear", "{1}{G}", power, toughness));
     }
 
     private (ICard Card, SpellDefinition Def) Live(string name)
     {
-        var card = NamedCardFactory.Create(name, _alice);
-        card.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(card);
+        var card = _game.Place(_alice, name, ZoneType.Hand);
         var def = SpellDefinitionResolverFactory.Create(Repo, effects: _effects, eventBus: _bus, zones: _zones)!(card, _alice, _stack)!;
         return (card, def);
     }
@@ -69,7 +64,7 @@ public class LiveBoundSpellShapeTests
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { bear });
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, card, def, agent, Ctx());
         await _resolver.ResolveTopAsync(_stack);
 
@@ -98,8 +93,7 @@ public class LiveBoundSpellShapeTests
     private Enchantment Saga(int lore, List<int> chapters)
     {
         var saga = new Enchantment("Test Saga", "{2}{R}");
-        saga.SetOwner(_alice); saga.SetController(_alice); saga.ActiveEffects = _effects;
-        _alice.Zones.Battlefield.AddCard(saga); saga.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, saga);
         saga.AttachSagaState(new Majik.Core.CardData.Sagas.SagaState(saga, 3, chapters.Add));
         if (lore > 0) saga.Counters.Add(Majik.Core.Counters.CounterType.Loyalty, lore);
         return saga;
@@ -116,7 +110,7 @@ public class LiveBoundSpellShapeTests
         var agent = new ScriptedAgent();
         agent.QueueModes(1);
         agent.QueueTargets(new object[] { saga });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, card, def, agent, Ctx());
         await _resolver.ResolveTopAsync(_stack);
 
@@ -130,17 +124,16 @@ public class LiveBoundSpellShapeTests
         var chapters = new List<int>();
         var saga = Saga(1, chapters);
         var theirs = new Enchantment("Their Saga", "{2}{R}");
-        theirs.SetOwner(_bob); theirs.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(theirs); theirs.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, theirs);
         theirs.AttachSagaState(new Majik.Core.CardData.Sagas.SagaState(theirs, 3));
         var (card, def) = Live("Clash of the Eikons");
         var request = def.TargetRequests.Single(r => r.ModeIndex == 2);
-        request.ResolveCandidates(Ctx()).Should().ContainSingle().Which.Should().Be(saga, "a Saga you control");
+        request.CandidatesIn(Ctx()).Should().ContainSingle().Which.Should().Be(saga, "a Saga you control");
 
         var agent = new ScriptedAgent();
         agent.QueueModes(2);
         agent.QueueTargets(new object[] { saga });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         await _flow.CastAsync(_alice, card, def, agent, Ctx());
         await _resolver.ResolveTopAsync(_stack);
 
@@ -148,13 +141,7 @@ public class LiveBoundSpellShapeTests
         chapters.Should().ContainSingle().Which.Should().Be(2, "CR 714.2b — chapter II triggers");
     }
 
-    private T OnField<T>(T card, Player owner) where T : Card
-    {
-        card.SetOwner(owner); card.SetController(owner);
-        if (card is Permanent p) p.ActiveEffects = _effects;
-        owner.Zones.Battlefield.AddCard(card); card.SetZone(ZoneType.Battlefield);
-        return card;
-    }
+    private T OnField<T>(T card, Player owner) where T : Card => _game.Place(owner, card);
 
     private IReadOnlyList<object> Pool(TargetRequest r) =>
         Majik.Core.Targeting.TargetCollection.ResolveLivePool(r, Ctx(), synthesizeWhenEmpty: true);
@@ -181,7 +168,7 @@ public class LiveBoundSpellShapeTests
         var (card, def) = Live("Shatter");
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { rune });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         // CR 601.2c: the target is already illegal when the spell is cast, so
         // the cast is reversed and nothing happens to the target (#3667).
         var cast = () => _flow.CastAsync(_alice, card, def, agent, Ctx());

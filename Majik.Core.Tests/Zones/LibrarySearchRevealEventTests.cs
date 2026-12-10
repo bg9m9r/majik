@@ -10,6 +10,8 @@ using Majik.Core.Random;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Zones;
 
@@ -33,8 +35,9 @@ namespace Majik.Core.Tests.Zones;
 [Collection(nameof(StaticRegistryCollection))]
 public class LibrarySearchRevealEventTests : IDisposable
 {
-    private readonly Player _alice;
-    private readonly EventBus _bus;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
     private readonly List<CardRevealedEvent> _reveals = new();
 
     public LibrarySearchRevealEventTests()
@@ -46,8 +49,6 @@ public class LibrarySearchRevealEventTests : IDisposable
         EventBusRegistry.SetDefault(null);
         GameRandomRegistry.SetDefault(new GameRandom(seed: 0));
 
-        _alice = new Player("Alice");
-        _bus = new EventBus();
         _bus.Subscribe<CardRevealedEvent>(_reveals.Add);
         EventBusRegistry.SetDefault(_bus);
     }
@@ -61,12 +62,12 @@ public class LibrarySearchRevealEventTests : IDisposable
         EventBusRegistry.SetDefault(null);
     }
 
-    private sealed class FixedPickAgent : IPlayerAgent
+    private sealed class FixedPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public ICard? PickToReturn { get; init; }
 
         public Task<ICard?> ChooseLibraryPickAsync(
-            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default) => Task.FromResult(PickToReturn);
 
         public Task<ICard?> ChooseFromRevealedAsync(GameContext? ctx, IReadOnlyList<ICard> revealed, IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct = default) => throw new NotImplementedException();
@@ -77,7 +78,7 @@ public class LibrarySearchRevealEventTests : IDisposable
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotImplementedException();
@@ -86,8 +87,8 @@ public class LibrarySearchRevealEventTests : IDisposable
 
     private Creature SeedLibraryWith(string name)
     {
-        var c = new Creature(name, "{1}{G}", 2, 2) { Owner = _alice, Zone = ZoneType.Library };
-        _alice.Zones.Library.AddCard(c);
+        var c = new Creature(name, "{1}{G}", 2, 2) { Owner = _alice };
+        _game.Place(_alice, c, ZoneType.Library);
         return c;
     }
 
@@ -173,12 +174,12 @@ public class LibrarySearchRevealEventTests : IDisposable
             new[] { Majik.Core.Cards.Types.CardSubtype.Forest });
         forest.SetOwner(_alice);
         forest.SetController(_alice);
-        _alice.Zones.Library.AddCard(forest);
+        _game.Place(_alice, forest, ZoneType.Library);
         AgentRegistry.Set(_alice, new DeterministicBotAgent());
 
         var spell = Majik.Core.CardData.Factories.SylvanScryingFactory.BuildSpellDefinition(_alice);
         foreach (var fx in spell.EffectFactory(new ChosenSpellParams(
-            null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty)))
+            null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty)))
         {
             fx.Execute();
         }
@@ -200,7 +201,7 @@ public class LibrarySearchRevealEventTests : IDisposable
 
         var spell = Majik.Core.CardData.Factories.ProfaneTutorFactory.BuildSpellDefinition(_alice);
         foreach (var fx in spell.EffectFactory(new ChosenSpellParams(
-            null, null, Array.Empty<IReadOnlyList<object>>(), ManaPayment.Empty)))
+            null, null, Array.Empty<IReadOnlyList<object>>(), PaymentPlan.Empty)))
         {
             fx.Execute();
         }

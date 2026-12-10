@@ -10,6 +10,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -33,7 +34,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="AdditionalCost.Tap"/> + <see cref="AdditionalCost.PayLife"/>(3)
 ///   + <see cref="AdditionalCost.Sacrifice"/>(self) (CR 118 / 701.16 / 119.3).
 ///   The reanimation target is a creature CARD in the controller's graveyard
-///   (CR 110.4); chosen via a <see cref="TargetRequest"/> + CandidateGatherer
+///   (CR 110.4); chosen via a <see cref="TargetRequest"/> + target filter
 ///   and read at resolution from <see cref="ResolutionContext.ChosenTargets"/>
 ///   (CR 601.2c), re-validated per CR 608.2b. Sorcery-speed (CR 117.1a / 307.5).
 ///   <para>
@@ -125,7 +126,8 @@ public static class PriestOfFellRitesFactory
         card.SetController(owner);
 
         AddReanimationAbility(card, owner);
-        AddUnearthAbility(card, owner, zoneService, triggers);
+        // Unearth (CR 702.84) is bound from the keyword line for every card
+        // that prints it: Majik.Core.Keywords.Unearth, by KeywordBinder.
 
         return card;
     }
@@ -145,21 +147,12 @@ public static class PriestOfFellRitesFactory
         // CR 601.2c — the chosen target is read at resolution from
         // ResolutionContext.ChosenTargets[0][0]; the candidate pool is the
         // controller's graveyard creature CARDS (CR 110.4).
-        //
-        // agatha-mother-of-runes-style-controller-scoped-candidate-gatherer-tail —
-        // the gatherer is a re-homeable ControllerScopedGatherer
-        // (TargetRequest.ControllerScoped) rather than a closure that captures
-        // `card`/`owner`: the controller flows in as the `who` argument (never
-        // captured), so RebindTo re-scopes "from YOUR graveyard" onto a new
-        // bearer's controller (Agatha's Soul Cauldron, CR 707.2 / 613.1f) with
-        // no behavioural drift — matching the Tap / Sacrifice costs that already
-        // re-home via AdditionalCost.RebindSource (Stage 1).
-        var targetRequest = TargetRequest.ControllerScoped(
-            description: "target creature card from your graveyard",
-            minTargets: 1,
-            maxTargets: 1,
-            controller: card.Controller ?? owner,
-            select: (who, _) => GraveyardCreatureCards(who));
+        // "Your" is whoever is choosing (CR 109.5), so a re-homed ability
+        // (Agatha's Soul Cauldron, CR 707.2 / 613.1f) needs nothing rebound.
+        var targetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature card from your graveyard",
+                    static view => GraveyardCreatureCards(view.Viewer)));
 
         var reanimateEffect = new Effect(
             $"{CardName}: return target creature card from your graveyard to the battlefield",
@@ -225,98 +218,4 @@ public static class PriestOfFellRitesFactory
             .Where(c => c.HasType(CardType.Creature))
             .Cast<object>()
             .ToList();
-
-    // -----------------------------------------------------------------------
-    // Unearth {3}{W}{B} — CR 702.84. Graveyard-activated, sorcery-speed.
-    // Returns this card from graveyard → battlefield, grants Haste, registers
-    // a delayed end-step EXILE. Mirrors ScrapworkMutt / Hellspark Elemental.
-    // -----------------------------------------------------------------------
-    private static void AddUnearthAbility(
-        Creature card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
-    {
-        var unearthEffect = Effect.WithContext(
-            $"{CardName}: unearth — return from graveyard, gain haste, exile next end step",
-            rc => ResolveUnearth(card, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Triggers(rc, triggers)));
-
-        card.AddAbility(new ActivatedAbility(
-            source: card,
-            controller: owner,
-            costs: new ICost[] { new ManaCostCost(UnearthCost) },
-            effects: new IEffect[] { unearthEffect },
-            // CR 702.84a — "Unearth only as a sorcery."
-            sorcerySpeed: true) { ActivatedFrom = Majik.Core.Zones.ZoneType.Graveyard });
-    }
-
-    /// <summary>
-    /// CR 702.84 — resolve the Unearth activation. Returns the card from its
-    /// owner's graveyard to the battlefield under the controller's control,
-    /// grants Haste (CR 702.10 / 613.1c), clears summoning sickness, and (when
-    /// <paramref name="triggers"/> is supplied) registers a one-shot delayed
-    /// end-step trigger that EXILES the creature (CR 702.84c). No-ops cleanly
-    /// when the card is not in its owner's graveyard.
-    /// </summary>
-    private static void ResolveUnearth(
-        Creature card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
-    {
-        if (card.Zone != ZoneType.Graveyard) return;
-        if (card.Owner == null || !ReferenceEquals(card.Owner, owner)) return;
-        if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
-
-        // Graveyard → battlefield (CR 702.84a). ZoneService routes the publish
-        // so ETB triggers fire (CR 603.6a).
-        if (zoneService != null)
-        {
-            zoneService.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
-        }
-        else
-        {
-            owner.Zones.Graveyard.RemoveCard(card);
-            owner.Zones.Battlefield.AddCard(card);
-            card.SetZone(ZoneType.Battlefield);
-            card.SetController(owner);
-        }
-
-        // "It gains haste." CR 702.84a / CR 613.1c (Layer 6).
-        if (card.ActiveEffects != null)
-        {
-            card.ActiveEffects.Register(new GrantKeywordUntilEndOfTurnEffect(card, Haste));
-        }
-        card.HasSummoningSickness = false;
-
-        // "Exile it at the beginning of the next end step." CR 702.84c / 603.7.
-        if (triggers == null) return;
-
-        var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var exileEffect = Effect.WithContext(
-            $"{CardName}: unearth — exile at next end step",
-            rc =>
-            {
-                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
-                if (card.Zone != ZoneType.Battlefield) return;
-                var bfPlayer = card.Controller ?? owner;
-                if (!bfPlayer.Zones.Battlefield.GetCards().Contains(card)) return;
-                var exileOwner = card.Owner ?? owner;
-
-                if (zoneServiceInPlay != null)
-                {
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, bfPlayer);
-                }
-                else
-                {
-                    bfPlayer.Zones.Battlefield.RemoveCard(card);
-                    exileOwner.Zones.Exile.AddCard(card);
-                    card.SetZone(ZoneType.Exile);
-                }
-            });
-
-        var delayedExile = new DelayedTriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: new EventTriggerCondition<StepStartedEvent>(
-                (e, _) => e.StepType == StepStateType.End
-                          && e.Timestamp > resolvedAt),
-            effects: new IEffect[] { exileEffect });
-
-        triggers.RegisterDelayed(delayedExile);
-    }
 }

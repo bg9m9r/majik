@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -150,14 +151,9 @@ public static class LordSkitterSewerKingFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    // CR 115.1a — "up to one target" is an optional target:
-                    // MinTargets 0, MaxTargets 1.
-                    Description: "up to one target card in an opponent's graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: System.Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(
+                    TargetSpec.Target("up to one target card in an opponent's graveyard", min: 0, max: 1),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(ratEntersTrigger);
@@ -172,7 +168,8 @@ public static class LordSkitterSewerKingFactory
         // ----------------------------------------------------------------
         var beginCombatEffect = Effect.WithContext(
             $"{CardName}: at beginning of combat, create a 1/1 black Rat token that can't block",
-            rc => CreateRatToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            // CR 603.3a (#4225) — "you" is the resolving ability's controller.
+            rc => CreateRatToken(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var beginCombatTrigger = new TriggeredAbility(
             source: card,

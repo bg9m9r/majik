@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 /// combat-damage→Treasure trigger nor a leaves-the-battlefield draw, so they
 /// follow the established Aura-grant patterns of
 /// <see cref="EtherealArmorFactory"/> (granted keyword via
-/// <see cref="AttachedBoostEffect"/>), <see cref="CuriosityFactory"/> /
+/// <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>), <see cref="CuriosityFactory"/> /
 /// <see cref="RagavanNimblePilfererFactory"/> (combat-damage→token trigger),
 /// and <see cref="FalkenrathNobleFactory"/> (dies trigger via
 /// <see cref="CardMovedEvent"/> Battlefield→Graveyard).
@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Enchant creature" — CR 702.5b / 303.4c). On resolution the aura enters
 ///   already attached to the chosen creature (CR 303.4f).
 /// - <b>Granted Menace (CR 702.111)</b>: a keyword-only
-///   <see cref="AttachedBoostEffect"/> (CR 613 Layer 6) granting "Menace" to
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> (CR 613 Layer 6) granting "Menace" to
 ///   the enchanted creature. Reads <see cref="Permanent.AttachedTo"/>
 ///   dynamically and gates on the aura being on the battlefield AND attached
 ///   (its <c>IsActive</c> check) — inert while unattached.
@@ -140,7 +140,7 @@ public static class StickyFingersFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
                 power: 0,
                 toughness: 0,
@@ -169,12 +169,12 @@ public static class StickyFingersFactory
         // Treasure is created under the enchanted creature's controller
         // (CR 603.3c — the granted ability's controller).
         // ----------------------------------------------------------------
-        var treasureEffect = new Effect(
+        var treasureEffect = Effect.WithContext(
             $"{CardName}: enchanted creature dealt combat damage to a player — create a Treasure token",
-            () =>
+            ctx =>
             {
                 var enchanted = lastBearer ?? card.AttachedTo as Creature;
-                var controller = enchanted?.Controller ?? card.Controller ?? owner;
+                var controller = enchanted?.Controller ?? ctx.You(card);
                 TokenFactory.CreateTreasure(controller);
             });
 
@@ -197,18 +197,17 @@ public static class StickyFingersFactory
         // ----------------------------------------------------------------
         // Aura's own dies trigger — CR 603.6e (leaves-the-battlefield ability).
         //   "When enchanted creature dies, draw a card."
-        // Detected as a CardMovedEvent Battlefield→Graveyard whose moved card is
-        // the (last-known) enchanted creature. CR 603.6e: the ability looks back
-        // in time at the game state immediately before the creature left — so we
-        // match against the captured bearer (robust to whether the SBA detach in
-        // CR 704.5n runs before or after the move event fires). Draw is for the
-        // aura's controller (CR 121.3).
+        // Detected as a CardMovedEvent Battlefield→Graveyard of a creature this
+        // Aura was attached to as it left (CR 603.10a). An Aura that had already
+        // left, or moved elsewhere, does not match. Draw is for the aura's
+        // controller (CR 121.3).
         // ----------------------------------------------------------------
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: enchanted creature died — draw a card",
-            () =>
+            rc =>
             {
-                var drawFor = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — "you" is the Aura's controller as it resolves.
+                var drawFor = rc.You(card);
                 DrawOne(drawFor);
             });
 
@@ -220,10 +219,7 @@ public static class StickyFingersFactory
                 if (e.FromZone != ZoneType.Battlefield) return false;
                 if (e.ToZone != ZoneType.Graveyard) return false;
 
-                // Refresh the captured bearer first so a same-tick attach is
-                // observed, then match the moved card against the bearer.
-                var bearer = CurrentBearer() ?? lastBearer;
-                return bearer != null && ReferenceEquals(e.Card, bearer);
+                return e.LeftWithAttached(card);
             }),
             // Active in Battlefield (aura still on the battlefield at the moment
             // the bearer's move event fires) and Graveyard (self-death edge —
@@ -265,12 +261,6 @@ public static class StickyFingersFactory
     /// </summary>
     private static void DrawOne(Player player)
     {
-        var top = player.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            player.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(player, top);
+        Fx.DrawCards(player, 1);
     }
 }

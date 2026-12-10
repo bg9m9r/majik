@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -194,7 +195,7 @@ public class SettleTheWreckageTests : IDisposable
             ModeIndex: 0,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { targetPlayer } },
-            Mana: Majik.Core.Players.Agents.ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
@@ -221,10 +222,10 @@ public class SettleTheWreckageTests : IDisposable
         return l;
     }
 
-    private sealed class DecliningPickAgent : IPlayerAgent
+    private sealed class DecliningPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
-            Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
 
@@ -242,7 +243,7 @@ public class SettleTheWreckageTests : IDisposable
             => throw new NotSupportedException();
         public Task<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> OrderTriggersAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(Majik.Core.Game.GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(Majik.Core.Game.GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => throw new NotSupportedException();
@@ -254,10 +255,10 @@ public class SettleTheWreckageTests : IDisposable
             => throw new NotSupportedException();
     }
 
-    private sealed class ThrowingPickAgent : IPlayerAgent
+    private sealed class ThrowingPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
-            Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel,
+            Majik.Core.Game.GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional,
             CancellationToken ct = default)
             => throw new InvalidOperationException(
                 "Tutor should not be offered when no attackers were exiled.");
@@ -276,7 +277,7 @@ public class SettleTheWreckageTests : IDisposable
             => throw new NotSupportedException();
         public Task<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> OrderTriggersAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(Majik.Core.Game.GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(Majik.Core.Game.GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(Majik.Core.Game.GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => throw new NotSupportedException();

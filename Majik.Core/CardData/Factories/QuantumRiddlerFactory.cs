@@ -158,11 +158,11 @@ public static class QuantumRiddlerFactory
         // library → hand; empty-library stamps the SBA loss marker per
         // CR 120.3 / 704.5b). Same shape as Silvergill Adept's ETB.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: controller draws a card on ETB",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Fx.DrawCards(controller, 1);
             });
 
@@ -263,8 +263,10 @@ public sealed class QuantumRiddlerDrawReplacementEffect
 /// draw instruction (CR 616.1c — the bus's per-intent dedup guarantees
 /// this, avoiding an unbounded +1 cascade).
 /// </summary>
-public sealed class QuantumRiddlerDrawCountReplacement : IReplacementEffect<DrawCountIntent>
+public sealed class QuantumRiddlerDrawCountReplacement : IReplacementEffect<DrawCountIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => _source;
+
     private readonly Player _controller;
     private readonly ICard _source;
 

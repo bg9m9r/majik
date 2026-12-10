@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -22,8 +23,8 @@ namespace Majik.Core.CardData.Factories;
 ///    Whenever you tap a creature for mana, add an additional {G}."
 ///
 /// ## Implemented
-/// - Correct name, type (Creature), no enum-backed subtype (printed
-///   "Badger Mole" has no CardSubtype value), mana cost ({G}),
+/// - Correct name, type (Creature), subtypes Badger and Mole
+///   (printed "Badger Mole", CR 205.3m; #4128), mana cost ({G}),
 ///   power/toughness (2/2).
 /// - <b>Earthbend 1 ETB</b> (CR 701.59 / 603.6a): an ETB
 ///   <see cref="TriggeredAbility"/> with a unified
@@ -56,7 +57,8 @@ public static class BadgermoleCubFactory
     public const string CardName = "Badgermole Cub";
 
     public static CardDef Define() => CardDef
-        .Creature(CardName, "{1}{G}", power: 2, toughness: 2);
+        .Creature(CardName, "{1}{G}", power: 2, toughness: 2)
+        .WithSubtypes(CardSubtype.Badger, CardSubtype.Mole);
 
     /// <summary>
     /// Build Badgermole Cub with its Earthbend-1 ETB trigger attached. Used by
@@ -89,9 +91,9 @@ public static class BadgermoleCubFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Badgermole Cub — earthbend 1 (animate target land you control)",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
 
@@ -108,7 +110,7 @@ public static class BadgermoleCubFactory
                 // controls on the battlefield at resolution.
                 if (land.Zone != ZoneType.Battlefield) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // Earthbend 1 (CR 701.59). The live CES drives the animate
                 // continuous effect; EarthbendAction falls back to the land's
@@ -125,25 +127,18 @@ public static class BadgermoleCubFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    // "target land you control" — only the controller's lands.
-                    // Filter on the land TYPE, not the Land C# class, so a Land
-                    // Creature the controller controls (Dryad Arbor, built as a
-                    // Creature instance) is offered too (CR 701.59 / 115.4).
-                    CandidateGatherer: ctx =>
-                    {
-                        var controller = card.Controller ?? owner;
-                        return controller.Zones.Battlefield.GetCards()
-                            .OfType<Permanent>()
-                            .Where(p => p.HasType(CardType.Land))
-                            .Cast<object>()
-                            .ToList();
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target land you control",
+                        static view => {
+                            var controller = view.Viewer;
+                            return controller.Zones.Battlefield.GetCards()
+                                .OfType<Permanent>()
+                                .Where(p => p.HasType(CardType.Land))
+                                .Cast<object>()
+                                .ToList();
+                        }),
+                    BotIntent.None),
             });
 
         card.AddAbility(etbTrigger);
@@ -160,10 +155,10 @@ public static class BadgermoleCubFactory
         var bonusGreen = ManaCost.Parse("G");
         Player? pendingController = null;
 
-        var tapCondition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, _) =>
+        var tapCondition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, ability) =>
         {
             // "you tap" — the activator must be the cub's current controller.
-            var you = card.Controller ?? owner;
+            var you = Triggers.You(ability, owner);
             if (!ReferenceEquals(e.Player, you)) return false;
             // "a creature for mana" — the tapped source must be a creature.
             // Use IsEffectivelyCreature() rather than `is Creature` so that
@@ -174,13 +169,13 @@ public static class BadgermoleCubFactory
             return true;
         });
 
-        var addGreenEffect = new Effect(
+        var addGreenEffect = Effect.WithContext(
             "Badgermole Cub — add an additional {G}",
-            () =>
+            rc =>
             {
                 var controller = pendingController;
                 pendingController = null;
-                controller?.AddManaToPool(bonusGreen);
+                controller?.AddManaToPool(bonusGreen, rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var tapTrigger = new TriggeredAbility(

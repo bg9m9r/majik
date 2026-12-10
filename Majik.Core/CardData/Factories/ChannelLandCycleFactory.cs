@@ -2,8 +2,10 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -47,7 +49,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="Rules.ActionValidator.ValidateActivateAbility"/> does
 ///   NOT introspect the source's zone for activations, so non-battlefield
 ///   activations are not blocked at the validator surface.
-/// - <see cref="Services.AbilityActivator"/> doesn't gate on the source
+/// - <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> doesn't gate on the source
 ///   zone either — it puts the ability on the stack after costs are paid.
 ///
 /// The combination is exactly Channel: the discard-self cost provides the
@@ -67,7 +69,7 @@ namespace Majik.Core.CardData.Factories;
 ///   TargetRequest; resolves to <see cref="Primitives.Fx.MoveToGraveyard"/>
 ///   with <see cref="ZoneMoveReason.Destroy"/>. The "attacking or blocking"
 ///   gate is now LIVE — the candidate gatherer reads the per-game
-///   <see cref="Majik.Core.Combat.CombatMembershipRegistry"/> (the set
+///   <see cref="Majik.Core.Combat.CombatState"/> (the set
 ///   CombatFlow populates at declare-attackers/blockers) and resolution
 ///   re-checks that membership (CR 608.2b).
 /// - Takenuma — no targets; on resolve, looks at top 4 of controller's
@@ -209,12 +211,7 @@ public static class ChannelLandCycleFactory
     {
         var requests = new[]
         {
-            new TargetRequest(
-                Description: "target nonland permanent",
-                MinTargets: 1,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Bounce),
+            TargetRequest.For(TargetSpec.NonlandPermanent(), BotIntent.Bounce),
         };
 
         var effect = new Effect(
@@ -243,16 +240,10 @@ public static class ChannelLandCycleFactory
     {
         var requests = new[]
         {
-            new TargetRequest(
-                Description: "target attacking or blocking creature",
-                MinTargets: 1,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                // CR 508 / 509 — offer only creatures the live combat-membership
-                // registry reports as attacking or blocking right now.
-                CandidateGatherer: _ => Majik.Core.Combat.CombatMembershipRegistryProvider.Current
-                    .AttackingOrBlocking().Cast<object>().ToList()),
+            TargetRequest.For(
+                TargetSpec.Target("target attacking or blocking creature"),
+                BotIntent.Removal,
+                bringsItsPool: true),
         };
 
         var effect = new Effect(
@@ -261,11 +252,10 @@ public static class ChannelLandCycleFactory
             {
                 var ability = abilityAccessor();
                 if (ability.ChosenTargets.Count == 0 || ability.ChosenTargets[0].Count == 0) return;
-                if (ability.ChosenTargets[0][0] is not Creature creature) return;
+                if (ability.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 // CR 608.2b — re-check that the target is still attacking or
                 // blocking at resolution; otherwise the target is illegal.
-                if (!Majik.Core.Combat.CombatMembershipRegistryProvider.Current
-                        .IsAttackingOrBlocking(creature)) return;
+                if (!Majik.Core.Combat.CombatStatus.IsAttackingOrBlocking(creature)) return;
                 Primitives.Fx.MoveToGraveyard(creature, ZoneMoveReason.Destroy);
             });
 
@@ -294,9 +284,10 @@ public static class ChannelLandCycleFactory
                 ICard? pick = null;
                 if (eligible.Count > 0)
                 {
-                    var agent = ctx.AgentFor(controller);
-                    pick = agent != null
-                        ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game, eligible, "creature or planeswalker card").ConfigureAwait(false))
+                    pick = ctx.Decisions.IsSeated(controller)
+                        ? (await ctx.Decisions.FromLookedAtAsync(
+                            controller, ctx.Game, top4, eligible,
+                            "creature or planeswalker card", ctx.Ct).ConfigureAwait(false))
                         : eligible[0];
                 }
 

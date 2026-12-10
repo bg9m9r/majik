@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -9,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -121,37 +123,25 @@ public static class EsperCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — destroy target enchantment.
-            new TargetRequest(
-                Description: "target enchantment",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                // Agent-prompt: walk every battlefield, yield enchantments (CR 303).
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Enchantment))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target enchantment",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Enchantment))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
 
             // Mode 1 — draw two cards (no target).
-            new TargetRequest(
-                Description: "no target",
-                MinTargets: 0,
-                MaxTargets: 0,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Draw),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Draw),
 
             // Mode 2 — target player discards two cards.
-            new TargetRequest(
-                Description: "target player",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Discard,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Target("target player", min: 0, max: 1),
+                BotIntent.Discard,
+                bringsItsPool: true),
         };
 
         return new SpellDefinition(
@@ -223,23 +213,14 @@ public static class EsperCharmFactory
             // CR 121.1 — "Draw two cards." Two simple top-of-library draws.
             // Empty library mid-draw flags the player for the loss SBA
             // (CR 704.5c) — same draw body as IzzetCharmFactory's loot mode.
-            for (var i = 0; i < 2; i++)
-            {
-                var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    caster.MarkTriedToDrawFromEmptyLibrary();
-                    break;
-                }
-                Fx.CompleteDraw(caster, top);
-            }
+            Fx.DrawCards(caster, 2);
         });
 
     private static IEffect BuildTargetDiscardEffect(
         ChosenSpellParams p,
         Func<object, object> resolver,
         IPlayerAgent? discardAgent) =>
-        new Effect($"{CardName} — target player discards two cards", () =>
+        new Effect($"{CardName} — target player discards two cards", async _ =>
         {
             if (p.Targets.Count <= ModeTargetDiscardTwo) return;
             var slot = p.Targets[ModeTargetDiscardTwo];
@@ -259,19 +240,11 @@ public static class EsperCharmFactory
                 var hand = victim.Zones.Hand.GetCards().ToList();
                 if (hand.Count == 0) break;
 
-                ICard? pick;
-                if (discardAgent != null)
-                {
-                    pick = discardAgent
-                        .ChooseFromHandAsync(victim, hand, BotIntent.Discard)
-                        .GetAwaiter().GetResult();
-                    if (pick == null || pick.Zone != ZoneType.Hand)
-                        pick = hand[0];
-                }
-                else
-                {
-                    pick = hand[0];
-                }
+                var pick = discardAgent != null
+                    ? await AgentDecisions.Of(discardAgent)
+                        .FromHandAsync(victim, hand, BotIntent.Discard)
+                        .ConfigureAwait(false)
+                    : hand[0];
 
                 victim.Zones.Hand.RemoveCard(pick);
                 victim.Zones.Graveyard.AddCard(pick);

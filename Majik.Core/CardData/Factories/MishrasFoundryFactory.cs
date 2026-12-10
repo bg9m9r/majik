@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -36,10 +37,10 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{2}: become a 2/2 Assembly-Worker artifact creature EOT; still a
 ///   land</b> — an <see cref="ActivatedAbility"/> with a
 ///   <see cref="ManaCostCost"/> of {2}. Resolution registers a
-///   <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — adds Creature +
+///   <see cref="TypeEffects.Animation"/> (Layer 4 — adds Creature +
 ///   Artifact types and the <see cref="CardSubtype.AssemblyWorker"/>
 ///   subtype, no keyword grants) and a
-///   <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — base 2/2).
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — base 2/2).
 ///   Both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 ///   cleanup (CR 514.2) lifts the animation.
 /// - <b>{1}, {T}: Target attacking Assembly-Worker gets +2/+2 until end
@@ -48,16 +49,14 @@ namespace Majik.Core.CardData.Factories;
 ///   and a 1..1 target <see cref="TargetRequest"/>. The resolution effect
 ///   validates the chosen creature is on the battlefield (CR 608.2b) and
 ///   carries the Assembly-Worker subtype, then registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c, +2/+2, EOT expiry)
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c, +2/+2, EOT expiry)
 ///   on its <see cref="Creature.ActiveEffects"/>.
 ///
 /// ## Deferred (v1 gaps — mirrors <see cref="MishrasFactoryFactory"/>)
 /// - <b>"attacking" target predicate</b>: the pump is restricted to an
-///   <i>attacking</i> Assembly-Worker. Combat membership lives on the
-///   <see cref="Majik.Core.Combat.Combat"/> object (the list of
-///   <see cref="Majik.Core.Combat.Attacker"/>s), not on the
-///   <see cref="Creature"/>, and the factory has no combat handle at
-///   construction. The resolution-time gate therefore checks subtype +
+///   <i>attacking</i> Assembly-Worker. Combat membership is the game's
+///   (<see cref="Majik.Core.Combat.CombatState"/>), and this factory does
+///   not ask it yet. The resolution-time gate checks subtype +
 ///   battlefield only — the same posture as the analogue, whose pump
 ///   gates on subtype alone and defers target-prompt filtering to the
 ///   agent-prompt system.
@@ -114,13 +113,12 @@ public static class MishrasFoundryFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // shape-only path
 
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.AssemblyWorker },
                     extraTypes: new[] { CardType.Artifact }));
 
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -154,7 +152,7 @@ public static class MishrasFoundryFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
 
                 // Printed-subtype predicate (CR 205.3m — Assembly-Worker
@@ -166,7 +164,7 @@ public static class MishrasFoundryFactory
                 if (target.ActiveEffects == null) return; // shape-only no-op
 
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
             });
 
         pumpAbility = new ActivatedAbility(
@@ -176,12 +174,7 @@ public static class MishrasFoundryFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target attacking Assembly-Worker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("target attacking Assembly-Worker"), BotIntent.Buff),
             });
 
         land.AddAbility(pumpAbility);

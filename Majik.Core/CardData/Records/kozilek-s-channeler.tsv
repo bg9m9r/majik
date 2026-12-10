@@ -1,0 +1,4 @@
+card	line	proved by	text
+Kozilek's Channeler	hash	52fb4f4992553c2a	
+Kozilek's Channeler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5} Creature — Eldrazi 4/4
+Kozilek's Channeler	1	family:tap-for-mana(CC)	{T}: Add {C}{C}.

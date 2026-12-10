@@ -1,0 +1,5 @@
+card	line	proved by	text
+Force of Will	hash	5ccb63341d3d6cf2	
+Force of Will	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U}{U} Instant
+Force of Will	1	PoolWideningCardsInAGameTests.ForceOfWill_PaysOneLifeAndExilesABlueCard_ToCounter	You may pay 1 life and exile a blue card from your hand rather than pay this spell's mana cost.
+Force of Will	2	PoolWideningCardsInAGameTests.ForceOfWill_PaysOneLifeAndExilesABlueCard_ToCounter	Counter target spell.

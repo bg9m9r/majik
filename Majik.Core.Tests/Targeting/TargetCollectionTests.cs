@@ -5,10 +5,11 @@ using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -21,19 +22,16 @@ namespace Majik.Core.Tests.TargetingPipeline;
 /// </summary>
 public class TargetCollectionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private GameContext NewContext()
-    {
-        var stack = new Majik.Core.Stack.Stack();
-        return new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
-    }
+    private GameContext NewContext() => _game.Context();
 
     /// <summary>Agent that returns a fixed pick for the next ChooseTargetsAsync,
     /// and records the candidate pool it was offered. Only the targeting sink
     /// is exercised by these tests; the other members throw.</summary>
-    private sealed class FixedTargetAgent : IPlayerAgent
+    private sealed class FixedTargetAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public IReadOnlyList<object> OfferedCandidates { get; private set; } = System.Array.Empty<object>();
         private readonly IReadOnlyList<object> _pick;
@@ -51,7 +49,7 @@ public class TargetCollectionTests
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new System.NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new System.NotSupportedException();
@@ -61,19 +59,17 @@ public class TargetCollectionTests
     private static Card Card(string name) => new(name, "");
 
     [Fact]
-    public async Task CollectAsync_MergesGathererCandidates_BeforePrompting()
+    public async Task CollectAsync_OffersTheFiltersCandidates()
     {
-        var c0 = Card("static");
-        var gathered = Card("gathered");
+        var c0 = Card("first");
+        var other = Card("second");
         var agent = new FixedTargetAgent(new object[] { c0 });
-        var req = new TargetRequest(
-            "target", MinTargets: 1, MaxTargets: 1,
-            LegalCandidates: new object[] { c0 },
-            CandidateGatherer: _ => new object[] { gathered });
+        var req = TargetRequest.For(TargetSpec.Matching(
+            "target", new object[] { c0, other }, static (_, offered) => offered));
 
         await TargetCollection.CollectAsync(new[] { req }, c0, NewContext(), agent);
 
-        agent.OfferedCandidates.Should().Contain(new object[] { c0, gathered });
+        agent.OfferedCandidates.Should().Equal(c0, other);
     }
 
     [Fact]
@@ -91,18 +87,22 @@ public class TargetCollectionTests
     }
 
     [Fact]
-    public async Task CollectAsync_AbilityPath_AcceptsUnderfilledPick()
+    public async Task CollectAsync_AbilityPath_RefusesAnUnderfilledPick_ThenCompletesIt()
     {
         var c0 = Card("c");
         var agent = new FixedTargetAgent(System.Array.Empty<object>());
         var req = new TargetRequest("target", MinTargets: 1, MaxTargets: 1,
             LegalCandidates: new object[] { c0 });
 
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+
         var collected = await TargetCollection.CollectAsync(
             new[] { req }, c0, NewContext(), agent, throwOnInsufficient: false);
 
+        // CR 603.3d — a target there is must be chosen: asked again, then filled.
         collected.Should().HaveCount(1);
-        collected[0].Should().BeEmpty();
+        collected[0].Should().Equal(c0);
+        faults.Faults.Should().ContainSingle();
     }
 
     [Fact]

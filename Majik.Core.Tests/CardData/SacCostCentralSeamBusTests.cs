@@ -9,6 +9,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,7 +30,7 @@ namespace Majik.Core.Tests.CardData;
 /// That per-factory overload approach is now <b>obsolete</b>: the central
 /// cost-payment seam (PR #2736) made <see cref="AdditionalCost"/> implement
 /// <see cref="IBusAwareCost"/>, so the prod activation path
-/// (<c>AbilityActivator.ActivateAbility</c> →
+/// (<c>ActivationPipeline</c> →
 /// <see cref="CostPayment.PayCosts(Player, IEnumerable{ICost}, Majik.Core.Mana.ManaSpendContext, IEventBus)"/>
 /// → <see cref="AdditionalCost.Pay(Player, IEventBus)"/>) threads the live bus
 /// to <em>any</em> <see cref="IBusAwareCost"/> at the drive site. A
@@ -48,7 +49,7 @@ namespace Majik.Core.Tests.CardData;
 /// <see cref="NamedCardFactory.Create(string, Player)"/> (NO effects / NO bus
 /// at construction), its real <c>"Sacrifice ~"</c> activated-ability cost is
 /// pulled off the live ability, and paid through the central seam with a bus —
-/// mirroring what the prod <c>AbilityActivator</c> does. The
+/// mirroring what the prod <c>ActivationPipeline</c> does. The
 /// <see cref="PermanentSacrificedEvent"/> must fire crediting the cost-payer.
 /// </para>
 /// </summary>
@@ -71,20 +72,12 @@ public class SacCostCentralSeamBusTests
 
     [Theory]
     [MemberData(nameof(SacCostStonesAndRamp))]
-    public void BuslessBuild_SacCostPaidThroughCentralSeam_PublishesPermanentSacrificedEvent(string cardName)
+    public void SacCostPaidThroughCentralSeam_IsAnnouncedByTheGame(string cardName)
     {
-        // Arrange — build via the BARE single-arg overload: no effects, no bus
-        // at construction. This is the build shape the deferral worried about
-        // (the only routed overload for the class-(b) tail historically).
-        var alice = new Player("Alice", 20);
-        var built = NamedCardFactory.Create(cardName, alice);
-        built.Should().BeAssignableTo<Permanent>(
-            $"'{cardName}' must materialize as a permanent with a sac-cost ability");
-
-        var perm = (Permanent)built;
-        perm.SetController(alice);
-        alice.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
+        // Arrange — the real card, built the way a deck card is, in a game.
+        var game = new TestGame();
+        var alice = game.Alice;
+        var perm = (Permanent)game.Place(alice, cardName);
 
         // Find the activated ability whose cost set sacrifices the card itself.
         var sacAbility = perm.Abilities
@@ -100,12 +93,11 @@ public class SacCostCentralSeamBusTests
             .Single(c => c.CostType == AdditionalCostType.Sacrifice
                 && ReferenceEquals(c.Permanent, perm));
 
-        var bus = new EventBus();
-        var sacrificed = new List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(sacrificed.Add);
+        var bus = game.Services.EventBus;
+        var sacrificed = game.Record<PermanentSacrificedEvent>();
 
         // Act — pay ONLY the sacrifice cost through the central seam WITH the
-        // live bus, exactly as AbilityActivator.ActivateAbility does:
+        // live bus, exactly as ActivationPipeline does:
         //   _costPayment.PayCosts(player, costList, spendContext, _eventBus)
         new CostPayment().PayCosts(
             alice,
@@ -119,8 +111,8 @@ public class SacCostCentralSeamBusTests
         perm.Zone.Should().Be(ZoneType.Graveyard,
             $"'{cardName}' self-sacrifice cost must move it to the graveyard");
         sacrificed.Should().ContainSingle(
-            $"'{cardName}' bus-less build must still publish PermanentSacrificedEvent " +
-            "via the central cost-payment seam (source-gen bus overload obsolete)")
+            $"'{cardName}' is announced once by the game when its sac cost is paid " +
+            "through the central cost-payment seam")
             .Which.Should().Match<PermanentSacrificedEvent>(ev =>
                 ev.SacrificedCard == perm
                 && ev.SacrificingPlayer == alice);

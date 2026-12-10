@@ -1,0 +1,5 @@
+card	line	proved by	text
+Encroaching Wastes	hash	4017b9d40234420b	
+Encroaching Wastes	0	-	(no mana cost) Land
+Encroaching Wastes	1	family:tap-for-mana(C)	{T}: Add {C}.
+Encroaching Wastes	2	-	{4}, {T}, Sacrifice this land: Destroy target nonbasic land.

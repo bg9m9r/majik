@@ -200,7 +200,7 @@ public static class AtarkasCommandFactory
             // CR 800.4 — "each opponent" = every player who is not the caster.
             // CR 119.3 — damage to a player reduces their life total;
             // Fx.DealDamage routes Player → Player.LoseLife (CR 119.8).
-            foreach (var opp in allPlayers)
+            foreach (var opp in ApnapOrdering.PlayersThisTurn(allPlayers))
             {
                 if (ReferenceEquals(opp, caster)) continue;
                 Fx.DealDamage(opp, Damage);
@@ -263,7 +263,7 @@ public static class AtarkasCommandFactory
                 // CR 613.1d Layer 6 keyword grant, both expiring at the cleanup
                 // step (CR 514.2).
                 var creatures = caster.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .ToList();
 
                 foreach (var creature in creatures)
@@ -276,9 +276,9 @@ public static class AtarkasCommandFactory
                     if (creature.ActiveEffects == null) continue;
 
                     creature.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(creature, Pump, Pump));
+                        PtEffects.PumpUntilEndOfTurn(creature, Pump, Pump));
                     creature.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(creature, ReachKeyword));
+                        AbilityEffects.GrantUntilEndOfTurn(creature, ReachKeyword));
                 }
             });
 }

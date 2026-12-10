@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Tokens;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Tokens;
 
@@ -54,16 +55,17 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
         // walk the caster's own zones.
         var needsPlayerTarget = pool.Contains("target player");
         var targets = needsPlayerTarget
-            ? new[] { new TargetRequest("target player", 1, 1, Array.Empty<object>()) }
+            ? new[] { TargetRequest.For(TargetSpec.Player()) }
             : Array.Empty<TargetRequest>();
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: targets,
-            EffectFactory: p => new IEffect[] { new Effect($"multi copy ({pool})", () =>
+            EffectFactory: p => new IEffect[] { Effect.WithContext($"multi copy ({pool})", rc =>
             {
-                var sources = ResolveSources(pool, caster, resolver, p);
+                var you = rc.YouOf(caster);
+                var sources = ResolveSources(pool, you, resolver, p);
                 foreach (var src in sources)
                 {
                     var keywords = src.Abilities.OfType<KeywordAbility>()
@@ -75,12 +77,14 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
                     var colours = CardColors.GetColors(src).ToList();
                     var spec = new TokenFactory.TokenSpec(
                         Name: src.Name,
+                        DefinedPowerToughness: src.CharacteristicPowerToughness,
+                        OwnModifier: src.PowerToughnessModifier,
                         Power: src.BasePower,
                         Toughness: src.BaseToughness,
-                        Subtypes: src.Subtypes.ToArray(),
+                        Subtypes: (src is Majik.Core.Cards.Card printedSrc ? printedSrc.PrintedSubtypes : src.Subtypes).ToArray(),
                         Keywords: keywords,
                         Colors: colours);
-                    TokenFactory.CreateOnBattlefield(spec, caster, zones: null);
+                    TokenFactory.CreateOnBattlefield(spec, you, zones: null);
                 }
             }) });
     }

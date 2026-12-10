@@ -1,0 +1,5 @@
+card	line	proved by	text
+Ghost Quarter	hash	1a23d30bf8459a74	
+Ghost Quarter	0	-	(no mana cost) Land
+Ghost Quarter	1	family:tap-for-mana(C)	{T}: Add {C}.
+Ghost Quarter	2	-	{T}, Sacrifice this land: Destroy target land. Its controller may search their library for a basic land card, put it onto the battlefield, then shuffle.

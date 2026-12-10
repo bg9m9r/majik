@@ -1,0 +1,6 @@
+card	line	proved by	text
+Perilous Landscape	hash	4ad97a2d5b400e0a	
+Perilous Landscape	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Perilous Landscape	1	LandsWithAHandKeywordInAGameTests.ALandscape_TapsForColourless_AndSacrificedFindsABasicLandOfItsThreeTypes, family:tap-for-mana(C)	{T}: Add {C}.
+Perilous Landscape	2	LandsWithAHandKeywordInAGameTests.ALandscape_TapsForColourless_AndSacrificedFindsABasicLandOfItsThreeTypes	{T}, Sacrifice this land: Search your library for a basic Island, Mountain, or Plains card, put it onto the battlefield tapped, then shuffle.
+Perilous Landscape	3	family:cycling({U}{R}{W})	Cycling {U}{R}{W}

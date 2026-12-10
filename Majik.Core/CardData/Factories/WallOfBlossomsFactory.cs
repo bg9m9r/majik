@@ -100,22 +100,12 @@ public static class WallOfBlossomsFactory
         // Unconditionally draws 1 card for the controller on entering the
         // battlefield. No targets, no additional cost.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: controller draws a card on ETB",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 104.3a / CR 704.5b — empty library; SBA resolves
-                    // loss on the next opportunity.
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-
-                // Move Library → Hand (CR 121).
-                Fx.CompleteDraw(controller, top);
+                var controller = rc.You(card);
+                Fx.DrawCards(controller, 1);
             });
 
         var etbTrigger = new TriggeredAbility(

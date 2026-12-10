@@ -1,0 +1,4 @@
+card	line	proved by	text
+Skyswirl Harrier	hash	6cc65159268cfdbf	
+Skyswirl Harrier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{W} Creature — Bird 3/4
+Skyswirl Harrier	1	family:combat-keyword(flying)	Flying

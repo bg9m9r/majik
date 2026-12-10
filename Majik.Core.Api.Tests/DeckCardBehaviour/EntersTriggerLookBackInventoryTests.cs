@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using Majik.Core.Api.Dtos;
 using System.Text.RegularExpressions;
 using FluentAssertions;
@@ -35,6 +36,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// </para>
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class EntersTriggerLookBackInventoryTests
 {
     private readonly ITestOutputHelper _out;
@@ -44,9 +46,9 @@ public sealed class EntersTriggerLookBackInventoryTests
     /// permanent leaves at once. Shrink-only; each names its item.</summary>
     private static readonly Dictionary<string, string> LostAllowed = new(StringComparer.Ordinal)
     {
+        ["Cursed Courtier"] = "correct: a Role token attached to a creature that has left is not created (CR 303.4i)",
         ["Gray Merchant of Asphodel"] = "correct: devotion is counted as it resolves, without the Merchant (CR 608.2h); the table has no other black permanent",
         ["Kessig Malcontents"] = "correct: the Humans you control are counted as it resolves (CR 608.2h)",
-        ["Munitions Expert"] = "correct: the Goblins you control are counted as it resolves (CR 608.2h)",
         ["Shaman of the Pack"] = "correct: the Elves you control are counted as it resolves (CR 608.2h)",
         ["Wicked Wolf"] = "correct: a fight with a creature that has left deals no damage (CR 701.12b)",
     };
@@ -161,10 +163,10 @@ public sealed class EntersTriggerLookBackInventoryTests
         var rows = new List<string>();
         var lost = new List<string>();
         var exiledForGood = new List<string>();
-        foreach (var name in Candidates())
+        var played = await GuardSweep.SelectAsync(Candidates(), async name =>
+            (name, stays: await Play(name, leaveAtOnce: false), leaves: await Play(name, leaveAtOnce: true)));
+        foreach (var (name, stays, leaves) in played)
         {
-            var stays = await Play(name, leaveAtOnce: false);
-            var leaves = await Play(name, leaveAtOnce: true);
             var verdict =
                 !stays.Cast || !leaves.Cast ? "unmeasured"
                 : stays.After == stays.Before ? "no-effect"
@@ -193,7 +195,7 @@ public sealed class EntersTriggerLookBackInventoryTests
         exiledForGood.Should().BeEmpty(
             "an \"until this leaves the battlefield\" exile whose source has left exiles nothing (CR 610.3c, #4120)");
         File.ReadAllLines(path).Where(l => l.Length > 0 && !l.StartsWith('#')).Should().Equal(rows,
-            "the checked-in inventory is what the cards do (regenerate with MAJIK_UPDATE_ENTERS_INVENTORY=1)");
+            $"the checked-in inventory is what the cards do; {GeneratedTables.HowToRegenerate("enters")}");
     }
 
     private static string TestsRoot()

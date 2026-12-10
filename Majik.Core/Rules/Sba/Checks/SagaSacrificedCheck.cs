@@ -9,7 +9,9 @@ public sealed class SagaSacrificedCheck : IStateBasedActionCheck
 {
     public string Name => "SagaSacrificed";
 
-    public bool Execute(SbaContext ctx)
+    public ValueTask<bool> ExecuteAsync(SbaContext ctx) => ValueTask.FromResult(Execute(ctx));
+
+    private static bool Execute(SbaContext ctx)
     {
         var anyExecuted = false;
         foreach (var perm in ctx.Permanents)
@@ -18,10 +20,7 @@ public sealed class SagaSacrificedCheck : IStateBasedActionCheck
             if (perm.SagaState == null) continue;
             if (!perm.SagaState.ShouldBeSacrificed()) continue;
 
-            if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(perm, ZoneType.Graveyard);
-            else perm.SetZone(ZoneType.Graveyard);
-            ctx.EventBus?.Publish(new StateBasedActionExecutedEvent(
-                $"Saga {perm.Name} sacrificed — final chapter complete"));
+            ctx.PutIntoGraveyard(perm, $"Saga {perm.Name} sacrificed — final chapter complete", sacrificed: true);
             anyExecuted = true;
         }
         return anyExecuted;

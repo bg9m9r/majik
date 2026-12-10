@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -108,7 +109,7 @@ public class SimicCharmFactoryTests
             ModeIndex: SimicCharmFactory.ModePump,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -160,7 +161,7 @@ public class SimicCharmFactoryTests
                 Array.Empty<object>(),
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -196,7 +197,7 @@ public class SimicCharmFactoryTests
                 Array.Empty<object>(),
                 Array.Empty<object>(),
             },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
@@ -234,7 +235,7 @@ public class SimicCharmFactoryTests
             ModeIndex: SimicCharmFactory.ModeBounce,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);
@@ -266,7 +267,7 @@ public class SimicCharmFactoryTests
             ModeIndex: SimicCharmFactory.ModeBounce,
             X: null,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
         var effects = def.EffectFactory(chosen);

@@ -3,15 +3,17 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.CardData;
 using Majik.Core.Costs;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Services;
+
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 /// <summary>
 /// End-to-end check that Skewer the Critics (CR 702.118 — Spectacle)
@@ -35,7 +37,7 @@ public class SkewerSpectacleCastTests
     /// <summary>Records every cost the engine asked the agent to fund.
     /// Delegates everything else to a wrapped <see cref="ScriptedAgent"/>.
     /// </summary>
-    private sealed class CostCapturingAgent : IPlayerAgent
+    private sealed class CostCapturingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ScriptedAgent _inner = new();
         public List<ManaCost> AskedCosts { get; } = new();
@@ -43,14 +45,13 @@ public class SkewerSpectacleCastTests
         public CostCapturingAgent()
         {
             // Pre-queue an empty payment for whatever cost is asked.
-            _inner.QueueMana(ManaPayment.Empty);
+            _inner.QueueMana(PaymentAnswer.Proposed);
         }
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
         {
-            AskedCosts.Add(cost);
-            return _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+            AskedCosts.Add(request.Mana);
+            return _inner.ChoosePaymentAsync(ctx, request, ct);
         }
 
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext c, CancellationToken ct = default)
@@ -75,32 +76,30 @@ public class SkewerSpectacleCastTests
             => _inner.ChooseScryDecisionAsync(c, p, ct);
         public Task<Majik.Core.Keywords.SurveilAction.SurveilDecision> ChooseSurveilDecisionAsync(GameContext? c, IReadOnlyList<ICard> p, CancellationToken ct = default)
             => _inner.ChooseSurveilDecisionAsync(c, p, ct);
-        public Task<ICard?> ChooseLibraryPickAsync(GameContext? c, IReadOnlyList<ICard> cs, string label, CancellationToken ct = default)
-            => _inner.ChooseLibraryPickAsync(c, cs, label, ct);
+        public Task<ICard?> ChooseLibraryPickAsync(GameContext? c, IReadOnlyList<ICard> cs, string label, bool optional, CancellationToken ct = default)
+            => _inner.ChooseLibraryPickAsync(c, cs, label, optional, ct);
     }
 
     [Fact]
     public async Task Skewer_CastableForR_WhenOpponentLostLifeThisTurn()
     {
         // Arrange: Bob took 2 damage earlier this turn (opponent at <20).
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         bob.LoseLife(2);
         bob.LifeTotal.Should().Be(18);
         bob.LifeLostThisTurn.Should().Be(2);
 
-        var skewer = new Sorcery("Skewer the Critics", "2R")
-        { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(skewer);
+        var skewer = game.Place(alice, new Sorcery("Skewer the Critics", "2R"), ZoneType.Hand);
 
         // Binder offers the alt-cost iff some opponent lost life this turn.
         var alt = SpectacleBinder.TryBind(SkewerOracle, alice, new[] { alice, bob });
         alt.Should().NotBeNull("opponent took 2 damage this turn — spectacle eligible");
         alt!.AlternativeManaCost.Should().Be(ManaCost.Parse("R"));
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var stack = game.Services.Stack;
+        var flow = new SpellCastFlow(stack, game.Services.Zones, game.Services.EventBus);
         var agent = new CostCapturingAgent();
         var ctx = new GameContext(alice, new[] { alice, bob }, alice, 1, StepStateType.PreCombatMain, stack);
 
@@ -127,22 +126,20 @@ public class SkewerSpectacleCastTests
     public async Task Skewer_CastableFor2R_WhenNoOpponentLostLife()
     {
         // Arrange: clean turn — nobody has lost life.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         bob.LifeLostThisTurn.Should().Be(0);
 
-        var skewer = new Sorcery("Skewer the Critics", "2R")
-        { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(skewer);
+        var skewer = game.Place(alice, new Sorcery("Skewer the Critics", "2R"), ZoneType.Hand);
 
         // Binder declines — no opponent lost life. Caller falls back to
         // the printed cost.
         var alt = SpectacleBinder.TryBind(SkewerOracle, alice, new[] { alice, bob });
         alt.Should().BeNull("no opponent has lost life this turn — spectacle ineligible");
 
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var flow = new SpellCastFlow(stack, new ZoneService(bus), bus);
+        var stack = game.Services.Stack;
+        var flow = new SpellCastFlow(stack, game.Services.Zones, game.Services.EventBus);
         var agent = new CostCapturingAgent();
         var ctx = new GameContext(alice, new[] { alice, bob }, alice, 1, StepStateType.PreCombatMain, stack);
 
@@ -165,8 +162,9 @@ public class SkewerSpectacleCastTests
     public async Task Skewer_AfterTurnReset_NoSpectacle()
     {
         // Bob lost life last turn, but TurnDriver-style reset zeroed it.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
         bob.LoseLife(5);
         bob.LifeLostThisTurn.Should().Be(5);
 
@@ -175,9 +173,7 @@ public class SkewerSpectacleCastTests
         bob.ResetTurnTrackers();
         bob.LifeLostThisTurn.Should().Be(0);
 
-        var skewer = new Sorcery("Skewer the Critics", "2R")
-        { Owner = alice, Zone = ZoneType.Hand };
-        alice.Zones.Hand.AddCard(skewer);
+        var skewer = game.Place(alice, new Sorcery("Skewer the Critics", "2R"), ZoneType.Hand);
 
         var alt = SpectacleBinder.TryBind(SkewerOracle, alice, new[] { alice, bob });
         alt.Should().BeNull("life-loss tracker was reset at turn start");

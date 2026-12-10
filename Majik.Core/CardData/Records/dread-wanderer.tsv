@@ -1,0 +1,5 @@
+card	line	proved by	text
+Dread Wanderer	hash	644a92facb75470a	
+Dread Wanderer	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Zombie Jackal 2/1
+Dread Wanderer	1	family:enters-tapped(this)	This creature enters tapped.
+Dread Wanderer	2	family:zone-ability(graveyard;{2}{B})	{2}{B}: Return this card from your graveyard to the battlefield. Activate only as a sorcery and only if you have one or fewer cards in hand.

@@ -1,9 +1,11 @@
+using Majik.Core.Zones;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -19,15 +21,11 @@ namespace Majik.Core.Tests.Keywords;
 ///   CR 701.32a — "If there are no cards in their library, the player reveals
 ///   no cards").
 /// </summary>
-public class ClashActionTests : IDisposable
+public class ClashActionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Card Spell(string name, string cost) =>
         new Sorcery(name, cost);
@@ -39,14 +37,13 @@ public class ClashActionTests : IDisposable
     [Fact]
     public async Task Clash_InitiatorGreaterManaValue_InitiatorWins()
     {
-        _alice.Zones.Library.AddCard(Spell("Big", "{4}{G}")); // mv 5, top
-        _bob.Zones.Library.AddCard(Spell("Small", "{G}"));    // mv 1, top
+        _game.Place(_alice, Spell("Big", "{4}{G}"), ZoneType.Library); // mv 5, top
+        _game.Place(_bob, Spell("Small", "{G}"), ZoneType.Library);    // mv 1, top
 
         var result = await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: new ScriptedAgent(),
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? new ScriptedAgent() : new ScriptedAgent()),
             game: null);
 
         result.InitiatorWon.Should().BeTrue(
@@ -62,14 +59,13 @@ public class ClashActionTests : IDisposable
     [Fact]
     public async Task Clash_EqualManaValue_InitiatorDoesNotWin()
     {
-        _alice.Zones.Library.AddCard(Spell("A", "{1}{G}")); // mv 2
-        _bob.Zones.Library.AddCard(Spell("B", "{1}{R}"));   // mv 2
+        _game.Place(_alice, Spell("A", "{1}{G}"), ZoneType.Library); // mv 2
+        _game.Place(_bob, Spell("B", "{1}{R}"), ZoneType.Library);   // mv 2
 
         var result = await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: new ScriptedAgent(),
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? new ScriptedAgent() : new ScriptedAgent()),
             game: null);
 
         result.InitiatorWon.Should().BeFalse(
@@ -85,9 +81,9 @@ public class ClashActionTests : IDisposable
     {
         var top = Spell("Top", "{2}{G}");
         var below = Spell("Below", "{G}");
-        _alice.Zones.Library.AddCard(top);   // top
-        _alice.Zones.Library.AddCard(below); // second
-        _bob.Zones.Library.AddCard(Spell("BobTop", "{G}"));
+        _game.Place(_alice, top, ZoneType.Library);   // top
+        _game.Place(_alice, below, ZoneType.Library); // second
+        _game.Place(_bob, Spell("BobTop", "{G}"), ZoneType.Library);
 
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueClashTopOrBottom(keepOnTop: true);
@@ -95,8 +91,7 @@ public class ClashActionTests : IDisposable
         await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: aliceAgent,
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? aliceAgent : new ScriptedAgent()),
             game: null);
 
         _alice.Zones.Library.GetCards().First().Should().Be(top,
@@ -108,9 +103,9 @@ public class ClashActionTests : IDisposable
     {
         var top = Spell("Top", "{2}{G}");
         var below = Spell("Below", "{G}");
-        _alice.Zones.Library.AddCard(top);   // top
-        _alice.Zones.Library.AddCard(below); // second
-        _bob.Zones.Library.AddCard(Spell("BobTop", "{G}"));
+        _game.Place(_alice, top, ZoneType.Library);   // top
+        _game.Place(_alice, below, ZoneType.Library); // second
+        _game.Place(_bob, Spell("BobTop", "{G}"), ZoneType.Library);
 
         var aliceAgent = new ScriptedAgent();
         aliceAgent.QueueClashTopOrBottom(keepOnTop: false);
@@ -118,8 +113,7 @@ public class ClashActionTests : IDisposable
         await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: aliceAgent,
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? aliceAgent : new ScriptedAgent()),
             game: null);
 
         var lib = _alice.Zones.Library.GetCards().ToList();
@@ -137,14 +131,13 @@ public class ClashActionTests : IDisposable
     [Fact]
     public async Task Clash_OtherPlayerEmptyLibrary_InitiatorWinsWithAnyCard()
     {
-        _alice.Zones.Library.AddCard(Spell("A", "{G}")); // mv 1
+        _game.Place(_alice, Spell("A", "{G}"), ZoneType.Library); // mv 1
         // Bob's library is empty → reveals nothing, mana value 0.
 
         var result = await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: new ScriptedAgent(),
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? new ScriptedAgent() : new ScriptedAgent()),
             game: null);
 
         result.OtherManaValue.Should().Be(0,
@@ -159,8 +152,7 @@ public class ClashActionTests : IDisposable
         var result = await ClashAction.ClashAsync(
             initiator: _alice,
             other: _bob,
-            initiatorAgent: new ScriptedAgent(),
-            otherAgent: new ScriptedAgent(),
+            decisions: new Majik.Core.Decisions.AgentDecisions(p => ReferenceEquals(p, _alice) ? new ScriptedAgent() : new ScriptedAgent()),
             game: null);
 
         result.InitiatorManaValue.Should().Be(0);

@@ -19,7 +19,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant card with printed mana cost {G}.
 /// - <see cref="BuildDefinition"/> wires the resolve effect:
 ///   1..1 "target creature" <see cref="TargetRequest"/>. On resolve:
-///   register a <see cref="PumpUntilEndOfTurnEffect"/>(+3, +3) on the
+///   register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3) on the
 ///   target creature's <see cref="Creature.ActiveEffects"/> (CR 514.2 —
 ///   "until end of turn"). CR 608.2b: if the target is no longer a
 ///   Creature on the battlefield at resolution, the effect no-ops.
@@ -41,7 +41,7 @@ public static class GiantGrowthFactory
     /// CardDef DSL — the full spell in one fluent declaration. "Target
     /// creature gets +3/+3 until end of turn." compiles to a 1..1 "target
     /// creature" <see cref="TargetRequest"/> + a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(+3,+3) resolve step via
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3,+3) resolve step via
     /// <see cref="CardDefRuntime.BuildSpellDefinition"/>.
     /// </summary>
     public static CardDef Define() => CardDef
@@ -61,7 +61,7 @@ public static class GiantGrowthFactory
     /// On resolve: the materializer validates the target is still a
     /// <see cref="Creature"/> on the Battlefield (CR 608.2b — illegal
     /// target → no-op), then registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(+3, +3) on its
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3) on its
     /// <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires in
     /// cleanup). When ActiveEffects is null (shape-only tests) the
     /// registration is a no-op — identical guards to the prior bespoke body.

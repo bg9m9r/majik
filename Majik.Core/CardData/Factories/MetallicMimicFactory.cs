@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ### "This creature is the chosen type in addition to its other types."
 /// (CR 613.1d — Layer 4 type-adding effect.) Wired via
-/// <see cref="AddSubtypeEffect"/> registered on the supplied
+/// <see cref="TypeEffects.AddSubtype"/> registered on the supplied
 /// <see cref="ContinuousEffectsService"/>. The effect's
 /// <see cref="ContinuousEffect.IsActive"/> already gates on the source being
 /// on the battlefield, so the granted type lifts when Metallic Mimic leaves.
@@ -74,15 +74,6 @@ public static class MetallicMimicFactory
     public const string CardName = "Metallic Mimic";
     public const string Slug = "metallic-mimic";
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // EngineeredPlagueFactory / PlagueEngineerFactory. Keyed by the Creature
-    // instance so a flicker (which produces a new object) chooses again.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Creature, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct Metallic Mimic with no live wiring and no as-enters choice
     /// resolved. Suitable for card-shape / dispatcher tests — the
@@ -96,6 +87,38 @@ public static class MetallicMimicFactory
                   eventBus: null, typeChooser: null);
 
     /// <summary>
+    /// #4160 — the card as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters. While it is on the battlefield it is that
+    /// type too (CR 613.1d), and each other creature its controller controls of
+    /// that type enters with an additional +1/+1 counter (CR 614.1c).
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, continuousEffects: null, replacementBus: null, eventBus: null, typeChooser: null);
+        var choice = CreatureTypeChoice.AskAsItEnters(ctx, card);
+        // The counter replacement reads the choice when another creature
+        // enters. It is registered only while Mimic is on the battlefield, by
+        // the card's own zone changes (the CardBuildContext lifetime rule), so a
+        // direct move off the battlefield undoes it too.
+        var counter = new MetallicMimicEntersWithCounterEffect(card, s.Replacements, () => choice.Subtype, eventBus: null);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            counter.Attach();
+            return counter.Detach;
+        });
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            if (choice.Subtype is not { } chosen) return () => { };
+            var isType = TypeEffects.AddSubtype(card, chosen, tracking: ObjectTracking.None);
+            s.Effects.Register(isType);
+            return () => s.Effects.Unregister(isType);
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct a fully-wired Metallic Mimic. When
     /// <paramref name="typeChooser"/> is supplied the as-enters creature-type
     /// choice is resolved eagerly. The type-adding effect is registered when
@@ -106,7 +129,7 @@ public static class MetallicMimicFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the
-    /// chosen-type <see cref="AddSubtypeEffect"/> against. May be null.</param>
+    /// chosen-type <see cref="TypeEffects.AddSubtype"/> against. May be null.</param>
     /// <param name="replacementBus">The <see cref="ReplacementBus"/> to
     /// register the ETB-counter replacement on. May be null.</param>
     /// <param name="eventBus">Event bus for the replacement's ETB/LTB
@@ -114,7 +137,7 @@ public static class MetallicMimicFactory
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Metallic Mimic's controller. May be null —
     /// no choice is made and neither chosen-type effect activates.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ContinuousEffectsService? continuousEffects,
         ReplacementBus? replacementBus,
@@ -136,12 +159,12 @@ public static class MetallicMimicFactory
             // (mirrors Engineered Plague / Cavern of Souls / Pillar of
             // Origins).
             var chosen = typeChooser(owner);
-            _chosenType.AddOrUpdate(card, new ChoiceBox { Value = chosen });
+            CreatureTypes.Write(card, chosen);
 
             // CR 613.1d — "This creature is the chosen type in addition to
             // its other types." Additive Layer 4 type-add; keeps the printed
             // Shapeshifter subtype.
-            continuousEffects?.Register(new AddSubtypeEffect(card, chosen, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
+            continuousEffects?.Register(TypeEffects.AddSubtype(card, chosen, tracking: ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
         }
 
         // CR 614.1d — "Each other creature you control of the chosen type
@@ -170,6 +193,6 @@ public static class MetallicMimicFactory
     public static CardSubtype? GetChosenType(Creature metallicMimic)
     {
         ArgumentNullException.ThrowIfNull(metallicMimic);
-        return _chosenType.TryGetValue(metallicMimic, out var box) ? box.Value : null;
+        return CreatureTypes.WrittenOn(metallicMimic);
     }
 }

@@ -164,24 +164,25 @@ public static class KalitasTraitorOfGhetFactory
         // (mirrors EidolonOfTheGreatRevel's pending-caster pattern).
         var pendingDying = new ICard?[] { null };
 
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             // Battlefield → Graveyard.
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
 
             // Creature, nontoken (CR 111.3).
-            if (!e.Card.HasType(CardType.Creature)) return false;
-            if (e.Card is Permanent perm && perm.IsToken) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
+            if (e.DepartedCard is Permanent perm && perm.IsToken) return false;
 
             // "An opponent controls" — the dying card's last controller
             // is not Kalitas's controller. Reads .Controller so
             // Threaten / Act of Treason temporary control changes route
             // correctly per CR 109.5 (the new controller's creature
             // dying counts as theirs).
-            if (ReferenceEquals(e.Card.Controller, owner)) return false;
+            if (ReferenceEquals(e.DepartedCard, card)) return false; // not an opponent's creature
+            if (ReferenceEquals(e.LkiController, Triggers.You(ability, owner))) return false; // CR 603.2, 109.5, 603.10a
 
-            pendingDying[0] = e.Card;
+            pendingDying[0] = e.ArrivedCard;
             return true;
         });
 
@@ -229,7 +230,7 @@ public static class KalitasTraitorOfGhetFactory
                     // CR 105 / CR 111.4 — printed "2/2 black Zombie".
                     Colors: new[] { ManaColor.Black });
 
-                TokenFactory.CreateOnBattlefield(spec, owner, zoneServiceInPlay);
+                TokenFactory.CreateOnBattlefield(spec, rc.You(card), zoneServiceInPlay); // CR 109.5: "you" create it
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -281,7 +282,7 @@ public static class KalitasTraitorOfGhetFactory
             ctx =>
             {
                 var subject = (ctx.Source as Permanent) ?? card;
-                Fx.PlaceCounter(subject, CounterType.PlusOnePlusOne, PumpCounters);
+                CountersService.Add(subject, CounterType.PlusOnePlusOne, PumpCounters);
                 return ValueTask.CompletedTask;
             });
 

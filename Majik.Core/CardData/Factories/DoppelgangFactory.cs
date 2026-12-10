@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
@@ -127,18 +128,10 @@ public static class DoppelgangFactory
             HasVariableX: true,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "X target permanents",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Token,
-                    // CR 109 — any permanent on any battlefield is a legal
-                    // candidate. Doppelgang has no controller/type restriction.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("X target permanents", min: 0, max: int.MaxValue),
+                    BotIntent.Token,
+                    bringsItsPool: true),
             },
             EffectFactory: p => new IEffect[]
             {
@@ -223,6 +216,8 @@ public static class DoppelgangFactory
 
         return new TokenFactory.TokenSpec(
             Name: src.Name,
+            DefinedPowerToughness: src.CharacteristicPowerToughness,
+            OwnModifier: src.PowerToughnessModifier,
             Power: src.BasePower,
             Toughness: src.BaseToughness,
             Subtypes: src.Subtypes.ToArray(),

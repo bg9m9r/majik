@@ -4,6 +4,8 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -85,21 +87,10 @@ public static class VendettaFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonblack creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Gather every nonblack creature on any battlefield.
-                    // Removal intent in the bot's ranker pushes the
-                    // opponent's biggest nonblack threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => !CardColors.GetColors(c).Contains(ManaColor.Black))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target nonblack creature"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -114,7 +105,7 @@ public static class VendettaFactory
                             // CR 608.2b — resolution-time legality re-check.
                             // If the target is illegal the entire spell does
                             // nothing — including the life-loss rider.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
                             // CR 105 — nonblack filter (no {B} pip in mana cost).
                             if (CardColors.GetColors(target).Contains(ManaColor.Black)) return;
@@ -122,7 +113,7 @@ public static class VendettaFactory
                             // Capture toughness BEFORE destruction (the
                             // creature may leave the battlefield / have its
                             // base stats reset after the move).
-                            var toughness = target.Toughness;
+                            var toughness = target.GetEffectiveToughness();
 
                             // CR 701.7 + CR 701.15c — Destroy; can't regenerate.
                             // Indestructible (CR 702.12b) still cancels;
@@ -134,7 +125,7 @@ public static class VendettaFactory
 
                             // CR 119.3 — "You lose life equal to that
                             // creature's toughness." Applied to the caster.
-                            caster.LoseLife(toughness);
+                            Fx.LoseLife(caster, toughness);
                         }),
                 };
             });

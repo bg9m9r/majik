@@ -14,6 +14,7 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Keywords;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,16 +30,17 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BadgermoleCubTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void BadgermoleCub_Identity()
     {
-        var b = BadgermoleCubFactory.Create(_alice);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Badgermole Cub");
 
         b.Name.Should().Be("Badgermole Cub");
         b.HasType(CardType.Creature).Should().BeTrue();
-        b.Subtypes.Should().BeEmpty("printed type \"Badger Mole\" has no CardSubtype enum value");
+        b.Subtypes.Should().BeEquivalentTo(new[] { CardSubtype.Badger, CardSubtype.Mole }, "printed type \"Badger Mole\" (CR 205.3m)");
         b.BasePower.Should().Be(2);
         b.BaseToughness.Should().Be(2);
         b.Owner.Should().BeSameAs(_alice);
@@ -59,7 +61,7 @@ public class BadgermoleCubTests
     [Fact]
     public void BadgermoleCub_HasEarthbendEtbTrigger()
     {
-        var b = BadgermoleCubFactory.Create(_alice);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Badgermole Cub");
 
         var etb = b.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.TargetRequests.Count == 1);
@@ -74,18 +76,18 @@ public class BadgermoleCubTests
     [Fact]
     public void BadgermoleCub_EtbTargetGatherer_OnlyControllersLands()
     {
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
         var myForest = MakeLandFor(_alice, "Forest");
         var oppForest = MakeLandFor(bob, "Forest");
 
-        var b = BadgermoleCubFactory.Create(_alice);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Badgermole Cub");
         var etb = b.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 1);
-        var stack = new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus());
+        var stack = _game.Services.Stack;
         var ctx = new Majik.Core.Game.GameContext(
             _alice, new[] { _alice, bob }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain, stack);
 
-        var candidates = etb.TargetRequests[0].ResolveCandidates(ctx);
+        var candidates = etb.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(myForest, "you can target a land you control");
         candidates.Should().NotContain(oppForest, "Earthbend can't target an opponent's land");
@@ -94,10 +96,10 @@ public class BadgermoleCubTests
     [Fact]
     public void BadgermoleCub_EtbResolution_AnimatesChosenLandToOneOne()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var forest = MakeLandFor(_alice, "Forest", svc);
 
-        var b = BadgermoleCubFactory.Create(_alice);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Badgermole Cub");
         b.ActiveEffects = svc; // prod build wires the creature's CES
         var etb = b.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 1);
 
@@ -126,8 +128,8 @@ public class BadgermoleCubTests
     [Fact]
     public void BadgermoleCub_EtbResolution_NoTarget_IsNoOp()
     {
-        var svc = new ContinuousEffectsService();
-        var b = BadgermoleCubFactory.Create(_alice);
+        var svc = _game.Services.Effects;
+        var b = (Creature)_game.Game.CreateCard(_alice, "Badgermole Cub");
         b.ActiveEffects = svc;
         var etb = b.Abilities.OfType<TriggeredAbility>().Single(t => t.TargetRequests.Count == 1);
 
@@ -143,7 +145,7 @@ public class BadgermoleCubTests
     [Fact]
     public void BadgermoleCub_HasTapForManaTrigger()
     {
-        var b = BadgermoleCubFactory.Create(_alice);
+        var b = (Creature)_game.Game.CreateCard(_alice, "Badgermole Cub");
 
         // The tap-for-mana trigger has no targets (unlike the Earthbend ETB).
         var tapTrigger = b.Abilities.OfType<TriggeredAbility>()
@@ -162,15 +164,12 @@ public class BadgermoleCubTests
         var (bus, stack, triggers, activator) = BuildEngine();
 
         // Badgermole Cub on the battlefield with its trigger registered.
-        var cub = BadgermoleCubFactory.Create(_alice, triggers);
-        cub.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(cub);
+        var cub = (Creature)_game.Game.CreateCard(_alice, "Badgermole Cub");
+        _game.Place(_alice, cub);
 
         // A mana dork (Devoted Druid: {T}: add {G}) you control.
-        var druid = (Creature)NamedCardFactory.Create("Devoted Druid", _alice);
-        druid.SetController(_alice);
-        druid.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(druid);
+        var druid = (Creature)_game.Game.CreateCard(_alice, "Devoted Druid");
+        _game.Place(_alice, druid);
         druid.ClearSummoningSickness(); // controlled since start of turn (CR 302.6)
 
         var manaAbility = druid.Abilities.OfType<IManaAbility>().First();
@@ -198,16 +197,13 @@ public class BadgermoleCubTests
     public void OpponentTappingTheirCreature_DoesNotTrigger()
     {
         var (bus, stack, triggers, activator) = BuildEngine();
-        var bob = new Player("Bob", 20);
+        var bob = _game.Bob;
 
-        var cub = BadgermoleCubFactory.Create(_alice, triggers);
-        cub.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(cub);
+        var cub = (Creature)_game.Game.CreateCard(_alice, "Badgermole Cub");
+        _game.Place(_alice, cub);
 
-        var bobDruid = (Creature)NamedCardFactory.Create("Devoted Druid", bob);
-        bobDruid.SetController(bob);
-        bobDruid.SetZone(ZoneType.Battlefield);
-        bob.Zones.Battlefield.AddCard(bobDruid);
+        var bobDruid = (Creature)_game.Game.CreateCard(bob, "Devoted Druid");
+        _game.Place(bob, bobDruid);
         bobDruid.ClearSummoningSickness();
 
         var manaAbility = bobDruid.Abilities.OfType<IManaAbility>().First();
@@ -227,14 +223,11 @@ public class BadgermoleCubTests
     {
         var (bus, stack, triggers, activator) = BuildEngine();
 
-        var cub = BadgermoleCubFactory.Create(_alice, triggers);
-        cub.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(cub);
+        var cub = (Creature)_game.Game.CreateCard(_alice, "Badgermole Cub");
+        _game.Place(_alice, cub);
 
-        var forest = (Land)NamedCardFactory.Create("Forest", _alice);
-        forest.SetController(_alice);
-        forest.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(forest);
+        var forest = (Land)_game.Game.CreateCard(_alice, "Forest");
+        _game.Place(_alice, forest);
 
         var manaAbility = forest.Abilities.OfType<IManaAbility>().Single();
 
@@ -255,17 +248,13 @@ public class BadgermoleCubTests
     public void TappingEarthbentLandForMana_AddsAdditionalGreen()
     {
         var (bus, stack, triggers, activator) = BuildEngine();
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
-        var cub = BadgermoleCubFactory.Create(_alice, triggers);
-        cub.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(cub);
+        var cub = (Creature)_game.Game.CreateCard(_alice, "Badgermole Cub");
+        _game.Place(_alice, cub);
 
-        var forest = (Land)NamedCardFactory.Create("Forest", _alice);
-        forest.SetController(_alice);
-        forest.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(forest);
-        forest.ActiveEffects = svc;
+        var forest = (Land)_game.Game.CreateCard(_alice, "Forest");
+        _game.Place(_alice, forest);
         EarthbendAction.Apply(forest, _alice, 1, svc);
 
         var manaAbility = forest.Abilities.OfType<IManaAbility>().First();
@@ -283,20 +272,20 @@ public class BadgermoleCubTests
             "Badgermole Cub adds an additional {G} when you tap an animated creature-land for mana");
     }
 
-    private static (EventBus bus, Majik.Core.Stack.Stack stack, TriggerManager triggers, ManaAbilityActivator activator) BuildEngine()
+    private (IEventBus bus, Majik.Core.Stack.Stack stack, TriggerManager triggers, ManaAbilityActivator activator) BuildEngine()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         var activator = new ManaAbilityActivator(bus);
         return (bus, stack, triggers, activator);
     }
 
     private Land MakeLandFor(Player p, string name, ContinuousEffectsService? svc = null)
     {
-        var land = new Land(name) { Owner = p, Controller = p, Zone = ZoneType.Battlefield };
+        var land = new Land(name) { Owner = p, Controller = p };
         if (svc != null) land.ActiveEffects = svc;
-        p.Zones.Battlefield.AddCard(land);
+        _game.Place(p, land);
         return land;
     }
 }

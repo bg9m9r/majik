@@ -6,10 +6,9 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Services;
-using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
@@ -19,28 +18,22 @@ namespace Majik.Core.Tests.Abilities;
 /// <see cref="SpellCastFlow"/> seam and the triggered-ability
 /// <see cref="TriggerManager"/> seam). An activated ability that "deals N damage
 /// divided as you choose among …" declares a <see cref="DamageDivisionSpec"/>;
-/// the live dispatcher (TurnDriver / GameFacade DispatchActivate +
-/// DispatchLoyalty) prompts the activating player's agent for the per-target
+/// the activation stages (CR 601.2d) prompt the activating player's agent for the per-target
 /// split right after targets are chosen, records it via
 /// <see cref="ActivatedAbility.SetChosenDamageDivision"/>, and
-/// <see cref="AbilityActivator"/> mirrors it onto the stack copy so resolution
+/// the activation mirrors it onto the stack copy so resolution
 /// deals the announced amounts via <see cref="ResolutionContext.DamageDivision"/>
 /// instead of an even split.
 /// </summary>
 public class ActivatedAbilityDamageDivisionTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public ActivatedAbilityDamageDivisionTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-    }
-
-    private GameContext Ctx() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+    private GameContext Ctx() => _game.Context();
 
     private ActivatedAbility BuildDividedDamageAbility(Creature source, int total)
     {
@@ -99,25 +92,27 @@ public class ActivatedAbilityDamageDivisionTests
         rebound.ChosenDamageDivision.Should().BeNull();
     }
 
-    [Fact]
-    public async Task AbilityActivator_MirrorsChosenDivision_OntoStackObject()
+    private sealed class DividingAgent(Player first, Player second) : StubAgent, IPlayerAgent
     {
-        var source = new Creature("Titan", "4RR", 6, 6)
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        public Task<IReadOnlyList<object>> ChooseTargetsAsync(
+            GameContext ctx, TargetRequest request, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<object>>([first, second]);
+
+        public Task<IReadOnlyList<int>> ChooseDamageDivisionAsync(
+            GameContext? ctx, ICard source, int totalDamage, IReadOnlyList<object> targets, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<int>>([1, 2]);
+    }
+
+    [Fact]
+    public async Task Activation_PutsTheAnnouncedDivision_OnTheStackObject()
+    {
+        var source = _game.Place(_alice, new Creature("Titan", "4RR", 6, 6));
         var ability = BuildDividedDamageAbility(source, 3);
+        _game.SetTurn(_alice);
+        _game.SetAgent(_alice, new DividingAgent(_alice, _bob));
 
-        // Record the announced split on the SOURCE ability (as the dispatcher does
-        // after prompting the agent), then activate. AbilityActivator must copy it
-        // onto the stack object (CR 602.4) so resolution reads it.
-        ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { _alice, _bob } });
-        ability.SetChosenDamageDivision(new[]
-        {
-            new DamageAllocation(_alice, 0, 1),
-            new DamageAllocation(_bob, 1, 2),
-        });
-
-        var activator = new AbilityActivator(_stack, _bus);
-        activator.ActivateAbility(ability, _alice, targets: null, costs: null, game: Ctx());
+        // CR 601.2d — announced with the targets, kept by the stack object.
+        (await _game.ActivateAsync(_alice, ability)).Should().BeTrue();
 
         _stack.Count.Should().Be(1);
         var stackObject = (ActivatedAbility)_stack.Top!;
@@ -138,8 +133,7 @@ public class ActivatedAbilityDamageDivisionTests
         // No SetChosenDamageDivision (the no-agent dispatcher path / single
         // target). Fx.DealDividedDamageAny degenerates to the even split:
         // 3 among two targets → 2/1 (remainder front-loaded).
-        var source = new Creature("Titan", "4RR", 6, 6)
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Titan", "4RR", 6, 6));
         var ability = BuildDividedDamageAbility(source, 3);
         ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { _alice, _bob } });
 
@@ -157,8 +151,7 @@ public class ActivatedAbilityDamageDivisionTests
         // Exercise the shared dispatch-prompt helper (DamageDivisionDefaults.PromptAsync)
         // the activated/loyalty dispatchers call: it prompts the agent and
         // produces the per-target allocations the resolution deals verbatim.
-        var source = new Creature("Titan", "4RR", 6, 6)
-            { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_alice, new Creature("Titan", "4RR", 6, 6));
         var ability = BuildDividedDamageAbility(source, 3);
 
         var agent = new ScriptedAgent();

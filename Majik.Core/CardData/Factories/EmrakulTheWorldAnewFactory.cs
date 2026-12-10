@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -46,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="EmrakulThePromisedEndFactory"/>'s cast trigger). A 1..1
 ///   "target player" request gathers every player live; on resolution every
 ///   creature the chosen player controls gets a Layer-2
-///   <see cref="ControlChangeEffect"/> registered against the live
+///   <see cref="ControlEffects"/> registered against the live
 ///   <see cref="ContinuousEffectsService"/> (resolved through
 ///   <see cref="ContinuousEffectsServiceProvider"/>, the same indirection
 ///   <see cref="EmrakulThePromisedEndFactory"/> uses for
@@ -60,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 ///   exile / flicker — the engine's "leaves the battlefield" signal, same
 ///   condition shape as the exile-enchantment LTB pair). On resolution every
 ///   creature Emrakul's controller controls is sacrificed via
-///   <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/>.
+///   <see cref="Majik.Core.Primitives.Fx.Sacrifice(ICard)"/>.
 ///   Active in the Battlefield zone so the trigger fires on the leave event.
 ///
 /// ## Deferred sub-caveat (documented, not modelled — see stillMissing)
@@ -137,7 +138,7 @@ public static class EmrakulTheWorldAnewFactory
     /// creatures target player controls." Fires on Emrakul's own
     /// <see cref="SpellCastEvent"/> while it is on the stack. On resolution
     /// every creature the chosen target player controls gets a Layer-2
-    /// <see cref="ControlChangeEffect"/> registered against the live
+    /// <see cref="ControlEffects"/> registered against the live
     /// <see cref="ContinuousEffectsService"/>.
     /// </summary>
     private static TriggeredAbility BuildCastTrigger(
@@ -168,15 +169,15 @@ public static class EmrakulTheWorldAnewFactory
                 if (effects == null) return;
 
                 var creatures = targetPlayer.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .ToList();
                 foreach (var creature in creatures)
                 {
                     // CR 613.2 — gain control: register a control-changing
                     // effect granting Emrakul's controller control. No
                     // duration clause → persists while the creature is on the
-                    // battlefield (ControlChangeEffect.IsActive).
-                    effects.Register(new ControlChangeEffect(creature, owner));
+                    // battlefield (ControlEffects).
+                    effects.Register(ControlEffects.Gain(creature, owner));
                 }
             });
 
@@ -187,17 +188,7 @@ public static class EmrakulTheWorldAnewFactory
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // CR 109.5 — "target player": any player in the game
-                    // (including Emrakul's controller — there is no "opponent"
-                    // restriction in the printed text).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Player(), bringsItsPool: true),
             },
             // On-cast trigger — active while the spell is on the stack
             // (mirrors Emrakul, the Promised End / Bloodbraid Elf's cascade).
@@ -222,11 +213,11 @@ public static class EmrakulTheWorldAnewFactory
                 && e.FromZone == ZoneType.Battlefield
                 && e.ToZone != ZoneType.Battlefield);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: sacrifice all creatures you control (CR 603.6d)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card); // CR 603.10a, 109.5: its controller as it left
                 if (controller == null) return;
 
                 var bus = Majik.Core.Events.EventBusRegistry.Get(controller);
@@ -240,7 +231,7 @@ public static class EmrakulTheWorldAnewFactory
                 {
                     if (bus is not null)
                     {
-                        Majik.Core.Primitives.Fx.Sacrifice(creature, controller, bus);
+                        Majik.Core.Primitives.Fx.Sacrifice(creature);
                     }
                     else
                     {

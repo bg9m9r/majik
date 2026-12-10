@@ -124,8 +124,12 @@ public sealed class EffectsEndWhenTheObjectChangesZonesInAGameTests
         after.Should().Be(0, "damage is marked on an object; the returned Giant is a new one (CR 120.3, 400.7)");
     }
 
+    // Refused while eternalize is never offered (#4863); runs as written once it is.
     [Fact]
-    public async Task CantBlockThisTurn_ThenEphemerate_TheReturnedCreatureCanBlock()
+    public Task CantBlockThisTurn_ThenEphemerate_TheReturnedCreatureCanBlock() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Earthshaker Khenra", CantBlockThisTurn_ThenEphemerate_TheReturnedCreatureCanBlock_WhenCast);
+
+    private async Task CantBlockThisTurn_ThenEphemerate_TheReturnedCreatureCanBlock_WhenCast()
     {
         var t = LiveTable.Create(
             new Seat(Hand: ["Earthshaker Khenra", "Ephemerate"], Battlefield: ["Grizzly Bears", "Mountain", "Mountain", "Plains"]),
@@ -193,8 +197,12 @@ public sealed class EffectsEndWhenTheObjectChangesZonesInAGameTests
         after.Should().Be((3, 4), "the token is the same object all turn");
     }
 
+    // Refused while a game builds Phantasmal Image with less than its factory gives (#4789, #4887); runs as written once it is built in full.
     [Fact]
-    public async Task PhantasmalImage_CopyingBears_IsATwoTwoIllusionBears()
+    public Task PhantasmalImage_CopyingBears_IsATwoTwoIllusionBears() =>
+        Majik.TestSupport.RefusedCard.WhileRefusedAsync("Phantasmal Image", PhantasmalImage_CopyingBears_IsATwoTwoIllusionBears_WhenCast);
+
+    private async Task PhantasmalImage_CopyingBears_IsATwoTwoIllusionBears_WhenCast()
     {
         // An effect created for a card as it enters (enters as a copy) applies
         // to the permanent it becomes.

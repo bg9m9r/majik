@@ -1,3 +1,5 @@
+using Majik.Core.Decisions;
+using Majik.Core.Events;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -130,7 +132,7 @@ public static class WickerfolkThresherFactory
             $"{CardName}: look at top of library; land → you may battlefield, else → hand",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await LookTopThenLandToPlayOrHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -169,44 +171,36 @@ public static class WickerfolkThresherFactory
         var library = player.Zones.Library;
         var top = library.GetCards().FirstOrDefault();
         if (top == null) return; // empty library — no-op (CR 701.16)
+        // CR 401.7 — the controller alone is told the card they look at (#4391).
+        LookAt.TopOfLibrary(ResolvingGame.EventBus(ctx, null), player, player, CardName);
 
         var putOntoBattlefield = false;
         if (top.HasType(CardType.Land))
         {
             // "you may put it onto the battlefield." Beneficial ramp →
             // BotIntent.CheatIntoPlay (default heuristic accepts).
-            var agent = ctx.AgentFor(player);
-            putOntoBattlefield = agent != null
-                ? await agent.ChooseOptionalAsync(
+            putOntoBattlefield = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.MayAsync(
+                        player, ctx.Game,
                         $"{CardName}: put the looked-at land onto the battlefield?",
                         BotIntent.CheatIntoPlay, CardName,
                         ctx.Ct).ConfigureAwait(false)
                 : true; // no agent — default to the beneficial ramp.
         }
 
-        library.RemoveCard(top);
-
         if (putOntoBattlefield)
         {
             // CR 305.1 — putting a land onto the battlefield this way does NOT
             // count as a land drop (CR 305.2 — "put", not "play"). Land enters
-            // untapped (no text qualifier). Raw-zone wiring (same v1 gap as
-            // CoilingOracleFactory): route through ZoneService in fully-wired
-            // callers to fire ETB / replacement effects.
-            player.Zones.Battlefield.AddCard(top);
-            top.SetZone(ZoneType.Battlefield);
-            if (top is Permanent perm)
-            {
-                perm.SetController(player);
-                perm.MarkEnteredBattlefield();
-            }
-            else
-            {
-                top.SetController(player);
-            }
+            // untapped (no text qualifier).
+            // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+            // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+            // enters, choose") is asked.
+            await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(top, player, ctx).ConfigureAwait(false);
         }
         else
         {
+            library.RemoveCard(top);
             // "If you don't put the card onto the battlefield, put it into your
             // hand." Covers a declined land AND every nonland.
             player.Zones.Hand.AddCard(top);

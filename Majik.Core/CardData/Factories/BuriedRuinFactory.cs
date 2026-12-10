@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -116,11 +117,9 @@ public static class BuriedRuinFactory
             {
                 if (returnAbility == null) return;
 
-                // Self-sacrifice (the cost was paid on activation; visible
-                // state catches up here while AdditionalCost.Sacrifice is a
-                // stub). Part of the cost, so it runs even if the target is
-                // illegal.
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 // CR 110.2 — "your graveyard" / "your hand" resolve to the
                 // ability's controller.
@@ -163,40 +162,17 @@ public static class BuriedRuinFactory
             {
                 new ManaCostCost(GraveyardReturnManaCost),
                 AdditionalCost.Tap(land),
+                new SacrificeSelfCost(land),
             },
             effects: new IEffect[] { returnEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: owner.Zones.Graveyard.GetCards()
-                        .Where(c => c.HasType(CardType.Artifact))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact card in your graveyard")),
             });
 
         land.AddAbility(returnAbility);
 
         return land;
-    }
-
-    /// <summary>
-    /// Move <paramref name="self"/> from the battlefield to its owner's
-    /// graveyard as the sacrifice payment for the activated ability
-    /// (CR 701.16 — to sacrifice a permanent is to move it to its owner's
-    /// graveyard from the battlefield).
-    /// </summary>
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 }

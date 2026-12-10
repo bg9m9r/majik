@@ -40,27 +40,58 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 /// this proof and not in <see cref="NotYet"/>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CharacteristicsInAGameTests
 {
     /// <summary>The name the validation tables show for this proof.</summary>
     public const string ProofName = "CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost";
 
-    /// <summary>Shrink-only: cards whose line 0 does not hold yet, each with
-    /// its item. They are not claimed.</summary>
+    /// <summary>Cards whose line 0 does not hold yet, one entry per card, sorted
+    /// by name, each value starting with its open item (<c>"#1234 reason"</c>).
+    /// They are not claimed (#4334).</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["Badgermole Cub"] = "#4128 printed subtypes with no CardSubtype value are dropped (Mole)",
-        ["Grist, the Hunger Tide"] = "#4171 not on the battlefield it is a 1/1 Insect creature (its line 1); the printed type line alone is not its characteristics in hand or on the stack",
-        ["Wear // Tear"] = "#4137 outside the stack a split card has its left half's name (Wear) and a summed cost ({1}{W}{R}); its halves hold on the stack",
+        ["Cling to Dust"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Crush Dissent"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Daze"] = "#4910 one mana short, its alternative cost still pays for it",
+        ["Dispel"] = "#4374 the proof has no spell that costs {0} for a spell that answers only instants",
+        ["Fireblast"] = "#4910 one mana short, its alternative cost still pays for it",
+        ["Flare of Duplication"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Fury"] = "#4910 alone on the battlefield, its enters ability can only target itself",
+        ["Mantis Rider"] = "#4973 the snapshot shows its mana cost out of the printed order",
+        ["Red Elemental Blast"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Saruman's Trickery"] = "#4374 the proof casts with an empty stack; a spell that needs a spell or a graveyard card as its target has none",
+        ["Snuff Out"] = "#4910 one mana short, its alternative cost still pays for it",
+        ["Urza's Mine"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
+        ["Urza's Power Plant"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
+        ["Urza's Tower"] = "#4373 the snapshot shows the subtype \"Urzas\", not \"Urza's\"",
     };
 
     private static readonly EmbeddedCardRepository Repo = new();
 
-    /// <summary>Every card of the validated decks.</summary>
+    /// <summary>Every card of the validated decks, every card outside them
+    /// that a <see cref="ValidatesAttribute"/> claims a line of (#4886: a
+    /// card's done record needs its line 0 too), the cards whose rules text
+    /// families claim in full (#4888), and the cards the engine
+    /// builds with no factory (the basic lands and the vanilla creatures), and
+    /// every other pool card that no rule but its record refuses and that has no
+    /// rules text (#5374).</summary>
     public static IReadOnlyList<string> AllCards() =>
         Majik.Core.Api.Tests.DeckValidation.DeckValidation.Decks
             .SelectMany(Majik.Core.Api.Tests.DeckValidation.DeckValidation.Cards)
+            .Concat(Majik.Core.Api.Tests.DeckValidation.DeckValidation.Attributed().Select(a => a.Item1.Card))
+            .Concat(ImplementedCardNames.InlineFallbackNames)
+            .Concat(OnlyLineZero)
+            .Concat(Majik.Core.Api.Tests.Families.FamilyProofs.CardsMadeOfFamilies())
+            .Concat(Majik.Core.Api.Tests.Families.FamilyCards.WithoutRulesText().Select(c => c.Name))
             .Distinct().OrderBy(c => c, StringComparer.Ordinal).ToList();
+
+    /// <summary>Cards outside the validated decks with no rules text: line 0
+    /// is all there is to prove (#4886). One entry per card, sorted.</summary>
+    public static readonly string[] OnlyLineZero =
+    [
+        "Phyrexian Walker",
+    ];
 
     /// <summary>The line-0 claims this proof makes.</summary>
     public static IEnumerable<string> Claims() => AllCards().Where(c => !NotYet.ContainsKey(c));
@@ -95,9 +126,14 @@ public sealed class CharacteristicsInAGameTests
         else
         {
             await CastForExactlyItsCost(printed);
-            await NotCastable(printed, OneShort(printed), "one mana short");
-            if (WrongColour(printed) is { } wrong)
-                await NotCastable(printed, wrong, "the right amount in the wrong colour");
+            // A Phyrexian pip may be paid with 2 life instead of mana (CR 107.4f): a cost with one is castable a mana short.
+            // A card that costs {0} has no smaller payment: it is cast with no mana at all (#4910).
+            if (!(printed.ManaCost ?? "").Contains("/P", StringComparison.Ordinal) && PayingLands(printed).Count > 0)
+            {
+                await NotCastable(printed, OneShort(printed), "one mana short");
+                if (WrongColour(printed) is { } wrong)
+                    await NotCastable(printed, wrong, "the right amount in the wrong colour");
+            }
         }
         if (printed.Supertypes.Contains("Legendary"))
             await LegendRuleLeavesOne(printed);
@@ -109,16 +145,23 @@ public sealed class CharacteristicsInAGameTests
     {
         var t = Table(printed, PayingLands(printed));
         var card = t.In(t.Alice, ZoneType.Hand, printed.Name);
+        // A card whose own ability changes its characteristics off the
+        // battlefield (Grist, #4171) shows them in hand too.
+        if (printed.OffBattlefield is not null)
+            Matches(t.Facade.GetStateFor(t.Alice.Id)!.Players.Single(p => p.Id == t.Alice.Id).Hand.Cards.Single(c => c.InstanceId == card.InstanceId),
+                printed, stackX: null, where: "in hand");
         var x = printed.XSymbols > 0 ? 1 : (int?)null;
         t.XAnswer = x;
         bool? offered = null;
         CardSnapshotDto? onStack = null;
         var sent = false;
+        var first = SpellToAnswer(t, printed);
 
         GameCommand? Alice(PromptDto p)
         {
             if (!t.AliceTurn || !t.IsMain) return null;
-            if (!sent && t.StackCount == 0)
+            if (first.Cast(t) is { } before) return before;
+            if (!sent && t.StackCount == first.StackBefore)
             {
                 offered = p.LegalActions?.CastableCardIds?.Contains(card.InstanceId) == true;
                 sent = true;
@@ -130,6 +173,7 @@ public sealed class CharacteristicsInAGameTests
         }
 
         await t.RunAsync(Alice, maxTurns: 1);
+        first.WasAnswered(printed);
 
         t.Problems.Should().BeEmpty($"{printed.Name} is cast for exactly its printed cost");
         offered.Should().BeTrue($"{printed.Name} is offered with lands that make {printed.ManaCost}");
@@ -142,7 +186,11 @@ public sealed class CharacteristicsInAGameTests
             var counters = card is Permanent perm
                 ? perm.Counters.Count(CounterType.PlusOnePlusOne) - perm.Counters.Count(CounterType.MinusOneMinusOne)
                 : 0;
-            Matches(Snapshot(t, card), printed, stackX: null, where: "on the battlefield", counters: counters);
+            // CR 111.10j, 613.4b: a card whose own enters ability put a Cursed Role on it
+            // (Cursed Courtier) has base power and toughness 1/1 from then on.
+            var cursed = card is Permanent host && host.Attachments.Any(a => a.IsToken && a.Name == Majik.Core.Tokens.PredefinedToken.CursedRole.TokenName);
+            Matches(Snapshot(t, card), printed, stackX: null, where: "on the battlefield", counters: counters,
+                setBase: cursed ? (1, 1) : null);
         }
         else
         {
@@ -172,10 +220,13 @@ public sealed class CharacteristicsInAGameTests
         t.XAnswer = x;
         bool? offered = null;
         var sent = false;
+        var first = SpellToAnswer(t, printed);
 
         await t.RunAsync(p =>
         {
-            if (sent || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+            if (!t.AliceTurn || !t.IsMain) return null;
+            if (first.Cast(t) is { } before) return before;
+            if (sent || t.StackCount != first.StackBefore) return null;
             sent = true;
             offered = p.LegalActions?.CastableCardIds?.Contains(card.InstanceId) == true;
             return LiveTable.Cast(card, x);
@@ -257,9 +308,15 @@ public sealed class CharacteristicsInAGameTests
 
     private static async Task LandIsPlayedAsALand(Printed printed)
     {
-        var t = LiveTable.Create(new Seat(Hand: new[] { printed.Name, "Wastes" }), new Seat());
+        // #4999 — a land whose own enters ability returns a land returns itself
+        // when it is the only one: another land is there for it to return.
+        var returnsALand = (Repo.GetByName(printed.Name)?.OracleText ?? "")
+            .Contains(Majik.Core.Api.Tests.Families.LandEntersReturnALandLinesInAGameTests.Line, StringComparison.Ordinal);
+        var t = LiveTable.Create(
+            new Seat(Hand: new[] { printed.Name, "Wastes" }, Battlefield: returnsALand ? new[] { "Wastes" } : []), new Seat());
+        if (returnsALand) t.PreferTargets.Add(t.Alice.Zones.Battlefield.GetCards().Single().InstanceId);
         var land = t.In(t.Alice, ZoneType.Hand, printed.Name);
-        var second = t.Alice.Zones.Hand.GetCards().First(c => c.Name == "Wastes");
+        var second = t.Alice.Zones.Hand.GetCards().First(c => c.Name == "Wastes" && c.InstanceId != land.InstanceId);
         bool? playable = null, castable = null, secondPlayable = null;
         var step = 0;
 
@@ -317,23 +374,87 @@ public sealed class CharacteristicsInAGameTests
         t.Problems.Should().BeEmpty();
         t.Alice.Zones.Battlefield.GetCards().Count(c => c.Name == printed.Name).Should().Be(1,
             $"two legendary {printed.Name} on one side: the legend rule puts one into the graveyard (CR 704.5j)");
-        t.Alice.Zones.Graveyard.GetCards().Count(c => c.Name == printed.Name).Should().Be(1);
+        // Klothys's own first-main trigger then exiles that card from the graveyard.
+        t.Alice.Zones.Graveyard.GetCards().Concat(t.Alice.Zones.Exile.GetCards())
+            .Count(c => c.Name == printed.Name).Should().Be(1);
     }
 
     // ── the game ────────────────────────────────────────────────────────
 
     /// <summary>Alice has the card in hand and <paramref name="lands"/>; Bob
-    /// has a creature and an artifact, so a spell with a target has one.</summary>
+    /// has two creatures, and an enchantment when the spell aims at one, so a
+    /// spell with a target has one.</summary>
     private static LiveTable Table(Printed printed, IReadOnlyList<string> lands, params string[] bobAlso)
     {
+        var text = Repo.GetByName(printed.Name)?.OracleText ?? "";
+        // A fight spell also needs a creature of its caster's (#4888, Prey Upon),
+        // and an additional cost something to be paid with (CR 601.2f).
+        var spare = text.Contains("additional cost to cast this spell, discard a card", StringComparison.Ordinal)
+            ? new[] { "Wastes" } : [];
+        var fodder = text.Contains("Target creature you control fights", StringComparison.Ordinal)
+            || text.Contains("additional cost to cast this spell, sacrifice an artifact or creature", StringComparison.Ordinal)
+            ? new[] { "Memnite" } : [];
+        // A God shows its printed types only with its devotion (CR 700.5).
+        var devotion = text.Contains("your devotion to white is less than five", StringComparison.Ordinal)
+            ? Enumerable.Repeat("Savannah Lions", 4)
+            : text.Contains("your devotion to red and green is less than seven", StringComparison.Ordinal)
+                ? Enumerable.Repeat("Burning-Tree Emissary", 3) : [];
+        // A spell that destroys or exiles "target enchantment" has one to aim at (#5374).
+        var enchantment = text.Contains("target enchantment", StringComparison.Ordinal) ? new[] { "Glorious Anthem" } : [];
         var t = LiveTable.Create(
             // The deck's split card is built as a card named after its first
             // half (#4118: see NotYet), so it is placed by that name.
-            new Seat(Hand: new[] { printed.Faces?[0].Name ?? printed.Name }, Battlefield: lands.ToArray()),
-            new Seat(Battlefield: new[] { "Grizzly Bears", "Memnite" }.Concat(bobAlso).ToArray()));
+            new Seat(Hand: [printed.Faces?[0].Name ?? printed.Name, .. spare, .. SpellItAnswers(text) is { } spell ? new[] { spell } : []],
+                Battlefield: [.. lands, .. fodder, .. devotion]),
+            new Seat(Battlefield: new[] { "Hill Giant", "Memnite" }.Concat(enchantment).Concat(bobAlso).ToArray()));
         t.PreferTargets.Add(t.Bob.Id);
+        // A Leyline is declined before the game (CR 103.6), to be cast from hand.
+        if (text.Contains("in your opening hand, you may begin the game with", StringComparison.Ordinal))
+            t.YesNoAnswer = false;
         return t;
     }
+
+    /// <summary>A spell whose only target is a spell cannot be cast with an
+    /// empty stack (CR 601.2c, #4374): its caster first casts a spell that
+    /// costs {0} for it to answer. A creature spell where the text asks for
+    /// one, else an artifact spell (noncreature and colourless). Null for
+    /// every other card.</summary>
+    private static string? SpellItAnswers(string text)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(text, @"Counter target (?<kind>noncreature |colorless |creature |artifact |artifact or enchantment )?spell");
+        // A modal spell with a mode that needs no spell is cast with that mode (Pyroblast).
+        if (!m.Success || text.StartsWith("Choose one", StringComparison.Ordinal)) return null;
+        return m.Groups["kind"].Value == "creature " ? "Memnite" : "Lotus Petal";
+    }
+
+    /// <summary>The spell cast before the card of the proof, if it needs one.</summary>
+    private sealed class Answered(ICard? spell)
+    {
+        private bool _sent;
+
+        /// <summary>How many objects are on the stack when the card is cast.</summary>
+        public int StackBefore => spell is null ? 0 : 1;
+
+        /// <summary>The cast of the first spell, once, with an empty stack.</summary>
+        public GameCommand? Cast(LiveTable table)
+        {
+            if (spell is null || _sent || table.StackCount != 0) return null;
+            _sent = true;
+            return LiveTable.Cast(spell);
+        }
+
+        /// <summary>The spell the card answered was countered (CR 701.6a).</summary>
+        public void WasAnswered(Printed printed)
+        {
+            if (spell is null) return;
+            spell.Zone.Should().Be(ZoneType.Graveyard, $"{printed.Name} countered {spell.Name}: it is put into its owner's graveyard (CR 701.6a)");
+        }
+    }
+
+    private static Answered SpellToAnswer(LiveTable t, Printed printed) =>
+        SpellItAnswers(Repo.GetByName(printed.Name)?.OracleText ?? "") is { } name
+            ? new Answered(t.In(t.Alice, ZoneType.Hand, name))
+            : new Answered(null);
 
     private static CardSnapshotDto Snapshot(LiveTable t, ICard card)
     {
@@ -356,7 +477,8 @@ public sealed class CharacteristicsInAGameTests
         {
             if (pip == "X") { lands.Add("Wastes"); continue; }
             if (int.TryParse(pip, out var n)) { lands.AddRange(Enumerable.Repeat("Wastes", n)); continue; }
-            lands.Add(BasicFor[pip[0]]);
+            // A hybrid pip ({W/U}, {2/R}) is paid with its first colour.
+            lands.Add(BasicFor[pip.First(BasicFor.ContainsKey)]);
         }
         return lands;
     }
@@ -382,7 +504,8 @@ public sealed class CharacteristicsInAGameTests
 
     // ── printed vs observed ─────────────────────────────────────────────
 
-    private static void Matches(CardSnapshotDto snap, Printed printed, int? stackX, string where, int counters = 0)
+    private static void Matches(CardSnapshotDto snap, Printed printed, int? stackX, string where, int counters = 0,
+        (int Power, int Toughness)? setBase = null)
     {
         var because = $"{printed.Name} {where} shows its printed characteristics (CR 109.3)";
         snap.Name.Should().Be(printed.Name, because);
@@ -391,12 +514,20 @@ public sealed class CharacteristicsInAGameTests
             $"{because}; on the stack X counts as its value (CR 202.3e)");
         (snap.Colors ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Colors, because);
         (snap.Supertypes ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Supertypes, because);
-        snap.Types.Should().BeEquivalentTo(printed.Types, because);
-        (snap.Subtypes ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Subtypes, because);
-        if (where != "on the stack" || !printed.Types.Contains("Creature"))
+        // CR 113.6 / 604.3 — "as long as ~ isn't on the battlefield, it's a P/T S creature
+        // in addition to its other types" (Grist, #4171): outside the battlefield only.
+        var off = printed.OffBattlefield is { } ob && !where.StartsWith("on the battlefield", StringComparison.Ordinal) ? ob : null;
+        snap.Types.Should().BeEquivalentTo(printed.Types.Concat(off is null ? [] : ["Creature"]).Distinct(), because);
+        (snap.Subtypes ?? Array.Empty<string>()).Should().BeEquivalentTo(printed.Subtypes.Concat(off?.Subtypes ?? []).Distinct(), because);
+        if (off is not null)
         {
-            snap.Power.Should().Be(printed.Power + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
-            snap.Toughness.Should().Be(printed.Toughness + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
+            snap.Power.Should().Be(off.Power, because);
+            snap.Toughness.Should().Be(off.Toughness, because);
+        }
+        else if (where != "on the stack" || !printed.Types.Contains("Creature"))
+        {
+            snap.Power.Should().Be((setBase?.Power ?? printed.Power) + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
+            snap.Toughness.Should().Be((setBase?.Toughness ?? printed.Toughness) + counters, $"{because}, with its +1/+1 counters (CR 122.1a)");
         }
         snap.Loyalty.Should().Be(printed.Loyalty, because);
     }
@@ -411,6 +542,13 @@ public sealed class CharacteristicsInAGameTests
     {
         /// <summary>A split card's halves (CR 709.1); null for any other card.</summary>
         public IReadOnlyList<Printed>? Faces { get; init; }
+
+        /// <summary>The creature body its own Oracle text gives it outside the battlefield; null for most cards.</summary>
+        public OffBattlefieldBody? OffBattlefield { get; init; }
+
+        private static readonly System.Text.RegularExpressions.Regex OffBattlefieldLine = new(
+            @"[Aa]s long as [^,]+ isn't on the battlefield, it's an? (\d+)/(\d+) ([\w ]+) creature in addition to its other types",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
 
         private static readonly HashSet<string> SupertypeWords = new(StringComparer.Ordinal) { "Legendary", "Basic", "Snow", "World", "Ongoing" };
         private static readonly Dictionary<string, string> ColourName = new()
@@ -455,6 +593,7 @@ public sealed class CharacteristicsInAGameTests
             var subtypes = halves.Length > 1 ? halves[1].Split(' ', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
             var pips = System.Text.RegularExpressions.Regex.Matches(manaCost, @"\{([^}]+)\}").Select(m => m.Groups[1].Value).ToList();
             var colours = JsonSerializer.Deserialize<string[]>(e.Colors) ?? Array.Empty<string>();
+            var offBody = e.OracleText is null ? null : OffBattlefieldLine.Match(e.OracleText);
             return new Printed(
                 name, manaCost, e.Cmc ?? 0, pips, pips.Count(p => p == "X"),
                 colours.Select(c => ColourName[c]).ToList(),
@@ -463,7 +602,14 @@ public sealed class CharacteristicsInAGameTests
                 subtypes,
                 int.TryParse(e.Power, out var p) ? p : null,
                 int.TryParse(e.Toughness, out var tough) ? tough : null,
-                e.Loyalty);
+                e.Loyalty)
+            {
+                OffBattlefield = offBody is { Success: true }
+                    ? new OffBattlefieldBody(int.Parse(offBody.Groups[1].Value), int.Parse(offBody.Groups[2].Value), offBody.Groups[3].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                    : null,
+            };
         }
     }
+
+    private sealed record OffBattlefieldBody(int Power, int Toughness, IReadOnlyList<string> Subtypes);
 }

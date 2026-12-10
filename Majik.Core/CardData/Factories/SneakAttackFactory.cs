@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -38,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///      triggers on the placed creature fire (CR 603.6a). Falls back to
 ///      raw zone manipulation otherwise (shape-only path).
 ///   3. Grants Haste until end of turn via
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/> on the placed
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/> on the placed
 ///      creature's <see cref="Creature.ActiveEffects"/> when one is
 ///      attached (CR 613.1c Layer 6 / CR 702.10). The printed card says
 ///      "gains haste" with no duration; since the creature is sacrificed
@@ -169,7 +170,7 @@ public static class SneakAttackFactory
         IPlayerAgent? agent,
         ResolutionContext ctx)
     {
-        agent = ctx.AgentFor(controller) ?? agent;
+        var decisions = ctx.DecisionsOf(controller, agent);
         // -------------------------------------------------------------------
         // "You may put a creature card from your hand onto the battlefield."
         // Agent path (prompts MVP): ChooseYesNoAsync(CheatIntoPlay) +
@@ -184,17 +185,17 @@ public static class SneakAttackFactory
         if (creatures.Count == 0) return;
 
         Creature? pick;
-        if (agent != null)
+        if (decisions != null)
         {
             // CR 117.x — "you may" prompt. Decline = no-op (the {R} was
             // still paid for the activation).
-            var yes = await agent.ChooseOptionalAsync(
-                "Put a creature card from your hand onto the battlefield?",
+            var yes = await decisions.MayAsync(
+                controller, ctx.Game, "Put a creature card from your hand onto the battlefield?",
                 BotIntent.CheatIntoPlay, CardName).ConfigureAwait(false);
             if (!yes) return;
 
-            var chosen = await agent.ChooseFromHandAsync(
-                controller, creatures, BotIntent.CheatIntoPlay)
+            var chosen = await decisions
+                .MayFromHandAsync(controller, creatures, BotIntent.CheatIntoPlay)
                 .ConfigureAwait(false);
             if (chosen is not Creature c) return;
             // Sanity — pick must still be in hand.
@@ -229,7 +230,7 @@ public static class SneakAttackFactory
         // CR 613.1c (Layer 6) — keyword grant. Printed card has no explicit
         // duration; since the creature is sacrificed at the next end step
         // (the same boundary at which an EOT-scoped grant expires), the
-        // EOT-scoped GrantKeywordUntilEndOfTurnEffect is observationally
+        // EOT-scoped AbilityEffects.GrantUntilEndOfTurn is observationally
         // equivalent to a no-duration grant for the creature's lifetime.
         // No-op silently when no ActiveEffects service is wired (test/shape
         // mode); the summoning-sickness clear below still applies so
@@ -238,7 +239,7 @@ public static class SneakAttackFactory
         if (pick.ActiveEffects != null)
         {
             pick.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(pick, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(pick, GrantedKeyword));
         }
         // CR 702.10b — Haste lifts summoning sickness for attack-declaration.
         pick.HasSummoningSickness = false;
@@ -260,32 +261,17 @@ public static class SneakAttackFactory
             $"{CardName}: sacrifice {pick.Name} at next end step",
             rc =>
             {
-                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
+                // CR 701.21a — only a permanent you control can be sacrificed.
                 if (pick.Zone != ZoneType.Battlefield) return;
-                var battlefield = pick.Controller?.Zones.Battlefield;
-                if (battlefield == null) return;
-                if (!battlefield.GetCards().Contains(pick)) return;
-
-                // CR 701.16 — sacrifice: controller's battlefield → owner's
-                // graveyard. ZoneService routes the publish when supplied.
-                var bfPlayer = pick.Controller!;
-                var graveyardOwner = pick.Owner ?? controller;
-                if (zoneServiceInPlay != null)
-                {
-                    zoneServiceInPlay.MoveCard(
-                        pick, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
-                }
-                else
-                {
-                    bfPlayer.Zones.Battlefield.RemoveCard(pick);
-                    graveyardOwner.Zones.Graveyard.AddCard(pick);
-                    pick.SetZone(ZoneType.Graveyard);
-                }
+                if (!ReferenceEquals(pick.Controller, controller)) return;
+                if (ResolvingGame.EventBus(rc, null) is { } bus) Majik.Core.Primitives.Fx.Sacrifice(pick);
+                else Majik.Core.Primitives.Fx.Sacrifice(pick);
             });
 
         var delayed = new DelayedTriggeredAbility(
             source: source,
             controller: controller,
+            about: About.Objects(pick),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

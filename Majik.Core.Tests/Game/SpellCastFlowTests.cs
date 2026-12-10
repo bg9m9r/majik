@@ -11,7 +11,9 @@ using Majik.Core.Spells;
 using Majik.Core.StateMachine;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -21,26 +23,24 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class SpellCastFlowTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public SpellCastFlowTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _flow = new SpellCastFlow(_stack, _zones, _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     [Fact]
     public async Task VanillaSpell_NoPrompts_LandsOnStack_FiresSpellCastEvent()
     {
-        var bolt = new Instant("Bolt", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         SpellCastEvent? cast = null;
         _bus.Subscribe<SpellCastEvent>(e => cast = e);
@@ -65,10 +65,9 @@ public class SpellCastFlowTests
         // EffectFactory). A cast-time observer (a "whenever you cast" watcher
         // or a self-referential effect) must see the card on the stack, not
         // still in hand.
-        var bolt = new Instant("Bolt", "R") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(bolt);
+        var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         ZoneType? zoneSeenByEffectFactory = null;
         var def = SpellDefinition.Vanilla(_ =>
@@ -88,10 +87,10 @@ public class SpellCastFlowTests
     public async Task TargetedSpell_PromptsForTargets_InOrder_AttachesTargets()
     {
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice };
-        var bolt = new Instant("Bolt", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var capturedTargets = new List<object>();
         var def = new SpellDefinition(
@@ -122,13 +121,11 @@ public class SpellCastFlowTests
         // triggers (Ward — CR 702.21e, Bonecrusher Giant's Stomp, etc.) can
         // fire. The live cast path is SpellCastFlow; without this broadcast the
         // whole becomes-targeted family is dead on the real engine.
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = _bob };
-        bear.SetController(_bob);
-        bear.Zone = ZoneType.Battlefield;
-        var bolt = new Instant("Bolt", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        var bear = _game.Place(_bob, new Creature("Bear", "1G", 2, 2));
+        var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         TargetsChosenEvent? targeted = null;
         _bus.Subscribe<TargetsChosenEvent>(e => targeted = e);
@@ -156,9 +153,9 @@ public class SpellCastFlowTests
     [Fact]
     public async Task UntargetedSpell_DoesNotPublishTargetsChosenEvent()
     {
-        var bolt = new Instant("Bolt", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         TargetsChosenEvent? targeted = null;
         _bus.Subscribe<TargetsChosenEvent>(e => targeted = e);
@@ -174,10 +171,10 @@ public class SpellCastFlowTests
     [Fact]
     public async Task XSpell_PromptsForX_PassesValueToEffectFactory()
     {
-        var fireball = new Instant("Fireball", "X{R}") { Owner = _alice, Zone = ZoneType.Hand };
+        var fireball = _game.Place(_alice, new Instant("Fireball", "X{R}"), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueX(3);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         int? capturedX = null;
         var def = new SpellDefinition(
@@ -194,10 +191,10 @@ public class SpellCastFlowTests
     [Fact]
     public async Task ModalSpell_PromptsForMode_PassesIndexToEffectFactory()
     {
-        var dual = new Instant("Dual", "1U") { Owner = _alice, Zone = ZoneType.Hand };
+        var dual = _game.Place(_alice, new Instant("Dual", "1U"), ZoneType.Hand);
         var agent = new ScriptedAgent();
         agent.QueueMode(1);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         int? capturedMode = null;
         var def = new SpellDefinition(
@@ -214,9 +211,9 @@ public class SpellCastFlowTests
     [Fact]
     public async Task CastAsync_ForwardsAllPlayersIntoChosenParams()
     {
-        var spell = new Instant("AOE", "1B") { Owner = _alice, Zone = ZoneType.Hand };
+        var spell = _game.Place(_alice, new Instant("AOE", "1B"), ZoneType.Hand);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         IReadOnlyList<Player>? capturedAllPlayers = null;
         var def = SpellDefinition.Vanilla(p =>
@@ -232,24 +229,22 @@ public class SpellCastFlowTests
     }
 
     [Fact]
-    public async Task PreChosenMana_SkipsAgentPrompt_NoDoubleSourcePick()
+    public async Task FloatingManaPaysTheCast_WithoutAPrompt()
     {
-        // Regression: TurnDriver.DispatchCast prompts the agent for mana
-        // sources before invoking SpellCastFlow.CastAsync. CastAsync used
-        // to unconditionally prompt again — the player would see two
-        // mana selection prompts per cast. When the caller supplies
-        // preChosenMana the prompt is skipped.
-        var bolt = new Instant("Bolt", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        // Mana floated for the cast pays it: the player is not asked to
+        // choose sources for what the pool already covers.
+        var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
+        _alice.AddManaToPool(Majik.Core.ValueObjects.ManaCost.Parse("R"));
         var agent = new CountingManaAgent();
 
         await _flow.CastAsync(
             _alice, bolt,
             SpellDefinition.Vanilla(_ => Array.Empty<IEffect>()),
             agent, NewContext(),
-            preChosenMana: ManaPayment.Empty);
+            payment: CastPayment.Asked(PaymentContext.For(_alice)));
 
-        agent.ManaPromptCount.Should().Be(0,
-            "preChosenMana supplied — SpellCastFlow must not re-prompt");
+        agent.ManaPromptCount.Should().Be(0, "the floating mana pays");
+        _alice.ManaPool.Total.Should().Be(0, "the floating mana was spent");
     }
 
     [Fact]
@@ -257,7 +252,7 @@ public class SpellCastFlowTests
     {
         // Mirror of the above: when no payment is forwarded, SpellCastFlow
         // remains the canonical caster and prompts once (CR 601.2g).
-        var bolt = new Instant("Bolt", "R") { Owner = _alice, Zone = ZoneType.Hand };
+        var bolt = _game.Place(_alice, new Instant("Bolt", "R"), ZoneType.Hand);
         var agent = new CountingManaAgent();
 
         await _flow.CastAsync(
@@ -266,26 +261,26 @@ public class SpellCastFlowTests
             agent, NewContext());
 
         agent.ManaPromptCount.Should().Be(1,
-            "no preChosenMana — SpellCastFlow prompts exactly once");
+            "no payment supplied — SpellCastFlow prompts exactly once");
     }
 
     private GameContext NewContext() =>
         new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
     /// <summary>
-    /// Test agent that tallies how many times ChooseManaSourcesAsync is
-    /// invoked. All other prompts return defaults; ManaPayment.Empty is
+    /// Test agent that tallies how many times ChoosePaymentAsync is
+    /// invoked. All other prompts return defaults; PaymentPlan.Empty is
     /// returned for mana so SpellCastFlow's payment metadata is well-formed.
     /// </summary>
-    private sealed class CountingManaAgent : IPlayerAgent
+    private sealed class CountingManaAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int ManaPromptCount { get; private set; }
 
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
         {
             ManaPromptCount++;
-            return Task.FromResult(Majik.Core.Players.Agents.ManaPayment.Empty);
+            return Task.FromResult(PaymentAnswer.Proposed);
         }
 
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)

@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -86,7 +87,7 @@ public static class MysticalDisputeFactory
         // by CostReduction.GetEffectiveCost so {2}{U} → {U} (not below).
         card.AddAbility(new CostReductionAbility(
             totalReducer: _ => TargetsBlueSpell(card) ? BlueTargetGenericReduction : 0,
-            description: "Costs {2} less to cast if it targets a blue spell"));
+            description: "Costs {2} less to cast if it targets a blue spell") { ReadsTargets = true });
 
         return card;
     }
@@ -145,7 +146,7 @@ public static class MysticalDisputeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target spell", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Spell()),
             },
             EffectFactory: p =>
             {

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Wall of Roots	hash	358e28c52a4492a5	
+Wall of Roots	0	-	{1}{G} Creature — Plant Wall 0/5
+Wall of Roots	1	family:combat-keyword(defender)	Defender
+Wall of Roots	2	-	Put a -0/-1 counter on this creature: Add {G}. Activate only once each turn.

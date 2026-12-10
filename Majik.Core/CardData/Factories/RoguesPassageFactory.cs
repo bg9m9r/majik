@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -39,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   1..1 <see cref="TargetRequest"/> for "target creature". On resolution
 ///   the factory reads <see cref="ActivatedAbility.ChosenTargets"/> and,
 ///   when the choice is a battlefield <see cref="Creature"/>, registers a
-///   single-target <see cref="CombatRestrictionEffect"/> with
+///   single-target <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/> (CR 509.1c) against
 ///   the supplied <see cref="ContinuousEffectsService"/>. The restriction
 ///   carries the default <c>expiresAtEndOfTurn = true</c> — "this turn"
@@ -114,13 +115,13 @@ public static class RoguesPassageFactory
                 if (unblockableAbility.ChosenTargets.Count == 0) return;
                 if (unblockableAbility.ChosenTargets[0].Count == 0) return;
 
-                if (unblockableAbility.ChosenTargets[0][0] is not Creature target)
+                if (unblockableAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                     return; // CR 608.2b — illegal / non-creature target → no-op
                 if (target.Zone != ZoneType.Battlefield)
                     return; // target left the battlefield in response
 
                 // expiresAtEndOfTurn defaults to true → "this turn".
-                effectsInPlay.Register(new CombatRestrictionEffect(
+                effectsInPlay.Register(RuleEffects.Cant(
                     CombatRestriction.CannotBeBlocked,
                     target: target));
             });
@@ -136,11 +137,7 @@ public static class RoguesPassageFactory
             effects: new IEffect[] { unblockableEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             });
 
         passage.AddAbility(unblockableAbility);

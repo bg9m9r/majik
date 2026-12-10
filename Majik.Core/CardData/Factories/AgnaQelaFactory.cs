@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ActivatedAbility"/> with two costs:
 ///   <see cref="ManaCostCost"/>("{2}{U}") + <see cref="AdditionalCost.Tap"/>
 ///   on the land. Resolution calls <see cref="Fx.DrawCards"/>(controller, 1)
-///   then <see cref="Fx.Discard"/>(controller, 1). Mirrors the
+///   then <see cref="DiscardChoice"/>(controller, 1). Mirrors the
 ///   draw-then-discard (rummage) shape used by InsolentNeonate, Ring 2+,
 ///   etc.
 ///
@@ -103,7 +103,7 @@ public static class AgnaQelaFactory
             replacements.Register(new ConditionalEntersTappedReplacement(
                 land,
                 entersUntappedIf: (controller, self) =>
-                    controller.Zones.Battlefield.GetCards()
+                    BattlefieldGroupGatherer.ControlledBy(controller)
                         .Any(c => !ReferenceEquals(c, self)
                                   && c.HasSupertype(CardSupertype.Basic))));
         }
@@ -118,15 +118,15 @@ public static class AgnaQelaFactory
         // {2}{U}, {T}: Draw a card, then discard a card.
         // CR 602 — activated ability goes on the stack.
         // Cost shape: ManaCostCost("{2}{U}") + AdditionalCost.Tap.
-        // Resolution: Fx.DrawCards then Fx.Discard (rummage).
+        // Resolution: Fx.DrawCards then DiscardChoice (rummage).
         // ----------------------------------------------------------------
         var rummageEffect = new Effect(
             $"{CardName}: draw a card, then discard a card",
-            () =>
+            async rc =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = rc.You(land);
                 Fx.DrawCards(controller, 1);
-                Fx.Discard(controller, 1);
+                await DiscardChoice.DiscardAsync(rc, controller, 1).ConfigureAwait(false);
             });
 
         var rummageAbility = new ActivatedAbility(

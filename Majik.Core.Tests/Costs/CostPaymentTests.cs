@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -16,12 +17,14 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class CostPaymentTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void PayCosts_ValidCosts_PaysAllCosts()
     {
         // Arrange
         var payment = new CostPayment();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         player.AddManaToPool(ManaCost.Parse("RR"));
         var costs = new List<ICost> { new ManaCostCost("RR") };
 
@@ -37,10 +40,10 @@ public class CostPaymentTests
     {
         // Arrange
         var payment = new CostPayment();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         player.AddManaToPool(ManaCost.Parse("R"));
         var permanent = new Creature("Grizzly Bears", "1G", 2, 2) { Owner = player, Controller = player };
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(player, permanent);
         // CR 302.6 — a creature must shed summoning sickness before its {T}
         // cost can be paid; clear it so this test exercises multi-cost
         // ordering rather than the sickness gate.
@@ -64,7 +67,7 @@ public class CostPaymentTests
     {
         // Arrange
         var payment = new CostPayment();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         // No mana added
         var costs = new List<ICost> { new ManaCostCost("R") };
 
@@ -90,7 +93,7 @@ public class CostPaymentTests
     {
         // Arrange
         var payment = new CostPayment();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act & Assert
         payment.Invoking(p => p.PayCosts(player, null!))
@@ -102,7 +105,7 @@ public class CostPaymentTests
     {
         // Arrange
         var payment = new CostPayment();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         player.AddManaToPool(ManaCost.Parse("R"));
         var costs = new List<ICost> { new ManaCostCost("R") };
 
@@ -118,7 +121,7 @@ public class CostPaymentTests
     {
         // Arrange
         var payment = new CostPayment();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         // No mana added
         var costs = new List<ICost> { new ManaCostCost("R") };
 
@@ -148,7 +151,7 @@ public class CostPaymentTests
     {
         // Arrange
         var payment = new CostPayment();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
 
         // Act
         var result = payment.CanPayCosts(player, null!);
@@ -169,14 +172,13 @@ public class CostPaymentTests
     public void PayCosts_SacrificeSelfCost_WithBus_PublishesPermanentSacrificedEvent()
     {
         // Arrange
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
         var payment = new CostPayment();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var permanent = new Creature("Spore Frog", "G", 1, 1) { Owner = player, Controller = player };
-        permanent.SetZone(ZoneType.Battlefield);
-        player.Zones.Battlefield.AddCard(permanent);
+        _game.Place(player, permanent);
         var costs = new List<ICost> { new SacrificeSelfCost(permanent) };
 
         // Act — pay through the bus-aware central seam.
@@ -198,10 +200,9 @@ public class CostPaymentTests
     {
         // Arrange — legacy bus-less path still works (back-compat).
         var payment = new CostPayment();
-        var player = new Player("Alice", 20);
+        var player = _game.Alice;
         var permanent = new Creature("Spore Frog", "G", 1, 1) { Owner = player, Controller = player };
-        permanent.SetZone(ZoneType.Battlefield);
-        player.Zones.Battlefield.AddCard(permanent);
+        _game.Place(player, permanent);
         var costs = new List<ICost> { new SacrificeSelfCost(permanent) };
 
         // Act

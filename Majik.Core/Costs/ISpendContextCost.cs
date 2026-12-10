@@ -13,7 +13,7 @@ namespace Majik.Core.Costs;
 /// <para><see cref="Costs.CostPayment.PayCosts(Player, System.Collections.Generic.IEnumerable{ICost}, ManaSpendContext)"/>
 /// routes each cost that implements this through the context-aware overload, and
 /// every other cost through the plain <see cref="ICost.Pay(Player)"/>. The
-/// activated-ability path (<see cref="Services.AbilityActivator"/>) supplies an
+/// activated-ability path (<see cref="Majik.Core.Game.Activating.ActivationPipeline"/>) supplies an
 /// <see cref="ManaSpendContext.ForAbilityCost"/> built from the ability's source
 /// so the "abilities of land sources / Eldrazi" restriction half can be read.</para>
 /// </summary>

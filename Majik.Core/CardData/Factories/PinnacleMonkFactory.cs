@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -138,9 +139,9 @@ public static class PinnacleMonkFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: return target instant or sorcery card from your graveyard to your hand (ETB)",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -153,7 +154,7 @@ public static class PinnacleMonkFactory
                 // still be (a) in the controller's graveyard and (b) an
                 // instant or sorcery card.
                 if (target.Zone != ZoneType.Graveyard) return;
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 if (!ReferenceEquals(target.Owner, controller)) return;
                 if (!target.HasType(CardType.Instant) && !target.HasType(CardType.Sorcery)) return;
 
@@ -170,11 +171,7 @@ public static class PinnacleMonkFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target instant or sorcery card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: System.Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target instant or sorcery card in your graveyard")),
             });
 
         card.AddAbility(etb);

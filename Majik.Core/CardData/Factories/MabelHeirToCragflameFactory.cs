@@ -33,12 +33,12 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 ///
 /// - <b>"Other Mice you control get +1/+1" (CR 613.7c — Layer 7c)</b> — a
-///   <see cref="LordStaticEffect"/> with <c>matchingSubtype: Mouse</c>,
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> with <c>matchingSubtype: Mouse</c>,
 ///   <c>includeSelf: false</c> (the printed "Other" clause), controller-scoped
 ///   (not <c>opponentsOnly</c>). Verbatim Goblin Trashmaster lord static minus
 ///   the granted keywords. Registers only when a live
 ///   <see cref="ContinuousEffectsService"/> is supplied;
-///   <see cref="LordStaticEffect.IsActive"/> short-circuits on LTB.
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> short-circuits on LTB.
 ///
 /// - <b>"When Mabel enters, create Cragflame …" (CR 603.1 / 603.6a)</b> — a
 ///   <see cref="TriggeredAbility"/> gated on
@@ -52,9 +52,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Artifact"/> (the same primitive composition the Vulshok
 ///   Morningstar / Shadowspear Equipment factories use), carrying:
 ///     - Static "Equipped creature gets +1/+1" via
-///       <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613.7c).
+///       <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613.7c).
 ///     - Granted "vigilance, trample, and haste" (CR 613.1c — Layer 6 ability
-///       addition) via a parallel <see cref="AttachedBoostEffect"/> with
+///       addition) via a parallel <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> with
 ///       <c>grantedKeywords</c> registered at <see cref="Layer.Abilities"/>.
 ///       Identical paired-effect shape to Shadowspear's
 ///       "+1/+1 and has trample and lifelink."
@@ -129,7 +129,7 @@ public static class MabelHeirToCragflameFactory
         // ----------------------------------------------------------------
         if (effects != null)
         {
-            effects.Register(new LordStaticEffect(
+            effects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Mouse,
                 power: 1,
@@ -146,7 +146,7 @@ public static class MabelHeirToCragflameFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create the Cragflame Equipment token",
-            rc => CreateCragflame(card.Controller ?? owner, ResolvingGame.Effects(rc, effects), ResolvingGame.Zones(rc, zones)));
+            rc => CreateCragflame(rc.You(card), ResolvingGame.Effects(rc, effects), ResolvingGame.Zones(rc, zones)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -172,7 +172,7 @@ public static class MabelHeirToCragflameFactory
     ///     <see cref="EquipActivatedAbility"/> primitive.
     /// When <paramref name="effects"/> is supplied the boost / keyword grant are
     /// registered (they gate on the token being on the battlefield AND attached,
-    /// per <see cref="AttachedBoostEffect.IsActive"/>). When
+    /// per <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>). When
     /// <paramref name="zones"/> is supplied the token enters via
     /// <see cref="ZoneService"/> so its ETB publishes
     /// <see cref="Majik.Core.Events.CardMovedEvent"/>.
@@ -205,8 +205,8 @@ public static class MabelHeirToCragflameFactory
         // the battlefield AND attached (AttachedBoostEffect.IsActive).
         if (effects != null)
         {
-            effects.Register(new AttachedBoostEffect(token, power: 1, toughness: 1));
-            effects.Register(new AttachedBoostEffect(
+            effects.Register(PtEffects.AttachedBoost(token, power: 1, toughness: 1));
+            effects.Register(PtEffects.AttachedBoost(
                 source: token,
                 power: 0,
                 toughness: 0,
@@ -220,22 +220,11 @@ public static class MabelHeirToCragflameFactory
         // Paladin zero-equip cost-provider hook are encapsulated).
         token.AddAbility(new EquipActivatedAbility(
             source: token,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider));
+            cost: EquipCost));
 
-        // Put the token onto the battlefield. Mirror the TokenFactory artifact
-        // helpers: enter via a Library sentinel so ZoneService validates the
-        // from-zone; CardMovedEvent fires for downstream ETB listeners.
-        token.SetZone(ZoneType.Library);
-        controller.Zones.Library.AddCard(token);
-        if (zones != null)
-        {
-            zones.MoveCardTo(token, ZoneType.Battlefield, controller);
-        }
-        else
-        {
-            controller.Zones.MoveCard(token, ZoneType.Library, ZoneType.Battlefield);
-        }
+        // CR 111.1-2 — a new object is put onto the battlefield from no zone,
+        // replaced and announced once by the zone service (#3933).
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones);
 
         return token;
     }

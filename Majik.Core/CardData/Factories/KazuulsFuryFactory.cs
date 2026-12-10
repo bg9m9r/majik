@@ -8,6 +8,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -155,18 +156,16 @@ public static class KazuulsFuryFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.AnyTarget(), BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
                 object? rawTarget = chosen.Targets.Count > 0 && chosen.Targets[0].Count > 0
                     ? chosen.Targets[0][0]
                     : null;
+
+                // CR 608.2h — what was sacrificed for this cast.
+                var paidForThis = ResolveSacrificed(chosen, sacrificeCost);
 
                 return new IEffect[]
                 {
@@ -177,14 +176,12 @@ public static class KazuulsFuryFactory
                             // Resolve the sacrificed creature: production path
                             // threads the paid cost through ChosenSpellParams;
                             // the test / dispatcher path uses the closure cost.
-                            var sacrificed = ResolveSacrificed(chosen, sacrificeCost);
+                            var sacrificed = paidForThis ?? ResolveSacrificed(chosen, sacrificeCost);
 
                             // CR 112.7a — last-known information. The creature
                             // has left the battlefield as part of the cost, so
-                            // its last-known power is used. For a vanilla
-                            // creature, Creature.Power off-battlefield returns
-                            // its base power.
-                            var damage = sacrificed?.Power ?? 0;
+                            // its last-known power is used (CR 608.2h).
+                            var damage = sacrificed?.View.Power ?? 0;
                             if (damage <= 0) return; // 0-power sac → no damage.
 
                             if (rawTarget == null) return;
@@ -212,18 +209,18 @@ public static class KazuulsFuryFactory
     /// (production path) and falls back to the closure-supplied
     /// <paramref name="sacrificeCost"/> (test / dispatcher path).
     /// </summary>
-    private static Creature? ResolveSacrificed(
+    private static SacrificeRecord? ResolveSacrificed(
         ChosenSpellParams chosen,
         SacrificeCreatureCost sacrificeCost)
     {
         foreach (var paid in chosen.AdditionalCostPaymentsOrEmpty)
         {
-            if (paid is SacrificeCreatureCost sc && sc.Sacrificed != null)
+            if (paid is SacrificeCreatureCost { Record: { } record })
             {
-                return sc.Sacrificed;
+                return record;
             }
         }
-        return sacrificeCost.Sacrificed;
+        return sacrificeCost.Record;
     }
 
     /// <summary>
@@ -233,8 +230,8 @@ public static class KazuulsFuryFactory
     private static bool IsLegalTarget(object live)
     {
         if (live is Player) return true;
-        if (live is Creature c && c.Zone == ZoneType.Battlefield) return true;
-        if (live is Planeswalker pw && pw.Zone == ZoneType.Battlefield) return true;
+        if (live is Permanent c && c.IsEffectivelyCreature() && c.Zone == ZoneType.Battlefield) return true;
+        if (live is Permanent pw && pw.IsEffectivePlaneswalker() && pw.Zone == ZoneType.Battlefield) return true;
         return false;
     }
 }

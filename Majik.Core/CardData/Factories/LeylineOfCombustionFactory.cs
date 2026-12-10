@@ -39,8 +39,8 @@ namespace Majik.Core.CardData.Factories;
 ///   controller (a player) or a permanent that player controls. Same hook +
 ///   "you or a permanent you control" predicate as
 ///   <see cref="UnsettledMarinerFactory"/>; <see cref="TargetsChosenEvent"/>
-///   is published by both <see cref="Majik.Core.Services.SpellCaster"/> and
-///   <see cref="Majik.Core.Services.AbilityActivator"/>, so "a spell or
+///   is published by both <c>CastPipeline</c> and
+///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>, so "a spell or
 ///   ability" is covered automatically. On resolution Combustion deals 2
 ///   damage to "that player" — the controller of the targeting spell/ability
 ///   (the opponent) — via <see cref="Fx.DealDamageAny(object,int)"/>.
@@ -108,9 +108,7 @@ public static class LeylineOfCombustionFactory
         //       a permanent that player controls (CR 109.5).
         // "that player" = the opponent who controls the targeting object.
         // ----------------------------------------------------------------
-        Player? capturedOpponent = null;
-
-        var condition = new EventTriggerCondition<TargetsChosenEvent>((e, _) =>
+        var condition = new EventTriggerCondition<TargetsChosenEvent>((e, ability) =>
         {
             var controller = card.Controller ?? owner;
 
@@ -124,7 +122,7 @@ public static class LeylineOfCombustionFactory
             {
                 if (TargetMatchesYouOrYours(t, controller))
                 {
-                    capturedOpponent = sourceController;
+                    (ability as TriggeredAbility)?.SetTriggeringPlayer(sourceController);
                     return true;
                 }
             }
@@ -132,12 +130,11 @@ public static class LeylineOfCombustionFactory
             return false;
         });
 
-        var damageEffect = new Effect(
+        var damageEffect = Effect.WithContext(
             $"{CardName}: deal 2 damage to that player",
-            () =>
+            rc =>
             {
-                var opponent = capturedOpponent;
-                capturedOpponent = null;
+                var opponent = rc.TriggeringPlayer; // this firing's "that player" (CR 603.2c)
                 if (opponent == null) return;
 
                 // CR 119 — 2 damage to "that player" (the controller of the

@@ -11,6 +11,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// shrink-only list of cards that do not yet, each with its issue.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
+[Trait("Category", "Guard")]
 public sealed class CantBePreventedInventoryTests
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();
@@ -27,7 +28,6 @@ public sealed class CantBePreventedInventoryTests
     /// <summary>Shrink-only: cards that say it and do not register it yet.</summary>
     private static readonly Dictionary<string, string> NotYet = new(StringComparer.Ordinal)
     {
-        ["Questing Beast"] = "#4088: combat damage by creatures you control; the factory has no live CardBuildContext path",
     };
 
     [Fact]

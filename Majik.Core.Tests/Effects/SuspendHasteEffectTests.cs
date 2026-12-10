@@ -3,6 +3,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Effects;
@@ -13,19 +14,17 @@ namespace Majik.Core.Tests.Effects;
 /// </summary>
 public class SuspendHasteEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private Creature OnBattlefield() => new("Keldon Halberdier", "4R", 4, 1)
-    {
-        Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
-    };
+    private Creature OnBattlefield() => _game.Place(_alice, new Creature("Keldon Halberdier", "4R", 4, 1));
 
     [Fact]
     public void Haste_AppliesWhileTheCasterControlsIt()
     {
         var creature = OnBattlefield();
-        var haste = new SuspendHasteEffect(creature, _alice);
+        var haste = AbilityEffects.GrantUntilYouLoseControl(creature, "Haste", _alice);
 
         haste.IsActive().Should().BeTrue();
         haste.AppliesTo(creature).Should().BeTrue();
@@ -35,11 +34,13 @@ public class SuspendHasteEffectTests
     public void Haste_Ends_WhenAnotherPlayerGainsControl_AndDoesNotReturn()
     {
         var creature = OnBattlefield();
-        var haste = new SuspendHasteEffect(creature, _alice);
+        var haste = AbilityEffects.GrantUntilYouLoseControl(creature, "Haste", _alice);
 
         creature.ChangeController(_bob);
         haste.IsActive().Should().BeFalse("Alice lost control of it");
-        haste.AppliesTo(creature).Should().BeFalse();
+        haste.IsLive().Should().BeFalse();
+        _game.Services.Effects.Register(haste);
+        _game.Services.Effects.Compute(creature).Keywords.Should().NotContain("Haste");
 
         creature.ChangeController(_alice);
         haste.IsActive().Should().BeFalse("\"until you lose control\": the haste ended for good");
@@ -49,9 +50,9 @@ public class SuspendHasteEffectTests
     public void Haste_Ends_WhenItLeavesTheBattlefield()
     {
         var creature = OnBattlefield();
-        var haste = new SuspendHasteEffect(creature, _alice);
+        var haste = AbilityEffects.GrantUntilYouLoseControl(creature, "Haste", _alice);
 
-        creature.Zone = ZoneType.Graveyard;
+        _game.Services.Zones.MoveCard(creature, ZoneType.Battlefield, ZoneType.Graveyard);
         haste.IsActive().Should().BeFalse();
     }
 }

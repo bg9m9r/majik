@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -21,12 +22,13 @@ namespace Majik.Core.Tests.Costs;
 /// Cavern of Souls' chosen-type rider) must be REJECTED when it would pay a
 /// pip on a spell that doesn't satisfy the restriction, and ACCEPTED on a
 /// matching spell. This exercises the <see cref="ManaPaymentResolver"/> gate
-/// that consumes the per-slot <see cref="ManaProvenanceSlot"/> restriction
+/// that consumes the per-slot <see cref="ManaUnit"/> restriction
 /// ledger at spend time, not just the factory-stamp metadata.
 /// </summary>
 public class ManaSpendRestrictionGateTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static Creature MakeCreature(string name)
         => new(name, manaCost: "G", power: 2, toughness: 2);
@@ -40,7 +42,7 @@ public class ManaSpendRestrictionGateTests
         // Ancient Ziggurat: "{T}: Add one mana of any color. Spend this mana
         // only to cast a creature spell." Paying {G} on an instant must fail.
         var ziggurat = AncientZigguratFactory.Create(_alice);
-        ziggurat.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ziggurat);
 
         var bolt = MakeInstant("Lightning Helix"); // instant, costs {G} here
         var resolver = new ManaPaymentResolver();
@@ -48,7 +50,7 @@ public class ManaSpendRestrictionGateTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("G"),
-            new ManaPayment(new ICard[] { ziggurat }),
+            new ICard[] { ziggurat },
             spentOn: bolt,
             out _, out _);
 
@@ -61,7 +63,7 @@ public class ManaSpendRestrictionGateTests
     public void Pay_RestrictedMana_OnMatchingCreatureSpell_Succeeds()
     {
         var ziggurat = AncientZigguratFactory.Create(_alice);
-        ziggurat.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ziggurat);
 
         var bear = MakeCreature("Grizzly Bears"); // creature, costs {G} here
         var resolver = new ManaPaymentResolver();
@@ -69,7 +71,7 @@ public class ManaSpendRestrictionGateTests
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("G"),
-            new ManaPayment(new ICard[] { ziggurat }),
+            new ICard[] { ziggurat },
             spentOn: bear,
             out _, out _);
 
@@ -84,13 +86,13 @@ public class ManaSpendRestrictionGateTests
         // CR 106.4 — a restriction limited to "creature spell" can't pay a
         // non-spell context (ability activation cost, spentOn == null).
         var ziggurat = AncientZigguratFactory.Create(_alice);
-        ziggurat.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ziggurat);
         var resolver = new ManaPaymentResolver();
 
         var success = resolver.Pay(
             _alice,
             ManaCost.Parse("G"),
-            new ManaPayment(new ICard[] { ziggurat }),
+            new ICard[] { ziggurat },
             spentOn: null,
             out _, out _);
 
@@ -106,9 +108,9 @@ public class ManaSpendRestrictionGateTests
         // green is spendable), but paying {G} on the instant must succeed using
         // the Forest's unrestricted green — the restricted unit stays unspent.
         var forest = NamedCardFactory.Create("Forest", _alice);
-        forest.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, forest);
         var ziggurat = AncientZigguratFactory.Create(_alice);
-        ziggurat.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, ziggurat);
 
         var instant = MakeInstant("Vines of Vastwood");
         var resolver = new ManaPaymentResolver();
@@ -117,7 +119,7 @@ public class ManaSpendRestrictionGateTests
         var twoGreen = resolver.Pay(
             _alice,
             ManaCost.Parse("GG"),
-            new ManaPayment(new ICard[] { forest, ziggurat }),
+            new ICard[] { forest, ziggurat },
             spentOn: instant,
             out _, out _);
         twoGreen.Should().BeFalse("only the Forest's green is spendable on an instant");
@@ -128,7 +130,7 @@ public class ManaSpendRestrictionGateTests
         var oneGreen = resolver.Pay(
             _alice,
             ManaCost.Parse("G"),
-            new ManaPayment(new ICard[] { forest }),
+            new ICard[] { forest },
             spentOn: instant,
             out _, out _);
         oneGreen.Should().BeTrue("unrestricted Forest green pays the instant");
@@ -144,7 +146,7 @@ public class ManaSpendRestrictionGateTests
         // Cavern naming Merfolk: its any-color mana pays a Merfolk creature
         // spell but NOT a Goblin creature spell (CR 106.4 chosen-type rider).
         var cavern = CavernOfSoulsFactory.Create(_alice, _ => CardSubtype.Merfolk);
-        cavern.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, cavern);
         var resolver = new ManaPaymentResolver();
 
         var merfolk = new Creature("Lord of Atlantis", manaCost: "U", power: 2, toughness: 2,
@@ -155,7 +157,7 @@ public class ManaSpendRestrictionGateTests
         // Goblin: wrong chosen type → rejected, land stays untapped.
         var goblinPay = resolver.Pay(
             _alice, ManaCost.Parse("U"),
-            new ManaPayment(new ICard[] { cavern }),
+            new ICard[] { cavern },
             spentOn: goblin, out _, out _);
         goblinPay.Should().BeFalse("Cavern named Merfolk can't pay a Goblin spell");
         ((Permanent)cavern).IsTapped.Should().BeFalse();
@@ -163,7 +165,7 @@ public class ManaSpendRestrictionGateTests
         // Merfolk: chosen type matches → succeeds.
         var merfolkPay = resolver.Pay(
             _alice, ManaCost.Parse("U"),
-            new ManaPayment(new ICard[] { cavern }),
+            new ICard[] { cavern },
             spentOn: merfolk, out _, out _);
         merfolkPay.Should().BeTrue("Cavern named Merfolk pays a Merfolk spell");
         ((Permanent)cavern).IsTapped.Should().BeTrue();

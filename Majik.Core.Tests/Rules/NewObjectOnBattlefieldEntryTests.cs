@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Rules;
 
@@ -18,28 +19,21 @@ namespace Majik.Core.Tests.Rules;
 /// damage this turn", no imprinted cards, no evoke / blitz paid unless it was
 /// just cast (CR 702.74, 702.152).
 ///
-/// The reset is on ENTRY, so a card that just left still carries what its
-/// leaves-the-battlefield and dies triggers read (CR 603.10 last known
-/// information: undying, persist, The Ozolith, Unstoppable Slasher), and
-/// counters an effect puts on a card in another zone stay there (suspend's
-/// time counters, CR 702.62a). "Enters with" counters (CR 614.1c) land after
-/// the reset.
+/// A card that has left has none of it either (#4498); what its leaves and dies
+/// triggers read is its last known information (CR 603.10a: undying, persist,
+/// The Ozolith, Unstoppable Slasher). Counters an effect puts on a card in
+/// another zone stay there (suspend's time counters, CR 702.62a). "Enters with"
+/// counters (CR 614.1c) land on the new object.
 /// </summary>
 public class NewObjectOnBattlefieldEntryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-
-    public NewObjectOnBattlefieldEntryTests() => _zones = new ZoneService(_bus);
+    private readonly TestGame _game = new();
+    private ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
 
     private Creature OnBattlefield(string name = "Bear")
     {
-        var c = new Creature(name, "{1}{G}", 2, 2);
-        c.SetOwner(_alice); c.SetController(_alice);
-        c.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(c);
-        _zones.MoveCard(c, ZoneType.Hand, ZoneType.Battlefield, _alice);
-        return c;
+        return _game.Enter(_alice, new Creature(name, "{1}{G}", 2, 2));
     }
 
     [Theory]
@@ -62,15 +56,17 @@ public class NewObjectOnBattlefieldEntryTests
         bear.BlitzWasPaid = true;
         var imprinted = new Instant("Bolt", "{R}");
         bear.AddImprinted(imprinted);
-        var firstTimestamp = bear.EnteredBattlefieldTimestamp;
+        var firstTimestamp = bear.Timestamp;
 
         _zones.MoveCard(bear, ZoneType.Battlefield, via);
-        bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2, "still on the card it left behind (last known information)");
+        bear.Counters.HasAny.Should().BeFalse("the card it left behind has none (CR 400.7)");
+        bear.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(2, "last known information");
         _zones.MoveCard(bear, via, ZoneType.Battlefield, _alice);
 
         bear.Counters.HasAny.Should().BeFalse("counters don't stay with an object that changes zones (CR 122.2)");
         bear.HasSummoningSickness.Should().BeTrue("CR 302.6");
-        bear.EnteredBattlefieldTimestamp.Should().NotBe(firstTimestamp, "CR 613.7d — a new timestamp");
+        bear.Timestamp.Should().NotBe(firstTimestamp, "CR 613.7d — a new timestamp");
+        (bear.Timestamp > firstTimestamp).Should().BeTrue("CR 613.7d — and a later one");
         bear.HasRegenerationShield.Should().BeFalse();
         bear.LoyaltyAbilityActivatedThisTurn.Should().BeFalse("CR 606.3 — once per turn per object");
         bear.MarkedForDestructionByDeathtouch.Should().BeFalse();
@@ -85,8 +81,7 @@ public class NewObjectOnBattlefieldEntryTests
     public void ASpellResolvingOntoTheBattlefield_KeepsWhatItsCastPaid()
     {
         var c = new Creature("Solitude", "{3}{W}{W}", 3, 2);
-        c.SetOwner(_alice); c.SetController(_alice);
-        c.SetZone(ZoneType.Stack); _alice.Zones.Stack.AddCard(c);
+        _game.Place(_alice, c, ZoneType.Stack);
         c.EvokeWasPaid = true;
 
         _zones.MoveCard(c, ZoneType.Stack, ZoneType.Battlefield, _alice);
@@ -100,7 +95,7 @@ public class NewObjectOnBattlefieldEntryTests
         var bear = OnBattlefield();
         bear.Counters.Add(CounterType.PlusOnePlusOne, 3);
         _zones.MoveCard(bear, ZoneType.Battlefield, ZoneType.Graveyard);
-        bear.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
+        bear.AsItLeft()!.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3);
 
         // Undying's shape: return it, then put one +1/+1 counter on it.
         _zones.MoveCard(bear, ZoneType.Graveyard, ZoneType.Battlefield, _alice);
@@ -127,10 +122,7 @@ public class NewObjectOnBattlefieldEntryTests
 
     private T Put<T>(T p) where T : Permanent
     {
-        p.SetOwner(_alice); p.SetController(_alice);
-        p.SetZone(ZoneType.Hand); _alice.Zones.Hand.AddCard(p);
-        _zones.MoveCard(p, ZoneType.Hand, ZoneType.Battlefield, _alice);
-        return p;
+        return _game.Enter(_alice, p);
     }
 
     [Fact]
@@ -154,7 +146,7 @@ public class NewObjectOnBattlefieldEntryTests
 
     private void RunSbasTwice()
     {
-        var sba = new Majik.Core.Rules.StateBasedActions(_bus, _zones);
+        var sba = _game.Services.StateBasedActions;
         for (var i = 0; i < 2; i++)
             sba.CheckStateBasedActions(new[] { _alice }, _alice.Zones.Battlefield.GetCards().ToList());
     }
@@ -205,7 +197,7 @@ public class NewObjectOnBattlefieldEntryTests
 
         var aura = Majik.Core.Effects.ReturnAsAuraOnDeathEffect.Apply(
             troll, "Old-Growth Troll", "{G}{G}{G}", p => ReferenceEquals(p, host),
-            Array.Empty<Func<Permanent, Majik.Core.Abilities.IAbility>>(), null, _zones);
+            Array.Empty<Majik.Core.Effects.GrantedAbility>(), null, _zones);
         RunSbasTwice();
 
         aura.Should().NotBeNull();
@@ -219,7 +211,7 @@ public class NewObjectOnBattlefieldEntryTests
         // CR 303.4 / 704.5m — a Curse enchants a player, which the engine
         // tracks outside AttachedTo; it is attached to something.
         var curse = Put(Majik.Core.CardData.Factories.TrespassersCurseFactory.Create(_alice));
-        Majik.Core.CardData.Factories.TrespassersCurseFactory.SetEnchantedPlayer(curse, new Player("Bob", 20));
+        Majik.Core.CardData.Factories.TrespassersCurseFactory.SetEnchantedPlayer(curse, _game.Bob);
 
         RunSbasTwice();
 
@@ -234,7 +226,9 @@ public class NewObjectOnBattlefieldEntryTests
         aura.AttachTo(bear);
 
         _zones.MoveCard(aura, ZoneType.Battlefield, ZoneType.Exile);
-        aura.AttachedTo.Should().BeSameAs(bear, "last known information still reads its host (CR 603.10)");
+        aura.AttachedTo.Should().BeNull();
+        bear.Attachments.Should().BeEmpty("the former host no longer lists it");
+        aura.AsItLeft()!.AttachedTo.Should().BeSameAs(bear, "last known information (CR 603.10a)");
         _zones.MoveCard(aura, ZoneType.Exile, ZoneType.Battlefield, _alice);
 
         aura.AttachedTo.Should().BeNull("an Aura entering not cast is attached by the effect that returns it (CR 303.4f)");
@@ -251,7 +245,8 @@ public class NewObjectOnBattlefieldEntryTests
         jace.LoyaltyAbilityActivatedThisTurn = true;
 
         _zones.MoveCard(jace, ZoneType.Battlefield, ZoneType.Exile);
-        jace.Loyalty.Should().Be(7, "last known information");
+        jace.AsItLeft()!.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(7, "last known information");
+        jace.Loyalty.Should().Be(3, "a card off the battlefield has its printed loyalty (CR 306.5a)");
         _zones.MoveCard(jace, ZoneType.Exile, ZoneType.Battlefield, _alice);
 
         jace.Loyalty.Should().Be(3);
@@ -270,7 +265,7 @@ public class NewObjectOnBattlefieldEntryTests
         talent.ClassState!.LevelUp().Should().BeTrue();
 
         _zones.MoveCard(talent, ZoneType.Battlefield, ZoneType.Hand);
-        talent.ClassState!.CurrentLevel.Should().Be(3, "last known information");
+        talent.ClassState!.CurrentLevel.Should().Be(1, "the card in a hand is not a level-3 Class");
         _zones.MoveCard(talent, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
         talent.ClassState!.CurrentLevel.Should().Be(1);

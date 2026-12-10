@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -58,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///   1..1 "target nonland permanent an opponent controls" target request whose
 ///   resolve effect returns the chosen permanent to its owner's hand
 ///   (CR 701.10), re-checking legality at resolution (CR 608.2b). The
-///   CandidateGatherer restricts to permanents controlled by a player OTHER
+///   target filter restricts to permanents controlled by a player OTHER
 ///   than the caster (CR 109.5 — "an opponent" = not you) and excludes Land
 ///   (CR 305 — Land is a card type).
 ///
@@ -155,22 +156,17 @@ public static class BrazenBorrowerFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target nonland permanent an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // Agent-prompt MVP: gather nonland permanents (CR 305 —
-                    // Land is a card type) controlled by a player OTHER than
-                    // the caster (CR 109.5 — "an opponent" excludes you).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, caster))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Where(c => !c.HasType(CardType.Land))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonland permanent an opponent controls",
+                        static view => view.Game.AllPlayers
+                            .Where(p => !ReferenceEquals(p, view.Viewer))
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .OfType<Permanent>()
+                            .Where(c => !c.HasType(CardType.Land))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Bounce),
             },
             EffectFactory: p =>
             {

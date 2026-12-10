@@ -7,17 +7,19 @@ using Xunit.Abstractions;
 namespace Majik.Core.Tests.TargetingGuards;
 
 /// <summary>
-/// #3982 — the inventory of the places that raise a target prompt
-/// (<c>IPlayerAgent.ChooseTargetsAsync</c>). Every target prompt offers only
+/// #3982 — the inventory of the places that raise a target prompt (a
+/// <c>ChooseTargets</c> decision, or <c>IPlayerAgent.ChooseTargetsAsync</c>). Every target prompt offers only
 /// what its spell or ability can target (CR 115.4): the shared collector
 /// (<c>TargetCollection.CollectAsync</c>) filters every pool through
 /// <c>TargetCollection.TargetableOnly</c>, and a prompt raised anywhere else
 /// must filter its pool through that same check (or through
-/// <c>Spell.IsLegalNewTarget</c>, which applies it).
+/// <c>Spell.IsLegalNewTarget</c> or <c>TargetEvaluator.Candidates</c>, #4601,
+/// which apply it).
 /// </summary>
+[Trait("Category", "Guard")]
 public class TargetPromptSitesGuardTests(ITestOutputHelper output)
 {
-    private static readonly Regex Prompt = new(@"\.ChooseTargetsAsync\(\s*(ctx|rc\.Game|ctx\.Game|game|ctx2)\b");
+    private static readonly Regex Prompt = new(@"\.ChooseTargetsAsync\(\s*(ctx|rc\.Game|ctx\.Game|game|ctx2)\b|new [\w.]*ChooseTargets\((?!\))");
 
     /// <summary>Files that raise the prompt without filtering, with the
     /// reason. Shrink-only.</summary>
@@ -25,6 +27,9 @@ public class TargetPromptSitesGuardTests(ITestOutputHelper output)
     {
         // The shared collector itself.
         ["Majik.Core/Targeting/TargetCollection.cs"] = "the shared collector",
+        // Build the decision over a request the engine already built.
+        ["Majik.Core/Decisions/ChannelAgent.cs"] = "agent front",
+        ["Majik.Core.Api/RemoteAgent.cs"] = "judges the prompt it is given",
         // Agent decorators pass a prompt the engine built through unchanged.
         ["Majik.Core.Api/BotReplay/RecordingPlayerAgent.cs"] = "decorator",
         ["Majik.Core.Api/BotReplay/ScriptedPlayerAgent.cs"] = "decorator",
@@ -50,7 +55,10 @@ public class TargetPromptSitesGuardTests(ITestOutputHelper output)
             var rel = Path.GetRelativePath(root, file).Replace('\\', '/');
             sites.Add(rel);
             if (Exempt.ContainsKey(rel)) continue;
-            if (!text.Contains("TargetCollection.TargetableOnly(") && !text.Contains("IsLegalNewTarget(")) unfiltered.Add(rel);
+            // #4601 — TargetEvaluator.Candidates applies the same check (it is
+            // the one evaluation of a target requirement).
+            if (!text.Contains("TargetCollection.TargetableOnly(") && !text.Contains("IsLegalNewTarget(")
+                && !text.Contains("TargetEvaluator.Candidates(")) unfiltered.Add(rel);
         }
 
         output.WriteLine($"CLASS target prompt sites {sites.Count}: {string.Join(", ", sites)}");

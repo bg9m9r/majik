@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.TargetingPipeline;
 
@@ -14,15 +15,16 @@ namespace Majik.Core.Tests.TargetingPipeline;
 public class SynthesizedTargetReviewTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Majik.Core.Game.SpellDefinition? Bind(string name) =>
         OracleSpellBinder.Registry.TryBind(new SpellBindContext(Repo.GetByName(name)!, _alice, x => x, null, null));
 
-    private static Permanent With(Permanent p, params string[] keywords)
+    private Permanent With(Permanent p, params string[] keywords)
     {
         foreach (var k in keywords) p.AddAbility(new Majik.Core.Abilities.KeywordAbility(k, p, null));
-        p.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, p);
         return p;
     }
 

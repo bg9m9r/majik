@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -73,25 +74,24 @@ public sealed class PumpThenReturnTemplate : ISpellTemplate
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(), HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target creature", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Creature()) },
             EffectFactory: param =>
             {
                 var target = resolver(param.Targets[0][0]);
                 return new IEffect[] { new Effect($"pump-then-return {p:+#;-#;0}/{t:+#;-#;0}", () =>
                 {
-                    if (target is not Creature c) return;
+                    if (target is not Permanent c || !c.IsEffectivelyCreature()) return;
                     if ((p != 0 || t != 0) && c.ActiveEffects is not null)
                     {
-                        c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                        c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
                     }
                     var controller = c.Controller ?? ctx.Caster;
+                    var doomed = About.Watching(c);
                     var returnEffect = new Effect("delayed: return to battlefield", () =>
                     {
                         if (c.Zone != ZoneType.Graveyard) return;
-                        controller.Zones.Graveyard.RemoveCard(c);
-                        controller.Zones.Battlefield.AddCard(c);
-                        c.SetZone(ZoneType.Battlefield);
-                        if (tapped) c.Tap();
+                        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(
+                            c, controller, Majik.Core.Services.ZoneServiceRegistry.Get(controller), tapped);
                         // The +1/+1 counter rider is captured into params but
                         // the runtime stub doesn't apply it — the engine
                         // doesn't yet have a +1/+1 counter primitive that
@@ -101,7 +101,9 @@ public sealed class PumpThenReturnTemplate : ISpellTemplate
                     var delayed = new DelayedTriggeredAbility(
                         source: c,
                         controller: controller,
-                        condition: Triggers.OnDies(c),
+                        // CR 603.7c / 400.7 — "that creature" is this object.
+                        about: doomed,
+                        condition: Triggers.OnDies(doomed),
                         effects: new IEffect[] { returnEffect });
                     triggers.RegisterDelayed(delayed);
                 }) };

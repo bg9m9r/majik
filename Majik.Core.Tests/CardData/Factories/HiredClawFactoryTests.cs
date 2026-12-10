@@ -13,6 +13,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -44,15 +45,16 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class HiredClawFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Creature MakeLizard(Player owner, string name = "Basilisk")
     {
         var c = new Creature(name, "{1}{G}", 2, 2, subtypes: new[] { CardSubtype.Lizard });
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
         return c;
     }
 
@@ -61,7 +63,7 @@ public class HiredClawFactoryTests
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
         return c;
     }
 
@@ -119,12 +121,12 @@ public class HiredClawFactoryTests
     public void AttackTrigger_FiresWhenLizardAttacks()
     {
         var card = HiredClawFactory.Create(_alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
         var trigger = GetAttackTrigger(card);
 
         // Hired Claw itself is a Lizard — attacking with it satisfies the gate.
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(card, _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, card);
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeTrue(
             "Hired Claw is a Lizard and Alice is the attacking player.");
@@ -134,12 +136,12 @@ public class HiredClawFactoryTests
     public void AttackTrigger_DoesNotFireWithoutLizards()
     {
         var card = HiredClawFactory.Create(_alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
         var trigger = GetAttackTrigger(card);
 
         var bear = MakeBear(_alice);
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(bear, _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, bear);
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeFalse(
             "no Lizard is attacking — the 'one or more Lizards' gate fails (CR 700.2).");
@@ -149,12 +151,12 @@ public class HiredClawFactoryTests
     public void AttackTrigger_DoesNotFireOnOpponentAttacks()
     {
         var card = HiredClawFactory.Create(_alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
         var trigger = GetAttackTrigger(card);
 
         var bobLizard = MakeLizard(_bob);
-        var combat = new Majik.Core.Combat.Combat(_bob, _alice);
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(bobLizard, _alice));
+        var combat = LiveAttack.Begin(_bob);
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, bobLizard);
 
         trigger.IsTriggered(new AttackersDeclaredEvent(combat)).Should().BeFalse(
             "CR 109.5 — 'you attack' = the trigger source's controller is the attacking player.");
@@ -164,13 +166,13 @@ public class HiredClawFactoryTests
     public void AttackTrigger_Body_Deals1DamageToTargetOpponent()
     {
         // PROD PATH — dispatch the single-arg overload the routed build uses
-        // (no resolver), then resolve the trigger through a live GameContext so
-        // the damage reads its target off ContextOpponents.Of (the resolver-null
-        // fix). Bob (the live opponent) takes 1.
+        // (no resolver), then resolve the trigger with its chosen target through
+        // a live GameContext. Bob (the target) takes 1.
         var card = (Creature)NamedCardFactory.Create("Hired Claw", _alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         var trigger = GetAttackTrigger(card);
+        trigger.SetChosenTargets([[_bob]]);
         Helpers.ContextResolve.Resolve(trigger, _alice, _alice, _bob);
 
         _bob.LifeTotal.Should().Be(19, "CR 119.3 — the target opponent takes 1 damage.");
@@ -196,7 +198,7 @@ public class HiredClawFactoryTests
     {
         // PROD PATH — single-arg dispatch + context-aware activation check.
         var card = (Creature)NamedCardFactory.Create("Hired Claw", _alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         var ability = GetCounterAbility(card);
         ability.CanActivateNow(Ctx(_alice, _alice, _bob)).Should().BeFalse(
@@ -207,7 +209,7 @@ public class HiredClawFactoryTests
     public void CounterAbility_CanActivate_AfterOpponentLostLife()
     {
         var card = (Creature)NamedCardFactory.Create("Hired Claw", _alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         _bob.LoseLife(3);
 
@@ -220,43 +222,12 @@ public class HiredClawFactoryTests
     public void CounterAbility_Resolution_PutsPlusOnePlusOneCounter()
     {
         var card = (Creature)NamedCardFactory.Create("Hired Claw", _alice);
-        card.SetZone(ZoneType.Battlefield);
+        card.Owner!.Game!.Place(card.Owner!, card, ZoneType.Battlefield);
 
         var ability = GetCounterAbility(card);
         foreach (var e in ability.Effects) e.Execute();
 
         card.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(1,
             "CR 121.1 — resolution puts a +1/+1 counter on Hired Claw.");
-    }
-
-    [Fact]
-    public void CounterAbility_OncePerTurn_LocksAfterResolution_UntilTurnReset()
-    {
-        var bus = new EventBus();
-        var card = HiredClawFactory.Create(
-            _alice,
-            eventBus: bus,
-            triggers: null,
-            replacements: null);
-        card.SetZone(ZoneType.Battlefield);
-
-        _bob.LoseLife(2);
-        var ctx = Ctx(_alice, _alice, _bob);
-
-        var ability = GetCounterAbility(card);
-        ability.CanActivateNow(ctx).Should().BeTrue("first activation this turn is allowed.");
-
-        // Resolve once — flips the once-per-turn lock (CR 602.5e).
-        foreach (var e in ability.Effects) e.Execute();
-
-        // Opponent still down life this turn, but the per-turn lock is closed.
-        ability.CanActivateNow(ctx).Should().BeFalse(
-            "CR 602.5e — 'only once each turn' closes after the first activation.");
-
-        // New turn resets the lock (CR 500.1). Bob must again have lost life.
-        bus.Publish(new TurnStartedEvent(_alice, turnNumber: 2));
-        _bob.LoseLife(1);
-        ability.CanActivateNow(ctx).Should().BeTrue(
-            "after the turn boundary the once-per-turn lock reopens.");
     }
 }

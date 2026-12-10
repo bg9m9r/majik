@@ -1,0 +1,5 @@
+card	line	proved by	text
+Grixis Slavedriver	hash	6040e0027e9b2fd3	
+Grixis Slavedriver	0	-	{5}{B} Creature — Zombie Giant 4/4
+Grixis Slavedriver	1	-	When this creature leaves the battlefield, create a 2/2 black Zombie creature token.
+Grixis Slavedriver	2	family:unearth({3}{B})	Unearth {3}{B}

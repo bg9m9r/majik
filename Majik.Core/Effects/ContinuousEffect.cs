@@ -10,7 +10,7 @@ namespace Majik.Core.Effects;
 /// Mutators receive the in-flight <see cref="CreatureCharacteristics"/>
 /// and modify it in place.
 /// </summary>
-public abstract class ContinuousEffect
+public abstract class ContinuousEffect : IHoldsObjects
 {
     public abstract Layer Layer { get; }
 
@@ -58,14 +58,43 @@ public abstract class ContinuousEffect
     /// false (the two durations are mutually exclusive — the end-of-turn sweep
     /// would otherwise drop it a full turn early).</para>
     /// </summary>
-    public virtual bool ExpiresAtControllersNextTurn => false;
+    public virtual bool ExpiresAtControllersNextTurn => _untilNextTurnOf is not null;
 
     /// <summary>
     /// The player whose next turn ends this effect's duration (the controller of
     /// the ability that created it — Liliana / Vivien / Karn "+1: … until your
     /// next turn"). Null unless <see cref="ExpiresAtControllersNextTurn"/> is true.
     /// </summary>
-    public virtual Player? ExpiryController => null;
+    public virtual Player? ExpiryController => _untilNextTurnOf;
+
+    private Player? _untilNextTurnOf;
+
+    /// <summary>
+    /// CR 611.2b, 514.2 — give this effect the duration "until <paramref name="player"/>'s next turn":
+    /// the one mechanism for every effect with that wording (Karn, Liliana, Vivien, ...). It
+    /// replaces an end-of-turn duration the effect would otherwise have (the cleanup sweep leaves
+    /// it alone) and ends when the player's next turn begins
+    /// (<see cref="ContinuousEffectsService.ExpireAtControllersNextUntap"/>). Call it before
+    /// registering the effect; returns the effect.
+    /// </summary>
+    public ContinuousEffect UntilNextTurnOf(Player player)
+    {
+        _untilNextTurnOf = player ?? throw new ArgumentNullException(nameof(player));
+        return this;
+    }
+
+    /// <summary>The player a duration given by <see cref="UntilNextTurnOf"/> names, or null.</summary>
+    internal Player? NextTurnDuration => _untilNextTurnOf;
+
+    /// <summary>A sim clone is the same effect: it keeps its creation stamp, so the
+    /// copy orders it as the live game does (CR 613.7).</summary>
+    internal void CopyCreationTimeFrom(ContinuousEffect other) => CreatedAt = other.CreatedAt;
+
+    /// <summary>Carry another effect's duration (a sim clone), the player named by <paramref name="map"/>.</summary>
+    internal void CopyNextTurnDurationFrom(ContinuousEffect other, Func<Player, Player?> map)
+    {
+        if (other._untilNextTurnOf is { } p && map(p) is { } mapped) _untilNextTurnOf = mapped;
+    }
 
     /// <summary>
     /// The 1-based turn number on which this effect was registered, stamped by
@@ -91,6 +120,21 @@ public abstract class ContinuousEffect
         permanent is Creature c && AppliesTo(c);
 
     /// <summary>
+    /// #4352 — CR 205.1b / 613.8: is <paramref name="permanent"/> a creature for
+    /// an effect of layer 5 or later that applies to creatures (an anthem, a
+    /// keyword grant to "creatures you control")? An object of the
+    /// <see cref="Creature"/> class answers as it always has; any other
+    /// permanent answers by its card types after layers 1-4
+    /// (<see cref="Permanent.IsEffectivelyCreature"/>, which reads
+    /// <see cref="ContinuousEffectsService.EffectiveTypes"/>), so a land animated
+    /// into a creature counts, and asking never re-enters the later layer's pass.
+    /// Effects of layer 4 or earlier must not call it for the object they are
+    /// deciding on (they would depend on themselves).
+    /// </summary>
+    protected internal static bool IsCreatureForLaterLayer(Permanent permanent) =>
+        permanent is Creature || permanent.IsEffectivelyCreature();
+
+    /// <summary>
     /// CR 613 — mutate the working-set for a permanent. Default dispatches
     /// to <see cref="Apply(CreatureCharacteristics)"/> when the chars are a
     /// creature row; otherwise no-op. Permanent-level effects override.
@@ -100,21 +144,76 @@ public abstract class ContinuousEffect
         if (chars is CreatureCharacteristics cc) Apply(cc);
     }
 
-    // Determinism (PLAN 08 prerequisite): CR 613.7 layer-ordering timestamp
-    // comes from the per-game logical clock, not wall-clock. Consumed by
-    // ContinuousEffectsService layer ordering. Assigned in construction order
-    // (the order UtcNow approximated) so layer ordering is unchanged but
-    // reproducible on replay.
-    public DateTime Timestamp { get; } = LogicalClockScope.Current.NextTimestamp();
+    /// <summary>CR 613.1f, 613.6 — true for an effect that gives abilities in
+    /// layer 6 and does the rest in its own later <see cref="Layer"/> ("get
+    /// +1/+1 and have islandwalk").</summary>
+    internal virtual bool GrantsAbilitiesBeforeItsLayer => false;
+
+    /// <summary>What the effect does in <paramref name="layer"/>: all of it,
+    /// unless <see cref="GrantsAbilitiesBeforeItsLayer"/>.</summary>
+    internal virtual void ApplyIn(Layer layer, PermanentCharacteristics chars) => Apply(chars);
+
+    /// <summary>
+    /// CR 613.7b — when this effect was created: stamped by the game's
+    /// timestamp authority as the effect object is made, which for the effect
+    /// of a resolving spell or ability is as it resolves.
+    /// </summary>
+    internal Majik.Core.Layers.Timestamp CreatedAt { get; private set; } = TimestampAuthority.Current.ForAnEffect();
+
+    /// <summary>
+    /// CR 611.3 — the permanent whose own static ability generates this effect,
+    /// while it is on the battlefield; null for an effect a resolving spell or
+    /// ability created (CR 611.2). The one answer for the layer order here and
+    /// for the layer engine's view of the game.
+    /// </summary>
+    internal Permanent? StaticAbilityOf =>
+        this is StaticAbilityEffect { StaticSource: { Zone: Majik.Core.Zones.ZoneType.Battlefield } bearer }
+        && !ExpiresAtEndOfTurn && !ExpiresAtControllersNextTurn
+            ? bearer
+            : null;
+
+    /// <summary>
+    /// CR 613.7 — the timestamp the effect is ordered by within its layer. The
+    /// effect of a permanent's static ability has the timestamp of that
+    /// permanent (CR 613.7a), which is renewed as it becomes attached, is turned
+    /// face up or down, or transforms (CR 613.7e-g); any other effect has the
+    /// time it was created (CR 613.7b). Every value comes from the game's
+    /// <see cref="TimestampAuthority"/>.
+    /// </summary>
+    public Majik.Core.Layers.Timestamp Timestamp =>
+        StaticAbilityOf is { } bearer ? TimestampAuthority.OfAStaticAbility(bearer.Timestamp) : CreatedAt;
 
     /// <summary>
     /// CR 613.1g — the permanent generating this continuous effect, when one
     /// exists. Null for floating effects (e.g. spell-resolution Giant Growth)
-    /// that have no on-battlefield source. The service uses this to suppress
-    /// effects whose source has had its abilities removed by a Humility-class
-    /// Layer 6 effect.
+    /// that have no on-battlefield source; an effect created for one object may
+    /// name that object here. It says nothing about whose ability the effect
+    /// is, so "loses all abilities" asks <see cref="StaticAbilityOf"/> instead.
     /// </summary>
     public virtual Permanent? Source => null;
+
+    /// <summary>
+    /// CR 609.7 — the source object of the spell or ability that was resolving
+    /// when this effect was registered (<see cref="DamageSourceScope"/>): the card
+    /// of a spell, the source of an ability. Null for an effect made outside any
+    /// resolution (a replacement as an object enters, a test).
+    /// </summary>
+    internal Majik.Core.Cards.ICard? CreatedBy { get; set; }
+
+    /// <summary>
+    /// CR 113.7, 611.3 — the object this effect comes from, for saying where an
+    /// ability it adds comes from (<see cref="AbilityOrigin"/>): the permanent
+    /// whose static ability generates it, else the object whose spell or
+    /// ability created it, else its <see cref="Source"/>. The one answer for
+    /// every effect, whatever its class.
+    /// </summary>
+    internal Majik.Core.Cards.ICard? OriginObject =>
+        (this as StaticAbilityEffect)?.StaticSource ?? CreatedBy ?? Source;
+
+    private AbilityOrigin? _origin;
+
+    /// <summary>What an ability this effect adds is said to come from, made once.</summary>
+    internal AbilityOrigin Origin => _origin ??= new AbilityOrigin(OriginObject);
 
     /// <summary>
     /// Human-readable label for the action log (CR 613 layer effects).
@@ -136,16 +235,13 @@ public abstract class ContinuousEffect
     /// <see cref="Source"/> (correct for effects whose source IS the affected permanent,
     /// e.g. lord/anthem effects). Target-capturing effects — where <see cref="Source"/>
     /// is null or a DIFFERENT permanent from the one the effect applies to (e.g.
-    /// <see cref="BecomesPTEffect"/> created by Dress Down or Oko, whose source is the
+    /// <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/> created by Dress Down or Oko, whose source is the
     /// Dress Down/Oko enchantment/planeswalker but whose <c>_target</c> is the affected
     /// creature) — override this to return their <c>_target</c> field instead.
     ///
     /// <para>This intentionally does NOT override <see cref="Source"/>. <c>Source</c>
-    /// carries live semantics (CR 613.6 ability-suppression, CES cache-invalidation
-    /// wiring via <c>ActiveEffects</c>); pointing it at <c>_target</c> caused the
-    /// Phase 2A B2 regression (DressDownTests / OkoTests failed because
-    /// <c>ComputeStrippedSet</c> included the target in the stripped set, then the
-    /// suppression filter dropped the BecomesPTEffect). The anchor is sim-only.</para>
+    /// carries live semantics (CES cache-invalidation wiring via
+    /// <c>ActiveEffects</c>, the log's label); the anchor is sim-only.</para>
     /// </summary>
     internal virtual Permanent? SimAnchorPermanent => Source;
 
@@ -173,49 +269,23 @@ public abstract class ContinuousEffect
     /// <para>Most effects are pure mutators of the computed working set and
     /// need no teardown (default: no-op). Effects that mutate <i>actual</i>
     /// game state on registration — e.g.
-    /// <see cref="TemporaryControlChangeEffect"/>, which swaps the target's
+    /// <see cref="ControlEffects"/>, which swaps the target's
     /// real <see cref="Permanent.Controller"/> — override this to restore that
     /// state when their duration ends. The service drops the effect from
     /// <c>_effects</c> in the same pass, so the hook fires at most once per
     /// removal; making the override idempotent is still recommended (mirrors
-    /// <see cref="GrantAbilityEffect.Revoke"/>).</para>
+    /// <see cref="Majik.Core.Effects.AbilityEffects"/> grant).</para>
     /// </summary>
     public virtual void OnExpired() { }
+
+    /// <summary>Fired by <see cref="ContinuousEffectsService.Register"/> once
+    /// the effect is registered there: an effect that changes real game state
+    /// (<see cref="ControlEffects"/>) does it here.</summary>
+    internal virtual void OnRegistered(ContinuousEffectsService service) { }
 
     // ── CR 400.7 / 611.2c — the objects a created effect applies to ─────────
 
     private List<TrackedObject>? _tracked;
-
-    private sealed class TrackedObject(Card card, bool nextBattlefieldIncarnation)
-    {
-        public Card Card { get; } = card;
-        public bool NextBattlefieldIncarnation { get; } = nextBattlefieldIncarnation;
-        /// <summary>The <see cref="Card.ZoneChangeCount"/> of the object the
-        /// effect applies to: stamped when the effect is registered, or, for
-        /// the next battlefield object, when the card is first seen there.</summary>
-        public int? Incarnation { get; set; }
-        /// <summary>The count when the effect was registered (next battlefield object only).</summary>
-        public int Registered { get; set; }
-
-        /// <summary>For the next battlefield object: lock onto the permanent
-        /// the card became, the first time it is seen on the battlefield after
-        /// registration. On its way it may pass through the stack (a spell cast
-        /// from the hand, graveyard or exile); any other zone ends it.</summary>
-        public void Observe()
-        {
-            if (!NextBattlefieldIncarnation || Incarnation is not null) return;
-            if (Card.ZoneChangeCount > Registered && Card.Zone == Majik.Core.Zones.ZoneType.Battlefield)
-                Incarnation = Card.ZoneChangeCount;
-        }
-
-        /// <summary>For the next battlefield object not yet locked: the card
-        /// moved somewhere other than the stack or the battlefield (countered,
-        /// exiled, returned to hand), so no permanent will be that object.</summary>
-        public bool MissedTheBattlefield =>
-            NextBattlefieldIncarnation && Incarnation is null
-            && Card.ZoneChangeCount > Registered
-            && Card.Zone is not (Majik.Core.Zones.ZoneType.Stack or Majik.Core.Zones.ZoneType.Battlefield);
-    }
 
     /// <summary>
     /// CR 611.2c / 400.7 — this effect, created by a resolving spell or
@@ -237,8 +307,7 @@ public abstract class ContinuousEffect
     /// <inheritdoc cref="Tracks(ICard?, ObjectTracking)"/>
     protected void Tracks(ICard? card)
     {
-        if (card is not Card c) return;
-        (_tracked ??= new()).Add(new TrackedObject(c, nextBattlefieldIncarnation: false));
+        if (TrackedObject.Of(card) is { } tracked) (_tracked ??= new()).Add(tracked);
     }
 
     /// <summary>
@@ -251,47 +320,37 @@ public abstract class ContinuousEffect
     /// </summary>
     protected void TracksNextBattlefieldIncarnation(ICard? card)
     {
-        if (card is not Card c) return;
-        if (c.Zone == Majik.Core.Zones.ZoneType.Battlefield) { Tracks(c); return; }
-        (_tracked ??= new()).Add(new TrackedObject(c, nextBattlefieldIncarnation: true));
+        if (TrackedObject.NextOnTheBattlefield(card) is { } tracked) (_tracked ??= new()).Add(tracked);
     }
 
-    /// <summary>Stamped by <see cref="ContinuousEffectsService.Register"/>.</summary>
+    /// <summary>Called by <see cref="ContinuousEffectsService.Register"/>: the
+    /// effect applies to its objects as they are when it is registered.</summary>
     internal void StampTrackedObjects()
     {
         if (_tracked is null) return;
-        foreach (var t in _tracked)
-        {
-            if (t.NextBattlefieldIncarnation) t.Registered = t.Card.ZoneChangeCount;
-            else t.Incarnation ??= t.Card.ZoneChangeCount;
-        }
+        foreach (var t in _tracked) t.TakeNow();
     }
 
     /// <summary>The objects this effect applies to are still those objects
-    /// (CR 400.7). An effect that tracks nothing is unaffected.</summary>
+    /// (CR 400.7, <see cref="TrackedObject.Current"/>). An effect that tracks
+    /// nothing is unaffected.</summary>
     internal bool TrackedObjectsPresent()
     {
         if (_tracked is null) return true;
         foreach (var t in _tracked)
         {
-            t.Observe();
-            if (t.NextBattlefieldIncarnation && t.Incarnation is null) return false; // not on the battlefield yet
-            if (t.Incarnation is not { } n) continue;
-            if (t.Card.ZoneChangeCount != n) return false;
+            if (t.Current is null) return false;
         }
         return true;
     }
 
-    /// <summary>A tracked object is gone for good: it changed zones again (or
-    /// its next zone change was not onto the battlefield).</summary>
+    /// <summary>A tracked object is gone for good (<see cref="TrackedObject.IsGone"/>).</summary>
     internal bool TrackedObjectGone()
     {
         if (_tracked is null) return false;
         foreach (var t in _tracked)
         {
-            t.Observe();
-            if (t.MissedTheBattlefield) return true;
-            if (t.Incarnation is { } n && t.Card.ZoneChangeCount != n) return true;
+            if (t.IsGone) return true;
         }
         return false;
     }
@@ -302,6 +361,30 @@ public abstract class ContinuousEffect
 
     /// <summary>The objects this effect tracks, for the sim clone and tests.</summary>
     internal IEnumerable<Card> TrackedCards => _tracked?.Select(t => t.Card) ?? Enumerable.Empty<Card>();
+
+    /// <summary>
+    /// CR 608.2h — the objects whose last known information this effect may
+    /// still ask for, for as long as it is registered: the ones it applies to
+    /// and the permanent it comes from.
+    /// </summary>
+    IEnumerable<ObjectRef> IHoldsObjects.HeldObjects
+    {
+        get
+        {
+            if (_tracked is not null)
+            {
+                foreach (var t in _tracked) yield return t.Ref;
+            }
+
+            if (_sourceWhenRegistered is { } source) yield return source;
+        }
+    }
+
+    // The object the source was as the effect was first registered.
+    private ObjectRef? _sourceWhenRegistered;
+
+    /// <summary>Called by <see cref="ContinuousEffectsService.Register"/>.</summary>
+    internal void NoteSourceObject() => _sourceWhenRegistered ??= Source?.Ref;
 }
 
 /// <summary>
@@ -332,4 +415,19 @@ public sealed class CreatureCharacteristics : PermanentCharacteristics
 {
     public int Power { get; set; }
     public int Toughness { get; set; }
+
+    /// <summary>CR 613.4d — an odd number of switches has applied, so the
+    /// counters (7c, applied after the cached layers) land the other way round.</summary>
+    internal bool Switched { get; set; }
+
+    /// <summary>CR 604.3 / 613.4a — the object's characteristic-defining power
+    /// and toughness ability as the layers so far leave it: seeded from the
+    /// card, replaced by a copy effect (layer 1), removed with all abilities
+    /// (layer 6), applied in layer 7a.</summary>
+    public Majik.Core.Cards.CharacteristicPowerToughness? CharacteristicPowerToughness { get; set; }
+
+    /// <summary>CR 613.4c — the object's own "gets +N/+N" ability, carried
+    /// through the layers like <see cref="CharacteristicPowerToughness"/> and
+    /// applied in layer 7c.</summary>
+    public Majik.Core.Cards.PowerToughnessModifier? PowerToughnessModifier { get; set; }
 }

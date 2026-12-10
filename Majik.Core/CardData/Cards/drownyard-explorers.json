@@ -1,0 +1,23 @@
+{
+  "name": "Drownyard Explorers",
+  "manaCost": "{3}{U}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Wizard"],
+  "power": 2,
+  "toughness": 4,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Clue",
+          "investigate": true
+        }
+      ]
+    }
+  ]
+}

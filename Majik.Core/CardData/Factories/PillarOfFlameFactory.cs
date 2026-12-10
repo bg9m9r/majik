@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -41,6 +42,10 @@ public static class PillarOfFlameFactory
         return card;
     }
 
+    /// <summary>The live game's cast (#3979): the card's own definition, so its replacement rider is registered on the casting game's bus (before this the cast bound a generic template, which has no rider).</summary>
+    public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
+        BuildSpellDefinition(ctx.Resolver, ctx.Replacements);
+
     /// <summary>
     /// Build the resolve <see cref="SpellDefinition"/>: deal 2 to any target;
     /// if the target is a creature and <paramref name="replacements"/> is
@@ -57,7 +62,7 @@ public static class PillarOfFlameFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("any target", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             },
             EffectFactory: chosen =>
             {

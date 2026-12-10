@@ -66,6 +66,12 @@ public sealed class SpelunkingLandsEnterUntappedEffect
     private readonly IEventBus? _eventBus;
     private readonly Action<CardMovedEvent> _handler;
     private readonly LambdaReplacement<ZoneMoveIntent> _effect;
+
+    /// <summary>#4006 — the replacement itself, for the card-build path, which
+    /// holds it on the game's bus while the source is on the battlefield
+    /// (<c>CardBuildContext.ReplacementsWhileOnBattlefield</c>) instead of
+    /// attaching this event-driven lifecycle.</summary>
+    internal IReplacementEffect<ZoneMoveIntent> Replacement => _effect;
     private bool _attached;
     private bool _registered;
 
@@ -103,11 +109,12 @@ public sealed class SpelunkingLandsEnterUntappedEffect
                 intent.EntersTapped
                 && intent.ToZone == ZoneType.Battlefield
                 && intent.FromZone != ZoneType.Battlefield
-                && intent.Card.HasType(CardType.Land)
+                && CurrentTypes.HasType(intent.Card, CardType.Land)
                 && ControlledBySource(intent),
             replace: static (intent, _) => intent with { EntersTapped = false },
             oneShot: false,
-            tag: this);
+            tag: this,
+            source: _source);
     }
 
     /// <summary>Whether the replacement is currently registered.</summary>

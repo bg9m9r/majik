@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -97,7 +98,7 @@ public class ElectrickeryFactoryTests
             ModeIndex: null,
             X:         null,
             Targets:   new[] { (IReadOnlyList<object>)new object[] { target } },
-            Mana:      ManaPayment.Empty);
+            Mana:      PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 
@@ -140,7 +141,7 @@ public class ElectrickeryFactoryTests
             ModeIndex: null,
             X:         null,
             Targets:   Array.Empty<IReadOnlyList<object>>(),
-            Mana:      ManaPayment.Empty);
+            Mana:      PaymentPlan.Empty);
 
         foreach (var effect in def.EffectFactory(chosen)) effect.Execute();
 

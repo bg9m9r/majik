@@ -1,0 +1,6 @@
+card	line	proved by	text
+Halimar Depths	hash	96902e9a74abd20c	
+Halimar Depths	0	-	(no mana cost) Land
+Halimar Depths	1	family:enters-tapped(this)	This land enters tapped.
+Halimar Depths	2	-	When this land enters, look at the top three cards of your library, then put them back in any order.
+Halimar Depths	3	family:tap-for-mana(U)	{T}: Add {U}.

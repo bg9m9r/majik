@@ -1,0 +1,6 @@
+card	line	proved by	text
+Castle Ardenvale	hash	39e77532e3124978	
+Castle Ardenvale	0	-	(no mana cost) Land
+Castle Ardenvale	1	-	This land enters tapped unless you control a Plains.
+Castle Ardenvale	2	family:tap-for-mana(W)	{T}: Add {W}.
+Castle Ardenvale	3	-	{2}{W}{W}, {T}: Create a 1/1 white Human creature token.

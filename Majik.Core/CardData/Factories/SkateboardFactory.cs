@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -28,13 +29,13 @@ namespace Majik.Core.CardData.Factories;
 ///   The tap is unconditional — Skateboard's ETB text has no "may" rider.
 ///
 /// - <b>Static "+1/+0" (Layer 7c, CR 613 Layer 7c)</b> — registered via
-///   <see cref="AttachedBoostEffect"/> mirroring
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> mirroring
 ///   <see cref="ColossusHammerFactory"/> / <see cref="HammerOfNazahnFactory"/>.
 ///   The effect reads <see cref="Permanent.AttachedTo"/> dynamically, so
 ///   re-equipping transfers the boost without re-registration.
 ///
 /// - <b>Haste grant (Layer 6, CR 702.10 / CR 613.1f)</b> — registered via
-///   <see cref="GrantAbilityEffect"/> projecting a fresh
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant projecting a fresh
 ///   <see cref="KeywordAbility"/>("Haste") onto the live equipped creature
 ///   on each layer pass / re-equip (same shape as
 ///   <see cref="BatterskullFactory"/>'s Vigilance + Lifelink grants and
@@ -116,13 +117,13 @@ public static class SkateboardFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 1, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 1, toughness: 0));
         }
 
         // --------------------------------------------------------------
         // "Equipped creature has haste" — CR 702.10 marker +
         // CR 613.1f Layer 6 grant. With a ContinuousEffectsService wired,
-        // GrantAbilityEffect re-projects a fresh KeywordAbility("Haste")
+        // layer 6 grant re-projects a fresh KeywordAbility("Haste")
         // onto the live equipped creature; the marker is what
         // CombatAbilities.HasHaste reads (CR 302.6 summoning-sickness
         // bypass). Shape-only path falls back to leaving the Haste marker
@@ -131,11 +132,7 @@ public static class SkateboardFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer => new KeywordAbility(
-                    "Haste", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Haste")));
         }
         else
         {
@@ -152,9 +149,9 @@ public static class SkateboardFactory
         // --------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: ETB — tap target permanent",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -169,7 +166,7 @@ public static class SkateboardFactory
                 // CR 701.26a — tapping an already-tapped permanent does nothing
                 // (it may legally be the target): the tolerant effect funnel, not
                 // Permanent.Tap(), which throws for the cost path's benefit.
-                Majik.Core.Primitives.Fx.Tap(target);
+                Majik.Core.Primitives.Fx.Tap(target, rc.You(card));
             });
 
         etbTrigger = new TriggeredAbility(
@@ -181,11 +178,7 @@ public static class SkateboardFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Permanent()),
             });
 
         card.AddAbility(etbTrigger);
@@ -198,8 +191,7 @@ public static class SkateboardFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

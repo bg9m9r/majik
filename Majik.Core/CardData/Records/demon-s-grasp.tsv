@@ -1,0 +1,4 @@
+card	line	proved by	text
+Demon's Grasp	hash	0d24ed011cd20453	
+Demon's Grasp	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Sorcery
+Demon's Grasp	1	family:target-creature-gets(-5/-5)	Target creature gets -5/-5 until end of turn.

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Deduce	hash	dac2114ea1d663db	
+Deduce	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Instant
+Deduce	1	PredefinedTokenCardsInAGameTests.Deduce_DrawsACard_AndInvestigates	Draw a card. Investigate.

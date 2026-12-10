@@ -4,6 +4,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 /// <summary>
 /// CR 118.9 / CR 116.3a — Bolas's Citadel's "pay life equal to its mana value
@@ -11,8 +12,10 @@ using Xunit;
 /// </summary>
 public class PayLifeEqualToManaValueAlternativeCostTests
 {
-    private static Sorcery Spell(string cost) =>
-        new("Test Spell", cost) { Owner = new Player("Owner", 20) };
+    private readonly TestGame _game = new();
+
+    private Sorcery Spell(string cost) =>
+        new("Test Spell", cost) { Owner = _game.Bob };
 
     [Fact]
     public void AlternativeManaCost_IsZero_NoManaPaid()
@@ -36,7 +39,8 @@ public class PayLifeEqualToManaValueAlternativeCostTests
     public void CanCastFor_True_WhenLifeAtLeastManaValue()
     {
         var alt = new PayLifeEqualToManaValueAlternativeCost();
-        var caster = new Player("Alice", 6);
+        var caster = _game.Alice;
+        caster.SetLifeTotal(6);
         alt.CanCastFor(Spell("{3}{B}{B}{B}"), caster).Should().BeTrue();
     }
 
@@ -45,7 +49,8 @@ public class PayLifeEqualToManaValueAlternativeCostTests
     {
         // CR 119.4 — you can't pay life you don't have.
         var alt = new PayLifeEqualToManaValueAlternativeCost();
-        var caster = new Player("Alice", 5);
+        var caster = _game.Alice;
+        caster.SetLifeTotal(5);
         alt.CanCastFor(Spell("{3}{B}{B}{B}"), caster).Should().BeFalse();
     }
 
@@ -55,7 +60,7 @@ public class PayLifeEqualToManaValueAlternativeCostTests
         // CR 118.8 — the life is paid as the cost is paid; routed through
         // LoseLife so life-loss triggers fire.
         var alt = new PayLifeEqualToManaValueAlternativeCost();
-        var caster = new Player("Alice", 20);
+        var caster = _game.Alice;
 
         alt.PayAtCast(Spell("{3}{B}{B}{B}"), caster);
 
@@ -67,7 +72,7 @@ public class PayLifeEqualToManaValueAlternativeCostTests
     public void PayAtCast_ZeroManaValue_NoLifeLost()
     {
         var alt = new PayLifeEqualToManaValueAlternativeCost();
-        var caster = new Player("Alice", 20);
+        var caster = _game.Alice;
 
         alt.PayAtCast(Spell("{0}"), caster);
 

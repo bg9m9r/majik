@@ -1,0 +1,6 @@
+card	line	proved by	text
+Cloudbound Moogle	hash	40e0739a6faf8909	
+Cloudbound Moogle	0	-	{3}{W}{W} Creature — Moogle 2/3
+Cloudbound Moogle	1	-	Flying
+Cloudbound Moogle	2	-	When this creature enters, put a +1/+1 counter on target creature.
+Cloudbound Moogle	3	family:typecycling(Plainscycling;{2})	Plainscycling {2}

@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -25,9 +26,9 @@ namespace Majik.Core.CardData.Factories;
 /// of the way by sacrificing artifact fodder. Every ability shape it needs is
 /// an existing engine primitive: the ETB Thopter token mirrors
 /// <see cref="WhirlerVirtuosoFactory"/>'s token spec, the targeted +1/+0 pump
-/// reuses <see cref="PumpUntilEndOfTurnEffect"/> (the Blinkmoth Nexus / Berserk
+/// reuses <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (the Blinkmoth Nexus / Berserk
 /// pump primitive), the "can't block" rider reuses
-/// <see cref="CombatRestrictionEffect"/> with <see cref="CombatRestriction.CannotBlock"/>
+/// <c>RuleEffects.Cant</c> with <see cref="CombatRestriction.CannotBlock"/>
 /// (the Earthshaker Khenra primitive), and the sac-cost reuses
 /// <see cref="SacrificeAnArtifactCost"/> (Arcbound Ravager / Voltage Surge).
 ///
@@ -46,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{1}{R} activated ability</b> (CR 602.1): "Target artifact creature gets
 ///   +1/+0 until end of turn." Single 1..1 "target artifact creature"
 ///   <see cref="TargetRequest"/>; on resolution registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(p:1, t:0) on the chosen creature's
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(p:1, t:0) on the chosen creature's
 ///   <see cref="Creature.ActiveEffects"/> (CR 613.7c; CR 514.2 cleanup expiry).
 ///   Defends in depth at resolution: still-on-battlefield + still-an-artifact
 ///   recheck (CR 608.2b illegal-target → no-op).
@@ -54,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Target creature can't block this turn." Costs
 ///   <see cref="ManaCostCost"/>("{1}") + <see cref="SacrificeAnArtifactCost"/>;
 ///   single 1..1 "target creature" request. On resolution registers a
-///   <see cref="CombatRestrictionEffect"/>(<see cref="CombatRestriction.CannotBlock"/>)
+///   <c>RuleEffects.Cant</c>(<see cref="CombatRestriction.CannotBlock"/>)
 ///   scoped to the chosen creature with default end-of-turn expiry — matching
 ///   the printed "this turn" rider (CR 509.1c; CR 514.2).
 ///
@@ -69,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Same posture as <see cref="WhirlerVirtuosoFactory.Create(Player)"/>.
 /// - <b>"Target artifact creature" / "target creature" choose-time legality</b>:
 ///   the <see cref="TargetRequest.LegalCandidates"/> list is left empty (the
-///   <see cref="TargetRequest.CandidateGatherer"/> supplies the live legal pool
+///   target filter supplies the live legal pool
 ///   for the agent prompt). The resolution closures re-validate legality
 ///   (CR 608.2b), so a target that stops being a legal artifact creature
 ///   between choose and resolve fizzles cleanly. Same posture as Earthshaker
@@ -125,12 +126,12 @@ public static class PiaNalaarFactory
         // (CR 111.1 — Thopter tokens are artifact creatures; the token shell
         // is Creature-only).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: create 1/1 colourless Thopter token (flying)",
-            () =>
+            rc =>
             {
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: ThopterTokenName,
@@ -168,7 +169,7 @@ public static class PiaNalaarFactory
                 if (pumpAbility == null) return;
                 if (pumpAbility.ChosenTargets.Count == 0) return;
                 if (pumpAbility.ChosenTargets[0].Count == 0) return;
-                if (pumpAbility.ChosenTargets[0][0] is not Creature target) return;
+                if (pumpAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — recheck legality at resolution: still on the
                 // battlefield and still an artifact creature.
@@ -177,7 +178,7 @@ public static class PiaNalaarFactory
 
                 if (target.ActiveEffects == null) return; // shape-only — no-op
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, p: 1, t: 0));
+                    PtEffects.PumpUntilEndOfTurn(target, p: 1, t: 0));
             });
 
         pumpAbility = new ActivatedAbility(
@@ -187,18 +188,16 @@ public static class PiaNalaarFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CombatTrick,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => c.HasType(CardType.Artifact))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => c.HasType(CardType.Artifact))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.CombatTrick),
             });
 
         card.AddAbility(pumpAbility);
@@ -209,7 +208,7 @@ public static class PiaNalaarFactory
         // CR 509.1c CannotBlock restriction, CR 514.2 end-of-turn expiry.
         // SacrificeAnArtifactCost is the Arcbound Ravager / Voltage Surge
         // primitive (source eligible — Pia herself is NOT an artifact, so the
-        // cost only ever picks a real artifact). CombatRestrictionEffect is
+        // cost only ever picks a real artifact). RuleEffects.Cant is
         // the Earthshaker Khenra primitive.
         // ----------------------------------------------------------------
         ActivatedAbility? cantBlockAbility = null;
@@ -220,13 +219,13 @@ public static class PiaNalaarFactory
                 if (cantBlockAbility == null) return;
                 if (cantBlockAbility.ChosenTargets.Count == 0) return;
                 if (cantBlockAbility.ChosenTargets[0].Count == 0) return;
-                if (cantBlockAbility.ChosenTargets[0][0] is not Creature target) return;
+                if (cantBlockAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
 
                 if (target.ActiveEffects == null) return; // shape-only — no-op
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(CombatRestriction.CannotBlock, target));
+                    RuleEffects.Cant(CombatRestriction.CannotBlock, target));
             });
 
         cantBlockAbility = new ActivatedAbility(
@@ -240,17 +239,7 @@ public static class PiaNalaarFactory
             effects: new IEffect[] { cantBlockEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             });
 
         card.AddAbility(cantBlockAbility);

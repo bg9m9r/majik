@@ -80,7 +80,7 @@ public static class ManamorphoseFactory
         ArgumentNullException.ThrowIfNull(caster);
         return new IEffect[]
         {
-            new Effect("Manamorphose: add two mana in any combination, then draw a card.", () =>
+            Effect.WithContext("Manamorphose: add two mana in any combination, then draw a card.", rc =>
             {
                 // ----------------------------------------------------------
                 // CR 106.1 — "Add two mana in any combination of colors."
@@ -118,20 +118,14 @@ public static class ManamorphoseFactory
                 }
                 var depositStr = (generic > 0 ? generic.ToString() : string.Empty) + sb;
                 var deposit = ValueObjects.ManaCost.Parse(depositStr);
-                caster.AddManaToPool(deposit);
+                caster.AddManaToPool(deposit, rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
 
                 // ----------------------------------------------------------
                 // CR 121.1 — "Draw a card." Simple top-of-library draw;
                 // empty library flags the player for the SBA-driven loss
                 // (CR 704.5b) via MarkTriedToDrawFromEmptyLibrary.
                 // ----------------------------------------------------------
-                var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    caster.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(caster, top);
+                Fx.DrawCards(caster, 1);
             }),
         };
     }

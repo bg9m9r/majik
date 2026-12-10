@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Events;
 
@@ -14,22 +15,22 @@ namespace Majik.Core.Tests.Events;
 /// CR 701.8 — tests for <see cref="DiscardedEvent"/> publication across the
 /// three real discard routes that all funnel through the central chokepoint
 /// <see cref="Fx.DiscardCard"/>:
-///   1. effect discards (<see cref="Fx.Discard(Player, int)"/>),
+///   1. effect discards (<see cref="DiscardChoice"/>),
 ///   2. cost discards (the discard-cost surface in <c>Majik.Core/Costs/</c>),
 ///   3. the cleanup-step max-hand-size trim (CR 514.1).
 /// Plus the <see cref="Triggers.OnDiscard(Player)"/> "you discard" gate.
 /// </summary>
 public class DiscardedEventTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Card NewCardInHand(Player owner, string name)
+    private Card NewCardInHand(Player owner, string name)
     {
         var c = new Card(name, "");
         c.SetOwner(owner);
-        owner.Zones.Hand.AddCard(c);
-        c.SetZone(ZoneType.Hand);
+        _game.Place(owner, c, ZoneType.Hand);
         return c;
     }
 
@@ -38,9 +39,9 @@ public class DiscardedEventTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void FxDiscard_PublishesDiscardedEvent_OnRegisteredBus_NotACost()
+    public async Task DiscardChoice_PublishesDiscardedEvent_OnRegisteredBus_NotACost()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var captured = new List<DiscardedEvent>();
         bus.Subscribe<DiscardedEvent>(captured.Add);
 
@@ -49,7 +50,7 @@ public class DiscardedEventTests
         try
         {
             var card = NewCardInHand(_alice, "Effect Discarded");
-            var discarded = Fx.Discard(_alice, 1);
+            var discarded = await DiscardChoice.DiscardAsync(ResolutionContext.For(_alice, null, null, null), _alice, 1);
 
             discarded.Should().ContainSingle().Which.Should().BeSameAs(card);
             captured.Should().ContainSingle();
@@ -65,13 +66,13 @@ public class DiscardedEventTests
     }
 
     [Fact]
-    public void FxDiscard_NoBusRegistered_DoesNotThrow_StillMoves()
+    public async Task DiscardChoice_NoBusRegistered_DoesNotThrow_StillMoves()
     {
         EventBusRegistry.Clear();
         var card = NewCardInHand(_alice, "X");
 
-        var act = () => Fx.Discard(_alice, 1);
-        act.Should().NotThrow();
+        var act = async () => await DiscardChoice.DiscardAsync(ResolutionContext.For(_alice, null, null, null), _alice, 1);
+        await act.Should().NotThrowAsync();
         card.Zone.Should().Be(ZoneType.Graveyard);
     }
 
@@ -82,7 +83,7 @@ public class DiscardedEventTests
     [Fact]
     public void DiscardACardCost_PublishesDiscardedEvent_AsACost()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         DiscardedEvent? captured = null;
         bus.Subscribe<DiscardedEvent>(e => captured = e);
 
@@ -109,7 +110,7 @@ public class DiscardedEventTests
     [Fact]
     public void DiscardSelfCost_PublishesDiscardedEvent_AsACost()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         DiscardedEvent? captured = null;
         bus.Subscribe<DiscardedEvent>(e => captured = e);
 
@@ -153,13 +154,12 @@ public class DiscardedEventTests
     [Fact]
     public void FlamebladeAdept_PumpsOnYourDiscard_ViaBus_NotOpponents()
     {
-        var bus = new EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService();
+        var bus = _game.Services.EventBus;
+        var effects = _game.Services.Effects;
 
         var adept = Majik.Core.CardData.Factories.FlamebladeAdeptFactory.Create(
             _alice, effects, triggers: null);
-        _alice.Zones.Battlefield.AddCard(adept);
-        adept.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, adept);
 
         var discardTrigger = adept.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Condition is EventTriggerCondition<DiscardedEvent>);

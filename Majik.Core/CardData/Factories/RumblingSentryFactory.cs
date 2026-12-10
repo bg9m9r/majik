@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -102,17 +103,16 @@ public static class RumblingSentryFactory
             $"{CardName}: scry {ScryAmount} (when this creature enters)",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (peeked.Count > 0)
+                if (!ScryAction.NothingToSee(controller, ScryAmount, peeked))
                 {
-                    var agent = ctx.AgentFor(controller);
                     ScryAction.ScryDecision decision;
-                    if (agent != null)
+                    if (ctx.Decisions.IsSeated(controller))
                     {
                         // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                        decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                        decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked).ConfigureAwait(false);
                     }
                     else
                     {
@@ -121,7 +121,7 @@ public static class RumblingSentryFactory
                             ToBottom: peeked.ToList(),
                             TopOrder: Array.Empty<ICard>());
                     }
-                    ScryAction.Apply(controller, peeked.Count, decision);
+                    ScryAction.Apply(controller, ScryAmount, decision);
                 }
             });
 

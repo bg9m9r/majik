@@ -1,0 +1,6 @@
+card	line	proved by	text
+Balamb T-Rexaur	hash	a6d7e187b023cb1f	
+Balamb T-Rexaur	0	-	{4}{G}{G} Creature — Dinosaur 6/6
+Balamb T-Rexaur	1	-	Trample
+Balamb T-Rexaur	2	-	When this creature enters, you gain 3 life.
+Balamb T-Rexaur	3	family:typecycling(Forestcycling;{2})	Forestcycling {2}

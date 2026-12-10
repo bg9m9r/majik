@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Definitions;
 
@@ -30,7 +31,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 ///
 /// Each test drives the prod path: the named factory builds the runtime card,
 /// the ability declares its <see cref="ActivatedAbility.TargetRequests"/>, the
-/// shared <see cref="AbilityActivationFlow"/> collects a scripted agent's pick
+/// shared CR 601.2c target collection collects a scripted agent's pick
 /// onto <see cref="ActivatedAbility.ChosenTargets"/>, and
 /// <see cref="ActivatedAbility.ResolveAsync"/> applies the effect to THAT
 /// target — proving it is no longer a no-op. Illegal-target cases (CR 608.2b)
@@ -38,55 +39,39 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// </summary>
 public class JsonTargetingEffectsTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private GameContext NewContext(Majik.Core.Stack.Stack stack) =>
-        new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
+    private GameContext NewContext() => _game.Context(_alice);
 
-    private static Creature OnBattlefield(Creature creature, Player owner)
+    private T OnBattlefield<T>(T permanent, Player owner) where T : Permanent
     {
-        creature.SetOwner(owner);
-        creature.SetController(owner);
-        owner.Zones.Battlefield.AddCard(creature);
-        creature.SetZone(ZoneType.Battlefield);
-        return creature;
-    }
-
-    private static T OnBattlefield<T>(T permanent, Player owner) where T : Permanent
-    {
-        permanent.SetOwner(owner);
-        permanent.SetController(owner);
-        owner.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, permanent);
         return permanent;
     }
 
-    /// <summary>Activate <paramref name="ability"/> through the prod flow with
+    /// <summary>Activate <paramref name="ability"/> with
     /// the scripted <paramref name="chosen"/> target, then resolve it.</summary>
     private async Task ActivateAndResolve(ActivatedAbility ability, object? chosen)
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var flow = new AbilityActivationFlow(stack, _bus);
-        var ctx = NewContext(stack);
+        var ctx = NewContext();
 
         var agent = new ScriptedAgent();
         if (chosen != null)
         {
             agent.QueueTargets(new[] { chosen });
+            await ChooseTargets(ability, agent, ctx);
         }
         else
         {
-            agent.QueueTargets(System.Array.Empty<object>());
+            // No seat may answer "none" for a required target (#4611): the
+            // ability is arranged as holding none.
+            ability.SetChosenTargets(ability.TargetRequests
+                .Select(_ => (IReadOnlyList<object>)System.Array.Empty<object>()).ToList());
         }
 
-        await flow.ActivateAsync(
-            _alice, ability,
-            targetRequests: ability.TargetRequests,
-            cost: null,
-            agent: agent,
-            ctx: ctx);
 
         await ability.ResolveAsync(agent, ctx);
     }
@@ -98,7 +83,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public void WalkingBallista_DamageAbility_DeclaresAnyTargetRequest()
     {
-        var ballista = WalkingBallistaFactory.Create(_alice);
+        var ballista = _game.Place(_alice, "Walking Ballista");
         var pingAbility = ballista.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<Majik.Core.Costs.RemovePlusOnePlusOneCounterCost>().Any());
 
@@ -110,7 +95,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task WalkingBallista_DealsDamage_ToChosenCreature()
     {
-        var ballista = WalkingBallistaFactory.Create(_alice);
+        var ballista = _game.Place(_alice, "Walking Ballista");
         var pingAbility = ballista.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<Majik.Core.Costs.RemovePlusOnePlusOneCounterCost>().Any());
 
@@ -127,7 +112,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task WalkingBallista_DealsDamage_ToChosenPlayer()
     {
-        var ballista = WalkingBallistaFactory.Create(_alice);
+        var ballista = _game.Place(_alice, "Walking Ballista");
         var pingAbility = ballista.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<Majik.Core.Costs.RemovePlusOnePlusOneCounterCost>().Any());
 
@@ -139,7 +124,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task WalkingBallista_NoTargetChosen_FizzlesCleanly()
     {
-        var ballista = WalkingBallistaFactory.Create(_alice);
+        var ballista = _game.Place(_alice, "Walking Ballista");
         var pingAbility = ballista.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<Majik.Core.Costs.RemovePlusOnePlusOneCounterCost>().Any());
 
@@ -159,7 +144,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public void Boseiju_DestroyAbility_DeclaresTargetRequest()
     {
-        var boseiju = BoseijuFactory.Create(_alice);
+        var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
 
         destroy.TargetRequests.Should().HaveCount(1);
@@ -169,8 +154,9 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task Boseiju_DestroysChosenArtifact_NotABystander()
     {
-        var boseiju = BoseijuFactory.Create(_alice);
+        var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         var victim = OnBattlefield(new Artifact("Doomed Relic", "{2}"), _bob);
         var bystander = OnBattlefield(new Artifact("Safe Relic", "{2}"), _bob);
@@ -185,8 +171,9 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task Boseiju_DestroysChosenNonbasicLand()
     {
-        var boseiju = BoseijuFactory.Create(_alice);
+        var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         // A nonbasic land is a legal target for the artifact/enchantment/
         // nonbasic-land filter.
@@ -200,7 +187,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task Boseiju_NoTarget_FizzlesCleanly()
     {
-        var boseiju = BoseijuFactory.Create(_alice);
+        var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
 
         var bystander = OnBattlefield(new Artifact("Safe Relic", "{2}"), _bob);
@@ -217,26 +204,26 @@ public class JsonTargetingEffectsTests
     // OTHER player), so the rider tutors into BOB's library/battlefield.
     // ------------------------------------------------------------------
 
-    private static Land BasicInLibrary(string name, CardSubtype subtype, Player owner)
+    private Land BasicInLibrary(string name, CardSubtype subtype, Player owner)
     {
         var land = new Land(name, new[] { CardSupertype.Basic }, new[] { subtype })
         {
             Owner = owner,
         };
-        land.SetZone(ZoneType.Library);
-        owner.Zones.Library.AddCard(land);
+        _game.Place(owner, land, ZoneType.Library);
         return land;
     }
 
     [Fact]
     public async Task Boseiju_AfterDestroyingNonbasicLand_AffectedPlayerFetchesBasic_Untapped()
     {
-        var boseiju = BoseijuFactory.Create(_alice);
+        var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         var nonbasic = OnBattlefield(new Land("Mishra's Factory", null, null), _bob);
-        // Bob has a basic Forest he can fetch (no agent registered for Bob →
-        // deterministic first-candidate pick).
+        // Bob has a basic Forest he can fetch; his plain scripted seat takes the
+        // first candidate.
         var forest = BasicInLibrary("Forest", CardSubtype.Forest, _bob);
 
         await ActivateAndResolve(destroy, nonbasic);
@@ -255,8 +242,9 @@ public class JsonTargetingEffectsTests
         // The printed wording offers the search to "that player" regardless of
         // which legal target type was destroyed — destroying an opponent's
         // ARTIFACT still lets THAT opponent search.
-        var boseiju = BoseijuFactory.Create(_alice);
+        var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         var relic = OnBattlefield(new Artifact("Doomed Relic", "{2}"), _bob);
         var island = BasicInLibrary("Island", CardSubtype.Island, _bob);
@@ -274,16 +262,16 @@ public class JsonTargetingEffectsTests
         // CR 205.4a — "a land card with a basic land type" includes a NONBASIC
         // dual land that has a basic land type (e.g. a Forest/Plains Karoo). The
         // filter keys on the basic land-type SUBTYPE, not the Basic supertype.
-        var boseiju = BoseijuFactory.Create(_alice);
+        var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         var nonbasic = OnBattlefield(new Land("Mishra's Factory", null, null), _bob);
         var dual = new Land("Forest Plains Dual", null, new[] { CardSubtype.Forest, CardSubtype.Plains })
         {
             Owner = _bob,
         };
-        dual.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(dual);
+        _game.Place(_bob, dual, ZoneType.Library);
 
         await ActivateAndResolve(destroy, nonbasic);
 
@@ -294,16 +282,16 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task Boseiju_AffectedPlayerWithNoBasicInLibrary_DestroyStillHappens()
     {
-        var boseiju = BoseijuFactory.Create(_alice);
+        var boseiju = _game.Place(_alice, "Boseiju, Who Endures", ZoneType.Hand);
         var destroy = boseiju.Abilities.OfType<ActivatedAbility>().Single();
+        _game.Script(_bob).QueueYesNo(true); // "that player may search"
 
         var nonbasic = OnBattlefield(new Land("Mishra's Factory", null, null), _bob);
         // Bob's library holds only a non-matching card — the search finds
         // nothing, but the destroy already happened (CR 701.19a — searching is
         // optional / may find nothing; the destroy is unconditional).
         var spell = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
-        spell.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(spell);
+        _game.Place(_bob, spell, ZoneType.Library);
 
         await ActivateAndResolve(destroy, nonbasic);
 
@@ -376,7 +364,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task Minamo_UntapsChosenLegendaryPermanent()
     {
-        var minamo = (Land)NamedCardFactory.Create("Minamo, School at Water's Edge", _alice);
+        var minamo = (Land)_game.Place(_alice, "Minamo, School at Water's Edge");
         var untap = minamo.Abilities.OfType<ActivatedAbility>().Single();
 
         untap.TargetRequests.Should().HaveCount(1);
@@ -396,7 +384,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task VoltaicKey_UntapsChosenArtifact()
     {
-        var key = (Artifact)NamedCardFactory.Create("Voltaic Key", _alice);
+        var key = (Artifact)_game.Place(_alice, "Voltaic Key");
         var untap = key.Abilities.OfType<ActivatedAbility>().Single();
 
         untap.TargetRequests.Should().HaveCount(1);
@@ -413,7 +401,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task VoltaicKey_NoTarget_FizzlesCleanly()
     {
-        var key = (Artifact)NamedCardFactory.Create("Voltaic Key", _alice);
+        var key = (Artifact)_game.Place(_alice, "Voltaic Key");
         var untap = key.Abilities.OfType<ActivatedAbility>().Single();
 
         var artifact = OnBattlefield(new Artifact("Mana Rock", "{2}"), _alice);
@@ -431,7 +419,8 @@ public class JsonTargetingEffectsTests
     [Fact]
     public void Karakas_BounceAbility_DeclaresLegendaryCreatureTargetRequest()
     {
-        var karakas = (Land)NamedCardFactory.Create("Karakas", _alice);
+        // Karakas is not in the card data (not a Modern card): its factory builds it.
+        var karakas = _game.Place(_alice, (Land)NamedCardFactory.Create("Karakas", _alice));
         var bounce = karakas.Abilities.OfType<ActivatedAbility>().Single();
 
         bounce.TargetRequests.Should().HaveCount(1);
@@ -442,7 +431,8 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task Karakas_ReturnsChosenLegendaryCreature_ToOwnersHand()
     {
-        var karakas = (Land)NamedCardFactory.Create("Karakas", _alice);
+        // Karakas is not in the card data (not a Modern card): its factory builds it.
+        var karakas = _game.Place(_alice, (Land)NamedCardFactory.Create("Karakas", _alice));
         var bounce = karakas.Abilities.OfType<ActivatedAbility>().Single();
 
         // Bob owns a legendary creature; only the chosen one is bounced.
@@ -462,7 +452,8 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task Karakas_NoTarget_FizzlesCleanly()
     {
-        var karakas = (Land)NamedCardFactory.Create("Karakas", _alice);
+        // Karakas is not in the card data (not a Modern card): its factory builds it.
+        var karakas = _game.Place(_alice, (Land)NamedCardFactory.Create("Karakas", _alice));
         var bounce = karakas.Abilities.OfType<ActivatedAbility>().Single();
 
         var legend = OnBattlefield(
@@ -479,11 +470,11 @@ public class JsonTargetingEffectsTests
         var legend = OnBattlefield(
             new Creature("Legendary Bear", "{1}{G}", 2, 2, new[] { CardSupertype.Legendary }), _bob);
         var plain = OnBattlefield(new Creature("Plain Bear", "{1}{G}", 2, 2), _bob);
-        var ctx = NewContext(new Majik.Core.Stack.Stack(_bus));
+        var ctx = NewContext();
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("legendary_creature", "return to its owner's hand");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(legend);
         candidates.Should().NotContain(plain, "non-legendary creatures are not legal targets for the legendary-creature bounce");
@@ -496,7 +487,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public void GoldmeadowHarrier_TapAbility_DeclaresCreatureTargetRequest()
     {
-        var harrier = (Creature)NamedCardFactory.Create("Goldmeadow Harrier", _alice);
+        var harrier = (Creature)_game.Place(_alice, "Goldmeadow Harrier");
         var tap = harrier.Abilities.OfType<ActivatedAbility>().Single();
 
         tap.TargetRequests.Should().HaveCount(1);
@@ -507,7 +498,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task GoldmeadowHarrier_TapsChosenCreature_NotABystander()
     {
-        var harrier = (Creature)NamedCardFactory.Create("Goldmeadow Harrier", _alice);
+        var harrier = (Creature)_game.Place(_alice, "Goldmeadow Harrier");
         var tap = harrier.Abilities.OfType<ActivatedAbility>().Single();
 
         var victim = OnBattlefield(new Creature("Victim", "{G}", 2, 2), _bob);
@@ -522,7 +513,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task GoldmeadowHarrier_AlreadyTappedTarget_IsANoOp()
     {
-        var harrier = (Creature)NamedCardFactory.Create("Goldmeadow Harrier", _alice);
+        var harrier = (Creature)_game.Place(_alice, "Goldmeadow Harrier");
         var tap = harrier.Abilities.OfType<ActivatedAbility>().Single();
 
         var victim = OnBattlefield(new Creature("Victim", "{G}", 2, 2), _bob);
@@ -537,7 +528,7 @@ public class JsonTargetingEffectsTests
     [Fact]
     public async Task GoldmeadowHarrier_NoTarget_FizzlesCleanly()
     {
-        var harrier = (Creature)NamedCardFactory.Create("Goldmeadow Harrier", _alice);
+        var harrier = (Creature)_game.Place(_alice, "Goldmeadow Harrier");
         var tap = harrier.Abilities.OfType<ActivatedAbility>().Single();
 
         var bystander = OnBattlefield(new Creature("Bystander", "{G}", 2, 2), _bob);
@@ -553,11 +544,11 @@ public class JsonTargetingEffectsTests
     {
         var creature = OnBattlefield(new Creature("Bear", "{1}{G}", 2, 2), _bob);
         var artifact = OnBattlefield(new Artifact("Rock", "{2}"), _bob);
-        var ctx = NewContext(new Majik.Core.Stack.Stack(_bus));
+        var ctx = NewContext();
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("creature", "tap");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(creature);
         candidates.Should().NotContain(artifact, "a tap-target-creature filter offers no artifacts");
@@ -573,11 +564,11 @@ public class JsonTargetingEffectsTests
     public void AnyTargetFilter_GathersCreaturesAndPlayers()
     {
         var creature = OnBattlefield(new Creature("Bear", "{1}{G}", 2, 2), _bob);
-        var ctx = NewContext(new Majik.Core.Stack.Stack(_bus));
+        var ctx = NewContext();
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("any", "deal 1 damage");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(creature);
         candidates.Should().Contain(_alice);
@@ -589,11 +580,11 @@ public class JsonTargetingEffectsTests
     {
         var nonbasic = OnBattlefield(new Land("Mishra's Factory", null, null), _bob);
         var basic = OnBattlefield(new Land("Forest", new[] { CardSupertype.Basic }, null), _bob);
-        var ctx = NewContext(new Majik.Core.Stack.Stack(_bus));
+        var ctx = NewContext();
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("artifact_enchantment_nonbasic_land", "destroy");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(nonbasic);
         candidates.Should().NotContain(basic, "basic lands are not legal destroy targets here");
@@ -606,11 +597,11 @@ public class JsonTargetingEffectsTests
         var legend = OnBattlefield(
             new Creature("Legendary Bear", "{1}{G}", 2, 2, new[] { CardSupertype.Legendary }), _alice);
         var plain = OnBattlefield(new Creature("Plain Bear", "{1}{G}", 2, 2), _alice);
-        var ctx = NewContext(new Majik.Core.Stack.Stack(_bus));
+        var ctx = NewContext();
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("legendary_permanent", "untap");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(legend);
         candidates.Should().NotContain(plain, "non-legendary permanents are not legal untap targets");
@@ -706,10 +697,8 @@ public class JsonTargetingEffectsTests
             source);
 
         var inGrave = new Creature("Dead Bear", "{1}{G}", 2, 2);
-        inGrave.SetOwner(_bob);
+        _game.Place(_bob, inGrave, ZoneType.Graveyard);
         inGrave.SetController(_bob);
-        inGrave.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(inGrave);
 
         await ActivateAndResolve(ability, inGrave);
 
@@ -722,15 +711,13 @@ public class JsonTargetingEffectsTests
     public void GraveyardCardFilter_OnlyOffersCardsInGraveyards()
     {
         var inGrave = new Creature("Dead Bear", "{1}{G}", 2, 2);
-        inGrave.SetOwner(_bob);
-        inGrave.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(inGrave);
+        _game.Place(_bob, inGrave, ZoneType.Graveyard);
         var onField = OnBattlefield(new Creature("Live Bear", "{1}{G}", 2, 2), _bob);
-        var ctx = NewContext(new Majik.Core.Stack.Stack(_bus));
+        var ctx = NewContext();
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("card_in_graveyard", "exile");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(inGrave);
         candidates.Should().NotContain(onField, "battlefield cards are not in a graveyard");
@@ -741,20 +728,16 @@ public class JsonTargetingEffectsTests
     public void CreatureCardInGraveyardFilter_OnlyOffersCreatureCards()
     {
         var deadBear = new Creature("Dead Bear", "{1}{G}", 2, 2);
-        deadBear.SetOwner(_bob);
-        deadBear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(deadBear);
+        _game.Place(_bob, deadBear, ZoneType.Graveyard);
 
         var deadBolt = new Instant("Spent Bolt", "{R}");
-        deadBolt.SetOwner(_bob);
-        deadBolt.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(deadBolt);
+        _game.Place(_bob, deadBolt, ZoneType.Graveyard);
 
-        var ctx = NewContext(new Majik.Core.Stack.Stack(_bus));
+        var ctx = NewContext();
 
         var request = Majik.Core.CardData.Definitions.TargetFilters
             .ToTargetRequest("creature_card_in_graveyard", "exile");
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(deadBear);
         candidates.Should().NotContain(deadBolt, "a creature-card-in-graveyard filter offers no instants");
@@ -801,7 +784,7 @@ public class JsonTargetingEffectsTests
             },
         };
 
-        var card = Majik.Core.CardData.Definitions.CardDefinitionFactory.Build(def, _alice);
+        var card = Majik.Core.CardData.Definitions.CardDefinitionFactory.Build(def, _alice, _game.Services.Replacements, _game.Services.Effects);
         return card.Abilities.OfType<ActivatedAbility>().Single();
     }
 
@@ -854,25 +837,24 @@ public class JsonTargetingEffectsTests
         var ability = BuildBounceDrainAbility(loseAmount: 1);
         var victim = OnBattlefield(new Creature("Doomed Bear", "{1}{G}", 2, 2), _bob);
 
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var flow = new AbilityActivationFlow(stack, _bus);
-        var ctx = NewContext(stack);
+        var ctx = NewContext();
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)victim });
 
-        await flow.ActivateAsync(
-            _alice, ability,
-            targetRequests: ability.TargetRequests,
-            cost: null, agent: agent, ctx: ctx);
+        await ChooseTargets(ability, agent, ctx);
 
         // The target leaves the battlefield AFTER it was chosen but BEFORE the
         // ability resolves (it's now in the graveyard / hand — no longer legal).
-        _bob.Zones.Battlefield.RemoveCard(victim);
-        victim.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(victim);
+        _game.Services.Zones.MoveCard(victim, ZoneType.Battlefield, ZoneType.Graveyard);
 
         await ability.ResolveAsync(agent, ctx);
 
         _bob.LifeTotal.Should().Be(20, "the shared target was illegal at resolution start → the rider fizzles (CR 608.2b)");
     }
+
+    /// <summary>CR 601.2c — choose the ability's targets and record them. No
+    /// cost is paid: these tests are about the effect.</summary>
+    private async Task ChooseTargets(ActivatedAbility ability, ScriptedAgent agent, GameContext ctx) =>
+        ability.SetChosenTargets(await Majik.Core.Targeting.TargetCollection.CollectAsync(
+            ability.TargetRequests, card: null, ctx, agent, throwOnInsufficient: false, ct: default));
 }

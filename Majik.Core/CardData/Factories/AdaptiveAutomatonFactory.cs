@@ -36,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ### "This creature is the chosen type in addition to its other types."
 /// (CR 613.1d — Layer 4 type-adding effect.) Wired via
-/// <see cref="AddSubtypeEffect"/> registered on the supplied
+/// <see cref="TypeEffects.AddSubtype"/> registered on the supplied
 /// <see cref="ContinuousEffectsService"/>. The effect's
 /// <see cref="ContinuousEffect.IsActive"/> already gates on the source being on
 /// the battlefield, so the granted type lifts when Adaptive Automaton leaves.
@@ -44,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ### "Other creatures you control of the chosen type get +1/+1."
 /// (CR 613.7c — Layer 7c P/T modification.) Wired via
-/// <see cref="LordStaticEffect"/> with the default controller filter
+/// <see cref="Majik.Core.Effects.PtEffects.Lord"/> with the default controller filter
 /// (<c>opponentsOnly: false</c>, <c>allPlayers: false</c>) so the buff applies
 /// only to creatures the source's controller controls, and
 /// <c>includeSelf: false</c> honours "Other" (CR 109.5). The effect's
@@ -73,15 +73,6 @@ public static class AdaptiveAutomatonFactory
     public const string CardName = "Adaptive Automaton";
     public const string Slug = "adaptive-automaton";
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // MetallicMimicFactory / PlagueEngineerFactory. Keyed by the Creature
-    // instance so a flicker (which produces a new object) chooses again.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Creature, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct Adaptive Automaton with no live wiring and no as-enters choice
     /// resolved. Suitable for card-shape / dispatcher tests — the chosen-type
@@ -93,23 +84,52 @@ public static class AdaptiveAutomatonFactory
         => Create(owner, continuousEffects: null, typeChooser: null);
 
     /// <summary>
+    /// #4160 — the card as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters (<see cref="CreatureTypeChoice.AskAsItEnters"/>).
+    /// While it is on the battlefield it is that type too (CR 613.1d) and other
+    /// creatures its controller controls of that type get +1/+1 (CR 613.4c).
+    /// </summary>
+    public static Creature Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
+        var choice = CreatureTypeChoice.AskAsItEnters(ctx, card);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            if (choice.Subtype is not { } chosen) return () => { };
+            var isType = TypeEffects.AddSubtype(card, chosen, tracking: ObjectTracking.None);
+            var lord = PtEffects.Lord(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
+                grantedKeywords: null, includeSelf: false, opponentsOnly: false, allPlayers: false);
+            s.Effects.Register(isType);
+            s.Effects.Register(lord);
+            return () =>
+            {
+                s.Effects.Unregister(lord);
+                s.Effects.Unregister(isType);
+            };
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct a fully-wired Adaptive Automaton. When
     /// <paramref name="typeChooser"/> is supplied the as-enters creature-type
     /// choice is resolved eagerly. When <paramref name="continuousEffects"/> is
-    /// also supplied, both the chosen-type <see cref="AddSubtypeEffect"/> and
-    /// the +1/+1 <see cref="LordStaticEffect"/> are registered against the
+    /// also supplied, both the chosen-type <see cref="TypeEffects.AddSubtype"/> and
+    /// the +1/+1 <see cref="Majik.Core.Effects.PtEffects.Lord"/> are registered against the
     /// layers service. The card shape is always wired regardless of which
     /// services are present.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the
-    /// chosen-type <see cref="AddSubtypeEffect"/> and the +1/+1
-    /// <see cref="LordStaticEffect"/> against. May be null — no live
+    /// chosen-type <see cref="TypeEffects.AddSubtype"/> and the +1/+1
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> against. May be null — no live
     /// effects.</param>
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Adaptive Automaton's controller. May be
     /// null — no choice is made and neither chosen-type effect activates.</param>
-    public static Creature Create(
+    internal static Creature Create(
         Player owner,
         ContinuousEffectsService? continuousEffects,
         Func<Player, CardSubtype>? typeChooser)
@@ -128,19 +148,19 @@ public static class AdaptiveAutomatonFactory
             // observationally equivalent in the current ETB pipeline (mirrors
             // Metallic Mimic / Engineered Plague / Cavern of Souls).
             var chosen = typeChooser(owner);
-            _chosenType.AddOrUpdate(card, new ChoiceBox { Value = chosen });
+            CreatureTypes.Write(card, chosen);
 
             if (continuousEffects != null)
             {
                 // CR 613.1d — "This creature is the chosen type in addition to
                 // its other types." Additive Layer 4 type-add; keeps the
                 // printed Construct subtype (CR 205.3).
-                continuousEffects.Register(new AddSubtypeEffect(card, chosen, ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
+                continuousEffects.Register(TypeEffects.AddSubtype(card, chosen, tracking: ObjectTracking.None)); // built with the card: its own static rider (CR 611.3)
 
                 // CR 613.7c — "Other creatures you control of the chosen type
                 // get +1/+1." Default controller filter (own creatures only),
                 // includeSelf: false honours "Other" (CR 109.5).
-                continuousEffects.Register(new LordStaticEffect(
+                continuousEffects.Register(PtEffects.Lord(
                     source: card,
                     matchingSubtype: chosen,
                     power: 1,
@@ -163,6 +183,6 @@ public static class AdaptiveAutomatonFactory
     public static CardSubtype? GetChosenType(Creature adaptiveAutomaton)
     {
         ArgumentNullException.ThrowIfNull(adaptiveAutomaton);
-        return _chosenType.TryGetValue(adaptiveAutomaton, out var box) ? box.Value : null;
+        return CreatureTypes.WrittenOn(adaptiveAutomaton);
     }
 }

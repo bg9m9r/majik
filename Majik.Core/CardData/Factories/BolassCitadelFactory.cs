@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 
@@ -22,24 +23,18 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented
 /// - <b>Play lands and cast spells from the top of your library</b>
-///   (CR 601.3e / CR 305.6 / CR 715.4): a battlefield-gated continuous
-///   permission registered into <see cref="LibraryTopPlayPermissions"/> by a
-///   <see cref="LibraryTopPlayStaticEffect"/> while the Citadel is on the
-///   battlefield (revoked on leave, CR 603.6e). The grant is
+///   (CR 401.5 / 601.3 / 305.1): a permission
+///   registered with <see cref="ZonePlayPermissions.WhileOnBattlefield"/>, so it is
+///   held while the Citadel is on the battlefield. The grant is
 ///   <see cref="TopPlayFilter.Any"/> + reveal-top — covering BOTH the land-play
 ///   half (a land on top is playable as the land for the turn,
 ///   <see cref="LibraryTopPlayPermissions.MayPlayTopCard"/>) and the nonland
 ///   cast half (<see cref="LibraryTopPlayPermissions.MayCastTopCard"/>).
 /// - <b>"If you cast a spell this way, pay life equal to its mana value rather
-///   than pay its mana cost."</b> (CR 118.9 / CR 116.3a): the grant carries a
-///   <see cref="PayLifeEqualToManaValueAlternativeCost"/> factory, so a top-cast
-///   under THIS grant is REQUIRED to use that alternative cost
-///   (<see cref="LibraryTopPlayPermissions.MandatoryTopCastAltCostFor"/>). The
-///   <see cref="Majik.Core.Players.Agents.HeuristicBotAgent"/> routes the
-///   top-cast through <see cref="Majik.Core.Game.SpellCastFlow"/> with the
-///   pay-life alt cost instead of the printed mana cost; the life (equal to the
-///   spell's mana value) is paid on resolution (CR 118.8). No mana is spent, so
-///   the spell is a "free cast" for CR 118 mana-spent payoffs.
+///   than pay its mana cost."</b> (CR 118.9): the permission carries a
+///   <see cref="PayLifeEqualToManaValueAlternativeCost"/> factory, so the cast
+///   the priority offer lists under it pays life, as the spell is cast (CR
+///   601.2h). No mana is spent.
 /// - <b>{T}, Sacrifice ten nonland permanents: Each opponent loses 10 life</b>
 ///   (CR 602.1): an <see cref="ActivatedAbility"/> with
 ///   <see cref="AdditionalCost.Tap"/> +
@@ -47,15 +42,9 @@ namespace Majik.Core.CardData.Factories;
 ///   opponent loses 10 life (CR 119.3, routed through
 ///   <see cref="Player.LoseLife"/> so life-loss triggers fire).
 ///
-/// ## Production wiring
-/// The live cast/play-from-top grant requires the per-game
-/// <see cref="ContinuousEffectsService"/>'s event bus, so the grant follows the
-/// Citadel in / out of the battlefield. The effects-aware overload
-/// <see cref="Create(Player, ContinuousEffectsService)"/> — the overload the
-/// production source-generated dispatch invokes — reads
-/// <see cref="ContinuousEffectsService.EventBus"/> and attaches the lifecycle.
-/// The single-arg <see cref="Create(Player)"/> path attaches description-only
-/// markers + the sacrifice ability for shape / dispatch tests.
+/// ## Wiring
+/// The permission follows the card itself. The effects-aware overload also
+/// gives the sacrifice cost the game's event bus.
 ///
 /// ## Deferred (v1 gaps, isolated)
 /// - <b>"Look at the top card any time"</b> as an interactive peek surface is
@@ -88,29 +77,18 @@ public static class BolassCitadelFactory
     /// <summary>CR 119.3 — each opponent loses this much life on resolution.</summary>
     public const int LifeLossPerOpponent = 10;
 
-    /// <summary>
-    /// Shape-only build (no live cast/play-from-top grant). The description
-    /// markers and the {T}, Sacrifice ten ability are attached for shape /
-    /// dispatch tests. Use <see cref="Create(Player, ContinuousEffectsService)"/>
-    /// (the production routing overload) for the live cast-from-top permission.
-    /// </summary>
+    /// <summary>Build Bolas's Citadel with no event bus.</summary>
     public static Artifact Create(Player owner) =>
         Create(owner, continuousEffects: null);
 
     /// <summary>
-    /// Effects-aware build — the overload the production
-    /// <c>NamedCardFactory.CreateGeneratedWithEffects</c> dispatch invokes.
-    /// When <paramref name="continuousEffects"/> carries an event bus, the
-    /// play-lands-and-cast-spells-from-top grant (carrying the mandatory
-    /// pay-life-equal-to-mana-value alt cost) is registered (and revoked) as the
-    /// Citadel enters / leaves the battlefield. The drain ability reads "each
-    /// opponent" from the live resolution context at resolution
-    /// (<see cref="ContextOpponents"/>), so it is correct on the production
-    /// routed build.
+    /// Effects-aware build — the overload the production dispatch invokes. The
+    /// drain ability reads "each opponent" from the live resolution context
+    /// (<see cref="ContextOpponents"/>).
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="continuousEffects">When non-null, its event bus drives the
-    /// live cast/play-from-top grant lifecycle.</param>
+    /// <param name="continuousEffects">When non-null, its event bus is given to
+    /// the sacrifice cost.</param>
     public static Artifact Create(
         Player owner,
         ContinuousEffectsService? continuousEffects)
@@ -148,7 +126,7 @@ public static class BolassCitadelFactory
                 var controller = citadel.Controller ?? owner;
                 foreach (var opponent in ContextOpponents.Of(ctx, controller))
                 {
-                    opponent.LoseLife(LifeLossPerOpponent);
+                    Fx.LoseLife(opponent, LifeLossPerOpponent);
                 }
                 return ValueTask.CompletedTask;
             });
@@ -168,20 +146,13 @@ public static class BolassCitadelFactory
             },
             effects: new IEffect[] { drainEffect }));
 
-        // CR 601.3e / CR 305.6 / CR 715.4 / CR 118.9 — live "may play lands +
-        // cast spells from the top, revealed; pay life equal to mana value for a
-        // top-cast" grant, battlefield-gated.
-        if (bus != null)
-        {
-            new LibraryTopPlayStaticEffect(
-                source: citadel,
-                controller: owner,
-                filter: TopPlayFilter.Any,
-                eventBus: bus,
-                revealsTop: true,
-                topCastAltCostFactory: () => new PayLifeEqualToManaValueAlternativeCost())
-                .Attach();
-        }
+        // CR 601.3e / 305.1 / 401.5 — lands and spells from the top; a spell cast this way
+        // pays life equal to its mana value instead of its mana cost (CR
+        // 118.9), while Citadel is on the battlefield.
+        ZonePlayPermissions.WhileOnBattlefield(
+            citadel, LibraryTopPlayPermissions.Permission(
+                TopPlayFilter.Any,
+                topCastAltCostFactory: static () => new PayLifeEqualToManaValueAlternativeCost()));
 
         return citadel;
     }

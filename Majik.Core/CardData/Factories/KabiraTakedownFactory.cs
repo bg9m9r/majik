@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -68,7 +69,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## References
 ///
 /// - <see cref="BitterTriumphFactory"/> — "target creature or planeswalker"
-///   single-target request shape with the same live CandidateGatherer.
+///   single-target request shape with the same live target filter.
 /// - <see cref="EmeriasCallFactory"/> — companion ZNR MDFC front face
 ///   (JSON identity + MdfcState + code-attached resolve body).
 /// </summary>
@@ -132,21 +133,16 @@ public static class KabiraTakedownFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer (agent-prompt MVP). All creatures +
-                    // planeswalkers on the battlefield across every player —
-                    // mirrors BitterTriumphFactory.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                            || c.HasType(CardType.Planeswalker))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or planeswalker",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                || c.HasType(CardType.Planeswalker))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -185,7 +181,7 @@ public static class KabiraTakedownFactory
     /// </summary>
     private static int CountCreaturesControlled(Player caster) =>
         caster.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Count();
 
     /// <summary>

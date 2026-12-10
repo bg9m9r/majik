@@ -1,0 +1,6 @@
+card	line	proved by	text
+Unstoppable Slasher	hash	20be1890212eea31	
+Unstoppable Slasher	0	-	{2}{B} Creature — Zombie Assassin 2/3
+Unstoppable Slasher	1	family:combat-keyword(deathtouch)	Deathtouch
+Unstoppable Slasher	2	-	Whenever this creature deals combat damage to a player, they lose half their life, rounded up.
+Unstoppable Slasher	3	-	When this creature dies, if it had no counters on it, return it to the battlefield tapped under its owner's control with two stun counters on it.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Knight of the White Orchid	hash	e71e61e6577a36b7	
+Knight of the White Orchid	0	-	{W}{W} Creature — Human Knight 2/2
+Knight of the White Orchid	1	family:combat-keyword(first strike)	First strike
+Knight of the White Orchid	2	-	When this creature enters, if an opponent controls more lands than you, you may search your library for a Plains card, put it onto the battlefield, then shuffle.

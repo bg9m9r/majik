@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
@@ -39,11 +40,11 @@ namespace Majik.Core.CardData.Factories;
 /// - Resolution (CR 608.2):
 ///     <list type="bullet">
 ///       <item><b>+2/+0 until end of turn</b> (CR 514.2 / CR 613.7c — Layer
-///         7c) — a self-sourced <see cref="PumpUntilEndOfTurnEffect"/>
+///         7c) — a self-sourced <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
 ///         registered on the target creature's
 ///         <see cref="Creature.ActiveEffects"/>.</item>
 ///       <item><b>Grant the dies-trigger until end of turn</b> (CR 514.2 /
-///         CR 613.1f) — a self-sourced <see cref="GrantAbilityEffect"/> that
+///         CR 613.1f) — a self-sourced <see cref="Majik.Core.Effects.AbilityEffects"/> grant that
 ///         adds a <see cref="TriggeredAbility"/> over
 ///         <see cref="Triggers.OnDies"/> (Battlefield → Graveyard self
 ///         condition + <c>activeZones = {Battlefield, Graveyard}</c> so the
@@ -51,21 +52,17 @@ namespace Majik.Core.CardData.Factories;
 ///         <see cref="MalakirRebirthFactory"/> / Persist use). On the
 ///         trigger's resolution the creature is returned from the graveyard
 ///         to the battlefield <b>tapped</b> under its <b>owner's</b> control
-///         (CR 701.20) AND the <b>caster</b> ("you" — the controller of the
-///         granted ability, CR 109.5 / CR 603.3d) creates one Treasure token
+///         (CR 701.20) AND "you" (the controller of the granted ability, who
+///         controlled the creature as it died) creates one Treasure token
 ///         (CR 111.10) via <see cref="TokenFactory.CreateTreasure"/>.</item>
 ///     </list>
 ///
-/// ## "you" = the caster, not the creature's owner
+/// ## "you" = the creature's controller
 ///
-/// The granted ability's "you" refers to the player who controls that ability
-/// (CR 109.5). A granted triggered ability is controlled by the player who
-/// controlled the spell that granted it (CR 603.3d), i.e. the caster of Fake
-/// Your Own Death — NOT the creature's owner. So the granted trigger's
-/// <c>controller</c> is the caster and the Treasure is created under the
-/// caster's control, even when the buffed creature belongs to an opponent.
-/// (The creature itself still returns under its OWNER's control per the
-/// printed "under its owner's control".)
+/// The ability is the creature's (CR 113.7, 113.8), so its "you" is the player
+/// who controlled the creature as it died (CR 109.5, 603.3a, 603.10a), not the
+/// caster and not necessarily the owner (#5204). The creature returns under its
+/// OWNER's control, as printed.
 ///
 /// ## Why this is NOT Undying / Persist
 ///
@@ -73,7 +70,7 @@ namespace Majik.Core.CardData.Factories;
 /// counter under the controller's control. Fake Your Own Death grants a
 /// one-shot, until-end-of-turn "when this dies, return it tapped under its
 /// owner's control and you create a Treasure" trigger with no counter — so the
-/// grant uses <see cref="GrantAbilityEffect"/> (<c>expiresAtEndOfTurn</c>)
+/// grant uses <see cref="Majik.Core.Effects.AbilityEffects"/> grant (<c>expiresAtEndOfTurn</c>)
 /// rather than a keyword factory, but reuses the validated death-trigger
 /// wiring (OnDies + {Battlefield, Graveyard} active zones).
 ///
@@ -84,7 +81,7 @@ namespace Majik.Core.CardData.Factories;
 ///   2-life cost).
 /// - <see cref="TreasureVaultFactory"/> — <see cref="TokenFactory.CreateTreasure"/>
 ///   minting a CR 111.10 Treasure.
-/// - <see cref="ApostlesBlessingFactory"/> — EOT <see cref="GrantAbilityEffect"/>
+/// - <see cref="ApostlesBlessingFactory"/> — EOT <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   registered on a target creature's <see cref="Creature.ActiveEffects"/>.
 /// </summary>
 [CardName("Fake Your Own Death")]
@@ -142,12 +139,7 @@ public static class FakeYourOwnDeathFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Protection),
             },
             EffectFactory: chosen =>
             {
@@ -198,17 +190,15 @@ public static class FakeYourOwnDeathFactory
         }
 
         // CR 514.2 / CR 613.7c — +2/+0 until end of turn (Layer 7c).
-        var pump = new PumpUntilEndOfTurnEffect(creature, PowerBonus, ToughnessBonus);
+        var pump = PtEffects.PumpUntilEndOfTurn(creature, PowerBonus, ToughnessBonus);
         creature.ActiveEffects.Register(pump);
 
-        // CR 514.2 / CR 613.1f — grant the dies-trigger until end of turn. The
-        // granted ability's "you" (the Treasure recipient) and its controller
-        // are the CASTER (CR 603.3d), not the creature's owner.
-        var grant = new GrantAbilityEffect(
-            source: creature,
-            target: creature,
-            ability: BuildReturnTappedTreasureDeathTrigger(creature, caster, zoneService),
-            expiresAtEndOfTurn: true);
+        // CR 514.2 / CR 613.1f — grant the dies-trigger until end of turn. It is
+        // the creature's ability: its "you" (the Treasure's player) is whoever
+        // controls the creature, not the caster (CR 109.5, 113.8; #5204).
+        var grant = AbilityEffects.Gains(
+            creature, GrantedAbility.Of(BuildReturnTappedTreasureDeathTrigger(creature, zoneService),
+                "When this creature dies, return it to the battlefield tapped under its owner's control and you create a Treasure token."));
         creature.ActiveEffects.Register(grant);
         // Sync immediately so the trigger is on the creature's Abilities list
         // (and thus observable by the TriggerManager) on the same priority
@@ -232,11 +222,8 @@ public static class FakeYourOwnDeathFactory
     /// </summary>
     /// <param name="creature">The buffed creature; returns under its OWNER's
     /// control (CR 701.20 / the printed "its owner's control").</param>
-    /// <param name="caster">The "you" who creates the Treasure — the controller
-    /// of the granted ability (CR 603.3d), not the creature's owner.</param>
     private static TriggeredAbility BuildReturnTappedTreasureDeathTrigger(
         Creature creature,
-        Player caster,
         ZoneService? zoneService)
     {
         var effect = Effect.WithContext(
@@ -245,7 +232,7 @@ public static class FakeYourOwnDeathFactory
             {
                 // CR 608.2 — creature must still be in the graveyard at
                 // resolution (a later effect could have moved it elsewhere).
-                if (creature.Zone == ZoneType.Graveyard)
+                if (rc.SourceIsStillThatCard(creature, ZoneType.Graveyard))
                 {
                     var cardOwner = creature.Owner;
                     if (cardOwner != null)
@@ -253,29 +240,22 @@ public static class FakeYourOwnDeathFactory
                         // CR 701.20 — graveyard → battlefield under its OWNER's
                         // control. ZoneService-routed when supplied so ETB
                         // triggers fire (CR 603.6a); raw-zone fallback otherwise.
-                        Fx.ReturnFromGraveyardToBattlefield(creature, cardOwner, ResolvingGame.Zones(rc, zoneService));
-
-                        // "tapped" (CR 701.20). Tap after the move so the
-                        // permanent is on the battlefield.
-                        if (creature.Zone == ZoneType.Battlefield)
-                        {
-                            Fx.Tap(creature);
-                        }
+                        // "tapped": the status it enters with (CR 110.5b).
+                        Fx.ReturnFromGraveyardToBattlefield(creature, cardOwner, ResolvingGame.Zones(rc, zoneService), entersTapped: true);
                     }
                 }
 
                 // "and you create a Treasure token." (CR 111.10) — "you" is the
-                // controller of this granted ability, i.e. the caster of Fake
-                // Your Own Death (CR 603.3d), even when the creature belongs to
-                // an opponent. This part is NOT contingent on the return (the
+                // controller of this granted ability: who controlled the
+                // creature as it died (CR 603.3a). NOT contingent on the return (the
                 // printed text creates the Treasure regardless of whether the
                 // creature successfully returned).
-                TokenFactory.CreateTreasure(caster, ResolvingGame.Zones(rc, zoneService));
+                TokenFactory.CreateTreasure(rc.You(creature), ResolvingGame.Zones(rc, zoneService));
             });
 
         return new TriggeredAbility(
             source: creature,
-            controller: caster,
+            controller: creature.Controller ?? creature.Owner!,
             condition: Triggers.OnDies(creature),
             effects: new IEffect[] { effect },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });

@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -9,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -96,7 +98,7 @@ public class GhostlyFlickerFactoryTests
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
             new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
 
-        var candidates = def.TargetRequests[0].CandidateGatherer!(ctx);
+        var candidates = def.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(new object[] { myBear, myArtifact, myLand });
         candidates.Should().NotContain(myEnchantment,
@@ -120,7 +122,7 @@ public class GhostlyFlickerFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { bear, land } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -148,7 +150,7 @@ public class GhostlyFlickerFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { myBear, bobBear } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 

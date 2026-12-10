@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -27,8 +28,9 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class RejectedAnswerKeepsPromptTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly Dictionary<Guid, ICard> _cards = new();
     private readonly RemoteAgent _agent;
     private int _promptsRaised;
@@ -43,19 +45,13 @@ public class RejectedAnswerKeepsPromptTests
     }
 
     private GameContext Ctx() =>
-        new(_alice, new[] { _alice, _bob }, _alice, 2, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        new(_alice, new[] { _alice, _bob }, _alice, 2, StepStateType.PreCombatMain, _game.Services.Stack);
 
     private T Put<T>(T card, Player owner, ZoneType zone) where T : Card
     {
         card.SetOwner(owner);
         card.SetController(owner);
-        switch (zone)
-        {
-            case ZoneType.Hand: owner.Zones.Hand.AddCard(card); break;
-            case ZoneType.Battlefield: owner.Zones.Battlefield.AddCard(card); break;
-            case ZoneType.Library: owner.Zones.Library.AddCard(card); break;
-        }
-        card.SetZone(zone);
+        _game.Place(owner, card, zone);
         _cards[card.InstanceId] = card;
         return card;
     }
@@ -83,9 +79,11 @@ public class RejectedAnswerKeepsPromptTests
         pending.IsCompleted.Should().BeFalse("the engine is still waiting for an answer");
 
         _agent.Submit(valid);
-        (await Task.WhenAny(pending, Task.Delay(5000))).Should().BeSameAs(pending, "a valid answer resumes the engine");
+        // The engine resumes on the thread pool, whenever that gets to it: wait
+        // for the answer itself (#4234).
+        var answer = await pending.WaitAsync(HangGuard.Bound);
         _agent.HasPending.Should().BeFalse();
-        return await pending;
+        return answer;
     }
 
     [Fact]
@@ -105,6 +103,8 @@ public class RejectedAnswerKeepsPromptTests
     public async Task CastSpell_UnknownCardOrTarget_Rejected_ThenValid()
     {
         var bolt = Put(new Instant("Lightning Bolt", "{R}"), _alice, ZoneType.Hand);
+        var mountain = Put(new Land("Mountain"), _alice, ZoneType.Battlefield); // so the prompt offers the cast
+        mountain.AddAbility(new ManaAbility(mountain, _alice, ManaCost.Parse("R")));
         var task = _agent.ChoosePriorityActionAsync(Ctx());
 
         var action = await RejectThenAccept(task,
@@ -118,13 +118,14 @@ public class RejectedAnswerKeepsPromptTests
     public async Task ChooseMana_UnknownSource_Rejected_ThenValid()
     {
         var forest = Put(new Land("Forest"), _alice, ZoneType.Battlefield);
-        var task = _agent.ChooseManaSourcesAsync(Ctx(), ManaCost.Parse("{G}"));
+        forest.AddAbility(new ManaAbility(forest, _alice, ManaCost.Parse("G")));
+        var task = _agent.ChoosePaymentAsync(Ctx(), Majik.TestSupport.TestPayments.Request(_alice, "{G}"));
 
         var payment = await RejectThenAccept(task,
             Cmd(new ChooseManaCommand(new[] { forest.InstanceId, Guid.NewGuid() })), "No card found for instance*",
             Cmd(new ChooseManaCommand(new[] { forest.InstanceId })));
 
-        payment.Sources.Should().ContainSingle();
+        Majik.TestSupport.TestPayments.SourcesOf(payment, _alice).Should().ContainSingle();
     }
 
     [Fact]
@@ -150,7 +151,7 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChoosePriorityActionAsync(Ctx());
 
         var action = await RejectThenAccept(task,
-            Cmd(new ActivateAbilityCommand(pinger.InstanceId, Guid.NewGuid())), "*no non-mana activated ability with id*",
+            Cmd(new ActivateAbilityCommand(pinger.InstanceId, Guid.NewGuid())), "*not offered*",
             Cmd(new ActivateAbilityCommand(pinger.InstanceId, ping.Id)));
 
         action.Should().BeOfType<PriorityAction.ActivateAbility>();
@@ -168,7 +169,7 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChoosePriorityActionAsync(Ctx());
 
         var action = await RejectThenAccept(task,
-            Cmd(new ActivateLoyaltyAbilityCommand(theirs.InstanceId, theirPlus.Id)), "*does not control permanent*",
+            Cmd(new ActivateLoyaltyAbilityCommand(theirs.InstanceId, theirPlus.Id)), "*not offered*",
             Cmd(new ActivateLoyaltyAbilityCommand(mine.InstanceId, plus.Id)));
 
         action.Should().BeOfType<PriorityAction.ActivateLoyaltyAbility>();
@@ -183,15 +184,33 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.OrderTriggersAsync(Ctx(), new ITriggeredAbility[] { a, b });
 
         FluentActions.Invoking(() => _agent.Submit(Cmd(new OrderTriggersCommand(new[] { a.Id }))))
-            .Should().Throw<InvalidOperationException>().WithMessage("*listed 1 triggers but engine expected 2*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*1 chosen, 2 needed*");
         FluentActions.Invoking(() => _agent.Submit(Cmd(new OrderTriggersCommand(new[] { a.Id, a.Id }))))
-            .Should().Throw<InvalidOperationException>().WithMessage("*more than once*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*the same option twice*");
 
         var ordered = await RejectThenAccept(task,
             Cmd(new OrderTriggersCommand(new[] { b.Id, Guid.NewGuid() })), "*unknown stack object*",
             Cmd(new OrderTriggersCommand(new[] { b.Id, a.Id })));
 
         ordered.Should().Equal(b, a);
+    }
+
+    // #4610, CR 603.2 — an ability that triggered twice is ordered twice. Asked
+    // through the decisions channel, as in a game, the answer is allowed.
+    [Fact]
+    public async Task OrderTriggers_OfOneAbilityTriggeredTwice_IsAllowedByTheChannel()
+    {
+        var bear = Put(new Creature("Bear", "{1}{G}", 2, 2), _alice, ZoneType.Battlefield);
+        var twice = new TriggeredAbility(bear, _alice, Triggers.OnEnterBattlefieldSelf(bear));
+        var channel = Majik.Core.Decisions.DecisionChannel.OfNoGame();
+
+        var task = channel.Through(_alice, _agent).OrderTriggersAsync(Ctx(), new ITriggeredAbility[] { twice, twice });
+        _agent.Submit(Cmd(new OrderTriggersCommand(
+            _agent.PendingPayload!.TriggerOptions!.Select(o => o.TriggerId).Reverse().ToList())));
+
+        (await task).Should().Equal(twice, twice);
+        channel.IllegalAnswers(Majik.Core.Decisions.SeatKind.Remote).Should().Be(0);
+        channel.FallbacksTaken.Should().Be(0);
     }
 
     [Fact]
@@ -236,7 +255,7 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChooseSurveilDecisionAsync(Ctx(), new ICard[] { top, next });
 
         var decision = await RejectThenAccept(task,
-            Cmd(new ChooseSurveilCommand(new[] { top.InstanceId }, Array.Empty<Guid>())), "*partitioned 1 cards but engine peeked 2*",
+            Cmd(new ChooseSurveilCommand(new[] { top.InstanceId }, Array.Empty<Guid>())), "*1 chosen, 2 needed*",
             Cmd(new ChooseSurveilCommand(new[] { top.InstanceId }, new[] { next.InstanceId })));
 
         decision.ToGraveyard.Should().Equal(top);
@@ -260,7 +279,7 @@ public class RejectedAnswerKeepsPromptTests
     {
         var forest = Put(new Land("Forest"), _alice, ZoneType.Library);
         var island = Put(new Land("Island"), _alice, ZoneType.Library);
-        var task = _agent.ChooseLibraryPickAsync(Ctx(), new ICard[] { forest }, "a Forest card");
+        var task = _agent.ChooseLibraryPickAsync(Ctx(), new ICard[] { forest }, "a Forest card", optional: true);
 
         var picked = await RejectThenAccept(task,
             Cmd(new ChooseLibraryPickCommand(island.InstanceId)), "*is not in the offered candidate list*",
@@ -279,13 +298,29 @@ public class RejectedAnswerKeepsPromptTests
         var task = _agent.ChooseCardsToBottomAsync(Ctx(), new ICard[] { a, b }, countToBottom: 1);
 
         FluentActions.Invoking(() => _agent.Submit(Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, b.InstanceId }))))
-            .Should().Throw<InvalidOperationException>().WithMessage("*must put exactly 1 on the bottom*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*chosen, 1 needed*");
 
         var bottomed = await RejectThenAccept(task,
-            Cmd(new ChooseCardsToBottomCommand(new[] { inLibrary.InstanceId })), "*is not in the player's hand*",
+            Cmd(new ChooseCardsToBottomCommand(new[] { inLibrary.InstanceId })), "*not one of the options*",
             Cmd(new ChooseCardsToBottomCommand(new[] { b.InstanceId })));
 
         bottomed.Should().Equal(b);
+    }
+
+    [Fact]
+    public async Task ChooseCardsToBottom_TheSameCardTwice_Rejected_ThenValid()
+    {
+        // CR 103.5 — N different cards: one card named twice would meet the
+        // count and put only one card on the bottom (#4940).
+        var a = Put(new Land("Forest"), _alice, ZoneType.Hand);
+        var b = Put(new Land("Island"), _alice, ZoneType.Hand);
+        var task = _agent.ChooseCardsToBottomAsync(Ctx(), new ICard[] { a, b }, countToBottom: 2);
+
+        var bottomed = await RejectThenAccept(task,
+            Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, a.InstanceId })), "*the same option twice*",
+            Cmd(new ChooseCardsToBottomCommand(new[] { a.InstanceId, b.InstanceId })));
+
+        bottomed.Should().Equal(a, b);
     }
 
     [Fact]
@@ -318,8 +353,8 @@ public class RejectedAnswerKeepsPromptTests
         // Keep every following mulligan decision until Alice is asked to bottom.
         // Read the pending seat off the agents (the prompt observers may run a
         // moment after SubmitAsync returns).
-        var alice = Seat(facade, "_aliceAgent");
-        var bob = Seat(facade, "_bobAgent");
+        var alice = facade.AliceAgent();
+        var bob = facade.BobAgent();
         for (var i = 0; i < 6 && !(alice.ExpectedCommandKinds?.Contains(typeof(ChooseCardsToBottomCommand)) ?? false); i++)
         {
             var seat = alice.HasPending ? facade.Alice : facade.Bob;
@@ -332,7 +367,7 @@ public class RejectedAnswerKeepsPromptTests
         alice.PromptRequested += _ => raised++;
 
         var bad = () => facade.SubmitAsync(new ChooseCardsToBottomCommand(Array.Empty<Guid>()) { PlayerId = facade.Alice.Id });
-        await bad.Should().ThrowAsync<InvalidOperationException>().WithMessage("*must put exactly 1 on the bottom*");
+        await bad.Should().ThrowAsync<InvalidOperationException>().WithMessage("*chosen, 1 needed*");
         raised.Should().Be(0, "no new prompt was raised");
         alice.ExpectedCommandKinds.Should().ContainSingle().Which.Should().Be(typeof(ChooseCardsToBottomCommand), "the same prompt is still pending");
 
@@ -343,9 +378,4 @@ public class RejectedAnswerKeepsPromptTests
         facade.Alice.Zones.Library.ContainsCard(hand[0]).Should().BeTrue("CR 103.4 — it went to the library bottom");
         facade.FullGameTask!.IsFaulted.Should().BeFalse();
     }
-
-    private static RemoteAgent Seat(GameFacade facade, string field) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
 }

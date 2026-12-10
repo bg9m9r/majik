@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -207,7 +208,7 @@ public class PrimeSpeakerVannifarTests
     /// Test agent that supplies a pre-canned library pick for Vannifar's tutor
     /// prompt; all other decision hooks throw to flag unexpected use.
     /// </summary>
-    private sealed class VannifarTestAgent : IPlayerAgent
+    private sealed class VannifarTestAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ICard? _libraryPick;
 
@@ -216,7 +217,7 @@ public class PrimeSpeakerVannifarTests
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(
                 _libraryPick != null && candidates.Contains(_libraryPick)
@@ -224,7 +225,7 @@ public class PrimeSpeakerVannifarTests
                     : null);
 
         // ---- unused decision hooks (throw to flag unexpected use) -----
-        public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
+        public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
             => throw new NotSupportedException();
@@ -240,7 +241,7 @@ public class PrimeSpeakerVannifarTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -52,18 +53,16 @@ public class GameFacadeCastXPaymentTests
         for (var i = 0; i < 4; i++)
         {
             var m = (Permanent)NamedCardFactory.Create("Mountain", alice);
-            m.SetZone(ZoneType.Battlefield);
-            alice.Zones.Battlefield.AddCard(m);
+            facade.Place(alice, m, ZoneType.Battlefield);
             mountains.Add(m);
         }
 
         var ballista = new Creature("Ballista", "X{R}", 0, 0) { Owner = alice };
-        ballista.SetZone(ZoneType.Hand);
-        alice.Zones.Hand.AddCard(ballista);
+        facade.Place(alice, ballista, ZoneType.Hand);
 
         var inner = new ScriptedAgent();
         inner.QueueX(3);
-        inner.QueueMana(new ManaPayment(mountains.Cast<ICard>().ToList()));
+        inner.QueueManaFrom(mountains.Cast<ICard>().ToList());
         var recorder = new CostRecordingFacadeCastAgent(inner, ballista, alice);
         facade.ReplaceAliceAgent(recorder);
 
@@ -98,7 +97,7 @@ public class GameFacadeCastXPaymentTests
     /// mana-source prompt + how many times X was asked, so the test can assert
     /// the facade dispatcher prompts the X-inclusive cost exactly once.
     /// </summary>
-    private sealed class CostRecordingFacadeCastAgent : IPlayerAgent
+    private sealed class CostRecordingFacadeCastAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly MainPhaseCastAgent _inner;
 
@@ -108,11 +107,11 @@ public class GameFacadeCastXPaymentTests
         public CostRecordingFacadeCastAgent(ScriptedAgent inner, ICard card, Player self)
             => _inner = new MainPhaseCastAgent(inner, card, self);
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(
+            GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
         {
-            PromptedCost = cost;
-            return _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+            PromptedCost = cost.Mana;
+            return _inner.ChoosePaymentAsync(ctx, cost, ct);
         }
 
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)

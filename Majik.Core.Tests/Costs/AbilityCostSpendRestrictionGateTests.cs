@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -32,7 +33,8 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class AbilityCostSpendRestrictionGateTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // A land carrying a {T}: deal 1 damage style activated ability with a
     // {1} mana cost, used as the cost-payment subject.
@@ -62,7 +64,6 @@ public class AbilityCostSpendRestrictionGateTests
             spell => spell.Card.HasSubtype(CardSubtype.Eldrazi));
         _alice.AddManaToPool(
             ManaCost.Parse("CC"),
-            provenanceSource: "eldrazi-temple",
             restriction: restriction);
 
         _alice.ManaPool.Colorless.Should().Be(2, "the restricted {C}{C} is floating");
@@ -86,7 +87,6 @@ public class AbilityCostSpendRestrictionGateTests
             abilityCtx => abilityCtx.SourceHasSubtype(CardSubtype.Eldrazi));
         _alice.AddManaToPool(
             ManaCost.Parse("CC"),
-            provenanceSource: "eldrazi-temple",
             restriction: restriction);
 
         var eldraziSource = new Creature(
@@ -112,14 +112,13 @@ public class AbilityCostSpendRestrictionGateTests
     {
         // Float Sunken Citadel's GG (chosen green) restricted to land abilities.
         var citadel = SunkenCitadelFactory.Create(_alice, ManaColor.Green, replacements: null);
-        citadel.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, citadel);
         var doubleAbility = citadel.Abilities
             .OfType<ManaAbility>()
             .First(a => a.ManaGenerated.Green == 2);
 
         _alice.AddManaToPool(
             doubleAbility.ManaGenerated,
-            provenanceSource: doubleAbility,
             restriction: doubleAbility.SpendRestriction);
         _alice.ManaPool.Green.Should().Be(2);
 
@@ -145,13 +144,12 @@ public class AbilityCostSpendRestrictionGateTests
         // land-only restricted mana is treated as unavailable — it can't pay an
         // arbitrary ability cost.
         var citadel = SunkenCitadelFactory.Create(_alice, ManaColor.Green, replacements: null);
-        citadel.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, citadel);
         var doubleAbility = citadel.Abilities
             .OfType<ManaAbility>()
             .First(a => a.ManaGenerated.Green == 2);
         _alice.AddManaToPool(
             doubleAbility.ManaGenerated,
-            provenanceSource: doubleAbility,
             restriction: doubleAbility.SpendRestriction);
 
         var cost = new ManaCostCost("G");
@@ -164,12 +162,12 @@ public class AbilityCostSpendRestrictionGateTests
     // -----------------------------------------------------------------------
 
     // -----------------------------------------------------------------------
-    // End-to-end through AbilityActivator (the prod activation path): the gate
+    // End-to-end through an activation in a game: the gate
     // is enforced where the ability's mana cost is actually paid.
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void AbilityActivator_RejectsActivation_WhenOnlyRestrictedManaFloating_NonMatchingSource()
+    public async Task Activation_IsRefused_WhenOnlyRestrictedManaFloating_NonMatchingSource()
     {
         // Float Eldrazi Temple's {C}{C} (Eldrazi-only) — the only mana available.
         var restriction = new SpendRestriction(
@@ -178,29 +176,28 @@ public class AbilityCostSpendRestrictionGateTests
             ctx => ctx.SourceHasSubtype(CardSubtype.Eldrazi));
         _alice.AddManaToPool(
             ManaCost.Parse("CC"),
-            provenanceSource: "eldrazi-temple",
             restriction: restriction);
 
         // A NON-Eldrazi artifact with a {1} activated ability.
         var artifact = new Artifact("Mind Stone", manaCost: "2");
         artifact.SetOwner(_alice);
         artifact.SetController(_alice);
+        _game.Place(_alice, artifact);
         var ability = new ActivatedAbility(
             source: artifact,
             controller: _alice,
             costs: new ICost[] { new ManaCostCost("1") });
 
-        var activator = new Majik.Core.Services.AbilityActivator(
-            new Majik.Core.Stack.Stack());
+        _game.SetTurn(_alice);
 
-        Action act = () => activator.ActivateAbility(ability, _alice, costs: ability.Costs);
-        act.Should().Throw<Majik.Core.Domain.Exceptions.InvalidPlayerActionException>(
-            "Eldrazi-restricted {C}{C} can't pay a non-Eldrazi source's ability cost (CR 106.4)");
+        (await _game.ActivateAsync(_alice, ability)).Should().BeFalse(
+            "Eldrazi-restricted {C}{C} can't pay a non-Eldrazi source's ability cost (CR 106.6)");
+        _game.Services.Stack.Count.Should().Be(0);
         _alice.ManaPool.Colorless.Should().Be(2, "atomic — nothing was spent");
     }
 
     [Fact]
-    public void AbilityActivator_AllowsActivation_WhenRestrictedManaMatchesSource()
+    public async Task Activation_IsAllowed_WhenRestrictedManaMatchesSource()
     {
         var restriction = new SpendRestriction(
             "Eldrazi spell or ability",
@@ -208,7 +205,6 @@ public class AbilityCostSpendRestrictionGateTests
             ctx => ctx.SourceHasSubtype(CardSubtype.Eldrazi));
         _alice.AddManaToPool(
             ManaCost.Parse("CC"),
-            provenanceSource: "eldrazi-temple",
             restriction: restriction);
 
         // An ELDRAZI creature with a {1} activated ability — its source satisfies
@@ -218,16 +214,15 @@ public class AbilityCostSpendRestrictionGateTests
             supertypes: null, subtypes: new[] { CardSubtype.Eldrazi });
         eldrazi.SetOwner(_alice);
         eldrazi.SetController(_alice);
+        _game.Place(_alice, eldrazi);
         var ability = new ActivatedAbility(
             source: eldrazi,
             controller: _alice,
             costs: new ICost[] { new ManaCostCost("1") });
 
-        var activator = new Majik.Core.Services.AbilityActivator(
-            new Majik.Core.Stack.Stack());
+        _game.SetTurn(_alice);
 
-        Action act = () => activator.ActivateAbility(ability, _alice, costs: ability.Costs);
-        act.Should().NotThrow("the {C}{C} pays an Eldrazi source's ability cost (CR 106.4)");
+        (await _game.ActivateAsync(_alice, ability)).Should().BeTrue("the {C}{C} pays an Eldrazi source's ability cost (CR 106.6)");
         _alice.ManaPool.Colorless.Should().Be(1, "one {C} paid the {1} cost");
     }
 

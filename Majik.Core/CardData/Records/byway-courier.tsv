@@ -1,0 +1,4 @@
+card	line	proved by	text
+Byway Courier	hash	6089e4aa7a50d48a	
+Byway Courier	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Human Scout 3/2
+Byway Courier	1	family:investigate(you;1;this dies)	When this creature dies, investigate.

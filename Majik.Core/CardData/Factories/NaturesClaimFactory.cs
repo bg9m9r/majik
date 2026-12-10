@@ -5,7 +5,9 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -28,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionFactory.Build"/>.
 /// - <b>Destroy target artifact or enchantment</b> — single 1..1
 ///   "target artifact or enchantment" <see cref="TargetRequest"/>. The
-///   <c>CandidateGatherer</c> walks every player's battlefield, yielding
+///   target filter walks every player's battlefield, yielding
 ///   permanents that have type Artifact or Enchantment (CR 301–303).
 /// - On resolution: re-checks the target is still a Permanent on the
 ///   Battlefield (CR 608.2b illegal-target gate) and has type Artifact or
@@ -102,20 +104,16 @@ public static class NaturesClaimFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or enchantment",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt: walk every battlefield, yield permanents
-                    // that are artifacts or enchantments (CR 301–303).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target artifact or enchantment",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Artifact)
+                                     || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -153,7 +151,7 @@ public static class NaturesClaimFactory
                             // unconditionally as part of the same resolution,
                             // independent of whether the destroy removed the
                             // permanent (CR 608.2).
-                            controller?.GainLife(LifeGain);
+                            if (controller is not null) Fx.GainLife(controller, LifeGain);
                         }),
                 };
             });

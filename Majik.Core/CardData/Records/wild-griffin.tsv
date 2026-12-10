@@ -1,0 +1,4 @@
+card	line	proved by	text
+Wild Griffin	hash	10193890be89ecee	
+Wild Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Griffin 2/2
+Wild Griffin	1	family:combat-keyword(flying)	Flying

@@ -2,12 +2,14 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -23,8 +25,8 @@ namespace Majik.Core.CardData.Factories;
 /// The +1/+0 + first-strike-until-end-of-turn half mirrors
 /// <see cref="ViolentUrgeFactory"/> (a single 1..1 "target creature"
 /// <see cref="TargetRequest"/> that on resolution registers a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) at Layer 7c and a
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/>(First strike) at Layer 6);
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) at Layer 7c and a
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/>(First strike) at Layer 6);
 /// the unconditional "Scry 1." rider reuses the same <see cref="ScryAction"/>
 /// shape <see cref="PlayWithFireFactory"/> routes through (peek → agent
 /// decision → apply). Both already-supported pieces are composed in a single
@@ -42,8 +44,8 @@ namespace Majik.Core.CardData.Factories;
 ///   1. "Target creature gets +1/+0 and gains first strike until end of turn."
 ///      When the resolver returns a live <see cref="Creature"/> with an active
 ///      continuous-effects service, register a
-///      <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) (CR 613.1g Layer 7c) and
-///      a <see cref="GrantKeywordUntilEndOfTurnEffect"/>(First strike)
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) (CR 613.1g Layer 7c) and
+///      a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>(First strike)
 ///      (CR 613.1c Layer 6). Both expire in the cleanup step (CR 514.2). An
 ///      illegal pump target (CR 608.2b) no-ops this clause without throwing.
 ///   2. "Scry 1." Unconditional — the caster always scrys 1 (CR 701.20),
@@ -96,8 +98,7 @@ public static class KindledHeroismFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -121,32 +122,31 @@ public static class KindledHeroismFactory
     {
         // CR 608.2b — the pump/grant applies only while the target is still a
         // creature with a live continuous-effects service; otherwise it no-ops.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.ActiveEffects == null) return;
 
         // CR 613.1g Layer 7c — +1/+0.
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
         // CR 613.1c Layer 6 — keyword grant: First strike (CR 702.7).
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedFirstStrike));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedFirstStrike));
     }
 
     private static async Task ScryOne(Player caster, ResolutionContext ctx)
     {
         // CR 701.20 — scry 1 for the caster.
         var peeked = ScryAction.Peek(caster, ScryAmount);
-        if (peeked.Count == 0)
+        if (ScryAction.NothingToSee(caster, ScryAmount, peeked))
         {
             return; // empty library — scry short-circuits cleanly.
         }
 
-        var agent = ctx.AgentFor(caster);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(caster))
         {
-            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
                 .ConfigureAwait(false);
         }
         else
@@ -157,6 +157,6 @@ public static class KindledHeroismFactory
                 TopOrder: Array.Empty<ICard>());
         }
 
-        ScryAction.Apply(caster, peeked.Count, decision);
+        ScryAction.Apply(caster, ScryAmount, decision);
     }
 }

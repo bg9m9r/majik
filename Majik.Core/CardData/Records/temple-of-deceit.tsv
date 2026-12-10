@@ -1,0 +1,6 @@
+card	line	proved by	text
+Temple of Deceit	hash	6e2124e71faf5a8b	
+Temple of Deceit	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Temple of Deceit	1	family:enters-tapped(this)	This land enters tapped.
+Temple of Deceit	2	family:scry(you;1;this enters)	When this land enters, scry 1.
+Temple of Deceit	3	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.

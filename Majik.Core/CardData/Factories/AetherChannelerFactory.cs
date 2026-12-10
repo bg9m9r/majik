@@ -1,12 +1,14 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -136,7 +138,7 @@ public static class AetherChannelerFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
@@ -168,19 +170,18 @@ public static class AetherChannelerFactory
                 // require a target to be chosen (CR 700.2d — only the chosen
                 // mode's targeting is relevant). "Another nonland permanent"
                 // (CR 115.5b — exclude self; CR 305.1 — nonland).
-                new TargetRequest(
-                    Description: "another target nonland permanent",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Where(c => !c.HasType(CardType.Land))
-                        .Where(c => !ReferenceEquals(c, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "another target nonland permanent",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .OfType<Permanent>()
+                            .Where(c => !c.HasType(CardType.Land))
+                            .Where(c => !ReferenceEquals(c, view.SourceCard))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Bounce),
             });
 
         card.AddAbility(etbTrigger);
@@ -201,18 +202,17 @@ public static class AetherChannelerFactory
     /// </summary>
     private static async ValueTask<int> PickModeAsync(Player controller, int defaultMode, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
-        if (agent == null) return defaultMode;
+        if (!ctx.Decisions.IsSeated(controller)) return defaultMode;
 
         try
         {
-            var pick = await agent.ChooseModeAsync(
-                    ctx.Game!,
+            var pick = await ctx.Decisions.ModeAsync(
+                    controller, ctx.Game,
                     modes: Modes,
-                    modeIntents: ModeIntents)
+                    intents: ModeIntents)
                 .ConfigureAwait(false);
 
-            if (pick >= 0 && pick < Modes.Count) return pick;
+            return pick;
         }
         catch
         {
@@ -263,12 +263,6 @@ public static class AetherChannelerFactory
     /// </summary>
     private static void ExecuteDraw(Player controller)
     {
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(controller, top);
+        Fx.DrawCards(controller, 1);
     }
 }

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Soul-Guide Lantern	hash	aee1ac9bdcdab5e4	
+Soul-Guide Lantern	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1} Artifact
+Soul-Guide Lantern	1	EldraziTronSideboardArtifactsInAGameTests.SoulGuideLantern_Enters_ExilesTargetCardFromAGraveyard	When this artifact enters, exile target card from a graveyard.
+Soul-Guide Lantern	2	EldraziTronSideboardArtifactsInAGameTests.SoulGuideLantern_TapSacrifice_ExilesEachOpponentsGraveyard_NotItsControllers	{T}, Sacrifice this artifact: Exile each opponent's graveyard.
+Soul-Guide Lantern	3	EldraziTronSideboardArtifactsInAGameTests.SoulGuideLantern_OneTapSacrifice_DrawsACard_OnlyWhenOneCanBePaid	{1}, {T}, Sacrifice this artifact: Draw a card.

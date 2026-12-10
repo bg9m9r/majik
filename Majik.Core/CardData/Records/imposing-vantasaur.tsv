@@ -1,0 +1,5 @@
+card	line	proved by	text
+Imposing Vantasaur	hash	43ccb1103c1d6ff9	
+Imposing Vantasaur	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{W} Creature — Dinosaur 3/6
+Imposing Vantasaur	1	family:combat-keyword(vigilance)	Vigilance
+Imposing Vantasaur	2	family:cycling({1})	Cycling {1}

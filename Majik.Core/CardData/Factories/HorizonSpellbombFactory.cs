@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -152,7 +153,7 @@ public static class HorizonSpellbombFactory
             {
                 new ManaCostCost("{2}"),
                 AdditionalCost.Tap(spellbomb),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -178,18 +179,13 @@ public static class HorizonSpellbombFactory
                 // v1 auto-accepts when the pool has the mana (same posture
                 // as Nihil Spellbomb).
                 var cost = ManaCost.Parse("{G}");
+                var you = ctx.You(spellbomb); // CR 603.10a, 109.5: its controller as it died
                 // "You may pay": through the one resolution payment (#3952, CR 605.3a).
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
-                        Majik.Core.Players.Agents.PaymentOffer.MayPay(owner, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
+                        Majik.Core.Players.Agents.PaymentOffer.MayPay(you, cost, spellbomb, "draw a card", Majik.Core.Cards.BotIntent.Draw), ctx)
                     .ConfigureAwait(false)) return;
 
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    owner.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(owner, top);
+                await Fx.DrawCardsAsync(you, 1, ctx).ConfigureAwait(false);
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -222,15 +218,14 @@ public static class HorizonSpellbombFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.AgentFor(player);
-
         var candidates = player.Zones.Library.GetCards().Where(IsBasicLand).ToList();
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "basic land card to put into your hand")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, candidates,
+                    "basic land card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

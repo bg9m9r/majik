@@ -22,12 +22,12 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implemented (v1)
 /// - 2/2 Creature — Goblin Warrior, mana cost {2}{R}, owner/controller wired.
 /// - <b>"Other Goblin creatures you control have haste"</b> wired via
-///   <see cref="LordStaticEffect"/> — <c>matchingSubtype: Goblin</c>,
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> — <c>matchingSubtype: Goblin</c>,
 ///   <c>power: 0, toughness: 0</c>, <c>grantedKeywords: ["Haste"]</c>,
 ///   <c>includeSelf: false</c>. Same shape as Goblin Chieftain's static
 ///   minus the +1/+1 stat bump. Scoped to the controller's battlefield
 ///   (CR 109.5 — "you"). Lifts on LTB via
-///   <see cref="LordStaticEffect.IsActive"/>'s battlefield gate.
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/>'s battlefield gate.
 /// - <b>Attack triggered ability (CR 508.1f)</b> wired via
 ///   <see cref="Triggers.OnAttackSelf"/> against
 ///   <see cref="Majik.Core.Domain.DomainEvents.CreatureAttacksEvent"/>.
@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///        Goblin the controller controls (INCLUDING Rabblemaster itself —
 ///        the oracle says "each attacking Goblin you control", no "other"
 ///        qualifier on this rider), and register a
-///        <see cref="PumpUntilEndOfTurnEffect"/> on Rabblemaster for
+///        <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on Rabblemaster for
 ///        +N/+0 EOT.
 ///   The newly-created token isn't attacking (it was just made — no
 ///   declare-attackers step in this trigger), so it doesn't contribute to
@@ -66,7 +66,7 @@ namespace Majik.Core.CardData.Factories;
 ///   factory will read attackers off the live provider directly. Same
 ///   caveat as <see cref="GoblinPiledriverFactory"/>.
 /// - <b>LTB unregister for the lord static</b>: the registered
-///   <see cref="LordStaticEffect"/> stays on the
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> stays on the
 ///   <see cref="ContinuousEffectsService"/> across zone changes;
 ///   <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   Rabblemaster isn't on the battlefield so the granted Haste lifts
@@ -110,7 +110,7 @@ public static class GoblinRabblemasterFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the
-    /// "Other Goblins you control have haste" <see cref="LordStaticEffect"/>
+    /// "Other Goblins you control have haste" <see cref="Majik.Core.Effects.PtEffects.Lord"/>
     /// against. May be null — no live grant.</param>
     /// <param name="triggers">TriggerManager to register the attack
     /// trigger against. May be null — trigger is still attached to the
@@ -125,13 +125,13 @@ public static class GoblinRabblemasterFactory
         Player owner,
         ContinuousEffectsService? continuousEffects,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource,
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource,
         ZoneService? zoneService = null)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         var card = new Creature(
             name: CardName,
@@ -148,7 +148,7 @@ public static class GoblinRabblemasterFactory
         // Same shape as Goblin Chieftain minus the +1/+1.
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Goblin,
                 power: 0,
@@ -168,7 +168,7 @@ public static class GoblinRabblemasterFactory
                 // 1. CR 111 / 111.6 — create the 1/1 Goblin token. Always
                 // happens, regardless of whether the attackers source is
                 // wired (the token half is unconditional).
-                CreateGoblinToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService));
+                CreateGoblinToken(rc.You(card), ResolvingGame.Zones(rc, zoneService));
 
                 // 2. CR 508.1f pump rider — +1/+0 EOT for each attacking
                 // Goblin you control. INCLUDES Rabblemaster itself (the
@@ -183,7 +183,7 @@ public static class GoblinRabblemasterFactory
 
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
                 int attackingGoblins = 0;
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 foreach (var atk in attackers)
                 {
                     if (atk == null) continue;
@@ -194,7 +194,7 @@ public static class GoblinRabblemasterFactory
 
                 if (attackingGoblins == 0) return;
                 card.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(card, attackingGoblins, 0));
+                    PtEffects.PumpUntilEndOfTurn(card, attackingGoblins, 0));
             });
 
         var attackTrigger = new TriggeredAbility(

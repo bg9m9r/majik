@@ -1,0 +1,5 @@
+card	line	proved by	text
+Tangle Spider	hash	229e545bd7b8ff57	
+Tangle Spider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Spider 3/4
+Tangle Spider	1	family:flash(this)	Flash
+Tangle Spider	2	family:combat-keyword(reach)	Reach

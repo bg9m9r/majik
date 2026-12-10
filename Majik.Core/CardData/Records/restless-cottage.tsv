@@ -1,0 +1,7 @@
+card	line	proved by	text
+Restless Cottage	hash	0b353374c22d71e8	
+Restless Cottage	0	-	(no mana cost) Land
+Restless Cottage	1	family:enters-tapped(this)	This land enters tapped.
+Restless Cottage	2	family:tap-for-mana(B or G)	{T}: Add {B} or {G}.
+Restless Cottage	3	-	{2}{B}{G}: This land becomes a 4/4 black and green Horror creature until end of turn. It's still a land.
+Restless Cottage	4	-	Whenever this land attacks, create a Food token and exile up to one target card from a graveyard.

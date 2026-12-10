@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -42,7 +43,7 @@ public class TorchTheTowerFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { targets },
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: new[] { _alice, _bob });
 
     private Majik.Core.Cards.Instant TorchControlledBy(Player owner)

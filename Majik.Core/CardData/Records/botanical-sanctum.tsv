@@ -1,0 +1,5 @@
+card	line	proved by	text
+Botanical Sanctum	hash	81b34e71ac357f22	
+Botanical Sanctum	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Botanical Sanctum	1	family:enters-tapped-unless-fewer-other-lands(2)	This land enters tapped unless you control two or fewer other lands.
+Botanical Sanctum	2	family:tap-for-mana(G or U)	{T}: Add {G} or {U}.

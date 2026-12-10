@@ -1,7 +1,9 @@
+using Majik.Core.Tests.Helpers;
 using System.Collections.Generic;
 using System.Linq;
 using FluentAssertions;
 using Majik.Core.Abilities;
+using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -116,7 +118,7 @@ public class LlanowarLoamspeakerFactoryTests
         var ability = loamspeaker.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var effect in ability.Effects) effect.Execute();
 
-        var pt = RegisteredEffects(effects).OfType<ManlandCycleBecomesPTEffect>().Single();
+        var pt = RegisteredEffects(effects).AnimatedBasePts().Single();
         pt.NewPower.Should().Be(3, "the land becomes a fixed 3/3 (CR 613.7b)");
         pt.NewToughness.Should().Be(3);
         pt.ExpiresAtEndOfTurn.Should().BeTrue("the animation lasts until end of turn (CR 514.2)");

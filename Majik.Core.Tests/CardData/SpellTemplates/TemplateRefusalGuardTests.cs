@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Text;
 using System.Text.RegularExpressions;
 using FluentAssertions;
@@ -19,6 +20,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// card that no longer binds partially; a row that goes is a card a
 /// template now reads in full, or one that binds partially again.
 /// </summary>
+[Trait("Category", "Guard")]
 public class TemplateRefusalGuardTests
 {
     [Fact]
@@ -30,6 +32,7 @@ public class TemplateRefusalGuardTests
         foreach (var entity in repo.Search(null, implementedOnly: false, limit: 100_000)
                      .Where(e => e.TypeLine.Contains("Instant", StringComparison.Ordinal)
                          || e.TypeLine.Contains("Sorcery", StringComparison.Ordinal))
+                     .Where(e => !RefreshedCards.IsRefused(e))
                      .DistinctBy(e => e.Name, StringComparer.Ordinal))
         {
             var refusals = new List<SpellTemplateRegistry.Refusal>();
@@ -52,7 +55,7 @@ public class TemplateRefusalGuardTests
             File.WriteAllText(path, text.ToString());
 
         File.ReadAllText(path).ReplaceLineEndings("\n").Should().Be(text.ToString(),
-            "sweep-refusals.tsv lists every card a refusal keeps from a partial binding; regenerate with MAJIK_UPDATE_SWEEP_REFUSALS=1 and review the diff");
+            $"sweep-refusals.tsv lists every card a refusal keeps from a partial binding; {GeneratedTables.HowToRegenerate("refusals")}");
     }
 
     /// <summary>A sweep whose description goes on past its kind with words

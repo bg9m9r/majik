@@ -2,9 +2,11 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -91,11 +93,10 @@ public static class VampiricTutorFactory
                         // kindLabel ("any card") is the prompt string
                         // surfaced to the agent so policies can score /
                         // filter on oracle wording.
-                        var agent = ctx.AgentFor(caster);
-                        ICard? pick = agent != null
-                            ? (await agent.ChooseLibraryPickAsync( ctx: ctx.Game,
-                                candidates,
-                                "any card").ConfigureAwait(false))
+                        ICard? pick = ctx.Decisions.IsSeated(caster)
+                            ? (await ctx.Decisions.SearchLibraryAsync(
+                                caster, ctx.Game, candidates,
+                                "any card", ctx.Ct).ConfigureAwait(false))
                             : candidates[0];
 
                         if (pick != null)
@@ -109,7 +110,6 @@ public static class VampiricTutorFactory
                             // draws it next turn.
                             Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "vampiric-tutor");
                             caster.Zones.Library.InsertCardAt(0, pick);
-                            pick.SetZone(ZoneType.Library);
                         }
                     }
 
@@ -117,7 +117,7 @@ public static class VampiricTutorFactory
                     // fires whether or not the tutor found a card (CR
                     // 701.19a allows declining, but the cost-side life
                     // loss is a separate resolve instruction).
-                    caster.LoseLife(2);
+                    Fx.LoseLife(caster, 2);
                 }),
             });
     }

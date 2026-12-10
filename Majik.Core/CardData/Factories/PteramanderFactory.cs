@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///       The graveyard is re-counted at pay time against the source's
 ///       <em>current</em> controller (CR 118.5 — cost is locked in when the
 ///       ability is activated; this subclass reads live controller state at
-///       the moment <see cref="AbilityActivator"/> calls Pay).</item>
+///       the moment <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> calls Pay).</item>
 /// </list>
 ///
 /// <para>
@@ -175,7 +175,7 @@ public static class PteramanderFactory
     /// printed cost with its generic portion reduced by {1} for each instant
     /// and sorcery card in the bound source's current controller's
     /// graveyard. The reduction is recomputed on every
-    /// <see cref="CanPay"/> / <see cref="Pay"/> call so it reflects live
+    /// <see cref="ManaCostCost.CostFor(Player?)"/> call so it reflects live
     /// graveyard state at activation time. Generic is floored at zero
     /// (<see cref="ValueObjects.ManaCost.WithGeneric"/>) and coloured pips
     /// are never touched (CR 117.7c).
@@ -257,26 +257,6 @@ public static class PteramanderFactory
             return _printed.WithGeneric(newGeneric);
         }
 
-        public override bool CanPay(Player player)
-        {
-            if (player == null) return false;
-            return player.ManaPool.CanPay(Effective());
-        }
-
-        public override void Pay(Player player)
-        {
-            ArgumentNullException.ThrowIfNull(player);
-            var effective = Effective();
-            if (!player.ManaPool.CanPay(effective))
-            {
-                throw new Domain.Exceptions.InvalidPlayerActionException(
-                    $"Cannot pay mana cost: {effective}");
-            }
-            if (!player.PayMana(effective))
-            {
-                throw new Domain.Exceptions.InvalidPlayerActionException(
-                    $"Failed to pay mana cost: {effective}");
-            }
-        }
+        public override ValueObjects.ManaCost CostFor(Player? player) => Effective();
     }
 }

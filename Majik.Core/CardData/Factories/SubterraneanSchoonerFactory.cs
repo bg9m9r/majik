@@ -24,13 +24,8 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - Shell follows the Vehicle MVP convention (mirrors
-///   <see cref="EsikasChariotFactory"/> / <see cref="SmugglersCopterFactory"/>):
-///   a <see cref="Creature"/> with <see cref="CardType.Artifact"/> additively
-///   stamped (CR 301.1 / 302.1 — the "Artifact Vehicle" multi-type pattern).
-///   Base P/T 3/4 — <see cref="CardData.Vehicles.CrewAction"/> ships this
-///   through <see cref="Majik.Core.Effects.VehicleCrewEffect"/> when crewed.
-///   Not legendary (the printed face has no Legendary supertype).
+/// - An artifact — Vehicle, not a creature until crewed (CR 301.7); its
+///   printed 3/4 applies while it is one. Not legendary.
 /// - <b>Attack-explore trigger</b> (CR 508.1f, CR 603.1, CR 701.40):
 ///   "Whenever this Vehicle attacks, target creature that crewed it this
 ///   turn explores." Wired via <see cref="Triggers.OnAttackSelf"/>; the
@@ -41,9 +36,9 @@ namespace Majik.Core.CardData.Factories;
 ///   exactly like the ETB-explore family (Seekers' Squire, Merfolk
 ///   Branchwalker). The +1/+1 counter (CR 701.40c) lands on the chosen
 ///   creature, NOT on the Vehicle.
-/// - <b>Crew 1</b> (CR 702.122): surfaced as <see cref="CrewCost"/>; callers
-///   route through <see cref="CardData.Vehicles.CrewAction.Crew"/> exactly
-///   as Esika's Chariot / Smuggler's Copter do.
+/// - <b>Crew 1</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
+///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
+///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"creature that crewed it this turn" tracking</b>: the engine does not
@@ -53,9 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   exploring creature (tests / bots scope it to a creature that crewed the
 ///   Schooner this turn). The deterministic fallback picks the first other
 ///   creature the controller controls. The "crewed it this turn" restriction
-///   itself is enforced by the caller, not the trigger — consistent with the
-///   rest of the Vehicle MVP, where crew is invoked directly rather than
-///   through a full activated-ability surface.
+///   itself is enforced by the caller, not the trigger.
 /// - <b>Targeting legality</b>: the trigger is a "target" trigger (CR 603.3d);
 ///   v1 resolves the chosen creature eagerly via the picker rather than
 ///   through the full targeting subsystem, mirroring Esika's Chariot's
@@ -77,7 +70,7 @@ public static class SubterraneanSchoonerFactory
     /// creature pick on the controller's battlefield. Suitable for dispatcher /
     /// structural tests.
     /// </summary>
-    public static Creature Create(Player owner) =>
+    public static Artifact Create(Player owner) =>
         Create(owner, eventBus: null, triggers: null, explorerPicker: null);
 
     /// <summary>
@@ -89,7 +82,7 @@ public static class SubterraneanSchoonerFactory
     /// resolution to choose which creature (a creature that crewed this
     /// Vehicle this turn — CR 702.122e) explores.
     /// </summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
@@ -97,18 +90,13 @@ public static class SubterraneanSchoonerFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Subterranean Schooner is an Artifact (Vehicle).
-        // The base Creature constructor only registers CardType.Creature, so
-        // additively flag the Artifact type for HasType-based lookups
-        // (mirrors Esika's Chariot / Smuggler's Copter).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -124,7 +112,7 @@ public static class SubterraneanSchoonerFactory
             $"{CardName}: target creature that crewed it this turn explores",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var explorer = explorerPicker?.Invoke(controller)
                     ?? DefaultPickCrewmate(controller, vehicle: card);
                 if (explorer is null) return;
@@ -132,7 +120,7 @@ public static class SubterraneanSchoonerFactory
                 await ExploreAction.ExploreAsync(
                     creature: explorer,
                     controller: controller,
-                    agent: ctx.AgentFor(controller),
+                    decisions: ctx.Decisions,
                     game: ctx.Game,
                     replacements: null,
                     eventBus: ResolvingGame.EventBus(ctx, eventBus),
@@ -161,7 +149,7 @@ public static class SubterraneanSchoonerFactory
     /// membership (CR 702.122e); production callers supply
     /// <c>explorerPicker</c> to enforce the crewed-this-turn restriction.
     /// </summary>
-    private static Creature? DefaultPickCrewmate(Player controller, Creature vehicle)
+    private static Creature? DefaultPickCrewmate(Player controller, Permanent vehicle)
     {
         return controller.Zones.Battlefield.GetCards()
             .OfType<Creature>()

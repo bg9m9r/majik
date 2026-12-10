@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -10,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -85,7 +87,7 @@ public class ThoughtScourFactoryTests
             _alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, stack);
 
-        var candidates = tr.ResolveCandidates(ctx);
+        var candidates = tr.CandidatesIn(ctx);
 
         candidates.Should().Contain(_alice,
             "controller may choose themselves as the target (self-mill)");
@@ -119,7 +121,7 @@ public class ThoughtScourFactoryTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -154,7 +156,7 @@ public class ThoughtScourFactoryTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _alice } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -189,7 +191,7 @@ public class ThoughtScourFactoryTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         var act = () => { foreach (var e in effects) e.Execute(); };
 
@@ -212,7 +214,7 @@ public class ThoughtScourFactoryTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         var act = () => { foreach (var e in effects) e.Execute(); };
 

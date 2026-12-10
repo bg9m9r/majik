@@ -1,0 +1,6 @@
+card	line	proved by	text
+Temple of Abandon	hash	2dd92503855bfe1f	
+Temple of Abandon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Temple of Abandon	1	family:enters-tapped(this)	This land enters tapped.
+Temple of Abandon	2	family:scry(you;1;this enters)	When this land enters, scry 1.
+Temple of Abandon	3	family:tap-for-mana(R or G)	{T}: Add {R} or {G}.

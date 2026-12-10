@@ -41,6 +41,7 @@ namespace Majik.Bot.Tests.Decks;
 /// the wrong subtype) is NOT covered here — those need per-keyword golden tests
 /// (see <c>EarthbendActionTests</c> as the seed example).</para>
 /// </summary>
+[Trait("Category", "Guard")]
 public class BotDeckImplementationAuditTests
 {
     private readonly ITestOutputHelper _out;
@@ -84,10 +85,6 @@ public class BotDeckImplementationAuditTests
             // game's ContinuousEffectsService (not a card.Ability).
             "Urborg, Tomb of Yawgmoth",
             "Yavimaya, Cradle of Growth",
-            // CR 706.2 — "enter tapped as a copy of any land", bound by
-            // EntersAsCopyBinder as an off-card replacement effect on the
-            // game's ReplacementBus (not a card.Ability).
-            "Vesuva",
         };
 
     /// <summary>Detection result for one distinct card name.</summary>
@@ -107,7 +104,7 @@ public class BotDeckImplementationAuditTests
     {
         var byName = new Dictionary<string, ICard>(StringComparer.Ordinal);
 
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             var facade = GameFacade.Create(
                 aliceName: $"{archetype}-A",
@@ -136,7 +133,7 @@ public class BotDeckImplementationAuditTests
     private static IReadOnlyList<string> AllBotDeckCardNames()
     {
         var names = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             foreach (var n in BotDeckCatalog.Get(archetype)) names.Add(n);
             foreach (var n in BotDeckCatalog.GetSideboard(archetype)) names.Add(n);
@@ -214,7 +211,7 @@ public class BotDeckImplementationAuditTests
     [Fact]
     public void PrintPerDeckHealth()
     {
-        foreach (var archetype in BotDeckCatalog.Archetypes)
+        foreach (var archetype in BotDeckCatalog.AllArchetypes)
         {
             var names = BotDeckCatalog.Get(archetype)
                 .Concat(BotDeckCatalog.GetSideboard(archetype))

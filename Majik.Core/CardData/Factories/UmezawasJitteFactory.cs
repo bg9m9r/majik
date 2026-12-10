@@ -8,7 +8,9 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -50,7 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///        <see cref="OracleSpellBinder.DealDamage"/> is invoked.
 ///     2. <b>-1/-1 until end of turn to target creature</b> — single
 ///        1..1 "target creature" TargetRequest; on resolution a
-///        <see cref="PumpUntilEndOfTurnEffect"/>(-1, -1) is registered
+///        <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -1) is registered
 ///        against the supplied <see cref="ContinuousEffectsService"/>.
 ///        When no effects service is wired (shape-only path) the -1/-1
 ///        is a no-op.
@@ -108,7 +110,7 @@ public static class UmezawasJitteFactory
     /// is registered so a <see cref="CombatDamageDealtEvent"/> from the
     /// equipped creature automatically queues the ability. When
     /// <paramref name="continuousEffects"/> is supplied the -1/-1 modal
-    /// activated ability registers a <see cref="PumpUntilEndOfTurnEffect"/>
+    /// activated ability registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
     /// against it at resolution.
     /// </summary>
     public static Artifact Create(
@@ -140,7 +142,7 @@ public static class UmezawasJitteFactory
             () =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                card.Counters.Add(CounterType.Charge, 2);
+                CountersService.Add(card, CounterType.Charge, 2);
             });
 
         var combatTrigger = new TriggeredAbility(
@@ -182,11 +184,7 @@ public static class UmezawasJitteFactory
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
         card.AddAbility(damageAbility);
 
@@ -208,9 +206,9 @@ public static class UmezawasJitteFactory
                 if (minusAbility == null) return;
                 if (minusAbility.ChosenTargets.Count == 0) return;
                 if (minusAbility.ChosenTargets[0].Count == 0) return;
-                if (minusAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (minusAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                 if (continuousEffectsInPlay == null) return;
-                continuousEffectsInPlay.Register(new PumpUntilEndOfTurnEffect(creature, -1, -1));
+                continuousEffectsInPlay.Register(PtEffects.PumpUntilEndOfTurn(creature, -1, -1));
             });
         minusAbility = new ActivatedAbility(
             source: card,
@@ -219,11 +217,7 @@ public static class UmezawasJitteFactory
             effects: new IEffect[] { minusEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             });
         card.AddAbility(minusAbility);
 
@@ -234,7 +228,7 @@ public static class UmezawasJitteFactory
         // --------------------------------------------------------------
         var lifeEffect = new Effect(
             $"{CardName}: you gain 2 life",
-            () => owner.GainLife(2));
+            () => Fx.GainLife(owner, 2));
         var lifeAbility = new ActivatedAbility(
             source: card,
             controller: owner,
@@ -248,8 +242,7 @@ public static class UmezawasJitteFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
         card.AddAbility(equipAbility);
 
         return card;

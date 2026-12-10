@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -25,8 +26,10 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// bottom, gated on controlling a Raccoon — CR 205.3m).
 /// </summary>
 [Trait("Color", "R")]
-public class TakeOutTheTrashFactoryTests
+public class TakeOutTheTrashFactoryTests : IDisposable
 {
+    public void Dispose() => AgentRegistry.Clear();
+
     private readonly Player _alice = new("Alice", 20);
     private readonly Player _bob = new("Bob", 20);
 
@@ -35,7 +38,7 @@ public class TakeOutTheTrashFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { targets },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     private static void RunResolve(SpellDefinition def, params object[] targets)
     {
@@ -146,7 +149,7 @@ public class TakeOutTheTrashFactoryTests
     }
 
     [Fact]
-    public void Rider_Declined_ByDefault_NoLootEvenWithRaccoon()
+    public void Rider_NobodyAnswers_IsDeclined_NoLootEvenWithRaccoon()
     {
         Raccoon();
         var handCard = AddHandCard();
@@ -156,13 +159,13 @@ public class TakeOutTheTrashFactoryTests
         target.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(target);
 
-        // v1 default: mayDiscard == null → decline. Only the damage happens.
+        // No seat answers: the "you may" is declined. Only the damage happens.
         var def = TakeOutTheTrashFactory.BuildSpellDefinition(_alice, o => o);
         RunResolve(def, target);
 
         target.Damage.Should().Be(3);
         _alice.Zones.Hand.GetCards().Should().Contain(handCard,
-            because: "the 'you may' discard is declined by default (no loot)");
+            because: "with nobody to answer, the 'you may' discard is declined (no loot)");
         _alice.Zones.Hand.GetCards().Should().HaveCount(1);
     }
 
@@ -177,8 +180,8 @@ public class TakeOutTheTrashFactoryTests
         target.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(target);
 
-        var def = TakeOutTheTrashFactory.BuildSpellDefinition(
-            _alice, o => o, mayDiscard: () => true);
+        AgentRegistry.Set(_alice, new ScriptedAgent());
+        var def = TakeOutTheTrashFactory.BuildSpellDefinition(_alice, o => o);
         RunResolve(def, target);
 
         target.Damage.Should().Be(3);
@@ -191,7 +194,7 @@ public class TakeOutTheTrashFactoryTests
     }
 
     [Fact]
-    public void Rider_Skipped_WhenNoRaccoon_EvenIfMayDiscardTrue()
+    public void Rider_Skipped_WhenNoRaccoon_EvenIfThePlayerWouldDiscard()
     {
         // No Raccoon on the battlefield → the whole rider is skipped (CR 608.2),
         // so the controller is never even offered the discard.
@@ -202,13 +205,46 @@ public class TakeOutTheTrashFactoryTests
         target.SetZone(ZoneType.Battlefield);
         _bob.Zones.Battlefield.AddCard(target);
 
-        var def = TakeOutTheTrashFactory.BuildSpellDefinition(
-            _alice, o => o, mayDiscard: () => true);
+        AgentRegistry.Set(_alice, new ScriptedAgent());
+        var def = TakeOutTheTrashFactory.BuildSpellDefinition(_alice, o => o);
         RunResolve(def, target);
 
         target.Damage.Should().Be(3);
         handCard.Zone.Should().Be(ZoneType.Hand,
             because: "without a Raccoon the looter rider never fires");
         _alice.Zones.Graveyard.GetCards().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Rider_ThePlayerChoosesWhichCardToDiscard()
+    {
+        Raccoon();
+        var kept = AddHandCard("Mountain");
+        var toDiscard = AddHandCard("Island");
+        AddLibraryCard("Forest");
+        var seat = new ScriptedAgent();
+        seat.QueueFromHand(hand => hand.First(c => c.Name == "Island"));
+        AgentRegistry.Set(_alice, seat);
+
+        RunResolve(TakeOutTheTrashFactory.BuildSpellDefinition(_alice, o => o), _bob);
+
+        toDiscard.Zone.Should().Be(ZoneType.Graveyard, "Alice chose the second card, not the first");
+        kept.Zone.Should().Be(ZoneType.Hand);
+    }
+
+    [Fact]
+    public void Rider_ThePlayerMayDecline_NothingIsDiscardedOrDrawn()
+    {
+        Raccoon();
+        var handCard = AddHandCard();
+        var top = AddLibraryCard();
+        var seat = new ScriptedAgent();
+        seat.QueueFromHand((ICard?)null);
+        AgentRegistry.Set(_alice, seat);
+
+        RunResolve(TakeOutTheTrashFactory.BuildSpellDefinition(_alice, o => o), _bob);
+
+        handCard.Zone.Should().Be(ZoneType.Hand);
+        top.Zone.Should().Be(ZoneType.Library, "no card was discarded, so none is drawn");
     }
 }

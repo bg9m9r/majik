@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -113,7 +114,8 @@ public static class KonaRescueBeastieFactory
         // ----------------------------------------------------------------
         var survivalEffect = new Effect(
             $"{CardName}: Survival — may put a permanent card from your hand onto the battlefield",
-            ctx => ResolveSurvivalAsync(card, owner, ResolvingGame.Zones(ctx, zoneService), ctx));
+            // CR 603.3a (#4225): "you" is the resolving ability's controller.
+            ctx => ResolveSurvivalAsync(card, ctx.You(card), ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var survivalTrigger = new TriggeredAbility(
             source: card,
@@ -151,7 +153,8 @@ public static class KonaRescueBeastieFactory
         // has left (CR 608.2h), so a source that has left still resolves.
         if (card.Zone == ZoneType.Battlefield && !card.IsTapped) return;
 
-        var controller = card.Controller ?? owner;
+        // CR 603.3a (#4225): the resolving ability's controller when there is one.
+        var controller = (Player?)ctx.Controller ?? card.Controller ?? owner;
 
         // Candidate set: every permanent card (CR 110.4a) in the controller's
         // hand. Instants / sorceries are not permanent cards.
@@ -160,15 +163,15 @@ public static class KonaRescueBeastieFactory
             .ToList();
         if (candidates.Count == 0) return; // No permanent card → "may" no-op.
 
-        var agent = ctx.AgentFor(controller);
 
         // "You may" — CR 117.1a optional gesture. Smart agent path via
         // ChooseYesNoAsync(BotIntent.CheatIntoPlay); no-agent fallback auto-accepts
         // (matches the v1 posture every "may" put-from-hand factory uses —
         // Sakura-Tribe Scout / Cultivator Colossus / Stoneforge Mystic).
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            var optIn = await agent.ChooseOptionalAsync(
+            var optIn = await ctx.Decisions.MayAsync(
+                    controller, ctx.Game,
                     "Survival — put a permanent card from your hand onto the battlefield?",
                     BotIntent.CheatIntoPlay, CardName, ctx.Ct).ConfigureAwait(false);
             if (!optIn) return;
@@ -178,12 +181,12 @@ public static class KonaRescueBeastieFactory
         // candidates pre-filtered to permanent cards; no-agent fallback takes the
         // first deterministically (mirrors Sakura-Tribe Scout).
         ICard? pick;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            pick = await agent.ChooseFromHandAsync(controller, candidates, BotIntent.CheatIntoPlay)
+            pick = await ctx.Decisions.MayFromHandAsync(controller, candidates, BotIntent.CheatIntoPlay)
                 .ConfigureAwait(false);
             // CR 608.2b — re-validate the agent's pick at resolution.
-            if (pick == null || !candidates.Contains(pick)) return;
+            if (pick == null) return;
         }
         else
         {

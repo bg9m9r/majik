@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -96,7 +97,7 @@ public static class RuneScarredDemonFactory
             $"{CardName}: search your library for a card -> hand, then shuffle",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return TutorAnyCardToHandAsync(controller, ctx);
             });
 
@@ -122,15 +123,14 @@ public static class RuneScarredDemonFactory
     /// </summary>
     private static async ValueTask TutorAnyCardToHandAsync(Player player, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(player);
-
         var candidates = player.Zones.Library.GetCards().ToList();
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "a card to put into your hand")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, candidates,
+                    "a card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }

@@ -1,17 +1,14 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
 using Majik.Core.Cards;
-using Majik.Core.Combat;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -24,58 +21,21 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class TurnDriverCombatSkipTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly StateBasedActions _sba;
-    private readonly PriorityManager _priority;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    public TurnDriverCombatSkipTests()
+    private void SeatAgents(CountingAgent aliceAgent)
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
+        _game.SetAgent(_alice, aliceAgent);
+        _game.SetAgent(_bob, new DeterministicBotAgent());
     }
 
-    private TurnDriver NewDriver(
-        CountingAgent? aliceAgent = null,
-        IPlayerAgent? bobAgent = null,
-        System.Func<Player, Majik.Core.Game.IAutoPassPrefsView?>? prefsProvider = null)
-    {
-        aliceAgent ??= new CountingAgent();
-        bobAgent ??= new DeterministicBotAgent();
-        return new TurnDriver(
-            players: new[] { _alice, _bob },
-            agents: new Dictionary<Player, IPlayerAgent>
-            {
-                [_alice] = aliceAgent,
-                [_bob] = bobAgent,
-            },
-            stack: _stack,
-            zoneService: _zones,
-            triggerManager: _triggers,
-            stackResolver: _resolver,
-            stateBasedActions: _sba,
-            priorityManager: _priority,
-            combatFlow: new CombatFlow(_bus, _sba),
-            eventBus: _bus,
-            autoPassPrefsProvider: prefsProvider);
-    }
-
-    private static void SeedLibrary(Player p, int n)
+    private void SeedLibrary(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
-            var c = NamedCardFactory.Create("Mountain", p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, "Mountain", ZoneType.Library);
         }
     }
 
@@ -86,14 +46,12 @@ public class TurnDriverCombatSkipTests
         // pre-combat-main step transition (mid-turn) so it can't attack
         // even after untap. Zero eligible attackers → the engine MUST
         // skip the DeclareAttackers prompt.
-        var bear = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = (Creature)_game.Place(_alice, "Grizzly Bears");
         // Re-tap the bear when we hit the precombat main, so it survives
         // the upstream UntapStep with IsTapped == true. This simulates
         // (in a test-friendly way) a creature that was tapped by an
         // opponent's effect mid-turn.
-        _bus.Subscribe<Majik.Core.Events.StepStartedEvent>(e =>
+        _game.Services.EventBus.Subscribe<Majik.Core.Events.StepStartedEvent>(e =>
         {
             if (e.StepType == StepStateType.PreCombatMain && !bear.IsTapped)
             {
@@ -104,9 +62,9 @@ public class TurnDriverCombatSkipTests
         SeedLibrary(_bob, 3);
 
         var alice = new CountingAgent();
-        var driver = NewDriver(alice);
+        SeatAgents(alice);
 
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await _game.RunTurnAsync(_alice, turn: 2);
 
         alice.DeclareAttackersCalls.Should().Be(0,
             "a tapped creature is not a legal attacker (CR 508.1c), so the prompt MUST be skipped");
@@ -120,9 +78,9 @@ public class TurnDriverCombatSkipTests
         SeedLibrary(_bob, 3);
 
         var alice = new CountingAgent();
-        var driver = NewDriver(alice);
+        SeatAgents(alice);
 
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await _game.RunTurnAsync(_alice, turn: 2);
 
         alice.DeclareAttackersCalls.Should().Be(0);
     }
@@ -133,17 +91,15 @@ public class TurnDriverCombatSkipTests
         // Aggressive creature with no sickness — must still prompt; the
         // human (or bot) may have legitimate "don't attack" reasons (e.g.
         // hold back to block) but the choice is theirs.
-        var bear = (Creature)NamedCardFactory.Create("Grizzly Bears", _alice);
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
+        var bear = (Creature)_game.Place(_alice, "Grizzly Bears");
         bear.HasSummoningSickness = false;
         SeedLibrary(_alice, 3);
         SeedLibrary(_bob, 3);
 
         var alice = new CountingAgent();
-        var driver = NewDriver(alice);
+        SeatAgents(alice);
 
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await _game.RunTurnAsync(_alice, turn: 2);
 
         alice.DeclareAttackersCalls.Should().Be(1);
     }
@@ -159,8 +115,16 @@ public class TurnDriverCombatSkipTests
         SeedLibrary(_bob, 3);
 
         var alice = new CountingAgent();
-        var driver = NewDriver(alice,
-            prefsProvider: _ => new FullControlPrefs());
+        // The preferences are a constructor argument of the driver.
+        var driver = new TurnDriver(
+            _game.Players,
+            new Dictionary<Player, IPlayerAgent> { [_alice] = alice, [_bob] = new DeterministicBotAgent() },
+            _game.Services.Stack, _game.Services.Zones, _game.Services.Triggers, _game.Services.Resolver,
+            _game.Services.StateBasedActions, _game.Services.Priority, _game.Services.Combat,
+            continuousEffects: _game.Services.Effects,
+            eventBus: _game.Services.EventBus,
+            landDropTracker: _game.Services.LandDrops,
+            autoPassPrefsProvider: _ => new FullControlPrefs());
 
         await driver.RunTurnAsync(_alice, turnNumber: 2);
 
@@ -179,7 +143,7 @@ public class TurnDriverCombatSkipTests
     /// except DeclareAttackersAsync, which it counts. The count drives
     /// each test's assertion.
     /// </summary>
-    private sealed class CountingAgent : IPlayerAgent
+    private sealed class CountingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly DeterministicBotAgent _inner = new();
         public int DeclareAttackersCalls { get; private set; }
@@ -204,8 +168,8 @@ public class TurnDriverCombatSkipTests
             => _inner.ChooseModeAsync(ctx, modes, modeIntents, ct);
         public Task<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine, CancellationToken ct = default)
             => _inner.OrderTriggersAsync(ctx, mine, ct);
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => _inner.ChoosePaymentAsync(ctx, cost, ct);
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)
             => _inner.DeclareBlockersAsync(ctx, attackers, eligibleBlockers, ct);
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)

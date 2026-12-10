@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -160,8 +161,8 @@ public static class GenesisWaveFactory
     /// <param name="zoneService">Optional zone service for routing the
     /// Library → Battlefield move so ETB triggers fire.</param>
     /// <param name="agent">Optional explicit agent that owns the "any number"
-    /// pick decisions. When null, falls back to <see cref="AgentRegistry.Get"/>;
-    /// when no agent is registered either, greedily puts every eligible
+    /// pick decisions. When null, asks through the
+    /// resolution's decisions (<c>ResolutionContext.Decisions</c>); when nobody answers, greedily puts every eligible
     /// permanent onto the battlefield (deterministic pre-agent posture).</param>
     public static async ValueTask ResolveAsync(
         Player caster,
@@ -186,7 +187,7 @@ public static class GenesisWaveFactory
             IsPermanentType(c) &&
             ManaCost.Parse(c.ManaCost ?? string.Empty).TotalValue <= x;
 
-        agent = ctx.AgentFor(caster) ?? agent;
+        var decisions = agent is null || ctx.Decisions.IsSeated(caster) ? ctx.Decisions : AgentDecisions.Of(agent);
 
         // CR 122.1c — "you may put any number". Unbounded pick loop: each pass
         // offers the remaining eligible permanents; the agent picks one (→
@@ -203,18 +204,15 @@ public static class GenesisWaveFactory
             if (candidates.Count == 0) break;
 
             ICard? pick;
-            if (agent != null)
+            if (decisions.IsSeated(caster))
             {
-                pick = await agent.ChooseLibraryPickAsync(
-                        ctx.Game,
-                        candidates: candidates,
-                        kindLabel: $"permanent card with mana value {x} or less")
+                pick = await decisions.FromLookedAtAsync(
+                    caster, ctx.Game, revealed, candidates,
+                    $"permanent card with mana value {x} or less", ctx.Ct)
                     .ConfigureAwait(false);
 
                 // CR 122.1c — declining ends the "any number" loop.
                 if (pick == null) break;
-                // Defensive: agent must pick from the offered candidates.
-                if (!candidates.Contains(pick)) break;
             }
             else
             {

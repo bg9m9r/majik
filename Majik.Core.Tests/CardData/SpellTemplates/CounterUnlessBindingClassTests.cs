@@ -19,6 +19,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// <see cref="PartialTemplateBinds"/>: castable and listed until the owner
 /// decides whether such a spell is castable at all (#3538).
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CounterUnlessBindingClassTests(ITestOutputHelper output)
 {
     private static readonly System.Text.RegularExpressions.Regex ClassWording = new(
@@ -53,6 +54,7 @@ public sealed class CounterUnlessBindingClassTests(ITestOutputHelper output)
         var spells = new EmbeddedCardRepository().Search(null, false, int.MaxValue)
             .Where(c => c.TypeLine is { } tl && (tl.Contains("Instant") || tl.Contains("Sorcery")))
             .Where(c => c.OracleText is { } o && ClassWording.IsMatch(o))
+            .Where(c => !RefreshedCards.IsRefused(c))
             .GroupBy(c => c.Name, StringComparer.Ordinal).Select(g => g.First())
             .OrderBy(c => c.Name, StringComparer.Ordinal).ToList();
         spells.Should().NotBeEmpty();

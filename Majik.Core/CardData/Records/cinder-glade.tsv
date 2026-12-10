@@ -1,0 +1,4 @@
+card	line	proved by	text
+Cinder Glade	hash	3437125857533daf	
+Cinder Glade	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Forest
+Cinder Glade	1	family:enters-tapped-unless-basic-lands(2)	This land enters tapped unless you control two or more basic lands.

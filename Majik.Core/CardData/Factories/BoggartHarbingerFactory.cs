@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -106,19 +107,17 @@ public static class BoggartHarbingerFactory
             $"{CardName}: stack a Goblin card on top of library",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 var candidates = controller.Zones.Library.GetCards()
                     .Where(c => c.HasSubtype(CardSubtype.Goblin))
                     .ToList();
                 if (candidates.Count == 0) return;
 
-                var agent = ctx.AgentFor(controller);
-                ICard? pick = agent != null
-                    ? (await agent.ChooseLibraryPickAsync(
-                        ctx: ctx.Game,
-                        candidates,
-                        "Goblin card").ConfigureAwait(false))
+                ICard? pick = ctx.Decisions.IsSeated(controller)
+                    ? (await ctx.Decisions.SearchLibraryAsync(
+                        controller, ctx.Game, candidates,
+                        "Goblin card", ctx.Ct).ConfigureAwait(false))
                     : candidates[0];
                 if (pick == null) return; // CR 603.5 — "you may"; decline is legal.
 

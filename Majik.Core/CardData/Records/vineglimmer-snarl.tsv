@@ -1,0 +1,5 @@
+card	line	proved by	text
+Vineglimmer Snarl	hash	b7acd7f61929210d	
+Vineglimmer Snarl	0	-	(no mana cost) Land
+Vineglimmer Snarl	1	-	As this land enters, you may reveal a Forest or Island card from your hand. If you don't, this land enters tapped.
+Vineglimmer Snarl	2	family:tap-for-mana(G or U)	{T}: Add {G} or {U}.

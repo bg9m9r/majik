@@ -1,0 +1,4 @@
+card	line	proved by	text
+Skyhunter Skirmisher	hash	ded02b4bf674434a	
+Skyhunter Skirmisher	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{W} Creature — Cat Knight 1/1
+Skyhunter Skirmisher	1	family:combat-keyword(flying;double strike)	Flying, double strike

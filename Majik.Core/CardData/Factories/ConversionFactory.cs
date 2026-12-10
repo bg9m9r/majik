@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -112,15 +113,11 @@ public static class ConversionFactory
         // pay-or-sacrifice over the shared primitive (Stasis / Kataki seam).
         var upkeepEffect = Majik.Core.Primitives.UpkeepPayUnlessConsequence.Build(
             "Conversion: at upkeep, sacrifice unless you pay {W}{W}",
-            owner,
+            card,
             ManaCost.Parse("{W}{W}"),
-            consequence: () =>
-            {
-                var sacrificer = card.Controller ?? owner;
-                sacrificer.Zones.Battlefield.RemoveCard(card);
-                sacrificer.Zones.Graveyard.AddCard(card);
-                card.SetZone(ZoneType.Graveyard);
-            },
+            // CR 603.3a, 701.21a (#4225) — the ability's controller sacrifices
+            // it, only if they still control it, through the zone service.
+            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, you),
             promptText: "Pay {W}{W} to keep Conversion?",
             guard: () => card.Zone == ZoneType.Battlefield,
             ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,
@@ -145,7 +142,7 @@ public static class ConversionFactory
                 card,
                 effects,
                 eventBus,
-                scope: p => p is Land && p.Subtypes.Contains(CardSubtype.Mountain),
+                scope: ObjectFilter.Is(CardType.Land) & ObjectFilter.Is(CardSubtype.Mountain),
                 newLandSubtypes: PlainsOnly);
             lifecycle.Attach();
         }

@@ -11,6 +11,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Primitives;
 
@@ -26,8 +28,9 @@ namespace Majik.Core.Tests.Primitives;
 /// </summary>
 public class PayUnlessCounterRiderTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);   // counterspell caster
-    private readonly Player _bob = new("Bob", 20);       // pays to keep his spell
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;   // counterspell caster
+    private Player _bob => _game.Bob;       // pays to keep his spell
 
     public PayUnlessCounterRiderTests() => AgentRegistry.Clear();
     public void Dispose() => AgentRegistry.Clear();
@@ -37,9 +40,9 @@ public class PayUnlessCounterRiderTests : IDisposable
 
     private (Majik.Core.Stack.Stack stack, Majik.Core.Spells.Spell bobSpell, Instant bolt) PushBobSpell()
     {
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
         var bolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
-        bolt.SetZone(ZoneType.Stack);
+        _game.Place(_bob, bolt, ZoneType.Stack);
         var bobSpell = new Majik.Core.Spells.Spell(bolt, _bob);
         stack.Push(bobSpell);
         return (stack, bobSpell, bolt);
@@ -181,7 +184,7 @@ public class PayUnlessCounterRiderTests : IDisposable
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bobSpell } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         var rc = ResolutionContext.For(
             _alice, agent: new ScriptedAgent(), game: Ctx(_alice, _alice, _bob, stack),

@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -120,9 +121,9 @@ public static class IngotChewerFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact",
-            () => ResolveDestroy(owner, etb));
+            rc => ResolveDestroy(rc.You(card), etb));
 
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
@@ -136,17 +137,10 @@ public static class IngotChewerFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: GatherTargets(owner).Cast<object>().ToList(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);
@@ -158,10 +152,10 @@ public static class IngotChewerFactory
     /// <summary>
     /// Snapshot the controller-visible legal-target set at trigger-creation
     /// time. Production callers refresh via
-    /// <see cref="TargetRequest.CandidateGatherer"/> at resolution.
+    /// target filter at resolution.
     /// </summary>
-    private static IReadOnlyList<ICard> GatherTargets(Player owner) =>
-        owner.Zones.Battlefield.GetCards()
+    private static IReadOnlyList<ICard> GatherTargets(Player you) =>
+        you.Zones.Battlefield.GetCards()
             .Where(c => c.HasType(CardType.Artifact))
             .ToList();
 
@@ -173,7 +167,7 @@ public static class IngotChewerFactory
     /// Validates the chosen target is still an artifact on the battlefield
     /// (CR 608.2b) before destroying (CR 701.7).
     /// </summary>
-    private static void ResolveDestroy(Player owner, TriggeredAbility? etb)
+    private static void ResolveDestroy(Player you, TriggeredAbility? etb)
     {
         Permanent? picked = null;
 
@@ -190,7 +184,7 @@ public static class IngotChewerFactory
         //    controller's battlefield (no-agent dispatcher posture). The
         //    trigger's gatherer needs a live GameContext we don't have here,
         //    so we fall back to the controller-scoped snapshot.
-        picked ??= GatherTargets(owner).OfType<Permanent>().FirstOrDefault();
+        picked ??= GatherTargets(you).OfType<Permanent>().FirstOrDefault();
 
         if (picked == null) return;
 

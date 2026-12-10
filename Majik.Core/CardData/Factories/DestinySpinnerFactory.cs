@@ -44,9 +44,9 @@ namespace Majik.Core.CardData.Factories;
 ///   an <see cref="ActivatedAbility"/> with a {3}{G}
 ///   <see cref="ManaCostCost"/> whose resolution animates the chosen target
 ///   land via the shared manland primitives: a
-///   <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature +
+///   <see cref="TypeEffects.Animation"/> (Layer 4 — add Creature +
 ///   Elemental subtype + Trample + Haste; printed Land type stays, CR 613.1c)
-///   and a <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — set base P/T
+///   and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base P/T
 ///   X/X), both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>.
 ///   X is recomputed at resolution time (CR 608.2 — "as the ability resolves")
 ///   as the number of enchantments the controller controls. Mirrors
@@ -160,14 +160,13 @@ public static class DestinySpinnerFactory
 
                     // Layer 4 — add Creature + Elemental subtype + Trample +
                     // Haste. Printed Land type stays ("It's still a land").
-                    continuousEffectsInPlay.Register(new ManlandCycleAnimateEffect(
+                    continuousEffectsInPlay.Register(TypeEffects.Animation(
                         land,
-                        keywords: new[] { "Trample", "Haste" },
                         subtypes: new[] { CardSubtype.Elemental },
-                        extraTypes: null));
+                        keywords: new[] { "Trample", "Haste" }));
 
                     // Layer 7b — set base P/T to X/X.
-                    continuousEffectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                    continuousEffectsInPlay.Register(PtEffects.AnimatedBasePt(
                         land, x, x));
 
                     return; // "target land" — a single permanent.

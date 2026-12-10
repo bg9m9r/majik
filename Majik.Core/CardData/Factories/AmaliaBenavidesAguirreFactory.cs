@@ -98,9 +98,8 @@ public static class AmaliaBenavidesAguirreFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // CR 702.21 — Ward—Pay 3 life. Shipped as a keyword marker (uniform
-        // discovery surface) plus the functional life-payment rider via
-        // BuildWardEffect / WardEffect.Resolve (Sedgemoor Witch precedent).
+        // CR 702.21 — Ward—Pay 3 life: the keyword marker here, the ward
+        // trigger below (after the lifegain trigger).
         card.AddAbility(new KeywordAbility("Ward", card, owner));
 
         // CR 119.3 / CR 701.40 / CR 701.7 — "Whenever you gain life, Amalia
@@ -109,23 +108,24 @@ public static class AmaliaBenavidesAguirreFactory
             $"{CardName}: explore, then destroy all other creatures if power is exactly {WipePowerThreshold} (whenever you gain life)",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 701.40 — Amalia explores herself; a non-land top puts the
                 // +1/+1 counter on Amalia (raising her power before the check).
                 await ExploreAction.ExploreAsync(
                     creature: card,
                     controller: controller,
-                    agent: ctx.AgentFor(controller),
+                    decisions: ctx.Decisions,
                     game: ctx.Game,
                     replacements: null,
                     eventBus: null,
                     zones: ZoneServiceRegistry.Get(controller),
-                    ct: ctx.Ct).ConfigureAwait(false);
+                    ct: ctx.Ct,
+                    permanentHasLeft: ctx.SourceHasLeft(card)).ConfigureAwait(false);
 
                 // "Then destroy all OTHER creatures if its power is exactly 20."
                 // CR 711 — read Amalia's CURRENT power (post-explore counter).
-                if (card.Power != WipePowerThreshold) return;
+                if (ctx.SourceView(card).Power != WipePowerThreshold) return;
 
                 // CR 701.7 — destroy every other creature. Enumerate players
                 // from the live game snapshot; fall back to the controller's
@@ -133,10 +133,10 @@ public static class AmaliaBenavidesAguirreFactory
                 // each battlefield up front (MoveToGraveyard mutates in place).
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { controller };
-                foreach (var pl in players)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                 {
                     var others = pl.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => !ReferenceEquals(c, card))
                         .ToList();
                     foreach (var c in others)
@@ -156,6 +156,11 @@ public static class AmaliaBenavidesAguirreFactory
 
         card.AddAbility(lifegainTrigger);
         triggers?.RegisterTriggeredAbility(lifegainTrigger);
+
+        // CR 702.21a — the ward trigger, paid through the one resolution
+        // payment (Sire of Seven Deaths, Sedgemoor Witch). #4247: it was never
+        // attached, so the ward did nothing in a game.
+        Majik.Core.Keywords.WardTriggerWiring.Attach(BuildWardEffect(card), owner, triggers: triggers);
 
         return card;
     }

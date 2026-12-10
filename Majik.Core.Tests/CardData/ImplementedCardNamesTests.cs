@@ -11,6 +11,7 @@ namespace Majik.Core.Tests.CardData;
 /// truth (shared by the runtime <c>EmbeddedCardRepository</c> and the
 /// export CLI) for which printed names the engine actually implements.
 /// </summary>
+[Trait("Category", "Guard")]
 public class ImplementedCardNamesTests
 {
     [Fact]
@@ -96,6 +97,11 @@ public class ImplementedCardNamesTests
         foreach (var n in NamedCardFactory.GeneratedJsonCardNames) expected.Add(n);
         foreach (var n in ImplementedCardNames.InlineFallbackNames) expected.Add(n);
 
-        ImplementedCardNames.All.Should().BeEquivalentTo(expected);
+        // A set comparison: BeEquivalentTo on 10 000 names matched them one by
+        // one and took seconds (#5245). The set holds no duplicate.
+        var all = ImplementedCardNames.All;
+        all.Except(expected).Should().BeEmpty("every implemented name is an attribute, JSON or inline name");
+        expected.Except(all).Should().BeEmpty("every attribute, JSON and inline name is implemented");
+        all.Count.Should().Be(expected.Count);
     }
 }

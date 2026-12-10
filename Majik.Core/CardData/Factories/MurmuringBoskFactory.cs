@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -150,7 +151,7 @@ public static class MurmuringBoskFactory
         {
             replacements.Register(new ConditionalEntersTappedReplacement(
                 land,
-                entersUntappedIf: (controller, _) => TryRevealTreefolk(controller)));
+                entersUntappedIfAsync: (controller, _, ctx) => TryRevealTreefolk(controller, ctx)));
         }
 
         return land;
@@ -185,7 +186,7 @@ public static class MurmuringBoskFactory
     /// <returns><c>true</c> ⇒ land enters untapped (a Treefolk was
     /// revealed). <c>false</c> ⇒ enters tapped (no Treefolk in hand,
     /// declined, or no agent registered).</returns>
-    private static bool TryRevealTreefolk(Player controller)
+    private static async ValueTask<bool> TryRevealTreefolk(Player controller, ResolutionContext ctx)
     {
         // CR 701.16 — nothing to reveal ⇒ the optional can't be taken.
         // Enter tapped without prompting the agent.
@@ -193,8 +194,7 @@ public static class MurmuringBoskFactory
             .Any(c => c.HasSubtype(CardSubtype.Treefolk));
         if (!hasTreefolk) return false;
 
-        var agent = AgentRegistry.Get(controller);
-        if (agent == null)
+        if (!ctx.Decisions.IsSeated(controller))
         {
             // No agent — default to declining (enter tapped), matching the
             // shape-only single-arg dispatcher posture.
@@ -205,11 +205,12 @@ public static class MurmuringBoskFactory
         {
             // Revealing a card you already hold is pure upside — classify
             // as CardAdvantage so heuristic bots reveal by default.
-            return agent.ChooseOptionalAsync(
+            return await ctx.Decisions.MayAsync(
+                controller, ctx.Game,
                 question: "Reveal a Treefolk card so this land enters untapped?",
                 intent: BotIntent.CardAdvantage, CardName,
-                ct: default)
-                .GetAwaiter().GetResult();
+                ct: ctx.Ct)
+                .ConfigureAwait(false);
         }
         catch
         {

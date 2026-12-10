@@ -1,9 +1,11 @@
+using Majik.Core.Cards.Types;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -25,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///   declared. On resolution the factory reads
 ///   <see cref="ActivatedAbility.ChosenTargets"/> and, when the choice
 ///   is a battlefield <see cref="Permanent"/>, registers a Layer 4
-///   <see cref="LiquimetalCoatingAddArtifactEffect"/> against the
+///   <see cref="TypeEffects.AddType"/> against the
 ///   <paramref name="effects"/> service (mirrors Karn's animate-artifact
 ///   shape). Untargeted or off-battlefield choices resolve as a no-op
 ///   (CR 608.2b — illegal target → effect does nothing).
@@ -66,7 +68,7 @@ public static class LiquimetalCoatingFactory
     /// Construct Liquimetal Coating. When <paramref name="effects"/> is
     /// supplied, activating the ability and resolving against a
     /// battlefield <see cref="Permanent"/> target registers a Layer 4
-    /// <see cref="LiquimetalCoatingAddArtifactEffect"/> on the target
+    /// <see cref="TypeEffects.AddType"/> on the target
     /// until end of turn.
     /// </summary>
     public static Artifact Create(
@@ -102,7 +104,7 @@ public static class LiquimetalCoatingFactory
                 if (target.Zone != ZoneType.Battlefield)
                     return; // target left battlefield in response
 
-                effectsInPlay.Register(new LiquimetalCoatingAddArtifactEffect(target));
+                effectsInPlay.Register(TypeEffects.AddType(target, CardType.Artifact, untilEndOfTurn: true));
             });
 
         typeAddAbility = new ActivatedAbility(
@@ -115,11 +117,7 @@ public static class LiquimetalCoatingFactory
             effects: new IEffect[] { typeAddEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Permanent()),
             });
 
         coating.AddAbility(typeAddAbility);

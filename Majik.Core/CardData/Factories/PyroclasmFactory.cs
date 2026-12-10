@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -86,10 +87,10 @@ public static class PyroclasmFactory
                 // any same-step zone-move side effects don't disturb the
                 // enumeration; SBAs run on the next priority pass and move
                 // lethal-damaged creatures to graveyards.
-                var seen = new HashSet<Creature>();
-                foreach (var pl in allPlayers)
+                var seen = new HashSet<Permanent>();
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
-                    foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                    foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                     {
                         if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, Damage);
                     }

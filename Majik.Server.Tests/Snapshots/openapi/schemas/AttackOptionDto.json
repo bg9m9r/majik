@@ -1,0 +1,42 @@
+{
+  "properties": {
+    "attackerId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "cantAttackAlone": {
+      "type": "boolean"
+    },
+    "defenderIds": {
+      "items": {
+        "format": "uuid",
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "mustAttack": {
+      "type": "boolean"
+    },
+    "requirementsByDefender": {
+      "items": {
+        "format": "int32",
+        "pattern": "^-?(?:0|[1-9]\\d*)$",
+        "type": [
+          "integer",
+          "string"
+        ]
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    }
+  },
+  "required": [
+    "attackerId",
+    "defenderIds",
+    "mustAttack",
+    "cantAttackAlone"
+  ],
+  "type": "object"
+}

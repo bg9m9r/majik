@@ -1,0 +1,4 @@
+card	line	proved by	text
+Giant Spider	hash	8b8d13420d4a375e	
+Giant Spider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Creature — Spider 2/4
+Giant Spider	1	family:combat-keyword(reach)	Reach

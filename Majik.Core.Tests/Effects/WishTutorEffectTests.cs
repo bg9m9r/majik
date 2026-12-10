@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Moq;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -26,22 +27,14 @@ namespace Majik.Core.Tests.Effects;
 ///   <item>Wishboard is the same pile as Sideboard.</item>
 /// </list>
 ///
-/// AgentRegistry is process-global → tests Clear() on dispose so they
-/// don't leak agents into neighbouring suites.
+/// No agent is registered for Alice unless a test sets one.
 /// </summary>
-public class WishTutorEffectTests : IDisposable
+public class WishTutorEffectTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    public WishTutorEffectTests()
-    {
-        AgentRegistry.Clear();
-    }
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-    }
+    public WishTutorEffectTests() => AgentRegistry.Remove(_alice);
 
     [Fact]
     public void Wishboard_IsAliasFor_Sideboard()
@@ -184,12 +177,12 @@ public class WishTutorEffectTests : IDisposable
     }
 
     [Fact]
-    public void Resolve_AgentReturnsIllegalPick_FallsBackToFirstCandidate()
+    public void Resolve_AgentReturnsIllegalPick_OfAMayChoice_TakesNothing()
     {
         // Two artifacts in the wishboard pool; agent returns a card that
-        // isn't in the candidate list (e.g. a stale reference from outside
-        // the eligible filter). Defensive guard demotes to the first
-        // candidate — same posture Liliana / Annihilator use.
+        // isn't in the candidate list. The decisions channel refuses it and
+        // takes the fallback of a "may" (#4610): nothing, never a card picked
+        // for the player.
         var solRing = new Artifact("Sol Ring", "{1}") { Owner = _alice };
         var wurmcoil = (Card)NamedCardFactory.Create("Wurmcoil Engine", _alice);
         var ghostCard = new Artifact("Mox Opal", "{0}") { Owner = _alice };
@@ -203,8 +196,9 @@ public class WishTutorEffectTests : IDisposable
         var tutor = new WishTutorEffect(WishTutorEffect.Predicates.ArtifactCard);
         var picked = tutor.Resolve(_alice);
 
-        picked.Should().BeSameAs(solRing, "illegal pick demotes to first candidate");
-        _alice.Zones.Hand.GetCards().Should().Contain(solRing);
+        picked.Should().BeNull("an illegal pick of a may choice takes nothing");
+        _alice.Zones.Hand.GetCards().Should().BeEmpty();
+        _alice.Wishboard.GetCards().Should().Contain(solRing).And.Contain(wurmcoil);
     }
 
     [Fact]
@@ -238,22 +232,22 @@ public class WishTutorEffectTests : IDisposable
         IReadOnlyList<ICard>? observed = null;
         var agent = new Mock<IPlayerAgent>();
         agent.Setup(a => a.ChooseFromPileAsync(
-                _alice, It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(),
+                _alice, It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(), true,
                 It.IsAny<BotIntent>(), It.IsAny<CancellationToken>()))
-            .Returns((Player _, IReadOnlyList<ICard> cands, string _, BotIntent _, CancellationToken _) =>
+            .Returns((Player _, IReadOnlyList<ICard> cands, string _, bool _, BotIntent _, CancellationToken _) =>
             {
                 observed = cands;
                 return Task.FromResult<ICard?>(cands[1]);
             });
 
         var tutor = new WishTutorEffect(WishTutorEffect.Predicates.ArtifactCard);
-        var picked = await tutor.ResolveAsync(_alice, agent.Object, game: null);
+        var picked = await tutor.ResolveAsync(_alice, Majik.Core.Decisions.AgentDecisions.Of(agent.Object), game: null);
 
         picked.Should().BeSameAs(wurmcoil, "the agent's pick must be honoured, not candidates[0]");
         observed.Should().HaveCount(2);
         _alice.Zones.Hand.GetCards().Should().Contain(wurmcoil);
         agent.Verify(a => a.ChooseFromPileAsync(
-            _alice, It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(),
+            _alice, It.IsAny<IReadOnlyList<ICard>>(), It.IsAny<string>(), true,
             BotIntent.Tutor, It.IsAny<CancellationToken>()), Times.Once);
     }
 

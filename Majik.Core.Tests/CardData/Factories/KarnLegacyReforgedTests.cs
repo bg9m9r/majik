@@ -1,3 +1,5 @@
+using Majik.TestSupport;
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -63,7 +65,7 @@ public class KarnLegacyReforgedTests
         // entering the battlefield) bumps the layer-cache generation so a
         // board-derived CDA recomputes.
         var effects = new ContinuousEffectsService(bus);
-        var karn = KarnLegacyReforgedFactory.Create(_alice, effects, bus, triggers: null);
+        var karn = KarnLegacyReforgedFactory.Create(_alice).InGame(effects);
         karn.ActiveEffects = effects;
         karn.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(karn);
@@ -113,10 +115,10 @@ public class KarnLegacyReforgedTests
         var trigger = karn.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var fx in trigger.Effects) fx.Execute();
 
-        _alice.ManaPool.Generic.Should().Be(3, "add {C} for each of 3 artifacts");
-        _alice.ManaProvenance.Should().HaveCount(3);
-        _alice.ManaProvenance.Should().OnlyContain(s =>
-            s.Color == ManaColor.Colorless && s.DoesNotEmpty && s.Restriction != null);
+        _alice.ManaPool.Colorless.Should().Be(3, "add {C} for each of 3 artifacts");
+        _alice.ManaPool.Units.Should().HaveCount(3);
+        _alice.ManaPool.Units.Should().OnlyContain(u =>
+            u.Color == ManaColor.Colorless && u.Lasts == Majik.Core.Mana.ManaDuration.Turn && u.Restriction != null);
     }
 
     [Fact]
@@ -135,7 +137,7 @@ public class KarnLegacyReforgedTests
 
         var trigger = karn.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var fx in trigger.Effects) fx.Execute();
-        _alice.ManaPool.Generic.Should().Be(2, "Karn + Mox = 2 artifacts");
+        _alice.ManaPool.Colorless.Should().Be(2, "Karn + Mox = 2 artifacts");
 
         var resolver = new ManaPaymentResolver();
 
@@ -145,19 +147,19 @@ public class KarnLegacyReforgedTests
         var instant = new Instant("Shock", "{1}");
         var payInstant = resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(System.Array.Empty<ICard>()),
+            System.Array.Empty<ICard>(),
             spentOn: instant, out _, out _);
         payInstant.Should().BeFalse("Karn's {C} can't be spent to cast a nonartifact spell");
-        _alice.ManaPool.Generic.Should().Be(2, "rejected payment leaves the mana floating");
+        _alice.ManaPool.Colorless.Should().Be(2, "rejected payment leaves the mana floating");
 
         // Artifact spell costing {1} — Karn's restricted colorless pays it.
         var artifactSpell = new Artifact("Ornithopter-ish", "{1}");
         var payArtifact = resolver.Pay(
             _alice, ManaCost.Parse("1"),
-            new ManaPayment(System.Array.Empty<ICard>()),
+            System.Array.Empty<ICard>(),
             spentOn: artifactSpell, out _, out _);
         payArtifact.Should().BeTrue("Karn's {C} pays an artifact spell");
-        _alice.ManaPool.Generic.Should().Be(1, "one colorless unit consumed");
+        _alice.ManaPool.Colorless.Should().Be(1, "one colorless unit consumed");
     }
 
 }

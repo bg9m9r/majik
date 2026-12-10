@@ -44,8 +44,8 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Resolve effect</b>: <see cref="BuildSpellDefinition"/> snapshots the
 ///   caster's battlefield creatures at resolution time (CR 608.2 — effects
 ///   resolve against current game state) and for each one registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, 0) (Layer 7c per CR 613.1c)
-///   + a <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Haste") (Layer 6
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, 0) (Layer 7c per CR 613.1c)
+///   + a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Haste") (Layer 6
 ///   keyword grant — CR 702.10) against the creature's
 ///   <see cref="Creature.ActiveEffects"/>; both expire on cleanup (CR
 ///   514.2). Creatures without an <see cref="ContinuousEffectsService"/>
@@ -183,7 +183,7 @@ public static class ViolentOutburstFactory
         // side effects (Glorious End / Lobotomy / cleanup) don't disturb
         // the enumeration. Pyroclasm uses the same `.ToList()` posture.
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         foreach (var creature in creatures)
@@ -196,11 +196,11 @@ public static class ViolentOutburstFactory
 
             // CR 613.1c Layer 7c — +1/+0 pump.
             creature.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
 
             // CR 613.1c Layer 6 — keyword grant: Haste (CR 702.10).
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
         }
     }
 }

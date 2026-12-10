@@ -10,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -19,18 +20,18 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class CombatDeclarationRulesTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-    private readonly ContinuousEffectsService _effects = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private ContinuousEffectsService _effects => _game.Services.Effects;
 
     private Creature On(Player p, Creature c, params string[] keywords)
     {
         c.SetOwner(p);
         c.SetController(p);
-        c.SetZone(ZoneType.Battlefield);
         c.ClearSummoningSickness();
         foreach (var k in keywords) c.AddAbility(new Majik.Core.Abilities.KeywordAbility(k, c, p));
-        p.Zones.Battlefield.AddCard(c);
+        _game.Place(p, c);
         return c;
     }
 
@@ -75,10 +76,10 @@ public class CombatDeclarationRulesTests
         var juggernaut = On(_alice, new Creature("Juggernaut", "{4}", 5, 3), "AttacksEachCombat");
 
         var reason = CombatDeclarationRules.ValidateAttacks(CombatPlan.None, new Permanent[] { juggernaut },
-            _alice, _bob, new[] { _alice, _bob }, null, null);
+            _alice, new[] { _alice, _bob }, null, null);
         reason.Should().NotBeNull().And.Contain("Juggernaut");
         CombatDeclarationRules.ValidateAttacks(Attacks(juggernaut), new Permanent[] { juggernaut },
-            _alice, _bob, new[] { _alice, _bob }, null, null).Should().BeNull();
+            _alice, new[] { _alice, _bob }, null, null).Should().BeNull();
     }
 
     [Fact]
@@ -89,9 +90,9 @@ public class CombatDeclarationRulesTests
         var bears = On(_alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
         var eligible = new Permanent[] { flunkies, bears };
 
-        CombatDeclarationRules.ValidateAttacks(Attacks(flunkies), eligible, _alice, _bob, new[] { _alice, _bob }, null, null)
+        CombatDeclarationRules.ValidateAttacks(Attacks(flunkies), eligible, _alice, new[] { _alice, _bob }, null, null)
             .Should().Contain("alone");
-        CombatDeclarationRules.ValidateAttacks(Attacks(flunkies, bears), eligible, _alice, _bob, new[] { _alice, _bob }, null, null)
+        CombatDeclarationRules.ValidateAttacks(Attacks(flunkies, bears), eligible, _alice, new[] { _alice, _bob }, null, null)
             .Should().BeNull();
     }
 
@@ -101,7 +102,7 @@ public class CombatDeclarationRulesTests
         var angel = On(_alice, new Creature("Serra Angel", "{3}{W}{W}", 4, 4), "Flying");
         var bears = On(_bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
         var ctx = new GameContext(_bob, new[] { _alice, _bob }, _alice, 3, StepStateType.DeclareBlockers,
-            new Majik.Core.Stack.Stack(new EventBus()));
+            _game.Services.Stack);
 
         var plan = await new HeuristicBotAgent().DeclareBlockersAsync(ctx, new Permanent[] { angel }, new Permanent[] { bears });
 

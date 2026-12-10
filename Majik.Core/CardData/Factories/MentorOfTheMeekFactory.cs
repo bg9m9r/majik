@@ -138,7 +138,7 @@ public static class MentorOfTheMeekFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var triggerController = card.Controller ?? owner;
+                var triggerController = ctx.You(card);
 
                 // "You may pay {1}" — consult controller's agent.
                 // Agent-less fallback: auto-pay if able (Animation
@@ -153,13 +153,7 @@ public static class MentorOfTheMeekFactory
                 // CR 121.1 — draw a card. Top of library → hand; empty
                 // library flags SBA loss (CR 704.5b / CR 120.3). Same
                 // posture as Faithless Looting / Cling to Dust.
-                var top = triggerController.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    triggerController.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(triggerController, top);
+                await Fx.DrawCardsAsync(triggerController, 1, ctx).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

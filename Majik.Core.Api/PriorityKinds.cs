@@ -1,9 +1,11 @@
+using Majik.Core.Game.Offering;
 using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
+using Majik.Core.Rules;
 using Majik.Core.StateMachine;
 
 namespace Majik.Core.Api;
@@ -53,7 +55,10 @@ public static class PriorityKinds
         // loop), so we no longer over-include PlayLand once the drop is spent.
         // Over-including used to make the auto-pass gate + the fuzz harness
         // propose a land the loop only rejects — flooding logs every round.
-        if (sorceryWindow && ctx.LandPlayAvailable && hand.Any(c => c.HasType(CardType.Land)))
+        // A land an effect permits from elsewhere counts as one in hand.
+        if (sorceryWindow && ctx.LandPlayAvailable
+            && (hand.Any(c => c.HasType(CardType.Land))
+                || PlayPermissions.Lands(ctx.Self, ctx.AllPlayers, ctx.ActivePlayer).Any()))
         {
             kinds.Add(typeof(PlayLandCommand));
         }
@@ -66,6 +71,9 @@ public static class PriorityKinds
         var hasCastable = hand.Any(c =>
             !c.HasType(CardType.Land)
             && (sorceryWindow || IsInstantSpeed(c)));
+        // So does a cast an effect permits from outside the hand (CR 601.3).
+        hasCastable = hasCastable
+            || CastOptions.Permitted(ctx.Self, ctx).Any(o => sorceryWindow || IsInstantSpeed(o.Card));
         if (hasCastable)
         {
             kinds.Add(typeof(CastSpellCommand));
@@ -108,12 +116,13 @@ public static class PriorityKinds
         // CR 113.6 / 602.1 — an ability that works from the hand or the
         // graveyard (cycling, channel) of a card Self owns there, when its
         // costs other than mana can be paid (the discard / exile cost checks
-        // the zone); the mana is paid as for any activation (ActivationMana).
+        // the zone); the mana is paid as for any activation (Payment).
         hasActivatedAbility = hasActivatedAbility
-            || ctx.Self.Zones.Hand.GetCards().Concat(ctx.Self.Zones.Graveyard.GetCards()).Any(c =>
+            || ctx.Self.Zones.Hand.GetCards().Concat(ctx.Self.Zones.Graveyard.GetCards())
+                .Concat(ctx.Self.Zones.Command.GetCards()).Any(c =>
                 c.Abilities.OfType<IActivatedAbility>()
-                    .Where(a => a is not IManaAbility && ActivationZone.Of(a) == c.Zone)
-                    .Any(a => Majik.Core.Costs.ActivationMana.NonMana(a.Costs).All(cost => cost.CanPay(ctx.Self))));
+                    .Where(a => a is not IManaAbility && ActivationZone.WorksFrom(a, c.Zone))
+                    .Any(a => a.Costs.Where(cost => cost is not Majik.Core.Costs.ManaCostCost).All(cost => cost.CanPay(ctx.Self))));
         if (hasActivatedAbility)
         {
             kinds.Add(typeof(ActivateAbilityCommand));
@@ -168,14 +177,8 @@ public static class PriorityKinds
         if (!tapsSelf) return true; // no self-tap requirement — usable.
 
         if (source is Majik.Core.Cards.Permanent p && p.IsTapped) return false;
-        if (source is Majik.Core.Cards.Creature cr
-            && cr.HasSummoningSickness
-            && !cr.Abilities.OfType<KeywordAbility>().Any(k =>
-                string.Equals(k.Keyword, "Haste", StringComparison.OrdinalIgnoreCase)))
-        {
-            return false;
-        }
-        return true;
+        // CR 302.6 — the engine's one summoning-sickness gate.
+        return SummoningSicknessTapGate.CanTapForAbility(source);
     }
 
     /// <summary>Card is castable at instant speed: Instant card type, or

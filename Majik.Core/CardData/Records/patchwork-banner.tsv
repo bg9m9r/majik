@@ -1,0 +1,6 @@
+card	line	proved by	text
+Patchwork Banner	hash	ef7b41b65dd41726	
+Patchwork Banner	0	-	{3} Artifact
+Patchwork Banner	1	-	As this artifact enters, choose a creature type.
+Patchwork Banner	2	-	Creatures you control of the chosen type get +1/+1.
+Patchwork Banner	3	family:tap-for-mana(any color)	{T}: Add one mana of any color.

@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Bot.Tests;
@@ -24,8 +25,9 @@ namespace Majik.Bot.Tests;
 /// </summary>
 public class HeuristicBotAgentAltCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task ElectsFlashback_WhenLavaDartInGraveyard_AndMountainAvailable()
@@ -38,21 +40,19 @@ public class HeuristicBotAgentAltCostTests
         // see a probe-returned IAlternativeCost and elect it).
         var lavaDart = new Instant("Lava Dart", "R");
         lavaDart.ChangeOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(lavaDart);
+        _game.Place(_alice, lavaDart, ZoneType.Graveyard);
 
-        // Mountain on battlefield to pay {R}. NamedCardFactory wires a
+        // Mountain on battlefield to pay {R}. The deck route wires a
         // tap-for-mana ability so HeuristicBotAgent.TryPickManaSources
         // recognizes it as a {R} source.
-        var mountain = (Land)NamedCardFactory.Create("Mountain", _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, "Mountain");
 
         var probe = new FixedAltCostProbe(card => card.Name == "Lava Dart"
             ? new[] { (IAlternativeCost)new FlashbackAlternativeCost(ManaCost.Parse("R")) }
             : System.Array.Empty<IAlternativeCost>());
 
         var bot = new HeuristicBotAgent(probe);
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        var ctx = _game.Context(_alice);
 
         var action = await bot.ChoosePriorityActionAsync(ctx);
 
@@ -70,14 +70,13 @@ public class HeuristicBotAgentAltCostTests
         // the cheaper alt cost over the printed cost.
         var skewer = new Sorcery("Skewer the Critics", "2R");
         skewer.ChangeOwner(_alice);
-        _alice.Zones.Hand.AddCard(skewer);
+        _game.Place(_alice, skewer, ZoneType.Hand);
 
         // Only one Mountain — enough for spectacle's {R}, not enough
         // for printed {2}{R}. That guarantees the bot can't fall into
-        // the printed-cost branch as a fallback. NamedCardFactory wires
+        // the printed-cost branch as a fallback. The deck route wires
         // the {R} mana ability.
-        var mountain = (Land)NamedCardFactory.Create("Mountain", _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, "Mountain");
 
         // Bob at 18 — lost 2 this turn (starting life 20).
         _bob.LoseLife(2);
@@ -89,8 +88,7 @@ public class HeuristicBotAgentAltCostTests
             : System.Array.Empty<IAlternativeCost>());
 
         var bot = new HeuristicBotAgent(probe);
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        var ctx = _game.Context(_alice);
 
         var action = await bot.ChoosePriorityActionAsync(ctx);
 
@@ -124,7 +122,7 @@ public class HeuristicBotAgentAltCostTests
     {
         var bolt = new Instant("Lightning Bolt", "R");
         bolt.ChangeOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Graveyard);
 
         // Snapcaster Mage's ETB normally stamps this — short-circuit the
         // trigger and grant directly so the probe is the only thing under
@@ -132,12 +130,10 @@ public class HeuristicBotAgentAltCostTests
         bolt.GrantRuntimeFlashback(ManaCost.Parse("R"));
 
         // {R} source so the bid is affordable.
-        var mountain = (Land)NamedCardFactory.Create("Mountain", _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, "Mountain");
 
         var bot = new HeuristicBotAgent(new RuntimeFlashbackAltCostProbe());
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        var ctx = _game.Context(_alice);
 
         var action = await bot.ChoosePriorityActionAsync(ctx);
 
@@ -159,15 +155,13 @@ public class HeuristicBotAgentAltCostTests
     {
         var bolt = new Instant("Lightning Bolt", "R");
         bolt.ChangeOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(bolt);
+        _game.Place(_alice, bolt, ZoneType.Graveyard);
         // Deliberately NO RuntimeFlashbackCost grant.
 
-        var mountain = (Land)NamedCardFactory.Create("Mountain", _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
+        _game.Place(_alice, "Mountain");
 
         var bot = new HeuristicBotAgent(new RuntimeFlashbackAltCostProbe());
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        var ctx = _game.Context(_alice);
 
         var action = await bot.ChoosePriorityActionAsync(ctx);
 
@@ -188,12 +182,11 @@ public class HeuristicBotAgentAltCostTests
     {
         var boltInYard = new Instant("Lightning Bolt", "R");
         boltInYard.ChangeOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(boltInYard);
+        _game.Place(_alice, boltInYard, ZoneType.Graveyard);
         boltInYard.GrantRuntimeFlashback(ManaCost.Parse("R"));
 
         var probe = new RuntimeFlashbackAltCostProbe();
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        var ctx = _game.Context(_alice);
 
         var grantedCandidates = probe.CandidatesFor(boltInYard, _alice, ctx).ToList();
         grantedCandidates.Should().ContainSingle().Which
@@ -204,7 +197,7 @@ public class HeuristicBotAgentAltCostTests
         // even though it shares the same name.
         var ungrantedBolt = new Instant("Lightning Bolt", "R");
         ungrantedBolt.ChangeOwner(_alice);
-        _alice.Zones.Graveyard.AddCard(ungrantedBolt);
+        _game.Place(_alice, ungrantedBolt, ZoneType.Graveyard);
 
         probe.CandidatesFor(ungrantedBolt, _alice, ctx).Should().BeEmpty();
     }
@@ -225,21 +218,18 @@ public class HeuristicBotAgentAltCostTests
     {
         var temper = new Instant("Fiery Temper", "1RR");
         temper.ChangeOwner(_alice);
-        _alice.Zones.Exile.AddCard(temper);
+        _game.Place(_alice, temper, ZoneType.Exile);
 
         // The madness replacement normally stamps this; grant directly so the
         // probe is the only thing under test. Madness cost {B}{R}.
         temper.GrantRuntimeExileCast(_alice, ManaCost.Parse("{B}{R}"));
 
         // {R} + {B} sources so the bid is affordable.
-        var mountain = (Land)NamedCardFactory.Create("Mountain", _alice);
-        var swamp = (Land)NamedCardFactory.Create("Swamp", _alice);
-        _alice.Zones.Battlefield.AddCard(mountain);
-        _alice.Zones.Battlefield.AddCard(swamp);
+        _game.Place(_alice, "Mountain");
+        _game.Place(_alice, "Swamp");
 
         var bot = new HeuristicBotAgent(new RuntimeExileCastAltCostProbe());
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        var ctx = _game.Context(_alice);
 
         var action = await bot.ChoosePriorityActionAsync(ctx);
 
@@ -259,12 +249,11 @@ public class HeuristicBotAgentAltCostTests
     public void RuntimeExileCastProbe_KeysOnInstanceAndCaster()
     {
         var probe = new RuntimeExileCastAltCostProbe();
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        var ctx = _game.Context(_alice);
 
         var granted = new Instant("Fiery Temper", "1RR");
         granted.ChangeOwner(_alice);
-        _alice.Zones.Exile.AddCard(granted);
+        _game.Place(_alice, granted, ZoneType.Exile);
         granted.GrantRuntimeExileCast(_alice, ManaCost.Parse("{B}{R}"));
 
         probe.CandidatesFor(granted, _alice, ctx).Should().ContainSingle().Which
@@ -274,13 +263,13 @@ public class HeuristicBotAgentAltCostTests
         // No grant — nothing.
         var ungranted = new Instant("Fiery Temper", "1RR");
         ungranted.ChangeOwner(_alice);
-        _alice.Zones.Exile.AddCard(ungranted);
+        _game.Place(_alice, ungranted, ZoneType.Exile);
         probe.CandidatesFor(ungranted, _alice, ctx).Should().BeEmpty();
 
         // Grant nominates the OTHER player — nothing for self.
         var grantedToBob = new Instant("Ragavan Loot", "R");
         grantedToBob.ChangeOwner(_alice);
-        _alice.Zones.Exile.AddCard(grantedToBob);
+        _game.Place(_alice, grantedToBob, ZoneType.Exile);
         grantedToBob.GrantRuntimeExileCast(_bob, ManaCost.Parse("{R}"));
         probe.CandidatesFor(grantedToBob, _alice, ctx).Should().BeEmpty();
     }

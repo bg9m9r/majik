@@ -90,13 +90,13 @@ internal sealed class HeuristicStrategy : IBotStrategy
     public int PickMode(GameContext ctx, Player self, IReadOnlyList<string> modes)
         => ModalPolicy.PickMode(ctx, self, modes, _sink);
 
-    public ManaPayment PickMana(GameContext ctx, Player self, ManaCost cost)
+    public IReadOnlyList<ICard> PickMana(GameContext ctx, Player self, ManaCost cost)
         => ManaPolicy.Pick(ctx, self, 0, 0);
 
-    public CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Creature> eligible)
+    public CombatPlan PickAttackers(GameContext ctx, Player self, IReadOnlyList<Permanent> eligible)
         => _combat.PickAttackers(ctx, self, eligible);
 
-    public BlockPlan PickBlockers(GameContext ctx, Player self, IReadOnlyList<Creature> attackers, IReadOnlyList<Creature> eligible)
+    public BlockPlan PickBlockers(GameContext ctx, Player self, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligible)
         => _combat.PickBlockers(ctx, self, attackers, eligible);
 
     public IReadOnlyList<ITriggeredAbility> OrderTriggers(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine)

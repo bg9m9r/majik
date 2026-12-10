@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///   wiring.
 /// - <b>Token anthem (+1/+1) + vigilance</b>: "Creature tokens you control
 ///   get +1/+1 and have vigilance." Registered as a
-///   <see cref="LordStaticEffect"/> with <c>matchingSubtype: null</c> (no
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> with <c>matchingSubtype: null</c> (no
 ///   creature-type gate), <c>tokensOnly: true</c> (CR 111 — only token
 ///   creatures), and <c>grantedKeywords: ["Vigilance"]</c>. The +1/+1 is a
 ///   Layer 7c P/T modification (CR 613.7c); the granted keyword surfaces
@@ -68,7 +68,7 @@ public static class IntangibleVirtueFactory
     /// <summary>
     /// Construct a fully-wired Intangible Virtue. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 and vigilance to the
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 and vigilance to the
     /// controller's creature tokens is registered against the layers service.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
@@ -90,7 +90,7 @@ public static class IntangibleVirtueFactory
             // (matchingSubtype: null), token-only (CR 111), scoped to the
             // source's controller. Vigilance is read back from
             // CreatureCharacteristics.Keywords by CombatAbilities.HasVigilance.
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: null,
                 power: 1,

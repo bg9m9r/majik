@@ -1,0 +1,103 @@
+using FluentAssertions;
+using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Abilities;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Zones;
+using Majik.TestSupport;
+using Xunit;
+
+namespace Majik.Core.Tests.Multiplayer;
+
+/// <summary>
+/// #4812 — the "each opponent" lines that cannot be proved at three seats
+/// today, each for a reason that has nothing to do with the number of seats
+/// and has its own open issue (<see cref="UnprovedThreeSeatLines.EachOpponent"/>).
+/// Each test states the printed outcome and expects it to fail: the day the
+/// engine gets it right the test fails, the marker goes, the test takes a
+/// <see cref="ThreeSeatProofAttribute"/> and the line leaves the list.
+/// </summary>
+public class ThreeSeatEachOpponentNotYetTests
+{
+    private readonly TestGame _game = new(carol: new());
+
+    private Player Alice => _game.Alice;
+    private Player Bob => _game.Bob;
+    private Player Carol => _game.Carol;
+
+    private void GiveLibrary(Player player, int cards)
+    {
+        for (var i = 0; i < cards; i++) _game.Place(player, "Island", ZoneType.Library);
+    }
+
+    // ── Static abilities ────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Narset_EachOpponentDrawsNoMoreThanOneCardATurn()
+    {
+        _game.Enter(Alice, "Narset, Parter of Veils");
+        foreach (var player in _game.Players) GiveLibrary(player, 3);
+
+        foreach (var player in _game.Players)
+        {
+            // Divination: draw two cards.
+            var draw = _game.Place(player, "Divination", ZoneType.Hand);
+            _game.AddMana(player, "2U");
+            _game.SetTurn(player);
+            (await _game.CastAsync(player, draw)).Should().BeTrue();
+            await _game.ResolveAsync();
+        }
+
+        Alice.Zones.Hand.Count.Should().Be(2);
+        // A deck builds Narset without her static ability (#4789).
+        ExpectedFailure.Because(4789, () =>
+        {
+            Bob.Zones.Hand.Count.Should().Be(1);
+            Carol.Zones.Hand.Count.Should().Be(1);
+        });
+    }
+
+    // ── Ashiok's −1 implements text the card does not have (#4832) ──────
+
+    [Fact]
+    public async Task Ashiok_ExilesEachOpponentsGraveyard()
+    {
+        var ashiok = _game.Place(Alice, "Ashiok, Dream Render");
+        var mine = _game.Place(Alice, "Grizzly Bears", ZoneType.Graveyard);
+        var bobs = _game.Place(Bob, "Grizzly Bears", ZoneType.Graveyard);
+        var carols = _game.Place(Carol, "Grizzly Bears", ZoneType.Graveyard);
+        GiveLibrary(Alice, 4);
+        var minusOne = ashiok.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -1);
+        _game.Script(Alice).QueueTargets([Alice]);
+
+        await _game.ActAsync(Alice, new PriorityAction.ActivateLoyaltyAbility(minusOne, []));
+        await _game.ResolveAsync();
+
+        mine.Zone.Should().Be(ZoneType.Graveyard);
+        ExpectedFailure.Because(4832, () =>
+        {
+            bobs.Zone.Should().Be(ZoneType.Exile);
+            carols.Zone.Should().Be(ZoneType.Exile);
+        });
+    }
+
+    // ── Cards the engine refuses: bound with part of their text missing ──
+
+    [Theory]
+    [InlineData("Atarka's Command", "RG", 4233)]
+    [InlineData("Creeping Chill", "3B", 4237)]
+    [InlineData("Kaya's Guile", "1WB", 4043)]
+    [InlineData("Liliana's Triumph", "1B", 4043)]
+    public async Task ACardNotImplementedInFull_IsRefused_AtAnyNumberOfSeats(string card, string mana, int issue)
+    {
+        var spell = _game.Place(Alice, card, ZoneType.Hand);
+        _game.AddMana(Alice, mana);
+
+        var cast = await _game.CastAsync(Alice, spell);
+
+        ExpectedFailure.Because(issue, () => cast.Should().BeTrue());
+        Majik.Core.CardData.CardImplementation.IsPlayable(spell, out var reason).Should().BeFalse();
+        reason.Should().Contain($"#{issue}");
+    }
+}

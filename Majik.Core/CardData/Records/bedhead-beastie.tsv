@@ -1,0 +1,5 @@
+card	line	proved by	text
+Bedhead Beastie	hash	b524f5fc5f7d52a9	
+Bedhead Beastie	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{R} Creature — Beast 5/6
+Bedhead Beastie	1	family:combat-keyword(menace)	Menace
+Bedhead Beastie	2	family:typecycling(Mountaincycling;{2})	Mountaincycling {2}

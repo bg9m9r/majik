@@ -12,6 +12,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -38,17 +40,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FieryImpulseTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public FieryImpulseTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -59,7 +60,7 @@ public class FieryImpulseTests
     [Fact]
     public void FieryImpulse_IsInstant_AtCostR()
     {
-        var fi = FieryImpulseFactory.Create(_alice);
+        var fi = (Instant)_game.Game.CreateCard(_alice, "Fiery Impulse");
 
         fi.Name.Should().Be("Fiery Impulse");
         fi.ManaCost.Should().Be("{R}");
@@ -182,21 +183,19 @@ public class FieryImpulseTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static Creature MakeCreature(Player owner, string name, int p, int t)
+    private Creature MakeCreature(Player owner, string name, int p, int t)
     {
         var c = new Creature(name, "{1}{G}", p, t);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 
-    private static void AddToGraveyard(Player owner, Card card)
+    private void AddToGraveyard(Player owner, Card card)
     {
         card.SetOwner(owner);
-        owner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        _game.Place(owner, card, ZoneType.Graveyard);
     }
 
     /// <summary>
@@ -207,13 +206,12 @@ public class FieryImpulseTests
     /// </summary>
     private async Task CastAndResolveTargeting(object target)
     {
-        var fi = FieryImpulseFactory.Create(_alice);
-        fi.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(fi);
+        var fi = (Instant)_game.Game.CreateCard(_alice, "Fiery Impulse");
+        _game.Place(_alice, fi, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);

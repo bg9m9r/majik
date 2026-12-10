@@ -8,6 +8,7 @@ using Majik.Core.Rules;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Integration;
 
@@ -18,20 +19,21 @@ namespace Majik.Core.Tests.Integration;
 /// </summary>
 public class EtbTriggerEndToEndTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void SoulWarden_GainsLifeOnSelfEnter()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var priority = new PriorityManager(
-            new List<Player> { alice, bob }, stack, bus, triggers);
-        var resolver = new StackResolver(bus, zones);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var priority = _game.Services.Priority;
+        var resolver = _game.Services.Resolver;
 
-        var warden = new Creature("Soul Warden", "W", 1, 1) { Owner = alice, Zone = ZoneType.Hand };
+        var warden = _game.Place(alice, new Creature("Soul Warden", "W", 1, 1) { Owner = alice }, ZoneType.Hand);
         var etb = new TriggeredAbility(
             warden, alice,
             Triggers.OnEnterBattlefieldSelf(warden),
@@ -62,26 +64,25 @@ public class EtbTriggerEndToEndTests
     [Fact]
     public void TwoSoulWardens_ApnapOrderedOntoStack()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
-        var zones = new ZoneService(bus);
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var priority = new PriorityManager(
-            new List<Player> { alice, bob }, stack, bus, triggers);
+        var bus = _game.Services.EventBus;
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
+        var alice = _game.Alice;
+        var bob = _game.Bob;
+        var priority = _game.Services.Priority;
 
         // Both players control a Soul Warden analog that triggers on ANY
         // creature entering the battlefield.
         var aliceWarden = MakeAnyEtbLifeGainer("Alice Warden", alice);
         var bobWarden = MakeAnyEtbLifeGainer("Bob Warden", bob);
-        aliceWarden.SetZone(ZoneType.Battlefield);
-        bobWarden.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, aliceWarden);
+        _game.Place(bob, bobWarden);
         triggers.BindCard(aliceWarden);
         triggers.BindCard(bobWarden);
 
         // A third creature enters.
-        var bear = new Creature("Bear", "1G", 2, 2) { Owner = alice, Zone = ZoneType.Hand };
+        var bear = _game.Place(alice, new Creature("Bear", "1G", 2, 2) { Owner = alice }, ZoneType.Hand);
         zones.MoveCardTo(bear, ZoneType.Battlefield, controller: alice);
 
         triggers.PendingCount.Should().Be(2);

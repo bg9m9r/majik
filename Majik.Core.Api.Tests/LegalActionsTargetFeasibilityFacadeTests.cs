@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -31,11 +32,10 @@ public class LegalActionsTargetFeasibilityFacadeTests
         {
             var island = new Land("Island", supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { CardSubtype.Island });
             island.SetOwner(alice); island.ChangeController(alice);
-            island.SetZone(ZoneType.Battlefield);
             OracleManaBinder.BindBasicLandMana(island, alice);
-            alice.Zones.Battlefield.AddCard(island);
+            facade.Place(alice, island, ZoneType.Battlefield);
         }
-        Card InHand(Card c) { c.SetOwner(alice); c.SetController(alice); alice.Zones.Hand.AddCard(c); c.SetZone(ZoneType.Hand); return c; }
+        Card InHand(Card c) { c.SetOwner(alice); c.SetController(alice); facade.Place(alice, c, ZoneType.Hand); return c; }
         var counterspell = InHand(new Instant("Counterspell", "{U}{U}"));
         var think = InHand(new Instant("Think Twice", "{1}{U}"));
 
@@ -55,7 +55,7 @@ public class LegalActionsTargetFeasibilityFacadeTests
         });
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         legal.Should().NotBeNull();
         legal!.CastableCardIds.Should().Contain(think.InstanceId, "the mana is there and it needs no target");

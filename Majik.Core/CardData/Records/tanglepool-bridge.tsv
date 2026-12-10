@@ -1,0 +1,6 @@
+card	line	proved by	text
+Tanglepool Bridge	hash	ab18be799ca53506	
+Tanglepool Bridge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Artifact Land
+Tanglepool Bridge	1	family:enters-tapped(this)	This land enters tapped.
+Tanglepool Bridge	2	family:indestructible(this)	Indestructible
+Tanglepool Bridge	3	family:tap-for-mana(G or U)	{T}: Add {G} or {U}.

@@ -139,7 +139,7 @@ public static class KroxaTitanFactory
     /// back to a deterministic first-card pick.</param>
     /// <param name="eventBus">Bus the self-sacrifice publishes
     /// <see cref="PermanentSacrificedEvent"/> on (CR 701.16a). When supplied the
-    /// sac routes through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>;
+    /// sac routes through <see cref="Fx.Sacrifice(ICard)"/>;
     /// null falls back to the publish-nothing path.</param>
     public static Creature Create(
         Player owner,
@@ -166,8 +166,9 @@ public static class KroxaTitanFactory
             rc =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
-                if (card.Zone != ZoneType.Battlefield) return;
-                if (card.WasCastForEscape) return; // CR 702.138b — escaped gate.
+                // CR 400.7 — "sacrifice it": not a Kroxa that came back.
+                if (card.Zone != ZoneType.Battlefield || rc.SourceHasLeft(card)) return;
+                if (rc.SourceView(card).Cast.WasCastForEscape) return; // CR 702.138b — escaped gate.
                 // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
                 // When a bus is supplied (the prod effects-aware build) route
                 // through Fx.Sacrifice(perm, player, bus) so a
@@ -175,7 +176,7 @@ public static class KroxaTitanFactory
                 // controller as the sacrificing player.
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
+                    Fx.Sacrifice(card);
                 }
                 else
                 {
@@ -201,11 +202,7 @@ public static class KroxaTitanFactory
         IEffect BuildDiscardDrainEffect(string label) =>
             new Effect(
                 $"{CardName}: {label} — each opponent discards a card, then each opponent who didn't discard a nonland card this way loses {LifeLoss} life",
-                ctx =>
-                {
-                    ResolveDiscardDrain(owner, card, ctx, opponentAgent);
-                    return ValueTask.CompletedTask;
-                });
+                ctx => ResolveDiscardDrainAsync(owner, card, ctx, opponentAgent));
 
         // ETB trigger — CR 603.1.
         var etbTrigger = new TriggeredAbility(
@@ -242,13 +239,13 @@ public static class KroxaTitanFactory
     // resolution. We snapshot each opponent's discard result, then apply the
     // life loss in a second pass.
     // -----------------------------------------------------------------------
-    private static void ResolveDiscardDrain(
+    private static async ValueTask ResolveDiscardDrainAsync(
         Player owner,
         Creature card,
         ResolutionContext ctx,
         IPlayerAgent? opponentAgent)
     {
-        var controller = card.Controller ?? owner;
+        var controller = ctx.You(card);
 
         // "Each opponent" is read from the LIVE resolution context — NOT a
         // captured resolver, which was null on the routed prod build and made
@@ -257,12 +254,23 @@ public static class KroxaTitanFactory
         var targets = ContextOpponents.Of(ctx, controller).ToList();
         if (targets.Count == 0) return;
 
-        // Pass 1 — each opponent discards a card (CR 701.8). Record whether
-        // each discarded a NONLAND card "this way".
-        var discardedNonland = new Dictionary<Player, bool>(targets.Count);
-        foreach (var opp in targets)
+        // Pass 1 — each opponent discards a card (CR 701.8): they choose in
+        // APNAP order (CR 101.4), then the cards are discarded together.
+        // Record who discarded a NONLAND card "this way" (CR 305.1).
+        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+            ctx,
+            targets,
+            (opponent, _) => EachPlayer.DiscardDecision(ctx, opponent),
+            opponentAgent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(opponentAgent)).ConfigureAwait(false);
+
+        var discardedNonland = targets.ToDictionary(static o => o, static _ => false);
+        foreach (var (opponent, pick) in chosen)
         {
-            discardedNonland[opp] = OpponentDiscardsOne(opp, opponentAgent);
+            if (pick is null || pick.Zone != ZoneType.Hand) continue;
+            opponent.Zones.Hand.RemoveCard(pick);
+            opponent.Zones.Graveyard.AddCard(pick);
+            pick.SetZone(ZoneType.Graveyard);
+            discardedNonland[opponent] = !pick.HasType(CardType.Land);
         }
 
         // Pass 2 — each opponent who didn't discard a nonland card this way
@@ -275,37 +283,5 @@ public static class KroxaTitanFactory
                 Fx.LoseLife(opp, LifeLoss);
             }
         }
-    }
-
-    /// <summary>
-    /// CR 701.8 — <paramref name="opponent"/> discards one card of their
-    /// choice. Returns true IFF the discarded card was a NONLAND card.
-    /// An empty hand → no discard → returns false (they didn't discard a
-    /// nonland card this way).
-    /// </summary>
-    private static bool OpponentDiscardsOne(Player opponent, IPlayerAgent? opponentAgent)
-    {
-        var hand = opponent.Zones.Hand.GetCards().ToList();
-        if (hand.Count == 0) return false; // couldn't discard at all.
-
-        ICard pick;
-        if (opponentAgent != null)
-        {
-            var chosen = opponentAgent
-                .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
-            pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
-        }
-        else
-        {
-            pick = hand[0];
-        }
-
-        opponent.Zones.Hand.RemoveCard(pick);
-        opponent.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
-
-        // CR 305.1 — "nonland card" = a card that is NOT a land.
-        return !pick.HasType(CardType.Land);
     }
 }

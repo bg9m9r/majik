@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hobgoblin Dragoon	hash	b2a82d5b7d0b009a	
+Hobgoblin Dragoon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R/W} Creature — Goblin Knight 1/2
+Hobgoblin Dragoon	1	family:combat-keyword(flying;first strike)	Flying, first strike

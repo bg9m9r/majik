@@ -1,0 +1,40 @@
+# #4869 — the generated tables: one row per key (a file, a card, a printed line).
+# The merge driver "majik-rows" merges them row by row, so two changes that touch
+# neighbouring rows need no hand work. Install it once per clone:
+#   python scripts/merge-rows.py --install
+# Without it git merges these as text, as before. scripts/generated-tables.tsv
+# lists the same files with their key columns: keep the two in step.
+*/BannedApiBaseline.tsv                                        merge=majik-rows
+*/BannedApiFunnels.tsv                                         merge=majik-rows
+Majik.Core.Tests/Zones/zone-funnel-sites.tsv                   merge=majik-rows
+Majik.Core.Tests/Effects/damage-funnel-sites.tsv               merge=majik-rows
+Majik.Core.Tests/Zones/one-by-one-move-sites.tsv              merge=majik-rows
+Majik.Core.Tests/Targeting/target-pool-sites.tsv               merge=majik-rows
+Majik.Core.Tests/Effects/ability-you-capture-sites.tsv   merge=majik-rows
+Majik.Core.Tests/TestSupport/wall-clock-test-sites.tsv   merge=majik-rows
+Majik.Core.Tests/Abilities/source-zone-checks.tsv              merge=majik-rows
+Majik.Core.Tests/CardData/CostModifierInventory.tsv            merge=majik-rows
+Majik.Core/CardData/uncalled-overload-losses.tsv               merge=majik-rows
+Majik.Core.Tests/CardData/uncalled-overload-factories.txt      merge=majik-rows
+Majik.Core.Tests/CardData/SpellTemplates/NotCastableSpells.txt merge=majik-rows
+Majik.Core.Tests/CardData/SpellTemplates/sweep-refusals.tsv    merge=majik-rows
+Majik.Core/CardData/three-seat-proofs.tsv                      merge=majik-rows
+Majik.Core.Api.Tests/DeckCoverage/deck-coverage.tsv            merge=majik-rows
+Majik.Core.Api.Tests/DeckCoverage/card-lines.tsv               merge=majik-rows
+Majik.Core.Api.Tests/DeckValidation/*-validation.tsv           merge=majik-rows
+Majik.Core.Api.Tests/DeckCardBehaviour/enters-trigger-inventory.tsv merge=majik-rows
+Majik.Core.Api.Tests/DeckCardBehaviour/hand-choice-inventory.tsv merge=majik-rows
+Majik.Core.Api.Tests/DeckCardBehaviour/sweeper-inventory.tsv merge=majik-rows
+Majik.Core.Api.Tests/DeckCardBehaviour/triggered-may-inventory.tsv merge=majik-rows
+Majik.TestSupport/ratchet-growth.tsv                           merge=majik-rows
+Majik.TestSupport/layer-shadow-differences.tsv                 merge=majik-rows
+Majik.Core/CardData/Records/*.tsv                              merge=majik-rows
+# #3550 — every text file is checked out with LF on every OS, whatever
+# core.autocrlf says: snapshots, goldens, generated tables and the guards that
+# read source files see the bytes Linux CI sees.
+*                                                              text=auto eol=lf
+Majik.Core/CardData/Catalog/rows.tsv                         merge=majik-rows
+Majik.Core/CardData/Catalog/families.tsv                     merge=majik-rows
+Majik.Core/CardData/Catalog/nodes.tsv                        merge=majik-rows
+Majik.Core/CardData/Catalog/summary.tsv                      merge=majik-rows
+Majik.Core/CardData/Catalog/catalog-owners.tsv               merge=majik-rows

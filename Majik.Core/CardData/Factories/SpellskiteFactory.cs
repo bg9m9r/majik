@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.CardData.Factories;
@@ -12,8 +13,8 @@ namespace Majik.Core.CardData.Factories;
 /// Named-card factory for Spellskite (New Phyrexia, {2}).
 ///
 /// Artifact Creature — Horror 0/4. Oracle text:
-///   "{U/P}: Change the target of target spell or ability with a single
-///    target to Spellskite.
+///   "{U/P}: Change a target of target spell or ability to this
+///    creature.
 ///    ({U/P} can be paid with either {U} or 2 life.)"
 ///
 /// CR 107.4f / 118.8 — Phyrexian mana symbols may be paid with one mana
@@ -45,14 +46,14 @@ namespace Majik.Core.CardData.Factories;
 /// their original target, so v1 only rewrites the spell's
 /// <see cref="Spell.ChosenTargets"/> bookkeeping (visible to CR 608.2b
 /// legality recheck) without flipping the actual damage / counter /
-/// destroy landing site. A future revision of <see cref="SpellCaster"/>
+/// destroy landing site. A future revision of <c>CastPipeline</c>
 /// + <see cref="StackResolver"/> can promote the v1 stub into real
 /// semantics without touching this factory.
 ///
 /// ## Deferred (v1 gaps)
 ///
 /// - <b>Ability targets</b>: Spellskite's printed clause is "target spell
-///   or ability with a single target". v1 only supports redirecting
+///   or ability". v1 only supports redirecting
 ///   spells — the engine's <see cref="ActivatedAbility"/> / triggered-
 ///   ability surface doesn't yet carry an editable "chosen targets" slot
 ///   parallel to <see cref="Spell.ChosenTargets"/>. Same gap as the
@@ -155,12 +156,7 @@ public static class SpellskiteFactory
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target spell or ability with a single target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection),
+                TargetRequest.For(TargetSpec.Target("target spell or ability"), BotIntent.Protection),
             });
 
         return ability;

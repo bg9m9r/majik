@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hydrosurge	hash	a7c815f84495a745	
+Hydrosurge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Hydrosurge	1	family:target-creature-gets(-5/-0)	Target creature gets -5/-0 until end of turn.

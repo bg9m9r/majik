@@ -9,6 +9,8 @@ using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Xunit;
+using Majik.Core.Payments;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -24,8 +26,6 @@ namespace Majik.Core.Api.Tests;
 [Collection(FuzzCollection.Name)] // serial: shares the full-game driver model
 public sealed class GameFacadeConcedeTests
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
-
     private static List<ICard> LandDeck(string name, int count = 20)
         => Enumerable.Range(0, count).Select(_ => (ICard)new Land(name)).ToList();
 
@@ -37,7 +37,7 @@ public sealed class GameFacadeConcedeTests
 
         public async Task<PromptDto> NextAsync(Func<PromptDto, bool> match)
         {
-            using var cts = new CancellationTokenSource(Timeout);
+            using var cts = new CancellationTokenSource(HangGuard.Bound);
             while (true)
             {
                 var prompt = await Prompts.Reader.ReadAsync(cts.Token);
@@ -71,15 +71,10 @@ public sealed class GameFacadeConcedeTests
     private static async Task<GameDriver.GameResult> AwaitGameAsync(GameFacade facade)
     {
         var game = facade.FullGameTask!;
-        (await Task.WhenAny(game, Task.Delay(Timeout))).Should().BeSameAs(game, "the game must end after a concede");
+        (await Task.WhenAny(game, Task.Delay(HangGuard.Bound))).Should().BeSameAs(game, "the game must end after a concede");
         game.Status.Should().Be(TaskStatus.RanToCompletion, "a concede ends the game; it never faults or cancels it");
         return await game;
     }
-
-    private static RemoteAgent Agent(GameFacade facade, string field) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
 
     [Fact]
     public async Task Concede_WhileOwnPriorityPromptIsPending_EndsTheGameAsALoss()
@@ -89,7 +84,7 @@ public sealed class GameFacadeConcedeTests
         await f.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 10, rng: new GameRandom(7));
         await KeepBothHandsAsync(h);
         await h.NextAsync(p => p.PlayerId == f.Alice.Id && p.ExpectedKinds.Contains(nameof(PassPriorityCommand)));
-        Agent(f, "_aliceAgent").HasPending.Should().BeTrue("precondition: Alice's priority prompt is pending");
+        f.AliceAgent().HasPending.Should().BeTrue("precondition: Alice's priority prompt is pending");
 
         await f.ConcedeAsync(f.Alice.Id);
 
@@ -101,8 +96,8 @@ public sealed class GameFacadeConcedeTests
         var state = f.GetState();
         state.Players.Single(p => p.Id == f.Alice.Id).HasLost.Should().BeTrue();
         state.Players.Single(p => p.Id == f.Bob.Id).HasLost.Should().BeFalse();
-        Agent(f, "_aliceAgent").HasPending.Should().BeFalse("nothing may be left awaiting");
-        Agent(f, "_bobAgent").HasPending.Should().BeFalse();
+        f.AliceAgent().HasPending.Should().BeFalse("nothing may be left awaiting");
+        f.BobAgent().HasPending.Should().BeFalse();
     }
 
     [Fact]
@@ -120,8 +115,8 @@ public sealed class GameFacadeConcedeTests
         result.Winner.Should().BeSameAs(f.Alice);
         f.Bob.HasLost.Should().BeTrue();
         h.PlayerLostEvents.Should().Be(1);
-        Agent(f, "_aliceAgent").HasPending.Should().BeFalse();
-        Agent(f, "_bobAgent").HasPending.Should().BeFalse();
+        f.AliceAgent().HasPending.Should().BeFalse();
+        f.BobAgent().HasPending.Should().BeFalse();
     }
 
     [Fact]
@@ -136,7 +131,7 @@ public sealed class GameFacadeConcedeTests
         var mulligan = await h.NextAsync(p => p.PlayerId == f.Alice.Id && p.ExpectedKinds.Contains(nameof(MulliganCommand)));
         var keep = f.SubmitAsync(new MulliganCommand(Keep: true) { PlayerId = mulligan.PlayerId });
 
-        (await Task.WhenAny(bot.Deciding, Task.Delay(Timeout))).Should().BeSameAs(bot.Deciding,
+        (await Task.WhenAny(bot.Deciding, Task.Delay(HangGuard.Bound))).Should().BeSameAs(bot.Deciding,
             "precondition: the bot is mid-decision");
 
         var concede = f.ConcedeAsync(f.Alice.Id);
@@ -144,7 +139,7 @@ public sealed class GameFacadeConcedeTests
         concede.IsCompleted.Should().BeFalse("the engine is still inside the bot's decision");
 
         bot.Release();
-        (await Task.WhenAny(concede, Task.Delay(Timeout))).Should().BeSameAs(concede);
+        (await Task.WhenAny(concede, Task.Delay(HangGuard.Bound))).Should().BeSameAs(concede);
         await concede;
         await keep;
 
@@ -167,7 +162,7 @@ public sealed class GameFacadeConcedeTests
         GameFacade? facade = null;
         var bot = new GatedBotAgent(async ctx =>
         {
-            var alice = Agent(facade!, "_aliceAgent");
+            var alice = facade!.AliceAgent();
             var picks = await alice.ChooseAsync(ctx, new ChoiceRequest(
                 ChoiceKind.PickOne, "Choose a player", 1, 1, new object[] { facade!.Alice, facade.Bob }));
             _ = picks[0];
@@ -179,7 +174,7 @@ public sealed class GameFacadeConcedeTests
         await f.SubmitAsync(new MulliganCommand(Keep: true) { PlayerId = mulligan.PlayerId });
         await h.NextAsync(p => p.PlayerId == f.Alice.Id && p.ExpectedKinds.Contains(nameof(ChoiceCommand)));
 
-        await f.ConcedeAsync(f.Alice.Id).WaitAsync(Timeout);
+        await f.ConcedeAsync(f.Alice.Id).WaitAsync(HangGuard.Bound);
 
         var result = await AwaitGameAsync(f);
         result.Winner.Should().BeSameAs(f.Bob);
@@ -248,7 +243,7 @@ public sealed class GameFacadeConcedeTests
     /// test releases it — models "the opponent bot is acting" deterministically.
     /// Every other decision is the minimal legal answer.
     /// </summary>
-    private sealed class GatedBotAgent(Func<GameContext, Task>? decide = null) : IPlayerAgent
+    private sealed class GatedBotAgent(Func<GameContext, Task>? decide = null) : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly TaskCompletionSource _deciding = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource _release = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -283,8 +278,8 @@ public sealed class GameFacadeConcedeTests
             => Task.FromResult(0);
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => Task.FromResult(mine);
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Task.FromResult(ManaPayment.Empty);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Task.FromResult(PaymentAnswer.Proposed);
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => Task.FromResult(CombatPlan.None);
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default)

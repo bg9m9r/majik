@@ -1,0 +1,4 @@
+card	line	proved by	text
+Highspire Mantis	hash	458a0b3cb584cd6b	
+Highspire Mantis	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R}{W} Creature — Insect 3/3
+Highspire Mantis	1	family:combat-keyword(flying;trample)	Flying, trample

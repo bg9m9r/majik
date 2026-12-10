@@ -23,6 +23,7 @@ namespace Majik.Core.Api.Tests;
 /// other is written.
 /// </para>
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ResolutionPaymentReachGuardTests
 {
     /// <summary>Shrink-only: inventory cards not proven to reach the helper, and why.</summary>
@@ -32,9 +33,7 @@ public sealed class ResolutionPaymentReachGuardTests
         ["Cackling Prowler"] = "ward is printed but no ward trigger is built (#3967)",
         ["Spinewoods Armadillo"] = "ward is printed but no ward trigger is built (#3967)",
         ["Conspiracy Theorist"] = "its attack trigger (pay {1} and discard, draw) is not built (#3968)",
-        ["Phoenix Chick"] = "its graveyard trigger (pay {R}{R}, return attacking) is not built (#3968)",
         ["Asmoranomardicadaistinaculdacar"] = "the wording is an alternative cost of casting it, not a payment during resolution",
-        ["Leonin Arbiter"] = "a special action any player may take (CR 116.2), not a payment during resolution",
         ["Necrodominance"] = "pays any amount of life (the player chooses the amount), not a fixed cost (#3992)",
         ["Galvanic Discharge"] = "pays energy, not a cost the shared payment carries yet (#3992)",
         ["Glint-Sleeve Siphoner"] = "pays energy, not a cost the shared payment carries yet (#3992)",
@@ -47,8 +46,6 @@ public sealed class ResolutionPaymentReachGuardTests
         ["Pact of the Titan"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
         ["Slaughter Pact"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
         ["Summoner's Pact"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
-        ["Animation Module"] = "counters put in a game publish no counter-added event, so its trigger never fires (#4033)",
-        ["Kataki, War's Wage"] = "its granted upkeep trigger is never registered in a game (#4034)",
     };
 
     private static readonly string[] AliceLands =
@@ -68,8 +65,8 @@ public sealed class ResolutionPaymentReachGuardTests
         // Counter-unless spells: Bob counters Alice's spell.
         foreach (var c in new[]
                  {
-                     "Censor", "Dazzling Denial", "Flusterstorm", "Geistlight Snare", "Izzet Charm", "Logic Knot",
-                     "Make Disappear", "Mana Leak", "Mana Tithe", "Metallic Rebuke", "Mystical Dispute",
+                     "Censor", "Daze", "Dazzling Denial", "Flusterstorm", "Geistlight Snare", "Izzet Charm", "Logic Knot",
+                     "Mana Leak", "Mana Tithe", "Metallic Rebuke", "Miscalculation", "Mystical Dispute",
                      "No More Lies", "Quench", "Spectral Denial", "Spell Pierce", "Spell Stutter", "Stubborn Denial",
                  })
             s[c] = () => CounterSpell(c, "Shock");
@@ -85,12 +82,11 @@ public sealed class ResolutionPaymentReachGuardTests
             return (t, p => p.YesNoView!.Question.StartsWith("Wizard: pay {1}", StringComparison.Ordinal));
         };
         s["Unsettled Mariner"] = () => AliceShocks(bob: new Seat(Battlefield: ["Unsettled Mariner"]), target: t => t.Bob.Id);
-        s["Esper Sentinel"] = () => AliceShocks(bob: new Seat(Battlefield: ["Esper Sentinel"]), target: t => t.Bob.Id);
 
         // Ward: Alice targets Bob's creature.
         foreach (var c in new[]
                  {
-                     "Hulking Raptor", "Kappa Cannoneer", "Maha, Its Feathers Night", "Patchwork Automaton",
+                     "Hulking Raptor", "Kappa Cannoneer", "Patchwork Automaton",
                      "Sedgemoor Witch", "Sire of Seven Deaths", "Tolarian Terror", "Valgavoth, Terror Eater",
                  })
             s[c] = () => AliceShocks(new Seat(Battlefield: [c]), t => t.In(t.Bob, ZoneType.Battlefield, c).InstanceId,
@@ -102,6 +98,14 @@ public sealed class ResolutionPaymentReachGuardTests
         foreach (var c in new[] { "Gateway Plaza", "Rupture Spire", "Transguild Promenade" })
             s[c] = () => AlicePlaysLand(c, battlefield: ["Wastes"]);
 
+        // The granted upkeep trigger's source is the artifact that has it (CR 113.7).
+        s["Kataki, War's Wage"] = async () =>
+        {
+            var (t, _) = await Play(new Seat(Battlefield: ["Kataki, War's Wage", "Witch's Oven", .. AliceLands]),
+                new Seat(), _ => null, maxTurns: 3);
+            return (t, p => p.YesNoView!.Question.StartsWith("Witch's Oven: pay {1}", StringComparison.Ordinal));
+        };
+
         // Attack taxes (CombatFlow asks, the same yes/no and mana prompt).
         foreach (var c in new[] { "Ghostly Prison", "Propaganda", "Sphere of Safety" })
             s[c] = async () =>
@@ -112,6 +116,7 @@ public sealed class ResolutionPaymentReachGuardTests
             };
 
         // May-pay triggers.
+        s["Lightning Rift"] = () => AliceCycles(battlefield: ["Lightning Rift"]);
         s["Bloodthirsty Adversary"] = () => AliceCasts("Bloodthirsty Adversary", battlefield: ["Mountain", "Mountain", "Mountain"]);
         s["Eldrazi Obligator"] = () => AliceCasts("Eldrazi Obligator", bob: new Seat(Battlefield: ["Grizzly Bears"]));
         s["Frenzied Goblin"] = () => Play(
@@ -222,8 +227,9 @@ public sealed class ResolutionPaymentReachGuardTests
     [Fact]
     public void TheCounterUnlessAmountCheck_CoversEveryFixedAmountSpell()
     {
-        // Sixteen of the eighteen counter-unless spells print a fixed amount.
-        CounterUnlessSpells().Count.Should().Be(16);
+        // Seventeen of the counter-unless spells print a fixed amount
+        // (Make Disappear is refused while casualty is never offered, #4859).
+        CounterUnlessSpells().Count.Should().Be(17);
     }
 
     private static string Trace(LiveTable t)
@@ -372,6 +378,23 @@ public sealed class ResolutionPaymentReachGuardTests
                 return LiveTable.Cast(t.In(t.Alice, ZoneType.Hand, spell));
             },
             maxTurns: maxTurns);
+    }
+
+    private static Task<(LiveTable, Func<PromptDto, bool>?)> AliceCycles(string[] battlefield)
+    {
+        var cycled = false;
+        return Play(
+            new Seat(Hand: ["Remote Isle"], Battlefield: [.. battlefield, .. AliceLands]),
+            new Seat(),
+            t => _ =>
+            {
+                if (cycled || !t.AliceTurn || !t.IsMain || t.StackCount > 0) return null;
+                cycled = true;
+                var isle = t.In(t.Alice, ZoneType.Hand, "Remote Isle");
+                var cycling = isle.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>()
+                    .Single(a => a is not Majik.Core.Abilities.IManaAbility);
+                return new ActivateAbilityCommand(isle.InstanceId, cycling.Id);
+            });
     }
 
     private static Task<(LiveTable, Func<PromptDto, bool>?)> AlicePlaysLand(string land, string[] battlefield)

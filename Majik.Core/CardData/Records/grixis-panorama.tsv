@@ -1,0 +1,5 @@
+card	line	proved by	text
+Grixis Panorama	hash	c394eb9f7c77a2ec	
+Grixis Panorama	0	-	(no mana cost) Land
+Grixis Panorama	1	family:tap-for-mana(C)	{T}: Add {C}.
+Grixis Panorama	2	-	{1}, {T}, Sacrifice this land: Search your library for a basic Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle.

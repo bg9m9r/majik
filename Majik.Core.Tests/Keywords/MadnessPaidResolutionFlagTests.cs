@@ -12,6 +12,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -25,8 +27,9 @@ namespace Majik.Core.Tests.Keywords;
 /// </summary>
 public class MadnessPaidResolutionFlagTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── Card-level stamp seam ───────────────────────────────────────────────
 
@@ -94,13 +97,11 @@ public class MadnessPaidResolutionFlagTests
     public void GraveScrabbler_Etb_WhenMadnessPaid_ReturnsCreatureCardFromGraveyard()
     {
         var scrabbler = GraveScrabblerFactory.Create(_alice, eventBus: null, triggers: null);
-        scrabbler.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(scrabbler);
+        _game.Place(_alice, scrabbler);
         scrabbler.MarkCastForMadness(); // cast for madness
 
         var deadBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        deadBear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(deadBear);
+        _game.Place(_bob, deadBear, ZoneType.Graveyard);
 
         var etb = scrabbler.Abilities.OfType<TriggeredAbility>().Single();
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { deadBear } });
@@ -115,13 +116,11 @@ public class MadnessPaidResolutionFlagTests
     public void GraveScrabbler_Etb_WhenNotMadnessPaid_DoesNothing()
     {
         var scrabbler = GraveScrabblerFactory.Create(_alice, eventBus: null, triggers: null);
-        scrabbler.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(scrabbler);
+        _game.Place(_alice, scrabbler);
         // No MarkCastForMadness — cast for its normal cost.
 
         var deadBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        deadBear.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(deadBear);
+        _game.Place(_bob, deadBear, ZoneType.Graveyard);
 
         var etb = scrabbler.Abilities.OfType<TriggeredAbility>().Single();
         etb.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { deadBear } });
@@ -150,18 +149,17 @@ public class MadnessPaidResolutionFlagTests
     [Fact]
     public void WelcomeToTheFold_NormalCast_GainsControlOnlyIfToughness2OrLess()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
         // Toughness 3 — NOT gained on the normal-cast (≤ 2) gate.
         var bigBear = new Creature("Hill Giant", "{3}{R}", 3, 3) { Owner = _bob, Controller = _bob };
-        bigBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bigBear);
+        _game.Place(_bob, bigBear);
 
         var spell = (Sorcery)NamedCardFactory.Create("Welcome to the Fold", _alice);
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bigBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
 
@@ -174,11 +172,10 @@ public class MadnessPaidResolutionFlagTests
         // The base, non-madness half of the gate (CR 702.35c): "gain control of
         // target creature if its toughness is 2 or less." A toughness-2 creature
         // is exactly on the printed gate, so control IS gained on a normal cast.
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
         var smallBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        smallBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(smallBear);
+        _game.Place(_bob, smallBear);
 
         var spell = (Sorcery)NamedCardFactory.Create("Welcome to the Fold", _alice);
         spell.WasCastForMadnessCost.Should().BeFalse("cast for its printed {2}{U}{U} cost, not madness");
@@ -186,7 +183,7 @@ public class MadnessPaidResolutionFlagTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)smallBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
 
@@ -199,17 +196,16 @@ public class MadnessPaidResolutionFlagTests
         // CR 608.2b — at resolution the engine rechecks the target. A target that
         // has left the battlefield (here: never on it / wrong zone) makes the
         // spell do nothing even though its toughness would have passed the gate.
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
         var goneBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        goneBear.SetZone(ZoneType.Graveyard); // not on the battlefield at resolution
-        _bob.Zones.Graveyard.AddCard(goneBear);
+        _game.Place(_bob, goneBear, ZoneType.Graveyard);
 
         var spell = (Sorcery)NamedCardFactory.Create("Welcome to the Fold", _alice);
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)goneBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
 
@@ -219,12 +215,11 @@ public class MadnessPaidResolutionFlagTests
     [Fact]
     public void WelcomeToTheFold_MadnessCast_GainsControlIfToughnessXOrLess()
     {
-        var effects = new ContinuousEffectsService();
+        var effects = _game.Services.Effects;
 
         // Toughness 3 — gained when madness {X}{U}{U} was paid with X = 3.
         var bigBear = new Creature("Hill Giant", "{3}{R}", 3, 3) { Owner = _bob, Controller = _bob };
-        bigBear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bigBear);
+        _game.Place(_bob, bigBear);
 
         var spell = (Sorcery)NamedCardFactory.Create("Welcome to the Fold", _alice);
         spell.MarkCastForMadness(madnessX: 3); // madness paid, X = 3
@@ -232,7 +227,7 @@ public class MadnessPaidResolutionFlagTests
         var chosen = new ChosenSpellParams(
             null, null,
             new IReadOnlyList<object>[] { new[] { (object)bigBear } },
-            ManaPayment.Empty);
+            PaymentPlan.Empty);
 
         WelcomeToTheFoldFactory.Resolve(_alice, chosen, o => o, effects, spell);
 

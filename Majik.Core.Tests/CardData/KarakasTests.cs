@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -160,7 +161,7 @@ public class KarakasTests
             _alice, new[] { _alice, _bob }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
             new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(legend, "a legendary creature is a legal Karakas target");
         candidates.Should().NotContain(bears, "a non-legendary creature is not a legal Karakas target (CR 608.2b)");

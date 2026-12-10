@@ -118,15 +118,9 @@ public static class EsperSentinelFactory
         // ----------------------------------------------------------------
         var castsThisTurn = new Dictionary<Player, int>();
 
-        // The spell whose cast caused the trigger to fire — captured by
-        // the predicate so the resolve body knows which opponent to ask
-        // for {X}. Reset to null between trigger firings; the resolve
-        // body re-reads it under the assumption that triggers resolve
-        // before the next SpellCastEvent (one-spell-on-the-stack invariant
-        // at trigger-fire time, CR 116.5).
-        var pendingCaster = new Player?[] { null };
-
-        var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        // The predicate stamps the caster on the firing (CR 603.2c): the
+        // resolve body asks that opponent for {X}.
+        var condition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
             var caster = e.Spell.Controller;
             if (caster is null) return false;
@@ -139,7 +133,7 @@ public static class EsperSentinelFactory
             castsThisTurn[caster] = n;
             if (n != 1) return false;
 
-            pendingCaster[0] = caster;
+            (ability as TriggeredAbility)?.SetTriggeringPlayer(caster);
             return true;
         });
 
@@ -147,14 +141,13 @@ public static class EsperSentinelFactory
             $"{CardName}: opponent pays {{X}} (X = creatures you control) or you draw a card",
             async ctx =>
             {
-                var caster = pendingCaster[0];
-                pendingCaster[0] = null;
+                var caster = ctx.TriggeringPlayer; // this firing's "that player" (CR 603.2c)
                 if (caster is null) return;
 
                 // CR 608.2 — recompute X at resolve time. X = number of
                 // creatures the Sentinel's controller controls (Sentinel
                 // itself counts when on the battlefield).
-                var x = owner.Zones.Battlefield.GetCards()
+                var x = (ctx.You(card)).Zones.Battlefield.GetCards()
                     .Count(c => c.HasType(CardType.Creature)
                                 && ReferenceEquals(c.Controller, owner));
 

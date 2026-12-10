@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,12 +30,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EndlessOneFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void EndlessOne_Identity()
     {
-        var eo = EndlessOneFactory.Create(_alice);
+        var eo = (Creature)_game.Game.CreateCard(_alice, "Endless One");
 
         eo.Name.Should().Be("Endless One");
         eo.ManaCost.Should().Be("{X}");
@@ -87,7 +89,7 @@ public class EndlessOneFactoryTests
         // CR 614.1d — the ETB counters are a binder-registered replacement, NOT
         // a factory-attached TriggeredAbility. Self-managing via a trigger was
         // the bug: the prod Approach-B route never registers it.
-        var eo = EndlessOneFactory.Create(_alice);
+        var eo = (Creature)_game.Game.CreateCard(_alice, "Endless One");
 
         eo.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
             "Endless One's ETB counters are a binder-registered replacement, " +
@@ -100,7 +102,7 @@ public class EndlessOneFactoryTests
         // The factory must leave SelfManagesEntersWithCounters false so the
         // EntersWithCountersBinder DOES register the variable-X replacement on
         // the prod route. Setting the flag suppresses the binder → 0 counters.
-        var eo = EndlessOneFactory.Create(_alice);
+        var eo = (Creature)_game.Game.CreateCard(_alice, "Endless One");
 
         eo.SelfManagesEntersWithCounters.Should().BeFalse(
             "the binder owns the ETB-X replacement; self-managing suppresses it " +
@@ -112,7 +114,9 @@ public class EndlessOneFactoryTests
     {
         // The prod mechanism: factory build + binder (reads the card's real
         // oracle text) + ZoneService move. X = 3 (cast {3}).
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
+        // The deck route already binds the counters, so these three cases build from the
+        // factory and bind by hand.
         var eo = EndlessOneFactory.Create(_alice);
 
         EntersWithCountersBinder.Bind(eo, EndlessOneEntity(), bus).Should().BeTrue(
@@ -121,12 +125,11 @@ public class EndlessOneFactoryTests
 
         eo.SetOwner(_alice);
         eo.SetController(_alice);
-        _alice.Zones.Library.AddCard(eo);
-        eo.SetZone(ZoneType.Library);
+        _game.Place(_alice, eo, ZoneType.Stack);
         eo.SetPendingCastX(3);
 
-        var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(eo, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var zones = _game.Services.Zones;
+        zones.MoveCard(eo, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         eo.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "Endless One enters WITH X (=3) +1/+1 counters per CR 614.1d → 3/3");
@@ -139,19 +142,18 @@ public class EndlessOneFactoryTests
     {
         // No PendingCastX stamp → X = 0 → a 0/0 the SBA layer sends to the
         // graveyard (CR 704.5f). Non-cast entries (blink, copy) take this path.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var eo = EndlessOneFactory.Create(_alice);
 
         EntersWithCountersBinder.Bind(eo, EndlessOneEntity(), bus).Should().BeTrue();
 
         eo.SetOwner(_alice);
         eo.SetController(_alice);
-        _alice.Zones.Library.AddCard(eo);
-        eo.SetZone(ZoneType.Library);
+        _game.Place(_alice, eo, ZoneType.Stack);
         // No SetPendingCastX → X defaults to 0.
 
-        var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(eo, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var zones = _game.Services.Zones;
+        zones.MoveCard(eo, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         eo.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(0,
             "X = 0 → zero counters placed → 0/0 SBA-fodder (CR 704.5f)");
@@ -164,7 +166,7 @@ public class EndlessOneFactoryTests
         // the same ZoneMoveIntent.PlusOneCountersOnEnter channel the ETB-X
         // replacement stamps (CR 614). Wire a +1 bump on that channel, cast for
         // X = 2, expect 3 counters.
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register(new LambdaReplacement<ZoneMoveIntent>(
             applies: (intent, _) => intent.ToZone == ZoneType.Battlefield
                                     && intent.PlusOneCountersOnEnter >= 1,
@@ -178,12 +180,11 @@ public class EndlessOneFactoryTests
 
         eo.SetOwner(_alice);
         eo.SetController(_alice);
-        _alice.Zones.Library.AddCard(eo);
-        eo.SetZone(ZoneType.Library);
+        _game.Place(_alice, eo, ZoneType.Stack);
         eo.SetPendingCastX(2);
 
-        var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(eo, ZoneType.Library, ZoneType.Battlefield, _alice);
+        var zones = _game.Services.Zones;
+        zones.MoveCard(eo, ZoneType.Stack, ZoneType.Battlefield, _alice);
 
         eo.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "Hardened Scales (+1 on the ETB +1/+1 intent channel) bumps X (=2) → 3");

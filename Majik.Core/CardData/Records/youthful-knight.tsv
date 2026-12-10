@@ -1,0 +1,4 @@
+card	line	proved by	text
+Youthful Knight	hash	309b0834c1bc4134	
+Youthful Knight	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Human Knight 2/1
+Youthful Knight	1	family:combat-keyword(first strike)	First strike

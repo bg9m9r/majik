@@ -77,11 +77,11 @@ public sealed class ChooseColorReplacement : IReplacementEffect<ZoneMoveIntent>
     public async ValueTask<ZoneMoveIntent?> ReplaceAsync(
         ZoneMoveIntent intent, IReadOnlyList<object> history, ResolutionContext ctx)
     {
-        var controller = intent.Controller ?? _card.Owner;
+        var controller = intent.Controller ?? _card.Owner ?? ctx.Controller;
         // The entering permanent's controller chooses (CR 614.12), even when
         // the move resolves in another player's context (#4195).
-        var agent = controller is not null ? ctx.AgentFor(controller) : ctx.Agent;
-        if (agent is null)
+        var decisions = controller is null ? null : ctx.DecisionsOf(controller);
+        if (decisions is null)
         {
             // No agent to prompt — keep the seeded default colour (one
             // producible colour, never the old five-WUBRG over-permissiveness).
@@ -90,11 +90,19 @@ public sealed class ChooseColorReplacement : IReplacementEffect<ZoneMoveIntent>
 
         try
         {
-            var color = await agent.ChooseColorAsync(
-                ctx: ctx.Game,
-                sourceLabel: $"{_card.Name} — choose a color",
-                fallback: _choice.Chosen,
-                ct: ctx.Ct).ConfigureAwait(false);
+            var color = await decisions.Ask(
+                new Majik.Core.Decisions.ChooseOne<Majik.Core.ValueObjects.ManaColor>(
+                    controller!,
+                    new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.Color, $"{_card.Name} — choose a color")
+                    {
+                        View = ctx.Game,
+                        Intent = Majik.Core.Cards.BotIntent.Ramp,
+                    },
+                    Majik.Core.Decisions.ChannelAgent.FiveColors)
+                {
+                    Suggested = _choice.Chosen,
+                },
+                ctx.Ct).ConfigureAwait(false);
             _choice.Choose(color);
         }
         catch

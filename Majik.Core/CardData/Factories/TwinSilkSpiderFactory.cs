@@ -116,7 +116,7 @@ public static class TwinSilkSpiderFactory
             $"{CardName}: create a 1/2 green Spider creature token with reach",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateSpiderToken(controller, ResolvingGame.Zones(rc, zones));
             });
 

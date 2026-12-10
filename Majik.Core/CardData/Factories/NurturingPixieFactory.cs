@@ -9,6 +9,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -41,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   for this card.
 ///   - TargetRequest declares <b>0..1</b> ("up to one target" — CR 115.1c,
 ///     so MinTargets = 0 honours the "may choose no target" path).
-///   - CandidateGatherer enumerates the controller's battlefield for
+///   - target filter enumerates the controller's battlefield for
 ///     permanents that are <i>non-Faerie</i> (CR 205.3 subtype check) and
 ///     <i>nonland</i> (CR 305 — "nonland permanent"). Controller-scoped:
 ///     "you control" reads <see cref="Permanent.Controller"/> at
@@ -135,7 +136,7 @@ public static class NurturingPixieFactory
                 // CR 608.2b — resolution-time legality re-check. The target
                 // must still be a non-Faerie, nonland permanent on the
                 // battlefield that the Pixie's controller controls.
-                var pixieController = card.Controller ?? owner;
+                var pixieController = rc.You(card);
                 var legal =
                     target.Zone == ZoneType.Battlefield
                     && ReferenceEquals(target.Controller, pixieController)
@@ -171,7 +172,7 @@ public static class NurturingPixieFactory
                 // effect acts on the object as it exists at resolution).
                 if (card.Zone == ZoneType.Battlefield)
                 {
-                    Fx.PlaceCounter(card, CounterType.PlusOnePlusOne);
+                    CountersService.Add(card, CounterType.PlusOnePlusOne);
                 }
             });
 
@@ -184,30 +185,21 @@ public static class NurturingPixieFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target non-Faerie, nonland permanent you control",
-                    // "Up to one" — MinTargets = 0 honours the no-target path
-                    // (CR 115.1c).
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // Controller-scoped gather. CR 109.5 — "you control" reads
-                    // Permanent.Controller at choose-time. Exclude Faeries
-                    // (CR 205.3) and lands (CR 305 — "nonland permanent").
-                    // Nurturing Pixie itself is a Faerie, so it is never a
-                    // candidate to return itself.
-                    CandidateGatherer: ctx =>
-                    {
-                        var controller = card.Controller ?? owner;
-                        return controller.Zones.Battlefield.GetCards()
-                            .OfType<Permanent>()
-                            .Where(p => ReferenceEquals(p.Controller, controller)
-                                && !p.HasSubtype(CardSubtype.Faerie)
-                                && !p.HasType(CardType.Land))
-                            .Cast<object>()
-                            .ToList();
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to one target non-Faerie, nonland permanent you control",
+                        static view => {
+                            var controller = view.Viewer;
+                            return controller.Zones.Battlefield.GetCards()
+                                .OfType<Permanent>()
+                                .Where(p => ReferenceEquals(p.Controller, controller)
+                                    && !p.HasSubtype(CardSubtype.Faerie)
+                                    && !p.HasType(CardType.Land))
+                                .Cast<object>()
+                                .ToList();
+                        },
+                        min: 0, max: 1),
+                    BotIntent.Bounce),
             });
 
         card.AddAbility(etbTrigger);

@@ -26,20 +26,16 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// CR 303.4 / 613.1f — Splinter Twin grants an activated ability to the
-/// enchanted creature while attached. Lifecycle is wired via
-/// <see cref="AttachedAuraAbilityGrantStaticEffect"/>: on attach (and on
-/// every <see cref="CardMovedEvent"/> involving the aura), if the aura is
-/// on the battlefield with a non-null <see cref="Permanent.AttachedTo"/>,
-/// an <see cref="ActivatedAbility"/> is registered on the bearer's
-/// <see cref="Card.Abilities"/> collection. When the aura leaves the
-/// battlefield (or detaches), the ability is removed from the bearer.
+/// enchanted creature while attached: a layer 6 grant
+/// (<see cref="Majik.Core.Effects.AbilityEffects.AttachedHas"/>), whose ability
+/// object is on the creature's <see cref="Card.Abilities"/> while it has it.
 ///
 /// The activated ability:
 ///   - Cost: <see cref="AdditionalCost.Tap"/> on the bearer.
 ///   - Effect: spawn a creature token under the aura controller's
 ///     control. The token is a copy of the bearer (name + P/T + subtypes
 ///     + keyword names snapshotted at activation time, mirroring v1
-///     <see cref="CopyEffect"/> semantics — printed P/T + keywords + a
+///     <see cref="CopyEffects"/> semantics — printed P/T + keywords + a
 ///     freshly-added Haste keyword). Haste is added to the keyword list
 ///     even if absent on the bearer (CR 702.10 / "except it has haste").
 ///   - Delayed trigger (CR 603.7): exile the spawned token at the
@@ -73,8 +69,8 @@ namespace Majik.Core.CardData.Factories;
 ///   snapshotted at the moment the ability resolves; if the bearer's
 ///   characteristics change later (counters, +1/+1 boost, lord
 ///   anthems), the token does NOT track them. Aligns with the existing
-///   <see cref="CopyEffect"/> v1 lossiness; a future revision can
-///   register a live <see cref="CopyEffect"/> via the
+///   <see cref="CopyEffects"/> v1 lossiness; a future revision can
+///   register a live <see cref="CopyEffects"/> via the
 ///   <see cref="ContinuousEffectsService"/> overload.
 /// - <b>Cast-time targeting + auto-attach</b>: covered by
 ///   <see cref="AuraSpellDefinitionBuilder.ForAuraFromOracle"/> on the
@@ -103,11 +99,9 @@ public static class SplinterTwinFactory
         => Create(owner, eventBus: null, zoneService: null, triggers: null);
 
     /// <summary>
-    /// Creates a fully-wired Splinter Twin. When <paramref name="eventBus"/>
-    /// is supplied, an <see cref="AttachedAuraAbilityGrantStaticEffect"/>
-    /// is attached so the granted activated ability registers on the
-    /// bearer when the aura enters the battlefield attached to a creature,
-    /// and is revoked when the aura leaves. When
+    /// Creates a fully-wired Splinter Twin. When <paramref name="effects"/>
+    /// is supplied, the grant of the activated ability to the enchanted
+    /// creature is registered with it. When
     /// <paramref name="zoneService"/> is supplied, the spawned token
     /// enters the battlefield via <see cref="ZoneService"/> so
     /// <see cref="CardMovedEvent"/> publishes (ETB triggers from other
@@ -119,7 +113,8 @@ public static class SplinterTwinFactory
         Player owner,
         IEventBus? eventBus,
         ZoneService? zoneService,
-        TriggerManager? triggers)
+        TriggerManager? triggers,
+        ContinuousEffectsService? effects = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -131,18 +126,10 @@ public static class SplinterTwinFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        if (eventBus != null)
-        {
-            var lifecycle = new AttachedAuraAbilityGrantStaticEffect(
-                card,
-                eventBus,
-                abilityFactory: bearer =>
-                    BuildGrantedAbility(card, bearer, owner, zoneService, triggers, eventBus));
-            lifecycle.Attach();
-            // Surface the lifecycle so tests / runtime can re-Sync if they
-            // call AttachTo outside the CardMovedEvent path.
-            SplinterTwinLifecycleAccessor.SetLifecycle(card, lifecycle);
-        }
+        // CR 613.1f — "Enchanted creature has "{T}: Create a token …"".
+        effects?.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Activated(
+            "{T}: Create a token that's a copy of this creature, except it has haste.",
+            bearer => BuildGrantedAbility(card, bearer, owner, zoneService, triggers, eventBus))));
 
         return card;
     }
@@ -208,13 +195,18 @@ public static class SplinterTwinFactory
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: original.Name,
+                    DefinedPowerToughness: original.CharacteristicPowerToughness,
+                    OwnModifier: original.PowerToughnessModifier,
                     Power: original.BasePower,
                     Toughness: original.BaseToughness,
                     Subtypes: original.Subtypes.ToList(),
                     Keywords: keywords,
                     Colors: colours);
 
-                var token = TokenFactory.CreateOnBattlefield(spec, controller, ResolvingGame.Zones(rc, zones));
+                // CR 109.5 — "you" is who activated it: the enchanted
+                // creature may have changed controller (#5204).
+                var you = rc.You(bearer);
+                var token = TokenFactory.CreateOnBattlefield(spec, you, ResolvingGame.Zones(rc, zones));
 
                 // Haste applies — clear summoning sickness so the bot /
                 // tests observe the token as attack-ready immediately
@@ -236,7 +228,7 @@ public static class SplinterTwinFactory
                 var tokenAbility = BuildGrantedAbility(
                     aura,
                     token,
-                    controller,
+                    you,
                     ResolvingGame.Zones(rc, zones),
                     triggersInPlay,
                     eventBusInPlay);
@@ -252,25 +244,17 @@ public static class SplinterTwinFactory
                         $"{CardName}: exile token at next end step",
                         ctx =>
                         {
-                            var zonesInPlay = ResolvingGame.Zones(ctx, zones);
+                            // "Exile that token", whoever controls it now.
                             if (token.Zone != ZoneType.Battlefield) return;
-                            if (!controller.Zones.Battlefield.GetCards().Contains(token)) return;
-
-                            if (zonesInPlay != null)
-                            {
-                                zonesInPlay.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
-                            }
-                            else
-                            {
-                                controller.Zones.Battlefield.RemoveCard(token);
-                                controller.Zones.Exile.AddCard(token);
-                                token.SetZone(ZoneType.Exile);
-                            }
+                            // The zone service's move, from the list of the player who controls it.
+                            if (ResolvingGame.Zones(ctx, zones) is { } zonesInPlay) zonesInPlay.MoveCardTo(token, ZoneType.Exile);
+                            else Majik.Core.Primitives.Fx.MoveToExile(token);
                         });
 
                     var delayed = new DelayedTriggeredAbility(
                         source: aura,
-                        controller: controller,
+                        controller: you, // CR 603.7d
+                        about: About.Objects(token),
                         condition: new EventTriggerCondition<StepStartedEvent>(
                             (e, _) => e.StepType == StepStateType.End
                                       && e.Timestamp > resolvedAt),
@@ -286,22 +270,4 @@ public static class SplinterTwinFactory
             costs: costs,
             effects: new IEffect[] { effect });
     }
-}
-
-/// <summary>
-/// Internal extension carrier: hangs the grant lifecycle off the aura so
-/// tests / runtime can call <c>Sync()</c> after a manual
-/// <see cref="Permanent.AttachTo"/> (since the bus-driven path only
-/// re-syncs on the aura's own <see cref="CardMovedEvent"/>).
-/// </summary>
-public static class SplinterTwinLifecycleAccessor
-{
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<
-        Enchantment, AttachedAuraAbilityGrantStaticEffect> _lifecycles = new();
-
-    public static void SetLifecycle(Enchantment aura, AttachedAuraAbilityGrantStaticEffect lifecycle)
-        => _lifecycles.AddOrUpdate(aura, lifecycle);
-
-    public static AttachedAuraAbilityGrantStaticEffect? GetLifecycle(Enchantment aura)
-        => _lifecycles.TryGetValue(aura, out var l) ? l : null;
 }

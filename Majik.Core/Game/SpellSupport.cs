@@ -44,7 +44,7 @@ public static class SpellSupport
         ICard card, Player caster, Func<ICard, Player, SpellDefinition?>? definitions)
     {
         if (definitions is null) return false;
-        if (!card.HasType(CardType.Instant) && !card.HasType(CardType.Sorcery)) return false;
+        if (!CurrentTypes.HasType(card, CardType.Instant) && !CurrentTypes.HasType(card, CardType.Sorcery)) return false;
         return definitions(card, caster) is null;
     }
 
@@ -52,9 +52,8 @@ public static class SpellSupport
 
     private static readonly Lazy<(Func<ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?>? Resolve, Player Caster)> GameDefinitions = new(() =>
     {
-        var caster = new Player("Caster");
-        var services = Majik.Core.CardData.GameServices.Scratch(() => new[] { caster });
-        return (Majik.Core.CardData.SpellDefinitionResolverFactory.Create(new Majik.Core.CardData.EmbeddedCardRepository(), services), caster);
+        var game = GameBuilder.BuildDetached("Caster");
+        return (Majik.Core.CardData.SpellDefinitionResolverFactory.Create(new Majik.Core.CardData.EmbeddedCardRepository(), game.Services), game.Players[0]);
     });
 
     /// <summary>
@@ -69,7 +68,7 @@ public static class SpellSupport
     public static bool HasADefinitionInAGame(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        if (!card.HasType(CardType.Instant) && !card.HasType(CardType.Sorcery)) return true;
+        if (!CurrentTypes.HasType(card, CardType.Instant) && !CurrentTypes.HasType(card, CardType.Sorcery)) return true;
         return CastableByName.GetOrAdd(card.Name, _ =>
         {
             var (resolve, caster) = GameDefinitions.Value;

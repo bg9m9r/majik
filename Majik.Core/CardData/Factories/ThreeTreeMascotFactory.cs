@@ -2,7 +2,6 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 
@@ -58,26 +57,9 @@ namespace Majik.Core.CardData.Factories;
 ///        (<c>tapsAsCost: false</c>) with the {1} paid via
 ///        <c>additionalCostPayer</c> (the same way Shimmering Grotto pays its
 ///        {1} rider). The creature stays untapped.
-///   <b>"Activate only once each turn"</b> (CR 602.5e) is a single per-turn
-///   lock (<c>int[1] { 0 }</c>) SHARED across all five colour slots — the
-///   ability is one printed ability with five colour modes, so activating any
-///   colour consumes the turn's single use. The <c>canActivateCheck</c> gates
-///   on <c>usedThisTurn[0] == 0 &amp;&amp; ManaPool.CanPay({1})</c>; the
-///   <c>additionalCostPayer</c> deducts {1} and flips the lock; the
-///   <see cref="TurnStartedEvent"/> handler installed by the
-///   <c>(owner, eventBus)</c> overload resets it at the start of each new turn
-///   (CR 500.1).
-///
-/// ## Wiring overloads
-/// - <see cref="Create(Player)"/> — shape only. The mana ability is attached
-///   with the per-turn gate active but the closure is never reset — first
-///   activation succeeds, subsequent activations within the same lifetime are
-///   blocked. Suitable for dispatcher / structural tests and single-turn
-///   scenarios. This is the overload <see cref="NamedCardFactory"/> dispatches
-///   to.
-/// - <see cref="Create(Player, IEventBus?)"/> — fully wired. The per-turn
-///   activation lock is reset at the start of every turn (CR 500.1) — mirrors
-///   <see cref="WallOfRootsFactory"/>.
+///   <b>"Activate only once each turn"</b> (CR 602.5b) is
+///   <see cref="ManaAbility.OnceEachTurnLine"/>, one line SHARED across all five
+///   colour slots, so using any colour uses the turn's single activation.
 ///
 /// ## Deferred (v1 gaps)
 /// - Activation of a colour mode requires {1} to already be in the mana pool.
@@ -91,29 +73,9 @@ public static class ThreeTreeMascotFactory
 {
     public const string CardName = "Three Tree Mascot";
     public const string Slug = "three-tree-mascot";
+    private const string OnceEachTurnLine = "{1}: Add one mana of any color.";
 
-    /// <summary>
-    /// Construct Three Tree Mascot with no event bus wiring. The
-    /// once-per-turn activation gate is attached but the closure is never
-    /// reset — first activation succeeds, subsequent activations within the
-    /// same Creature lifetime are blocked. Suitable for card-shape /
-    /// dispatcher tests and single-turn scenarios. This is the overload
-    /// <see cref="NamedCardFactory"/> dispatches to.
-    /// </summary>
-    public static Creature Create(Player owner) => Create(owner, eventBus: null);
-
-    /// <summary>
-    /// Construct Three Tree Mascot with optional <see cref="TurnStartedEvent"/>
-    /// reset wiring. When <paramref name="eventBus"/> is supplied, the
-    /// per-turn activation lock is reset at the start of every turn
-    /// (CR 500.1) — mirrors <see cref="WallOfRootsFactory"/>.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="eventBus">Event bus that publishes
-    /// <see cref="TurnStartedEvent"/>. May be null — the closure is then never
-    /// reset and a second-activation-same-turn test is the only path the gate
-    /// exercises.</param>
-    public static Creature Create(Player owner, IEventBus? eventBus)
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -141,21 +103,14 @@ public static class ThreeTreeMascotFactory
         card.AddAbility(new KeywordAbility("Changeling", card, owner));
 
         // ----------------------------------------------------------------
-        // Per-turn activation lock (CR 602.5e — "Activate only once each
-        // turn"). A SINGLE lock shared across all five colour slots: the
-        // printed ability is one ability with five colour modes, so
-        // activating any colour consumes the turn's single use.
-        // ----------------------------------------------------------------
-        var usedThisTurn = new int[] { 0 };
-
-        // ----------------------------------------------------------------
         // "{1}: Add one mana of any color." — five ManaAbility instances
         // (one per WUBRG), same any-colour fan-out as Shimmering Grotto /
         // Mana Confluence. There is NO {T} component, so each slot is built
         // on the no-tap overload (tapsAsCost: false): the {1} is paid via
         // additionalCostPayer (CR 605.1 — the {1} cost is paid as part of
-        // activation), and the same call flips the shared per-turn lock.
-        //   canActivateCheck: not used this turn AND controller can pay {1}.
+        // activation).
+        // CR 602.5b — "Activate only once each turn": the printed ability is
+        // one ability, so the five slots share its line.
         // ----------------------------------------------------------------
         var oneGeneric = ManaCost.Parse("1");
         foreach (var color in new[] { "W", "U", "B", "R", "G" })
@@ -165,25 +120,14 @@ public static class ThreeTreeMascotFactory
                 source: card,
                 controller: owner,
                 manaGenerated: mana,
-                canActivateCheck: () =>
-                    usedThisTurn[0] == 0 &&
-                    (card.Controller ?? owner).ManaPool.CanPay(oneGeneric),
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: oneGeneric), p =>
-                {
-                    p.PayMana(oneGeneric);
-                    usedThisTurn[0] = 1;
-                }),
-                tapsAsCost: false));
-        }
-
-        // CR 500.1 — reset the per-turn activation lock at the start of each
-        // turn. Mirrors WallOfRootsFactory's TurnStartedEvent subscription.
-        // When no event bus is supplied the closure remains permanently set
-        // after the first activation — acceptable for shape / single-turn
-        // tests.
-        if (eventBus != null)
-        {
-            eventBus.Subscribe<TurnStartedEvent>(_ => usedThisTurn[0] = 0);
+                canActivateCheck: static () => true,
+                // The ability pays the declared {1} from the pool and refuses
+                // without it (#4492).
+                additionalCostPayer: ManaAbilityCosts.PayMana(oneGeneric),
+                tapsAsCost: false)
+            {
+                OnceEachTurnLine = OnceEachTurnLine,
+            });
         }
 
         return card;

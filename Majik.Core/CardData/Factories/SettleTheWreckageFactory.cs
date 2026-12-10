@@ -1,9 +1,11 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -26,9 +28,9 @@ namespace Majik.Core.CardData.Factories;
 ///    (CR 506.2 — attacking creatures are the creatures declared as
 ///    attackers this combat that haven't been removed from combat) via
 ///    the caller-supplied <c>attackerLookup</c>. Production callers feed
-///    this from <see cref="Majik.Core.Combat.CombatManager.CurrentCombat"/>'s
-///    <see cref="Majik.Core.Combat.Combat.Attackers"/> list filtered to
-///    that player; tests inject the list directly.
+///    this from the game's combat
+///    (<see cref="Majik.Core.Combat.CombatStatus.AttackingCreatures"/>);
+///    tests inject the list directly.
 /// 2. Exile each attacker via <see cref="OracleSpellBinder.MoveToExile"/>
 ///    (CR 701.18 — exile from battlefield). MoveToExile is a non-destroy
 ///    move, so indestructible / regeneration DO NOT gate exile (CR 702.12b).
@@ -82,18 +84,15 @@ public static class SettleTheWreckageFactory
 
     /// <summary>
     /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>).
-    /// CR 506.2 — the attacking creatures are read from the live combat
-    /// membership at resolution.
+    /// CR 506.2 — the attacking creatures are read from the game's combat at
+    /// resolution.
     /// </summary>
     public static SpellDefinition Definition(Majik.Core.CardData.SpellTemplates.SpellBindContext ctx) =>
-        BuildSpellDefinition(ctx.Resolver, player =>
-        {
-            var combat = Majik.Core.Combat.CombatMembershipRegistryProvider.Current;
-            return combat.AttackingOrBlocking()
+        BuildSpellDefinition(ctx.Resolver, static player =>
+            Majik.Core.Combat.CombatStatus.AttackingCreatures(player)
                 .OfType<Creature>()
-                .Where(c => combat.IsAttacking(c) && ReferenceEquals(c.Controller, player))
-                .ToList();
-        });
+                .Where(c => ReferenceEquals(c.Controller, player))
+                .ToList());
 
     /// <summary>
     /// Build the <see cref="SpellDefinition"/> used when Settle the
@@ -106,9 +105,8 @@ public static class SettleTheWreckageFactory
     /// <see cref="GameContext"/> (chosen target → live game object).</param>
     /// <param name="attackerLookup">Returns the attacking creatures the
     /// argument player controls right now. Production callers wire this
-    /// from <see cref="Majik.Core.Combat.CombatManager.CurrentCombat"/>'s
-    /// <see cref="Majik.Core.Combat.Combat.Attackers"/> filtered to the
-    /// argument player's <see cref="Creature.Controller"/>. Tests inject
+    /// from the game's combat
+    /// (<see cref="Majik.Core.Combat.CombatStatus.AttackingCreatures"/>). Tests inject
     /// the list directly. Returning null / empty means no attackers —
     /// the spell still resolves (CR 608.2 — partial resolution) but no
     /// tutor is offered (N = 0).</param>
@@ -124,14 +122,14 @@ public static class SettleTheWreckageFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target player", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             },
             EffectFactory: chosen =>
             {
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Settle the Wreckage: exile attackers + basic-land tutor", () =>
+                    new Effect("Settle the Wreckage: exile attackers + basic-land tutor", async ctx =>
                     {
                         // CR 608.2b — illegal-target fizzle is handled by
                         // the cast flow; guard defensively.
@@ -166,7 +164,7 @@ public static class SettleTheWreckageFactory
                         var n = attackers.Count;
                         if (n <= 0) return;
 
-                        TutorBasicLandsTapped(victim, n);
+                        await TutorBasicLandsTappedAsync(ctx, victim, n).ConfigureAwait(false);
                     }),
                 };
             });
@@ -181,11 +179,10 @@ public static class SettleTheWreckageFactory
     /// to multiple picks. Each picked basic goes to the battlefield
     /// tapped; the library is shuffled once at the end (CR 701.20a).
     /// </summary>
-    private static void TutorBasicLandsTapped(Player player, int count)
+    private static async ValueTask TutorBasicLandsTappedAsync(ResolutionContext ctx, Player player, int count)
     {
         if (count <= 0) return;
 
-        var agent = AgentRegistry.Get(player);
         var picked = 0;
 
         for (var i = 0; i < count; i++)
@@ -195,9 +192,11 @@ public static class SettleTheWreckageFactory
                 .ToList();
             if (candidates.Count == 0) break;
 
-            ICard? pick = agent != null
-                ? agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card")
-                    .GetAwaiter().GetResult()
+            ICard? pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, null, candidates,
+                    "basic land card", ctx.Ct)
+                    .ConfigureAwait(false)
                 : candidates[0];
 
             // CR 701.19a — decline is legal mid-search. Stop offering
@@ -205,14 +204,7 @@ public static class SettleTheWreckageFactory
             // "search for up to N" once they decide to stop).
             if (pick == null) break;
 
-            player.Zones.Library.RemoveCard(pick);
-            player.Zones.Battlefield.AddCard(pick);
-            pick.SetZone(ZoneType.Battlefield);
-            pick.SetController(player);
-            if (pick is Permanent perm)
-            {
-                if (!perm.IsTapped) perm.Tap();
-            }
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(pick, player, Majik.Core.Services.ZoneServiceRegistry.Get(player));
             picked++;
         }
 

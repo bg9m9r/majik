@@ -2,9 +2,11 @@ using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.CardData.SpellTemplates;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
@@ -76,13 +78,15 @@ public sealed class RedirectTemplate : ISpellTemplate
             // resolves.
             TargetRequests: new[]
             {
-                new TargetRequest("target spell with a single target", 1, 1, Array.Empty<object>(),
-                    BotIntent.Protection | BotIntent.Removal,
-                    CandidateGatherer: g => g.Stack.GetAll()
-                        .OfType<Majik.Core.Spells.Spell>()
-                        .Where(s => s.ChosenTargets.Count == 1)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target spell with a single target",
+                        static view => view.Game.Stack.GetAll()
+                            .OfType<Majik.Core.Spells.Spell>()
+                            .Where(s => s.ChosenTargets.Count == 1)
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Protection | BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -95,17 +99,27 @@ public sealed class RedirectTemplate : ISpellTemplate
                         if (picked is not Majik.Core.Spells.Spell spell
                             || !stack.GetAll().Contains(spell)
                             || spell.ChosenTargets.Count != 1) return;
-                        if (rc.Agent is null || rc.Game is null) return;
+                        if (rc.Game is null || !rc.Decisions.IsSeated(rc.Controller)) return;
 
                         // CR 115.7 — only to a legal target for that spell;
                         // with none, the target stays.
                         var pool = spell.CandidatesForTarget(0, rc.Game);
                         var legal = pool.Where(c => spell.IsLegalNewTarget(0, c, rc.Game)).ToList();
                         if (legal.Count == 0) return;
-                        var request = new TargetRequest(
-                            $"new target for {spell.Card.Name}", 1, 1, legal,
-                            BotIntent.Protection | BotIntent.Removal);
-                        var chosen = await rc.Agent.ChooseTargetsAsync(rc.Game, request, rc.Ct).ConfigureAwait(false);
+                        var request = TargetRequest.For(
+                                TargetSpec.Among($"new target for {spell.Card.Name}", legal),
+                                BotIntent.Protection | BotIntent.Removal);
+                        var chosen = await rc.Decisions.Ask(new ChooseTargets(
+                            rc.Controller,
+                            new DecisionContext(DecisionReason.Targets, request.Description)
+                            {
+                                View = rc.Game,
+                                Intent = request.Intent,
+                            },
+                            request)
+                        {
+                            Terms = new TargetTerms(request.Spec, new TargetChooser(rc.Controller)),
+                        }, rc.Ct).ConfigureAwait(false);
                         if (chosen.Count > 0) spell.TryRedirectTarget(0, chosen[0], rc.Game);
                     }),
                 };

@@ -141,7 +141,8 @@ public static class DelverOfSecretsFactory
                 if (card.Zone != ZoneType.Battlefield) return;
                 if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
 
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = rc.You(card);
                 var top = controller.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return;  // CR 701.19 — looking at empty library is a no-op.
 
@@ -168,7 +169,7 @@ public static class DelverOfSecretsFactory
             effects: new IEffect[] { upkeepEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
-        card.AddAbility(trigger);
+        card.AddFrontFaceAbility(trigger);
 
         // Live registration with TriggerManager so the bus actually surfaces
         // the trigger as pending when an Upkeep step starts.

@@ -58,12 +58,19 @@ public static class UnsupportedSpells
         StringComparer.Ordinal,
         new[]
         {
-            "All Is Dust",
+            "Cabal Ritual",
+            "Cabal Therapy",
             "Call to the Netherworld",
             "Consult the Star Charts",
             "Dead of Winter",
+            "Decree of Pain",
             "Desperate Ritual",
+            "Dig Through Time",
+            // #4916 — the template's target phrase is not the printed one (#4908): refused, not offered wider or narrower.
+            "Distress",
+            "Divest",
             "Engulf the Shore",
+            "Exhume",
             "Galvanic Relay",
             "Irencrag Feat",
             "Lead the Stampede",
@@ -71,13 +78,19 @@ public static class UnsupportedSpells
             "Meltdown",
             "Memory Deluge",
             "Past in Flames",
+            "Ponder",
+            "Reanimate",
             "Reckless Impulse",
             "Reforge the Soul",
+            "Rite of Flame",
             "Scapeshift",
+            "Show and Tell",
             "Terminus",
             "Terror Tide",
             "Through the Breach",
+            "Wheel of Fortune",
             "Wrenn's Resolve",
+            "Yawgmoth's Will",
             "Zealous Persecution"
         });
 

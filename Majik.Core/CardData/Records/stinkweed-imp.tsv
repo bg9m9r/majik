@@ -1,0 +1,6 @@
+card	line	proved by	text
+Stinkweed Imp	hash	0cee6324fba5934e	
+Stinkweed Imp	0	-	{2}{B} Creature — Imp 1/2
+Stinkweed Imp	1	family:combat-keyword(flying)	Flying
+Stinkweed Imp	2	-	Whenever this creature deals combat damage to a creature, destroy that creature.
+Stinkweed Imp	3	-	Dredge 5

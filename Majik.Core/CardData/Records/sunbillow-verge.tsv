@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sunbillow Verge	hash	d37e8501b462bc7d	
+Sunbillow Verge	0	-	(no mana cost) Land
+Sunbillow Verge	1	family:tap-for-mana(W)	{T}: Add {W}.
+Sunbillow Verge	2	-	{T}: Add {R}. Activate only if you control a Mountain or a Plains.

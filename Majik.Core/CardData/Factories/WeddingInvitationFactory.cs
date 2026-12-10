@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -37,12 +38,12 @@ namespace Majik.Core.CardData.Factories;
 ///   loss flagged via the SBA path, CR 704.5c). Same cantrip path as every
 ///   ETB-draw artifact (Bygone Bishop's Clue, Faerie Mastermind).
 /// - <b>"Target creature can't be blocked this turn" — CR 509.1c</b>: a
-///   single-target <see cref="CombatRestrictionEffect"/> with
+///   single-target <c>RuleEffects.Cant</c> with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/>, EOT-scoped (CR 514.2) —
 ///   the same restriction Slip Through Space / Rogue's Passage install.
 /// - <b>Vampire lifelink rider — CR 613.1c</b>: when the chosen target has the
 ///   <see cref="CardSubtype.Vampire"/> subtype, a Layer-6
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Lifelink") is also
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Lifelink") is also
 ///   registered on the target (mirrors Heliod, Sun-Crowned's lifelink grant).
 ///
 /// ## Implemented (v1)
@@ -130,9 +131,9 @@ public static class WeddingInvitationFactory
         // draw routes through Fx.DrawCards (replacement-aware; empty-library
         // loss flagged by the SBA path, CR 704.5c).
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: draw a card on enter (CR 121.1)",
-            () => Fx.DrawCards(card.Controller ?? owner, 1));
+            ctx => Fx.DrawCards(ctx.You(card), 1));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -171,7 +172,7 @@ public static class WeddingInvitationFactory
 
                 // CR 509.1c — "can't be blocked this turn" (EOT default, CR 514.2).
                 target.ActiveEffects.Register(
-                    new CombatRestrictionEffect(
+                    RuleEffects.Cant(
                         CombatRestriction.CannotBeBlocked, target));
 
                 // CR 613.1c — "If it's a Vampire, it also gains lifelink until
@@ -180,7 +181,7 @@ public static class WeddingInvitationFactory
                 if (target.HasSubtype(CardSubtype.Vampire))
                 {
                     target.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(target, LifelinkKeyword));
+                        AbilityEffects.GrantUntilEndOfTurn(target, LifelinkKeyword));
                 }
             });
 
@@ -194,25 +195,12 @@ public static class WeddingInvitationFactory
                 // (CostPayment → cost.Pay) publishes PermanentSacrificedEvent;
                 // the closure's SacrificeSelf is the bus-aware fallback for the
                 // resolve-only dispatcher/test path.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { resolveEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CombatTrick,
-                    // Live gatherer: every creature on the battlefield across
-                    // all players (no further restriction — any creature is a
-                    // legal target).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.CombatTrick, bringsItsPool: true),
             });
 
         card.AddAbility(ability);
@@ -223,8 +211,7 @@ public static class WeddingInvitationFactory
     /// <summary>
     /// CR 701.16 — move <paramref name="card"/> from the battlefield to its
     /// owner's graveyard. Idempotent. When <paramref name="eventBus"/> is
-    /// supplied the move routes through <see cref="Fx.Sacrifice(ICard, Player,
-    /// IEventBus)"/>, publishing a <see cref="PermanentSacrificedEvent"/>
+    /// supplied the move routes through <see cref="Fx.Sacrifice(ICard)"/>, publishing a <see cref="PermanentSacrificedEvent"/>
     /// (CR 701.16a). In the live activation path the cost already moved the
     /// card, so this closure no-ops (single publish either way).
     /// </summary>
@@ -234,7 +221,7 @@ public static class WeddingInvitationFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

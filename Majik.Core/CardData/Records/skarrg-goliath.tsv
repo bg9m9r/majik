@@ -1,0 +1,5 @@
+card	line	proved by	text
+Skarrg Goliath	hash	64f5de74e4c508a6	
+Skarrg Goliath	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6}{G}{G} Creature — Beast 9/9
+Skarrg Goliath	1	family:combat-keyword(trample)	Trample
+Skarrg Goliath	2	family:zone-ability(hand;{5}{G}{G};Discard this card)	Bloodrush — {5}{G}{G}, Discard this card: Target attacking creature gets +9/+9 and gains trample until end of turn.

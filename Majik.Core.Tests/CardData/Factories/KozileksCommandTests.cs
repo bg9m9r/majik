@@ -11,6 +11,7 @@ using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -52,7 +53,7 @@ public class KozileksCommandTests
             ModeIndex: modes.Length > 0 ? modes[0] : null,
             X: x,
             Targets: targets,
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: players,
             ModeIndexes: modes);
 
@@ -229,10 +230,7 @@ public class KozileksCommandTests
 
         kc.Name.Should().Be("Kozilek's Command");
         kc.HasType(CardType.Instant).Should().BeTrue();
-        // CR 205.3 — Kindred/Tribal was removed by the 2024 errata; the seed
-        // type line is "Instant — Eldrazi" and the engine no longer stamps
-        // the Tribal card type. The Eldrazi subtype rides on the spell.
-        kc.HasType(CardType.Tribal).Should().BeFalse();
+        kc.HasType(CardType.Kindred).Should().BeTrue("CR 308");
         kc.HasSubtype(CardSubtype.Eldrazi).Should().BeTrue();
         // {X}{C}{C} is colorless (CR 105.2c).
         CardColors.GetColors(kc).Should().BeEmpty();

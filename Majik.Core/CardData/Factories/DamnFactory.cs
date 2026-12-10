@@ -5,7 +5,9 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -146,7 +148,7 @@ public static class DamnFactory
                         () =>
                         {
                             var seen = new HashSet<Creature>();
-                            foreach (var pl in players)
+                            foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                             {
                                 foreach (var c in pl.Zones.Battlefield.GetCards()
                                              .OfType<Creature>()
@@ -171,11 +173,7 @@ public static class DamnFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -188,7 +186,7 @@ public static class DamnFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             // CR 701.7 — Destroy. "A creature destroyed this

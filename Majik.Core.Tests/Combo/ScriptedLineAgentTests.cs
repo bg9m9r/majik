@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combo;
 
@@ -19,6 +20,8 @@ namespace Majik.Core.Tests.Combo;
 /// </summary>
 public sealed class ScriptedLineAgentTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public async Task UnscriptedTargetPrompt_Throws()
     {
@@ -98,18 +101,18 @@ public sealed class ScriptedLineAgentTests
 
     // A GameContext where Self is the active player, in a main phase, empty
     // stack — the sorcery-speed window the scripted line runs in.
-    private static GameContext OwnMainWindow() => OwnWindow(StepStateType.PreCombatMain);
+    private GameContext OwnMainWindow() => OwnWindow(StepStateType.PreCombatMain);
 
-    private static GameContext OwnWindow(StepStateType step)
+    private GameContext OwnWindow(StepStateType step)
     {
-        var me = new Player("Me", 20);
-        var opp = new Player("Opp", 20);
+        var me = _game.Alice;
+        var opp = _game.Bob;
         return new GameContext(
             self: me,
             allPlayers: new[] { me, opp },
             activePlayer: me,
             turnNumber: 1,
             currentPhase: step,
-            stack: new Majik.Core.Stack.Stack());
+            stack: _game.Services.Stack);
     }
 }

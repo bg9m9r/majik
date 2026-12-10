@@ -13,6 +13,8 @@ using Majik.Core.Spells;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -233,48 +235,47 @@ public class SheoldredsEdictFactoryTests
     [Fact]
     public void Mode0_WithEventBus_PublishesPermanentSacrificedEvent_PerAffectedOpponent()
     {
-        var bobBear   = SeedCreature(_bob, "Runeclaw Bear", isToken: false);
-        var carolBear = SeedCreature(_carol, "Grizzly Bears", isToken: false);
-
-        var bus = new EventBus();
-        var sacrificed = new List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
+        var game = new TestGame(carol: new());
+        var (alice, bob, carol) = (game.Alice, game.Bob, game.Carol);
+        var bobBear   = game.Place(bob, "Runeclaw Bear");
+        var carolBear = game.Place(carol, "Grizzly Bears");
+        var sacrificed = game.Record<PermanentSacrificedEvent>();
 
         var def = SheoldredsEdictFactory.BuildDefinition(
-            _alice, AllPlayers(), agent: null, eventBus: bus);
+            alice, game.Players, agent: null, eventBus: game.Services.EventBus);
 
-        Run(def, SheoldredsEdictFactory.ModeNontokenCreature);
+        RunIn(game, def, SheoldredsEdictFactory.ModeNontokenCreature);
 
         // Each affected opponent (Bob, Carol) sacrificed a nontoken creature →
         // two events, each crediting the controlling opponent (CR 701.16a).
         // The caster (Alice) is excluded from "each opponent".
         sacrificed.Should().HaveCount(2);
         sacrificed.Should().Contain(ev =>
-            ev.SacrificedCard == bobBear && ev.SacrificingPlayer == _bob && !ev.WasToken);
+            ev.SacrificedCard == bobBear && ev.SacrificingPlayer == bob && !ev.WasToken);
         sacrificed.Should().Contain(ev =>
-            ev.SacrificedCard == carolBear && ev.SacrificingPlayer == _carol && !ev.WasToken);
+            ev.SacrificedCard == carolBear && ev.SacrificingPlayer == carol && !ev.WasToken);
     }
 
     [Fact]
     public void Mode1_WithEventBus_TokenSacrifice_FlagsWasToken()
     {
-        var bobToken = SeedCreature(_bob, "Zombie Token", isToken: true);
-
-        var bus = new EventBus();
-        var sacrificed = new List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
+        var game = new TestGame(carol: new());
+        var (alice, bob) = (game.Alice, game.Bob);
+        var bobToken = (Creature)game.Place(bob, "Grizzly Bears");
+        bobToken.MarkAsToken();
+        var sacrificed = game.Record<PermanentSacrificedEvent>();
 
         var def = SheoldredsEdictFactory.BuildDefinition(
-            _alice, AllPlayers(), agent: null, eventBus: bus);
+            alice, game.Players, agent: null, eventBus: game.Services.EventBus);
 
-        Run(def, SheoldredsEdictFactory.ModeCreatureToken);
+        RunIn(game, def, SheoldredsEdictFactory.ModeCreatureToken);
 
         // CR 111.7 — token-ness snapshotted before the move; the event carries
         // WasToken=true so a nontoken-only payoff (It That Betrays) skips it.
         sacrificed.Should().ContainSingle()
             .Which.Should().Match<PermanentSacrificedEvent>(ev =>
                 ev.SacrificedCard == bobToken
-                && ev.SacrificingPlayer == _bob
+                && ev.SacrificingPlayer == bob
                 && ev.WasToken);
     }
 
@@ -290,8 +291,19 @@ public class SheoldredsEdictFactoryTests
             ModeIndex: mode,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: AllPlayers());
+        foreach (var e in def.EffectFactory(chosen)) e.Execute();
+    }
+
+    private static void RunIn(TestGame game, SpellDefinition def, int mode)
+    {
+        var chosen = new ChosenSpellParams(
+            ModeIndex: mode,
+            X: null,
+            Targets: Array.Empty<IReadOnlyList<object>>(),
+            Mana: PaymentPlan.Empty,
+            AllPlayers: game.Players);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 

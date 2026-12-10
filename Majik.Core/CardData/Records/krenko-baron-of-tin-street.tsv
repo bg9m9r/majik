@@ -1,0 +1,6 @@
+card	line	proved by	text
+Krenko, Baron of Tin Street	hash	0e1e069445612076	
+Krenko, Baron of Tin Street	0	-	{2}{R} Legendary Creature — Goblin 3/3
+Krenko, Baron of Tin Street	1	family:combat-keyword(haste)	Haste
+Krenko, Baron of Tin Street	2	-	{T}, Sacrifice an artifact: Put a +1/+1 counter on each Goblin you control.
+Krenko, Baron of Tin Street	3	-	Whenever an artifact is put into a graveyard from the battlefield, you may pay {R}. If you do, create a 1/1 red Goblin creature token. It gains haste until end of turn.

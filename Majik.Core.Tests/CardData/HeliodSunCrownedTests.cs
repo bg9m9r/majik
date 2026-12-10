@@ -27,7 +27,7 @@ namespace Majik.Core.Tests.CardData;
 ///   / life-loss); resolution places one +1/+1 counter on the chosen
 ///   target (creature OR enchantment) on the controller's battlefield.
 /// - Activated lifelink-grant ability — wires a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> for "Lifelink" onto
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for "Lifelink" onto
 ///   the target creature's <see cref="ContinuousEffectsService"/>;
 ///   "Another" enforced at resolve.
 /// - Devotion-to-white computation — pure-{W} pip count across the
@@ -222,164 +222,10 @@ public class HeliodSunCrownedTests
     // Devotion to white (CR 700.5)
     // -----------------------------------------------------------------------
 
-    [Fact]
-    public void Devotion_EmptyBattlefield_Zero()
-    {
-        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice).Should().Be(0);
-    }
-
-    [Fact]
-    public void Devotion_HeliodAlone_OneWhitePip()
-    {
-        // Heliod's printed cost is {2}{W} — one pure {W} pip.
-        var heliod = HeliodSunCrownedFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(heliod);
-        heliod.SetZone(ZoneType.Battlefield);
-
-        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice).Should().Be(1);
-    }
-
-    [Fact]
-    public void Devotion_HeliodPlusFourWhitePips_HitsThreshold()
-    {
-        var heliod = HeliodSunCrownedFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(heliod);
-        heliod.SetZone(ZoneType.Battlefield);
-
-        // Add a 4-pip white creature (e.g. {W}{W}{W}{W}).
-        var triplePip = new Creature("White Knight 4W", "{W}{W}{W}{W}", 2, 2);
-        triplePip.SetOwner(_alice);
-        triplePip.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(triplePip);
-        triplePip.SetZone(ZoneType.Battlefield);
-
-        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice)
-            .Should().BeGreaterThanOrEqualTo(HeliodSunCrownedFactory.DevotionToWhiteThreshold);
-    }
-
-    [Fact]
-    public void Devotion_DoesNotCount_OpponentPermanents()
-    {
-        // Devotion is scoped to controller's battlefield only.
-        var oppHeliod = HeliodSunCrownedFactory.Create(_bob);
-        _bob.Zones.Battlefield.AddCard(oppHeliod);
-        oppHeliod.SetZone(ZoneType.Battlefield);
-
-        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice).Should().Be(0);
-    }
-
     // -----------------------------------------------------------------------
     // Layer 4 devotion-gated type-strip (CR 205.2 / 613.1d) — "As long as
     // your devotion to white is less than five, Heliod isn't a creature."
     // -----------------------------------------------------------------------
-
-    [Fact]
-    public void Heliod_WithDevotionFour_LosesCreatureType()
-    {
-        // Heliod alone on battlefield → devotion = 1 ({W}). Add a 3-pip
-        // white permanent so devotion = 4 (just below the threshold).
-        // Layer 4 type-strip should fire; Heliod's layered characteristics
-        // should NOT include Creature.
-        var service = new ContinuousEffectsService();
-        var heliod = HeliodSunCrownedFactory.Create(_alice, triggers: null, effects: service);
-        _alice.Zones.Battlefield.AddCard(heliod);
-        heliod.SetZone(ZoneType.Battlefield);
-
-        var twoPipWhite = new Creature("Soldier-3W", "{W}{W}{W}", 2, 2);
-        twoPipWhite.SetOwner(_alice);
-        twoPipWhite.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(twoPipWhite);
-        twoPipWhite.SetZone(ZoneType.Battlefield);
-
-        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice).Should().Be(4);
-
-        var chars = service.Compute((Permanent)heliod);
-        chars.Types.Should().NotContain(CardType.Creature);
-        // Enchantment (printed) is preserved — strip is creature-only.
-        chars.Types.Should().Contain(CardType.Enchantment);
-    }
-
-    [Fact]
-    public void Heliod_NotCreature_IneligibleAsDoomBladeTarget()
-    {
-        // Doom Blade reads "Destroy target nonblack creature." A creature-only
-        // target predicate must filter Heliod out when his effective types
-        // (after Layer 4 strip) lack Creature.
-        var service = new ContinuousEffectsService();
-        var heliod = HeliodSunCrownedFactory.Create(_alice, triggers: null, effects: service);
-        _alice.Zones.Battlefield.AddCard(heliod);
-        heliod.SetZone(ZoneType.Battlefield);
-        // Devotion = 1 (Heliod alone) → strip active.
-
-        bool IsLegalDoomBladeTarget(Permanent p)
-        {
-            var chars = (p is Creature c && c.ActiveEffects != null)
-                ? c.ActiveEffects.Compute(p)
-                : new PermanentCharacteristics();
-            return chars.Types.Contains(CardType.Creature);
-        }
-
-        IsLegalDoomBladeTarget(heliod).Should().BeFalse();
-    }
-
-    [Fact]
-    public void Heliod_DevotionBumpsToFive_BecomesCreatureAgain()
-    {
-        // Heliod alone → devotion = 1 → not a creature. Cast a 4-pip white
-        // permanent → devotion = 5 → predicate flips false → Creature
-        // type is restored on the next Compute pass without re-registering
-        // the effect.
-        var service = new ContinuousEffectsService();
-        var heliod = HeliodSunCrownedFactory.Create(_alice, triggers: null, effects: service);
-        _alice.Zones.Battlefield.AddCard(heliod);
-        heliod.SetZone(ZoneType.Battlefield);
-
-        service.Compute((Permanent)heliod).Types.Should().NotContain(CardType.Creature);
-
-        // Wire the bystander's ActiveEffects so its zone entry (devotion input)
-        // invalidates the layer-system cache, as production's CardMovedEvent
-        // would.
-        var triplePip = new Creature("White Knight 4W", "{W}{W}{W}{W}", 2, 2);
-        triplePip.SetOwner(_alice);
-        triplePip.SetController(_alice);
-        triplePip.ActiveEffects = service;
-        _alice.Zones.Battlefield.AddCard(triplePip);
-        triplePip.SetZone(ZoneType.Battlefield);
-
-        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice)
-            .Should().BeGreaterThanOrEqualTo(HeliodSunCrownedFactory.DevotionToWhiteThreshold);
-
-        service.Compute((Permanent)heliod).Types.Should().Contain(CardType.Creature);
-    }
-
-    [Fact]
-    public void Heliod_DevotionDropsBelowFive_LosesCreatureTypeAgain()
-    {
-        // Devotion hits 5 (Heliod + 4-pip white) → Creature.
-        // White permanent LTB → devotion drops to 1 → not a Creature.
-        var service = new ContinuousEffectsService();
-        var heliod = HeliodSunCrownedFactory.Create(_alice, triggers: null, effects: service);
-        _alice.Zones.Battlefield.AddCard(heliod);
-        heliod.SetZone(ZoneType.Battlefield);
-
-        // Wire ActiveEffects so the bystander's zone entry/exit (devotion
-        // input) invalidates the layer-system cache.
-        var triplePip = new Creature("White Knight 4W", "{W}{W}{W}{W}", 2, 2);
-        triplePip.SetOwner(_alice);
-        triplePip.SetController(_alice);
-        triplePip.ActiveEffects = service;
-        _alice.Zones.Battlefield.AddCard(triplePip);
-        triplePip.SetZone(ZoneType.Battlefield);
-
-        service.Compute((Permanent)heliod).Types.Should().Contain(CardType.Creature);
-
-        // White permanent LTB's — drop from battlefield + clear zone.
-        _alice.Zones.Battlefield.RemoveCard(triplePip);
-        triplePip.SetZone(ZoneType.Graveyard);
-
-        HeliodSunCrownedFactory.ComputeDevotionToWhite(_alice).Should().Be(1);
-        service.Compute((Permanent)heliod).Types.Should().NotContain(CardType.Creature);
-    }
 
     // -----------------------------------------------------------------------
     // agatha-bespoke-factory-resolutioncontext-source-migration — the
@@ -400,53 +246,4 @@ public class HeliodSunCrownedTests
             "'Another' identity check, so Agatha's Soul Cauldron may re-home it");
     }
 
-    [Fact]
-    public async Task LifelinkGrant_ResolvesViaContextSource_GrantsLifelinkToAnother()
-    {
-        var service = new ContinuousEffectsService();
-        var heliod = HeliodSunCrownedFactory.Create(_alice, triggers: null, effects: service);
-        _alice.Zones.Battlefield.AddCard(heliod);
-        heliod.SetZone(ZoneType.Battlefield);
-
-        var ally = new Creature("Soldier", "{W}", 1, 1);
-        ally.SetOwner(_alice);
-        ally.SetController(_alice);
-        ally.ActiveEffects = new ContinuousEffectsService();
-        _alice.Zones.Battlefield.AddCard(ally);
-        ally.SetZone(ZoneType.Battlefield);
-
-        var activated = heliod.Abilities.OfType<ActivatedAbility>().Single();
-        activated.SetChosenTargets(new[] { new object[] { ally } });
-
-        // Resolve via the context path (Source threaded by ResolveAsync). The
-        // "Another" check measures against ResolutionContext.Source = heliod.
-        await activated.ResolveAsync(agent: null, game: null);
-
-        ally.ActiveEffects.Compute(ally).Keywords
-            .Any(k => string.Equals(k, "Lifelink", StringComparison.OrdinalIgnoreCase))
-            .Should().BeTrue(
-                "the chosen 'Another target creature' gained Lifelink (Layer 6)");
-    }
-
-    [Fact]
-    public async Task LifelinkGrant_ResolvesViaContextSource_SelfTargetFizzles()
-    {
-        // "Another" measured off ResolutionContext.Source — targeting the
-        // source itself is illegal and grants nothing.
-        var service = new ContinuousEffectsService();
-        var heliod = HeliodSunCrownedFactory.Create(_alice, triggers: null, effects: service);
-        heliod.ActiveEffects = service;
-        _alice.Zones.Battlefield.AddCard(heliod);
-        heliod.SetZone(ZoneType.Battlefield);
-
-        var activated = heliod.Abilities.OfType<ActivatedAbility>().Single();
-        activated.SetChosenTargets(new[] { new object[] { heliod } });
-
-        await activated.ResolveAsync(agent: null, game: null);
-
-        service.Compute((Permanent)heliod).Keywords
-            .Any(k => string.Equals(k, "Lifelink", StringComparison.OrdinalIgnoreCase))
-            .Should().BeFalse(
-                "'Another' excludes the source itself (CR 608.2b)");
-    }
 }

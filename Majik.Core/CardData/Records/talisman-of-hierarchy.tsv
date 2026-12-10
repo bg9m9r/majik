@@ -1,0 +1,5 @@
+card	line	proved by	text
+Talisman of Hierarchy	hash	cc03940d784f1cfa	
+Talisman of Hierarchy	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Talisman of Hierarchy	1	family:tap-for-mana(C)	{T}: Add {C}.
+Talisman of Hierarchy	2	family:tap-for-mana-and-damage(W or B;1)	{T}: Add {W} or {B}. This artifact deals 1 damage to you.

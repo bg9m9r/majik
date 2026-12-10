@@ -1,0 +1,26 @@
+{
+  "properties": {
+    "detail": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "error": {
+      "type": "string"
+    },
+    "validation": {
+      "items": {
+        "type": "string"
+      },
+      "type": [
+        "null",
+        "array"
+      ]
+    }
+  },
+  "required": [
+    "error"
+  ],
+  "type": "object"
+}

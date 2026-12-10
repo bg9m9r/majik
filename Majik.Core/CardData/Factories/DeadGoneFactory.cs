@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -47,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "any target" burn (<see cref="FireFactory"/>), Dead's printed text is
 ///   creature-only, so players and planeswalkers are NOT legal recipients.
 /// - <b>Gone face</b> — return a <b>target creature you don't control</b> to
-///   its owner's hand (CR 701.10). The CandidateGatherer scopes to creatures
+///   its owner's hand (CR 701.10). The target filter scopes to creatures
 ///   controlled by a player OTHER than the caster (CR 109.5 — "you don't
 ///   control" excludes your own creatures); resolution re-checks legality
 ///   (CR 608.2b) — a creature that left the battlefield, became yours, or is
@@ -106,17 +107,7 @@ public static class DeadGoneFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Burn, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -128,7 +119,7 @@ public static class DeadGoneFactory
                         // CR 608.2b — only a creature still on the battlefield
                         // is a legal target; otherwise the spell fizzles.
                         var live = resolver(raw);
-                        if (live is Creature creature
+                        if (live is Permanent creature && creature.IsEffectivelyCreature()
                             && creature.Zone == ZoneType.Battlefield)
                         {
                             Fx.DealDamage(creature, DeadDamage);
@@ -160,20 +151,16 @@ public static class DeadGoneFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you don't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // CR 109.5 — "you don't control" = controlled by a player
-                    // OTHER than the caster.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, caster))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you don't control",
+                        static view => view.Game.AllPlayers
+                            .Where(p => !ReferenceEquals(p, view.Viewer))
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Bounce),
             },
             EffectFactory: chosen =>
             {
@@ -197,7 +184,7 @@ public static class DeadGoneFactory
     /// </summary>
     private static void ResolveBounce(object live, Player caster)
     {
-        if (live is not Creature target) return;
+        if (live is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         var controller = target.Controller;

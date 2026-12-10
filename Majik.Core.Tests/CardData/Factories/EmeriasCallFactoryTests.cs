@@ -12,6 +12,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport.Blocking;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -32,7 +34,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Front-face MDFC + token-creation + indestructible-grant analogue:
 ///   <see cref="AgadeemsAwakeningFactory"/> (MDFC front face shape),
 ///   <see cref="KrenkosCommandFactory"/> (TokenFactory.CreateOnBattlefield),
-///   <see cref="BorosCharmFactory"/> (GrantKeywordUntilEndOfTurnEffect for the
+///   <see cref="BorosCharmFactory"/> (AbilityEffects.GrantUntilEndOfTurn for the
 ///   indestructible grant; "until your next turn" is approximated as
 ///   until-end-of-turn — same posture as Karn the Great Creator / The One Ring).
 /// Back-face land analogue: <see cref="AgadeemTheUndercryptFactory"/>.
@@ -58,7 +60,7 @@ public class EmeriasCallFactoryTests : IDisposable
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
     // =========================================================================
     // Front face — identity + dispatch
@@ -320,7 +322,7 @@ public class EmeriasCallFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "enters untapped when the controller pays 3 life");
@@ -343,7 +345,7 @@ public class EmeriasCallFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue("enters tapped when agent declines");
         _alice.LifeTotal.Should().Be(20, "no life paid");
@@ -366,7 +368,7 @@ public class EmeriasCallFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after!.EntersTapped.Should().BeTrue(
             "can't pay 3 life with only 2 — enters tapped (CR 119.4)");
         _alice.LifeTotal.Should().Be(2, "no payment taken");
@@ -385,7 +387,7 @@ public class EmeriasCallFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after!.EntersTapped.Should().BeTrue("no agent → default decline → enters tapped");
         _alice.LifeTotal.Should().Be(20);
     }

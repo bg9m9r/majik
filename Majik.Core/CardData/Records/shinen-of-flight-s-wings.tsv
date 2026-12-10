@@ -1,0 +1,5 @@
+card	line	proved by	text
+Shinen of Flight's Wings	hash	9cda20918fb97b89	
+Shinen of Flight's Wings	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U} Creature — Spirit 3/3
+Shinen of Flight's Wings	1	family:combat-keyword(flying)	Flying
+Shinen of Flight's Wings	2	family:zone-ability(hand;{U};Discard this card)	Channel — {U}, Discard this card: Target creature gains flying until end of turn.

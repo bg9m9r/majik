@@ -164,37 +164,17 @@ public static class PrizedAmalgamFactory
                         // requirement — and short-circuits the duplicate-
                         // registration case where multiple ETB triggers
                         // queued multiple delayed triggers).
-                        if (card.Zone != ZoneType.Graveyard) return;
+                        if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
                         if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                        if (zoneServiceInPlay != null)
-                        {
-                            zoneServiceInPlay.MoveCard(
-                                card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
-                        }
-                        else
-                        {
-                            owner.Zones.Graveyard.RemoveCard(card);
-                            owner.Zones.Battlefield.AddCard(card);
-                            card.SetZone(ZoneType.Battlefield);
-                            card.SetController(owner);
-                            // Manual MarkEnteredBattlefield equivalent for
-                            // the raw-zone path is internal; we skip it
-                            // (raw-path is shape-only).
-                        }
-
-                        // Tapped-entry — apply AFTER the move so the
-                        // permanent is on the battlefield (CR 614 / Tap
-                        // requires battlefield zone).
-                        if (card.Zone == ZoneType.Battlefield && !card.IsTapped)
-                        {
-                            card.Tap();
-                        }
+                        // "tapped": the status it enters with (CR 110.5b).
+                        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(card, owner, zoneServiceInPlay);
                     });
 
                 var delayed = new DelayedTriggeredAbility(
                     source: card,
                     controller: owner,
+                    about: About.Objects(card),
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == StepStateType.End
                                   && e.Timestamp > registeredAt),

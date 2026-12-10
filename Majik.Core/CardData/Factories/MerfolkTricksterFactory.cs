@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -32,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   taps the target via <see cref="Permanent.Tap"/> (guarded — already-
 ///   tapped targets only get the lose-abilities rider; the printed "tap"
 ///   is a no-op when the target is already tapped), and registers a
-///   <see cref="LoseAllAbilitiesEffect"/> against the target creature's
+///   <see cref="AbilityEffects.LoseAll"/> against the target creature's
 ///   <see cref="Creature.ActiveEffects"/> with
 ///   <c>expiresAtEndOfTurn: true</c>. The Layer 6 strip (CR 613.6) scopes
 ///   to the target via reference-equality predicate and expires at the
@@ -50,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Single-arg dispatcher fallback</b>: when the target has no live
 ///   <see cref="ContinuousEffectsService"/> wired (shape-only tests), the
 ///   lose-abilities registration silently no-ops — same posture as
-///   Earthshaker Khenra's <see cref="CombatRestrictionEffect"/> grant.
+///   Earthshaker Khenra's <c>RuleEffects.Cant</c> grant.
 /// </summary>
 [CardName("Merfolk Trickster")]
 public static class MerfolkTricksterFactory
@@ -70,7 +71,7 @@ public static class MerfolkTricksterFactory
     /// battlefield + opponent-control recheck (CR 608.2b). When both pass:
     /// (1) the target is tapped via <see cref="Permanent.Tap"/> (guarded
     /// against already-tapped state — the printed "tap" is a no-op when
-    /// the target is already tapped); (2) a <see cref="LoseAllAbilitiesEffect"/>
+    /// the target is already tapped); (2) a <see cref="AbilityEffects.LoseAll"/>
     /// scoped to the target with <c>expiresAtEndOfTurn: true</c> is
     /// registered against the target's
     /// <see cref="Creature.ActiveEffects"/>. When the target has no live
@@ -100,9 +101,9 @@ public static class MerfolkTricksterFactory
         //   "When Merfolk Trickster enters, tap target creature an opponent
         //    controls. It loses all abilities until end of turn."
         TriggeredAbility? etbTrigger = null;
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             "Merfolk Trickster — tap target creature an opponent controls; it loses all abilities until end of turn",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -118,7 +119,7 @@ public static class MerfolkTricksterFactory
                 // controller relationship at resolution (CR 608.2b). The
                 // target must be controlled by anyone OTHER than Merfolk
                 // Trickster's controller.
-                var myController = card.Controller ?? owner;
+                var myController = rc.You(card);
                 if (target.Controller is null) return;
                 if (ReferenceEquals(target.Controller, myController)) return;
 
@@ -127,24 +128,17 @@ public static class MerfolkTricksterFactory
                 // so guard the call — an already-tapped target still gets
                 // the lose-abilities rider (the printed "tap" half is a
                 // no-op in that case).
-                if (!target.IsTapped)
-                {
-                    target.Tap();
-                }
+                Majik.Core.Primitives.Fx.Tap(target, myController);
 
                 // CR 613.6 / CR 514.2 — Layer 6 ability-removing effect
                 // scoped to the chosen creature, expiring in the cleanup
                 // step. Registered against the target's own
                 // ContinuousEffectsService (Creature.ActiveEffects) —
                 // when null (shape-only path), silently no-op (same
-                // posture as Earthshaker Khenra's CombatRestrictionEffect
+                // posture as Earthshaker Khenra's RuleEffects.Cant
                 // grant).
                 if (target.ActiveEffects == null) return;
-                target.ActiveEffects.Register(new LoseAllAbilitiesEffect(
-                    source: card,
-                    pool: new[] { target },
-                    predicate: c => ReferenceEquals(c, target),
-                    expiresAtEndOfTurn: true));
+                target.ActiveEffects.Register(AbilityEffects.LoseAllUntilEndOfTurn(target));
             });
 
         etbTrigger = new TriggeredAbility(
@@ -156,12 +150,7 @@ public static class MerfolkTricksterFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.CreatureAnOpponentControls(), BotIntent.Removal),
             });
 
         card.AddAbility(etbTrigger);

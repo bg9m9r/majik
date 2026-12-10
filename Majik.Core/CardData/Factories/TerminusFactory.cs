@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -104,10 +105,10 @@ public static class TerminusFactory
             {
                 // Snapshot every battlefield up front — the zone moves
                 // below mutate the source list in place.
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var creatures = pl.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .ToList();
 
                     foreach (var c in creatures)
@@ -122,7 +123,6 @@ public static class TerminusFactory
                         // the bottom (index 0 == top by draw convention).
                         var owner = c.Owner ?? pl;
                         owner.Zones.Library.AddCard(c);
-                        c.SetZone(ZoneType.Library);
                     }
                 }
             }),

@@ -4,6 +4,8 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -121,12 +123,12 @@ public static class FumigateFactory
                     // Snapshot every battlefield up front — MoveToGraveyard
                     // mutates the source zone in place (collection-modified
                     // guard).
-                    var creatures = new List<Creature>();
-                    foreach (var pl in allPlayers)
+                    var creatures = new List<Permanent>();
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         if (pl == null) continue;
                         creatures.AddRange(
-                            pl.Zones.Battlefield.GetCards().OfType<Creature>());
+                            pl.Zones.Battlefield.GetCards().Creatures());
                     }
 
                     // CR 701.7 — plain Destroy (no "can't be regenerated"
@@ -150,7 +152,7 @@ public static class FumigateFactory
 
                     if (destroyed > 0)
                     {
-                        caster.GainLife(destroyed);
+                        Fx.GainLife(caster, destroyed);
                     }
                 }),
         };

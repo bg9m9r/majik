@@ -115,7 +115,6 @@ public static class TheLegendOfRokuFactory
             Colors = "R",
             ColorIdentity = "R",
             Keywords = "",
-            Legalities = "",
         };
         SagaBinder.Bind(saga, entity, effects: null, zones: zoneService,
             triggers: triggers, eventBus: eventBus, rokuColorChoice: colorChoice);

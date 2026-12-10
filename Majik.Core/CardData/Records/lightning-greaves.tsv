@@ -1,0 +1,5 @@
+card	line	proved by	text
+Lightning Greaves	hash	e194415481ff65f5	
+Lightning Greaves	0	-	{2} Artifact — Equipment
+Lightning Greaves	1	-	Equipped creature has haste and shroud.
+Lightning Greaves	2	family:equip({0})	Equip {0}

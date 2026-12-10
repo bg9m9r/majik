@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fighting Drake	hash	12ee67a2f2478c22	
+Fighting Drake	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U}{U} Creature — Drake 2/4
+Fighting Drake	1	family:combat-keyword(flying)	Flying

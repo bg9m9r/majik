@@ -37,7 +37,7 @@ namespace Majik.Core.Keywords;
 /// family uses (Cackling Counterpart etc.), with the P/T fields forced to 1.
 /// Like that family, only the source's printed keyword abilities are mirrored
 /// onto the token (not arbitrary triggered/activated abilities) — the v1 copy
-/// boundary shared with <see cref="Majik.Core.Effects.CopyEffect"/>.</para>
+/// boundary shared with <see cref="Majik.Core.Effects.CopyEffects"/>.</para>
 /// </summary>
 public static class OffspringAbility
 {
@@ -59,19 +59,19 @@ public static class OffspringAbility
     {
         ArgumentNullException.ThrowIfNull(creature);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{creature.Name}: Offspring — create a 1/1 token copy if its cost was paid",
-            () =>
+            rc =>
             {
                 // CR 603.6b — the ETB ability fires after the creature has
                 // entered; if it has already left, do nothing but still clear.
-                if (creature.Zone != ZoneType.Battlefield)
+                if (creature.Zone != ZoneType.Battlefield || rc.SourceHasLeft(creature))
                 {
-                    creature.ClearWasOffspringPaid();
+                    if (!rc.SourceHasLeft(creature)) creature.ClearWasOffspringPaid();
                     return;
                 }
 
-                if (creature.WasOffspringPaid)
+                if (rc.SourceView(creature).Cast.WasOffspringPaid)
                 {
                     CreateOneOneTokenCopy(creature);
                 }
@@ -86,7 +86,7 @@ public static class OffspringAbility
             controller: creature.Controller ?? creature.Owner!,
             condition: Triggers.OnEnterBattlefieldSelf(creature),
             effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield }) { KeywordName = "Offspring" };
 
         creature.AddAbility(trigger);
         triggers?.RegisterTriggeredAbility(trigger);
@@ -124,7 +124,7 @@ public static class OffspringAbility
             Name: source.Name,
             Power: TokenPower,
             Toughness: TokenToughness,
-            Subtypes: source.Subtypes.ToArray(),
+            Subtypes: source.PrintedSubtypes.ToArray(),
             Keywords: keywords,
             Colors: colours);
 

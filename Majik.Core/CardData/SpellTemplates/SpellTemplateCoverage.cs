@@ -54,7 +54,7 @@ public static class SpellTemplateCoverage
     public static string Unaccounted(ISpellTemplate template, SpellBindContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        var rest = template is ModalChooseOneTemplate modal ? modal.Unaccounted(ctx) : Unaccounted(template, ctx.Text);
+        var rest = template is IBindsThroughOtherTemplates through ? through.Unaccounted(ctx) : Unaccounted(template, ctx.Text);
         var cost = AdditionalCostSentence.Match(ctx.RawText);
         // #4014 — a modelled cost is charged with the definition
         // (PrintedAdditionalCost.Attach), so its sentence is accounted for.
@@ -63,6 +63,43 @@ public static class SpellTemplateCoverage
             rest = rest.Length == 0 ? cost.Value : cost.Value + " … " + rest;
         return rest;
     }
+
+    /// <summary>
+    /// #4887 — a template that binds a spell's text through other templates
+    /// (the modal composer's modes; the convoke and strive wrappers, whose
+    /// keyword line the cast path reads and whose effect another template
+    /// binds). Its own pattern says nothing about the words of that text, so
+    /// it accounts for what the templates it binds through account for, and
+    /// says so here. Without this a wrapper bound a spell "in full" whatever
+    /// its inner template dropped (Nissa's Expedition's "up to two", #4839),
+    /// or with no effect at all. Every template holding the registry
+    /// implements it, or reports through <see cref="UnaccountedKey"/> as the
+    /// clause composer does (guard: DroppedRunCoverageTests).
+    /// </summary>
+    public interface IBindsThroughOtherTemplates
+    {
+        /// <summary>What the templates this one binds <paramref name="ctx"/>
+        /// through leave unaccounted for; "" when nothing.</summary>
+        string Unaccounted(SpellBindContext ctx);
+    }
+
+    /// <summary>
+    /// The binding a wrapper template takes for the text under its keyword
+    /// line: the first template that accounts for all of it, else the first
+    /// that binds at all (bound only for a spell listed as a partial bind).
+    /// The wrappers are skipped: one does not bind through another.
+    /// </summary>
+    internal static (ISpellTemplate Template, Majik.Core.Game.SpellDefinition Definition)? InnerBinding(
+        SpellTemplateRegistry registry, SpellBindContext ctx) =>
+        registry.FirstBinding(ctx,
+            skip: static t => t is Templates.Bespoke.ConvokeTemplate or Templates.Bespoke.StriveTemplate,
+            accept: t => Unaccounted(t, ctx).Length == 0, partialFallback: true);
+
+    /// <summary>What a wrapper template leaves unaccounted for: what its
+    /// <see cref="InnerBinding"/> leaves, or the whole text when no template
+    /// binds it.</summary>
+    internal static string UnaccountedThrough(SpellTemplateRegistry registry, SpellBindContext ctx) =>
+        InnerBinding(registry, ctx) is { } inner ? Unaccounted(inner.Template, ctx) : ctx.Text;
 
     /// <summary>True when <paramref name="template"/>'s match accounts for
     /// all of <paramref name="text"/>.</summary>
@@ -78,7 +115,75 @@ public static class SpellTemplateCoverage
     {
         ArgumentNullException.ThrowIfNull(template);
         ArgumentNullException.ThrowIfNull(text);
+        if (Cache.TryGetValue((template, text), out var known)) return known;
+        // #4857 — a text tried as a removal candidate is not a card's or a
+        // clause's text: its result lives for the check that tried it only.
+        if (_probe is { } probe)
+        {
+            if (!probe.Coverage.TryGetValue((template, text), out var tried))
+                probe.Coverage[(template, text)] = tried = Compute(template, text);
+            return tried;
+        }
         return Cache.GetOrAdd((template, text), static k => Compute(k.Item1, k.Item2));
+    }
+
+    /// <summary>
+    /// #4857 — what a check holds while it tries removal candidates: the
+    /// results for texts that are no card's and no clause's. The check of one
+    /// text tries up to n² shortened copies of it, and a composing template
+    /// binds the clauses of each; none of that is kept past the check, so the
+    /// process-wide caches hold real texts only.
+    /// </summary>
+    internal sealed class Probe
+    {
+        public readonly Dictionary<(ISpellTemplate, string), string> Coverage = new();
+        public readonly Dictionary<(ISpellTemplate, string), IReadOnlyDictionary<string, string>?> Extracted = new();
+    }
+
+    [ThreadStatic] private static Probe? _probe;
+
+    /// <summary>The check trying removal candidates on this thread, if any:
+    /// <see cref="SpellTemplateBindHelper.CachedTryExtractParams"/> keeps what
+    /// it reads for a candidate here.</summary>
+    internal static Probe? Probing => _probe;
+
+    /// <summary>
+    /// #4857 — a template that binds other templates' text (the clause
+    /// composer) and can tell, without binding a candidate, that it cannot
+    /// give the parameters it gave for the whole text. The check asks it
+    /// before each removal it tries; a "no" must be certain, and anything else
+    /// is settled by <see cref="ISpellTemplate.TryExtractParams(string)"/> as
+    /// for every other template, so what the check finds is unchanged.
+    /// </summary>
+    internal interface IRulesOutCandidates
+    {
+        /// <summary>True only when <see cref="ISpellTemplate.TryExtractParams(string)"/>
+        /// of <paramref name="candidate"/> certainly differs from <paramref name="full"/>.</summary>
+        bool CannotGive(string candidate, IReadOnlyDictionary<string, string> full);
+    }
+
+    /// <summary>Runs <paramref name="read"/> as the check runs a removal
+    /// candidate: nothing it reads is kept. For the tests that bind
+    /// candidates themselves.</summary>
+    internal static T AsCandidate<T>(Func<T> read)
+    {
+        var outer = _probe;
+        _probe ??= new Probe();
+        try { return read(); }
+        finally { _probe = outer; }
+    }
+
+    /// <summary>The texts with a kept result here or in the extract cache,
+    /// for the guard that removal candidates are not kept (#4857).</summary>
+    internal static IReadOnlySet<string> KeptTexts =>
+        Cache.Keys.Select(k => k.Item2).Concat(SpellTemplateBindHelper.KeptTexts).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>Forgets every kept result: a test's cold start.</summary>
+    internal static void ForgetForTests()
+    {
+        Cache.Clear();
+        SpellTemplateBindHelper.ForgetForTests();
+        OracleSpellBinder.ForgetBoundClausesForTests();
     }
 
     private static string Compute(ISpellTemplate template, string text)
@@ -87,13 +192,24 @@ public static class SpellTemplateCoverage
         if (full is null) return "";
         var words = WordSpan.Matches(text).Select(m => (m.Index, m.Length, m.Value)).ToArray();
         var n = words.Length;
-        string Join(int from, int to, int skip = -1) =>
-            string.Join(' ', Enumerable.Range(from, to - from).Where(i => i != skip).Select(i => words[i].Value));
+        // The words [from, to) without the run [skipFrom, skipTo).
+        string Join(int from, int to, int skipFrom = -1, int skipTo = -1) =>
+            string.Join(' ', Enumerable.Range(from, to - from).Where(i => i < skipFrom || i >= skipTo).Select(i => words[i].Value));
+        var rulesOut = template as IRulesOutCandidates;
+        // What is read for this text's candidates, dropped with the check.
+        Probe? tried = null;
         bool Keeps(string candidate)
         {
             IReadOnlyDictionary<string, string>? p;
-            try { p = template.TryExtractParams(candidate); }
+            var outer = _probe;
+            _probe ??= tried ??= new Probe();
+            try
+            {
+                if (rulesOut?.CannotGive(candidate, full) == true) return false;
+                p = SpellTemplateRegistry.CountedRead(template, candidate);
+            }
             catch (Exception) { return false; }
+            finally { _probe = outer; }
             return p is not null && p.Count == full.Count
                 && p.All(kv => full.TryGetValue(kv.Key, out var v) && v == kv.Value);
         }
@@ -106,12 +222,23 @@ public static class SpellTemplateCoverage
 
         var accounted = new bool[n];
         for (var i = lo; i < hi; i++) accounted[i] = true;
-        // Inside the span, a word the template matches without using (an
-        // optional group it does not read: PumpCreature's "and gains flying")
-        // is dropped text too. Words whose removal leaves the parameters
-        // unchanged are not accounted for.
+        // Inside the span, words the template matches without using (an
+        // optional group it does not read) are dropped text too: a run of
+        // words whose removal leaves the parameters unchanged is not accounted
+        // for. Runs, longest first, and not single words only: an optional
+        // group of several words ("and gains hexproof", "you control",
+        // "up to two") cannot be found one word at a time, because the
+        // pattern needs all of its words or none (#4730: Blossoming Defense
+        // bound as a +2/+2 pump with no hexproof and no "you control").
         for (var i = lo + 1; i < hi - 1; i++)
-            if (!Filler.IsMatch(words[i].Value) && Keeps(Join(lo, hi, skip: i))) accounted[i] = false;
+            for (var j = hi - 1; j > i; j--)
+            {
+                if (Enumerable.Range(i, j - i).All(k => Filler.IsMatch(words[k].Value))) continue;
+                if (!Keeps(Join(lo, hi, i, j))) continue;
+                for (var k = i; k < j; k++) accounted[k] = false;
+                i = j - 1;
+                break;
+            }
 
         // Text the cast path binds by itself, labels, and text the template
         // implements without matching it.
@@ -148,10 +275,30 @@ public static class SpellTemplateCoverage
     private static readonly Regex AbilityWordLabel = new(
         @"(?:^|(?<=[.)]\s))[A-Z][a-z]+(?:\s[a-z]+)?\s—", RegexOptions.Compiled);
 
+    /// <summary>
+    /// "sacrifices a creature of their choice": wording with no rules meaning
+    /// of its own. The player who sacrifices is the one who chooses what
+    /// (CR 701.21a: a player sacrifices a permanent they control), with or
+    /// without these words.
+    /// </summary>
+    private static readonly Regex OfTheirChoice = new(
+        @"(?<=\bsacrifices?\s+(?:a|an|\w+)\s+[\w\s-]+?)\bof\s+their\s+choice\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>#4863 — a keyword ability of the card in its owner's hand,
+    /// bound from the keyword line for every card (<c>ZoneKeywords</c>), not
+    /// by the resolution template: "Transmute {1}{U}{U}" (CR 702.53a),
+    /// "Reinforce 1—{1}{W}" (CR 702.77a). Cycling is in
+    /// <see cref="KeywordLine"/>.</summary>
+    private static readonly Regex HandAbilityKeywordLine = new(
+        @"(?<![\w-])(?:Transmute\s+(?:\{[^}]+\})+|Reinforce\s+(?:\d+|X)\s?—\s?(?:\{[^}]+\})+)",
+        RegexOptions.Compiled);
+
     private static IEnumerable<Regex> Exempt(ISpellTemplate template)
     {
         yield return KeywordLine;
+        yield return HandAbilityKeywordLine;
         yield return AbilityWordLabel;
+        yield return OfTheirChoice;
         foreach (var r in template.ImpliedText) yield return r;
     }
 }

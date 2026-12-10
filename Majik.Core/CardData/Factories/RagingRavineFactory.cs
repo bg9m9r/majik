@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -25,8 +26,8 @@ namespace Majik.Core.CardData.Factories;
 /// unconditional ETB-tapped (CR 614.1c), two mana abilities (one per
 /// colour, CR 605.1), and a {cost}: animate-until-EOT
 /// <see cref="ActivatedAbility"/> whose resolution registers a
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — add Creature +
-/// Elemental subtype) and a <see cref="ManlandCycleBecomesPTEffect"/>
+/// <see cref="TypeEffects.Animation"/> (Layer 4 — add Creature +
+/// Elemental subtype) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (Layer 7b — set base P/T 3/3), both flagged
 /// <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
@@ -140,11 +141,12 @@ public static class RagingRavineFactory
 
                 // Layer 4 — add Creature type + Elemental subtype. Printed
                 // Land type stays ("it's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
-                    land, keywords: Array.Empty<string>()));
+                effectsInPlay.Register(TypeEffects.Animation(
+                    land,
+                    subtypes: new[] { CardSubtype.Elemental }));
 
                 // Layer 7b — set base P/T 3/3.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, 3, 3));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 3, 3));
 
                 // CR 508.1f — granted attack trigger: "Whenever this
                 // creature attacks, put a +1/+1 counter on it." Same shape
@@ -154,7 +156,7 @@ public static class RagingRavineFactory
                     () =>
                     {
                         if (land.Zone != ZoneType.Battlefield) return;
-                        land.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                        CountersService.Add(land, CounterType.PlusOnePlusOne, 1);
                     });
 
                 var attackTrigger = new TriggeredAbility(

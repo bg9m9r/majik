@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -115,7 +116,7 @@ public static class WayfarersBaubleFactory
                 // (CostPayment → cost.Pay) publishes PermanentSacrificedEvent;
                 // the closure's SacrificeSelf is the bus-aware fallback for the
                 // resolve-only dispatcher/test path.
-                AdditionalCost.Sacrifice(bauble, eventBus),
+                AdditionalCost.Sacrifice(bauble),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -128,7 +129,7 @@ public static class WayfarersBaubleFactory
     /// CR 701.16 — move <paramref name="bauble"/> from the battlefield to
     /// its owner's graveyard. Idempotent. When <paramref name="eventBus"/> is
     /// supplied (prod effects-aware build) the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). Null bus = bare
     /// owner-routed move. In the live activation path the cost already moved
     /// the bauble, so this closure no-ops (single publish either way).
@@ -139,7 +140,7 @@ public static class WayfarersBaubleFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(bauble, bauble.Controller ?? owner, eventBus);
+            Fx.Sacrifice(bauble);
             return;
         }
 
@@ -167,9 +168,10 @@ public static class WayfarersBaubleFactory
             return;
         }
 
-        var agent = ctx.AgentFor(player);
-        ICard? pick = agent != null
-            ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates, "basic land card")
+        ICard? pick = ctx.Decisions.IsSeated(player)
+            ? await ctx.Decisions.SearchLibraryAsync(
+                player, ctx.Game, candidates,
+                "basic land card", ctx.Ct)
                 .ConfigureAwait(false)
             : candidates[0];
         if (pick == null)
@@ -179,23 +181,7 @@ public static class WayfarersBaubleFactory
         }
 
         var zones = ZoneServiceRegistry.Get(player);
-        if (zones != null)
-        {
-            zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-            if (pick is Permanent permTapped && !permTapped.IsTapped)
-            {
-                permTapped.Tap();
-            }
-        }
-        else
-        {
-            player.Zones.Library.RemoveCard(pick);
-            player.Zones.Battlefield.AddCard(pick);
-            pick.SetZone(ZoneType.Battlefield);
-            pick.SetController(player);
-            if (pick is Permanent perm)
-                if (!perm.IsTapped) perm.Tap();
-        }
+        ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
 
         LibraryShuffle.ShuffleLibrary(player, "wayfarers-bauble");
     }

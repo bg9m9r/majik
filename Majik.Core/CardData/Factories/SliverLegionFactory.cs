@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///       single recipient the count of OTHER Slivers is total − 1, and
 ///       that value is uniform across all recipients).</item>
 ///   </list>
-///   The existing <see cref="LordStaticEffect"/> applies a FIXED ±P/±T;
+///   The existing <see cref="Majik.Core.Effects.PtEffects.Lord"/> applies a FIXED ±P/±T;
 ///   Sliver Legion's pump is a live count of all Slivers on the
 ///   battlefield, so a tailored variant is shipped here (same posture as
 ///   <see cref="MasterOfEtheriumLordEffect"/>, whose pump filters on a
@@ -183,7 +183,7 @@ public static class SliverLegionFactory
 /// Sliver Legion's "All Sliver creatures get +1/+1 for each other Sliver
 /// on the battlefield" static (CR 613.7c — Layer 7c).
 ///
-/// The generic <see cref="LordStaticEffect"/> applies a FIXED ±P/±T and
+/// The generic <see cref="Majik.Core.Effects.PtEffects.Lord"/> applies a FIXED ±P/±T and
 /// is controller-scoped by default; Sliver Legion needs (a) an
 /// all-players scope ("All Sliver creatures") and (b) a LIVE count of all
 /// Slivers on the battlefield. A tailored variant is shipped here (same
@@ -221,9 +221,13 @@ public sealed class SliverLegionAnthemEffect : StaticAbilityEffect
 
     public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != ZoneType.Battlefield) return false;
+        if (!IsCreatureForLaterLayer(creature)) return false;
         // CR 109.5 — "All Sliver creatures": no controller filter; every
         // player's Slivers (including Sliver Legion itself) are buffed.
         return creature.HasSubtype(CardSubtype.Sliver);

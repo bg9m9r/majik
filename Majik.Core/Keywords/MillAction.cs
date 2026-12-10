@@ -28,12 +28,23 @@ public static class MillAction
         var graveyard = player.Zones.Graveyard;
 
         var toMill = library.GetCards().Take(count).ToList();
+        var milled = new List<ICard>(toMill.Count);
         foreach (var c in toMill)
         {
             library.RemoveCard(c);
             graveyard.AddCard(c);
+            // #4006 — in a game the add is a move the zone service may
+            // replace (Dauthi Voidwalker, Rest in Peace: exiled instead). A
+            // card put somewhere else was not milled (CR 701.13a, 614.6):
+            // it keeps the zone it went to and is not returned.
+            if (!graveyard.ContainsCard(c)) continue;
+            milled.Add(c);
         }
 
-        return toMill;
+        // CR 701.17b — told to mill more than the library holds, the player
+        // mills what is there; the instruction's number is the event's.
+        Majik.Core.Events.EventBusRegistry.Get(player)?.Publish(
+            new Majik.Core.Events.KeywordActionEvent(KeywordActionFamilies.Mill, player, count, milled));
+        return milled;
     }
 }

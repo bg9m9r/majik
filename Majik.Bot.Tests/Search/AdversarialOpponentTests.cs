@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.Search;
 
@@ -26,7 +27,7 @@ public class AdversarialOpponentTests
     {
         var c = new Creature(name, manaCost: string.Empty, power: power, toughness: toughness);
         c.ChangeOwner(owner);
-        owner.Zones.Battlefield.AddCard(c);
+        owner.Game!.Place(owner, c, ZoneType.Battlefield);
         c.ClearSummoningSickness();
         return c;
     }
@@ -37,11 +38,11 @@ public class AdversarialOpponentTests
         {
             var fa = new Land("Forest");
             fa.ChangeOwner(a);
-            a.Zones.GetZone(ZoneType.Library).AddCard(fa);
+            a.Game!.Place(a, fa, ZoneType.Library);
 
             var fb = new Land("Forest");
             fb.ChangeOwner(b);
-            b.Zones.GetZone(ZoneType.Library).AddCard(fb);
+            b.Game!.Place(b, fb, ZoneType.Library);
         }
     }
 
@@ -66,8 +67,9 @@ public class AdversarialOpponentTests
     {
         // Bot: lone 2/2 (ready). Opponent: untapped 3/3. Both at 20 life.
         // No life pressure; no upside to attacking into the 3/3.
-        var bot = new Player("Bot", 20);
-        var opp = new Player("Opp", 20);
+        var game = new TestGame();
+        var bot = game.Alice;
+        var opp = game.Bob;
 
         var twoTwo = AddReadyCreature(bot, "BotBear22", 2, 2);
         AddReadyCreature(opp, "OppOgre33", 3, 3);

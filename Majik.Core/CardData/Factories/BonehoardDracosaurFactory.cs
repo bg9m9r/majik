@@ -137,7 +137,8 @@ public static class BonehoardDracosaurFactory
             $"{CardName}: exile top 2 (may play this turn) + land→3/1 Dino / nonland→Treasure",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 603.3a (#4225): "you" is the ability's controller at resolution.
+                var controller = rc.You(card);
 
                 // CR 701.20 — exile the top two cards of the controller's
                 // library; CR 118.9 / 514.2 — stamp "you may play them this

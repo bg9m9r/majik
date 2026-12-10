@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="CardDefinitionFactory"/> — same JSON-backed posture as
 /// <see cref="TaintedStrikeFactory"/>. No new mechanic: variable card-draw
 /// (draw-N over a counted set, like <see cref="DivinationFactory"/>) plus the
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Indestructible") grant used
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Indestructible") grant used
 /// by <see cref="AdantoVanguardFactory"/> / <see cref="BorosCharmFactory"/>.
 ///
 /// The spell has no targets (CR 601 — "each creature you control with a +1/+1
@@ -104,7 +104,7 @@ public static class InspiringCallFactory
                     // once.
                     var qualifying = caster.Zones.Battlefield
                         .GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .Where(c => c.Zone == ZoneType.Battlefield
                                     && c.Counters.Count(CounterType.PlusOnePlusOne) > 0)
                         .ToList();
@@ -121,7 +121,7 @@ public static class InspiringCallFactory
                     foreach (var creature in qualifying)
                     {
                         creature.ActiveEffects?.Register(
-                            new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+                            AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
                     }
                 }),
         };

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lash of the Whip	hash	d05783e37bd29631	
+Lash of the Whip	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{B} Instant
+Lash of the Whip	1	family:target-creature-gets(-4/-4)	Target creature gets -4/-4 until end of turn.

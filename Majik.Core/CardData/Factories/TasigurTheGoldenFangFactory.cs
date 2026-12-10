@@ -25,12 +25,12 @@ namespace Majik.Core.CardData.Factories;
 ///   code (UI, bot probes, action validator) can introspect the keyword.
 ///   The actual Delve mechanic (CR 702.66) lives in
 ///   <see cref="Costs.DelveCost"/> + <see cref="Game.SpellCastFlow"/>;
-///   callers cast Tasigur via the cast-flow's <c>delveCost</c> parameter
+///   callers cast Tasigur through the cast flow's part-payment prompt (<c>TotalCostPayments</c>)
 ///   when they want to substitute graveyard exiles for generic mana —
 ///   same wire-up as Treasure Cruise / Dig Through Time / Murktide Regent.
 /// - Activated ability {2}{G/U}{G/U} (#3686): mill two, then an opponent
-///   (<paramref name="opponentChooser"/>, else the first non-controller in
-///   <paramref name="allPlayersResolver"/>, else the live game's opponent)
+///   (<paramref name="opponentChooser"/>, else the one the controller chooses,
+///   <see cref="ContextOpponents"/>)
 ///   chooses a nonland card in the controller's graveyard through their own
 ///   seat (<see cref="AgentRegistry"/>,
 ///   <see cref="IPlayerAgent.ChooseFromRevealedAsync"/> over the public
@@ -63,9 +63,7 @@ public static class TasigurTheGoldenFangFactory
     /// Construct Tasigur fully wired against a runtime all-players
     /// resolver. When <paramref name="opponentChooser"/> is supplied,
     /// that opponent is asked to pick a card from the controller's
-    /// graveyard; otherwise the first non-controller in
-    /// <paramref name="allPlayersResolver"/> is used (deterministic
-    /// auto-pick — same posture as Yawgmoth's opponent iteration).
+    /// graveyard; otherwise the controller chooses the opponent.
     /// </summary>
     /// <param name="owner">Owner and initial controller of the card.</param>
     /// <param name="allPlayersResolver">
@@ -74,8 +72,8 @@ public static class TasigurTheGoldenFangFactory
     /// is used.
     /// </param>
     /// <param name="opponentChooser">
-    /// Optional chooser for which opponent is the "target opponent".
-    /// Null = first non-controller in the resolver's list.
+    /// Optional answer to which opponent picks the card. Null = the
+    /// controller is asked.
     /// </param>
     public static Creature Create(
         Player owner,
@@ -125,9 +123,11 @@ public static class TasigurTheGoldenFangFactory
                     .ToList();
                 if (candidates.Count == 0) return;
 
+                // "An opponent's choice": you choose which opponent (CR 102.3).
                 var opponent = opponentChooser?.Invoke()
-                    ?? allPlayersResolver?.Invoke()?.FirstOrDefault(p => !ReferenceEquals(p, you))
-                    ?? ContextOpponents.Of(ctx, you).FirstOrDefault();
+                    ?? await ContextOpponents.ChooseAsync(
+                        ctx.Game?.AllPlayers ?? allPlayersResolver?.Invoke(), you, ctx.Decisions, ctx.Game,
+                        "Tasigur: choose an opponent to pick the card", ct: ctx.Ct).ConfigureAwait(false);
                 if (opponent == null || ReferenceEquals(opponent, you)) return;
 
                 // CR 113.3 — the opponent chooses, through their own seat, a

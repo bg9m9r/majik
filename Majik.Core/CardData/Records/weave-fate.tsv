@@ -1,0 +1,4 @@
+card	line	proved by	text
+Weave Fate	hash	2136768fdb42dac2	
+Weave Fate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Instant
+Weave Fate	1	family:draw-cards(2)	Draw two cards.

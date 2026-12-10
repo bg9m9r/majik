@@ -1,0 +1,4 @@
+card	line	proved by	text
+Talon Trooper	hash	5cc40768ef60092c	
+Talon Trooper	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{U} Creature — Bird Scout 2/3
+Talon Trooper	1	family:combat-keyword(flying)	Flying

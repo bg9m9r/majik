@@ -1,16 +1,13 @@
 using FluentAssertions;
-using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
-using Majik.Core.Combat;
 using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
-using Majik.Core.Players.Agents;
-using Majik.Core.Rules;
-using Majik.Core.Services;
+
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.Game;
@@ -31,30 +28,15 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class MiracleDrawHookTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly StateBasedActions _sba;
-    private readonly PriorityManager _priority;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public MiracleDrawHookTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-    }
+    // The game's own driver is the subscriber under test.
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void FirstMiracleDraw_OpensMiracleWindowAtMiracleCost()
     {
-        _ = NewDriver();
+
         var terminus = TerminusFactory.Create(_alice);
         InHand(_alice, terminus);
 
@@ -67,7 +49,7 @@ public class MiracleDrawHookTests
     [Fact]
     public void SecondMiracleDraw_SameTurn_DoesNotOpenWindow()
     {
-        _ = NewDriver();
+
         var firstDraw = TerminusFactory.Create(_alice);
         var secondDraw = TerminusFactory.Create(_alice);
         InHand(_alice, firstDraw);
@@ -84,38 +66,15 @@ public class MiracleDrawHookTests
     [Fact]
     public void NonMiracleFirstDraw_OpensNoWindow()
     {
-        _ = NewDriver();
+
         var plain = new Majik.Core.Cards.Instant("Lightning Bolt", "{R}");
-        plain.SetOwner(_alice);
-        plain.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(plain);
+        InHand(_alice, plain);
 
         _bus.Publish(new CardDrawnEvent(plain, _alice));
 
         plain.RuntimeMiracleCost.Should().BeNull();
     }
 
-    private TurnDriver NewDriver() =>
-        new TurnDriver(
-            players: new[] { _alice, _bob },
-            agents: new Dictionary<Player, IPlayerAgent>
-            {
-                [_alice] = new ScriptedAgent(),
-                [_bob] = new ScriptedAgent(),
-            },
-            stack: _stack,
-            zoneService: _zones,
-            triggerManager: _triggers,
-            stackResolver: _resolver,
-            stateBasedActions: _sba,
-            priorityManager: _priority,
-            combatFlow: new CombatFlow(_bus, _sba),
-            eventBus: _bus);
-
-    private static void InHand(Player owner, Majik.Core.Cards.Card card)
-    {
-        card.SetOwner(owner);
-        card.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(card);
-    }
+    private void InHand(Player owner, Majik.Core.Cards.Card card) =>
+        _game.Place(owner, card, ZoneType.Hand);
 }

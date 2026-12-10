@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -54,7 +55,7 @@ public static class EssenceScatterFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature spell", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.CreatureSpell()),
             },
             EffectFactory: p =>
             {

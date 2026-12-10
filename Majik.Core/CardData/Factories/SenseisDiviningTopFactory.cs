@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -23,12 +24,10 @@ namespace Majik.Core.CardData.Factories;
 /// - Artifact identity, mana cost {1}, owner/controller wired.
 /// - <b>{T}: look-3-and-reorder</b> — <see cref="ActivatedAbility"/> with
 ///   <see cref="AdditionalCost.Tap"/>. Resolution peeks up to three cards
-///   off the controller's library via
-///   <see cref="ScryAction.Peek"/> and applies a reorder decision via
-///   <see cref="ScryAction.Apply"/> with <c>ToBottom = []</c> (Top is
-///   reorder-only, never bottoms cards). The reorder decision is sourced
-///   from the registered <see cref="IPlayerAgent"/> (same pattern as
-///   <see cref="PonderFactory"/>); the pre-agent default preserves the
+///   off the controller's library and puts them back in
+///   any order through the shared reorder question
+///   <see cref="Majik.Core.Decisions.EffectQuestions.ReorderTopAsync"/> (CR 401.4; Top is not a scry, nothing goes to
+///   the bottom); the pre-agent default preserves the
 ///   peeked order. Short libraries (&lt; 3 cards) and empty libraries
 ///   are handled — <c>Peek</c> returns what exists; an empty peek skips
 ///   the apply altogether.
@@ -111,7 +110,7 @@ public static class SenseisDiviningTopFactory
         // ----------------------------------------------------------------
         var drawReturnEffect = new Effect(
             "Sensei's Divining Top: draw 1, then return to top of owner's library",
-            () => DrawThenReturnToTop(top, owner));
+            ctx => DrawThenReturnToTopAsync(ctx, top, owner));
 
         var drawReturnAbility = new ActivatedAbility(
             source: top,
@@ -129,46 +128,16 @@ public static class SenseisDiviningTopFactory
     }
 
     /// <summary>
-    /// Peek up to three cards off <paramref name="controller"/>'s library
-    /// and apply the agent-supplied reorder. Mirrors Ponder's reorder
-    /// path: ToBottom is collapsed into TopOrder defensively so any
-    /// agent returning a partition still ends up putting every peeked
-    /// card back on top (Top is reorder-only, CR 701.20 does not apply —
-    /// Top is a look/reorder, not a scry).
+    /// Look at the top three cards of <paramref name="controller"/>'s library
+    /// and put them back in any order (CR 401.4), through the shared reorder
+    /// question. Top is a look and reorder, not a scry.
     /// </summary>
     private static async ValueTask PeekAndReorderAsync(Player controller, ResolutionContext ctx)
     {
-        var peeked = ScryAction.Peek(controller, 3);
-        if (peeked.Count == 0) return;
-
-        var agent = ctx.AgentFor(controller);
-        ScryAction.ScryDecision decision;
-        if (agent != null)
-        {
-            var agentDecision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
-                .ConfigureAwait(false);
-            if (agentDecision.ToBottom.Count > 0)
-            {
-                var collapsed = agentDecision.TopOrder
-                    .Concat(agentDecision.ToBottom)
-                    .ToList();
-                decision = new ScryAction.ScryDecision(
-                    ToBottom: Array.Empty<ICard>(),
-                    TopOrder: collapsed);
-            }
-            else
-            {
-                decision = agentDecision;
-            }
-        }
-        else
-        {
-            decision = new ScryAction.ScryDecision(
-                ToBottom: Array.Empty<ICard>(),
-                TopOrder: peeked.ToList());
-        }
-
-        ScryAction.Apply(controller, peeked.Count, decision);
+        // CR 401.4 — put them back in any order; not a scry (CR 701.22).
+        await ctx.Decisions.ReorderTopAsync(
+            controller, controller, ctx.Game, 3, "Put the cards back on top of your library in any order")
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -178,18 +147,10 @@ public static class SenseisDiviningTopFactory
     /// library flags the draw-from-empty SBA (CR 704.5b) via
     /// <see cref="Player.MarkTriedToDrawFromEmptyLibrary"/>.
     /// </summary>
-    private static void DrawThenReturnToTop(Artifact top, Player controller)
+    private static async ValueTask DrawThenReturnToTopAsync(ResolutionContext ctx, Artifact top, Player controller)
     {
         // ----- Draw a card -----
-        var drawn = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (drawn == null)
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-        }
-        else
-        {
-            Fx.CompleteDraw(controller, drawn);
-        }
+        await Fx.DrawCardsAsync(controller, 1, ctx).ConfigureAwait(false);
 
         // ----- Then put Top on top of its owner's library -----
         var owner = top.Owner;
@@ -201,11 +162,10 @@ public static class SenseisDiviningTopFactory
         // un-tap here — when Top arrives in its new zone it loses the
         // tapped-state per CR 614 (zone change = new object). The reset is
         // applied centrally by Card.Zone's setter on every battlefield exit.
-        if (top.Zone != ZoneType.Battlefield) return;
+        if (!ctx.SourceIsStillThatPermanent(top)) return;
 
         var holder = top.Controller ?? owner;
         holder.Zones.Battlefield.RemoveCard(top);
         owner.Zones.Library.InsertCardAt(0, top);
-        top.SetZone(ZoneType.Library);
     }
 }

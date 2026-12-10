@@ -1,14 +1,17 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Tests.Game;
 
@@ -19,24 +22,24 @@ namespace Majik.Core.Tests.Game;
 /// </summary>
 public class ModeAvailabilityTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public ModeAvailabilityTests() => _stack = new Majik.Core.Stack.Stack(_bus);
+    private readonly TestGame _game = new();
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private GameContext Ctx => new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
     private SpellDefinition Charm(bool sparse = false)
     {
-        var artifact = new TargetRequest("target artifact", 0, 1, Array.Empty<object>(),
-            CandidateGatherer: ctx => ctx.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards())
-                .Where(c => c is Artifact).Cast<object>().ToList(),
-            PrintedMinTargets: 1, ModeIndex: sparse ? 0 : null);
-        var player = new TargetRequest("target player", 0, 1, Array.Empty<object>(),
-            CandidateGatherer: ctx => ctx.AllPlayers.Cast<object>().ToList(),
-            PrintedMinTargets: 1, ModeIndex: sparse ? 2 : null);
+        var artifact = TargetRequest.For(
+            TargetSpec.Matching("target artifact",
+                static view => view.Game.AllPlayers.SelectMany(p => p.Zones.Battlefield.GetCards())
+                    .Where(c => c is Artifact).Cast<object>().ToList(), min: 0),
+            printedMinTargets: 1, modeIndex: sparse ? 0 : null);
+        var player = TargetRequest.For(
+            TargetSpec.Matching("target player",
+                static view => view.Game.AllPlayers.Cast<object>().ToList(), min: 0),
+            printedMinTargets: 1, modeIndex: sparse ? 2 : null);
         return new SpellDefinition(
             Modes: sparse
                 ? new[] { "Destroy target artifact.", "Draw a card.", "Target player discards a card." }
@@ -49,7 +52,7 @@ public class ModeAvailabilityTests
     [Fact]
     public void AModeWithNoLegalTarget_IsUnavailable_WithAReason()
     {
-        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx, synthesize: false);
+        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx);
 
         reasons.Should().HaveCount(2);
         reasons[0].Should().Be("No legal target: target artifact.");
@@ -60,17 +63,16 @@ public class ModeAvailabilityTests
     public void OnceATargetExists_TheModeIsAvailable()
     {
         var relic = new Artifact("Relic", "{1}");
-        relic.SetOwner(_bob); relic.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(relic);
+        _game.Place(_bob, relic);
 
-        SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx, synthesize: false)
+        SpellCastFlow.ModeUnavailableReasons(Charm(), Ctx)
             .Should().AllSatisfy(r => r.Should().BeNull());
     }
 
     [Fact]
     public void SparseModeIndexedRequests_MapToTheirOwnModes()
     {
-        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(sparse: true), Ctx, synthesize: false);
+        var reasons = SpellCastFlow.ModeUnavailableReasons(Charm(sparse: true), Ctx);
 
         reasons.Should().HaveCount(3);
         reasons[0].Should().NotBeNull();
@@ -82,10 +84,9 @@ public class ModeAvailabilityTests
     public async Task TheCastFlow_HandsTheAgentTheReasons_WithTheModePrompt()
     {
         var card = new Instant("Test Charm", "{0}");
-        card.SetOwner(_alice); card.SetController(_alice);
-        _alice.Zones.Hand.AddCard(card); card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand);
         var agent = new ModeProbe(_bob);
-        var flow = new SpellCastFlow(_stack, new Majik.Core.Services.ZoneService(_bus), _bus);
+        var flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
 
         await flow.CastAsync(_alice, card, Charm(), agent, Ctx);
 
@@ -109,7 +110,7 @@ public class ModeAvailabilityTests
         public override Task<IReadOnlyList<object>> ChooseTargetsAsync(GameContext ctx, TargetRequest request, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<object>>(new[] { target });
 
-        public override Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Task.FromResult(ManaPayment.Empty);
+        public override Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Task.FromResult(PaymentAnswer.Proposed);
     }
 }

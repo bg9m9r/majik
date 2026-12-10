@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -163,17 +164,12 @@ public static class MirrorpoolFactory
             {
                 new ManaCostCost(CopySpellManaCost),
                 AdditionalCost.Tap(land),
-                AdditionalCost.Sacrifice(land, eventBus),
+                AdditionalCost.Sacrifice(land),
             },
             effects: new IEffect[] { BuildCopySpellEffect(land, owner) },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target instant or sorcery spell you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Counter),
+                TargetRequest.For(TargetSpec.Target("target instant or sorcery spell you control"), BotIntent.Counter),
             }));
 
         // ----------------------------------------------------------------
@@ -200,17 +196,12 @@ public static class MirrorpoolFactory
             {
                 new ManaCostCost(CopyCreatureManaCost),
                 AdditionalCost.Tap(land),
-                AdditionalCost.Sacrifice(land, eventBus),
+                AdditionalCost.Sacrifice(land),
             },
             effects: new IEffect[] { copyCreatureEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Token),
+                TargetRequest.For(TargetSpec.CreatureYouControl(), BotIntent.Token),
             });
 
         land.AddAbility(copyCreatureAbility);
@@ -246,12 +237,8 @@ public static class MirrorpoolFactory
                 // CR 707.10 — the copy is controlled by the player who controls
                 // the copy effect (Mirrorpool's controller). CR 707.10a — the
                 // copier may choose new targets for the copy.
-                await SpellCopier.PushCopyOfTopSpellAsync(
-                    stack,
-                    spell,
-                    ctx.Agent,
-                    ctx.Game,
-                    copyController: controller).ConfigureAwait(false);
+                await SpellCopier.PushCopyAsync(
+                    ctx, stack, spell, copyController: controller).ConfigureAwait(false);
             });
 
     /// <summary>
@@ -285,6 +272,8 @@ public static class MirrorpoolFactory
 
         var spec = new TokenFactory.TokenSpec(
             Name: original.Name,
+            DefinedPowerToughness: original.CharacteristicPowerToughness,
+            OwnModifier: original.PowerToughnessModifier,
             Power: original.BasePower,
             Toughness: original.BaseToughness,
             Subtypes: original.Subtypes.ToList(),

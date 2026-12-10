@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
@@ -80,7 +81,7 @@ public static class VisceraSeerFactory
         // Sacrifice a creature: Scry 1.
         // CR 602 (activated abilities) + CR 701.20 (scry).
         // ----------------------------------------------------------------
-        var sacrificeCost = new SacrificeAnotherCreatureCost(card, eventBus);
+        var sacrificeCost = SacrificeAnotherCreatureCost.ACreature(card, eventBus);
 
         var ability = new VisceraSeerAbility(
             source: card,
@@ -90,19 +91,22 @@ public static class VisceraSeerFactory
                 "Viscera Seer: scry 1",
                 async ctx =>
                 {
-                    var peeked = ScryAction.Peek(owner, 1);
-                    if (peeked.Count == 0) return;
+                    // RE-SOURCE-SAFE: "you" is the controller of the ability's
+                    // live source (the bearer after Agatha's Soul Cauldron
+                    // re-homes it), falling back to the owner when no context.
+                    var you = (ctx.Source as Permanent)?.Controller ?? owner;
+                    var peeked = ScryAction.Peek(you, 1);
+                    if (ScryAction.NothingToSee(you, 1, peeked)) return;
 
                     // Consult the registered agent when available; default
                     // to all-to-bottom otherwise (same posture as
                     // LibrarySpellFactory.ScryNSpell).
                     // TODO: remove sync-over-async once IEffect.Execute
                     // becomes async.
-                    var agent = ctx.AgentFor(owner);
                     ScryAction.ScryDecision decision;
-                    if (agent != null)
+                    if (ctx.Decisions.IsSeated(you))
                     {
-                        decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                        decision = await ctx.Decisions.ScryAsync(you, ctx.Game, peeked).ConfigureAwait(false);
                     }
                     else
                     {
@@ -110,7 +114,7 @@ public static class VisceraSeerFactory
                             ToBottom: peeked.ToList(),
                             TopOrder: Array.Empty<ICard>());
                     }
-                    ScryAction.Apply(owner, 1, decision);
+                    ScryAction.Apply(you, 1, decision);
                 }));
 
         card.AddAbility(ability);
@@ -141,7 +145,8 @@ public sealed class VisceraSeerAbility : ActivatedAbility
             source: source,
             controller: controller,
             costs: new ICost[] { sacrificeCost },
-            effects: new[] { scryEffect })
+            effects: new[] { scryEffect },
+            rebindSafe: true)
     {
         SacrificeChoice = sacrificeCost;
     }

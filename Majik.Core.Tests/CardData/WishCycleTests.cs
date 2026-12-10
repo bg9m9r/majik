@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -48,7 +49,7 @@ public class WishCycleTests : IDisposable
         ModeIndex: null,
         X: null,
         Targets: Array.Empty<IReadOnlyList<object>>(),
-        Mana: ManaPayment.Empty,
+        Mana: PaymentPlan.Empty,
         AllPlayers: all);
 
     // -----------------------------------------------------------------------
@@ -102,7 +103,7 @@ public class WishCycleTests : IDisposable
 
         var def = BurningWishFactory.BuildDefinition(_alice);
         var effects = def.EffectFactory(Empty(new[] { _alice, _bob }));
-        effects.Should().HaveCount(1);
+        effects.Should().HaveCount(2, "the tutor, then \"Exile Burning Wish.\"");
         foreach (var e in effects) e.Execute();
 
         _alice.Zones.Hand.GetCards().Should().Contain(bigRed,
@@ -162,6 +163,25 @@ public class WishCycleTests : IDisposable
             "instant predicate picks the only instant candidate");
         _alice.Zones.Hand.GetCards().Should().NotContain(bears);
         _alice.Wishboard.GetCards().Should().Contain(bears);
+    }
+
+    /// <summary>#5274 — "a card you own from outside the game" is read for the
+    /// spell's controller as it resolves (CR 109.5; a copy's controller, CR
+    /// 707.10), not for the player the wish was built for.</summary>
+    [Fact]
+    public async Task CunningWish_ResolvedForBob_TutorsFromBobsWishboard()
+    {
+        var alicesBolt = new Instant("Lightning Bolt", "{R}") { Owner = _alice };
+        var bobsBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob };
+        _alice.Wishboard.AddCard(alicesBolt);
+        _bob.Wishboard.AddCard(bobsBolt);
+
+        var def = CunningWishFactory.BuildDefinition(_alice);
+        var rc = new Majik.Core.Abilities.ResolutionContext(_bob, null, null, Array.Empty<IReadOnlyList<object>>());
+        foreach (var e in def.EffectFactory(Empty(new[] { _alice, _bob }))) await e.ExecuteAsync(rc);
+
+        _bob.Zones.Hand.GetCards().Should().Contain(bobsBolt, "Bob controls the resolving wish");
+        _alice.Wishboard.GetCards().Should().Contain(alicesBolt);
     }
 
     // -----------------------------------------------------------------------
@@ -300,15 +320,15 @@ public class WishCycleTests : IDisposable
     }
 
     [Fact]
-    public void DeathWish_BuildDefinition_Shape_TwoEffects()
+    public void DeathWish_BuildDefinition_Shape_ThreeEffects()
     {
         var def = DeathWishFactory.BuildDefinition(_alice);
 
         def.Modes.Should().BeEmpty();
         def.HasVariableX.Should().BeFalse();
         def.TargetRequests.Should().BeEmpty();
-        // Tutor + half-life-loss = 2 IEffect entries.
-        def.EffectFactory(Empty(new[] { _alice, _bob })).Should().HaveCount(2);
+        // Tutor, half-life loss, then "Exile Death Wish."
+        def.EffectFactory(Empty(new[] { _alice, _bob })).Should().HaveCount(3);
     }
 
     [Fact]

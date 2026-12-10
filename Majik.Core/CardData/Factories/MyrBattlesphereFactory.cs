@@ -1,4 +1,5 @@
 using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -57,7 +58,7 @@ namespace Majik.Core.CardData.Factories;
 ///   declared as an attacker, is tapped (no Vigilance) and so is naturally not
 ///   counted. The chosen Myr are tapped (CR 701.21 — tap as cost), the
 ///   Battlesphere gains +X/+0 until end of turn via a
-///   <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c, CR 613.1g; expiry
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c, CR 613.1g; expiry
 ///   CR 514.2 — same pump primitive as Steppe Lynx / Giant Growth), and X
 ///   damage is dealt to the captured defender via
 ///   <see cref="Fx.DealDamageAny"/> (Player → life loss CR 119;
@@ -132,7 +133,7 @@ public static class MyrBattlesphereFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create four 1/1 colorless Myr artifact creature tokens",
-            rc => CreateMyrTokens(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateMyrTokens(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -149,16 +150,13 @@ public static class MyrBattlesphereFactory
         //   "Whenever this creature attacks, you may tap X untapped Myr you
         //    control. If you do, this creature gets +X/+0 until end of turn
         //    and deals X damage to the player or planeswalker it's attacking."
-        // The attacked player/planeswalker is captured off the live event in
-        // the condition closure (Hellrider pattern).
+        // The attacked player or planeswalker is the firing's (CR 802.2a).
         // ----------------------------------------------------------------
-        object? capturedDefender = null;
-
-        var attackEffect = new Effect(
+        var attackEffect = Effect.WithContext(
             $"{CardName}: tap X Myr — +X/+0 and X damage to the attacked player or planeswalker",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // X = number of untapped Myr the controller controls
                 // (CR 701.21 — tap as a cost). The Battlesphere itself was
@@ -178,39 +176,30 @@ public static class MyrBattlesphereFactory
                 // Pay the cost: tap the chosen Myr (CR 701.21).
                 foreach (var myr in untappedMyr)
                 {
-                    Fx.Tap(myr);
+                    Fx.Tap(myr, controller, asCost: true);
                 }
 
                 // "this creature gets +X/+0 until end of turn" (CR 613.1g;
                 // expiry CR 514.2). No-op when ActiveEffects is null
                 // (shape-only tests) — mirrors Steppe Lynx / Giant Growth.
                 card.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(card, x, 0));
+                    PtEffects.PumpUntilEndOfTurn(card, x, 0));
 
                 // "deals X damage to the player or planeswalker it's
                 // attacking" (CR 119 / CR 306.7).
-                if (capturedDefender is not null)
+                if (rc.TriggeringAttack?.Defender is { } attacked)
                 {
-                    Fx.DealDamageAny(capturedDefender, x);
+                    Fx.DealDamageAny(attacked, x);
                 }
             });
 
         var attackTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CreatureAttacksEvent>(
-                (e, _) =>
-                {
-                    // CR 508.1f — "whenever THIS creature attacks" self-match.
-                    if (!ReferenceEquals(e.Attacker, card)) return false;
-
-                    // CR 506.2 — capture the attacked player/planeswalker for
-                    // the resolved effect.
-                    capturedDefender = e.DefendingPlayerOrPlaneswalker;
-                    return true;
-                }),
+            condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { attackEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Myr Battlesphere: tap untapped Myr you control?", BotIntent.None));
 
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);

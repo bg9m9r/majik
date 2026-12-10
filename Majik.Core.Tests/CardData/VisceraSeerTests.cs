@@ -67,7 +67,7 @@ public class VisceraSeerTests
     }
 
     [Fact]
-    public void Cost_CannotPay_WhenSeerIsAlone()
+    public void Cost_CanPay_WhenSeerIsAlone_SacrificingItself()
     {
         var seer = VisceraSeerFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(seer);
@@ -75,8 +75,7 @@ public class VisceraSeerTests
 
         var ability = seer.Abilities.OfType<ActivatedAbility>().Single();
         var sac = ability.Costs.OfType<SacrificeAnotherCreatureCost>().Single();
-        sac.CanPay(_alice).Should().BeFalse(
-            "v1 uses SacrificeAnotherCreatureCost — self-sac deferred");
+        sac.CanPay(_alice).Should().BeTrue("'Sacrifice a creature' includes the Seer itself (#4066)");
     }
 
     [Fact]

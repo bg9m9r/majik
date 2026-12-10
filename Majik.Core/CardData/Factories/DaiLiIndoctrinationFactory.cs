@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Game;
@@ -10,6 +11,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -137,9 +139,9 @@ public static class DaiLiIndoctrinationFactory
         var targetRequests = new[]
         {
             // Mode 0 — "Target opponent".
-            new TargetRequest("target opponent", 0, 1, Array.Empty<object>(), BotIntent.HandHate),
+            TargetRequest.For(TargetSpec.Target("target opponent", min: 0, max: 1), BotIntent.HandHate),
             // Mode 1 — "target land you control".
-            new TargetRequest("target land you control", 0, 1, Array.Empty<object>(), BotIntent.Ramp),
+            TargetRequest.For(TargetSpec.Target("target land you control", min: 0, max: 1), BotIntent.Ramp),
         };
 
         return new SpellDefinition(
@@ -190,9 +192,9 @@ public static class DaiLiIndoctrinationFactory
         Func<object, object> resolver,
         IPlayerAgent? agent,
         IEventBus? eventBus) =>
-        Effect.WithContext(
+        new Effect(
             $"{CardName} — reveal hand → caster picks a nonland permanent → discard",
-            rc =>
+            async rc =>
             {
                 if (p.Targets.Count <= ModeDiscard) return;
                 var slot = p.Targets[ModeDiscard];
@@ -214,22 +216,16 @@ public static class DaiLiIndoctrinationFactory
 
                 if (legal.Count == 0) return;
 
+                // "You choose": the resolution's controller. An effect run by
+                // hand has none, and the handed agent answers either way.
+                var chooser = rc.Controller ?? victim;
                 // Agent pick (intent HandHate) with deterministic first-legal
                 // fallback — same posture as DespiseFactory.
-                ICard pick = legal[0];
-                if (agent != null)
-                {
-                    var chosen = agent
-                        .ChooseFromHandAsync(victim, legal, BotIntent.HandHate)
-                        .GetAwaiter().GetResult();
-                    if (chosen != null
-                        && chosen.Zone == ZoneType.Hand
-                        && IsNonlandPermanentCard(chosen)
-                        && ReferenceEquals(chosen.Owner, victim))
-                    {
-                        pick = chosen;
-                    }
-                }
+                var pick = agent != null
+                    ? await AgentDecisions.Of(agent)
+                        .FromHandAsync(chooser, legal, BotIntent.HandHate, handOf: victim)
+                        .ConfigureAwait(false)
+                    : legal[0];
 
                 // CR 701.16 — "That player discards that card."
                 victim.Zones.Hand.RemoveCard(pick);

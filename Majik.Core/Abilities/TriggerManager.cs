@@ -94,12 +94,31 @@ public class TriggerManager
 
     public int PendingCount => _pending.Count;
 
+    /// <summary>The abilities that triggered since <see cref="PendingCount"/>
+    /// was <paramref name="mark"/> and wait for the stack.</summary>
+    internal IReadOnlyList<ITriggeredAbility> QueuedSince(int mark) => _pending.Skip(mark).ToList();
+
+    /// <summary>CR 732.1 — "No abilities trigger ... as a result of an undone
+    /// action": these firings are not put on the stack.</summary>
+    internal void Withdraw(IReadOnlyList<ITriggeredAbility> firings)
+    {
+        for (var i = firings.Count - 1; i >= 0; i--)
+        {
+            var at = _pending.FindLastIndex(t => ReferenceEquals(t, firings[i]));
+            if (at < 0) continue;
+            _pending.RemoveAt(at);
+            (firings[i] as TriggeredAbility)?.ForgetLatestFiring();
+        }
+    }
+
     public bool IsRegistered(ITriggeredAbility ability) => _abilities.Contains(ability);
 
     /// <summary>Add to the registered set, marking the snapshot dirty if membership changed.</summary>
     private void AddAbility(ITriggeredAbility ability)
     {
-        if (_abilities.Add(ability)) _abilitiesDirty = true;
+        if (!_abilities.Add(ability)) return;
+        _abilitiesDirty = true;
+        if (ability.Condition is IAbilityTriggeredCondition) _onAnotherTriggering++;
     }
 
     /// <summary>Remove from the registered set, marking the snapshot dirty if membership changed.</summary>
@@ -108,6 +127,7 @@ public class TriggerManager
         if (_abilities.Remove(ability))
         {
             _abilitiesDirty = true;
+            if (ability.Condition is IAbilityTriggeredCondition) _onAnotherTriggering--;
             return true;
         }
         return false;
@@ -168,12 +188,13 @@ public class TriggerManager
     /// </summary>
     public void ExpireTurnScopedDelayedTriggers()
     {
-        foreach (var ability in _abilities.OfType<RepeatingDelayedTriggeredAbility>().ToList())
+        foreach (var ability in _abilities.OfType<RepeatingDelayedTriggeredAbility>()
+            .Where(a => a.ExpiresAtCleanup).ToList())
         {
             RemoveAbility(ability);
         }
 
-        _pending.RemoveAll(t => t is RepeatingDelayedTriggeredAbility);
+        _pending.RemoveAll(t => t is RepeatingDelayedTriggeredAbility { ExpiresAtCleanup: true });
     }
 
     /// <summary>
@@ -194,6 +215,7 @@ public class TriggerManager
             throw new ArgumentNullException(nameof(ability));
         }
 
+        (ability as TriggeredAbility)?.NameSourceObject(null);
         Queue(ability);
     }
 
@@ -209,7 +231,7 @@ public class TriggerManager
     /// its own unfinished "destroy each nonland permanent"). Returns whether
     /// the ability was queued.
     /// </summary>
-    private bool Queue(ITriggeredAbility ability)
+    private bool Queue(ITriggeredAbility ability, GameEvent? triggeredBy = null)
     {
         if (ability is TriggeredAbility stamped)
         {
@@ -217,13 +239,38 @@ public class TriggerManager
             if (stamped.ResolvesAtOnce)
             {
                 if (_stack.CurrentlyResolving != null) _atOnceAfterResolution.Add(stamped);
-                else stamped.Resolve();
+                else stamped.ResolveAtOnce();
                 return false;
             }
         }
         _pending.Add(ability);
         return true;
     }
+
+    /// <summary>
+    /// CR 800.4a / 800.4d — <paramref name="player"/> has left the game: a
+    /// triggered ability they would control is not put on the stack. The ones
+    /// that have triggered and are waiting are dropped, and so are their
+    /// delayed triggered abilities, which could only ever trigger for them.
+    /// (The abilities of their cards are unbound as the cards leave.)
+    /// </summary>
+    internal void PlayerLeft(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        _pending.RemoveAll(t => ReferenceEquals(t.Controller, player));
+        // Not _atOnceAfterResolution: the end of an "until" duration (CR 610.3)
+        // is not an ability put on the stack, and it ends whoever has left.
+        foreach (var delayed in _abilities.OfType<DelayedTriggeredAbility>()
+                     .Where(a => ReferenceEquals(a.Controller, player)).ToList())
+        {
+            RemoveAbility(delayed);
+        }
+    }
+
+    /// <summary>The abilities that have triggered and are not on the stack yet,
+    /// and the delayed ones still to trigger.</summary>
+    internal IEnumerable<ITriggeredAbility> WaitingOrDelayed =>
+        _pending.Concat(_atOnceAfterResolution).Concat(_abilities.OfType<DelayedTriggeredAbility>());
 
     // CR 610.3 — "until" returns whose event happened during a resolution;
     // made once that object has finished resolving.
@@ -235,9 +282,20 @@ public class TriggerManager
         {
             var next = _atOnceAfterResolution[0];
             _atOnceAfterResolution.RemoveAt(0);
-            next.Resolve();
+            next.ResolveAtOnce();
         }
     }
+
+    /// <summary>
+    /// CR 113.7a, 603.10a — <paramref name="ability"/> is no longer an ability of
+    /// its source (a layer 6 grant has ended), so it triggers no more. Unlike
+    /// <see cref="UnregisterTriggeredAbility"/> it keeps what has triggered
+    /// already: that is on its way to the stack and does not depend on its source.
+    /// A leaves-the-battlefield ability still looks back at the move that took its
+    /// bearer away, through the bearer's last known information
+    /// (<see cref="WithLookBack"/>).
+    /// </summary>
+    internal void RetireTriggeredAbility(ITriggeredAbility ability) => RemoveAbility(ability);
 
     public void UnregisterTriggeredAbility(ITriggeredAbility ability)
     {
@@ -274,7 +332,7 @@ public class TriggerManager
         }
 
         _boundCards.Remove(card);
-        foreach (var ability in card.Abilities.OfType<ITriggeredAbility>())
+        foreach (var ability in OfEveryFace(card))
         {
             UnregisterTriggeredAbility(ability);
         }
@@ -284,7 +342,9 @@ public class TriggerManager
     /// Evaluate triggers for a game event. Matching abilities are added to the
     /// pending queue; nothing is pushed onto the stack here (Rule 603.3).
     /// </summary>
-    public void EvaluateTriggers(GameEvent gameEvent)
+    public void EvaluateTriggers(GameEvent gameEvent) => EvaluateTriggers(gameEvent, batch: null);
+
+    private void EvaluateTriggers(GameEvent gameEvent, MovedTogether? batch)
     {
         if (gameEvent == null)
         {
@@ -295,18 +355,101 @@ public class TriggerManager
         // marks the snapshot dirty for the next event but does not affect this
         // iteration (matches the old `_abilities.ToList()` per-call copy).
         var snapshot = AbilitiesSnapshot();
+        var theMove = gameEvent switch
+        {
+            CardMovedEvent moved => moved,
+            PermanentSacrificedEvent sacrifice => sacrifice.Move,
+            _ => null,
+        };
+        if (theMove is { FromZone: ZoneType.Battlefield } left && left.ToZone != ZoneType.Battlefield)
+            snapshot = WithLookBack(snapshot, left);
+        if (batch is not null && theMove is not null)
+            snapshot = batch.Seeing(snapshot, theMove, gameEvent is PermanentSacrificedEvent);
+        var anotherTriggering = gameEvent as TriggeredAbilityTriggeredEvent;
+        if (anotherTriggering is not null && ++_triggeringDepth > MaxTriggeringDepth)
+        {
+            _triggeringDepth = 0;
+            throw new InvalidOperationException(
+                $"Abilities that trigger on another ability triggering have triggered on each other {MaxTriggeringDepth} "
+                + "times over for one event: a loop no player can end (CR 732.4).");
+        }
+        try
+        {
+            EvaluateTriggers(gameEvent, snapshot, anotherTriggering);
+        }
+        finally
+        {
+            if (anotherTriggering is not null && _triggeringDepth > 0) _triggeringDepth--;
+        }
+    }
+
+    /// <summary>
+    /// CR 603.10a, 603.6c — a leaves-the-battlefield ability looks back in time:
+    /// the abilities its permanent had as it left are asked about this move,
+    /// though a grant that ended with its stay (Undying Malice's "until end of
+    /// turn", an Aura or Equipment that fell off) is no longer registered. They
+    /// are the ones its last known information holds
+    /// (<see cref="Cards.PermanentState.GrantedTriggers"/>), and only the ones this
+    /// manager had registered for the permanent. What is still registered is
+    /// asked once, as usual.
+    /// </summary>
+    private ITriggeredAbility[] WithLookBack(ITriggeredAbility[] registered, CardMovedEvent left)
+    {
+        if (left.LastKnown is not { GrantedTriggers.Count: > 0 } gone) return registered;
+        List<ITriggeredAbility>? lookedBackAt = null;
+        foreach (var granted in gone.GrantedTriggers)
+        {
+            if (!ReferenceEquals(granted.Manager, this)
+                || !ReferenceEquals(granted.Ability.Source, left.Card)
+                || _abilities.Contains(granted.Ability)) continue;
+            (lookedBackAt ??= []).Add(granted.Ability);
+        }
+        return lookedBackAt is null ? registered : [.. registered, .. lookedBackAt];
+    }
+
+    // CR 603.3b — registered abilities whose trigger condition is another
+    // ability triggering: while there are none, an ability triggering is
+    // evaluated against nothing.
+    private int _onAnotherTriggering;
+    private int _triggeringDepth;
+    private const int MaxTriggeringDepth = 64;
+
+    private void EvaluateTriggers(
+        GameEvent gameEvent, ITriggeredAbility[] snapshot, TriggeredAbilityTriggeredEvent? anotherTriggering)
+    {
         foreach (var ability in snapshot)
         {
+            if (anotherTriggering is not null)
+            {
+                // CR 603.3b — "another ability triggering": only an ability
+                // with such a condition, and never for its own triggering.
+                if (ability.Condition is not IAbilityTriggeredCondition) continue;
+                if (ReferenceEquals(anotherTriggering.Ability, ability)
+                    || (anotherTriggering.Ability is TriggeredAbility fired && ability is TriggeredAbility watcher
+                        && fired.IsFiringOf(watcher)))
+                {
+                    continue;
+                }
+            }
+
             // #4130 — an ability that triggers again while an earlier firing
             // is still pending or on the stack goes on the stack as its own
             // object (CR 603.3, 113.7a), so the earlier firing keeps its
             // targets and triggering player.
             var busy = ability is TriggeredAbility registered && IsUnresolved(registered)
                 ? (TriggeredAbility)ability : null;
-            var earlierPlayer = busy?.TriggeringPlayer;
+            var earlierFiring = busy?.Firing ?? default;
+            var earlierSource = busy?.SourceObject;
+            // The earlier firing's "that player" / "it" / source object, put back
+            // when this event does not become a firing of the registered object.
+            void RestoreEarlier()
+            {
+                busy?.RestoreFiring(earlierFiring);
+                busy?.RestoreSourceObject(earlierSource);
+            }
             if (!ability.IsTriggered(gameEvent))
             {
-                busy?.SetTriggeringPlayer(earlierPlayer);
+                RestoreEarlier();
                 continue;
             }
 
@@ -316,17 +459,31 @@ public class TriggerManager
             if (CreatureEtbTriggerSuppressionCount > 0
                 && gameEvent is CardMovedEvent moved
                 && moved.ToZone == ZoneType.Battlefield
-                && moved.Card.HasType(CardType.Creature))
+                && CurrentTypes.HasType(moved.Card, CardType.Creature))
             {
+                RestoreEarlier();
                 continue;
             }
 
             if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability.Source)))
             {
+                RestoreEarlier();
                 continue;
             }
+            (ability as TriggeredAbility)?.NameSourceObject(gameEvent);
             if (!ability.CanBePutOnStack())
             {
+                RestoreEarlier();
+                continue;
+            }
+
+            // CR 603.2c — "whenever one or more ...": a firing already waiting
+            // for priority covers every further object of the same event.
+            if (ability is TriggeredAbility batched
+                && batched.Condition is IBatchedTriggerCondition
+                && _pending.Any(p => p is TriggeredAbility pf && pf.IsFiringOf(batched)))
+            {
+                RestoreEarlier();
                 continue;
             }
 
@@ -334,10 +491,10 @@ public class TriggerManager
             if (busy is not null)
             {
                 var copy = busy.NewFiring();
-                busy.SetTriggeringPlayer(earlierPlayer);
+                RestoreEarlier();
                 firing = copy;
             }
-            if (!Queue(firing)) continue;
+            if (!Queue(firing, gameEvent)) continue;
 
             // CR 603.7 — a one-shot delayed trigger fires exactly once, so it
             // auto-unregisters here. A turn-scoped REPEATING delayed trigger
@@ -360,9 +517,44 @@ public class TriggerManager
         || _stack.GetAll().Any(o => ReferenceEquals(o, ability));
 
     /// <summary>
-    /// Drain pending triggers onto the stack in APNAP order (Rule 603.3b).
-    /// Push order ensures the last pushed ends up on top, so within a player
-    /// the earliest-fired trigger resolves first.
+    /// CR 101.4 — the game's players in turn order: what the abilities waiting
+    /// here are put on the stack by (<see cref="ApnapOrdering.Triggers"/>).
+    /// The game that owns this manager sets it as it seats its players. Null
+    /// (a manager built by hand, with no game): the active player first, then
+    /// the other controllers in the order their abilities triggered.
+    /// </summary>
+    public IReadOnlyList<Player>? TurnOrder { get; set; }
+
+    /// <summary>
+    /// CR 603.3b — the abilities waiting here, grouped as they go on the stack:
+    /// each player's in APNAP order, and after all of those each player's
+    /// abilities that triggered on another ability triggering, again in APNAP
+    /// order. The one order both drains use.
+    /// </summary>
+    private IReadOnlyList<TriggerGroup> PendingInStackOrder(Player activePlayer, IReadOnlyList<Player>? turnOrder)
+    {
+        // CR 800.4d — an ability a player who has left the game would control
+        // is not put on the stack.
+        _pending.RemoveAll(t => t.Controller is { HasLost: true });
+        var order = TurnOrder ?? turnOrder;
+        if (order is null)
+        {
+            var controllers = new List<Player> { activePlayer };
+            foreach (var ability in _pending)
+            {
+                if (ability.Controller is { } controller && !controllers.Contains(controller)) controllers.Add(controller);
+            }
+            order = controllers;
+        }
+        return ApnapOrdering.Triggers(_pending, order, activePlayer);
+    }
+
+    /// <summary>
+    /// Drain pending triggers onto the stack in APNAP order (Rule 603.3b):
+    /// each player's in turn order from the active player, then the abilities
+    /// that triggered on another ability triggering in the same order. Push
+    /// order ensures the last pushed ends up on top, so within a player the
+    /// earliest-fired trigger resolves last.
     /// </summary>
     public void PutPendingTriggersOnStack(Player activePlayer)
     {
@@ -376,12 +568,15 @@ public class TriggerManager
             return;
         }
 
-        var ordered = ApnapOrdering.Order(_pending, activePlayer);
+        var groups = PendingInStackOrder(activePlayer, turnOrder: null);
         _pending.Clear();
 
-        foreach (var ability in ordered)
+        foreach (var group in groups)
         {
-            _stack.Push(ability);
+            foreach (var ability in group.InTimestampOrder())
+            {
+                Majik.Core.Stack.OntoTheStack.Put(_stack, ability, _eventBus);
+            }
         }
     }
 
@@ -409,6 +604,7 @@ public class TriggerManager
             {
                 continue;
             }
+            (ability as TriggeredAbility)?.NameSourceObject(null);
             if (!ability.CanBePutOnStack())
             {
                 continue;
@@ -418,14 +614,21 @@ public class TriggerManager
         }
     }
 
+    private static IReadOnlyList<Player>? SeatsOf(GameContext? ctx) => ctx?.AllPlayers;
+
     /// <summary>
     /// Async variant of <see cref="PutPendingTriggersOnStack"/>. Within each
     /// controller's group, the player's agent decides order (Rule 603.3b);
-    /// across controllers, APNAP order is preserved. For triggers that declare
+    /// the groups go on in APNAP order, in the rule's two parts
+    /// (<see cref="ApnapOrdering.Triggers"/>). For triggers that declare
     /// <see cref="TriggeredAbility.TargetRequests"/>, the controller's agent is
     /// prompted for targets before the ability is pushed (Rule 603.3).
+    /// Returns whether any ability was waiting: putting them on the stack may
+    /// have made others trigger (their targets became targeted), so the caller
+    /// checks state-based actions and drains again until this is false
+    /// (CR 603.3b, 117.5, 704.3).
     /// </summary>
-    public async Task PutPendingTriggersOnStackAsync(
+    public async Task<bool> PutPendingTriggersOnStackAsync(
         Player activePlayer,
         IReadOnlyDictionary<Player, IPlayerAgent> agents,
         GameContext ctx,
@@ -436,28 +639,22 @@ public class TriggerManager
 
         if (_pending.Count == 0)
         {
-            return;
+            return false;
         }
 
-        var snapshot = _pending.ToList();
+        // CR 603.3b — each player in APNAP order, then the abilities that
+        // triggered on another ability triggering, each player in APNAP order
+        // again. The seats are the context's when no game gave them.
+        var groups = PendingInStackOrder(activePlayer, SeatsOf(ctx));
         _pending.Clear();
 
-        // Group by controller, preserve APNAP across groups.
-        var byController = snapshot
-            .GroupBy(t => t.Controller)
-            .OrderBy(g => ReferenceEquals(g.Key, activePlayer) ? 0 : 1)
-            .ToList();
-
-        foreach (var group in byController)
+        foreach (var group in groups)
         {
-            var mine = group.ToList();
-            agents.TryGetValue(group.Key, out var agent);
-            if (agent == null)
-            {
-                // No agent registered for this controller — fall back to timestamp.
-                mine = mine.OrderBy(t => t.Timestamp).ToList();
-            }
-            else if (mine.Count > 1)
+            // In the order they triggered, unless their controller orders
+            // them; with nobody to answer for the controller, by timestamp.
+            agents.TryGetValue(group.Controller, out var agent);
+            var mine = (agent is null ? group.InTimestampOrder() : group.Abilities).ToList();
+            if (agent != null && mine.Count > 1)
             {
                 // CR 603.3b — a player orders triggers ONLY when two or more of
                 // their triggered abilities are put on the stack at the same
@@ -468,7 +665,12 @@ public class TriggerManager
                 // then rejects their PassPriority because it's still awaiting
                 // the order command). Live-play bug: a played surveil land
                 // ("Underground Mortuary") never reached its surveil prompt.
-                var ordered = await agent.OrderTriggersAsync(ctx, mine, ct);
+                var ordered = await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                    new Majik.Core.Decisions.ChooseOrder<ITriggeredAbility>(
+                        group.Controller,
+                        new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.TriggerOrder) { View = ctx },
+                        mine),
+                    ct);
                 mine = ordered.ToList();
             }
 
@@ -495,7 +697,8 @@ public class TriggerManager
                     var modeTagged = ModeTagged(modal);
                     var reasons = modeTagged
                         ? Game.SpellCastFlow.ModeUnavailableReasons(
-                            modeReq.Modes.Count, modal.TargetRequests, ctx, agent.WantsSynthesizedTargetCandidates)
+                            modeReq.Modes.Count, modal.TargetRequests, ctx.AsSeenBy(modal.Controller),
+                            modal.Source as Cards.ICard)
                         : new string?[modeReq.Modes.Count];
                     if (reasons.Count(r => r == null) < Math.Max(1, modeReq.MinModes))
                     {
@@ -504,7 +707,7 @@ public class TriggerManager
                         continue;
                     }
                     var chosenModes = await ChooseModesForTriggerAsync(
-                        agent, modeReq, reasons, ctx, ct);
+                        agent, group.Controller, modeReq, reasons, ctx, ct);
                     modal.SetChosenModes(chosenModes);
                     if (modeTagged) chosenModeSet = new HashSet<int>(chosenModes);
                 }
@@ -517,10 +720,13 @@ public class TriggerManager
                     // PLAN 01 (Slice E) — shared targeting pipeline (CR 603.3).
                     // Triggers that compute candidates at resolution time (e.g.
                     // opponent's creatures, your graveyard) get a fresh pool
-                    // every fire via each request's CandidateGatherer. A null
+                    // every fire via each request's target filter. A null
                     // agent (no agent registered for this controller) resolves
                     // every request to an empty pick — behaviour-preserving.
                     List<IReadOnlyList<object>> collected;
+                    // Each request's legal-candidate count (-1: unknown, or a
+                    // mode not chosen), for CR 603.3d below.
+                    var legalCounts = new List<int>(ta.TargetRequests.Count);
                     if (chosenModeSet != null)
                     {
                         // CR 700.2 — only a chosen mode's targets are chosen;
@@ -532,12 +738,16 @@ public class TriggerManager
                             if (!chosenModeSet.Contains(req.ModeIndex!.Value))
                             {
                                 collected.Add(Array.Empty<object>());
+                                legalCounts.Add(-1);
                                 continue;
                             }
+                            var oneCount = new List<int>(1);
                             var one = await Targeting.TargetCollection.CollectAsync(
                                 new[] { req.AsChosenMode() }, card: ta.Source as Cards.ICard,
-                                ctx, agent, throwOnInsufficient: false, ct, chooser: ta.Controller);
+                                ctx, agent, throwOnInsufficient: false, ct, chooser: ta.Controller,
+                                legalCounts: oneCount, thatPlayer: ta.TriggeringPlayer);
                             collected.Add(one.Count > 0 ? one[0] : Array.Empty<object>());
+                            legalCounts.Add(oneCount.Count > 0 ? oneCount[0] : -1);
                         }
                     }
                     else
@@ -549,12 +759,23 @@ public class TriggerManager
                             agent,
                             throwOnInsufficient: false,
                             ct,
-                            chooser: ta.Controller);
+                            chooser: ta.Controller,
+                            legalCounts: legalCounts,
+                            thatPlayer: ta.TriggeringPlayer);
                     }
                     ta.SetChosenTargets(collected);
 
+                    // CR 603.3d — a triggered ability that needs a target and
+                    // has no legal choice is removed from the stack, whoever its
+                    // controller is (a seat with no agent included): the count is
+                    // of the legal candidates, not of the picks.
+                    if (NoLegalChoice(ta.TargetRequests, legalCounts))
+                    {
+                        continue;
+                    }
+
                     // CR 603.3d — a reflexive trigger (CR 603.12) that needs a
-                    // target and has no legal one is removed from the stack.
+                    // target and has no legal one chosen is removed from the stack.
                     if (ta.IsReflexive && Enumerable.Range(0, ta.TargetRequests.Count)
                             .Any(i => ta.TargetRequests[i].MinTargets > 0
                                 && (i >= collected.Count || collected[i].Count < ta.TargetRequests[i].MinTargets)))
@@ -589,49 +810,48 @@ public class TriggerManager
                     }
                 }
 
-                _stack.Push(ability);
+                // CR 603.3d, 601.2c — on the stack, and its targets become
+                // targeted now (ward, "becomes the target of"). What that
+                // triggers waits for the next pass (CR 603.3b, 117.5).
+                Majik.Core.Stack.OntoTheStack.Put(_stack, ability, _eventBus);
             }
         }
+        return true;
     }
 
-    /// <summary>
-    /// CR 700.2d / CR 603.3 — prompt the controller's <paramref name="agent"/>
-    /// for the mode(s) of a modal trigger at stack entry. A "choose one"
-    /// request (<see cref="ModeRequest.IsSingleMode"/>) routes through the
-    /// scalar <see cref="IPlayerAgent.ChooseModeAsync"/> so existing agents /
-    /// scripts keep their behaviour; "choose two" / "choose one or more"
-    /// requests route through <see cref="IPlayerAgent.ChooseModesAsync"/>. The
-    /// returned indices are validated/sanitized by those agent methods (or the
-    /// interface default) and recorded on the ability — the exact analogue of
-    /// the spell path's <c>SpellCastFlow.PromptForModesAsync</c>. An agent that
-    /// hard-requires a non-null context (and throws) falls back to the first
-    /// <see cref="ModeRequest.MinModes"/> modes so the trigger still resolves.
-    /// </summary>
+    /// <summary>CR 603.3d — some required request has fewer legal candidates
+    /// than it needs (a count of -1 is unknown and never removes).</summary>
+    internal static bool NoLegalChoice(IReadOnlyList<TargetRequest> requests, IReadOnlyList<int> legalCounts) =>
+        Enumerable.Range(0, Math.Min(requests.Count, legalCounts.Count))
+            .Any(i => requests[i].MinTargets > 0 && legalCounts[i] >= 0 && legalCounts[i] < requests[i].MinTargets);
+
     private static bool ModeTagged(TriggeredAbility modal) =>
         modal.TargetRequests.Count > 0 && modal.TargetRequests.All(r => r.ModeIndex.HasValue);
 
+    /// <summary>
+    /// CR 700.2d / CR 603.3c — ask <paramref name="chooser"/> for the mode(s)
+    /// of a modal trigger as it is put on the stack. The channel judges the
+    /// choice (how many, which can be chosen). An agent that throws takes the
+    /// first <see cref="ModeRequest.MinModes"/> modes that can be chosen.
+    /// </summary>
     private static async Task<IReadOnlyList<int>> ChooseModesForTriggerAsync(
-        IPlayerAgent agent, ModeRequest req, IReadOnlyList<string?> unavailable,
+        IPlayerAgent agent, Player chooser, ModeRequest req, IReadOnlyList<string?> unavailable,
         GameContext ctx, CancellationToken ct)
     {
         try
         {
-            if (req.IsSingleMode)
-            {
-                var single = await agent.ChooseModeAmongAsync(
-                    ctx, req.Modes, unavailable, req.ModeIntents, ct).ConfigureAwait(false);
-                if (single >= 0 && single < req.Modes.Count)
+            return await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
+                new Majik.Core.Decisions.ChooseOption(
+                    chooser,
+                    new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.Modes) { View = ctx },
+                    req.Modes,
+                    req.MinModes,
+                    req.MaxModes)
                 {
-                    return new[] { single };
-                }
-            }
-            else
-            {
-                var multi = await agent.ChooseModesAmongAsync(
-                    ctx, req.Modes, req.MinModes, req.MaxModes, unavailable, req.ModeIntents, ct)
-                    .ConfigureAwait(false);
-                if (multi.Count > 0) return multi;
-            }
+                    Unavailable = unavailable,
+                    Intents = req.ModeIntents,
+                },
+                ct).ConfigureAwait(false);
         }
         catch
         {
@@ -652,6 +872,7 @@ public class TriggerManager
     {
         if (_abilities.Count > 0) _abilitiesDirty = true;
         _abilities.Clear();
+        _onAnotherTriggering = 0;
         foreach (var dropped in _pending.OfType<TriggeredAbility>()) dropped.ForgetQueuedFirings();
         _pending.Clear();
         _atOnceAfterResolution.Clear();
@@ -660,15 +881,39 @@ public class TriggerManager
 
     private void OnAnyEvent(GameEvent e)
     {
-        // Self-published trigger events would cause infinite recursion.
+        // CR 603.3b — an ability triggering is an event only for the abilities
+        // whose trigger condition is another ability triggering.
         if (e is TriggeredAbilityTriggeredEvent)
         {
+            if (_onAnotherTriggering > 0) EvaluateTriggers(e);
             return;
         }
 
         // CR 610.3 — the resolving object has finished (StackObjectResolvedEvent
         // is announced after it): make the "until" returns it caused.
         if (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null) MakeReturnsAfterResolution();
+
+        // #5293 — the moves of one simultaneous event (CR 603.10a).
+        if (e is CardsMovedTogetherEvent together)
+        {
+            CloseBatch(together.Moves);
+            EvaluateTriggers(e);
+            return;
+        }
+
+        if (e is CardMovedEvent { Simultaneous: { } simultaneous } movedTogether)
+        {
+            EvaluateTriggers(e, OpenBatch(simultaneous));
+            return;
+        }
+
+        // #5344 — a sacrifice is announced inside the event of its move, after
+        // each move of it: still before the abilities of what left are dropped.
+        if (e is PermanentSacrificedEvent { Simultaneous: { } sacrificedTogether })
+        {
+            EvaluateTriggers(e, OpenBatch(sacrificedTogether));
+            return;
+        }
 
         if (e is CardMovedEvent moved)
         {
@@ -678,7 +923,7 @@ public class TriggerManager
             // (Ragavan combat-damage Treasure, ETB life gain, etc.) wired
             // up because nobody calls BindCard explicitly.
             if (!_boundCards.Contains(moved.Card)
-                && moved.Card.Abilities.OfType<ITriggeredAbility>().Any())
+                && OfEveryFace(moved.Card).Any())
             {
                 _boundCards.Add(moved.Card);
             }
@@ -702,6 +947,106 @@ public class TriggerManager
         EvaluateTriggers(e);
     }
 
+    // #5293 — the simultaneous moves being announced (one, unless an
+    // announcement's handler makes another).
+    private List<MovedTogether>? _batches;
+
+    /// <summary>
+    /// CR 603.6, 603.10a — at the first announcement of a simultaneous move,
+    /// every card of it is registered for the zone it is in now, and what a
+    /// card that left had registered stays registered until the whole event
+    /// has been looked at (<see cref="CloseBatch"/>): a Blood Artist dying in a
+    /// sweeper sees every other creature that dies with it, in whichever order
+    /// the deaths are announced.
+    /// </summary>
+    private MovedTogether OpenBatch(SimultaneousMoves moves)
+    {
+        if (_batches is not null)
+        {
+            foreach (var open in _batches)
+                if (ReferenceEquals(open.Moves, moves)) return open;
+        }
+
+        var batch = new MovedTogether(moves);
+        foreach (var move in moves.Moves)
+        {
+            var card = move.Card;
+            if (!_boundCards.Contains(card) && OfEveryFace(card).Any()) _boundCards.Add(card);
+            batch.From.TryAdd(card, move.FromZone);
+            if (!_boundCards.Contains(card)) continue;
+            foreach (var ability in SyncCardRegistration(card, deferRemoval: true))
+                batch.Leaving.Add((card, ability));
+        }
+        (_batches ??= new()).Add(batch);
+        return batch;
+    }
+
+    /// <summary>The event has been looked at: what left stops triggering,
+    /// unless it is active where it is now (or a handler put it back).</summary>
+    private void CloseBatch(SimultaneousMoves moves)
+    {
+        if (_batches is null) return;
+        var at = _batches.FindIndex(b => ReferenceEquals(b.Moves, moves));
+        if (at < 0) return;
+        var batch = _batches[at];
+        _batches.RemoveAt(at);
+        foreach (var (card, ability) in batch.Leaving)
+            if (!ability.ActiveZones.Contains(card.Zone)) RemoveAbility(ability);
+    }
+
+    /// <summary>One simultaneous move as the trigger manager sees it.</summary>
+    private sealed class MovedTogether(SimultaneousMoves moves)
+    {
+        public SimultaneousMoves Moves { get; } = moves;
+
+        /// <summary>Where each card of the event was before it.</summary>
+        public Dictionary<ICard, ZoneType> From { get; } = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Abilities kept registered until the event is looked at.</summary>
+        public List<(ICard Card, ITriggeredAbility Ability)> Leaving { get; } = new();
+
+        /// <summary>
+        /// CR 603.10a — a permanent leaving the battlefield, and a sacrifice, are
+        /// judged against the game as it was immediately before the event: an
+        /// ability of a card of the event triggers when the card was then in one
+        /// of the ability's zones (a creature dying with it looks back; one
+        /// entering with it was not there). Any other move is judged after the
+        /// event (CR 603.6a): when the card is now in one of them (creatures
+        /// entering together see each other; one that left sees none of them,
+        /// and a card that left a graveyard in it does not see a card entering
+        /// from a graveyard in it: the other moves that look back in time are
+        /// #5364's).
+        /// </summary>
+        public ITriggeredAbility[] Seeing(ITriggeredAbility[] registered, CardMovedEvent move, bool sacrifice)
+        {
+            var lookBack = sacrifice || (move.FromZone == ZoneType.Battlefield && move.ToZone != ZoneType.Battlefield);
+            List<ITriggeredAbility>? kept = null;
+            for (var i = 0; i < registered.Length; i++)
+            {
+                var ability = registered[i];
+                var sees = ability is DelayedTriggeredAbility
+                    || ability.Source is not ICard source || !From.TryGetValue(source, out var from)
+                    || ability.ActiveZones.Contains(lookBack ? from : source.Zone);
+                if (sees)
+                {
+                    kept?.Add(ability);
+                }
+                else if (kept is null)
+                {
+                    kept = new List<ITriggeredAbility>(registered.Length);
+                    for (var j = 0; j < i; j++) kept.Add(registered[j]);
+                }
+            }
+            return kept is null ? registered : kept.ToArray();
+        }
+    }
+
+    /// <summary>A transforming card's triggered abilities of both faces are
+    /// registered; the one on the face that is not up never triggers
+    /// (<see cref="TriggeredAbility.IsActiveFace"/>).</summary>
+    private static IEnumerable<ITriggeredAbility> OfEveryFace(ICard card) =>
+        (card is Card concrete ? concrete.AbilitiesOfEveryFace : card.Abilities).OfType<ITriggeredAbility>();
+
     private void SyncCardRegistration(ICard card) => SyncCardRegistration(card, deferRemoval: false);
 
     /// <summary>Register the card's triggered abilities for the zone it is
@@ -710,7 +1055,7 @@ public class TriggerManager
     private List<ITriggeredAbility> SyncCardRegistration(ICard card, bool deferRemoval)
     {
         var deferred = new List<ITriggeredAbility>();
-        foreach (var ability in card.Abilities.OfType<ITriggeredAbility>())
+        foreach (var ability in OfEveryFace(card))
         {
             if (ability.ActiveZones.Contains(card.Zone))
             {

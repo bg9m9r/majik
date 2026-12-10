@@ -11,6 +11,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -129,9 +130,7 @@ public class LilianaOfTheVeilTests
 
         var minus2 = liliana.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2);
-        // -2 reads its opponent off the live ResolutionContext (no chosen
-        // target on this path → ContextOpponents fallback).
-        ActivateWithContext(minus2, _alice, _alice, _bob);
+        ActivateWithContextTargeting(minus2, _alice, new[] { _bob }, _alice, _bob);
 
         liliana.Loyalty.Should().Be(1, "3 - 2 = 1");
 
@@ -145,6 +144,7 @@ public class LilianaOfTheVeilTests
     {
         // Set loyalty up so -6 can legally activate.
         var liliana = LilianaOfTheVeilFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5); // 3 → 8
 
         var ultimate = liliana.Abilities.OfType<LoyaltyAbility>()
@@ -164,6 +164,7 @@ public class LilianaOfTheVeilTests
         // (CR 606.3). The prod routed build resolves with a live context and
         // does run the discard (see Liliana_Plus1_EachPlayerDiscardsACard).
         var liliana = LilianaOfTheVeilFactory.Create(_alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
 
         // Give Alice a card in hand; the no-context resolve leaves it alone.
         var card = new Card("c", "B") { Owner = _alice };
@@ -215,7 +216,6 @@ public class LilianaOfTheVeilTests
         // the per-game AgentRegistry seam — #2543 / #2551b pattern), NOT pick
         // the deterministic first-in-hand. Here each player's agent picks the
         // SECOND card in hand, so first-in-hand would fail this test.
-        using var _ = AgentRegistry.PushScope();
 
         var aliceKeep = new Card("Alice keep", "B") { Owner = _alice };
         var alicePitch = new Card("Alice pitch", "B") { Owner = _alice };
@@ -292,7 +292,6 @@ public class LilianaOfTheVeilTests
         // creatures in pile one and the two lands in pile two; Bob's agent
         // chooses pile one (index 0). Bob sacrifices the two creatures, keeps
         // the two lands.
-        using var _ = AgentRegistry.PushScope();
 
         var ogre = new Creature("Ogre", "R", 3, 3); ogre.SetOwner(_bob); ogre.SetController(_bob);
         var goblin = new Creature("Goblin", "R", 1, 1); goblin.SetOwner(_bob); goblin.SetController(_bob);
@@ -310,6 +309,7 @@ public class LilianaOfTheVeilTests
         AgentRegistry.Set(_bob, new PileSplitChooserAgent(pileIndex: 0));
 
         var liliana = (Planeswalker)NamedCardFactory.Create("Liliana of the Veil", _alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5); // 3 → 8 so -6 is legal
         _alice.Zones.Battlefield.AddCard(liliana);
         liliana.SetZone(ZoneType.Battlefield);
@@ -331,7 +331,6 @@ public class LilianaOfTheVeilTests
     {
         // Same setup, but Bob chooses pile TWO (the lands) — proving the
         // chooser's pick drives which pile is sacrificed.
-        using var _ = AgentRegistry.PushScope();
 
         var ogre = new Creature("Ogre", "R", 3, 3); ogre.SetOwner(_bob); ogre.SetController(_bob);
         var goblin = new Creature("Goblin", "R", 1, 1); goblin.SetOwner(_bob); goblin.SetController(_bob);
@@ -348,6 +347,7 @@ public class LilianaOfTheVeilTests
         AgentRegistry.Set(_bob, new PileSplitChooserAgent(pileIndex: 1));
 
         var liliana = (Planeswalker)NamedCardFactory.Create("Liliana of the Veil", _alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5);
         _alice.Zones.Battlefield.AddCard(liliana);
         liliana.SetZone(ZoneType.Battlefield);
@@ -367,7 +367,6 @@ public class LilianaOfTheVeilTests
         // No agents registered → deterministic even split (first half = pile
         // one) + chooser picks pile one. Bob has four permanents; pile one =
         // the first two (by battlefield order), which Bob sacrifices.
-        using var _ = AgentRegistry.PushScope();
 
         var a = new Creature("A", "R", 1, 1); a.SetOwner(_bob); a.SetController(_bob);
         var b = new Creature("B", "R", 1, 1); b.SetOwner(_bob); b.SetController(_bob);
@@ -379,6 +378,7 @@ public class LilianaOfTheVeilTests
         }
 
         var liliana = (Planeswalker)NamedCardFactory.Create("Liliana of the Veil", _alice);
+        _alice.Zones.Battlefield.AddCard(liliana);
         liliana.AddLoyalty(5);
         _alice.Zones.Battlefield.AddCard(liliana);
         liliana.SetZone(ZoneType.Battlefield);
@@ -435,7 +435,7 @@ public class LilianaOfTheVeilTests
 
     /// <summary>Test agent (partitioner) for the pile-split: applies a
     /// caller-supplied partition function to produce pile one.</summary>
-    private sealed class PileSplitPartitionerAgent : IPlayerAgent
+    private sealed class PileSplitPartitionerAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>> _partition;
         public PileSplitPartitionerAgent(Func<IReadOnlyList<ICard>, IReadOnlyList<ICard>> partition)
@@ -460,7 +460,7 @@ public class LilianaOfTheVeilTests
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotSupportedException();
@@ -469,7 +469,7 @@ public class LilianaOfTheVeilTests
 
     /// <summary>Test agent (chooser) for the pile-split: always returns a
     /// fixed pile index for the PickOne over {0, 1}.</summary>
-    private sealed class PileSplitChooserAgent : IPlayerAgent
+    private sealed class PileSplitChooserAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly int _pileIndex;
         public PileSplitChooserAgent(int pileIndex) => _pileIndex = pileIndex;
@@ -492,7 +492,7 @@ public class LilianaOfTheVeilTests
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotSupportedException();
@@ -501,13 +501,13 @@ public class LilianaOfTheVeilTests
 
     /// <summary>Test agent that, for a discard prompt, returns a pre-chosen
     /// card from hand (used to prove each player picks their OWN card).</summary>
-    private sealed class PickSpecificDiscardAgent : IPlayerAgent
+    private sealed class PickSpecificDiscardAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly ICard _pick;
         public PickSpecificDiscardAgent(ICard pick) => _pick = pick;
 
         public Task<ICard?> ChooseFromHandAsync(
-            Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent,
+            Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(_pick);
 
@@ -519,7 +519,7 @@ public class LilianaOfTheVeilTests
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotSupportedException();
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotSupportedException();

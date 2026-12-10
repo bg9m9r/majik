@@ -1,0 +1,4 @@
+card	line	proved by	text
+Overgrown Tomb	hash	db670aa52f0ba1a6	
+Overgrown Tomb	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Swamp Forest
+Overgrown Tomb	1	LifePaymentBoundaryInAGameTests.OvergrownTomb_AtOneLife_IsNotAsked_AndEntersTapped, LifePaymentBoundaryInAGameTests.OvergrownTomb_AtTwoLife_Paid_EntersUntapped_AndLoses, YawgmothAndShockLandLinesInAGameTests.OvergrownTomb_Played_AsksToPay2Life_OrEntersTapped, family:pay-life-or-enters-tapped(2)	As this land enters, you may pay 2 life. If you don't, it enters tapped.

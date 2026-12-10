@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -22,11 +23,11 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///    toughness until end of turn.\" It's still a land."
 ///
 /// Shares the Worldwake / BFZ / OGW "manland" shape modelled by
-/// <see cref="ManlandCycleAnimateEffect"/> + <see cref="ManlandCycleBecomesPTEffect"/>
+/// <see cref="TypeEffects.Animation"/> + <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 /// (see <see cref="ManlandCycleTests"/>), but unlike the rest of the cycle the
 /// animated body also gains a granted activated ability
-/// (<c>{0}: Switch P/T</c>) via <see cref="GrantAbilityEffect"/> +
-/// <see cref="SwitchPTEffect"/> (CR 613.7d).
+/// (<c>{0}: Switch P/T</c>) via <c>AbilityEffects</c> +
+/// <see cref="Majik.Core.Effects.PtEffects.SwitchPt"/> (CR 613.7d).
 /// </summary>
 [Trait("Color", "C")]
 public class WanderingFumaroleTests
@@ -90,7 +91,7 @@ public class WanderingFumaroleTests
         animate.Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         animateEffect.Should().NotBeNull();
         animateEffect!.Layer.Should().Be(Layer.Type);
@@ -98,7 +99,7 @@ public class WanderingFumaroleTests
         animateEffect.Subtypes.Should().Contain(CardSubtype.Elemental);
 
         var ptEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .SingleOrDefault(e => e.NewPower == 1 && e.NewToughness == 4);
         ptEffect.Should().NotBeNull();
         ptEffect!.Layer.Should().Be(Layer.PT_SetBase);
@@ -107,8 +108,8 @@ public class WanderingFumaroleTests
         // Granted "{0}: Switch P/T" ability — CR 613.1f Layer 6 ability grant,
         // EOT-expiring (CR 514.2).
         var grant = GetRegisteredEffects(effects)
-            .OfType<GrantAbilityEffect>()
-            .SingleOrDefault(e => ReferenceEquals(e.Source, land));
+            .AbilityGrants()
+            .SingleOrDefault(e => ReferenceEquals(e.Anchor, land));
         grant.Should().NotBeNull("the animated body gains \"{0}: Switch P/T\"");
         grant!.Layer.Should().Be(Layer.Abilities);
         grant.ExpiresAtEndOfTurn.Should().BeTrue();
@@ -144,19 +145,19 @@ public class WanderingFumaroleTests
         animate.Resolve();
         effects.Compute(land); // sync the grant onto the bearer
 
-        GetRegisteredEffects(effects).OfType<ManlandCycleAnimateEffect>().Should().NotBeEmpty();
-        GetRegisteredEffects(effects).OfType<GrantAbilityEffect>().Should().NotBeEmpty();
+        GetRegisteredEffects(effects).Animations().Should().NotBeEmpty();
+        GetRegisteredEffects(effects).AbilityGrants().Should().NotBeEmpty();
 
         // CR 514.2 — "until end of turn" effects end during cleanup.
         effects.ExpireEndOfTurn();
 
         GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
         GetRegisteredEffects(effects)
-            .OfType<GrantAbilityEffect>()
-            .Where(e => ReferenceEquals(e.Source, land))
+            .AbilityGrants()
+            .Where(e => ReferenceEquals(e.Anchor, land))
             .Should().BeEmpty();
 
         var chars = effects.Compute(land);

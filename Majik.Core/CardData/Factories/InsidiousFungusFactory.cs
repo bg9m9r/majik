@@ -3,12 +3,14 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -163,17 +165,12 @@ public static class InsidiousFungusFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{2}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: targetDescription,
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target(targetDescription), BotIntent.Removal),
             });
 
         card.AddAbility(ability);
@@ -213,7 +210,7 @@ public static class InsidiousFungusFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{2}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { effect });
 
@@ -234,43 +231,38 @@ public static class InsidiousFungusFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.AgentFor(player);
 
         // "You may" — CR 117.1a optional gesture. No-agent fallback auto-accepts.
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(player))
         {
-            var optIn = await agent.ChooseOptionalAsync(
+            var optIn = await ctx.Decisions.MayAsync(
+                    player, ctx.Game,
                     "Put a land card from your hand onto the battlefield tapped?",
                     BotIntent.Ramp, CardName).ConfigureAwait(false);
             if (!optIn) return;
         }
 
         ICard? land;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(player))
         {
-            land = await agent.ChooseFromHandAsync(player, candidates, BotIntent.Ramp).ConfigureAwait(false);
+            land = await ctx.Decisions.MayFromHandAsync(player, candidates, BotIntent.Ramp).ConfigureAwait(false);
             // Re-validate at resolution (CR 608.2b).
-            if (land == null || !candidates.Contains(land)) return;
+            if (land == null) return;
         }
         else
         {
             land = candidates[0];
         }
 
-        // Hand → Battlefield (raw move — no ZoneService in the activated-ability
-        // resolve path). CR 701.18 — apply the printed "tapped" rider after.
-        player.Zones.Hand.RemoveCard(land);
-        player.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
-        land.SetController(player);
-        if (land is Permanent perm && !perm.IsTapped) perm.Tap();
+        // Hand → Battlefield tapped (CR 110.5b).
+        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, player, Majik.Core.Services.ZoneServiceRegistry.Get(player));
     }
 
     /// <summary>
     /// Move <paramref name="fungus"/> from the battlefield to its owner's
     /// graveyard. Idempotent — no-op if already off the battlefield. When
     /// <paramref name="eventBus"/> is supplied the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). In the live
     /// activation path the cost already moved + published, so this no-ops.
     /// </summary>
@@ -280,7 +272,7 @@ public static class InsidiousFungusFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(fungus, fungus.Controller ?? owner, eventBus);
+            Fx.Sacrifice(fungus);
             return;
         }
 

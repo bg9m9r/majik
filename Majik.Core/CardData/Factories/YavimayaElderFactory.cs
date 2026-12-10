@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -135,7 +136,8 @@ public static class YavimayaElderFactory
             $"{CardName} dies: search up to two basic lands -> hand, then shuffle",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
+                var controller = ctx.You(card);
                 await TutorUpToTwoBasicsToHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -171,7 +173,7 @@ public static class YavimayaElderFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{2}"),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { drawEffect });
 
@@ -194,7 +196,7 @@ public static class YavimayaElderFactory
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Fx.Sacrifice(card, controller, eventBus);
+        if (eventBus != null) Fx.Sacrifice(card);
         else Fx.Sacrifice(card);
     }
 
@@ -213,7 +215,6 @@ public static class YavimayaElderFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.AgentFor(player);
         var picks = new List<ICard>(capacity: 2);
 
         // First pick.
@@ -221,9 +222,10 @@ public static class YavimayaElderFactory
             .Where(IsBasicLand).ToList();
         if (firstCandidates.Count > 0)
         {
-            ICard? first = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, firstCandidates,
-                        "basic land card to put into your hand")
+            ICard? first = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, firstCandidates,
+                    "basic land card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : firstCandidates[0];
             if (first != null) picks.Add(first);
@@ -235,9 +237,10 @@ public static class YavimayaElderFactory
             .ToList();
         if (secondCandidates.Count > 0)
         {
-            ICard? second = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, secondCandidates,
-                        "basic land card to put into your hand")
+            ICard? second = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, secondCandidates,
+                    "basic land card to put into your hand", ctx.Ct)
                     .ConfigureAwait(false)
                 : secondCandidates[0];
             if (second != null) picks.Add(second);

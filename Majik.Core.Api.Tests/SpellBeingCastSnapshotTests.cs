@@ -8,6 +8,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -29,12 +30,11 @@ public class SpellBeingCastSnapshotTests
         var facade = GameFacade.Create("Alice", "Bob", aliceDeck, bobDeck, cardRepo: Repo);
         var bolt = new Instant("Lightning Bolt", "{R}");
         bolt.SetOwner(facade.Alice); bolt.SetController(facade.Alice);
-        facade.Alice.Zones.Hand.AddCard(bolt); bolt.SetZone(ZoneType.Hand);
+        facade.Place(facade.Alice, bolt, ZoneType.Hand);
         var mountain = new Land("Mountain", supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { CardSubtype.Mountain });
         mountain.SetOwner(facade.Alice); mountain.ChangeController(facade.Alice);
-        mountain.SetZone(ZoneType.Battlefield);
         OracleManaBinder.BindBasicLandMana(mountain, facade.Alice);
-        facade.Alice.Zones.Battlefield.AddCard(mountain);
+        facade.Place(facade.Alice, mountain, ZoneType.Battlefield);
 
         GameStateDto? aliceView = null, bobView = null;
         GameStateDto? afterCast = null;
@@ -67,7 +67,7 @@ public class SpellBeingCastSnapshotTests
         });
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         targeted.Should().BeTrue("the cast reached its targets prompt");
         foreach (var view in new[] { aliceView!, bobView! })

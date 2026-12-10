@@ -1,0 +1,4 @@
+card	line	proved by	text
+Novice Inspector	hash	bc5ffd4ab702d1d1	
+Novice Inspector	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Human Detective 1/2
+Novice Inspector	1	PredefinedTokenCardsInAGameTests.AnInspectorThatEnters_Investigates, family:investigate(you;1;this enters)	When this creature enters, investigate.

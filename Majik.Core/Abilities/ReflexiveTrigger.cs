@@ -84,9 +84,8 @@ public static class ReflexiveTrigger
         // choose, and it does nothing), then resolve it.
         if (trigger.TargetRequests.Count > 0 && rc.Game is not null)
         {
-            var agent = rc.AgentFor(trigger.Controller);
-            var chosen = await Targeting.TargetCollection.CollectAsync(
-                trigger.TargetRequests, card: trigger.Source as ICard, rc.Game, agent,
+            var chosen = await Targeting.TargetCollection.CollectThroughAsync(
+                trigger.TargetRequests, card: trigger.Source as ICard, rc.Game, rc.DecisionsOf(trigger.Controller),
                 throwOnInsufficient: false, rc.Ct, chooser: trigger.Controller).ConfigureAwait(false);
             if (Enumerable.Range(0, trigger.TargetRequests.Count).Any(i =>
                     trigger.TargetRequests[i].MinTargets > 0 && (i >= chosen.Count || chosen[i].Count < trigger.TargetRequests[i].MinTargets)))
@@ -121,15 +120,15 @@ public static class ReflexiveTrigger
         ArgumentNullException.ThrowIfNull(controller);
         if (may)
         {
-            var agent = rc.AgentFor(controller);
-            if (agent is not null)
+            var decisions = rc.DecisionsOf(controller);
+            if (decisions is not null)
             {
                 // The trade is read from a preview of the trigger (its target
                 // requests); the trigger fired below is built after the action.
                 var trade = rc.Game is null
                     ? null
                     : new ReflexiveTrade(controller, givesUp?.Invoke() ?? Array.Empty<Permanent>(), trigger().TargetRequests);
-                if (!await AskAsync(agent, rc, question, intent, trade).ConfigureAwait(false))
+                if (!await AskAsync(decisions, controller, rc, question, intent, trade).ConfigureAwait(false))
                     return false;
             }
         }
@@ -140,11 +139,15 @@ public static class ReflexiveTrigger
 
     /// <summary>The "you may" question as a yes/no choice prompt, which a
     /// person sees and a bot answers by <paramref name="intent"/>. With no
-    /// game (a direct-resolution test) the agent's plain yes/no answers.</summary>
-    private static async ValueTask<bool> AskAsync(IPlayerAgent agent, ResolutionContext rc, string question, BotIntent intent, ReflexiveTrade? trade)
+    /// game (a direct-resolution test) a plain yes/no is asked.</summary>
+    private static async ValueTask<bool> AskAsync(Majik.Core.Decisions.IDecisions decisions, Player controller, ResolutionContext rc, string question, BotIntent intent, ReflexiveTrade? trade)
     {
-        if (rc.Game is null) return await agent.ChooseOptionalAsync(question, intent, sourceCardName: null, rc.Ct).ConfigureAwait(false);
-        var answer = await agent.ChooseAsync(rc.Game, new ChoiceRequest(
+        if (rc.Game is null)
+        {
+            return await Majik.Core.Decisions.EffectQuestions.MayAsync(decisions, controller, view: null, question, intent, sourceName: null, rc.Ct)
+                .ConfigureAwait(false);
+        }
+        var answer = await decisions.Ask(Majik.Core.Decisions.DeclarativeChoice.Of(controller, rc.Game, new ChoiceRequest(
             Kind: ChoiceKind.YesNo,
             Description: question,
             Min: 0,
@@ -152,24 +155,16 @@ public static class ReflexiveTrigger
             Candidates: Array.Empty<object>(),
             Intent: intent,
             Optional: true,
-            Trade: trade), rc.Ct).ConfigureAwait(false);
+            Trade: trade)), rc.Ct).ConfigureAwait(false);
         return answer.Count > 0;
     }
 
-    /// <summary>CR 608.2b — a target is still legal when its request would
-    /// still offer it. A request with no gatherer is not re-checked.</summary>
-    private static bool AnyChosenTargetStillLegal(IReadOnlyList<TargetRequest> requests, ResolutionContext rc)
-    {
-        var anyChosen = false;
-        for (var i = 0; i < requests.Count && i < rc.ChosenTargets.Count; i++)
-        {
-            var chosen = rc.ChosenTargets[i];
-            if (chosen.Count == 0) continue;
-            anyChosen = true;
-            if (requests[i].CandidateGatherer is not { } gather || rc.Game is null) return true;
-            var legal = gather(rc.Game);
-            if (chosen.Any(c => legal.Contains(c))) return true;
-        }
-        return !anyChosen;
-    }
+    /// <summary>CR 608.2b (#4601) — a target is still legal when it is still a
+    /// candidate for its requirement's <see cref="TargetRequest.Spec"/>, by the
+    /// one evaluation it was chosen from (<see cref="Majik.Core.Targeting.TargetEvaluator"/>),
+    /// judged now for the ability's controller.</summary>
+    private static bool AnyChosenTargetStillLegal(IReadOnlyList<TargetRequest> requests, ResolutionContext rc) =>
+        Majik.Core.Targeting.TargetEvaluator.Recheck(
+            requests, rc.ChosenTargets, rc.Game,
+            new Majik.Core.Targeting.TargetChooser(rc.Controller, rc.Source)).Resolves;
 }

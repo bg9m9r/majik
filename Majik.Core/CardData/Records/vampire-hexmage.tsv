@@ -1,0 +1,5 @@
+card	line	proved by	text
+Vampire Hexmage	hash	3fae467fcc97d010	
+Vampire Hexmage	0	-	{B}{B} Creature — Vampire Shaman 2/1
+Vampire Hexmage	1	family:combat-keyword(first strike)	First strike
+Vampire Hexmage	2	-	Sacrifice this creature: Remove all counters from target permanent.

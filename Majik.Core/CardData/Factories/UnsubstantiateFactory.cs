@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Stack;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -94,26 +95,20 @@ public static class UnsubstantiateFactory
     /// still works via a raw zone move).</param>
     public static SpellDefinition BuildDefinition(Majik.Core.Stack.Stack? stack = null)
     {
-        var targetRequest = new TargetRequest(
-            Description: "target spell or creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Bounce,
-            // Any spell on the stack + any battlefield creature across all
-            // players (no printed controller filter). The Bounce intent
-            // scopes the bot ranker toward opponents' objects.
-            CandidateGatherer: ctx =>
-            {
-                var candidates = new List<object>();
-                candidates.AddRange(
-                    ctx.Stack.GetAll().OfType<ISpell>().Cast<object>());
-                candidates.AddRange(ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .OfType<Creature>()
-                    .Cast<object>());
-                return candidates;
-            });
+        var targetRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "target spell or creature",
+                static view => {
+                    var candidates = new List<object>();
+                    candidates.AddRange(
+                        view.Game.Stack.GetAll().OfType<ISpell>().Cast<object>());
+                    candidates.AddRange(view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Creatures()
+                        .Cast<object>());
+                    return candidates;
+                }),
+            BotIntent.Bounce);
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),

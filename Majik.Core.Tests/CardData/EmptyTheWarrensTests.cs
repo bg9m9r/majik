@@ -11,6 +11,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,7 +31,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class EmptyTheWarrensTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // ---------------------------------------------------------------
     // Identity / dispatch
@@ -38,7 +41,7 @@ public class EmptyTheWarrensTests
     [Fact]
     public void Create_HasSorceryShape_RedFourMana()
     {
-        var card = EmptyTheWarrensFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Empty the Warrens");
 
         card.Name.Should().Be("Empty the Warrens");
         card.HasType(CardType.Sorcery).Should().BeTrue();
@@ -67,7 +70,7 @@ public class EmptyTheWarrensTests
     [Fact]
     public void Card_HasStructuralStormTrigger()
     {
-        var card = EmptyTheWarrensFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Empty the Warrens");
 
         var triggers = card.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1, "Empty the Warrens prints one triggered ability — Storm.");
@@ -83,7 +86,7 @@ public class EmptyTheWarrensTests
     [Fact]
     public void StormTrigger_Condition_MatchesOnlyThisCardsSpellCastEvent()
     {
-        var card = EmptyTheWarrensFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Empty the Warrens");
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
 
         var other = new Sorcery("Other Spell", "{R}");
@@ -136,7 +139,7 @@ public class EmptyTheWarrensTests
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -152,17 +155,17 @@ public class EmptyTheWarrensTests
     public void Cast_AsFirstSpellThisTurn_TwoTokens_NoCopies()
     {
         var ts = new TurnState();
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
 
-        var card = EmptyTheWarrensFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Empty the Warrens");
         var def = EmptyTheWarrensFactory.BuildDefinition(_alice);
         var spellEffects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         var spell = new Majik.Core.Spells.Spell(
             card, _alice, targets: null, costs: null, effects: spellEffects);
-        card.SetZone(ZoneType.Stack);
+        _game.Place(_alice, card, ZoneType.Stack);
 
         // CR 700.6 / 702.40a — the spell being cast is counted on
         // announcement (TurnDriver bookkeeping).
@@ -188,7 +191,7 @@ public class EmptyTheWarrensTests
     public void Cast_AsFourthSpellThisTurn_EightTokens_ThreeCopies()
     {
         var ts = new TurnState();
-        var stack = new Majik.Core.Stack.Stack();
+        var stack = _game.Services.Stack;
 
         // Alice already cast three other spells before Empty the Warrens.
         ts.RecordSpellCast(_alice, new HashSet<ManaColor> { ManaColor.Red });
@@ -197,15 +200,15 @@ public class EmptyTheWarrensTests
         ts.RecordSpellCast(_alice, new HashSet<ManaColor> { ManaColor.Red });
         ts.SpellsCastByPlayer(_alice).Should().Be(4);
 
-        var card = EmptyTheWarrensFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Empty the Warrens");
         var def = EmptyTheWarrensFactory.BuildDefinition(_alice);
         var spellEffects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
         var spell = new Majik.Core.Spells.Spell(
             card, _alice, targets: null, costs: null, effects: spellEffects);
-        card.SetZone(ZoneType.Stack);
+        _game.Place(_alice, card, ZoneType.Stack);
 
         var storm = Majik.Core.Keywords.StormHelper.Build(card, _alice, stack, ts);
         var evt = new SpellCastEvent(spell);
@@ -216,7 +219,7 @@ public class EmptyTheWarrensTests
         // cease to exist, CR 707.10c). Observable contract is 3 copies × 2 +
         // original 2 = 8 tokens.
         foreach (var e in storm.Effects) e.Execute();
-        new Majik.Core.Services.StackResolver().ResolveAll(stack);
+        _game.Services.Resolver.ResolveAll(stack);
         foreach (var e in spell.Effects) e.Execute();
 
         _alice.Zones.Battlefield.GetCards().OfType<Creature>()
@@ -230,8 +233,8 @@ public class EmptyTheWarrensTests
     [Fact]
     public void StormTrigger_NullTurnState_FiresWithoutCopies()
     {
-        var card = EmptyTheWarrensFactory.Create(_alice);
-        card.SetZone(ZoneType.Stack);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Empty the Warrens");
+        _game.Place(_alice, card, ZoneType.Stack);
         var storm = card.Abilities.OfType<TriggeredAbility>().Single();
 
         var spell = new Majik.Core.Spells.Spell(card, _alice);

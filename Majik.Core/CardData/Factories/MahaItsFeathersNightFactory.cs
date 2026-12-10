@@ -45,14 +45,14 @@ namespace Majik.Core.CardData.Factories;
 ///   Reality Smasher's spell-only ward.
 /// - <b>Opponents'-base-toughness static (CR 613.7b)</b>: "Creatures your
 ///   opponents control have base toughness 1." Wired via the new
-///   <see cref="BaseToughnessSetEffect"/> (Layer 7b set-base-toughness scoped
+///   <see cref="Majik.Core.Effects.PtEffects.SetBaseToughness"/> (Layer 7b set-base-toughness scoped
 ///   to a dynamic opponents'-creatures group — the toughness-only,
-///   dynamic-group sibling of <see cref="BecomesPTEffect"/> built on the same
-///   opponents-scope filter as <see cref="LordStaticEffect"/>). Only base
+///   dynamic-group sibling of <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/> built on the same
+///   opponents-scope filter as <see cref="Majik.Core.Effects.PtEffects.Lord"/>). Only base
 ///   TOUGHNESS is overwritten; base power is left as printed, and Layer 7c
 ///   pump / +1/+1 counters still pile on top (CR 613.7). Registered only when
 ///   a <see cref="ContinuousEffectsService"/> is supplied; the effect's
-///   <see cref="BaseToughnessSetEffect.IsActive"/> battlefield gate lifts the
+///   <see cref="Majik.Core.Effects.PtEffects.SetBaseToughness"/> battlefield gate lifts the
 ///   debuff when Maha leaves play (same posture as
 ///   <see cref="StormscaleScionFactory"/>'s lord static).
 ///
@@ -146,7 +146,7 @@ public static class MahaItsFeathersNightFactory
         // ----------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new BaseToughnessSetEffect(
+            continuousEffects.Register(PtEffects.SetBaseToughness(
                 source: card,
                 baseToughness: OpponentBaseToughness,
                 opponentsOnly: true));

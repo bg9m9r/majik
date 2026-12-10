@@ -15,6 +15,7 @@ namespace Majik.Core.Tests.CardData;
 /// guard: "If you do" is not a reflexive trigger (CR 608.2c), and no card
 /// whose only such wording is "if you do" may use the helper.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class ReflexiveTriggerInventoryTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -32,7 +33,6 @@ public sealed class ReflexiveTriggerInventoryTests
     private static readonly Dictionary<string, string> NotConverted = new(StringComparer.Ordinal)
     {
         ["Guide of Souls"] = "the factory implements other text; the attack trigger with the reflexive counters is not built (issue to re-implement the card)",
-        ["Superior Spider-Man"] = "\"When you do, exile that card\" is inside a replacement effect, which has no resolution context to fire a trigger from",
     };
 
     private static string Text(string oracle) => Reminder.Replace(oracle.Replace("\r", ""), "");
@@ -69,8 +69,11 @@ public sealed class ReflexiveTriggerInventoryTests
         @"//[^\n]*|/\*.*?\*/|@""(?:[^""]|"""")*""|""(?:[^""\\\n]|\\.)*""",
         RegexOptions.CultureInvariant | RegexOptions.Singleline);
 
+    // #4927: an exert's linked "When you do" (CR 701.43d, 607.2h) is built by
+    // ExertAsItAttacksAbility, which makes it with ReflexiveTrigger.Create as
+    // the optional cost is paid.
     private static readonly Regex HelperCall = new(
-        @"\bReflexiveTrigger\s*\.\s*(?:WhenYouDoAsync|Create|FireAsync)\s*\(",
+        @"\bReflexiveTrigger\s*\.\s*(?:WhenYouDoAsync|Create|FireAsync)\s*\(|\bnew\s+(?:[A-Za-z.]+\.)?ExertAsItAttacksAbility\s*\(",
         RegexOptions.CultureInvariant);
 
     /// <summary>Whether <paramref name="source"/> calls the helper: a call to
@@ -83,6 +86,8 @@ public sealed class ReflexiveTriggerInventoryTests
     [InlineData("await ReflexiveTrigger.WhenYouDoAsync(rc, c, may: true);", true)]
     [InlineData("var t = ReflexiveTrigger.Create(src, c, \"d\", effects);", true)]
     [InlineData("await ReflexiveTrigger.FireAsync(t, rc);", true)]
+    [InlineData("card.AddAbility(new ExertAsItAttacksAbility(card, owner, WhenYouDo, whenYouDo: effects));", true)]
+    [InlineData("/// <see cref=\"ExertAsItAttacksAbility\"/> asks as it attacks", false)]
     [InlineData("// built with ReflexiveTrigger.WhenYouDoAsync(rc, ...) later", false)]
     [InlineData("/// <see cref=\"ReflexiveTrigger.Create\"/> builds it", false)]
     [InlineData("/* ReflexiveTrigger.FireAsync(t, rc) */ var x = 1;", false)]

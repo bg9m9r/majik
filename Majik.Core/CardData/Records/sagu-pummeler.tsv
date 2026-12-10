@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sagu Pummeler	hash	b6fdc9555ebe939b	
+Sagu Pummeler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Creature — Beast 4/4
+Sagu Pummeler	1	family:combat-keyword(reach)	Reach
+Sagu Pummeler	2	family:zone-ability(graveyard;{4}{G};Exile this card from your graveyard)	Renew — {4}{G}, Exile this card from your graveyard: Put two +1/+1 counters and a reach counter on target creature. Activate only as a sorcery.

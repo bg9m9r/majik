@@ -1,0 +1,5 @@
+card	line	proved by	text
+Curate	hash	4d0e42369aa5d471	
+Curate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U} Instant
+Curate	1	family:surveil(you;2)	Surveil 2.
+Curate	2	LinesBesideKeywordActionsInAGameTests.ACantrip_DrawsOneCard_AfterItsAction	Draw a card.

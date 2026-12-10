@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -86,7 +87,7 @@ public static class LogicKnotFactory
             HasVariableX: true,
             TargetRequests: new[]
             {
-                new TargetRequest("target spell", 1, 1, Array.Empty<object>(), BotIntent.Counter),
+                TargetRequest.For(TargetSpec.Spell(), BotIntent.Counter),
             },
             EffectFactory: p =>
             {
@@ -103,9 +104,10 @@ public static class LogicKnotFactory
                         if (stack == null || resolved is not ISpell spell) return;
 
                         var x = xChoice;
-                        if (x == 0 && spell.Card is Card concrete && concrete.PendingCastX.HasValue)
+                        if (x == 0 && spell.Card is Card concrete
+                            && ObjectViews.Of(concrete, (spell as Majik.Core.Spells.Spell)?.SourceObject).Cast.PendingCastX is { } stamped)
                         {
-                            x = concrete.PendingCastX.Value;
+                            x = stamped;
                         }
 
                         var unlessCost = ManaCost.Zero.AddGenericCost(x);

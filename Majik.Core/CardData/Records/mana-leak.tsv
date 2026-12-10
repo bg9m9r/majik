@@ -1,0 +1,4 @@
+card	line	proved by	text
+Mana Leak	hash	ec6044f4a7a0bff5	
+Mana Leak	0	-	{1}{U} Instant
+Mana Leak	1	-	Counter target spell unless its controller pays {3}.

@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
@@ -11,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -124,7 +126,7 @@ public class NekrataalFactoryTests
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1,
             StepStateType.PreCombatMain, new Majik.Core.Stack.Stack(_bus));
-        var candidates = etb.TargetRequests[0].CandidateGatherer!(ctx);
+        var candidates = etb.TargetRequests[0].CandidatesIn(ctx);
 
         candidates.Should().Contain(greenBear);
         candidates.Should().NotContain(blackZombie);
@@ -236,7 +238,7 @@ public class NekrataalFactoryTests
         var bear = BearOn(_bob);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, stack);
 
         await flow.CastAsync(

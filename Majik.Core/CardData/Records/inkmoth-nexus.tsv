@@ -1,0 +1,5 @@
+card	line	proved by	text
+Inkmoth Nexus	hash	0cee8ee55147443f	
+Inkmoth Nexus	0	-	(no mana cost) Land
+Inkmoth Nexus	1	family:tap-for-mana(C)	{T}: Add {C}.
+Inkmoth Nexus	2	-	{1}: This land becomes a 1/1 Phyrexian Blinkmoth artifact creature with flying and infect until end of turn. It's still a land.

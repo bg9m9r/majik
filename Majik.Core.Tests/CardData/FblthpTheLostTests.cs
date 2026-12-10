@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -45,15 +46,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FblthpTheLostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── Identity ─────────────────────────────────────────────────────────────
 
     [Fact]
     public void Fblthp_Identity_Legendary_Homunculus_1_1_At_1U()
     {
-        var fblthp = FblthpTheLostFactory.Create(_alice);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
 
         fblthp.Name.Should().Be("Fblthp, the Lost");
         fblthp.ManaCost.Should().Be("{1}{U}");
@@ -87,7 +89,7 @@ public class FblthpTheLostTests
     [Fact]
     public void Fblthp_HasTwoTriggeredAbilities_EtbAndTarget()
     {
-        var fblthp = FblthpTheLostFactory.Create(_alice);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
 
         var triggers = fblthp.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(2);
@@ -100,7 +102,7 @@ public class FblthpTheLostTests
     [Fact]
     public void Fblthp_EtbTrigger_HasNoInterveningIf()
     {
-        var fblthp = FblthpTheLostFactory.Create(_alice);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
 
         // The ETB draw trigger has no intervening-if — the library branch
         // is evaluated at resolve time in the effect body, not as a
@@ -115,7 +117,7 @@ public class FblthpTheLostTests
     [Fact]
     public void EtbResolve_HandCast_DrawsOneCard()
     {
-        var fblthp = FblthpTheLostFactory.Create(_alice);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
         SeatOnBattlefield(fblthp);
         // WasCastFromLibrary and WasPlacedFromLibrary both false (default).
 
@@ -133,7 +135,7 @@ public class FblthpTheLostTests
     [Fact]
     public void EtbResolve_CastFromLibrary_DrawsTwoCards()
     {
-        var fblthp = FblthpTheLostFactory.Create(_alice);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
         SeatOnBattlefield(fblthp);
 
         // Stamp WasCastFromLibrary — simulates SpellCastFlow's stamp when
@@ -157,7 +159,7 @@ public class FblthpTheLostTests
     [Fact]
     public void EtbResolve_PlacedFromLibrary_DrawsTwoCards()
     {
-        var fblthp = FblthpTheLostFactory.Create(_alice);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
         SeatOnBattlefield(fblthp);
 
         // Stamp WasPlacedFromLibrary — simulates ZoneService's stamp when
@@ -181,11 +183,10 @@ public class FblthpTheLostTests
     [Fact]
     public void Fblthp_TargetTrigger_SpellTargets_Surfaces()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var fblthp = FblthpTheLostFactory.Create(_alice, bus, triggers);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
         SeatOnBattlefield(fblthp);
 
         // Bob casts a creature-targeting spell at Fblthp.
@@ -204,11 +205,10 @@ public class FblthpTheLostTests
         // Unlike Phantasmal Bear ("spell or ability"), Fblthp's oracle
         // says "spell" only. A TargetsChosenEvent whose stack object is
         // NOT an ISpell must not fire the shuffle trigger.
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
-        var fblthp = FblthpTheLostFactory.Create(_alice, bus, triggers);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
         SeatOnBattlefield(fblthp);
 
         // Construct a Spell to satisfy TargetsChosenEvent's IStackObject
@@ -232,11 +232,9 @@ public class FblthpTheLostTests
     [Fact]
     public void ShuffleEffect_MovesFblthpToLibrary_AndShuffles()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
 
-        var fblthp = FblthpTheLostFactory.Create(_alice, bus, triggers);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
         SeatOnBattlefield(fblthp);
 
         // Add a few cards to the library so we can verify a shuffle occurred.
@@ -267,11 +265,10 @@ public class FblthpTheLostTests
         // the trigger resolves (destroyed by the targeting spell, another
         // effect, etc.) the library shuffle still fires but the zone-move
         // is skipped. No exception should be thrown.
-        var fblthp = FblthpTheLostFactory.Create(_alice);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
 
         // Fblthp is in the graveyard (already gone from battlefield).
-        fblthp.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(fblthp);
+        _game.Place(_alice, fblthp, ZoneType.Graveyard);
 
         var targetTrigger = GetTargetTrigger(fblthp);
         var act = () => { foreach (var e in targetTrigger.Effects) e.Execute(); };
@@ -287,11 +284,10 @@ public class FblthpTheLostTests
     [Fact]
     public void ZoneService_LibraryToBattlefield_StampsWasPlacedFromLibrary()
     {
-        var fblthp = FblthpTheLostFactory.Create(_alice);
-        fblthp.SetZone(ZoneType.Library);
-        _alice.Zones.Library.AddCard(fblthp);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
+        _game.Place(_alice, fblthp, ZoneType.Library);
 
-        var zones = new ZoneService();
+        var zones = _game.Services.Zones;
         zones.MoveCard(fblthp, ZoneType.Library, ZoneType.Battlefield, _alice);
 
         fblthp.WasPlacedFromLibrary.Should().BeTrue(
@@ -303,12 +299,11 @@ public class FblthpTheLostTests
     [Fact]
     public void ZoneService_BattlefieldExit_ClearsWasPlacedFromLibrary()
     {
-        var fblthp = FblthpTheLostFactory.Create(_alice);
+        var fblthp = (Creature)_game.Game.CreateCard(_alice, "Fblthp, the Lost");
         fblthp.SetWasPlacedFromLibrary(true);
-        fblthp.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(fblthp);
+        _game.Place(_alice, fblthp);
 
-        var zones = new ZoneService();
+        var zones = _game.Services.Zones;
         zones.MoveCard(fblthp, ZoneType.Battlefield, ZoneType.Graveyard, _alice);
 
         fblthp.WasPlacedFromLibrary.Should().BeFalse(
@@ -336,24 +331,19 @@ public class FblthpTheLostTests
         return triggers.First(t => t.Effects.Any(e => e.Description.Contains("shuffle")));
     }
 
-    private static void AddToLibrary(Player p, params ICard[] cards)
+    private void AddToLibrary(Player p, params ICard[] cards)
     {
         foreach (var c in cards)
         {
             if (c is Card concrete)
             {
                 concrete.SetOwner(p);
-                concrete.SetZone(ZoneType.Library);
             }
-            p.Zones.Library.AddCard(c);
+            _game.Place(p, c, ZoneType.Library);
         }
     }
 
-    private static void SeatOnBattlefield(Creature card)
-    {
-        card.SetZone(ZoneType.Battlefield);
-        card.Owner!.Zones.Battlefield.AddCard(card);
-    }
+    private void SeatOnBattlefield(Creature card) => _game.Place(card.Owner!, card);
 
     private static void ExecuteEtb(Creature fblthp)
     {

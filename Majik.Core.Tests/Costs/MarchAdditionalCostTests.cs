@@ -13,6 +13,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -28,39 +30,36 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class MarchAdditionalCostTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public MarchAdditionalCostTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
-    private static Creature BlackCreatureInHand(Player owner, string name)
+    private Creature BlackCreatureInHand(Player owner, string name)
     {
         var c = new Creature(name, "{1}{B}", 1, 1);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Hand.AddCard(c);
-        c.SetZone(ZoneType.Hand);
+        _game.Place(owner, c, ZoneType.Hand);
         return c;
     }
 
-    private static Creature WhiteCreatureInHand(Player owner, string name)
+    private Creature WhiteCreatureInHand(Player owner, string name)
     {
         var c = new Creature(name, "{1}{W}", 1, 1);
         c.SetOwner(owner);
         c.SetController(owner);
-        owner.Zones.Hand.AddCard(c);
-        c.SetZone(ZoneType.Hand);
+        _game.Place(owner, c, ZoneType.Hand);
         return c;
     }
 
@@ -170,8 +169,7 @@ public class MarchAdditionalCostTests
     {
         // Caster can't pay March cost using the spell itself (it's mid-cast).
         var spell = MarchOfWretchedSorrowFactory.Create(_alice);
-        spell.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Hand);
 
         new MarchAdditionalCost(spell, ManaColor.Black, new ICard[] { spell })
             .CanPay(_alice).Should().BeFalse();
@@ -240,8 +238,7 @@ public class MarchAdditionalCostTests
     public void AvailableHandCards_FiltersByColor_ExcludesSelf()
     {
         var spell = MarchOfWretchedSorrowFactory.Create(_alice);
-        spell.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Hand);
 
         var blackA = BlackCreatureInHand(_alice, "Black A");
         var blackB = BlackCreatureInHand(_alice, "Black B");
@@ -274,8 +271,7 @@ public class MarchAdditionalCostTests
     {
         // Seed the spell + 2 black cards in Alice's hand.
         var spell = MarchOfWretchedSorrowFactory.Create(_alice);
-        spell.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Hand);
 
         var a = BlackCreatureInHand(_alice, "Pawn");
         var b = BlackCreatureInHand(_alice, "Cultist");
@@ -286,8 +282,7 @@ public class MarchAdditionalCostTests
         var target = new Creature("Decoy", "{1}{G}", 2, 2);
         target.SetOwner(_bob);
         target.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
         var agent = new CapturingManaAndXAgent(xValue: 5, target: target);
 
@@ -311,15 +306,13 @@ public class MarchAdditionalCostTests
     public async Task Cast_MarchOfWretchedSorrow_NoExiles_FullPrintedCost()
     {
         var spell = MarchOfWretchedSorrowFactory.Create(_alice);
-        spell.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Hand);
 
         // No additional-cost wired — caster declines the optional March.
         var target = new Creature("Decoy", "{1}{G}", 2, 2);
         target.SetOwner(_bob);
         target.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, target);
 
         var agent = new CapturingManaAndXAgent(xValue: 3, target: target);
         var def = MarchOfWretchedSorrowFactory.BuildSpellDefinition(_alice, o => o);
@@ -335,7 +328,7 @@ public class MarchAdditionalCostTests
 
     /// <summary>Test-only agent: captures the mana cost the cast flow
     /// asks it to pay, and answers a fixed X + target.</summary>
-    private sealed class CapturingManaAndXAgent : IPlayerAgent
+    private sealed class CapturingManaAndXAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly int _x;
         private readonly object? _target;
@@ -347,11 +340,10 @@ public class MarchAdditionalCostTests
             _target = target;
         }
 
-        public Task<ManaPayment> ChooseManaSourcesAsync(
-            GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
         {
-            LastPromptedCost = cost;
-            return Task.FromResult(ManaPayment.Empty);
+            LastPromptedCost = request.Mana;
+            return Task.FromResult(PaymentAnswer.Proposed);
         }
 
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)

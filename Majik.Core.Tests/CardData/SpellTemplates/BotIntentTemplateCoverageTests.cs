@@ -11,6 +11,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// <see cref="ISpellTemplate.Intent"/>. Allow-list is for composers /
 /// stubs with no single intrinsic intent.
 /// </summary>
+[Trait("Category", "Guard")]
 public class BotIntentTemplateCoverageTests
 {
     private static readonly HashSet<string> AllowedNone = new(StringComparer.Ordinal)
@@ -24,6 +25,11 @@ public class BotIntentTemplateCoverageTests
         // Its template recursively rebinds the body; the inner template's
         // intent is what stamps the SpellDefinition.
         "Convoke",
+
+        // #3936 — discarding its caster's own cards is part of a sequence
+        // ("draw two cards, then discard two cards"); the draw stamps the
+        // spell's intent. Intentionally None.
+        "YouDiscard",
 
         // Bot's own life loss — bot won't cast this. Intentionally None.
         "YouLoseLife",

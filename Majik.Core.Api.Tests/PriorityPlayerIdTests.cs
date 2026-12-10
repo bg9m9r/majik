@@ -8,7 +8,9 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
+using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -35,9 +37,18 @@ public sealed class PriorityPlayerIdTests
         var facade = GameFacade.Create("Alice", "Bob", deck, deck.ToList());
         var mismatches = new List<string>();
         var seen = 0;
+        // The test answers priority prompts only. A prompt of any other kind
+        // would stall the round for good, so it ends the wait and fails the test.
+        var unanswered = new List<string>();
+        var stalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var sub = facade.SubscribePrompts(p =>
         {
-            if (!p.ExpectedKinds.Contains(nameof(PassPriorityCommand))) return;
+            if (!p.ExpectedKinds.Contains(nameof(PassPriorityCommand)))
+            {
+                lock (unanswered) unanswered.Add(string.Join(",", p.ExpectedKinds));
+                stalled.TrySetResult();
+                return;
+            }
             Interlocked.Increment(ref seen);
             foreach (var viewer in new[] { facade.Alice.Id, facade.Bob.Id })
             {
@@ -49,9 +60,14 @@ public sealed class PriorityPlayerIdTests
         });
 
         await facade.StartAsync();
-        var deadline = DateTime.UtcNow.AddSeconds(10);
-        while (!facade.IsRoundComplete && DateTime.UtcNow < deadline) await Task.Delay(5);
+        // The round's own task, which StartAsync set before it returned. The
+        // answers above are submitted from inside StartAsync, before it is set,
+        // so a submit's return cannot say the round ended (#5264); the task can.
+        var round = facade.RoundTask!;
+        await Task.WhenAny(round, stalled.Task).WaitAsync(HangGuard.Bound);
 
+        unanswered.Should().BeEmpty("the round stops at a prompt this test does not answer");
+        await round; // the round ended, and a fault in it surfaces here
         seen.Should().BeGreaterThan(1);
         mismatches.Should().BeEmpty();
     }
@@ -85,7 +101,7 @@ public sealed class PriorityPlayerIdTests
         facade.ReplaceBobAgent(new RecordingPlayerAgent(new HeuristicBotAgent(cardRepository: Repo), Check(() => facade.Bob)));
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 6, rng: new GameRandom(5));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(60));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         checkedGrants.Should().BeGreaterThan(10);
         mismatches.Should().BeEmpty();
@@ -116,7 +132,7 @@ public sealed class PriorityPlayerIdTests
         });
 
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 4, rng: new GameRandom(5));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(60));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         checkedPasses.Should().BeGreaterThan(10);
         stale.Should().BeEmpty();
@@ -151,7 +167,7 @@ public sealed class PriorityPlayerIdTests
         var facade = GameFacade.Create("Alice", "Bob", deck, deck.ToList());
         var source = new Creature("Pinger", "{R}", 1, 1);
         source.SetOwner(facade.Bob); source.SetController(facade.Bob);
-        facade.Bob.Zones.Battlefield.AddCard(source); source.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+        facade.Place(facade.Bob, source, ZoneType.Battlefield);
         var trigger = new Majik.Core.Abilities.TriggeredAbility(source, facade.Bob,
             Majik.Core.Abilities.Triggers.OnEnterBattlefieldSelf(source),
             targetRequests: new[] { new TargetRequest("target player", 1, 1, new object[] { facade.Alice, facade.Bob }) });
@@ -180,7 +196,7 @@ public sealed class PriorityPlayerIdTests
         // The full-game path drains triggers through the agent-aware async
         // drain (the single-round StartAsync path auto-targets).
         await facade.StartFullGameAsync(firstPlayerSlot: 0, maxTurns: 1, rng: new GameRandom(1));
-        await facade.FullGameTask!.WaitAsync(TimeSpan.FromSeconds(30));
+        await facade.FullGameTask!.WaitAsync(HangGuard.Bound);
 
         targetPromptHolders.Should().ContainSingle().Which.Should().BeNull(
             "the engine is putting a trigger on the stack; nobody holds priority");

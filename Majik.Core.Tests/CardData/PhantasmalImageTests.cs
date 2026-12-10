@@ -12,6 +12,7 @@ using Majik.Core.Services;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Tests.Helpers;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -91,12 +92,7 @@ public class PhantasmalImageTests
         bear.SetZone(ZoneType.Battlefield);
 
         // Phantasmal Image entering from the hand.
-        var pi = PhantasmalImageFactory.Create(
-            _alice,
-            eventBus: null,
-            triggers: null,
-            replacements: bus,
-            effects: effects);
+        var pi = PhantasmalImageFactory.Create(_alice).Bound(bus, effects);
         pi.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(pi);
 
@@ -122,12 +118,7 @@ public class PhantasmalImageTests
         _alice.Zones.Battlefield.AddCard(bear);
         bear.SetZone(ZoneType.Battlefield);
 
-        var pi = PhantasmalImageFactory.Create(
-            _alice,
-            eventBus: null,
-            triggers: null,
-            replacements: bus,
-            effects: effects);
+        var pi = PhantasmalImageFactory.Create(_alice).Bound(bus, effects);
         pi.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(pi);
 
@@ -135,14 +126,14 @@ public class PhantasmalImageTests
         zones.MoveCard(pi, ZoneType.Hand, ZoneType.Battlefield, _alice);
 
         // The printed Illusion subtype is still there (CopyEffect at v1
-        // does not overwrite subtypes; the Layer 4 AddSubtypeEffect rider
+        // does not overwrite subtypes; the Layer 4 TypeEffects.AddSubtype rider
         // also keeps Illusion present in the layer-computed characteristics).
         pi.HasSubtype(CardSubtype.Illusion).Should().BeTrue(
             "Phantasmal Image is an Illusion in addition to its other types");
 
         var computed = effects.Compute(pi);
         computed.Subtypes.Should().Contain(CardSubtype.Illusion,
-            "Layer 4 AddSubtypeEffect adds Illusion to the working characteristics");
+            "Layer 4 TypeEffects.AddSubtype adds Illusion to the working characteristics");
     }
 
     [Fact]
@@ -156,12 +147,7 @@ public class PhantasmalImageTests
         // enters as its printed 0/0. This is the v1 stand-in for "decline
         // the may" since EntersAsCopyReplacement is auto-yes-when-able
         // (no agent prompt yet — see EntersAsCopyReplacement xmldoc).
-        var pi = PhantasmalImageFactory.Create(
-            _alice,
-            eventBus: null,
-            triggers: null,
-            replacements: bus,
-            effects: effects);
+        var pi = PhantasmalImageFactory.Create(_alice).Bound(bus, effects);
         pi.SetZone(ZoneType.Hand);
         _alice.Zones.Hand.AddCard(pi);
 
@@ -183,7 +169,8 @@ public class PhantasmalImageTests
         var effects = new ContinuousEffectsService();
         var replacements = new ReplacementBus();
 
-        var pi = PhantasmalImageFactory.Create(_alice, bus, triggers, replacements, effects);
+        var pi = PhantasmalImageFactory.Create(_alice).Bound(replacements, effects);
+        triggers.RegisterTriggeredAbility(pi.Abilities.OfType<TriggeredAbility>().Single());
         _alice.Zones.Battlefield.AddCard(pi);
         pi.SetZone(ZoneType.Battlefield);
 
@@ -211,7 +198,8 @@ public class PhantasmalImageTests
         var effects = new ContinuousEffectsService();
         var replacements = new ReplacementBus();
 
-        var pi = PhantasmalImageFactory.Create(_alice, bus, triggers, replacements, effects);
+        var pi = PhantasmalImageFactory.Create(_alice).Bound(replacements, effects);
+        triggers.RegisterTriggeredAbility(pi.Abilities.OfType<TriggeredAbility>().Single());
         _alice.Zones.Battlefield.AddCard(pi);
         pi.SetZone(ZoneType.Battlefield);
 
@@ -242,7 +230,8 @@ public class PhantasmalImageTests
         var effects = new ContinuousEffectsService();
         var replacements = new ReplacementBus();
 
-        var pi = PhantasmalImageFactory.Create(_alice, bus, triggers, replacements, effects);
+        var pi = PhantasmalImageFactory.Create(_alice).Bound(replacements, effects);
+        triggers.RegisterTriggeredAbility(pi.Abilities.OfType<TriggeredAbility>().Single());
         _alice.Zones.Battlefield.AddCard(pi);
         pi.SetZone(ZoneType.Battlefield);
 

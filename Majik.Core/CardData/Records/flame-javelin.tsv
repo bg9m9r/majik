@@ -1,0 +1,4 @@
+card	line	proved by	text
+Flame Javelin	hash	098775d6b36f3c6a	
+Flame Javelin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2/R}{2/R}{2/R} Instant
+Flame Javelin	1	family:damage-to-any-target(4)	Flame Javelin deals 4 damage to any target.

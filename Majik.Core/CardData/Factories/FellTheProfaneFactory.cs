@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -72,7 +73,11 @@ public static class FellTheProfaneFactory
         // CR 711 / 712 — attach the MDFC face tracker so the printed
         // back-face name (Fell Mire) is observable from the front-face card
         // object. Starts on the front face.
-        card.MdfcState = new MdfcState(CardName, BackName);
+        // CR 712.3, 712.4 — the land back face is played with no stack
+        // (MdfcCastFlow): without this descriptor it could not be played at
+        // all (#4006 review: the inventory's face check).
+        card.MdfcState = new MdfcState(CardName, BackName,
+            MdfcFace.Land(BackName, (landOwner, replacements) => FellMireFactory.Create(landOwner, replacements)));
         return card;
     }
 
@@ -96,20 +101,16 @@ public static class FellTheProfaneFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer: all creatures + planeswalkers on the
-                    // battlefield across every player.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                            || c.HasType(CardType.Planeswalker))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or planeswalker",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                || c.HasType(CardType.Planeswalker))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

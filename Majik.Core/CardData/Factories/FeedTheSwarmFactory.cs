@@ -5,7 +5,9 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -40,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target creature or enchantment an opponent controls</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/> with
 ///   a single 1..1 "target creature or enchantment an opponent controls"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks every
+///   <see cref="TargetRequest"/>. The live target filter walks every
 ///   player's battlefield, yielding cards with <see cref="CardType.Creature"/>
 ///   or <see cref="CardType.Enchantment"/> (CR 700.4 — a permanent may have
 ///   multiple card types) whose <see cref="Card.Controller"/> is NOT the caster
@@ -126,23 +128,17 @@ public static class FeedTheSwarmFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature or enchantment an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every creature / enchantment
-                    // an opponent of the caster controls (CR 109.5). Removal
-                    // intent in the bot's ranker pushes the opponent's biggest
-                    // threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => (c.HasType(CardType.Creature)
-                                || c.HasType(CardType.Enchantment))
-                            && !ReferenceEquals(c.Controller, caster))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or enchantment an opponent controls",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => (c.HasType(CardType.Creature)
+                                    || c.HasType(CardType.Enchantment))
+                                && !ReferenceEquals(c.Controller, view.Viewer))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -180,7 +176,7 @@ public static class FeedTheSwarmFactory
 
                             // CR 119.3 — "You lose life equal to that permanent's
                             // mana value." Applied to the caster.
-                            caster.LoseLife(manaValue);
+                            Fx.LoseLife(caster, manaValue);
                         }),
                 };
             });

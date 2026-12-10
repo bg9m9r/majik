@@ -1,0 +1,4 @@
+card	line	proved by	text
+Goobbue Gardener	hash	a1ef837c5efa1576	
+Goobbue Gardener	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Plant Beast 1/3
+Goobbue Gardener	1	family:tap-for-mana(G)	{T}: Add {G}.

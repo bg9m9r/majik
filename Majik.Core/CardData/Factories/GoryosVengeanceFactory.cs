@@ -10,6 +10,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -42,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///      battlefield via <see cref="Fx.ReturnFromGraveyardToBattlefield"/>.
 ///      Routes through <see cref="ZoneService.MoveCard"/> when supplied
 ///      so ETB triggers on the reanimated creature fire (CR 603.6a).
-///   3. Grants Haste via <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   3. Grants Haste via <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///      on the reanimated creature's <see cref="Creature.ActiveEffects"/>
 ///      when one is attached (CR 613.1c Layer 6 / CR 702.10). Printed
 ///      oracle reads "gains haste" without an explicit duration; the
@@ -109,6 +110,9 @@ public static class GoryosVengeanceFactory
 
         card.SetOwner(owner);
         card.SetController(owner);
+        card.SetPrintedSplice(new PrintedSplice(ManaCost.Parse(SpliceOntoArcaneManaCost),
+            static controller => BuildResolveEffect(
+                controller, controller.Game?.Services.Zones, controller.Game?.Services.Triggers)));
         return card;
     }
 
@@ -182,8 +186,7 @@ public static class GoryosVengeanceFactory
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: new[]
         {
-            new Majik.Core.Players.Agents.TargetRequest(
-                TargetDescription, 1, 1, Array.Empty<object>(), BotIntent.Reanimate),
+            Majik.Core.Players.Agents.TargetRequest.For(TargetSpec.Target(TargetDescription), BotIntent.Reanimate),
         },
         EffectFactory: p =>
         {
@@ -248,7 +251,7 @@ public static class GoryosVengeanceFactory
         if (pick.ActiveEffects != null)
         {
             pick.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(pick, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(pick, GrantedKeyword));
         }
         pick.HasSummoningSickness = false;
 
@@ -266,16 +269,16 @@ public static class GoryosVengeanceFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        // CR 400.7 — "it" is the object that entered: one that left and came
-        // back since is a new object, and the delayed exile does not follow it.
-        var enteredAs = (pick as Majik.Core.Cards.Card)?.ZoneChangeCount;
+        // CR 603.7c / 400.7 — "it" is the object that entered: one that left and
+        // came back since is a new object, and the delayed exile does not follow it.
+        var entered = About.Objects(pick);
         var exileEffect = Effect.WithContext(
             $"{CardName}: exile {pick.Name} at next end step",
             rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (pick.Zone != ZoneType.Battlefield) return;
-                if ((pick as Majik.Core.Cards.Card)?.ZoneChangeCount != enteredAs) return;
+                if (!entered.Names(pick)) return;
                 var battlefield = pick.Controller?.Zones.Battlefield;
                 if (battlefield == null) return;
                 if (!battlefield.GetCards().Contains(pick)) return;
@@ -300,6 +303,7 @@ public static class GoryosVengeanceFactory
         var delayed = new DelayedTriggeredAbility(
             source: caster,
             controller: caster,
+            about: entered,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

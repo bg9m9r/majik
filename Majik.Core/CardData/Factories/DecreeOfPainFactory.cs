@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -58,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///   trigger evaluates against the post-cycle zone (the cycling resolve
 ///   body moves Decree of Pain hand→graveyard before publishing the
 ///   event). Resolution registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(c, -2, -2) per creature on
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -2, -2) per creature on
 ///   every supplied player's battlefield against the engine's
 ///   per-creature <see cref="ContinuousEffectsService"/>
 ///   (<see cref="Card.ActiveEffects"/>). EOT cleanup runs through the
@@ -216,10 +217,10 @@ public static class DecreeOfPainFactory
                     // creature's controller (CR 112.7a — controller is
                     // null once the card hits the graveyard, so it has
                     // to be captured before the move).
-                    var pairs = new List<(Creature creature, Player controller)>();
-                    foreach (var pl in allPlayers)
+                    var pairs = new List<(Permanent creature, Player controller)>();
+                    foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())
                         {
                             var ctrl = c.Controller ?? c.Owner;
                             if (ctrl == null) continue;
@@ -257,7 +258,7 @@ public static class DecreeOfPainFactory
     ///
     /// CR 702.32d — "When you cycle this card, all creatures get -2/-2
     /// until end of turn." Registers a
-    /// <see cref="PumpUntilEndOfTurnEffect"/>(c, -2, -2) per creature on
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(c, -2, -2) per creature on
     /// every supplied player's battlefield against the engine's
     /// per-creature continuous-effects service (<see cref="Card.ActiveEffects"/>).
     /// Layer 7c modify with EOT expiry (CR 613.4 / CR 514.2 — cleanup
@@ -282,12 +283,12 @@ public static class DecreeOfPainFactory
                 {
                     foreach (var pl in allPlayers)
                     {
-                        foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>())
+                        foreach (var c in pl.Zones.Battlefield.GetCards().Creatures())
                         {
                             if (c.ActiveEffects != null)
                             {
                                 c.ActiveEffects.Register(
-                                    new PumpUntilEndOfTurnEffect(
+                                    PtEffects.PumpUntilEndOfTurn(
                                         c, CyclePumpAmount, CyclePumpAmount));
                             }
                         }

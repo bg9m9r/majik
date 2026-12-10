@@ -18,7 +18,7 @@ namespace Majik.Core.CardData.Factories;
 /// - 1/1 Creature — Faerie Soldier at {1}{U} with Flash (CR 702.8) + Flying
 ///   (CR 702.9) keyword markers.
 /// - <b>Static "Other Faerie creatures you control get +1/+1 and have
-///   shroud"</b> wired via <see cref="LordStaticEffect"/>:
+///   shroud"</b> wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/>:
 ///   <c>matchingSubtype: Faerie</c>, <c>power: 1, toughness: 1</c>,
 ///   <c>grantedKeywords: ["Shroud"]</c>, <c>includeSelf: false</c>,
 ///   controller-scoped (default — not <c>opponentsOnly</c>, not
@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 /// still applies to the OTHER Scion ("Other" excludes only self vs self).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b>: the registered <see cref="LordStaticEffect"/>
+/// - <b>LTB unregister</b>: the registered <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   stays on the <see cref="ContinuousEffectsService"/> across zone
 ///   changes; <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   Scion isn't on the battlefield so the bonus lifts correctly. Same
@@ -68,7 +68,7 @@ public static class ScionOfOonaFactory
     /// <summary>
     /// Construct a fully-wired Scion of Oona. When
     /// <paramref name="continuousEffects"/> is supplied, a
-    /// <see cref="LordStaticEffect"/> granting +1/+1 and Shroud to other
+    /// <see cref="Majik.Core.Effects.PtEffects.Lord"/> granting +1/+1 and Shroud to other
     /// Faerie creatures the Scion's controller controls is registered
     /// against the layers service.
     /// </summary>
@@ -104,7 +104,7 @@ public static class ScionOfOonaFactory
             // double-stack the +1/+1 — it stays a legal removal target,
             // which is the canonical UB Faeries combat-trick play. Scoped
             // to the controller's battlefield (default filter).
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Faerie,
                 power: 1,

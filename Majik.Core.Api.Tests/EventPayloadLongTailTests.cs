@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Spell = Majik.Core.Spells.Spell;
 
@@ -25,13 +26,14 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class EventPayloadLongTailTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private T Put<T>(T card, Player owner, ZoneType zone) where T : Card
     {
         card.SetOwner(owner); card.SetController(owner);
-        owner.Zones.GetZone(zone).AddCard(card); card.SetZone(zone);
+        _game.Place(owner, card, zone);
         return card;
     }
 
@@ -78,15 +80,12 @@ public class EventPayloadLongTailTests
         S(EventPayloadBuilder.Build(hev, _alice), "sourceName").Should().Be("Hidden Thing");
     }
 
-    private (Majik.Core.Combat.Combat combat, Creature attacker, Creature blocker) Combat()
+    private (Majik.Core.Combat.CombatState combat, Creature attacker, Creature blocker) Combat()
     {
         var attacker = Put(new Creature("Goblin Guide", "{R}", 2, 2), _alice, ZoneType.Battlefield);
         var blocker = Put(new Creature("Wall", "{1}", 0, 4), _bob, ZoneType.Battlefield);
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        var a = new Attacker(attacker, _bob);
-        combat.AddAttacker(a);
-        combat.TransitionToDeclaringBlockers();
-        a.AddBlocker(new Blocker(blocker, a));
+        var combat = LiveAttack.Declare(_alice, _bob, attacker);
+        LiveAttack.Block(blocker, attacker);
         return (combat, attacker, blocker);
     }
 
@@ -241,9 +240,8 @@ public class EventPayloadLongTailTests
     }
 
     [Fact]
-    public void CombatStartedAndEnded_CarryTheActivePlayer()
+    public void CombatEnded_CarriesTheAttackingPlayer()
     {
-        G(EventPayloadBuilder.Build(new CombatStartedEvent(_alice)), "activePlayerId").Should().Be(_alice.Id);
         var (combat, _, _) = Combat();
         G(EventPayloadBuilder.Build(new CombatEndedEvent(combat)), "activePlayerId").Should().Be(_alice.Id);
     }
@@ -316,7 +314,7 @@ public class EventPayloadLongTailTests
             new LifePaidEvent(_alice, 1, true), new CostsPaidEvent(spell, new ICost[] { new DiscardACardCost() }),
             new TargetsChosenEvent(spell, new ITarget[] { Target.Permanent(bear) }),
             new PriorityReceivedEvent(_alice), new PriorityPassedEvent(_alice),
-            new CombatStartedEvent(_alice), new CombatEndedEvent(combat),
+            new CombatEndedEvent(combat),
             new LibraryShuffledEvent(_alice, "r", 3), new SurveilEvent(_alice, 1, new ICard[] { bear }),
             new CardCycledEvent(bolt, _alice), new ExtraTurnAddedEvent(_alice),
         };

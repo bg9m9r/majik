@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -131,7 +132,7 @@ public static class WeldingJarFactory
                     var controller = jar.Controller ?? owner;
                     if (eventBusInPlay != null)
                     {
-                        Majik.Core.Primitives.Fx.Sacrifice(jar, controller, eventBusInPlay);
+                        Majik.Core.Primitives.Fx.Sacrifice(jar);
                     }
                     else
                     {
@@ -167,16 +168,12 @@ public static class WeldingJarFactory
             {
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(jar, eventBus),
+                AdditionalCost.Sacrifice(jar),
             },
             effects: new IEffect[] { regenerateEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Artifact()),
             });
 
         jar.AddAbility(regenerateAbility);

@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -34,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Put target card from a graveyard on top of its owner's library</b> —
 ///   a single 1..1 "target card in a graveyard" <see cref="TargetRequest"/>.
-///   The <c>CandidateGatherer</c> walks EVERY player's graveyard (CR 109.5 —
+///   The target filter walks EVERY player's graveyard (CR 109.5 —
 ///   "a graveyard", any player's), mirroring <see cref="AncientGrudgeFactory"/>'s
 ///   all-battlefield gather but over the graveyard zone. On resolution it
 ///   re-checks the target is still in a graveyard (CR 608.2b illegal-target
@@ -98,19 +99,10 @@ public static class NoxiousRevivalFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card in a graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CardAdvantage,
-                    // Agent-prompt: walk every graveyard (CR 109.5 — "a
-                    // graveyard" = any player's). Mirrors AncientGrudge's
-                    // all-battlefield gather, over the graveyard zone.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Graveyard.GetCards())
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target card in a graveyard"),
+                    BotIntent.CardAdvantage,
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -142,7 +134,6 @@ public static class NoxiousRevivalFactory
                             // position read by DrawAction). Insert there, then
                             // sync the card's zone marker (CR 401.1).
                             owner.Zones.Library.InsertCardAt(0, card);
-                            card.SetZone(ZoneType.Library);
                         }),
                 };
             });

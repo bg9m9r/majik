@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -68,9 +69,9 @@ public static class SnapFactory
             TargetRequests: new[]
             {
                 // Slot 0 — the bounce target.
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>(), BotIntent.Bounce),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Bounce),
                 // Slot 1 — up to two lands to untap (open-cardinality).
-                new TargetRequest("up to two target lands", 0, 2, Array.Empty<object>(), BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("up to two target lands", min: 0, max: 2), BotIntent.Buff),
             },
             EffectFactory: p =>
             {
@@ -111,7 +112,7 @@ public static class SnapFactory
                             if (t is not Permanent perm) continue;
                             if (perm.Zone != ZoneType.Battlefield) continue;
                             if (!perm.HasType(CardType.Land)) continue;
-                            if (perm.IsTapped) perm.Untap();
+                            Majik.Core.Primitives.Fx.Untap(perm);
                         }
                     }),
                 };

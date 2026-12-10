@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   bounced-into-graveyard-via-replacement, sacrificed from the
 ///   battlefield, etc. ("from anywhere", CR 700.4 / 614). On resolve,
 ///   adds a single +1/+1 counter to Slogurk via
-///   <see cref="Fx.PlaceCounter"/>.
+///   <see cref="Majik.Core.Services.CountersService.Add"/>.
 /// - <b>Remove-three activated ability (CR 602)</b>: cost
 ///   "Remove three +1/+1 counters from Slogurk". v1 expresses the
 ///   counter-removal as the cost work performed inside the effect
@@ -139,15 +139,16 @@ public static class SlogurkTheOverslimeFactory
         // ----------------------------------------------------------------
         var counterEffect = new Effect(
             $"{CardName}: place a +1/+1 counter (land hit graveyard)",
-            () => Fx.PlaceCounter(card, CounterType.PlusOnePlusOne));
+            () => CountersService.Add(card, CounterType.PlusOnePlusOne));
 
         var counterTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: new EventTriggerCondition<CardMovedEvent>((e, ability) =>
                 e.ToZone == ZoneType.Graveyard
-                && e.Card.HasType(CardType.Land)
-                && ReferenceEquals(e.Card.Owner, owner)),
+                && e.ArrivedCard.HasType(CardType.Land)
+                // "your graveyard" is Slogurk's controller's now (CR 109.5), not its owner's.
+                && ReferenceEquals(e.ArrivedCard.Owner, Triggers.You(ability, owner))),
             effects: new IEffect[] { counterEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -225,7 +226,8 @@ public static class SlogurkTheOverslimeFactory
             $"{CardName}: LTB — return up to three lands from graveyard to hand",
             rc =>
             {
-                var lands = owner.Zones.Graveyard.GetCards()
+                // CR 109.5, 603.3a, 603.10a — "your graveyard": the controller the card had as it left.
+                var lands = rc.You(card).Zones.Graveyard.GetCards()
                     .Where(c => c.HasType(CardType.Land))
                     .Take(LtbMaxLands)
                     .ToList();

@@ -119,8 +119,8 @@ public static class LonisCryptozoologistFactory
             rc =>
             {
                 // CR 701.30 — Clue token under Lonis's controller.
-                var controller = card.Controller ?? owner;
-                TokenFactory.CreateClue(controller, ResolvingGame.Zones(rc, zoneService));
+                var controller = rc.You(card);
+                Majik.Core.Primitives.Fx.Investigate(controller, ResolvingGame.Zones(rc, zoneService));
             });
 
         var investigateTrigger = new TriggeredAbility(

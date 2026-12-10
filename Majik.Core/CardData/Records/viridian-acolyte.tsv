@@ -1,0 +1,4 @@
+card	line	proved by	text
+Viridian Acolyte	hash	c95aa62e54284144	
+Viridian Acolyte	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Elf Shaman 1/1
+Viridian Acolyte	1	family:pay-and-tap-for-mana(1;any color)	{1}, {T}: Add one mana of any color.

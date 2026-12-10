@@ -1,0 +1,4 @@
+card	line	proved by	text
+Bull Rush	hash	ffe46e9bcab48036	
+Bull Rush	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Instant
+Bull Rush	1	family:target-creature-gets(+2/+0)	Target creature gets +2/+0 until end of turn.

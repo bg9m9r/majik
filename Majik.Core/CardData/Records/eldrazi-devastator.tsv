@@ -1,0 +1,4 @@
+card	line	proved by	text
+Eldrazi Devastator	hash	d33457c1fed6f940	
+Eldrazi Devastator	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{8} Creature — Eldrazi 8/9
+Eldrazi Devastator	1	family:combat-keyword(trample)	Trample

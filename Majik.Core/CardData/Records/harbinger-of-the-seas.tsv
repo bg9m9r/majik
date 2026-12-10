@@ -1,0 +1,4 @@
+card	line	proved by	text
+Harbinger of the Seas	hash	e649c671679be613	
+Harbinger of the Seas	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U}{U} Creature — Merfolk Wizard 2/2
+Harbinger of the Seas	1	UncalledOverloadCardsHToLInAGameTests.Harbinger_NonbasicLandsAreIslands_OnlyWhileItIsThere	Nonbasic lands are Islands.

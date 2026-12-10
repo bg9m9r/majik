@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using FluentAssertions;
+using Majik.Bot.Tests.Invariants;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -15,21 +17,49 @@ namespace Majik.Bot.Tests.FullGameGate;
 ///
 /// <para>Known failures are allow-listed by signature, each with a reason and
 /// an issue. The gate fails on a signature that is NOT listed (a new bug). A
-/// listed signature that no longer occurs fails in a local or verifier run
-/// (fixed: remove the entry, so the list cannot go stale and hide a
-/// regression); in CI it fails only when its item is closed, and otherwise
-/// warns, because which seeded games reach an open defect moves with bot play;
+/// listed signature that no longer occurs is stale, and fails, only when its
+/// item is closed; otherwise it warns, because which seeded games reach an open
+/// defect moves with bot play. The rule is the same locally and in CI (#5060),
+/// but for an item that cannot be read: CI fails, a local run warns;
 /// main pushes list such entries on one rolling item (#4199,
-/// <see cref="GateAllowListPolicy"/>). The same rule holds for
-/// <see cref="NoChangeAllowList"/>.</para>
+/// <see cref="GateAllowListPolicy"/>). It holds for
+/// <see cref="NoChangeAllowList"/> too.</para>
+///
+/// <para>#4465: every game is also checked against the invariants
+/// (<see cref="InvariantCatalog"/>), and <see cref="ChaosGames"/> are played
+/// with a <see cref="ChaosAgent"/> seat. Both are report-only: violations are
+/// listed against <see cref="InvariantAllowList"/> and nothing about them, nor
+/// any fault of a chaos game, fails the gate yet.</para>
+///
+/// <para>#4587: a fixed part of the games is shadowed by the layer engine
+/// (<see cref="IsShadowed"/>), because the shadow about doubles a game's time;
+/// the invariant soak shadows every game.</para>
 /// </summary>
 [Trait("Category", "FullGameGate")]
 [Collection(HandlerHookCollection.Name)]
+[Trait("NotAGuard", "the bot-vs-bot gate plays whole games; CI has its own step for it")]
 public class FullGameGateTests
 {
     private const int MaxTurns = 30;
     private static readonly int[] Seeds = { 0, 1 };
-    private static readonly TimeSpan GameTimeout = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan GameTimeout = HangGuard.Bound;
+
+    private static readonly Lazy<IReadOnlySet<GateGame>> ShadowedBotGames = new(() =>
+    {
+        // One game for each deck, against the deck half the list further on, the seeds in turn.
+        var archetypes = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
+        return archetypes.Select((a, i) =>
+            new GateGame(a, archetypes[(i + archetypes.Count / 2) % archetypes.Count], Seeds[i % Seeds.Length])).ToHashSet();
+    });
+
+    /// <summary>Whether the gate shadows this game: every chaos game, and one
+    /// of <see cref="AllGames"/> for each deck.</summary>
+    public static bool IsShadowed(GateGame game) => game.Chaos.Length > 0 || ShadowedBotGames.Value.Contains(game);
+
+    /// <summary>One game as the gate plays it, shadowed or not by <see cref="IsShadowed"/>.</summary>
+    internal static Task<GateGameResult> PlayAsync(GateGame game, Func<LayerShadow>? shadow = null) =>
+        FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout,
+            shadow: IsShadowed(game) ? shadow ?? (static () => new LayerShadow()) : null);
 
     private sealed record Known(string Reason, int Issue);
 
@@ -64,8 +94,64 @@ public class FullGameGateTests
 
     public static IReadOnlyList<GateGame> AllGames()
     {
-        var archetypes = Majik.Bot.Decks.BotDeckCatalog.Archetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
+        var archetypes = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
         return (from a in archetypes from b in archetypes from s in Seeds select new GateGame(a, b, s)).ToList();
+    }
+
+    /// <summary>Each archetype once as the chaos seat on each side, against the
+    /// next one: 50 games, seeded like every other.</summary>
+    public static IReadOnlyList<GateGame> ChaosGames()
+    {
+        var archetypes = Majik.Bot.Decks.BotDeckCatalog.AllArchetypes.OrderBy(a => a, StringComparer.Ordinal).ToList();
+        return archetypes.SelectMany((a, i) => new[]
+        {
+            new GateGame(a, archetypes[(i + 1) % archetypes.Count], 0, "A"),
+            new GateGame(archetypes[(i + 1) % archetypes.Count], a, 1, "B"),
+        }).ToList();
+    }
+
+    private async Task<(IReadOnlyList<GateGameResult> Results, TimeSpan Wall)> RunChaosGamesAsync()
+    {
+        var results = new ConcurrentBag<GateGameResult>();
+        var wall = Stopwatch.StartNew();
+        using (FullGameGateRunner.CaptureHandlerFaults())
+        {
+            await Parallel.ForEachAsync(ChaosGames(),
+                new ParallelOptions { MaxDegreeOfParallelism = Shards },
+                async (game, _) => results.Add(await PlayAsync(game)));
+        }
+        return (results.ToList(), wall.Elapsed);
+    }
+
+    /// <summary>#4587 — what the shadow cost: its time in each shadowed game.</summary>
+    private void ReportShadow(IReadOnlyCollection<GateGameResult> all)
+    {
+        var results = all.Where(r => r.Shadow is not null).ToList();
+        var spent = results.Select(r => r.Shadow!.Spent.TotalMilliseconds).Order().ToList();
+        _out.WriteLine($"GATE layer shadow games={results.Count} of {all.Count} comparisons={results.Sum(r => r.Shadow!.Comparisons)} " +
+                       $"per game p50={spent[spent.Count / 2]:F0}ms mean={spent.Average():F0}ms max={spent[^1]:F0}ms " +
+                       $"({spent.Sum() / results.Sum(r => r.Elapsed.TotalMilliseconds):P0} of game time)");
+    }
+
+    /// <summary>#4465 — report-only: never fails the gate.</summary>
+    private void ReportInvariants(IReadOnlyCollection<GateGameResult> botGames,
+        IReadOnlyList<GateGameResult> chaosGames, TimeSpan chaosWall)
+    {
+        _out.WriteLine($"GATE chaos games={chaosGames.Count} wall={chaosWall.TotalSeconds:F1}s " +
+                       $"finished={chaosGames.Count(r => r.Winner != "none")}");
+        foreach (var g in chaosGames.SelectMany(r => r.Signatures.Select(s => (r.Game, s.Key, s.Value)))
+                     .GroupBy(x => x.Key).OrderBy(g => g.Key, StringComparer.Ordinal))
+        {
+            var eg = g.OrderBy(x => x.Game.ToString(), StringComparer.Ordinal).First();
+            _out.WriteLine($"GATE chaos sig (report-only) {g.Count()}x {g.Key}  e.g. {eg.Game} ({eg.Value})");
+        }
+        var all = botGames.Concat(chaosGames).ToList();
+        foreach (var line in InvariantReport.Lines(all, "GATE ")) _out.WriteLine(line);
+        var notes = InvariantReport.AllowListNotes(all);
+        _out.WriteLine($"GATE invariant allow-list entries={InvariantAllowList.Gate.Count} notes={notes.Count} (report-only)");
+        InvariantReport.Publish(notes,
+            Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY"),
+            Environment.GetEnvironmentVariable(GateAllowListPolicy.WarningsFileVariable));
     }
 
     [Fact]
@@ -79,7 +165,7 @@ public class FullGameGateTests
         {
             await Parallel.ForEachAsync(games,
                 new ParallelOptions { MaxDegreeOfParallelism = Shards },
-                async (game, _) => results.Add(await FullGameGateRunner.RunAsync(game, MaxTurns, GameTimeout)));
+                async (game, _) => results.Add(await PlayAsync(game)));
         }
         wall.Stop();
 
@@ -140,20 +226,34 @@ public class FullGameGateTests
         }
         foreach (var k in goneNoChange) _out.WriteLine($"GATE nochange [GONE] {k}");
 
+        // #4587 — what the shadow of the layer engine cost.
+        ReportShadow(results);
+
         // #4130 — no trigger's resolve body read another ability's targets.
         var crossReads = Majik.Core.Abilities.TriggeredAbility.CrossTargetReads.Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
         foreach (var x in crossReads) _out.WriteLine($"GATE cross-target read {x}");
         crossReads.Should().BeEmpty("a resolving trigger reads only its own targets (CR 608.2b)");
 
-        // #4199: NEW fails everywhere; GONE fails in a local or verifier run
-        // (strict) and, in CI, warns while its item is open (GateAllowListPolicy).
-        var mode = GateAllowListPolicy.ModeFromEnvironment();
+        // After the checks above, so a chaos game can fail none of them.
+        var (chaos, chaosWall) = await RunChaosGamesAsync();
+        ReportInvariants(results, chaos, chaosWall);
+
+        // #4199, #5060: NEW fails; GONE warns while its item is open and fails
+        // once it is closed, locally and in CI alike (GateAllowListPolicy).
+        var allGames = results.Concat(chaos).ToList();
         var gone = vanishedKeys.Select(k => new GoneEntry("signature", k, AllowList[k].Issue))
-            .Concat(goneNoChange.Select(k => new GoneEntry("nochange", k, NoChangeAllowList.Entries[k].Issue)));
+            .Concat(goneNoChange.Select(k => new GoneEntry("nochange", k, NoChangeAllowList.Entries[k].Issue)))
+            // #4587 — a baseline row the gate is named for that no game reaches.
+            .Concat(LayerShadowBaseline.Rows
+                .Where(r => r.SeenBy == LayerShadowBaseline.Gate
+                            && !allGames.Any(g => g.Shadow?.Found.ContainsKey((r.EffectClass, r.Characteristic)) == true))
+                .Select(r => new GoneEntry("layer shadow", $"{r.EffectClass}|{r.Characteristic}", int.Parse(r.Issue[1..]))));
         var verdict = GateAllowListPolicy.Judge(
-            unlisted.Select(u => $"signature {u}").Concat(newNoChange.Select(n => $"nochange {n}")),
-            gone, mode, GitHubIssueState.IsOpen);
-        _out.WriteLine($"GATE allow-list mode={mode} failures={verdict.Failures.Count} warnings={verdict.Warnings.Count}");
+            unlisted.Select(u => $"signature {u}").Concat(newNoChange.Select(n => $"nochange {n}"))
+                // #4587 — unlisted differences between the two layer systems in the shadowed games.
+                .Concat(FullGameGateRunner.LayerShadowProblems(allGames)),
+            gone, GitHubIssueState.Shared.IsOpen, GitHubIssueState.InCi, GitHubIssueState.Shared.ProblemWith);
+        _out.WriteLine($"GATE allow-list failures={verdict.Failures.Count} warnings={verdict.Warnings.Count}");
         foreach (var w in verdict.Warnings) _out.WriteLine($"GATE warning {w}");
         GateAllowListPolicy.WriteGone(gone, Environment.GetEnvironmentVariable(GateAllowListPolicy.GoneFileVariable));
         GateAllowListPolicy.Publish(verdict.Warnings,
@@ -161,7 +261,8 @@ public class FullGameGateTests
             Environment.GetEnvironmentVariable(GateAllowListPolicy.WarningsFileVariable));
 
         verdict.Failures.Should().BeEmpty(
-            "a signature or no-change card not on its allow-list is a new engine bug; a listed one that no longer occurs " +
-            "fails in a local run (remove it), and in CI only when its item is closed (#4199)");
+            "NEW (a signature or no-change card not on its allow-list) is a new engine bug; STALE (a listed one that no " +
+            "longer occurs and whose item is closed) is not a new fault: remove the entry (#4199); UNREADABLE (CI could not " +
+            "read a listed item from GitHub) is not a new fault either: re-run the job");
     }
 }

@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -62,14 +63,13 @@ public static class DeliberateFactory
                 // available; the pre-agent default sends everything to the
                 // bottom (same fallback as LibrarySpellFactory.ScryNSpell).
                 var peeked = ScryAction.Peek(caster, ScryAmount);
-                if (peeked.Count > 0)
+                if (!ScryAction.NothingToSee(caster, ScryAmount, peeked))
                 {
-                    var agent = ctx.AgentFor(caster);
                     ScryAction.ScryDecision decision;
-                    if (agent != null)
+                    if (ctx.Decisions.IsSeated(caster))
                     {
                         // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                        decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                        decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
                     }
                     else
                     {
@@ -77,19 +77,13 @@ public static class DeliberateFactory
                             ToBottom: peeked.ToList(),
                             TopOrder: Array.Empty<ICard>());
                     }
-                    ScryAction.Apply(caster, peeked.Count, decision);
+                    ScryAction.Apply(caster, ScryAmount, decision);
                 }
 
                 // "Then draw a card." Simple top-of-library draw; empty
                 // library flags the player for the SBA-driven loss
                 // (CR 704.5b) via MarkTriedToDrawFromEmptyLibrary.
-                var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    caster.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(caster, top);
+                Fx.DrawCards(caster, 1);
             }),
         };
     }

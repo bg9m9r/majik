@@ -42,17 +42,13 @@ namespace Majik.Core.CardData.Factories;
 ///   resolution entry points (StackResolver / TriggeredAbility /
 ///   ActivatedAbility). Effect is the canonical "loot 1" —
 ///   <see cref="Majik.Core.Primitives.Fx.DrawCards"/> 1 then
-///   <see cref="Majik.Core.Primitives.Fx.Discard"/> 1 under Baral's
+///   <see cref="Majik.Core.Primitives.DiscardChoice"/> 1 under Baral's
 ///   controller (same shape as <see cref="SmugglersCopterFactory"/>).
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>"You may" prompt</b>: the printed text is "you may draw a card. If
-///   you do, discard a card." v1 takes the loot unconditionally — matches
-///   the existing looter family (Smuggler's Copter, Psychic Frog, Faithless
-///   Looting). Agent-driven opt-out is deferred to the broader prompt pass.
-/// - <b>Discard choice</b>: <see cref="Majik.Core.Primitives.Fx.Discard"/>
-///   picks the first card in hand deterministically (same gap as every
-///   other looter today).
+/// ## Choices (CR 701.9a)
+/// - <b>"You may" prompt</b>: the trigger asks whether to draw (CR 603.5); if
+///   they do, they choose the card to discard through
+///   <see cref="Majik.Core.Primitives.DiscardChoice"/>.
 /// </summary>
 [CardName("Baral, Chief of Compliance")]
 public static class BaralChiefOfComplianceFactory
@@ -99,22 +95,22 @@ public static class BaralChiefOfComplianceFactory
         // OracleSpellBinder.RemoveFromStack). The predicate gates on the
         // countering controller being THIS Baral's controller — "a spell or
         // ability YOU control". An opponent's counter does not fire it.
-        var lootCondition = new EventTriggerCondition<SpellCounteredEvent>((e, _) =>
+        var lootCondition = new EventTriggerCondition<SpellCounteredEvent>((e, ability) =>
             e.CounteringController is not null
-            && ReferenceEquals(e.CounteringController, card.Controller ?? owner));
+            && ReferenceEquals(e.CounteringController, Triggers.You(ability, owner)));
 
         var lootEffect = new Effect(
             $"{CardName}: may draw a card, then discard a card (you counter a spell)",
-            () =>
+            async rc =>
             {
-                var controller = card.Controller ?? owner;
-                // v1: "you may" auto-takes the loot — matches the looter
-                // family (Smuggler's Copter, Faithless Looting). "If you do"
-                // is honoured: discard only when a card was actually drawn
-                // (empty library → no draw → no discard).
+                var controller = rc.You(card);
+                // "You may draw a card" is asked by the trigger itself as it
+                // resolves (CR 603.5). "If you do" is honoured: discard only
+                // when a card was actually drawn (empty library → no draw → no
+                // discard), and the controller chooses it (CR 701.9a).
                 var drawn = Majik.Core.Primitives.Fx.DrawCards(controller, 1);
                 if (drawn.Count == 0) return;
-                Majik.Core.Primitives.Fx.Discard(controller, 1);
+                await Majik.Core.Primitives.DiscardChoice.DiscardAsync(rc, controller, 1).ConfigureAwait(false);
             });
 
         var lootTrigger = new TriggeredAbility(

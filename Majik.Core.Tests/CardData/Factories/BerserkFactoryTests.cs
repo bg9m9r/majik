@@ -16,6 +16,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -46,11 +48,13 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   hook on instant cast-flow yet).
 /// </summary>
 [Trait("Color", "G")]
+// Factory calls: Berserk is not in the card data, so no game builds it by name.
 public class BerserkFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── Identity ──────────────────────────────────────────────────────────────
 
@@ -86,7 +90,7 @@ public class BerserkFactoryTests
     [Fact]
     public void Resolve_GrantsTrample_AndDoublesPower()
     {
-        var continuous = new ContinuousEffectsService();
+        var continuous = _game.Services.Effects;
         var bear = BuildCreature(continuous, _alice, power: 2, toughness: 2);
 
         CombatAbilities.HasTrample(bear).Should().BeFalse();
@@ -104,7 +108,7 @@ public class BerserkFactoryTests
     [Fact]
     public void Resolve_EndOfTurnCleanup_LiftsTrampleAndPump()
     {
-        var continuous = new ContinuousEffectsService();
+        var continuous = _game.Services.Effects;
         var bear = BuildCreature(continuous, _alice, power: 3, toughness: 3);
 
         ExecuteResolve(bear);
@@ -122,15 +126,10 @@ public class BerserkFactoryTests
     [Fact]
     public void Resolve_TargetNotOnBattlefield_IsNoOp()
     {
-        var continuous = new ContinuousEffectsService();
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        {
-            Owner = _bob,
-            Controller = _bob,
-            Zone = ZoneType.Graveyard,
-            ActiveEffects = continuous,
-        };
-        _bob.Zones.Graveyard.AddCard(bear);
+        var continuous = _game.Services.Effects;
+        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
+        _game.Place(_bob, bear, ZoneType.Graveyard);
+        bear.ActiveEffects = _game.Services.Effects; // #4750: Place does not wire it off the battlefield
 
         ExecuteResolve(bear);
 
@@ -148,7 +147,7 @@ public class BerserkFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { nonCreature } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         // CR 608.2b — non-Creature resolver result → effect resolves as no-op.
         // Contract: must not throw.
@@ -161,11 +160,11 @@ public class BerserkFactoryTests
     [Fact]
     public void EndStep_DestroysCreature_WhenItAttackedAfterResolve()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
-        var continuous = new ContinuousEffectsService();
+        var continuous = _game.Services.Effects;
         var bear = BuildCreature(continuous, _alice, power: 2, toughness: 2);
 
         // Resolve Berserk targeting the bear, wired to a live bus + triggers.
@@ -181,7 +180,7 @@ public class BerserkFactoryTests
         _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
         triggers.PutPendingTriggersOnStack(_alice);
 
-        var resolver = new StackResolver(_bus, zones);
+        var resolver = _game.Services.Resolver;
         while (!stack.IsEmpty) resolver.ResolveTop(stack);
 
         bear.Zone.Should().Be(ZoneType.Graveyard,
@@ -192,11 +191,11 @@ public class BerserkFactoryTests
     [Fact]
     public void EndStep_DoesNotDestroy_WhenCreatureDidNotAttack()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
-        var continuous = new ContinuousEffectsService();
+        var continuous = _game.Services.Effects;
         var bear = BuildCreature(continuous, _alice, power: 2, toughness: 2);
 
         ExecuteResolve(bear, _bus, triggers);
@@ -207,7 +206,7 @@ public class BerserkFactoryTests
         _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
         triggers.PutPendingTriggersOnStack(_alice);
 
-        var resolver = new StackResolver(_bus, zones);
+        var resolver = _game.Services.Resolver;
         while (!stack.IsEmpty) resolver.ResolveTop(stack);
 
         bear.Zone.Should().Be(ZoneType.Battlefield,
@@ -218,13 +217,13 @@ public class BerserkFactoryTests
     [Fact]
     public void EndStep_DoesNotDestroyOtherAttackers()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
+        var zones = _game.Services.Zones;
 
-        var continuous = new ContinuousEffectsService();
+        var continuous = _game.Services.Effects;
         var bear = BuildCreature(continuous, _alice, power: 2, toughness: 2);
-        var other = BuildCreature(new ContinuousEffectsService(), _alice, power: 3, toughness: 3);
+        var other = BuildCreature(_game.Services.Effects, _alice, power: 3, toughness: 3);
 
         ExecuteResolve(bear, _bus, triggers);
 
@@ -235,7 +234,7 @@ public class BerserkFactoryTests
         _bus.Publish(new StepStartedEvent(StepStateType.End, _alice));
         triggers.PutPendingTriggersOnStack(_alice);
 
-        var resolver = new StackResolver(_bus, zones);
+        var resolver = _game.Services.Resolver;
         while (!stack.IsEmpty) resolver.ResolveTop(stack);
 
         bear.Zone.Should().Be(ZoneType.Battlefield,
@@ -279,18 +278,17 @@ public class BerserkFactoryTests
     [Fact]
     public async Task CastFlow_BeforeCombatDamage_PutsBerserkOnStack()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var zones = _game.Services.Zones;
         var flow = new SpellCastFlow(stack, zones, _bus);
 
         var berserk = BerserkFactory.Create(_alice);
-        berserk.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(berserk);
+        _game.Place(_alice, berserk, ZoneType.Hand);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             activePlayer: _alice, 1, StepStateType.DeclareBlockers, stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         await flow.CastAsync(_alice, berserk,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -303,18 +301,17 @@ public class BerserkFactoryTests
     [Fact]
     public async Task CastFlow_OnCombatDamageStep_RejectsBerserk()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var zones = _game.Services.Zones;
         var flow = new SpellCastFlow(stack, zones, _bus);
 
         var berserk = BerserkFactory.Create(_alice);
-        berserk.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(berserk);
+        _game.Place(_alice, berserk, ZoneType.Hand);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             activePlayer: _alice, 1, StepStateType.CombatDamage, stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var act = async () => await flow.CastAsync(_alice, berserk,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -331,18 +328,17 @@ public class BerserkFactoryTests
     [Fact]
     public async Task CastFlow_AfterCombatDamage_RejectsBerserk()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var zones = new ZoneService(_bus);
+        var stack = _game.Services.Stack;
+        var zones = _game.Services.Zones;
         var flow = new SpellCastFlow(stack, zones, _bus);
 
         var berserk = BerserkFactory.Create(_alice);
-        berserk.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(berserk);
+        _game.Place(_alice, berserk, ZoneType.Hand);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             activePlayer: _alice, 1, StepStateType.PostCombatMain, stack);
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var act = async () => await flow.CastAsync(_alice, berserk,
             SpellDefinition.Vanilla(_ => System.Array.Empty<IEffect>()),
@@ -400,7 +396,7 @@ public class BerserkFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { target } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
         foreach (var e in def.EffectFactory(chosen)) e.Execute();
     }
 
@@ -410,14 +406,8 @@ public class BerserkFactoryTests
         int power,
         int toughness)
     {
-        var c = new Creature($"{power}/{toughness} Bear", "{G}", power, toughness)
-        {
-            Owner = controller,
-            Controller = controller,
-            Zone = ZoneType.Battlefield,
-            ActiveEffects = continuous,
-        };
-        controller.Zones.Battlefield.AddCard(c);
+        var c = new Creature($"{power}/{toughness} Bear", "{G}", power, toughness) { Owner = controller, Controller = controller };
+        _game.Place(controller, c);
         return c;
     }
 }

@@ -7,6 +7,7 @@ using Majik.Core.Zones;
 using Majik.Core.Events;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -136,7 +137,7 @@ public static class VendilionCliqueFactory
                 // "Look at target player's hand": the Clique's controller
                 // sees the hand while the ability resolves; no other player
                 // does (a look is not a reveal, CR 701.20).
-                var looker = card.Controller ?? owner;
+                var looker = ctx.You(card);
                 var bus = EventBusRegistry.Get(target);
                 using var looked = RevealHelper.LookAtHand(bus, looker, target, CardName);
 
@@ -162,15 +163,12 @@ public static class VendilionCliqueFactory
                 bus?.Publish(new CardRevealedEvent(pick, target, ZoneType.Hand, CardName));
                 target.Zones.Hand.RemoveCard(pick);
                 target.Zones.Library.AddCard(pick); // AddCard appends — that's the bottom.
-                pick.SetZone(ZoneType.Library);
 
                 // "then draws a card" — CR 121.2. Top of library → hand.
                 // This is the OTHER end of the library from where we just
                 // bottomed pick (Library.AddCard appends, so the previous
                 // top is unchanged).
-                var top = target.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return;
-                Fx.CompleteDraw(target, top);
+                Fx.DrawCards(target, 1);
             });
 
         etb = new TriggeredAbility(
@@ -182,12 +180,7 @@ public static class VendilionCliqueFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.HandHate),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.HandHate),
             });
 
         card.AddAbility(etb);

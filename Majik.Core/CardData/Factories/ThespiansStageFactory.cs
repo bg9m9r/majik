@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -29,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Bastion — no dedicated colorless slot yet).</item>
 ///   <item><b>{2}, {T}: becomes a copy of target land</b> — an
 ///   <see cref="ActivatedAbility"/> (CR 602, uses the stack) whose resolution
-///   registers a <see cref="CopyCharacteristicsEffect"/> with
+///   registers a <see cref="CopyEffects"/> with
 ///   <c>expiresAtEndOfTurn: false</c> — the copy is PERMANENT (CR 707.2 /
 ///   613.2 Layer 1; it lasts as long as Thespian's Stage stays on the
 ///   battlefield, unlike Shifting Woodland's "until end of turn" copy). The
@@ -39,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## "except it has this ability" (CR 707.2)
 /// Thespian's Stage's copy is full copiable characteristics EXCEPT it retains
 /// "this ability" (the {2},{T} copy ability), so it can copy again. In this
-/// engine that exclusion falls out for free: <see cref="CopyCharacteristicsEffect"/>
+/// engine that exclusion falls out for free: <see cref="CopyEffects"/>
 /// rewrites only the permanent's characteristics row (types / subtypes /
 /// supertypes / colour / keyword set) via
 /// <see cref="ContinuousEffectsService.Compute(Permanent)"/>; it NEVER strips
@@ -48,13 +49,13 @@ namespace Majik.Core.CardData.Factories;
 /// Land and survive the copy untouched. (Per the rules the copied land's OWN
 /// printed abilities are NOT gained — they aren't re-instantiated here either;
 /// only keyword markers from the source are mirrored into the characteristics
-/// keyword set, the same boundary documented on CopyCharacteristicsEffect.)
+/// keyword set, the same boundary documented on CopyEffects.)
 ///
 /// ## Target gathering
 /// "Target land" — a 1..1 <see cref="TargetRequest"/> whose candidates are the
 /// lands on the battlefield (CR 109.2 — any land, including Thespian's Stage
 /// itself and an opponent's lands). The candidate pool is gathered live via
-/// <see cref="TargetRequest.CandidateGatherer"/>. In the no-Game shape-only
+/// target filter. In the no-Game shape-only
 /// posture the gatherer sees the controller's own battlefield (no Game
 /// reference is threaded through <see cref="NamedCardFactory"/>); cross-player
 /// land candidates are a known boundary shared with the other land-copy
@@ -63,7 +64,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## v1 posture (inherited from the copy infra)
 /// The copied characteristics surface through
 /// <see cref="ContinuousEffectsService.Compute(Permanent)"/> with the same
-/// known gaps documented on <see cref="CopyCharacteristicsEffect"/> — name /
+/// known gaps documented on <see cref="CopyEffects"/> — name /
 /// mana cost / supertypes / colour and non-keyword abilities are recorded but
 /// not fully surfaced. Type line, subtypes, and keyword abilities DO apply
 /// through Compute.
@@ -93,7 +94,7 @@ public static class ThespiansStageFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="effects">Continuous-effects service the
-    /// "becomes a copy of target land" <see cref="CopyCharacteristicsEffect"/>
+    /// "becomes a copy of target land" <see cref="CopyEffects"/>
     /// is registered on. May be null — the ability still resolves but no copy
     /// effect is recorded.</param>
     public static Land Create(Player owner, ContinuousEffectsService? effects)
@@ -113,7 +114,7 @@ public static class ThespiansStageFactory
         //
         // CR 602 — ordinary activated ability (uses the stack). The chosen
         // target land on the battlefield is copied in place PERMANENTLY via
-        // CopyCharacteristicsEffect (expiresAtEndOfTurn: false, CR 707.2).
+        // CopyEffects (expiresAtEndOfTurn: false, CR 707.2).
         // ----------------------------------------------------------------
         ActivatedAbility? copyAbility = null;
         var copyEffect = Effect.WithContext(
@@ -143,8 +144,7 @@ public static class ThespiansStageFactory
                 // has this ability" needs no special handling — the copy effect
                 // rewrites only the characteristics row, never land.Abilities,
                 // so the copy ability instance survives.
-                effectsInPlay.Register(new CopyCharacteristicsEffect(
-                    land, source, expiresAtEndOfTurn: false));
+                CopyEffects.RegisterCopy(effectsInPlay, land, source);
             });
 
         copyAbility = new ActivatedAbility(
@@ -154,13 +154,7 @@ public static class ThespiansStageFactory
             effects: new IEffect[] { copyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None,
-                    CandidateGatherer: _ => TargetLands(land.Controller ?? owner)),
+                TargetRequest.For(TargetSpec.Land()),
             });
 
         land.AddAbility(copyAbility);

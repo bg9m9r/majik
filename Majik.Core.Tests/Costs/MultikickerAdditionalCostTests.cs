@@ -4,6 +4,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -17,7 +18,8 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class MultikickerAdditionalCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private static ManaCost Two => ManaCost.Parse("{2}");
 
@@ -70,7 +72,7 @@ public class MultikickerAdditionalCostTests
     {
         var chalice = EverflowingChaliceFactory.Create(_alice);
         _alice.AddManaToPool(ManaCost.Parse("{4}"));
-        new MultikickerAdditionalCost(chalice, Two, 2).CanPay(_alice).Should().BeTrue();
+        TestPayments.CanPayCast(_alice, chalice, new MultikickerAdditionalCost(chalice, Two, 2)).Should().BeTrue();
     }
 
     [Fact]
@@ -78,7 +80,7 @@ public class MultikickerAdditionalCostTests
     {
         var chalice = EverflowingChaliceFactory.Create(_alice);
         _alice.AddManaToPool(ManaCost.Parse("{3}"));
-        new MultikickerAdditionalCost(chalice, Two, 2).CanPay(_alice).Should().BeFalse();
+        TestPayments.CanPayCast(_alice, chalice, new MultikickerAdditionalCost(chalice, Two, 2)).Should().BeFalse();
     }
 
     // ── Pay ──────────────────────────────────────────────────────────────────
@@ -90,7 +92,7 @@ public class MultikickerAdditionalCostTests
         _alice.AddManaToPool(ManaCost.Parse("{4}"));
 
         var cost = new MultikickerAdditionalCost(chalice, Two, 2);
-        cost.Pay(_alice).Should().BeTrue();
+        TestPayments.PayCast(_alice, chalice, cost).Paid.Should().BeTrue();
 
         chalice.TimesKicked.Should().Be(2);
         chalice.WasKicked.Should().BeTrue();
@@ -116,11 +118,11 @@ public class MultikickerAdditionalCostTests
         _alice.AddManaToPool(ManaCost.Parse("{3}"));
 
         var cost = new MultikickerAdditionalCost(chalice, Two, 2);
-        cost.Pay(_alice).Should().BeFalse();
+        TestPayments.PayCast(_alice, chalice, cost).Paid.Should().BeFalse();
 
         // CR 601.2g — no partial payment, no leaked stamp.
         chalice.TimesKicked.Should().Be(0);
         chalice.WasKicked.Should().BeFalse();
-        _alice.ManaPool.IsEmpty.Should().BeFalse();
+        _alice.ManaPool.Total.Should().Be(3);
     }
 }

@@ -12,6 +12,7 @@ using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Spell = Majik.Core.Spells.Spell;
 using Xunit;
+using Majik.TestSupport.Blocking;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -293,7 +294,7 @@ public class HydroelectricSpecimenFactoryTests : IDisposable
 
         var lab = HydroelectricLaboratoryFactory.Create(_alice, bus);
 
-        var after = bus.Apply(EtbIntent(lab, _alice));
+        var after = bus.ApplyAsync(EtbIntent(lab, _alice), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
@@ -311,7 +312,7 @@ public class HydroelectricSpecimenFactoryTests : IDisposable
 
         var lab = HydroelectricLaboratoryFactory.Create(_alice, bus);
 
-        var after = bus.Apply(EtbIntent(lab, _alice));
+        var after = bus.ApplyAsync(EtbIntent(lab, _alice), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
@@ -332,7 +333,7 @@ public class HydroelectricSpecimenFactoryTests : IDisposable
 
         var lab = HydroelectricLaboratoryFactory.Create(poor, bus);
 
-        var after = bus.Apply(EtbIntent(lab, poor));
+        var after = bus.ApplyAsync(EtbIntent(lab, poor), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(
@@ -346,7 +347,7 @@ public class HydroelectricSpecimenFactoryTests : IDisposable
         var bus = new ReplacementBus();
         var lab = HydroelectricLaboratoryFactory.Create(_alice, bus);
 
-        var after = bus.Apply(EtbIntent(lab, _alice));
+        var after = bus.ApplyAsync(EtbIntent(lab, _alice), ResolutionContext.Legacy).Sync();
 
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue(

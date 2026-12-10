@@ -1,0 +1,6 @@
+card	line	proved by	text
+Shambling Vent	hash	d41f48e889bde2cb	
+Shambling Vent	0	-	(no mana cost) Land
+Shambling Vent	1	family:enters-tapped(this)	This land enters tapped.
+Shambling Vent	2	family:tap-for-mana(W or B)	{T}: Add {W} or {B}.
+Shambling Vent	3	-	{1}{W}{B}: Until end of turn, this land becomes a 2/3 white and black Elemental creature with lifelink. It's still a land.

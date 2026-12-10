@@ -7,6 +7,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -124,7 +125,7 @@ public static class MindslaverFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(slaver, slaver.Controller ?? owner, eventBusInPlay);
+                        Fx.Sacrifice(slaver);
                     }
                     else
                     {
@@ -163,16 +164,12 @@ public static class MindslaverFactory
                 AdditionalCost.Tap(slaver),
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent.
-                AdditionalCost.Sacrifice(slaver, eventBus),
+                AdditionalCost.Sacrifice(slaver),
             },
             effects: new IEffect[] { mindControlEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             });
 
         slaver.AddAbility(mindControlAbility);

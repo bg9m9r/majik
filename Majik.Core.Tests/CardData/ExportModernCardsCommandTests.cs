@@ -1,9 +1,9 @@
 using System.IO.Compression;
 using System.Text;
-using System.Text.Json;
 using FluentAssertions;
 using Majik.Console.Commands;
 using Majik.Core.CardData;
+using Majik.Core.Rules;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -32,6 +32,9 @@ public class ExportModernCardsCommandTests
         [
           {
             "id": "id-bolt",
+            "oracle_id": "o-bolt",
+            "set": "tst",
+            "layout": "normal",
             "name": "Lightning Bolt",
             "mana_cost": "{R}",
             "type_line": "Instant",
@@ -44,6 +47,9 @@ public class ExportModernCardsCommandTests
           },
           {
             "id": "id-bolt-older",
+            "oracle_id": "o-bolt",
+            "set": "tst",
+            "layout": "normal",
             "name": "Lightning Bolt",
             "mana_cost": "{R}",
             "type_line": "Instant",
@@ -56,6 +62,9 @@ public class ExportModernCardsCommandTests
           },
           {
             "id": "id-path",
+            "oracle_id": "o-path",
+            "set": "tst",
+            "layout": "normal",
             "name": "Path to Exile",
             "mana_cost": "{W}",
             "type_line": "Instant",
@@ -68,6 +77,9 @@ public class ExportModernCardsCommandTests
           },
           {
             "id": "id-recall",
+            "oracle_id": "o-recall",
+            "set": "tst",
+            "layout": "normal",
             "name": "Ancestral Recall",
             "mana_cost": "{U}",
             "type_line": "Instant",
@@ -80,6 +92,9 @@ public class ExportModernCardsCommandTests
           },
           {
             "id": "id-bridge",
+            "oracle_id": "o-bridge",
+            "set": "tst",
+            "layout": "normal",
             "name": "Bridge from Below",
             "mana_cost": "{B}{B}",
             "type_line": "Enchantment",
@@ -94,7 +109,7 @@ public class ExportModernCardsCommandTests
         """;
 
     [Fact]
-    public async Task Run_FiltersBannedAndNotLegal_KeepsLegalOnly()
+    public async Task Run_FiltersNotLegal_AndKeepsBannedCards()
     {
         using var tmp = new TempFiles();
         var inputPath = tmp.WriteText("scryfall.json", SyntheticScryfallJson);
@@ -108,12 +123,190 @@ public class ExportModernCardsCommandTests
         var rows = ReadGzippedSeed(outputPath);
         rows.Select(r => r.Name).Should().BeEquivalentTo(new[]
         {
+            "Bridge from Below",
             "Lightning Bolt",
             "Path to Exile",
         });
         rows.Should().NotContain(r => r.Name == "Ancestral Recall");
-        rows.Should().NotContain(r => r.Name == "Bridge from Below");
     }
+
+    /// <summary>#4700 — the pool is every card Legacy or Vintage has, banned
+    /// and restricted ones included; a card neither has (and Modern has not)
+    /// stays out, whatever other formats have it.</summary>
+    [Fact]
+    public async Task Run_KeepsEveryCardLegacyOrVintageHas()
+    {
+        using var tmp = new TempFiles();
+        var inputPath = tmp.WriteText("scryfall.json", LegacyAndVintageJson);
+        var outputPath = tmp.Path("modern-cards.json.gz");
+
+        var log = new StringWriter();
+        var exit = await ExportModernCardsCommand.RunAsync(
+            inputPath, outputPath, log, BoltOnlySanityCheck);
+        exit.Should().Be(0, log.ToString());
+
+        ReadGzippedSeed(outputPath).Select(r => r.Name).Should().BeEquivalentTo(new[]
+        {
+            "Lightning Bolt",
+            "Ancestral Recall",
+            "Strip Mine",
+            "Contract from Below",
+        });
+    }
+
+    /// <summary>#4882 — Commander is a pool format of its own: a card whose
+    /// only legality is <c>commander</c>, legal or banned, has a row, and the
+    /// row keeps that legality for the Commander deck check. A sticker sheet
+    /// has none, whatever legality the input gives it: it is not a card
+    /// (CR 123.2).</summary>
+    [Fact]
+    public async Task Run_KeepsACardOnlyCommanderHas_LegalOrBanned()
+    {
+        ExportModernCardsCommand.PoolFormats.Should().Contain("commander");
+
+        using var tmp = new TempFiles();
+        var inputPath = tmp.WriteText("scryfall.json", CommanderOnlyJson);
+        var outputPath = tmp.Path("modern-cards.json.gz");
+
+        var log = new StringWriter();
+        var exit = await ExportModernCardsCommand.RunAsync(
+            inputPath, outputPath, log, BoltOnlySanityCheck);
+        exit.Should().Be(0, log.ToString());
+
+        var rows = ReadGzippedSeed(outputPath);
+        rows.Select(r => r.Name).Should().BeEquivalentTo(new[]
+        {
+            "Lightning Bolt",
+            "A Commander Only Card",
+            "A Commander Banned Card",
+        });
+        rows.Should().NotContain(r => r.TypeLine == ExportModernCardsCommand.StickerSheetTypeLine);
+
+        var cards = CardSeed.ToEntities(rows).ToDictionary(c => c.Name);
+        cards["A Commander Only Card"].LegalityIn(GameFormat.Commander).Should().Be(CardLegality.Legal);
+        cards["A Commander Banned Card"].LegalityIn(GameFormat.Commander).Should().Be(CardLegality.Banned);
+        cards["A Commander Banned Card"].LegalityIn(GameFormat.Vintage).Should().Be(CardLegality.NotLegal);
+    }
+
+    private const string CommanderOnlyJson = """
+        [
+          {
+            "id": "id-bolt",
+            "oracle_id": "o-bolt",
+            "set": "tst",
+            "layout": "normal",
+            "name": "Lightning Bolt",
+            "type_line": "Instant",
+            "oracle_text": "Lightning Bolt deals 3 damage to any target.",
+            "legalities": { "commander": "legal" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-only",
+            "oracle_id": "o-only",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Commander Only Card",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "modern": "not_legal", "legacy": "not_legal", "vintage": "not_legal", "commander": "legal" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-banned",
+            "oracle_id": "o-banned",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Commander Banned Card",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "modern": "not_legal", "legacy": "not_legal", "vintage": "not_legal", "commander": "banned" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-brawl",
+            "oracle_id": "o-brawl",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Brawl Only Card",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "commander": "not_legal", "brawl": "legal", "oathbreaker": "legal" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-sheet",
+            "oracle_id": "o-sheet",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Sticker Sheet",
+            "type_line": "Stickers",
+            "oracle_text": "{TK}{TK} — Flying",
+            "legalities": { "modern": "not_legal", "legacy": "not_legal", "vintage": "not_legal", "commander": "legal" },
+            "released_at": "2022-10-07"
+          }
+        ]
+        """;
+
+    private const string LegacyAndVintageJson = """
+        [
+          {
+            "id": "id-bolt",
+            "oracle_id": "o-bolt",
+            "set": "tst",
+            "layout": "normal",
+            "name": "Lightning Bolt",
+            "type_line": "Instant",
+            "oracle_text": "Lightning Bolt deals 3 damage to any target.",
+            "legalities": { "legacy": "legal" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-recall",
+            "oracle_id": "o-recall",
+            "set": "tst",
+            "layout": "normal",
+            "name": "Ancestral Recall",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "modern": "not_legal", "legacy": "banned", "vintage": "restricted" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-mine",
+            "oracle_id": "o-mine",
+            "set": "tst",
+            "layout": "normal",
+            "name": "Strip Mine",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "modern": "not_legal", "legacy": "banned", "vintage": "restricted" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-contract",
+            "oracle_id": "o-contract",
+            "set": "tst",
+            "layout": "normal",
+            "name": "Contract from Below",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "legacy": "banned", "vintage": "banned" },
+            "released_at": "1993-08-05"
+          },
+          {
+            "id": "id-alchemy",
+            "oracle_id": "o-alchemy",
+            "set": "tst",
+            "layout": "normal",
+            "name": "A Digital Only Card",
+            "type_line": "Instant",
+            "oracle_text": "...",
+            "legalities": { "modern": "not_legal", "legacy": "not_legal", "vintage": "not_legal", "historic": "legal" },
+            "released_at": "1993-08-05"
+          }
+        ]
+        """;
 
     [Fact]
     public async Task Run_DedupesByName_PrefersMostRecentReprint()
@@ -135,7 +328,7 @@ public class ExportModernCardsCommandTests
     }
 
     [Fact]
-    public async Task Run_FlagsImplementedNamesFromRegistry()
+    public async Task Run_StoresNoImplementedFlag_LoadingComputesItFromTheRegistry()
     {
         using var tmp = new TempFiles();
         var inputPath = tmp.WriteText("scryfall.json", SyntheticScryfallJson);
@@ -146,11 +339,12 @@ public class ExportModernCardsCommandTests
             inputPath, outputPath, log, BoltOnlySanityCheck);
         exit.Should().Be(0, log.ToString());
 
-        var rows = ReadGzippedSeed(outputPath);
+        ReadGzippedText(outputPath).Should().NotContainEquivalentOf("isImplemented");
+        var entities = CardSeed.ToEntities(ReadGzippedSeed(outputPath));
         // Both have [CardName] factories in Majik.Core (PathToExile,
         // LightningBolt) and so must come back implemented.
-        rows.Single(r => r.Name == "Path to Exile").IsImplemented.Should().BeTrue();
-        rows.Single(r => r.Name == "Lightning Bolt").IsImplemented.Should().BeTrue();
+        entities.Single(r => r.Name == "Path to Exile").IsImplemented.Should().BeTrue();
+        entities.Single(r => r.Name == "Lightning Bolt").IsImplemented.Should().BeTrue();
     }
 
     [Fact]
@@ -216,28 +410,15 @@ public class ExportModernCardsCommandTests
 
     // ----- helpers -----
 
-    private static List<SeedRow> ReadGzippedSeed(string path)
+    private static List<CardSeedRow> ReadGzippedSeed(string path) => CardSeed.ReadFile(path);
+
+    private static string ReadGzippedText(string path)
     {
         using var fs = File.OpenRead(path);
         using var gz = new GZipStream(fs, CompressionMode.Decompress);
-        return JsonSerializer.Deserialize<List<SeedRow>>(
-            gz,
-            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        using var reader = new StreamReader(gz);
+        return reader.ReadToEnd();
     }
-
-    private sealed record SeedRow(
-        string Name,
-        string? ManaCost,
-        string? TypeLine,
-        string? OracleText,
-        string? Power,
-        string? Toughness,
-        int? Loyalty,
-        string? Colors,
-        string? ColorIdentity,
-        int? Cmc,
-        bool IsImplemented,
-        string? ScryfallId);
 
     private static string AppendCards(string json, IEnumerable<string> additions)
     {
@@ -255,6 +436,9 @@ public class ExportModernCardsCommandTests
     private static string BasicLandJson(string name, string color, string oracle) => $$"""
         {
           "id": "id-{{name.ToLowerInvariant()}}",
+          "oracle_id": "o-{{name.ToLowerInvariant()}}",
+          "set": "tst",
+          "layout": "normal",
           "name": "{{name}}",
           "type_line": "Basic Land — {{name}}",
           "oracle_text": "{{oracle}}",
@@ -266,7 +450,7 @@ public class ExportModernCardsCommandTests
         }
         """;
 
-    private sealed class TempFiles : IDisposable
+    internal sealed class TempFiles : IDisposable
     {
         private readonly string _dir =
             System.IO.Path.Combine(

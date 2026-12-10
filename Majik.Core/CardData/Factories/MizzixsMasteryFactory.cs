@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -130,13 +131,9 @@ public static class MizzixsMasteryFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target instant or sorcery card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: caster.Zones.Graveyard.GetCards()
-                        .Where(c => c.HasType(CardType.Instant) || c.HasType(CardType.Sorcery))
-                        .Cast<object>().ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target instant or sorcery card in your graveyard"),
+                    bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -153,7 +150,7 @@ public static class MizzixsMasteryFactory
                 {
                     new Effect(
                         $"{CardName}: copy target instant/sorcery in graveyard, exile original",
-                        () => ResolveBody(caster, rawTarget, spellDefinitionLookup, zoneService, targetResolver)),
+                        _ => ResolveBodyAsync(caster, rawTarget, spellDefinitionLookup, zoneService, targetResolver)),
                 };
             });
     }
@@ -166,7 +163,7 @@ public static class MizzixsMasteryFactory
     /// <see cref="SpellDefinition"/>'s effects in place (CR 707.10 lossy
     /// v1 copy), then exiles the original.
     /// </summary>
-    private static void ResolveBody(
+    private static async ValueTask ResolveBodyAsync(
         Player caster,
         object? rawTarget,
         Func<ICard, SpellDefinition?>? spellDefinitionLookup,
@@ -212,11 +209,12 @@ public static class MizzixsMasteryFactory
                     ModeIndex: null,
                     X: null,
                     Targets: Array.Empty<IReadOnlyList<object>>(),
-                    Mana: ManaPayment.Empty);
+                    Mana: Majik.Core.Payments.PaymentPlan.Empty,
+                    Caster: caster);
                 var effects = def.EffectFactory(p);
                 foreach (var effect in effects)
                 {
-                    effect.Execute();
+                    await effect.ExecuteAsync(ResolutionContext.Legacy).ConfigureAwait(false);
                 }
             }
         }

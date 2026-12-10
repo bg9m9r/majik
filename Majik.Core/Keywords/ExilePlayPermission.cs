@@ -139,7 +139,7 @@ public static class ExilePlayPermission
         // a land — it is never a legal cast source), keeping the call shape
         // uniform; the land-play grant is the one the land-play path consults.
         exiledCard.GrantRuntimeExileCast(caster, cost, spendAsAnyColor);
-        var isLand = exiledCard.HasType(Cards.Types.CardType.Land);
+        var isLand = CurrentTypes.HasType(exiledCard, Cards.Types.CardType.Land);
         if (isLand) exiledCard.GrantRuntimeExileLandPlay(caster);
 
         void Revoke()
@@ -230,25 +230,27 @@ public static class ExilePlayPermission
     }
 
     /// <summary>
-    /// CR 305.2 — the cards in <paramref name="player"/>'s Exile zone that carry
-    /// a runtime land-play grant (<see cref="Card.RuntimeExileLandPlayAllowedPlayer"/>)
-    /// nominating <paramref name="player"/> and are lands — i.e. lands the
-    /// player may PLAY from exile this turn (Harnfel, Horn of Bounty). The agent
-    /// land-drop enumeration consults this so an exiled land surfaces as a legal
-    /// land drop, parallel to
+    /// CR 305.2 — the cards in exile that carry a runtime land-play grant
+    /// (<see cref="Card.RuntimeExileLandPlayAllowedPlayer"/>) nominating
+    /// <paramref name="player"/> and are lands — i.e. lands the player may
+    /// PLAY from exile this turn (Harnfel, Horn of Bounty). The land-drop
+    /// enumeration consults this so an exiled land surfaces as a legal land
+    /// drop, parallel to
     /// <see cref="Rules.LibraryTopPlayPermissions.PlayableLandFromTop"/> on the
     /// library-top side. Playing one still consumes the normal land drop
     /// (enforced by <see cref="Game.LandDropTracker"/>); this is only the
-    /// zone-source-legality surface.
+    /// zone-source-legality surface. The permission names a player, not a
+    /// zone: <paramref name="exiles"/> are the players whose exile is read
+    /// (the player's own when not given).
     /// </summary>
-    public static IEnumerable<Card> PlayableLandsFromExile(Player player)
+    public static IEnumerable<Card> PlayableLandsFromExile(Player player, IEnumerable<Player>? exiles = null)
     {
         if (player == null) yield break;
-        foreach (var c in player.Zones.Exile.GetCards())
+        foreach (var c in (exiles ?? new[] { player }).SelectMany(p => p.Zones.Exile.GetCards()))
         {
             if (c is Card concrete
                 && ReferenceEquals(concrete.RuntimeExileLandPlayAllowedPlayer, player)
-                && concrete.HasType(Cards.Types.CardType.Land))
+                && CurrentTypes.HasType(concrete, Cards.Types.CardType.Land))
             {
                 yield return concrete;
             }

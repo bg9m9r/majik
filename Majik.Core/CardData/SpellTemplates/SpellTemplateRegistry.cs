@@ -22,7 +22,14 @@ public sealed class SpellTemplateRegistry
             .OrderByDescending(t => t.Priority)
             .ThenBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
+        _byName = OrderedTemplates.ToLookup(t => t.Name, StringComparer.Ordinal);
     }
+
+    private readonly ILookup<string, ISpellTemplate> _byName;
+
+    /// <summary>The templates called <paramref name="name"/>, in order: a
+    /// lookup by name, not a search over the templates.</summary>
+    public IEnumerable<ISpellTemplate> Named(string name) => _byName[name];
 
     /// <summary>The first template that matches, whether or not it accounts
     /// for the whole text: the template-level entry point. The card build
@@ -39,7 +46,8 @@ public sealed class SpellTemplateRegistry
         // #3538 — a template binds only when its match accounts for the whole
         // text; one that would drop a rider (Lightning Helix's life gain) does
         // not bind, and a later template may.
-        if (FirstBinding(ctx, accept: allowPartial ? null : t => SpellTemplateCoverage.Unaccounted(t, ctx).Length == 0)
+        if (FirstBinding(ctx, accept: allowPartial ? null : t => SpellTemplateCoverage.Unaccounted(t, ctx).Length == 0,
+                printedTargets: !allowPartial)
             is not var (t, def)) return null;
         // A lower-priority template would bind only part of the text.
         if (DefinesXInText(ctx.Entity) && def.HasVariableX) return null;
@@ -56,7 +64,7 @@ public sealed class SpellTemplateRegistry
     /// template refuses the text (checked first, before any binds, #4005).</summary>
     public (ISpellTemplate Template, SpellDefinition Definition)? FirstBinding(
         SpellBindContext ctx, Func<ISpellTemplate, bool>? skip = null,
-        Func<ISpellTemplate, bool>? accept = null, bool partialFallback = false)
+        Func<ISpellTemplate, bool>? accept = null, bool partialFallback = false, bool printedTargets = false)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         if (Refuser(ctx.Text, skip) is { } refuser)
@@ -70,6 +78,11 @@ public sealed class SpellTemplateRegistry
         {
             if (skip?.Invoke(t) == true) continue;
             if (t.TryBind(ctx) is not { } def) continue;
+            // #4908 — CR 115.1: a card's full binding targets what the card prints.
+            // A template whose target phrase is not the card's does not bind
+            // it; a partial binding is a listed, refused spell already, and a
+            // mode's text is judged with its card.
+            if (printedTargets && PrintedTargets.Unprinted(ctx.Entity, def) is not null) continue;
             if (accept is null || accept(t)) return (t, def);
             if (partialFallback) fallback ??= (t, def);
         }
@@ -116,7 +129,8 @@ public sealed class SpellTemplateRegistry
     /// it (null when none would).</summary>
     public sealed record Refusal(string Card, string Template, string Text, string? WouldHaveBound);
 
-    private static readonly AsyncLocal<List<Refusal>?> Log = new();
+    // What the scopes open on this flow record; nothing when none is open.
+    private static readonly AsyncLocal<(List<Refusal>? Refusals, ReadCount? Reads)> Log = new();
 
     /// <summary>Records every refusal made on this flow while the returned
     /// scope is open: the guard that lists the cards a refusal keeps from a
@@ -124,13 +138,41 @@ public sealed class SpellTemplateRegistry
     public static IDisposable RecordRefusals(List<Refusal> into)
     {
         var previous = Log.Value;
-        Log.Value = into;
+        Log.Value = previous with { Refusals = into };
         return new Restore(() => Log.Value = previous);
+    }
+
+    /// <summary>Counts how many times a template's pattern is run over a text
+    /// on this flow until it is disposed: the work of a bind, which the
+    /// machine's load does not change (#5203).</summary>
+    internal sealed class ReadCount : IDisposable
+    {
+        private readonly (List<Refusal>? Refusals, ReadCount? Reads) _previous;
+
+        public ReadCount()
+        {
+            _previous = Log.Value;
+            Log.Value = _previous with { Reads = this };
+        }
+
+        public long Reads { get; private set; }
+
+        public void Add() => Reads++;
+
+        public void Dispose() => Log.Value = _previous;
+    }
+
+    /// <summary><see cref="ISpellTemplate.TryExtractParams(string)"/>, counted
+    /// by an open <see cref="ReadCount"/>.</summary>
+    internal static IReadOnlyDictionary<string, string>? CountedRead(ISpellTemplate template, string text)
+    {
+        Log.Value.Reads?.Add();
+        return template.TryExtractParams(text);
     }
 
     private static void Refused(string card, ISpellTemplate t, string text, Func<ISpellTemplate?> wouldHaveBound)
     {
-        if (Log.Value is not { } log) return;
+        if (Log.Value.Refusals is not { } log) return;
         log.Add(new Refusal(card, t.Name, text, wouldHaveBound()?.Name));
     }
 

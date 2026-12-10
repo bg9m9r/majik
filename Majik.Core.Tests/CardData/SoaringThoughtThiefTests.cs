@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData;
@@ -23,7 +24,7 @@ namespace Majik.Core.Tests.CardData;
 /// - NamedCardFactory dispatch.
 /// - Flying keyword marker on self.
 /// - Lord rider: "Other Rogues you control have flying" via
-///   <see cref="LordStaticEffect"/> — keyword-only grant, includeSelf:false,
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> — keyword-only grant, includeSelf:false,
 ///   controller-scoped.
 /// - Attack-with-Rogues trigger condition:
 ///     * Fires on AttackersDeclaredEvent when controller is the attacker
@@ -36,15 +37,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class SoaringThoughtThiefTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private static Creature MakeRogue(Player owner, string name = "Royal Assassin")
     {
         var c = new Creature(name, "{1}{B}", 1, 1, subtypes: new[] { CardSubtype.Rogue });
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
         return c;
     }
 
@@ -53,7 +55,7 @@ public class SoaringThoughtThiefTests
         var c = new Creature(name, "{1}{G}", 2, 2);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
+        c.Owner!.Game!.Place(c.Owner!, c, ZoneType.Battlefield);
         return c;
     }
 
@@ -121,7 +123,7 @@ public class SoaringThoughtThiefTests
             _alice,
             continuousEffects: svc,
             triggers: null);
-        thief.SetZone(ZoneType.Battlefield);
+        thief.Owner!.Game!.Place(thief.Owner!, thief, ZoneType.Battlefield);
         thief.ActiveEffects = svc;
         _alice.Zones.Battlefield.AddCard(thief);
 
@@ -142,7 +144,7 @@ public class SoaringThoughtThiefTests
             _alice,
             continuousEffects: svc,
             triggers: null);
-        thief.SetZone(ZoneType.Battlefield);
+        thief.Owner!.Game!.Place(thief.Owner!, thief, ZoneType.Battlefield);
         thief.ActiveEffects = svc;
         _alice.Zones.Battlefield.AddCard(thief);
 
@@ -162,7 +164,7 @@ public class SoaringThoughtThiefTests
             _alice,
             continuousEffects: svc,
             triggers: null);
-        thief.SetZone(ZoneType.Battlefield);
+        thief.Owner!.Game!.Place(thief.Owner!, thief, ZoneType.Battlefield);
         thief.ActiveEffects = svc;
         _alice.Zones.Battlefield.AddCard(thief);
 
@@ -174,12 +176,12 @@ public class SoaringThoughtThiefTests
     public void SoaringThoughtThief_AttackTrigger_FiresWhenRogueAttacks()
     {
         var thief = SoaringThoughtThiefFactory.Create(_alice);
-        thief.SetZone(ZoneType.Battlefield);
+        thief.Owner!.Game!.Place(thief.Owner!, thief, ZoneType.Battlefield);
 
         var trigger = GetAttackTrigger(thief);
 
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(thief, _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, thief);
 
         var evt = new AttackersDeclaredEvent(combat);
         trigger.IsTriggered(evt).Should().BeTrue(
@@ -190,13 +192,13 @@ public class SoaringThoughtThiefTests
     public void SoaringThoughtThief_AttackTrigger_DoesNotFireWithoutRogues()
     {
         var thief = SoaringThoughtThiefFactory.Create(_alice);
-        thief.SetZone(ZoneType.Battlefield);
+        thief.Owner!.Game!.Place(thief.Owner!, thief, ZoneType.Battlefield);
 
         var trigger = GetAttackTrigger(thief);
 
         var bear = MakeBear(_alice);
-        var combat = new Majik.Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(bear, _bob));
+        var combat = LiveAttack.Begin(_alice);
+        LiveAttack.Declare(combat.AttackingPlayer, _bob, bear);
 
         var evt = new AttackersDeclaredEvent(combat);
         trigger.IsTriggered(evt).Should().BeFalse(
@@ -207,14 +209,14 @@ public class SoaringThoughtThiefTests
     public void SoaringThoughtThief_AttackTrigger_DoesNotFireOnOpponentAttacks()
     {
         var thief = SoaringThoughtThiefFactory.Create(_alice);
-        thief.SetZone(ZoneType.Battlefield);
+        thief.Owner!.Game!.Place(thief.Owner!, thief, ZoneType.Battlefield);
 
         var trigger = GetAttackTrigger(thief);
 
         // Bob attacks Alice with a Rogue.
         var bobRogue = MakeRogue(_bob);
-        var combat = new Majik.Core.Combat.Combat(_bob, _alice);
-        combat.AddAttacker(new Majik.Core.Combat.Attacker(bobRogue, _alice));
+        var combat = LiveAttack.Begin(_bob);
+        LiveAttack.Declare(combat.AttackingPlayer, _alice, bobRogue);
 
         var evt = new AttackersDeclaredEvent(combat);
         trigger.IsTriggered(evt).Should().BeFalse(
@@ -230,7 +232,7 @@ public class SoaringThoughtThiefTests
             _alice,
             continuousEffects: null,
             triggers: null);
-        thief.SetZone(ZoneType.Battlefield);
+        thief.Owner!.Game!.Place(thief.Owner!, thief, ZoneType.Battlefield);
 
         var trigger = GetAttackTrigger(thief);
         // Resolve through a live GameContext so the mill picks its target
@@ -250,7 +252,7 @@ public class SoaringThoughtThiefTests
         StockLibrary(_bob, 5);
 
         var thief = SoaringThoughtThiefFactory.Create(_alice);
-        thief.SetZone(ZoneType.Battlefield);
+        thief.Owner!.Game!.Place(thief.Owner!, thief, ZoneType.Battlefield);
 
         var trigger = GetAttackTrigger(thief);
         foreach (var e in trigger.Effects) e.Execute();

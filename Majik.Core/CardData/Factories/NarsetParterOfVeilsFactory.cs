@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -164,22 +165,19 @@ public static class NarsetParterOfVeilsFactory
         // hand." CR 116.x — agent-driven WHICH-card pick over the eligible
         // subset; optional (the "may"). Deterministic first-eligible fallback
         // when no agent is registered.
-        ICard? picked = null;
-        var agent = ctx.AgentFor(owner);
-        if (agent != null)
+        ICard? picked;
+        if (ctx.Decisions.IsSeated(owner))
         {
-            picked = await agent.ChooseFromRevealedAsync(
-                    ctx: ctx.Game,
+            picked = await ctx.Decisions
+                .FromRevealedAsync(
+                    owner,
+                    ctx.Game,
                     revealed: top,
                     eligible: eligible,
                     optional: true,
                     label: "Narset, Parter of Veils: reveal a noncreature, nonland card to put into your hand",
                     ct: ctx.Ct)
                 .ConfigureAwait(false);
-
-            // Defensive: a pick outside the eligible set is treated as a
-            // decline (mirrors RevealAndChoose's guard).
-            if (picked != null && !eligible.Contains(picked)) picked = null;
         }
         else
         {
@@ -214,7 +212,6 @@ public static class NarsetParterOfVeilsFactory
             {
                 owner.Zones.Library.RemoveCard(c);
                 owner.Zones.Library.AddCard(c); // AddCard appends to bottom
-                c.SetZone(ZoneType.Library);
             }
         }
     }
@@ -340,6 +337,13 @@ public sealed class NarsetDrawRestrictionEffect
 /// </summary>
 public sealed class NarsetDrawRestrictionReplacement : IReplacementEffect<DrawCardIntent>
 {
+    /// <summary>A "can't" only for a draw past the limit (CR 614.17); below it
+    /// the draw is just counted.</summary>
+    public bool IsProhibition => _drawsThisTurn >= NarsetParterOfVeilsFactory.MaxDrawsPerTurnForOpponents;
+
+    public DrawCardIntent? Preview(DrawCardIntent intent, IReadOnlyList<object> history) =>
+        IsProhibition ? null : intent;
+
     private readonly Player _affected;
     private int _drawsThisTurn;
 

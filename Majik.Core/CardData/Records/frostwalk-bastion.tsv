@@ -1,0 +1,6 @@
+card	line	proved by	text
+Frostwalk Bastion	hash	c5aab0d4f152cf27	
+Frostwalk Bastion	0	-	(no mana cost) Snow Land
+Frostwalk Bastion	1	family:tap-for-mana(C)	{T}: Add {C}.
+Frostwalk Bastion	2	-	{1}{S}: Until end of turn, this land becomes a 2/3 Construct artifact creature. It's still a land.
+Frostwalk Bastion	3	-	Whenever this land deals combat damage to a creature, tap that creature and it doesn't untap during its controller's next untap step.

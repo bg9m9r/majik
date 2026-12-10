@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -140,15 +141,15 @@ public static class CauldronFamiliarFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     // CR 119.3 — life loss is a discrete event.
-                    opp.LoseLife(DrainAmount);
+                    Fx.LoseLife(opp, DrainAmount);
                 }
                 // CR 119.3 — lifegain is a separate discrete event and fires
                 // unconditionally per the printed "and you gain 1 life".
-                controller.GainLife(GainAmount);
+                Fx.GainLife(controller, GainAmount);
                 return ValueTask.CompletedTask;
             });
 
@@ -171,7 +172,11 @@ public static class CauldronFamiliarFactory
         // ----------------------------------------------------------------
         var returnEffect = Effect.WithContext(
             $"{CardName}: return this card from your graveyard to the battlefield",
-            rc => ResolveGraveyardReturn(card, owner, ResolvingGame.Zones(rc, zoneService)));
+            rc =>
+            {
+                if (rc.SourceIsStillThatCard(card, ZoneType.Graveyard))
+                    ResolveGraveyardReturn(card, owner, ResolvingGame.Zones(rc, zoneService));
+            });
 
         var returnAbility = new ActivatedAbility(
             source: card,
@@ -180,7 +185,10 @@ public static class CauldronFamiliarFactory
             {
                 new UnderworldCookbookFactory.SacrificeAFoodCost(),
             },
-            effects: new IEffect[] { returnEffect });
+            effects: new IEffect[] { returnEffect })
+        {
+            ActivatedFrom = ZoneType.Graveyard,
+        };
 
         // CR 113.6 — this ability functions only from the graveyard.
         card.AddAbility(returnAbility);

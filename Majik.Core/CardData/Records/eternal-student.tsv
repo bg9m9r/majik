@@ -1,0 +1,4 @@
+card	line	proved by	text
+Eternal Student	hash	6438d4bdc6aa614d	
+Eternal Student	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Zombie Warlock 4/2
+Eternal Student	1	family:zone-ability(graveyard;{1}{B};Exile this card from your graveyard)	{1}{B}, Exile this card from your graveyard: Create two 1/1 white and black Inkling creature tokens with flying.

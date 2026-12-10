@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -83,7 +84,7 @@ public static class RottingRegisaurFactory
         // ----------------------------------------------------------------
         var upkeepEffect = new Effect(
             $"{CardName}: at the beginning of your upkeep, discard a card",
-            () => ControllerDiscardsOne(card, owner, agent));
+            rc => ControllerDiscardsOneAsync(card, rc, agent));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -103,25 +104,24 @@ public static class RottingRegisaurFactory
     /// hand → no discard (nothing to discard). Agent-driven when an agent is
     /// supplied, else deterministic first-card-in-hand.
     /// </summary>
-    private static void ControllerDiscardsOne(Creature card, Player owner, IPlayerAgent? agent)
+    private static async ValueTask ControllerDiscardsOneAsync(Creature card, ResolutionContext rc, IPlayerAgent? ownerAgent)
     {
-        var controller = card.Controller ?? owner;
+        // CR 603.3a (#4225): the ability's controller discards. The agent the
+        // factory was given is the owner's seat; a controller who is not the
+        // owner (a stolen Regisaur) is asked through their own.
+        var controller = rc.You(card);
+        var decisions = ownerAgent is not null && ReferenceEquals(controller, card.Owner)
+            ? AgentDecisions.Of(ownerAgent)
+            : rc.Decisions;
 
         var hand = controller.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // empty hand → nothing to discard.
 
-        ICard pick;
-        if (agent != null)
-        {
-            var chosen = agent
-                .ChooseFromHandAsync(controller, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
-            pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
-        }
-        else
-        {
-            pick = hand[0];
-        }
+        var pick = decisions.IsSeated(controller)
+            ? await decisions
+                .FromHandAsync(controller, hand.Cast<ICard>().ToList(), BotIntent.Discard)
+                .ConfigureAwait(false)
+            : hand[0];
 
         controller.Zones.Hand.RemoveCard(pick);
         controller.Zones.Graveyard.AddCard(pick);

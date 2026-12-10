@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -8,8 +9,8 @@ using Majik.Core.Services;
 namespace Majik.Core.Zones;
 
 /// <summary>
-/// CR 701.15 — shared entry point for "reveal the top N cards of your
-/// library, you may put one matching card into [zone], rest into [zone]"
+/// CR 701.15 — shared entry point for "reveal (or look at) the top N cards of
+/// your library, you may put one matching card into [zone], rest into [zone]"
 /// effects (Malevolent Rumble, Impulse, Sleight of Hand, See the
 /// Unwritten and the rest of the reveal-and-choose family).
 ///
@@ -35,86 +36,6 @@ namespace Majik.Core.Zones;
 public static class RevealAndChoose
 {
     /// <summary>
-    /// Reveal the top <paramref name="count"/> cards of
-    /// <paramref name="caster"/>'s library, prompt the registered agent
-    /// to pick one card matching <paramref name="eligiblePredicate"/>
-    /// (or decline if <paramref name="optional"/>), move the picked card
-    /// to <paramref name="pickedDestination"/>, and move the rest to
-    /// <paramref name="restDestination"/>.
-    ///
-    /// <para>Behaviour notes:</para>
-    /// <list type="bullet">
-    ///   <item>Library may hold fewer than <paramref name="count"/>
-    ///   cards — the reveal pile shrinks to whatever's there.</item>
-    ///   <item>Zero eligible cards still prompts the agent (when one is
-    ///   registered) so the player sees the reveal pile even when no
-    ///   pick is legal. Returns <see langword="null"/> after the prompt
-    ///   resolves.</item>
-    ///   <item>Mandatory pick (<paramref name="optional"/> = false) with
-    ///   non-empty eligible cards: the agent's null return is treated as
-    ///   "decline" by the engine (no card moves to
-    ///   <paramref name="pickedDestination"/>) — engine-level validation
-    ///   of mandatory clauses lives in the agent / wire-resolve layer
-    ///   (RemoteAgent.Resolve) where the wire command's intent can be
-    ///   inferred. The helper itself simply honours the agent's pick.
-    ///   </item>
-    ///   <item>Zone moves go through <see cref="ZoneServiceRegistry"/>
-    ///   when registered (so ETB triggers / CardMovedEvent fire); fall
-    ///   back to raw zone mutation for shape / dispatcher-test paths
-    ///   that don't register a service.</item>
-    /// </list>
-    /// </summary>
-    /// <param name="caster">Player whose library is being revealed.</param>
-    /// <param name="count">How many cards to peek (clamped to library
-    /// length).</param>
-    /// <param name="eligiblePredicate">Filter producing the agent's
-    /// eligible subset (e.g. "is a permanent card", "is colourless").
-    /// </param>
-    /// <param name="optional">Whether the player may decline (CR 116.1b
-    /// — "you may" clauses). When <c>false</c> the prompt is mandatory;
-    /// the player must pick from the eligible set if any exist.</param>
-    /// <param name="label">Human-readable prompt label
-    /// ("Permanent to put into hand", "Creature to put onto the
-    /// battlefield"). Surfaced verbatim by remote-agent UIs.</param>
-    /// <param name="pickedDestination">Zone the picked card moves to
-    /// (typically <see cref="ZoneType.Hand"/> or
-    /// <see cref="ZoneType.Battlefield"/>).</param>
-    /// <param name="restDestination">Zone the unpicked revealed cards
-    /// move to (typically <see cref="ZoneType.Graveyard"/> or
-    /// <see cref="ZoneType.Library"/> — the latter re-bottoms in reveal
-    /// order).</param>
-    /// <param name="sourceTag">Source identifier for diagnostics
-    /// ("malevolent-rumble", "impulse"). Currently unused but reserved
-    /// for a future CardsRevealedEvent payload tag.</param>
-    /// <returns>The picked card, or <see langword="null"/> when the
-    /// agent declined (or eligible was empty).</returns>
-    public static ICard? RevealTopAndChoose(
-        Player caster,
-        int count,
-        Func<ICard, bool> eligiblePredicate,
-        bool optional,
-        string label,
-        ZoneType pickedDestination,
-        ZoneType restDestination,
-        string sourceTag,
-        IReadOnlyCollection<Player>? pickedFaceDownLookers = null)
-    {
-        ArgumentNullException.ThrowIfNull(caster);
-
-        // Legacy sync entry point (direct-call tests + any not-yet-migrated
-        // caller). Routes through the async path on a registry-derived
-        // context so the agent is still genuinely prompted. Production
-        // reveal-and-choose closures now call RevealTopAndChooseAsync with
-        // the live ResolutionContext — see PLAN 01 Slice D.
-        return RevealTopAndChooseAsync(
-                ResolutionContext.For(
-                    caster, AgentRegistry.Get(caster), game: null, chosenTargets: null),
-                caster, count, eligiblePredicate, optional, label,
-                pickedDestination, restDestination, sourceTag, pickedFaceDownLookers)
-            .GetAwaiter().GetResult();
-    }
-
-    /// <summary>
     /// PLAN 01 (Slice D) — async reveal-and-choose. Reads the resolving
     /// player's agent + live game off <paramref name="ctx"/> and genuinely
     /// <c>await</c>s <see cref="IPlayerAgent.ChooseFromRevealedAsync"/> so
@@ -123,6 +44,9 @@ public static class RevealAndChoose
     /// to <see cref="AgentRegistry"/> (then the deterministic first eligible)
     /// only when no agent is available.
     /// </summary>
+    /// <param name="reveals">The card says "reveal": every player is shown the
+    /// cards, before the choice (CR 701.20a). False for "look at" and mill
+    /// wordings. Every caller states which its text says.</param>
     public static async ValueTask<ICard?> RevealTopAndChooseAsync(
         ResolutionContext ctx,
         Player caster,
@@ -133,6 +57,7 @@ public static class RevealAndChoose
         ZoneType pickedDestination,
         ZoneType restDestination,
         string sourceTag,
+        bool reveals,
         IReadOnlyCollection<Player>? pickedFaceDownLookers = null)
     {
         ArgumentNullException.ThrowIfNull(ctx);
@@ -153,6 +78,12 @@ public static class RevealAndChoose
             return null;
         }
 
+        if (reveals && caster.Game?.Services.EventBus is { } bus)
+        {
+            foreach (var card in revealed)
+                bus.Publish(new CardRevealedEvent(card, caster, ZoneType.Library, sourceTag));
+        }
+
         var eligible = revealed.Where(eligiblePredicate).ToList();
 
         // Prompt the agent (when one is registered) — EVEN with empty
@@ -161,26 +92,12 @@ public static class RevealAndChoose
         // eligible when no agent is registered (matches the historical
         // FirstOrDefault auto-pick the helper replaces).
         ICard? picked;
-        var agent = ctx.AgentFor(caster);
-        if (agent != null)
+        var decisions = ctx.DecisionsOf(caster);
+        if (decisions != null)
         {
             // PLAN 01 (Slice D) — genuinely prompt off the live context.
-            picked = await agent.ChooseFromRevealedAsync(
-                ctx: ctx.Game,
-                revealed: revealed,
-                eligible: eligible,
-                optional: optional,
-                label: label,
-                ct: ctx.Ct).ConfigureAwait(false);
-
-            // Defensive: if the agent returns a card that isn't in the
-            // eligible set, fall back to declining. (RemoteAgent already
-            // coerces out-of-set picks to null + warns; this guard
-            // protects against custom IPlayerAgent implementations.)
-            if (picked != null && !eligible.Contains(picked))
-            {
-                picked = null;
-            }
+            picked = await Majik.Core.Decisions.EffectQuestions.FromRevealedAsync(
+                decisions, caster, ctx.Game, revealed, eligible, optional, label, ctx.Ct).ConfigureAwait(false);
         }
         else
         {
@@ -205,7 +122,10 @@ public static class RevealAndChoose
             }
             else if (zones != null)
             {
-                zones.MoveCard(card, ZoneType.Library, dest, caster);
+                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                // enters, choose") is asked.
+                await zones.MoveCardAsync(card, ZoneType.Library, dest, ctx, caster).ConfigureAwait(false);
             }
             else
             {
@@ -227,5 +147,60 @@ public static class RevealAndChoose
         }
 
         return picked;
+    }
+
+    /// <summary>
+    /// #3795 — CR 701.20, 608.2d: "<i>player</i> reveals their hand [or: look
+    /// at <i>player</i>'s hand]. You [may] choose a <i>[filter]</i> card from
+    /// it." The one asking site for every "choose a card from a revealed (or
+    /// looked-at) hand" effect: the chooser's seat (<see cref="ResolutionContext.DecisionsOf"/>,
+    /// never an agent captured when the card was built) is shown the whole
+    /// hand with the cards it may choose (<see cref="IPlayerAgent.ChooseFromRevealedAsync"/>,
+    /// a reveal prompt), and picks one; when <paramref name="optional"/> it may
+    /// choose none. A pick outside the eligible cards is refused: it is
+    /// treated as a decline when optional, else the first eligible card is
+    /// taken. No eligible card: nothing is asked and null is returned. No seat
+    /// (a shape-only build): the first eligible card.
+    /// The caller reveals the hand (<c>RevealHelper.RevealHand</c>) for as long
+    /// as the choice is made, and does what the card says with the pick.
+    /// </summary>
+    public static async ValueTask<ICard?> ChooseFromHandAsync(
+        ResolutionContext ctx,
+        Player chooser,
+        Player handOwner,
+        Func<ICard, bool> eligiblePredicate,
+        bool optional,
+        string label)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        ArgumentNullException.ThrowIfNull(chooser);
+        ArgumentNullException.ThrowIfNull(handOwner);
+        ArgumentNullException.ThrowIfNull(eligiblePredicate);
+        var hand = handOwner.Zones.Hand.GetCards().ToList();
+        return await ChooseAmongRevealedAsync(ctx, chooser, hand, hand.Where(eligiblePredicate).ToList(), optional, label)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>As <see cref="ChooseFromHandAsync"/>, for an effect that names
+    /// the eligible cards itself (<paramref name="eligible"/> among
+    /// <paramref name="revealed"/>).</summary>
+    public static async ValueTask<ICard?> ChooseAmongRevealedAsync(
+        ResolutionContext ctx,
+        Player? chooser,
+        IReadOnlyList<ICard> revealed,
+        IReadOnlyList<ICard> eligible,
+        bool optional,
+        string label)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        if (eligible.Count == 0) return null;
+        // A context with no controller (a legacy direct call) asks its own agent.
+        var decisions = chooser is not null ? ctx.DecisionsOf(chooser)
+            : ctx.Agent is { } handed ? Majik.Core.Decisions.AgentDecisions.Of(handed) : null;
+        if (decisions is null) return eligible[0];
+        return await Majik.Core.Decisions.EffectQuestions.FromRevealedAsync(
+                decisions, (chooser ?? ctx.Controller ?? eligible[0].Owner)!, ctx.Game, revealed, eligible, optional,
+                label, ctx.Ct)
+            .ConfigureAwait(false);
     }
 }

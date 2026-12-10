@@ -1,0 +1,4 @@
+card	line	proved by	text
+Alpine Watchdog	hash	4ca934076bcbd395	
+Alpine Watchdog	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Dog 2/2
+Alpine Watchdog	1	family:combat-keyword(vigilance)	Vigilance

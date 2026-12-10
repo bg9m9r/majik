@@ -1,0 +1,6 @@
+card	line	proved by	text
+Agna Qel'a	hash	b0374619b25704d2	
+Agna Qel'a	0	-	(no mana cost) Land
+Agna Qel'a	1	-	This land enters tapped unless you control a basic land.
+Agna Qel'a	2	family:tap-for-mana(U)	{T}: Add {U}.
+Agna Qel'a	3	-	{2}{U}, {T}: Draw a card, then discard a card.

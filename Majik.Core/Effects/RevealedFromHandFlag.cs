@@ -34,4 +34,9 @@ public sealed class RevealedFromHandFlag
 
     /// <summary>Stamp that a matching card was revealed "this way".</summary>
     public void MarkRevealed() => Revealed = true;
+
+    /// <summary>Clear the stamp as the permanent starts to enter again: a
+    /// reveal counts only for the entry it was made for (CR 614.10, 400.7 — a
+    /// permanent that enters again is a new object).</summary>
+    public void Reset() => Revealed = false;
 }

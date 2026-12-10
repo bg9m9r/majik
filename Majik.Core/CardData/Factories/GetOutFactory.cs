@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -112,27 +113,21 @@ public static class GetOutFactory
         var targetRequests = new[]
         {
             // Mode 0 — counter target creature or enchantment spell.
-            new TargetRequest(
-                Description: "target creature or enchantment spell",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Counter),
+            TargetRequest.For(
+                TargetSpec.Target("target creature or enchantment spell", min: 0, max: 1),
+                BotIntent.Counter),
 
             // Mode 1 — return one or two creatures/enchantments YOU OWN to hand.
-            new TargetRequest(
-                Description: "one or two target creatures and/or enchantments you own",
-                MinTargets: 0,
-                MaxTargets: MaxReturnTargets,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Bounce,
-                // Agent-prompt: creatures/enchantments the CASTER owns
-                // (CR 109.5 — "you own"). The caster is the spell's controller.
-                CandidateGatherer: _ => caster.Zones.Battlefield.GetCards()
-                    .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
-                    .Where(c => ReferenceEquals(c.Owner, caster))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "one or two target creatures and/or enchantments you own",
+                    static view => view.Game.AllPlayers.SelectMany(pl => pl.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
+                        .Where(c => ReferenceEquals(c.Owner, view.Viewer))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: MaxReturnTargets),
+                BotIntent.Bounce),
         };
 
         return new SpellDefinition(
@@ -222,7 +217,7 @@ public static class GetOutFactory
                     && !target.HasType(CardType.Enchantment)) continue;
 
                 // CR 109.5 — "you own": only permanents owned by the Get Out
-                // caster are eligible. (Mirrors the CandidateGatherer filter;
+                // caster are eligible. (Mirrors the target filter filter;
                 // re-checked here so a stale / illegal slot can't bounce an
                 // opponent's permanent.)
                 if (!ReferenceEquals(target.Owner, caster)) continue;

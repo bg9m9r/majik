@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   CR 613 anthem-style static)</b>: the printed anthem rider grants
 ///   Indestructible to every OTHER permanent on the controller's
 ///   battlefield — creatures, artifacts, enchantments, planeswalkers,
-///   lands. <see cref="Majik.Core.Effects.LordStaticEffect"/> is the
+///   lands. <see cref="Majik.Core.Effects.PtEffects.Lord"/> is the
 ///   closest existing primitive but is scoped to <c>Creature</c> +
 ///   filtered by <see cref="CardSubtype"/>, so it can't widen to
 ///   "any permanent type" today. Wiring the printed rider cleanly

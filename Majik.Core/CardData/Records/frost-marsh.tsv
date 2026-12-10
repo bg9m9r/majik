@@ -1,0 +1,5 @@
+card	line	proved by	text
+Frost Marsh	hash	d68f4280b9774fb4	
+Frost Marsh	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Snow Land
+Frost Marsh	1	family:enters-tapped(this)	This land enters tapped.
+Frost Marsh	2	family:tap-for-mana(U or B)	{T}: Add {U} or {B}.

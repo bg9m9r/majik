@@ -1,0 +1,5 @@
+card	line	proved by	text
+Stitchwing Skaab	hash	1f9aef06032e45c8	
+Stitchwing Skaab	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Zombie Horror 3/1
+Stitchwing Skaab	1	family:combat-keyword(flying)	Flying
+Stitchwing Skaab	2	family:zone-ability(graveyard;{1}{U};Discard two cards)	{1}{U}, Discard two cards: Return this card from your graveyard to the battlefield tapped.

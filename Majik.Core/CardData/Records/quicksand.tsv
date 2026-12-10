@@ -1,0 +1,5 @@
+card	line	proved by	text
+Quicksand	hash	340ee3349e9878c8	
+Quicksand	0	-	(no mana cost) Land
+Quicksand	1	family:tap-for-mana(C)	{T}: Add {C}.
+Quicksand	2	-	{T}, Sacrifice this land: Target attacking creature without flying gets -1/-2 until end of turn.

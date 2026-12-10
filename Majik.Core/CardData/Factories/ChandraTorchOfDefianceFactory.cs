@@ -67,7 +67,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - <b>+1 "you may cast that card"</b>: casting a card from exile as part of
 ///   a resolving ability requires a cast-during-resolution decision surface
-///   (agent prompt + a recursive SpellCaster hop mid-resolution). The engine
+///   (agent prompt + a recursive CastPipeline hop mid-resolution). The engine
 ///   has no such primitive yet — same queue as Light Up the Stage / impulsive
 ///   draw. v1 deterministically declines, which always triggers the
 ///   "if you don't" 2-damage-to-each-opponent rider. The exiled card stays in
@@ -170,7 +170,7 @@ public static class ChandraTorchOfDefianceFactory
         chandra.AddAbility(new LoyaltyAbility(chandra, +1, () =>
         {
             var controller = chandra.Controller ?? owner;
-            controller.AddManaToPool(ManaCost.Parse(RitualMana));
+            controller.AddManaToPool(ManaCost.Parse(RitualMana), chandra.Ref, Majik.Core.Mana.ManaDuration.Step);
         }));
 
         // -- −3: Chandra deals 4 damage to target creature. --------------------

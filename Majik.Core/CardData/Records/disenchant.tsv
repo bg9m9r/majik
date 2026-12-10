@@ -1,0 +1,4 @@
+card	line	proved by	text
+Disenchant	hash	29f2ec287310af00	
+Disenchant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Instant
+Disenchant	1	family:destroy-target(artifact or enchantment)	Destroy target artifact or enchantment.

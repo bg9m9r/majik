@@ -1,0 +1,4 @@
+card	line	proved by	text
+Stone Docent	hash	dbd4346c8a9c4d61	
+Stone Docent	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Spirit Chimera 3/1
+Stone Docent	1	family:zone-ability(graveyard;{W};Exile this card from your graveyard)	{W}, Exile this card from your graveyard: You gain 2 life. Surveil 1. Activate only as a sorcery.

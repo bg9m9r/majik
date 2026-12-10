@@ -1,0 +1,4 @@
+card	line	proved by	text
+Aven Sentry	hash	d29698f0842d7b01	
+Aven Sentry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W} Creature — Bird Soldier 3/2
+Aven Sentry	1	family:combat-keyword(flying)	Flying

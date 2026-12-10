@@ -1,12 +1,15 @@
+using Majik.Core.Zones;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Events;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Simulation;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Simulation;
 
@@ -17,17 +20,20 @@ namespace Majik.Core.Tests.Simulation;
 /// the copy's: the copy's card, the copy's player, the copy's service, and a
 /// counter of its own that starts where the live one was.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class SimRebinderTests
 {
+    private readonly TestGame _game = new();
+
     private sealed record Seen(ICard Card, Player Player, IEventBus Bus, int Count);
 
-    private static (Land Live, Land Copy, Player LivePlayer, Player CopyPlayer, SimServices Services, SimRebinder Rebinder) World()
+    private (Land Live, Land Copy, Player LivePlayer, Player CopyPlayer, SimServices Services, SimRebinder Rebinder) World()
     {
-        var livePlayer = new Player("Alice");
-        var copyPlayer = new Player("Alice");
+        var livePlayer = _game.Alice;
+        var copyPlayer = _game.Bob;
         var live = new Land("Sunbaked Canyon");
         var copy = (Land)live.CloneForSim();
-        var services = new SimServices(GameServices.Scratch(), null!);
+        var services = new SimServices(GameBuilder.BuildDetached().Services);
         var rebinder = new SimRebinder(
             new Dictionary<Guid, ICard> { [live.InstanceId] = copy },
             new Dictionary<Player, Player> { [livePlayer] = copyPlayer },
@@ -39,7 +45,7 @@ public sealed class SimRebinderTests
     public void AClosure_IsRebound_ToTheCopysCardPlayerAndService_AndItsLocalIsCopiedNotShared()
     {
         var (live, copy, livePlayer, copyPlayer, services, rebinder) = World();
-        IEventBus liveBus = new EventBus();
+        var liveBus = _game.Services.EventBus;
         var counter = 0;
         Func<Seen> body = () => new Seen(live, livePlayer, liveBus, ++counter);
         body(); // the live game used it once: counter is 1
@@ -99,11 +105,11 @@ public sealed class SimRebinderTests
     [InlineData("copied again")]
     public void ALibraryCardsCopy_IsBoundBeforeAnythingCanReachItsBehaviour(string when)
     {
-        var alice = new Player("Alice");
+        var alice = _game.Alice;
         var land = new Land("Sunbaked Canyon");
         land.AddAbility(new ManaAbility(land, alice, Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
             canActivateCheck: () => !land.IsTapped, additionalCostPayer: p => p.LoseLife(1)));
-        alice.Zones.Library.AddCard(land);
+        _game.Place(alice, land, ZoneType.Library);
 
         var copy = GameStateCloner.Clone([alice]);
         var copyAlice = copy.Players.Single();
@@ -113,8 +119,10 @@ public sealed class SimRebinderTests
         switch (when)
         {
             case "leaves the library":
+                // CR 110.5d — onto the battlefield, where its {T} ability can
+                // be activated (a land in hand can't be tapped, #4616).
                 copyAlice.Zones.Library.RemoveCard(copyLand);
-                copyAlice.Zones.Hand.AddCard(copyLand);
+                copyAlice.Zones.Battlefield.AddCard(copyLand);
                 ability = (ManaAbility)copyLand.Abilities.Single();
                 break;
             case "abilities read":
@@ -147,10 +155,10 @@ public sealed class SimRebinderTests
         ManaAbilityCosts.DeclaredFor(copiedPay).Should().NotBeNull("the copy's payer declares the life it costs");
         ManaAbilityCosts.DeclaredFor(copiedPay)!.Life.Should().Be(2);
 
-        var liveEffects = new Majik.Core.Effects.ContinuousEffectsService(new EventBus());
+        var liveEffects = _game.Services.Effects;
         var creature = new Creature("Monastery Swiftspear", "{R}", 1, 2) { Controller = livePlayer, Owner = livePlayer };
         var prowess = Majik.Core.Keywords.ProwessFactory.Build(creature, liveEffects);
-        var copyServices = new SimServices(GameServices.Scratch(), null!);
+        var copyServices = new SimServices(GameBuilder.BuildDetached().Services);
         var rebinder2 = new SimRebinder(new Dictionary<Guid, ICard>(), new Dictionary<Player, Player> { [livePlayer] = copyPlayer },
             copyServices);
         var copiedProwess = (TriggeredAbility)rebinder2.Rebind(prowess)!;
@@ -163,9 +171,9 @@ public sealed class SimRebinderTests
     [Fact]
     public void AZone_IsTheCopyPlayersZone_NeverADuplicate()
     {
-        var alice = new Player("Alice");
+        var alice = _game.Alice;
         var land = new Land("Sunbaked Canyon");
-        alice.Zones.Battlefield.AddCard(land);
+        _game.Place(alice, land);
         var liveHand = alice.Zones.Hand;
         land.AddAbility(new ManaAbility(land, alice, Majik.Core.ValueObjects.ManaCost.Parse("{R}"),
             canActivateCheck: () => liveHand.GetCards().Count() >= 0));
@@ -186,7 +194,9 @@ public sealed class SimRebinderTests
     /// no instance field, or it passes the deep-immutability rule (every field
     /// readonly, of a sealed or struct immutable type), or it is one of the
     /// listed value types whose every field, at every level, is readonly. The
-    /// card repository is the one listed exception (read-only after load).
+    /// card repository is one listed exception (read-only after load). A
+    /// <c>[GeneratedRegex]</c> type is the other: it is a <c>Regex</c>, which
+    /// the rebinder already shares, emitted into this assembly.
     /// Marking a mutable type (an effect) immutable fails here.
     /// </summary>
     [Fact]
@@ -199,6 +209,16 @@ public sealed class SimRebinderTests
             if (SimRebinder.Classify(t) != SimRebinder.Kind.Leaf) continue;
             if (SimRebinder.Fields(t).Length == 0) continue;
             if (typeof(ICardRepository).IsAssignableFrom(t)) continue;
+            // A card definition is checked by DefinitionDataTests: init-only, and no game object in it.
+            if (typeof(Majik.Core.Definitions.IDefinitionData).IsAssignableFrom(t)) continue;
+            // A Regex is immutable and thread-safe by contract (the Regex class
+            // documentation): its fields are not readonly only because the
+            // constructor of a derived class assigns them, which is what the
+            // [GeneratedRegex] source generator emits. Matching state lives in
+            // a RegexRunner rented per call, never in the Regex. A generated
+            // Regex is the same object as `new Regex(...)`, which the sweep
+            // never sees because that type is not in this assembly.
+            if (typeof(System.Text.RegularExpressions.Regex).IsAssignableFrom(t)) continue;
             if (SimRebinder.IsDeeplyImmutable(t)) continue;
             if ((t == typeof(Majik.Core.ValueObjects.ManaCost) || t == typeof(Majik.Core.ValueObjects.ManaPool)) && AllReadonly(t)) continue; // values; ManaCost also memoises its hybrid resolutions (derived, the same for every reader)
             wrong.Add(t.FullName!);

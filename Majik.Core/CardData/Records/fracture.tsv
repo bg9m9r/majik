@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fracture	hash	2f3f3376d9f71505	
+Fracture	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{B} Instant
+Fracture	1	family:destroy-target(artifact or enchantment or planeswalker)	Destroy target artifact, enchantment, or planeswalker.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Horror of the Broken Lands	hash	5c0d8c3b262541aa	
+Horror of the Broken Lands	0	-	{4}{B} Creature — Horror 4/4
+Horror of the Broken Lands	1	-	Whenever you cycle or discard another card, this creature gets +2/+1 until end of turn.
+Horror of the Broken Lands	2	family:cycling({B})	Cycling {B}

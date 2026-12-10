@@ -40,12 +40,12 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Resolve body</b> snapshots the controller's battlefield creatures
 ///   at resolution time (CR 608.2) and on each registers:
 ///   <list type="bullet">
-///     <item><see cref="GrantKeywordUntilEndOfTurnEffect"/>("First strike")
+///     <item><see cref="AbilityEffects.GrantUntilEndOfTurn"/>("First strike")
 ///       — Layer 6 keyword grant (CR 613.1c / 702.7), EOT cleanup
 ///       (CR 514.2).</item>
-///     <item><see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample") —
+///     <item><see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Trample") —
 ///       Layer 6 keyword grant (CR 613.1c / 702.19), EOT cleanup.</item>
-///     <item><see cref="CantBeBlockedExceptByEffect"/> with predicate
+///     <item><c>RuleEffects.BlockableOnlyBy</c> with predicate
 ///       <c>blocker =&gt; blocker is not Permanent { IsToken: true }</c> —
 ///       "can't be blocked by creature tokens this turn" (CR 509.1b). The
 ///       combat validator intersects this restriction via the source
@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the engine's zone-driven <see cref="TriggerManager.BindCard"/> picks
 ///   up the card's triggered abilities once it's on the battlefield).
 /// - The token-block restriction's <c>ExpiresAtEndOfTurn</c> is true on the
-///   grant effects; the <see cref="CantBeBlockedExceptByEffect"/> is a
+///   grant effects; the <c>RuleEffects.BlockableOnlyBy</c> is a
 ///   non-expiring continuous effect whose <see cref="ContinuousEffect.IsActive"/>
 ///   short-circuits when the affected creature leaves the battlefield, so
 ///   the printed "this turn" wording is honoured for all combat-relevant
@@ -154,11 +154,11 @@ public static class LegionLoyalistFactory
         // among the declared attackers.
         var selfAttacking = false;
         var total = 0;
-        foreach (var atk in e.Combat.Attackers)
+        foreach (var atk in e.Combat.AttackingCreatures())
         {
-            if (atk?.Creature == null) continue;
+            if (atk == null) continue;
             total++;
-            if (ReferenceEquals(atk.Creature, card)) selfAttacking = true;
+            if (ReferenceEquals(atk, card)) selfAttacking = true;
         }
 
         // CR 508.1f — this creature + at least two others ⇒ ≥3 attackers.
@@ -182,7 +182,7 @@ public static class LegionLoyalistFactory
         // Snapshot to a list before applying (CR 608.2 — current game state)
         // so any same-step side effects don't disturb the enumeration.
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         foreach (var creature in creatures)
@@ -194,18 +194,18 @@ public static class LegionLoyalistFactory
             // CR 613.1c Layer 6 — grant First strike (CR 702.7) + Trample
             // (CR 702.19) until end of turn (CR 514.2 cleanup).
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, FirstStrikeKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(creature, FirstStrikeKeyword));
             creature.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, TrampleKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(creature, TrampleKeyword));
 
             // CR 509.1b — "can't be blocked by creature tokens this turn."
             // Predicate allows only non-token would-be blockers. The combat
             // validator intersects this against the attacker's ActiveEffects.
             creature.ActiveEffects.Register(
-                new CantBeBlockedExceptByEffect(
+                RuleEffects.BlockableOnlyBy(
                     creature,
                     blocker => blocker is not Permanent { IsToken: true },
-                    expiresAtEndOfTurn: true));
+                    untilEndOfTurn: true));
         }
     }
 }

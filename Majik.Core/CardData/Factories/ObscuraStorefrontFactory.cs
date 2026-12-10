@@ -91,14 +91,14 @@ public static class ObscuraStorefrontFactory
             "Obscura Storefront: sac self; when you do, tutor basic Plains/Island/Swamp to battlefield tapped, shuffle, gain 1 life",
             async ctx =>
             {
-                var controller = land.Controller ?? land.Owner;
+                var controller = ctx.You(land);
                 if (controller == null) return;
 
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,
                     question: string.Empty,
                     intent: BotIntent.None,
                     // CR 701.21 — "sacrifice it": this land to its owner's graveyard.
-                    action: () => ValueTask.FromResult(SacrificeToOwnersGraveyard(land)),
+                    action: () => ValueTask.FromResult(ctx.SourceIsStillThatPermanent(land) && SacrificeToOwnersGraveyard(land)),
                     trigger: () => ReflexiveTrigger.Create(land, controller,
                         "Search your library for a basic Plains, Island, or Swamp card, put it onto the battlefield tapped, then shuffle and you gain 1 life",
                         new IEffect[]
@@ -158,25 +158,7 @@ public static class ObscuraStorefrontFactory
         if (pick != null)
         {
             var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent perm)
-                {
-                    if (!perm.IsTapped) perm.Tap();
-                }
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
         }
 
         // CR 701.20a — shuffle whether or not a card was found.

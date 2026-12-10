@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -20,7 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Can't be countered</b> — a <see cref="KeywordAbility"/> marker
 ///   "Can't Be Countered" is attached to the card shape (structural
 ///   observability, same pattern as <see cref="AbruptDecayFactory"/>).
-///   Enforcement at the SpellCaster / StackResolver layer is deferred —
+///   Enforcement at the CastPipeline / StackResolver layer is deferred —
 ///   same posture as Abrupt Decay's marker (CR 701.5b). See
 ///   <see cref="CantBeCounteredMarker"/>.
 /// - <b>Destroy all creatures</b> — the resolve effect is built on demand
@@ -44,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 /// - <b>Can't-be-countered enforcement</b>: the keyword marker is attached
 ///   but counter effects (Negate, Force of Negation, …) do not yet consult
-///   it at the StackResolver / SpellCaster layer. Same deferral as
+///   it at the StackResolver / CastPipeline layer. Same deferral as
 ///   <see cref="AbruptDecayFactory"/>.
 /// </summary>
 [CardName("Supreme Verdict")]
@@ -100,10 +101,10 @@ public static class SupremeVerdictFactory
             {
                 // Snapshot every battlefield up front — MoveToGraveyard
                 // mutates the source zone in place.
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var creatures = pl.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
+                        .Creatures()
                         .ToList();
                     foreach (var c in creatures)
                     {

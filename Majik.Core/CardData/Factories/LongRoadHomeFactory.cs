@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -29,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Cast body</b> — <see cref="BuildSpellDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 1..1 "target creature"
 ///   <see cref="TargetRequest"/> sourced from a live
-///   <c>CandidateGatherer</c> walking every player's battlefield for
+///   target filter walking every player's battlefield for
 ///   <see cref="CardType.Creature"/> permanents (no controller-side filter
 ///   — Long Road Home can target any creature, including opponents'). Bot
 ///   intent <see cref="BotIntent.Protection"/> because the dominant casting
@@ -128,19 +129,7 @@ public static class LongRoadHomeFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection,
-                    // CR 109.5 — "target creature" with no controller pronoun
-                    // gathers every battlefield Creature regardless of side.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Protection, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -148,7 +137,7 @@ public static class LongRoadHomeFactory
                 {
                     return Array.Empty<IEffect>();
                 }
-                if (chosen.Targets[0][0] is not Creature target)
+                if (chosen.Targets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                 {
                     return Array.Empty<IEffect>();
                 }
@@ -214,6 +203,7 @@ public static class LongRoadHomeFactory
                             var delayed = new DelayedTriggeredAbility(
                                 source: source ?? target,
                                 controller: caster,
+                                about: About.Objects(target),
                                 condition: new EventTriggerCondition<StepStartedEvent>(
                                     (e, _) => e.StepType == StepStateType.End
                                               && e.Timestamp > resolvedAt),

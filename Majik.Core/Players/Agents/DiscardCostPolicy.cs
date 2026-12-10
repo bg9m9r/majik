@@ -109,14 +109,14 @@ public static class DiscardCostPolicy
         {
             _hand = self.Zones.Hand.GetCards().ToList();
             foreach (var c in eligible) if (!_hand.Contains(c)) _hand.Add(c);
-            _landsInPlay = self.Zones.Battlefield.GetCards().Count(c => c.HasType(CardType.Land));
+            _landsInPlay = self.Zones.Battlefield.GetCards().Count(c => CurrentTypes.HasType(c, CardType.Land));
             _reanimationInHand = _hand.Any(IsReanimation);
-            _creatureInGraveyard = self.Zones.Graveyard.GetCards().Any(c => c.HasType(CardType.Creature));
+            _creatureInGraveyard = self.Zones.Graveyard.GetCards().Any(c => CurrentTypes.HasType(c, CardType.Creature));
             var near = _hand.Where(c => !IsLand(c) && Cost(c) <= _landsInPlay + 2).Select(Cost).DefaultIfEmpty(0).Max();
             Needed = Math.Clamp(near, 3, 5);
         }
 
-        public static bool IsLand(ICard c) => c.HasType(CardType.Land);
+        public static bool IsLand(ICard c) => CurrentTypes.HasType(c, CardType.Land);
 
         /// <summary>A land the hand needs: without it the lands on the
         /// battlefield plus the other lands in hand fall short of
@@ -133,7 +133,7 @@ public static class DiscardCostPolicy
             if (CastsWithoutItsManaCost(c)) return 75;
             var cost = Cost(c);
             var far = cost > _landsInPlay + 2;
-            if (c.HasType(CardType.Creature) && _reanimationInHand && (far || cost >= 5)) return 5;
+            if (CurrentTypes.HasType(c, CardType.Creature) && _reanimationInHand && (far || cost >= 5)) return 5;
             // A second copy of a spell is worth less than the first.
             var spare = _hand.Count(h => h.Name == c.Name) > 1 ? 15 : 0;
             if (far) return 30 - spare;
@@ -161,7 +161,7 @@ public static class DiscardCostPolicy
     /// </summary>
     private static bool IsReanimation(ICard c)
     {
-        if (!(c.HasType(CardType.Instant) || c.HasType(CardType.Sorcery))) return false;
+        if (!(CurrentTypes.HasType(c, CardType.Instant) || CurrentTypes.HasType(c, CardType.Sorcery))) return false;
         string text;
         try { text = Majik.Core.CardData.PrintedCardText.Of(c.Name); }
         catch (InvalidOperationException) { return false; }

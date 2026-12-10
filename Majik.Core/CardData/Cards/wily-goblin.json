@@ -1,0 +1,22 @@
+{
+  "name": "Wily Goblin",
+  "manaCost": "{R}{R}",
+  "types": ["Creature"],
+  "subtypes": ["Goblin", "Pirate"],
+  "power": 1,
+  "toughness": 1,
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Treasure"
+        }
+      ]
+    }
+  ]
+}

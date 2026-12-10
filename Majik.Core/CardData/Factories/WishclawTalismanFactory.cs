@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="SpellTemplates.Templates.Search.SearchSpellFactory"/>
 ///   tutor-any-card semantics: agent-picked, decline = null, ordering
 ///   handled by the agent). After the tutor body finishes, an
-///   <see cref="ControlChangeEffect"/> is registered against the
+///   <see cref="ControlEffects"/> is registered against the
 ///   supplied <see cref="ContinuousEffectsService"/> (CR 613.2 — Layer 2
 ///   control-changing effect) with the new controller chosen by the
 ///   supplied <paramref name="opponentChooser"/>. The single-arg
@@ -73,7 +73,7 @@ public static class WishclawTalismanFactory
     /// <see cref="ContinuousEffectsService"/>. When
     /// <paramref name="opponentChooser"/> is supplied, activating the
     /// ability runs the tutor and then registers an
-    /// <see cref="ControlChangeEffect"/> swapping control of the
+    /// <see cref="ControlEffects"/> swapping control of the
     /// Talisman to the chosen opponent (CR 613.2). The returned
     /// <see cref="WishclawTalismanWiring.EntersTappedReplacement"/>
     /// exposes the ETB-tapped replacement so the caller can register it
@@ -149,10 +149,8 @@ public static class WishclawTalismanFactory
                 if (newController == null) return;
                 if (ReferenceEquals(newController, card.Controller)) return;
 
-                // CR 613.2 — Layer 2 control-changing effect. Permanent.Controller
-                // is left untouched; ContinuousEffectsService.EffectiveController
-                // returns the new controller while the effect is active.
-                effectsInPlay.Register(new ControlChangeEffect(card, newController));
+                // CR 613.1b — the layer 2 control-changing effect.
+                effectsInPlay.Register(ControlEffects.Gain(card, newController));
             });
 
         var activated = new ActivatedAbility(

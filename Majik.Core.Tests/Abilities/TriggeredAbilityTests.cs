@@ -6,12 +6,14 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Abilities;
 
 public class TriggeredAbilityTests
 {
-    private readonly Player _player = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _player => _game.Alice;
 
     [Fact]
     public void Constructor_DefaultsActiveZonesToBattlefield()
@@ -51,7 +53,7 @@ public class TriggeredAbilityTests
     [Fact]
     public void IsTriggered_ReturnsFalse_WhenSourceNotInActiveZone()
     {
-        var source = new Creature("Bear", "1G", 2, 2) { Owner = _player, Zone = ZoneType.Hand };
+        var source = _game.Place(_player, new Creature("Bear", "1G", 2, 2), ZoneType.Hand);
         var ability = new TriggeredAbility(source, _player, AlwaysFires());
         var card = new Instant("X", "1") { Owner = _player };
         var evt = new CardDrawnEvent(card, _player);
@@ -62,7 +64,7 @@ public class TriggeredAbilityTests
     [Fact]
     public void IsTriggered_ReturnsTrue_WhenSourceInOneOfActiveZones()
     {
-        var source = new Creature("Bear", "1G", 2, 2) { Owner = _player, Zone = ZoneType.Graveyard };
+        var source = _game.Place(_player, new Creature("Bear", "1G", 2, 2), ZoneType.Graveyard);
         var ability = new TriggeredAbility(
             source, _player, AlwaysFires(),
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
@@ -169,6 +171,7 @@ public class TriggeredAbilityTests
         var ability = NewOptionalAbility(
             new OptionalTriggerPrompt("do it?", BotIntent.Reanimate),
             effects: new IEffect[] { new Effect("a", () => calls.Add("a")) });
+        AgentRegistry.Remove(_player); // a TestGame seats a script for every player
 
         await ability.ResolveAsync(agent: null, game: null);
 
@@ -180,7 +183,7 @@ public class TriggeredAbilityTests
     {
         var prompt = new OptionalTriggerPrompt("do it?", BotIntent.Reanimate);
         var ability = NewOptionalAbility(prompt, effects: new IEffect[] { new Effect("a", () => { }) });
-        var newSource = new Creature("Copy", "1G", 2, 2) { Owner = _player, Zone = ZoneType.Battlefield };
+        var newSource = _game.Place(_player, new Creature("Copy", "1G", 2, 2), ZoneType.Battlefield);
 
         var rebound = ability.RebindTo(newSource, _player);
 
@@ -195,33 +198,35 @@ public class TriggeredAbilityTests
         // never in the registered ability's collections.
         var registered = NewAbility(AlwaysFires());
         var source = (Card)registered.Source!;
+        registered.NameSourceObject(null);
         registered.NoteSourceWhenTriggered(waitsForTheStack: true);
-        var first = source.ZoneChangeCount;
+        var first = source.Ref;
 
-        source.SetZone(ZoneType.Exile);           // flickered: a new object
-        source.SetZone(ZoneType.Battlefield);
+        _game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Exile); // flickered: a new object
+        _game.Services.Zones.MoveCard(source, ZoneType.Exile, ZoneType.Battlefield);
         var firing = registered.NewFiring();
+        firing.NameSourceObject(null);
         firing.NoteSourceWhenTriggered(waitsForTheStack: true);
-        var second = source.ZoneChangeCount;
+        var second = source.Ref;
         second.Should().NotBe(first);
 
         // The new object's firing goes on the stack first, then resolves.
         var firingEntry = Guid.NewGuid();
         firing.OnPutOnStack(firingEntry);
         firing.OnTakenFromStack(firingEntry);
-        firing.SourceZoneChangesWhenTriggered.Should().Be(second,
+        firing.SourceObject.Should().Be(second,
             "the firing holds its own stamp, not the registered ability's earlier one");
 
         var entry = Guid.NewGuid();
         registered.OnPutOnStack(entry);
         registered.OnTakenFromStack(entry);
-        registered.SourceZoneChangesWhenTriggered.Should().Be(first);
+        registered.SourceObject.Should().Be(first);
     }
 
     [Fact]
     public void Constructor_NullCondition_Throws()
     {
-        var source = new Creature("Bear", "1G", 2, 2) { Owner = _player, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_player, new Creature("Bear", "1G", 2, 2), ZoneType.Battlefield);
 
         var act = () => new TriggeredAbility(source, _player, condition: null!);
 
@@ -234,7 +239,7 @@ public class TriggeredAbilityTests
         Func<bool>? interveningIf = null,
         IEnumerable<ZoneType>? activeZones = null)
     {
-        var source = new Creature("Bear", "1G", 2, 2) { Owner = _player, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_player, new Creature("Bear", "1G", 2, 2), ZoneType.Battlefield);
         return new TriggeredAbility(source, _player, condition,
             effects: effects, interveningIf: interveningIf, activeZones: activeZones);
     }
@@ -243,7 +248,7 @@ public class TriggeredAbilityTests
         OptionalTriggerPrompt prompt,
         IEnumerable<IEffect> effects)
     {
-        var source = new Creature("Bear", "1G", 2, 2) { Owner = _player, Zone = ZoneType.Battlefield };
+        var source = _game.Place(_player, new Creature("Bear", "1G", 2, 2), ZoneType.Battlefield);
         return new TriggeredAbility(source, _player, AlwaysFires(),
             effects: effects, optionalPrompt: prompt);
     }

@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 /// observationally equivalent in the current ETB pipeline.
 ///
 /// ## "Creatures you control of the chosen type get +1/+1." (CR 613.7c)
-/// Wired via <see cref="LordStaticEffect"/> with the default controller filter
+/// Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with the default controller filter
 /// (<c>opponentsOnly: false</c>, <c>allPlayers: false</c>) so the buff applies
 /// only to creatures the source's controller controls. Note the printed text
 /// is "Creatures" — NOT "Other creatures" — so <c>includeSelf: true</c>; this
@@ -66,15 +66,6 @@ public static class PatchworkBannerFactory
     public const string CardName = "Patchwork Banner";
     public const string Slug = "patchwork-banner";
 
-    // Per-card chosen type — same ConditionalWeakTable pattern as
-    // AdaptiveAutomatonFactory. Keyed by the Artifact instance so a flicker
-    // (which produces a new object) chooses again.
-    private static readonly
-        System.Runtime.CompilerServices.ConditionalWeakTable<Artifact, ChoiceBox>
-        _chosenType = new();
-
-    private sealed class ChoiceBox { public CardSubtype Value; }
-
     /// <summary>
     /// Construct Patchwork Banner with no live wiring and no as-enters choice
     /// resolved. Suitable for card-shape / dispatcher tests — the chosen-type
@@ -87,21 +78,43 @@ public static class PatchworkBannerFactory
         => Create(owner, continuousEffects: null, typeChooser: null);
 
     /// <summary>
+    /// #4160 — the card as a game builds it. CR 614.12: its controller chooses
+    /// a creature type as it enters; while it is on the battlefield, creatures
+    /// its controller controls of that type get +1/+1 (CR 613.4c).
+    /// </summary>
+    public static Artifact Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        var s = ctx.Services;
+        var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
+        var choice = CreatureTypeChoice.AskAsItEnters(ctx, card);
+        ctx.WhileOnBattlefield(card, () =>
+        {
+            if (choice.Subtype is not { } chosen) return () => { };
+            var lord = PtEffects.Lord(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
+                grantedKeywords: null, includeSelf: true, opponentsOnly: false, allPlayers: false);
+            s.Effects.Register(lord);
+            return () => s.Effects.Unregister(lord);
+        });
+        return card;
+    }
+
+    /// <summary>
     /// Construct a fully-wired Patchwork Banner. When
     /// <paramref name="typeChooser"/> is supplied the as-enters creature-type
     /// choice is resolved eagerly. When <paramref name="continuousEffects"/> is
-    /// also supplied, the +1/+1 chosen-type <see cref="LordStaticEffect"/> is
+    /// also supplied, the +1/+1 chosen-type <see cref="Majik.Core.Effects.PtEffects.Lord"/> is
     /// registered against the layers service. The card shape (including the
     /// mana abilities) is always wired regardless of which services are present.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the +1/+1
-    /// chosen-type <see cref="LordStaticEffect"/> against. May be null — no
+    /// chosen-type <see cref="Majik.Core.Effects.PtEffects.Lord"/> against. May be null — no
     /// live anthem.</param>
     /// <param name="typeChooser">Resolves the chosen creature subtype at
     /// as-enters time, called with Patchwork Banner's controller. May be null —
     /// no choice is made and the anthem does not activate.</param>
-    public static Artifact Create(
+    internal static Artifact Create(
         Player owner,
         ContinuousEffectsService? continuousEffects,
         Func<Player, CardSubtype>? typeChooser)
@@ -120,7 +133,7 @@ public static class PatchworkBannerFactory
             // observationally equivalent in the current ETB pipeline (mirrors
             // Adaptive Automaton / Cavern of Souls / Metallic Mimic).
             var chosen = typeChooser(owner);
-            _chosenType.AddOrUpdate(card, new ChoiceBox { Value = chosen });
+            CreatureTypes.Write(card, chosen);
 
             if (continuousEffects != null)
             {
@@ -129,7 +142,7 @@ public static class PatchworkBannerFactory
                 // includeSelf: true faithfully models the printed "Creatures"
                 // (not "Other"); moot in practice since an Artifact never
                 // matches a creature-type filter.
-                continuousEffects.Register(new LordStaticEffect(
+                continuousEffects.Register(PtEffects.Lord(
                     source: card,
                     matchingSubtype: chosen,
                     power: 1,
@@ -152,6 +165,6 @@ public static class PatchworkBannerFactory
     public static CardSubtype? GetChosenType(Artifact patchworkBanner)
     {
         ArgumentNullException.ThrowIfNull(patchworkBanner);
-        return _chosenType.TryGetValue(patchworkBanner, out var box) ? box.Value : null;
+        return CreatureTypes.WrittenOn(patchworkBanner);
     }
 }

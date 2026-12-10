@@ -1,0 +1,4 @@
+card	line	proved by	text
+Needlethorn Drake	hash	e9e5b03b5e204b65	
+Needlethorn Drake	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G}{U} Creature — Drake 1/1
+Needlethorn Drake	1	family:combat-keyword(flying;deathtouch)	Flying, deathtouch

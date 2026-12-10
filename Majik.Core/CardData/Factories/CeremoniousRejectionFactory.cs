@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -94,7 +95,7 @@ public static class CeremoniousRejectionFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target colorless spell", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target colorless spell")),
             },
             EffectFactory: p =>
             {

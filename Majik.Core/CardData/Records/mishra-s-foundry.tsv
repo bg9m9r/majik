@@ -1,0 +1,6 @@
+card	line	proved by	text
+Mishra's Foundry	hash	018a3053df8b6ba5	
+Mishra's Foundry	0	-	(no mana cost) Land
+Mishra's Foundry	1	family:tap-for-mana(C)	{T}: Add {C}.
+Mishra's Foundry	2	-	{2}: This land becomes a 2/2 Assembly-Worker artifact creature until end of turn. It's still a land.
+Mishra's Foundry	3	-	{1}, {T}: Target attacking Assembly-Worker gets +2/+2 until end of turn.

@@ -2,10 +2,12 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Creature = Majik.Core.Cards.Creature;
@@ -44,14 +46,14 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 702.150) exposed via <see cref="CanActivateCoven"/> (shared with
 ///   <see cref="AugurOfAutumnFactory.HasCoven"/>).
 /// - <b>Hexproof-from-colour grant (CR 702.11e)</b> — on resolution, registers
-///   a <see cref="GrantKeywordUntilEndOfTurnEffect"/> adding
+///   a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> adding
 ///   "Hexproof from {Colour}" to Sungold's keyword set until end of turn (CR
 ///   514.2). <see cref="Majik.Core.Targeting.TargetLegality"/> reads the
 ///   colour-qualified hexproof keyword and denies opponents' matching-colour
 ///   spells/abilities while letting other colours — and the controller —
 ///   target.
 /// - <b>Can't-be-blocked-by-colour grant (CR 509.1b)</b> — on the same
-///   resolution, registers a <see cref="CantBeBlockedExceptByEffect"/>
+///   resolution, registers a <c>RuleEffects.BlockableOnlyBy</c>
 ///   (expiring at end of turn) whose allowed-blocker predicate is "blocker's
 ///   effective colours do NOT contain the chosen colour".
 ///   <see cref="Majik.Core.Combat.BlockLegality.CanBlock"/> consults it.
@@ -69,7 +71,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Coven enforcement at activation (CR 602.5c / CR 702.150)
 /// The activated ability carries <see cref="CanActivateCoven"/> as its live
 /// <c>canActivateCheck</c> predicate, so <see cref="Rules.ActionValidator"/>
-/// and <see cref="Services.AbilityActivator"/> reject the activation unless the
+/// and <see cref="Majik.Core.Game.Activating.ActivationPipeline"/> reject the activation unless the
 /// controller currently controls three or more creatures with different
 /// powers. <see cref="Abilities.ActivatedAbility.CanActivateNow"/> reflects it.
 /// </summary>
@@ -172,12 +174,9 @@ public static class SungoldSentinelFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target card in a graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(
+                    TargetSpec.Target("up to one target card in a graveyard", min: 0, max: 1),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(trigger);
@@ -232,16 +231,16 @@ public static class SungoldSentinelFactory
 
         // CR 702.11e — "gains hexproof from {colour} until end of turn".
         activeEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(self, $"Hexproof from {colorName}"));
+            AbilityEffects.GrantUntilEndOfTurn(self, $"Hexproof from {colorName}"));
 
         // CR 509.1b — "can't be blocked by creatures of {colour} this turn".
         // Allowed-blocker predicate: blocker is legal iff its effective colour
         // set does NOT contain the chosen colour.
         activeEffects.Register(
-            new CantBeBlockedExceptByEffect(
+            RuleEffects.BlockableOnlyBy(
                 source: self,
-                predicate: blocker => !BlockerIsColor(blocker, color),
-                expiresAtEndOfTurn: true));
+                blocker => !BlockerIsColor(blocker, color),
+                untilEndOfTurn: true));
     }
 
     /// <summary>The five colours offered by "Choose a color" (CR 105.1 — only
@@ -263,8 +262,7 @@ public static class SungoldSentinelFactory
     private static async System.Threading.Tasks.ValueTask<ManaColor> ChooseColorAsync(
         Player controller, Majik.Core.Abilities.ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
-        if (agent == null || ctx.Game == null) return ManaColor.White;
+        if (ctx.Game == null || !ctx.Decisions.IsSeated(controller)) return ManaColor.White;
 
         var req = new ChoiceRequest(
             ChoiceKind.PickOne,
@@ -273,9 +271,9 @@ public static class SungoldSentinelFactory
             Candidates: ChoosableColors.Cast<object>().ToList(),
             Intent: BotIntent.Protection);
 
-        var picked = await agent.ChooseAsync(ctx.Game, req, ctx.Ct).ConfigureAwait(false);
-        if (picked != null && picked.Count > 0 && picked[0] is ManaColor c) return c;
-        return ManaColor.White;
+        var picked = await ctx.Decisions.Ask(DeclarativeChoice.Of(controller, ctx.Game, req), ctx.Ct)
+            .ConfigureAwait(false);
+        return (ManaColor)picked[0];
     }
 
     private static bool BlockerIsColor(ICard blocker, ManaColor color)

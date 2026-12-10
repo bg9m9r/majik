@@ -5,18 +5,20 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
 public class NextSpellCopyTemplateTests
 {
-    private static SpellBindContext Ctx(string text)
+    private readonly TestGame _game = new();
+    private SpellBindContext Ctx(string text)
     {
-        var stack = new Majik.Core.Stack.Stack();
-        var triggers = new TriggerManager(stack);
+        var stack = _game.Services.Stack;
+        var triggers = _game.Services.Triggers;
         return new SpellBindContext(
             new CardEntity { Name = "X", OracleText = text },
-            new Player("A", 20),
+            _game.Alice,
             _ => _,
             Effects: null,
             Stack: stack,
@@ -85,7 +87,7 @@ public class NextSpellCopyTemplateTests
         // No Triggers / Stack — must not bind.
         var ctxBare = new SpellBindContext(
             new CardEntity { Name = "X", OracleText = oracle },
-            new Player("A", 20),
+            _game.Alice,
             _ => _,
             Effects: null,
             Stack: null);

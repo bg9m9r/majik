@@ -15,6 +15,8 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -35,40 +37,25 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class DeclareAttackersPriorityTriggerTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly StateBasedActions _sba;
-    private readonly PriorityManager _priority;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public DeclareAttackersPriorityTriggerTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _sba = new StateBasedActions(_bus, _zones, _triggers);
-        _priority = new PriorityManager(new List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private TriggerManager _triggers => _game.Services.Triggers;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task GoblinGuideAttackTrigger_ResolvesDuringDeclareAttackers_LandReachesHandBeforeDamage()
     {
         // Alice's Goblin Guide (haste) attacks Bob. Bob's top card is a LAND.
         var guide = GoblinGuideFactory.Create(_alice, _zones, _bus, _triggers);
-        guide.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(guide);
+        _game.Place(_alice, guide);
 
         // Bob's library top is a Mountain (a land) — Goblin Guide's trigger
         // should pull it into his hand. Two more cards under it so the draw
         // step (if any) and SBAs don't empty his library.
         var topLand = NamedCardFactory.Create("Mountain", _bob);
-        _bob.Zones.Library.AddCard(topLand);
-        topLand.SetZone(ZoneType.Library);
+        _game.Place(_bob, topLand, ZoneType.Library);
         SeedLibrary(_bob, 3);
         SeedLibrary(_alice, 3);
 
@@ -89,9 +76,9 @@ public class DeclareAttackersPriorityTriggerTests
 
         var aliceAgent = new AttackAllAgent(_bob);
         var bobAgent = new AttackAllAgent(_alice);
-        var driver = NewDriver(aliceAgent, bobAgent);
+        Answer(aliceAgent, bobAgent);
 
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await _game.RunTurnAsync(_alice);
 
         _bob.Zones.Hand.GetCards().Should().Contain(topLand,
             because: "Goblin Guide's attack trigger put the revealed land into the defender's hand");
@@ -105,12 +92,10 @@ public class DeclareAttackersPriorityTriggerTests
     {
         // Top card is a NON-land (Grizzly Bears) — revealed but stays on top.
         var guide = GoblinGuideFactory.Create(_alice, _zones, _bus, _triggers);
-        guide.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(guide);
+        _game.Place(_alice, guide);
 
         var topCreature = NamedCardFactory.Create("Grizzly Bears", _bob);
-        _bob.Zones.Library.AddCard(topCreature);
-        topCreature.SetZone(ZoneType.Library);
+        _game.Place(_bob, topCreature, ZoneType.Library);
         SeedLibrary(_bob, 3);
         SeedLibrary(_alice, 3);
 
@@ -122,9 +107,9 @@ public class DeclareAttackersPriorityTriggerTests
 
         var aliceAgent = new AttackAllAgent(_bob);
         var bobAgent = new AttackAllAgent(_alice);
-        var driver = NewDriver(aliceAgent, bobAgent);
+        Answer(aliceAgent, bobAgent);
 
-        await driver.RunTurnAsync(_alice, turnNumber: 2);
+        await _game.RunTurnAsync(_alice);
 
         revealed.Should().BeTrue(because: "Goblin Guide reveals the defender's top card on attack");
         _bob.Zones.Hand.GetCards().Should().NotContain(topCreature,
@@ -133,32 +118,18 @@ public class DeclareAttackersPriorityTriggerTests
             because: "a non-land revealed card stays on the library");
     }
 
-    private TurnDriver NewDriver(IPlayerAgent aliceAgent, IPlayerAgent bobAgent)
+    private void Answer(IPlayerAgent aliceAgent, IPlayerAgent bobAgent)
     {
-        return new TurnDriver(
-            players: new[] { _alice, _bob },
-            agents: new Dictionary<Player, IPlayerAgent>
-            {
-                [_alice] = aliceAgent,
-                [_bob] = bobAgent,
-            },
-            stack: _stack,
-            zoneService: _zones,
-            triggerManager: _triggers,
-            stackResolver: _resolver,
-            stateBasedActions: _sba,
-            priorityManager: _priority,
-            combatFlow: new CombatFlow(_bus, _sba),
-            eventBus: _bus);
+        _game.SetAgent(_alice, aliceAgent);
+        _game.SetAgent(_bob, bobAgent);
     }
 
-    private static void SeedLibrary(Player p, int n)
+    private void SeedLibrary(Player p, int n)
     {
         for (var i = 0; i < n; i++)
         {
             var c = NamedCardFactory.Create("Mountain", p);
-            p.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(p, c, ZoneType.Library);
         }
     }
 
@@ -166,7 +137,7 @@ public class DeclareAttackersPriorityTriggerTests
     /// Passes every priority window, never blocks, but declares ALL eligible
     /// attackers against the given defender so combat actually happens.
     /// </summary>
-    private sealed class AttackAllAgent : IPlayerAgent
+    private sealed class AttackAllAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly Player _defender;
         public AttackAllAgent(Player defender) => _defender = defender;
@@ -192,8 +163,8 @@ public class DeclareAttackersPriorityTriggerTests
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<Majik.Core.Cards.BotIntent>? modeIntents = null, CancellationToken ct = default) => Task.FromResult(0);
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<ITriggeredAbility>>(mine);
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => Task.FromResult(Majik.Core.Players.Agents.ManaPayment.Empty);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => Task.FromResult(PaymentAnswer.Proposed);
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
             => Task.FromResult(new Majik.Core.Keywords.ScryAction.ScryDecision(ToBottom: peeked.ToList(), TopOrder: Array.Empty<ICard>()));
         public Task<Majik.Core.Keywords.SurveilAction.SurveilDecision> ChooseSurveilDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)

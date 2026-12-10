@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -37,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant shape, mana cost {1}{W}.
 /// - <b>Cast body</b> — <see cref="BuildSpellDefinition"/> returns a
 ///   <see cref="SpellDefinition"/> with a single 1..1 "target creature"
-///   <see cref="TargetRequest"/> sourced from a live <c>CandidateGatherer</c>
+///   <see cref="TargetRequest"/> sourced from a live target filter
 ///   walking every player's battlefield for <see cref="Creature"/>
 ///   permanents. <see cref="BotIntent.Protection"/> — the dominant use
 ///   is dodging removal on your own creature (bot ranker tilts toward
@@ -130,20 +131,7 @@ public static class OtherworldlyJourneyFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection,
-                    // CR 608.2b — gather any battlefield Creature. Both
-                    // controllers' creatures qualify; the bot ranker's
-                    // Protection intent prefers controller-side picks.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Protection, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -215,6 +203,7 @@ public static class OtherworldlyJourneyFactory
         var delayed = new DelayedTriggeredAbility(
             source: target,
             controller: caster,
+            about: About.Objects(target),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End && e.Timestamp > resolvedAt),
             effects: new IEffect[] { returnEffect });

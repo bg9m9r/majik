@@ -336,6 +336,18 @@ public class ManaCost : IEquatable<ManaCost>
         return ParseColor(s[0]);
     }
 
+    /// <summary>One mana of <paramref name="color"/> ("add one mana of any
+    /// color", CR 106.1b). A value that is not one of the five colours gives
+    /// green: "any color" is a colour, never generic or colourless.</summary>
+    public static ManaCost OneOf(ManaColor color) => Parse(color switch
+    {
+        ManaColor.White => "W",
+        ManaColor.Blue => "U",
+        ManaColor.Black => "B",
+        ManaColor.Red => "R",
+        _ => "G",
+    });
+
     /// <summary>
     /// Zero mana cost. Singleton — ManaCost is immutable and value-equal, so a
     /// shared instance is indistinguishable from a fresh one (Zero is on the
@@ -444,12 +456,9 @@ public class ManaCost : IEquatable<ManaCost>
     /// </summary>
     /// <summary>#4094 — the mana in <paramref name="pool"/> as an amount, to
     /// spend with <see cref="RemainingAfterSpending"/>: each colour, its
-    /// colorless mana as {C}, the rest generic.</summary>
-    internal static ManaCost FromPool(ManaPool pool)
-    {
-        ArgumentNullException.ThrowIfNull(pool);
-        return new ManaCost(pool.Generic, pool.White, pool.Blue, pool.Black, pool.Red, pool.Green, 0, pool.Colorless);
-    }
+    /// colorless mana as {C}.</summary>
+    internal static ManaCost FromPool(ManaCounts pool) =>
+        new(pool.Colorless, pool.White, pool.Blue, pool.Black, pool.Red, pool.Green, 0, pool.Colorless);
 
     internal ManaCost RemainingAfterSpending(ManaCost produced)
     {
@@ -512,7 +521,7 @@ public class ManaCost : IEquatable<ManaCost>
     /// "spend as any color" permission doesn't change how many mana / life they
     /// demand, only the color the colored alternative accepts (out of scope for
     /// this folded-cost shortcut; the colored pips it folds are the ones the
-    /// bucketed <see cref="Majik.Core.ValueObjects.ManaPool"/> color-matches).
+    /// pool's <see cref="Majik.Core.ValueObjects.ManaCounts"/> color-match).
     /// <para>A hybrid pip folds too (CR 107.4e): with any mana able to pay its
     /// coloured half, it is one generic mana ({2/W} included, paid as its {W}).
     /// A hybrid pip with a {C} half keeps that half's choice and is not folded.</para>
@@ -650,9 +659,8 @@ public class ManaCost : IEquatable<ManaCost>
     /// whatever is left pays generic (CR 106.1c). Hybrid and Phyrexian pips are
     /// shown unpaid: how they are paid is the player's choice.
     /// </summary>
-    public string RemainingAfter(ManaPool pool)
+    public string RemainingAfter(ManaCounts pool)
     {
-        ArgumentNullException.ThrowIfNull(pool);
         int w = Math.Max(0, White - pool.White), u = Math.Max(0, Blue - pool.Blue),
             b = Math.Max(0, Black - pool.Black), r = Math.Max(0, Red - pool.Red),
             g = Math.Max(0, Green - pool.Green), c = Math.Max(0, Colorless - pool.Colorless);

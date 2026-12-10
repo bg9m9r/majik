@@ -7,6 +7,8 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -21,13 +23,15 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public class ChooseAsyncShimTests
 {
+    private readonly TestGame _game = new();
+
     /// <summary>
     /// Minimal agent that leaves every bespoke prompt as its interface-default
     /// shim and only records the <see cref="ChoiceRequest"/> handed to
     /// <see cref="ChooseAsync"/> (returning a scripted result). The required
     /// (non-default) interface members throw — they're never exercised here.
     /// </summary>
-    private sealed class RecordingChooseAgent : IPlayerAgent
+    private sealed class RecordingChooseAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public ChoiceRequest? LastRequest { get; private set; }
         public IReadOnlyList<object> NextResult { get; set; } = System.Array.Empty<object>();
@@ -46,7 +50,7 @@ public class ChooseAsyncShimTests
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new System.NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new System.NotSupportedException();
@@ -62,7 +66,7 @@ public class ChooseAsyncShimTests
         var c1 = Card("b");
         var agent = new RecordingChooseAgent { NextResult = new object[] { c1 } };
 
-        var picked = await ((IPlayerAgent)agent).ChooseLibraryPickAsync(null, new[] { c0, c1 }, "creature card");
+        var picked = await ((IPlayerAgent)agent).ChooseLibraryPickAsync(null, new[] { c0, c1 }, "creature card", optional: true);
 
         agent.LastRequest!.Kind.Should().Be(ChoiceKind.PickOne);
         agent.LastRequest.Candidates.Should().Equal(c0, c1);
@@ -74,9 +78,9 @@ public class ChooseAsyncShimTests
     {
         var c0 = Card("a");
         var agent = new RecordingChooseAgent { NextResult = new object[] { c0 } };
-        var player = new Player("P", 20);
+        var player = _game.Alice;
 
-        var picked = await ((IPlayerAgent)agent).ChooseFromHandAsync(player, new[] { c0 }, BotIntent.Discard);
+        var picked = await ((IPlayerAgent)agent).ChooseFromHandAsync(player, new[] { c0 }, optional: false, BotIntent.Discard);
 
         agent.LastRequest!.Kind.Should().Be(ChoiceKind.PickOne);
         agent.LastRequest.Intent.Should().Be(BotIntent.Discard);
@@ -91,7 +95,7 @@ public class ChooseAsyncShimTests
         // opponent Player pool. ScriptedAgent preserves the legacy default:
         // decline when no QueueGiftRecipient pick is queued.
         var agent = new ScriptedAgent();
-        var opp = new Player("Opp", 20);
+        var opp = _game.Bob;
         var req = new ChoiceRequest(ChoiceKind.PickOne, "a 1/1 Fish", Min: 0, Max: 1,
             Candidates: new object[] { opp }, Intent: BotIntent.None, Optional: true);
 
@@ -103,7 +107,7 @@ public class ChooseAsyncShimTests
     public async Task GiftRequest_ScriptedAgent_HonorsQueuedRecipient()
     {
         var agent = new ScriptedAgent();
-        var opp = new Player("Opp", 20);
+        var opp = _game.Bob;
         agent.QueueGiftRecipient(opp);
         var req = new ChoiceRequest(ChoiceKind.PickOne, "a 1/1 Fish", Min: 0, Max: 1,
             Candidates: new object[] { opp }, Intent: BotIntent.None, Optional: true);
@@ -141,7 +145,7 @@ public class ChooseAsyncShimTests
 
     /// <summary>Agent that overrides nothing — exercises the interface-default
     /// <see cref="IPlayerAgent.ChooseAsync"/> directly.</summary>
-    private sealed class DefaultAgent : IPlayerAgent
+    private sealed class DefaultAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<MulliganDecision> ChooseMulliganAsync(GameContext ctx, IReadOnlyList<ICard> hand, int mulligansTaken, CancellationToken ct = default) => throw new System.NotSupportedException();
@@ -150,7 +154,7 @@ public class ChooseAsyncShimTests
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default) => throw new System.NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default) => throw new System.NotSupportedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Permanent> attackers, IReadOnlyList<Permanent> eligibleBlockers, CancellationToken ct = default) => throw new System.NotSupportedException();
         public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new System.NotSupportedException();
@@ -162,7 +166,7 @@ public class ChooseAsyncShimTests
     {
         var c0 = Card("a");
         var picked = await ((IPlayerAgent)new DefaultAgent()).ChooseLibraryPickAsync(
-            null, new[] { c0, Card("b") }, "creature");
+            null, new[] { c0, Card("b") }, "creature", optional: true);
 
         picked.Should().BeSameAs(c0);
     }
@@ -171,7 +175,7 @@ public class ChooseAsyncShimTests
     public async Task DefaultChooseAsync_PickOne_EmptyCandidates_ReturnsNull()
     {
         var picked = await ((IPlayerAgent)new DefaultAgent()).ChooseLibraryPickAsync(
-            null, System.Array.Empty<ICard>(), "creature");
+            null, System.Array.Empty<ICard>(), "creature", optional: true);
 
         picked.Should().BeNull();
     }
@@ -181,7 +185,7 @@ public class ChooseAsyncShimTests
     {
         // PLAN 01 (Slice G) — gift recipient is an optional PickOne; the
         // interface-default ChooseAsync declines an optional pick.
-        var opp = new Player("Opp", 20);
+        var opp = _game.Bob;
         var req = new ChoiceRequest(ChoiceKind.PickOne, "gift", Min: 0, Max: 1,
             Candidates: new object[] { opp }, Intent: BotIntent.None, Optional: true);
         var chosen = await ((IPlayerAgent)new DefaultAgent()).ChooseAsync(null!, req);

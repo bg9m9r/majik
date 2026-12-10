@@ -1,0 +1,4 @@
+card	line	proved by	text
+Disorient	hash	be9ae33680c40870	
+Disorient	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Instant
+Disorient	1	family:target-creature-gets(-7/-0)	Target creature gets -7/-0 until end of turn.

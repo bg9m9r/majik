@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -89,7 +90,7 @@ public static class WheelOfFortuneFactory
                 // graveyard. Snapshot the hand list first so the iteration
                 // is not disturbed by RemoveCard mutations.
                 // ----------------------------------------------------------
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var hand = pl.Zones.Hand.GetCards().ToList();
                     foreach (var c in hand)
@@ -107,18 +108,9 @@ public static class WheelOfFortuneFactory
                 // (CR 704.5b) for that player and short-circuits the
                 // remaining draws for them — other players keep drawing.
                 // ----------------------------------------------------------
-                foreach (var pl in allPlayers)
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
-                    for (var i = 0; i < DrawCount; i++)
-                    {
-                        var top = pl.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            pl.MarkTriedToDrawFromEmptyLibrary();
-                            break;
-                        }
-                        Fx.CompleteDraw(pl, top);
-                    }
+                    Fx.DrawCards(pl, DrawCount);
                 }
             }),
         };

@@ -20,7 +20,8 @@ namespace Majik.Core.Game;
 ///   2. Choose starting player — caller-supplied (CR 103.2/103.4/103.7
 ///      decision made upstream) or, when unspecified, a random coin flip
 ///   3. Each player runs the <see cref="MulliganController"/> (London)
-///   4. Normal turn loop, first player skips draw step (already handled by TurnDriver)
+///   4. Normal turn loop; whether the first player skips their first draw is
+///      the game's <see cref="StartRules"/> (CR 103.8a, 103.8c)
 /// </summary>
 public sealed class GameDriver
 {
@@ -33,7 +34,7 @@ public sealed class GameDriver
     private readonly ZoneService _zoneService;
     private readonly TriggerManager _triggerManager;
     private readonly Majik.Core.Effects.ContinuousEffectsService? _continuousEffects;
-    private readonly ExtraTurnQueue _extraTurns = new();
+    private readonly ExtraTurnQueue _extraTurns;
 
     // Determinism (PLAN 08 prerequisite): the per-game monotonic logical clock
     // that assigns ORDER-DETERMINING timestamps (trigger APNAP, layer ordering,
@@ -60,7 +61,7 @@ public sealed class GameDriver
     // TurnDriver consumes a pending grant at the controlled player's
     // turn-start and the ControlAware agent map reroutes that player's
     // decisions to the controller for the turn.
-    private readonly Majik.Core.Players.ControlPlayerRegistry _controlPlayers = new();
+    private readonly Majik.Core.Players.ControlPlayerRegistry _controlPlayers;
 
     /// <summary>Effects that grant an extra turn enqueue here; the loop
     /// consults this before round-robin advancement.</summary>
@@ -76,13 +77,79 @@ public sealed class GameDriver
     /// this driver installs as ambient for the duration of <see cref="RunGameAsync"/>.</summary>
     public ILogicalClock LogicalClock => _logicalClock;
 
-    public sealed record GameResult(int TurnsPlayed, Player? Winner, Player? StartingPlayer);
+    /// <summary>
+    /// The result of a run. <see cref="Winner"/> is the one player left in the
+    /// game, or null (a draw, or a run that stopped with two or more in it).
+    /// </summary>
+    public sealed record GameResult(int TurnsPlayed, Player? Winner, Player? StartingPlayer)
+    {
+        /// <summary>
+        /// The result as a standing: every player, how and on which turn they
+        /// left, and the winner if there is one. The same record for two
+        /// players (two rows) as for five.
+        /// </summary>
+        public GameStanding Standing { get; init; } =
+            new(Array.Empty<StandingRow>(), Winner);
+    }
+
+    /// <summary>The result of a run that stopped after <paramref name="turns"/> turns.</summary>
+    private GameResult ResultAfter(int turns, Player? winner, Player? startingPlayer) =>
+        new(turns, winner, startingPlayer)
+        {
+            Standing = _game?.Standing ?? GameStanding.Of(_players, Array.Empty<Departure>()),
+        };
 
     /// <summary>The game's own attack restrictions, installed as the ambient
     /// registry while the game runs; null installs a fresh one.</summary>
     private readonly Majik.Core.Combat.AttackRestrictionRegistry? _attackRestrictions;
 
-    public GameDriver(
+    /// <summary>The game being driven; null for a driver over services
+    /// assembled by hand.</summary>
+    private readonly Game? _game;
+
+    /// <summary>The rules of the game's start (<see cref="Game.Start"/>).</summary>
+    private readonly StartRules _start;
+
+    /// <summary>The driver of <paramref name="game"/>: every service is the
+    /// game's own. <paramref name="turnOrder"/> is the game's players, first
+    /// player first.</summary>
+    internal GameDriver(
+        Game game,
+        IReadOnlyList<Player> turnOrder,
+        IReadOnlyDictionary<Player, IPlayerAgent> agents,
+        Majik.Core.Random.GameRandom? rng = null,
+        Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider = null,
+        Func<GameContext, bool>? isPassOnlyDeadWindow = null,
+        Func<DateTime>? clock = null,
+        ILogicalClock? logicalClock = null,
+        IDeterministicIdSource? idSource = null)
+        : this(turnOrder, agents,
+            game.Services.Stack, game.Services.Zones, game.Services.Triggers, game.Services.Resolver,
+            game.Services.StateBasedActions, game.Services.Priority, game.Services.Combat,
+            game.Services.ControlPlayers, game.Services.ExtraTurns, game.Services.TurnState,
+            rng, game.Services.EventBus,
+            // Without card data there is no resolver, and an instant or sorcery
+            // is rotated back into hand instead of cast.
+            Majik.Core.CardData.SpellDefinitionResolverFactory.Create(game.Services.Cards, game.Services),
+            game.Services.Effects, game.Services.LandDrops,
+            autoPassPrefsProvider, isPassOnlyDeadWindow, clock, game.UseClock(logicalClock), idSource, game.Start,
+            DecisionsOf(game))
+    {
+        _game = game;
+    }
+
+    /// <summary>The agent the driver asks <paramref name="player"/>'s questions
+    /// of: the controller's while another player controls them (CR 720.1),
+    /// through the game's decisions channel when the driver has a game.</summary>
+    internal IPlayerAgent AgentFor(Player player) => _agents[player];
+
+    private static Majik.Core.Decisions.DecisionChannel DecisionsOf(Game game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        return game.Services.Decisions;
+    }
+
+    private GameDriver(
         IReadOnlyList<Player> players,
         IReadOnlyDictionary<Player, IPlayerAgent> agents,
         Majik.Core.Stack.Stack stack,
@@ -92,17 +159,25 @@ public sealed class GameDriver
         StateBasedActions stateBasedActions,
         PriorityManager priorityManager,
         CombatFlow combatFlow,
-        Majik.Core.Random.GameRandom? rng = null,
-        Majik.Core.Events.IEventBus? eventBus = null,
-        Func<Majik.Core.Cards.ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?>? spellDefinitionResolver = null,
-        Majik.Core.Effects.ContinuousEffectsService? continuousEffects = null,
-        LandDropTracker? landDropTracker = null,
-        Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider = null,
-        Func<GameContext, bool>? isPassOnlyDeadWindow = null,
-        Func<DateTime>? clock = null,
-        ILogicalClock? logicalClock = null,
-        IDeterministicIdSource? idSource = null)
+        Majik.Core.Players.ControlPlayerRegistry controlPlayers,
+        ExtraTurnQueue extraTurns,
+        TurnState turnState,
+        Majik.Core.Random.GameRandom? rng,
+        Majik.Core.Events.IEventBus? eventBus,
+        Func<Majik.Core.Cards.ICard, Player, Majik.Core.Stack.Stack?, SpellDefinition?>? spellDefinitionResolver,
+        Majik.Core.Effects.ContinuousEffectsService? continuousEffects,
+        LandDropTracker? landDropTracker,
+        Func<Player, IAutoPassPrefsView?>? autoPassPrefsProvider,
+        Func<GameContext, bool>? isPassOnlyDeadWindow,
+        Func<DateTime>? clock,
+        ILogicalClock? logicalClock,
+        IDeterministicIdSource? idSource,
+        StartRules startRules,
+        Majik.Core.Decisions.DecisionChannel decisions)
     {
+        _start = startRules;
+        _controlPlayers = controlPlayers;
+        _extraTurns = extraTurns;
         _players = players ?? throw new ArgumentNullException(nameof(players));
         _attackRestrictions = combatFlow.AttackRestrictions;
         // Determinism (PLAN 08 prerequisite): own a logical clock for the game.
@@ -115,9 +190,16 @@ public sealed class GameDriver
         // wrapper returns the queried player's own agent). Every downstream
         // consumer (TurnDriver, PriorityLoop, CombatFlow, mulligan / opening-
         // hand subscribers) reads from this single wrapped map.
-        _agents = new Majik.Core.Players.Agents.ControlAwareAgentMap(
+        IReadOnlyDictionary<Player, IPlayerAgent> controlAware = new Majik.Core.Players.Agents.ControlAwareAgentMap(
             agents ?? throw new ArgumentNullException(nameof(agents)),
             _controlPlayers);
+        // #4609 — then each seat's agent is asked through the game's decisions
+        // channel (DecisionChannel.Through): every question the driver, its
+        // turns and what resolves in them put to an agent is a decision of the
+        // channel. Control is applied first, so a controlled player's question
+        // is a decision for that player, answered by the controller's agent
+        // (CR 720.1); the other order would record it as the controller's own.
+        _agents = decisions.Through(controlAware);
         _sba = stateBasedActions ?? throw new ArgumentNullException(nameof(stateBasedActions));
         _rng = rng ?? new Majik.Core.Random.GameRandom();
         // PLAN 08 — default the deterministic id source to one seeded from this
@@ -129,18 +211,6 @@ public sealed class GameDriver
         _zoneService = zoneService ?? throw new ArgumentNullException(nameof(zoneService));
         _triggerManager = triggerManager ?? throw new ArgumentNullException(nameof(triggerManager));
         _continuousEffects = continuousEffects;
-
-        // CR 720 — register the live ControlPlayerRegistry so take-control
-        // effect closures (Mindslaver's activated ability, Emrakul's cast
-        // trigger) can resolve it at resolution time and call GrantControl
-        // without a parameter-threading rewrite. Keyed per resolving player.
-        // ControlPlayerRegistryProvider has its own per-player Set/Remove
-        // surface (it is not one of the AsyncLocal-scoped registries), so it
-        // is wired here in the constructor.
-        foreach (var p in _players)
-        {
-            Majik.Core.Players.ControlPlayerRegistryProvider.Set(p, _controlPlayers);
-        }
 
         // CR 500.7 — Emrakul's "After that turn, that player takes an extra
         // turn" rider. When a control grant carrying the rider ends (the
@@ -180,7 +250,92 @@ public sealed class GameDriver
             autoPassPrefsProvider: autoPassPrefsProvider,
             isPassOnlyDeadWindow: isPassOnlyDeadWindow,
             clock: clock,
-            controlRegistry: _controlPlayers);
+            controlRegistry: _controlPlayers,
+            turnState: turnState,
+            startRules: startRules);
+    }
+
+    // ── Taking a run apart: what a test or a scenario drives (Game.Drive) ──
+
+    /// <summary>
+    /// Open a run without playing it: this game's registry stores, clock and id
+    /// source on the current async flow, and its services, random source and
+    /// agents registered for its seats, as <see cref="RunGameAsync"/> does as
+    /// it starts. No shuffle, mulligan or turn. It is the first player's turn 1,
+    /// precombat main. Dispose to leave.
+    /// </summary>
+    public IDisposable Open()
+    {
+        var scope = EnterRunScope();
+        RegisterAmbientRegistries();
+        SetPosition(_players[0], 1, StepStateType.PreCombatMain);
+        return scope;
+    }
+
+    /// <summary>Make it <paramref name="activePlayer"/>'s turn
+    /// <paramref name="turnNumber"/>, in <paramref name="step"/>, announcing
+    /// nothing (no "at the beginning of" trigger).</summary>
+    public void SetPosition(Player activePlayer, int turnNumber, StepStateType step)
+    {
+        ArgumentNullException.ThrowIfNull(activePlayer);
+        _turnDriver.SetPosition(activePlayer, turnNumber, step);
+    }
+
+    /// <summary>The step in progress ends and <paramref name="step"/> begins
+    /// (CR 500.4, 500.6): mana empties and the step is announced. Its
+    /// turn-based actions (untap, draw, combat declarations) are not taken:
+    /// <see cref="RunTurnAsync"/> takes a whole turn.</summary>
+    public void BeginStep(StepStateType step) => _turnDriver.BeginStep(step);
+
+    /// <summary>A priority round in the current step (CR 117): state-based
+    /// actions, waiting triggers, each player's agent, resolution, until all
+    /// pass with the stack empty.</summary>
+    public Task PriorityRoundAsync(CancellationToken ct = default) => _turnDriver.PriorityRoundAsync(ct);
+
+    /// <summary><paramref name="actor"/> takes <paramref name="action"/> with
+    /// priority in the current step, through the checks, costs and prompts of a
+    /// real game. Nothing resolves. False when the engine refused it.</summary>
+    public Task<bool> ActAsync(Player actor, PriorityAction action, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(action);
+        return _turnDriver.ActAsync(actor, action, ct);
+    }
+
+    /// <summary>The context the game gives <paramref name="self"/> with priority in the current step.</summary>
+    public GameContext ContextFor(Player self) => _turnDriver.ContextFor(self);
+
+    /// <summary>One whole turn of <paramref name="activePlayer"/>, untap to cleanup.</summary>
+    public Task RunTurnAsync(Player activePlayer, int turnNumber, CancellationToken ct = default) =>
+        _turnDriver.RunTurnAsync(activePlayer, turnNumber, ct);
+
+    /// <summary>
+    /// Install everything ambient a run of this game reads: its registry
+    /// stores, its logical clock and its deterministic id source.
+    ///
+    /// <para>PLAN 08 — an id source the CALLER already installed (a replay
+    /// harness that spans the board build and the run with one) is continued,
+    /// not restarted, so run-minted ids do not collide with the board's; it is
+    /// pushed again here so the run owns it for its whole async flow, whatever
+    /// the caller's scope does next. Otherwise the driver's seed-derived source
+    /// is used, so a replay with the same seed mints the same ids.</para>
+    /// </summary>
+    private IDisposable EnterRunScope()
+    {
+        // #4757 — a simulated copy mints its own ids, never those of the game
+        // whose flow it is run on.
+        var idSource = _game?.CopyIdSource ?? DeterministicIdScope.Current ?? _idSource;
+        if (_game is not null)
+        {
+            _game.StartWith(idSource);
+            return _game.EnterScope();
+        }
+
+        // Services assembled by hand have no Game to hold the stores: this run's own.
+        return new CompositeScope(
+            new GameRegistries(_attackRestrictions ?? new Majik.Core.Combat.AttackRestrictionRegistry()).Install(),
+            LogicalClockScope.Push(_logicalClock),
+            DeterministicIdScope.Push(idSource));
     }
 
     /// <summary>
@@ -191,39 +346,26 @@ public sealed class GameDriver
     /// <c>LibraryShuffledEvent</c>, and route library→battlefield moves through
     /// <see cref="Majik.Core.Services.ZoneService.MoveCard"/> without a
     /// parameter-threading rewrite. Called from <see cref="RunGameAsync"/>
-    /// AFTER <see cref="GameRegistryScope.PushForGame"/> installs the per-game
-    /// stores, so these registrations land in this game's isolated stores
-    /// rather than a process-global static (concurrent matches stay isolated;
-    /// entries are reclaimed when the scope ends).
+    /// inside <see cref="EnterRunScope"/>, so these registrations land in this
+    /// game's own stores (concurrent matches stay isolated; entries are
+    /// reclaimed with the game).
     /// </summary>
     private void RegisterAmbientRegistries()
     {
+        // The event bus, zone service, layers, seats and trigger manager: what a
+        // starting position is placed with too (Game.Place).
+        Game.RegisterSeatServices(_players, _eventBus, _zoneService, _continuousEffects, _triggerManager);
+
+        // CR 701.20 — the run's random source.
         foreach (var p in _players)
         {
             Majik.Core.Random.GameRandomRegistry.Set(p, _rng);
-            if (_eventBus is not null)
-            {
-                Majik.Core.Events.EventBusRegistry.Set(p, _eventBus);
-            }
-            Majik.Core.Services.ZoneServiceRegistry.Set(p, _zoneService);
-            // CR 613.2 — register the live ContinuousEffectsService so effect
-            // closures that install a continuous effect at resolution time
-            // (Emrakul, the World Anew's cast trigger gaining control of the
-            // target player's creatures) can resolve it without a parameter
-            // seam. Keyed per resolving player, same posture as the registries
-            // above. Null when no CES is wired (older single-round paths).
-            if (_continuousEffects is not null)
-            {
-                Majik.Core.Effects.ContinuousEffectsServiceProvider.Set(p, _continuousEffects);
-            }
         }
+        Majik.Core.Random.GameRandomRegistry.SetDefault(_rng);
 
-        // CR 102.4 — register the live seated players so mana-ability riders
-        // that read "each opponent" (Grove of the Burnwillows' "Each opponent
-        // gains 1 life") can resolve the opponent set at activation. Mana
-        // abilities resolve immediately with no ResolutionContext (CR 605.3),
-        // so this ambient registry is their analogue of ContextOpponents.
-        GamePlayersRegistry.Set(_players);
+        // CR 720 — ControlPlayerRegistryProvider is left unregistered, so
+        // take-control effects do nothing in a real game, as before: a bot
+        // controller faults once they work (Majik-Gaming-LLC/majik#4569).
 
         // Seed the per-game AgentRegistry store from the driver's own agent
         // map (the real per-seat agents — control rerouting only affects the
@@ -238,28 +380,6 @@ public sealed class GameDriver
         {
             Majik.Core.Players.Agents.AgentRegistry.Set(kvp.Key, kvp.Value);
         }
-
-        // CR 603.7 — the live game's TriggerManager, so declarative spell verbs
-        // that schedule a one-shot delayed return (exile_with_return) can reach
-        // it at resolution without a parameter seam (mirrors the EventBus /
-        // ZoneService ambient registries above).
-        Majik.Core.Abilities.TriggerManagerRegistry.Set(_triggerManager);
-
-        Majik.Core.Random.GameRandomRegistry.SetDefault(_rng);
-        if (_eventBus is not null)
-        {
-            Majik.Core.Events.EventBusRegistry.SetDefault(_eventBus);
-        }
-        if (_continuousEffects is not null)
-        {
-            Majik.Core.Effects.ContinuousEffectsServiceProvider.SetDefault(_continuousEffects);
-        }
-        // NB: deliberately no ZoneServiceRegistry.SetDefault() — per-player
-        // registration above is sufficient for tutor closures (they look up by
-        // the resolving player's id). With per-game ambient stores there is no
-        // longer a cross-test stale-ZoneService hazard, but keeping the default
-        // unset preserves the prior behaviour (Get returns null for unrelated
-        // players rather than a foreign service).
     }
 
     public async Task<GameResult> RunGameAsync(
@@ -267,62 +387,11 @@ public sealed class GameDriver
         int? startingPlayerIndex = null,
         CancellationToken ct = default)
     {
-        // Determinism (PLAN 08 prerequisite): install this game's logical clock
-        // as the ambient clock for the entire run. The AsyncLocal scope flows
-        // across every await continuation the driver hits, so trigger / effect /
-        // permanent / event construction anywhere under this call (on whatever
-        // threadpool thread resumes the continuation) reads THIS game's
-        // monotonic clock — never wall-clock, never another game's clock.
-        using var clockScope = LogicalClockScope.Push(_logicalClock);
-
-        // PLAN 08 — install this game's deterministic OBJECT-ID source as ambient
-        // for the entire run, alongside the clock above. Every Card / Spell /
-        // ability / Target / Emblem minted while the game advances now draws its
-        // portal-facing id from THIS game's seed-derived sequence (counter folded
-        // with the game seed) instead of Guid.NewGuid(). Same async-flow
-        // isolation: concurrent games push independent sources, so a parallel
-        // game can't perturb this game's id counter. Given (seed, command order)
-        // the id sequence is reproducible → GameFacade.FromSnapshot replay is
-        // ID-IDENTICAL, not merely structurally equivalent.
-        //
-        // If the CALLER already installed an ambient source (e.g. the replay
-        // harness wraps both the initial-board construction AND the run in one
-        // scope so the board's ids share the SAME monotonic sequence the run
-        // continues), CONTINUE that exact source — pushing a fresh seed-restarted
-        // source here would reset the counter and collide run-minted ids with the
-        // board ids. When no scope is active, use the driver's own seed-derived
-        // source.
-        //
-        // Concurrency hardening: capture the EFFECTIVE source and PUSH it onto
-        // this run's own async flow so the run OWNS the ambient for the whole
-        // RunGameAsync subtree (it flows to every awaited continuation via
-        // ExecutionContext). The previous PushIfNone left the run WITHOUT its own
-        // scope whenever a caller had already pushed one, so the run's minting
-        // correctness then borrowed the caller's scope and hinged on that scope
-        // outliving the background game task. Re-pushing the captured source
-        // roots the ambient at the run's own flow, independent of the caller's
-        // scope lifetime. Pushing the SAME source instance (when a caller already
-        // had one) is a no-op for the counter — it continues monotonically — so
-        // the board+run shared-sequence property the rehydrate path relies on is
-        // preserved exactly. (NB: the cross-game id divergence the fuzz harness
-        // surfaced was rooted not here but in the process-wide
-        // RouteThroughNamedFactories flag being toggled mid-build by a concurrent
-        // test, which changed a deck build's id-mint COUNT — fixed by snapshotting
-        // that flag per facade in GameFacade.Create. This Push is complementary
-        // ownership hygiene.)
-        var effectiveIdSource = DeterministicIdScope.Current ?? _idSource;
-        using var idScope = DeterministicIdScope.Push(effectiveIdSource);
-
-        // De-static the process-level registries (agents, RNG, event bus,
-        // zone service) to a per-game ambient store for the whole run — same
-        // AsyncLocal pattern as the logical clock above. This isolates
-        // concurrent matches (no cross-game RNG/bus/service aliasing, no
-        // shared .Default footgun) and reclaims every entry when the scope
-        // ends at the end of the run (no per-match leak). The seeding Set
-        // calls below run INSIDE this scope so they populate the freshly
-        // minted per-game stores; before this change they ran in the ctor
-        // against the shared statics.
-        using var registryScope = GameRegistryScope.PushForGame(_attackRestrictions);
+        // This game's registry stores, logical clock and deterministic id
+        // source, for the whole run: the AsyncLocal values flow across every
+        // await continuation, so everything constructed or resolved while the
+        // game advances reads THIS game's, and concurrent games stay apart.
+        using var scope = EnterRunScope();
         RegisterAmbientRegistries();
 
         // CR 103.1 — shuffle libraries.
@@ -334,7 +403,7 @@ public sealed class GameDriver
         var startingIndex = ResolveStartingIndex(startingPlayerIndex);
         var startingPlayer = _players[startingIndex];
 
-        await RunMulligansAsync(startingPlayer, ct);
+        await RunMulligansAsync(startingIndex, ct);
 
         // CR 103.5 — opening-hand check (Leyline alt-cost + reveal-from-hand).
         if (_eventBus is not null)
@@ -363,16 +432,19 @@ public sealed class GameDriver
         return idx;
     }
 
-    /// <summary>CR 103.4 — per-player London mulligan loop.</summary>
-    private async Task RunMulligansAsync(Player startingPlayer, CancellationToken ct)
+    /// <summary>CR 103.5 — the London mulligan, each player in turn order
+    /// from the starting player. CR 103.5c — the game's start rules say how
+    /// many of a player's mulligans are free.</summary>
+    private async Task RunMulligansAsync(int startingIndex, CancellationToken ct)
     {
         var mulligan = new MulliganController();
-        foreach (var p in _players)
+        var startingPlayer = _players[startingIndex];
+        foreach (var p in ApnapOrdering.Players(_players, startingPlayer))
         {
             var ctx = new GameContext(
                 p, _players, startingPlayer, 0, StepStateType.Untap,
                 new Majik.Core.Stack.Stack());
-            await mulligan.RunAsync(p, _agents[p], ctx, ct: ct);
+            await mulligan.RunAsync(p, _agents[p], ctx, ct: ct, freeMulligans: _start.FreeMulligans);
         }
     }
 
@@ -393,9 +465,8 @@ public sealed class GameDriver
         var revealAddMana = new OpeningHandRevealAddManaTrigger(_agents, _triggerManager);
         revealAddMana.Attach(_eventBus!);
 
-        for (var i = 0; i < _players.Count; i++)
+        foreach (var seat in ApnapOrdering.Players(_players, _players[startingIndex]))
         {
-            var seat = _players[(startingIndex + i) % _players.Count];
             var snapshot = seat.Zones.Hand.GetCards().ToList();
             await _eventBus!.PublishAsync(
                 new Majik.Core.Events.OpeningHandCheckEvent(seat, snapshot));
@@ -438,14 +509,12 @@ public sealed class GameDriver
         var activeIndex = startingActiveIndex;
         while (turnNumber < maxTurns)
         {
-            _sba.CheckStateBasedActions(
+            await _sba.CheckStateBasedActionsAsync(
                 _players,
-                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList());
+                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()).ConfigureAwait(false);
 
             if (TryFinalizeOnSurvivorCount(turnNumber, startingPlayer) is { } early)
                 return early;
-
-            turnNumber++;
 
             // CR 500.7 — extra-turn queue takes precedence over round-robin.
             Player active;
@@ -458,14 +527,25 @@ public sealed class GameDriver
                 active = _players[activeIndex];
                 activeIndex = (activeIndex + 1) % _players.Count;
             }
+
+            // CR 800.4k — the turn of a player who has left the game does not
+            // begin: it is no turn, so it has no number. CR 800.4m — what
+            // lasted until that turn ends now, when it would have begun.
+            if (active.HasLost)
+            {
+                _turnDriver.TurnOfAPlayerWhoLeftWouldBegin(active, turnNumber + 1);
+                continue;
+            }
+
+            turnNumber++;
             await _turnDriver.RunTurnAsync(active, turnNumber, ct);
         }
 
-        _sba.CheckStateBasedActions(
+        await _sba.CheckStateBasedActionsAsync(
             _players,
-            _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList());
+            _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()).ConfigureAwait(false);
         var stillAlive = _players.Where(p => !p.HasLost).ToList();
-        return new GameResult(
+        return ResultAfter(
             turnNumber, stillAlive.Count == 1 ? stillAlive[0] : null, startingPlayer);
     }
 
@@ -473,9 +553,9 @@ public sealed class GameDriver
     /// Resume the engine at a cloned mid-game position WITHOUT shuffling
     /// libraries or running mulligans — preserving the cloned board state.
     ///
-    /// <para>Installs the same ambient scopes as <see cref="RunGameAsync"/>
-    /// (logical clock, deterministic-id source, per-game registry store) so all
-    /// subsystem closures resolve the correct per-sandbox instances. Then:</para>
+    /// <para>Enters the same scope as <see cref="RunGameAsync"/>
+    /// (<see cref="EnterRunScope"/>) so all subsystem closures resolve the
+    /// correct per-sandbox instances. Then:</para>
     /// <list type="number">
     ///   <item>Runs the partial (resumed) turn via
     ///     <see cref="TurnDriver.RunTurnFromPhaseAsync"/> — skipping untap,
@@ -494,29 +574,27 @@ public sealed class GameDriver
     ///   <see cref="RunGameAsync"/>). Must be &gt; <paramref name="turnNumber"/>
     ///   for any subsequent turns to run.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <param name="combatResume">Optional (root block search): the LIVE
-    ///   game's already-declared attack, rebound into this game's players at
-    ///   combat entry. Only meaningful when <paramref name="resumePhase"/> is
+    /// <param name="attackersDeclared">Root block search: this game is a copy
+    ///   made in the declare blockers step, and its combat
+    ///   (<see cref="Game.Combat"/>) is the source game's declared attack.
+    ///   Only meaningful when <paramref name="resumePhase"/> is
     ///   <see cref="PhaseStateType.Combat"/> — the partial turn then enters
-    ///   combat PAST the declaration (CR 509, the blocker ask). Null =
-    ///   today's behavior, byte-identical.</param>
+    ///   combat PAST the declaration (CR 509, the blocker ask). False runs
+    ///   the combat phase from its beginning.</param>
     public async Task<GameResult> ResumeGameAsync(
         PhaseStateType resumePhase,
         Player activePlayer,
         int turnNumber,
         int maxTurns,
         CancellationToken ct = default,
-        Majik.Core.Combat.CombatResumeState? combatResume = null)
+        bool attackersDeclared = false)
     {
-        // Install the same ambient scopes RunGameAsync installs so every
-        // trigger / effect / id / registry call inside this sandbox run
-        // resolves against THIS game's instances, not a stale ambient.
-        using var clockScope = LogicalClockScope.Push(_logicalClock);
-
-        var effectiveIdSource = DeterministicIdScope.Current ?? _idSource;
-        using var idScope = DeterministicIdScope.Push(effectiveIdSource);
-
-        using var registryScope = GameRegistryScope.PushForGame(_attackRestrictions);
+        // The same scope RunGameAsync enters, so every trigger / effect / id /
+        // registry call inside this sandbox run resolves against THIS game's
+        // instances, not the live game's flow it was started on. A copy's
+        // stores already hold the casting restrictions it was copied with
+        // (#4441).
+        using var scope = EnterRunScope();
         RegisterAmbientRegistries();
 
         // Check terminal condition before doing any work.
@@ -524,7 +602,7 @@ public sealed class GameDriver
             return early;
 
         // Resume the partial turn at the requested phase (no untap/upkeep/draw).
-        await _turnDriver.RunTurnFromPhaseAsync(activePlayer, turnNumber, resumePhase, ct, combatResume);
+        await _turnDriver.RunTurnFromPhaseAsync(activePlayer, turnNumber, resumePhase, ct, attackersDeclared);
 
         // After the resumed partial turn, check terminal again.
         if (TryFinalizeOnSurvivorCount(turnNumber, activePlayer) is { } afterPartial)
@@ -554,8 +632,8 @@ public sealed class GameDriver
     private GameResult? TryFinalizeOnSurvivorCount(int turnNumber, Player startingPlayer)
     {
         var alive = _players.Where(p => !p.HasLost).ToList();
-        if (alive.Count == 1) return new GameResult(turnNumber, alive[0], startingPlayer);
-        if (alive.Count == 0) return new GameResult(turnNumber, null, startingPlayer);
+        if (alive.Count == 1) return ResultAfter(turnNumber, alive[0], startingPlayer);
+        if (alive.Count == 0) return ResultAfter(turnNumber, null, startingPlayer);
         return null;
     }
 

@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Events;
 
@@ -20,20 +21,18 @@ namespace Majik.Core.Tests.Events;
 [Collection(nameof(StaticRegistryCollection))]
 public class EntersTappedIsNotATapTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
-    private readonly ReplacementBus _replacements = new();
-    private readonly ZoneService _zones;
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ReplacementBus _replacements => _game.Services.Replacements;
+    private ZoneService _zones => _game.Services.Zones;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private TriggerManager _triggers => _game.Services.Triggers;
 
     public EntersTappedIsNotATapTests()
     {
         EventBusRegistry.Clear();
         EventBusRegistry.SetDefault(_bus);
-        _zones = new ZoneService(_bus, _replacements);
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
     }
 
     public void Dispose()
@@ -51,8 +50,7 @@ public class EntersTappedIsNotATapTests : IDisposable
             effects: new IEffect[] { new Effect("1 damage to you", () => _alice.LoseLife(1)) },
             activeZones: new[] { ZoneType.Battlefield }));
         _replacements.Register(new EntersTappedReplacement(land));
-        land.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Hand);
         _triggers.BindCard(land);
         return land;
     }

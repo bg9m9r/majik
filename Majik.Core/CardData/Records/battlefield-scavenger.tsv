@@ -1,0 +1,5 @@
+card	line	proved by	text
+Battlefield Scavenger	hash	8cb6f014b6df0726	
+Battlefield Scavenger	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Creature — Jackal Rogue 2/2
+Battlefield Scavenger	1	family:exert(you;1;as it attacks)	You may exert this creature as it attacks.
+Battlefield Scavenger	2	LinesBesideArmyTokenAndExertInAGameTests.BattlefieldScavenger_WheneverYouExertACreature_YouMayDiscardACard_AndThenDraw	Whenever you exert a creature, you may discard a card. If you do, draw a card.

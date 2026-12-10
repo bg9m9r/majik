@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -117,7 +118,7 @@ public static class FlagstonesOfTrokairFactory
             $"{CardName}: search a Plains card -> battlefield tapped, then shuffle",
             async ctx =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = ctx.You(land); // CR 603.10a, 109.5: its controller as it died
                 await TutorPlainsToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -147,15 +148,14 @@ public static class FlagstonesOfTrokairFactory
         bool IsPlainsCard(ICard c) =>
             c.HasType(CardType.Land) && c.HasSubtype(CardSubtype.Plains);
 
-        var agent = ctx.AgentFor(player);
-
         var candidates = player.Zones.Library.GetCards().Where(IsPlainsCard).ToList();
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates,
-                        "Plains card to put onto the battlefield tapped")
+            pick = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, candidates,
+                    "Plains card to put onto the battlefield tapped", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
         }
@@ -163,19 +163,7 @@ public static class FlagstonesOfTrokairFactory
         if (pick != null)
         {
             var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent perm && !perm.IsTapped) perm.Tap();
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent { IsTapped: false } perm) perm.Tap();
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
         }
 
         // CR 701.20a — shuffle once after the search, even when zero cards were

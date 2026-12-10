@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -133,7 +134,7 @@ public class EnigmaDrakeFactoryTests
 
     private Creature WireDrake(Player owner)
     {
-        var drake = EnigmaDrakeFactory.Create(owner, _effects, _bus);
+        var drake = EnigmaDrakeFactory.Create(owner).InGame(_effects);
         drake.ActiveEffects = _effects;
         return drake;
     }

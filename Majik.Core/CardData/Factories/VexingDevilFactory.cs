@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Decisions;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -52,9 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "If a player does" fires once — the first opponent to accept resolves
 ///   the damage and the sacrifice; once the Devil is sacrificed the loop
 ///   stops (it has already left the battlefield, and the printed clause is a
-///   single sacrifice regardless of how many opponents accept). In practice
-///   the printed card is only ever cast into a single-opponent game in
-///   Modern; the multi-opponent loop is a defensive generalisation.
+///   single sacrifice regardless of how many opponents accept). 
 ///
 /// ## Bot intent
 /// For the Devil's controller this is a "free" aggressive 4/3 that the
@@ -133,7 +132,7 @@ public static class VexingDevilFactory
     /// LTB / zone-change events fire. May be null — raw-zone sacrifice path.</param>
     /// <param name="eventBus">Bus the self-sacrifice publishes
     /// <see cref="PermanentSacrificedEvent"/> on (CR 701.16a). When supplied the
-    /// sac routes through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>;
+    /// sac routes through <see cref="Fx.Sacrifice(ICard)"/>;
     /// null falls back to the publish-nothing path.</param>
     public static Creature Create(
         Player owner,
@@ -164,21 +163,31 @@ public static class VexingDevilFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the ETB body INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = card.Controller ?? owner;
-                foreach (var opp in ContextOpponents.Of(ctx, controller))
-                {
-                    // "any opponent may have it deal 4 damage to them" — CR
-                    // 601-style "may" choice made by the opponent. Downside
-                    // for the chooser (lose 4 life), so the default heuristic
-                    // agent declines (BotIntent.LoseLife | CostToDecline).
-                    var agent = ctx.AgentFor(opp);
-                    var accepts = agent?
-                        .ChooseOptionalAsync(
-                            $"Have {CardName} deal {EtbDamageAmount} damage to you?",
-                            BotIntent.LoseLife | BotIntent.CostToDecline, CardName)
-                        .GetAwaiter().GetResult()
-                        ?? false; // No agent → decline (keep the 4/3).
+                var controller = ctx.You(card);
+                // "any opponent may have it deal 4 damage to them" — each
+                // opponent says in APNAP order (CR 101.4), knowing what the
+                // opponents before said; once one does, the others have
+                // nothing left to choose. Downside for the chooser (lose 4
+                // life), so the default heuristic agent declines
+                // (BotIntent.LoseLife | CostToDecline). No seat → decline
+                // (keep the 4/3).
+                var answers = await EachPlayer.ChooseAsync<bool>(
+                    ctx,
+                    ContextOpponents.Of(ctx, controller),
+                    (opponent, earlier) => earlier.Any(static said => said.Answer)
+                        ? null
+                        : new YesNo(
+                            opponent,
+                            new DecisionContext(
+                                DecisionReason.May, $"Have {CardName} deal {EtbDamageAmount} damage to you?")
+                            {
+                                View = ctx.Game?.AsSeenBy(opponent),
+                                Intent = BotIntent.LoseLife | BotIntent.CostToDecline,
+                                SourceName = CardName,
+                            })).ConfigureAwait(false);
 
+                foreach (var (opp, accepts) in answers)
+                {
                     if (!accepts) continue;
 
                     // CR 119 — "it deals 4 damage to them".
@@ -193,9 +202,12 @@ public static class VexingDevilFactory
                     // perm, player, bus) so a PermanentSacrificedEvent fires
                     // (CR 701.16a) crediting the controller as the sacrificing
                     // player.
+                    // CR 400.7 — a Devil that has left is not sacrificed, also if it is back.
+                    if (!ctx.SourceIsStillThatPermanent(card)) return;
+
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card, controller, eventBusInPlay);
+                        Fx.Sacrifice(card);
                     }
                     else if (zoneServiceInPlay != null)
                     {

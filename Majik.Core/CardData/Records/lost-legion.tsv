@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lost Legion	hash	0c12bfce32c3bca1	
+Lost Legion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B}{B} Creature — Spirit Knight 2/3
+Lost Legion	1	family:scry(you;2;this enters)	When this creature enters, scry 2.

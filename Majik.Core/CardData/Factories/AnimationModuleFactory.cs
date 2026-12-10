@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -190,7 +191,7 @@ public static class AnimationModuleFactory
                 if (trigger is null) return;
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var triggerController = card.Controller ?? owner;
+                var triggerController = ctx.You(card);
 
                 // "You may pay {1}" — consult the controller's agent.
                 // v1 falls back to "auto-pay if able" (Daze / Lightning
@@ -256,7 +257,7 @@ public static class AnimationModuleFactory
                 if (activated.ChosenTargets[0].Count == 0) return;
 
                 var raw = activated.ChosenTargets[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 // CR 608.2b — resolution recheck: target still on
                 // battlefield.
                 if (target.Zone != ZoneType.Battlefield) return;
@@ -280,12 +281,7 @@ public static class AnimationModuleFactory
             effects: new IEffect[] { activatedEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Buff),
             });
 
         card.AddAbility(activated);

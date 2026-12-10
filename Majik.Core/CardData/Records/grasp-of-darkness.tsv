@@ -1,0 +1,4 @@
+card	line	proved by	text
+Grasp of Darkness	hash	3c20e5f1b448bb32	
+Grasp of Darkness	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B}{B} Instant
+Grasp of Darkness	1	family:target-creature-gets(-4/-4)	Target creature gets -4/-4 until end of turn.

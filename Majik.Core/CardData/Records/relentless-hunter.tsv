@@ -1,0 +1,4 @@
+card	line	proved by	text
+Relentless Hunter	hash	9297691dfb773b8d	
+Relentless Hunter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{G} Creature — Human Warrior 3/3
+Relentless Hunter	1	PilotDefinitionCardsInAGameTests.TheAbility_IsRefusedWhenItsCostCannotBePaid, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn, PrintedSelfPumpRiderInAGameTests.TheAbility_ChangesPowerAndToughness_AndGivesTheKeyword_UntilEndOfTurn	{1}{R}{G}: This creature gets +1/+1 and gains trample until end of turn.

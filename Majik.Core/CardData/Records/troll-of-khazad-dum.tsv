@@ -1,0 +1,5 @@
+card	line	proved by	text
+Troll of Khazad-dûm	hash	0ba76d67e7a40530	
+Troll of Khazad-dûm	0	-	{5}{B} Creature — Troll 6/5
+Troll of Khazad-dûm	1	-	This creature can't be blocked except by three or more creatures.
+Troll of Khazad-dûm	2	family:typecycling(Swampcycling;{1})	Swampcycling {1}

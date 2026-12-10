@@ -1,0 +1,4 @@
+card	line	proved by	text
+Path to Exile	hash	cd03e1983b3ed418	
+Path to Exile	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Instant
+Path to Exile	1	FactorySpellsInAGameTests.PathToExile_ExilesACreature_ItsControllerMaySearchForABasicLandTapped	Exile target creature. Its controller may search their library for a basic land card, put that card onto the battlefield tapped, then shuffle.

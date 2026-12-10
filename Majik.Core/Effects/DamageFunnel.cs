@@ -19,8 +19,8 @@ namespace Majik.Core.Effects;
 ///   through the game's <see cref="ReplacementBus"/> once (CR 614, 615). An
 ///   intent the caller already filtered is marked and not filtered again;</item>
 ///   <item>the result is dealt: marked damage, -1/-1 counters (wither, infect),
-///   loyalty, life loss or poison (infect), with deathtouch and lifelink
-///   (CR 120.3, 702.2b, 702.15b, 702.80a, 702.90b-c).</item>
+///   loyalty, life loss or poison (infect, toxic), with deathtouch and lifelink
+///   (CR 120.3, 702.2b, 702.15b, 702.80a, 702.90b-c, 702.164c).</item>
 /// </list>
 /// Returns the damage dealt (0 when it was prevented).
 /// </summary>
@@ -31,6 +31,59 @@ public static class DamageFunnel
     /// <summary>True while the funnel is dealing damage on this flow. Damage
     /// marked on a creature outside it went around the funnel.</summary>
     public static bool Dealing => Depth.Value > 0;
+
+    private static readonly AsyncLocal<SimultaneousDamage?> Open = new();
+
+    /// <summary>
+    /// CR 510.2, 119.9, 702.15b — damage dealt at the same time (combat
+    /// damage). While the returned scope is open, the life a lifelink source's
+    /// damage gives is one life-gaining event per source however many
+    /// creatures, planeswalkers and players it damaged; it is gained (as
+    /// replaced) and announced when the scope closes, after the damage events.
+    /// A scope opened inside another one does nothing.
+    /// </summary>
+    public static IDisposable Simultaneously()
+    {
+        if (Open.Value is not null) return SimultaneousDamage.Nested;
+        var scope = new SimultaneousDamage();
+        Open.Value = scope;
+        return scope;
+    }
+
+    private sealed class SimultaneousDamage : IDisposable
+    {
+        public static readonly IDisposable Nested = new NestedScope();
+        private readonly List<(Player Controller, object Source, int Amount)> _gains = new();
+        private bool _closed;
+
+        public void Add(Player controller, object source, int amount)
+        {
+            for (var i = 0; i < _gains.Count; i++)
+            {
+                var (c, s, a) = _gains[i];
+                if (ReferenceEquals(c, controller) && ReferenceEquals(s, source))
+                {
+                    _gains[i] = (c, s, a + amount);
+                    return;
+                }
+            }
+            _gains.Add((controller, source, amount));
+        }
+
+        public void Dispose()
+        {
+            if (_closed) return;
+            _closed = true;
+            Open.Value = null;
+            foreach (var (controller, _, amount) in _gains)
+                controller.AnnounceLifeChange(controller.ApplyLifeGain(amount));
+        }
+
+        private sealed class NestedScope : IDisposable
+        {
+            public void Dispose() { }
+        }
+    }
 
     /// <summary>Deal <paramref name="amount"/> damage to
     /// <paramref name="target"/> (a creature, planeswalker, other permanent or
@@ -43,11 +96,16 @@ public static class DamageFunnel
         ReplacementBus? bus = null,
         bool alreadyFiltered = false,
         IEventBus? events = null,
-        bool spell = false)
+        bool spell = false,
+        bool firstStrike = false)
     {
         ArgumentNullException.ThrowIfNull(target);
         if (amount <= 0) return 0;
         if (target is Player { HasLost: true }) return 0; // CR 800.4a — left the game
+        // CR 120.1 / 400.7 — damage is dealt to permanents. A reference to one
+        // that has left (Walking Ballista pinging itself, dead from paying the
+        // cost) is to an object that no longer exists.
+        if (target is Permanent { HasLeftTheBattlefield: true }) return 0;
 
         source ??= DamageSourceScope.SourceOf(DamageSourceScope.Current);
         var info = source is null ? null : DamageSourceInfo.Of(source);
@@ -73,26 +131,47 @@ public static class DamageFunnel
         }
 
         int dealt;
+        var lifeChanges = new List<LifeChangedEvent>(2);
         Depth.Value++;
         try
         {
-            dealt = Apply(target, amount, info);
+            dealt = Apply(target, amount, source, combat, info, lifeChanges);
         }
         finally
         {
             Depth.Value--;
         }
 
+        // CR 903.10a — before the damage is announced, so whatever reads the
+        // event sees the total that includes it.
+        if (combat && dealt > 0 && target is Player hit) CountCommanderDamage(source, hit, dealt);
         // CR 120.3 — one damage event per funnel call, published here, so a
         // "deals damage" / "is dealt damage" trigger does not depend on which
         // code dealt the damage.
-        if (dealt > 0) Publish(source, target, dealt, combat, spell, events);
+        if (dealt > 0) Publish(source, target, dealt, combat, spell, events, firstStrike);
+        // CR 120.3a, 702.15b — then the life the damage took and gave, each its
+        // own event (CR 119.9): what a reader of the log sees caused first.
+        foreach (var change in lifeChanges) change.Player.AnnounceLifeChange(change);
         return dealt;
+    }
+
+    /// <summary>
+    /// CR 903.10a — the game counts the combat damage each commander deals to
+    /// each player. Counted here, where the damage is dealt, so it is the
+    /// amount and the player left after prevention, replacement and
+    /// redirection (CR 614, 615). Being a commander is the card's (CR 903.3).
+    /// The loss is a state-based action (CR 704.6c).
+    /// </summary>
+    private static void CountCommanderDamage(object? source, Player player, int dealt)
+    {
+        if (source is ICard card && player.Game?.Commanders is { } commanders && commanders.IsCommander(card))
+            commanders.NoteCombatDamage(card, player, dealt);
     }
 
     /// <summary>The <see cref="DamageDealtEvent"/> for damage the funnel dealt
     /// (a <see cref="CombatDamageDealtEvent"/> for combat damage).</summary>
-    private static void Publish(object? source, object target, int dealt, bool combat, bool spell, IEventBus? events)
+    private static void Publish(
+        object? source, object target, int dealt, bool combat, bool spell, IEventBus? events, bool firstStrike)
     {
         var targetPlayer = target as Player;
         var targetCard = target as ICard;
@@ -108,8 +187,8 @@ public static class DamageFunnel
         // The bus dispatches on the published type: publish the concrete one.
         if (combat && source is Permanent attacker)
             events.Publish(targetPlayer is not null
-                ? new CombatDamageDealtEvent(attacker, targetPlayer, dealt)
-                : new CombatDamageDealtEvent(attacker, targetCard, dealt));
+                ? new CombatDamageDealtEvent(attacker, targetPlayer, dealt, firstStrike)
+                : new CombatDamageDealtEvent(attacker, targetCard, dealt, firstStrike));
         else
             events.Publish(new DamageDealtEvent(sourceCard, sourcePlayer, targetCard, targetPlayer, dealt,
                 spell || IsSpell(sourceCard) ? DamageType.Spell : DamageType.Ability));
@@ -118,25 +197,32 @@ public static class DamageFunnel
     // A spell's damage: an instant or sorcery card (its source while it
     // resolves, CR 608.2h); any other card's damage is from it or its ability.
     private static bool IsSpell(ICard? card) =>
-        card is not null && (card.HasType(Cards.Types.CardType.Instant) || card.HasType(Cards.Types.CardType.Sorcery));
+        card is not null && (CurrentTypes.HasType(card, Cards.Types.CardType.Instant) || CurrentTypes.HasType(card, Cards.Types.CardType.Sorcery));
 
     /// <summary>The intent for a target, or null for a shape the bus does not
-    /// key on (an animated land that is not a creature object).</summary>
+    /// key on (a permanent that is neither a creature nor a planeswalker).</summary>
     public static DamageIntent? IntentFor(object target, int amount, object source, bool combat, DamageSourceInfo? info = null)
     {
         info ??= DamageSourceInfo.Of(source);
         DamageIntent? intent = target switch
         {
-            Creature c => new DamageIntent(source, amount, TargetCreature: c),
+            // CR 120.3c — a planeswalker, a planeswalker card that is also a
+            // creature included (Apply marks the damage on it as well).
             Planeswalker pw => new DamageIntent(source, amount, TargetPlaneswalker: pw),
-            Permanent p when p.IsEffectivePlaneswalker() => new DamageIntent(source, amount, TargetPlaneswalker: p),
+            // CR 712.8e — a card with its planeswalker back face up, which is
+            // not a creature while that face is up.
+            Permanent p when p.IsEffectivePlaneswalker() && !p.IsEffectivelyCreature()
+                => new DamageIntent(source, amount, TargetPlaneswalker: p),
+            // CR 120.3e — whatever is a creature now (CR 613.1d): a creature
+            // card, or a land animated into one (#4352).
+            Permanent p when p.IsEffectivelyCreature() => new DamageIntent(source, amount, TargetCreature: p),
             Player pl => new DamageIntent(source, amount, TargetPlayer: pl),
             _ => null,
         };
         return intent is null ? null : intent with { IsCombatDamage = combat, SourceInfo = info };
     }
 
-    private static int Apply(object target, int amount, DamageSourceInfo? info)
+    private static int Apply(object target, int amount, object? source, bool combat, DamageSourceInfo? info, List<LifeChangedEvent> lifeChanges)
     {
         switch (target)
         {
@@ -144,9 +230,14 @@ public static class DamageFunnel
                 if (p.HasLost) return 0;
                 // CR 120.3 — record damage (Bloodthirst etc.) before applying.
                 p.RecordDamageDealt(amount);
-                // CR 702.90c — infect: poison counters instead of life loss.
-                if (info?.PoisonToPlayers == true) p.AddPoisonCounters(amount);
-                else p.LoseLife(amount);
+                // CR 702.90b — infect: poison counters instead of life loss.
+                var poison = 0;
+                if (info?.PoisonToPlayers == true) poison = amount;
+                else if (p.ApplyLifeLoss(amount) is { } lost) lifeChanges.Add(lost);
+                // CR 120.3, 702.164c — toxic: combat damage also gives its
+                // total toxic value, to the player dealt it (CR 614.9).
+                if (combat) poison += info?.Toxic ?? 0;
+                if (poison > 0) p.AddPoisonCounters(poison, putBy: info?.Controller);
                 break;
             // CR 120.3c / 120.3e — a planeswalker that is also a creature has
             // the damage marked as well (MarkDamage removes the loyalty too).
@@ -172,7 +263,11 @@ public static class DamageFunnel
                 if (info?.MinusCountersToCreatures == true)
                 {
                     p.RecordDamageDealt(amount);
-                    p.Counters.Add(Counters.CounterType.MinusOneMinusOne, amount);
+                    // The counters are put on it, so they can be replaced
+                    // (CR 614.1a); the damage was dealt either way.
+                    Services.CountersService.Add(
+                        p, Counters.CounterType.MinusOneMinusOne, amount, replacements: null, byEffect: false,
+                        putBy: info?.Controller);
                 }
                 else
                 {
@@ -185,9 +280,15 @@ public static class DamageFunnel
         }
 
         // CR 702.15b — damage dealt by a source with lifelink causes its
-        // controller to gain that much life, combat or not.
-        if (info is { Lifelink: true, Controller: { } controller } && !controller.HasLost)
-            controller.GainLife(amount);
+        // controller to gain that much life, combat or not. Damage dealt at
+        // once by one source is one gain (CR 119.9; see Simultaneously).
+        if (info is { Lifelink: true, Controller: { } controller })
+        {
+            if (Open.Value is { } simultaneous && source is not null)
+                simultaneous.Add(controller, source, amount);
+            else if (controller.ApplyLifeGain(amount) is { } gained)
+                lifeChanges.Add(gained);
+        }
         return amount;
     }
 

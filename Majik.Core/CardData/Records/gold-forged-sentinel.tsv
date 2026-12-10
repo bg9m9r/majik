@@ -1,0 +1,4 @@
+card	line	proved by	text
+Gold-Forged Sentinel	hash	41096c2383b55c7e	
+Gold-Forged Sentinel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6} Artifact Creature — Chimera 4/4
+Gold-Forged Sentinel	1	family:combat-keyword(flying)	Flying

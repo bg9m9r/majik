@@ -31,13 +31,13 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>"Equipped creature has hexproof and haste."</b> — a single
 ///   Layer-6 ability-adding effect (CR 613.1f) via an
-///   <see cref="AttachedBoostEffect"/> carrying <c>grantedKeywords</c>
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying <c>grantedKeywords</c>
 ///   = { "Hexproof", "Haste" } at <see cref="Layer.Abilities"/>, with no
 ///   P/T change (0/0). Same paired-grant shape as
 ///   <see cref="ShadowspearFactory"/>'s "has trample and lifelink". The
 ///   effect reads the source's <see cref="Permanent.AttachedTo"/>
 ///   dynamically and gates on the Boots being on the battlefield AND
-///   attached (<see cref="AttachedBoostEffect.IsActive"/>), so re-equipping
+///   attached (<see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>), so re-equipping
 ///   transfers the grant and detach / LTB revokes it.
 ///     - <b>Hexproof</b> (CR 702.11) — the granted "Hexproof" marker is
 ///       projected onto the equipped creature's computed keyword set and is
@@ -111,7 +111,7 @@ public static class SwiftfootBootsFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(
+                PtEffects.AttachedBoost(
                     source: card,
                     power: 0,
                     toughness: 0,
@@ -126,8 +126,7 @@ public static class SwiftfootBootsFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

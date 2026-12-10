@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -28,8 +29,8 @@ namespace Majik.Core.Tests.CardData;
 /// <see cref="NeedleSpiresFactory"/> (unconditional ETB-tapped, a two-colour
 /// mana ability modelled as two <see cref="ManaAbility"/> instances, and a
 /// {cost}: animate-until-EOT activated ability registering
-/// <see cref="ManlandCycleAnimateEffect"/> (Layer 4) +
-/// <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b)).
+/// <see cref="TypeEffects.Animation"/> (Layer 4) +
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b)).
 ///
 /// Distinct from the rest of the cycle: the animated body grants an
 /// intrinsic triggered ability — "Whenever this creature attacks, put a
@@ -165,7 +166,7 @@ public class RagingRavineTests
         AnimateOf(land).Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         animateEffect.Should().NotBeNull();
         animateEffect!.Layer.Should().Be(Layer.Type);
@@ -173,7 +174,7 @@ public class RagingRavineTests
         animateEffect.Subtypes.Should().Contain(CardSubtype.Elemental);
 
         var ptEffect = GetRegisteredEffects(effects)
-            .OfType<ManlandCycleBecomesPTEffect>()
+            .AnimatedBasePts()
             .SingleOrDefault(e => e.NewPower == 3 && e.NewToughness == 3);
         ptEffect.Should().NotBeNull();
         ptEffect!.Layer.Should().Be(Layer.PT_SetBase);
@@ -193,7 +194,7 @@ public class RagingRavineTests
         effects.ExpireEndOfTurn();
 
         GetRegisteredEffects(effects)
-            .OfType<ManlandCycleAnimateEffect>()
+            .Animations()
             .Where(e => ReferenceEquals(e.Target, land))
             .Should().BeEmpty();
 

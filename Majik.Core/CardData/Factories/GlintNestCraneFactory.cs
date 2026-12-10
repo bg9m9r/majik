@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -147,7 +148,7 @@ public static class GlintNestCraneFactory
             $"{CardName} — look at top {LookCount}, may reveal an artifact to hand, rest on bottom",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var result = await ResolveEtbAsync(controller, ctx, choosePick).ConfigureAwait(false);
                 onEtbResolved?.Invoke(result);
             });
@@ -219,13 +220,11 @@ public static class GlintNestCraneFactory
             }
             else
             {
-                var agent = ctx.AgentFor(controller);
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    pick = await agent.ChooseLibraryPickAsync(
-                        ctx.Game,
-                        candidates: eligible,
-                        kindLabel: "artifact card")
+                    pick = await ctx.Decisions.FromLookedAtAsync(
+                        controller, ctx.Game, peeked, eligible,
+                        "artifact card", ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -262,7 +261,6 @@ public static class GlintNestCraneFactory
             if (ReferenceEquals(remainder, pick)) continue;
             library.RemoveCard(remainder);
             library.AddCard(remainder);
-            remainder.SetZone(ZoneType.Library);
         }
 
         return new Result(

@@ -1,8 +1,10 @@
+using Majik.Core.Game.Offering;
 using Majik.Core.Abilities;
 using Majik.Core.Api.Commands;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -22,7 +24,7 @@ namespace Majik.Core.Api;
 /// or from the wrong player throws — the caller is expected to mirror the
 /// engine's current expectation.
 /// </summary>
-public sealed class RemoteAgent : IPlayerAgent
+public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen
 {
     private readonly Player _player;
     private readonly Func<Guid, ICard?>? _cardLookup;
@@ -59,17 +61,6 @@ public sealed class RemoteAgent : IPlayerAgent
     // offered eligible subset. Cleared on prompt resolution; replaced on
     // each new reveal prompt.
     private IReadOnlyList<ICard>? _pendingRevealedEligible;
-    // Whether the most recent reveal-and-choose prompt is optional ("you
-    // may put"). When false the engine treats a null InstanceId as an
-    // agent misbehaviour rather than a legal decline (see Resolve). Reset
-    // alongside _pendingRevealedEligible.
-    private bool _pendingRevealedOptional;
-    // CR 103.4 — required number of cards to put on the bottom of the
-    // library for the most recent London-mulligan bottom prompt (equals the
-    // number of mulligans taken). Stashed so Resolve can validate the wire
-    // ChooseCardsToBottomCommand picks exactly this many cards. Cleared on
-    // prompt resolution; replaced on each new bottom prompt.
-    private int? _pendingBottomCount;
     // PLAN 01 (Slice C) — engine-supplied candidate pool + kind for the most
     // recent unified ChooseAsync prompt. Stashed so Resolve can validate the
     // ChoiceCommand's SelectedInstanceIds came from the offered set and map
@@ -77,12 +68,10 @@ public sealed class RemoteAgent : IPlayerAgent
     // resolution; replaced on each new ChooseAsync prompt.
     private IReadOnlyList<object>? _pendingChoiceCandidates;
     private ChoiceKind? _pendingChoiceKind;
-    // ChoiceRequest bounds for the pending ChoiceCommand: (Optional ? 0 : Min, Max).
-    private (int Min, int Max)? _pendingChoiceBounds;
     // CR 115.4 / 608.2b — engine-resolved legal candidate pool for the most
     // recent ChooseTargetsAsync prompt. The TargetRequest handed to us by the
     // shared targeting pipeline (TargetCollection.CollectAsync) already has its
-    // CandidateGatherer / "you control" / type restriction resolved into
+    // target filter / "you control" / type restriction resolved into
     // LegalCandidates; we stash that pool so Resolve can DROP any picked
     // instance id the client smuggled in that is not in the offered set (the
     // CR 608.2b illegality recheck at the agent boundary). Before this, the
@@ -97,31 +86,30 @@ public sealed class RemoteAgent : IPlayerAgent
     // right slot by id and build the int[] split the engine expects. Cleared on
     // prompt resolution; replaced on each new divide-damage prompt.
     private IReadOnlyList<object>? _pendingDamageDivisionTargets;
-    // CR 700.2 — number of modes offered on the most recent choose-mode prompt,
-    // so Resolve can reject an out-of-range ChooseModeCommand.ModeIndex.
-    private int? _pendingModeCount;
-    // CR 700.2 — per mode, why it can't be chosen (null = choosable), for the
-    // pending mode prompt; enforced in Resolve. Null when nothing is enforced.
-    private IReadOnlyList<string?>? _pendingModeUnavailable;
     // Per-prompt extra payload (currently: library-search candidates +
     // label, surveil peeked view) surfaced via PendingPayload for
     // GameFacade.BuildPrompt to copy into the wire PromptDto. Null on
     // prompt kinds that need no additional context.
     private PromptPayload? _pendingPayload;
-    /// <summary>What a declare-attackers / declare-blockers prompt offered,
-    /// kept to check the answer (CR 508.1 / 509.1).</summary>
-    private CombatPromptState? _pendingCombat;
+    // What the open prompt allows as an answer: the Check of the decision record
+    // its payload shows. A command whose answer it refuses is a protocol error
+    // of the seat, refused with the prompt left open. Null: nothing to judge
+    // beyond mapping the command's ids to what was offered. The channel judges
+    // every answer again (DecisionChannel), as it does every seat's.
+    private Func<object?, DecisionCheck>? _pendingJudge;
+    /// <summary>The declaration an open declare-attackers or declare-blockers
+    /// prompt asks for. It judges the answer (CR 508.1 / 509.1), so an illegal
+    /// one is refused and the prompt stays open.</summary>
+    private Majik.Core.Combat.AttackRequest? _pendingAttack;
+    private Majik.Core.Combat.BlockRequest? _pendingBlock;
 
-    private sealed record CombatPromptState(
-        IReadOnlyList<Permanent> Eligible,
-        IReadOnlyList<Permanent> Attackers,
-        IReadOnlyList<Player> Players,
-        Player? Defender,
-        Majik.Core.Combat.AttackRestrictionRegistry? Restrictions);
-
-    // Why a ChooseMana answer cannot pay, for the open mana prompt (an activated
-    // ability's, #3708); null when the engine checks the payment itself.
-    private Func<ManaPayment, Majik.Core.Costs.ManaPaymentProblem?>? _pendingManaRefusal;
+    // The open payment prompt's request: it checks a ChooseMana answer (one
+    // that cannot pay is refused and the prompt stays open, #3708) and makes
+    // the plan an answer naming only sources stands for.
+    private Majik.Core.Payments.PaymentRequest? _pendingPayment;
+    // The units of mana the open payment prompt lists, by the key a plan
+    // names them with (ManaUnitDto.Key).
+    private Dictionary<string, Majik.Core.Mana.ManaUnit> _pendingUnits = new();
     // CR 107.4f — the Phyrexian pips of the open mana prompt's cost, which a
     // ChooseManaCommand names by index to pay with life.
     private IReadOnlyList<Majik.Core.ValueObjects.ManaColor> _pendingPhyrexianPips = Array.Empty<Majik.Core.ValueObjects.ManaColor>();
@@ -153,7 +141,7 @@ public sealed class RemoteAgent : IPlayerAgent
     /// Consumed by <see cref="GameFacade"/> when it builds the wire
     /// <see cref="PromptDto"/>.
     /// </summary>
-    public PromptPayload? PendingPayload => _pendingPayload;
+    public PromptPayload? PendingPayload => IsClosed ? null : _pendingPayload;
 
     /// <summary>Player slot this agent represents.</summary>
     public Player Player => _player;
@@ -177,13 +165,13 @@ public sealed class RemoteAgent : IPlayerAgent
         lock (_closeLock)
         {
             // CR 104.3a — once a concession closed the seats, nothing is
-            // accepted from either player (checked under the same lock Close
+            // accepted from any player (checked under the same lock Close
             // takes, so a Submit is either wholly before the concession or
             // rejected).
             if (_closed)
             {
                 throw new InvalidOperationException(
-                    "The game is over (a player conceded); no further commands are accepted.");
+                    "This seat accepts no further commands: its player conceded, or the game is over.");
             }
 
             if (_pending == null || _pendingKinds == null)
@@ -204,9 +192,9 @@ public sealed class RemoteAgent : IPlayerAgent
             // untouched, so the client can correct it and the engine keeps
             // waiting on the same prompt (PromptRequested is not re-fired).
             var complete = Resolve(_pending, command, _pendingTriggerOrder, _pendingLibraryCandidates,
-                _pendingSurveilPeeked, _pendingScryPeeked, _pendingRevealedEligible, _pendingRevealedOptional,
-                _pendingBottomCount, _pendingChoiceCandidates, _pendingChoiceKind, _pendingTargetCandidates,
-                _pendingDamageDivisionTargets, _pendingModeCount, _pendingModeUnavailable);
+                _pendingSurveilPeeked, _pendingScryPeeked, _pendingRevealedEligible,
+                _pendingChoiceCandidates, _pendingChoiceKind, _pendingTargetCandidates,
+                _pendingDamageDivisionTargets);
 
             // Valid: retire the prompt, then hand the engine its answer — still
             // under the lock, so a concurrent Close can't slip in between. The
@@ -233,14 +221,10 @@ public sealed class RemoteAgent : IPlayerAgent
         IReadOnlyList<ICard>? surveilPeeked,
         IReadOnlyList<ICard>? scryPeeked,
         IReadOnlyList<ICard>? revealedEligible,
-        bool revealedOptional,
-        int? bottomCount,
         IReadOnlyList<object>? choiceCandidates,
         ChoiceKind? choiceKind,
         IReadOnlyList<object>? targetCandidates,
-        IReadOnlyList<object>? damageDivisionTargets,
-        int? modeCount,
-        IReadOnlyList<string?>? modeUnavailable)
+        IReadOnlyList<object>? damageDivisionTargets)
     {
         Action complete;
         switch (command)
@@ -250,49 +234,68 @@ public sealed class RemoteAgent : IPlayerAgent
                 break;
             case PlayLandCommand pl:
                 var land = ResolveCard(pl.LandInstanceId);
+                // #4156 — CR 305.1: a land the engine does not implement is
+                // not played; refused with the reason (a modal double-faced
+                // card plays its land face).
+                if (MayName(land)
+                    && !Majik.Core.CardData.CardImplementation.IsLandPlayable(land, out var landNotPlayable))
+                {
+                    throw new InvalidOperationException(landNotPlayable);
+                }
+                // #4940 — CR 305.1 / 305.2: only a land this prompt lists.
+                if (_pendingPayload?.LegalActions?.PlayableLandIds.Contains(land.InstanceId) != true)
+                {
+                    throw NotOffered("Playing", land, "CR 305.1");
+                }
                 complete = Done<PriorityAction>(tcs, new PriorityAction.PlayLand(land));
                 break;
             case CastSpellCommand cs:
-                // Resolve the card from any zone (hand is the typical case;
-                // graveyard for flashback etc.). TargetInstanceIds / XValue /
-                // ModeIndex carried in the priority command are NOT consumed
-                // by the engine here — SpellCastFlow prompts the agent for
-                // those choices via ChooseTargetsAsync / ChooseXAsync /
-                // ChooseModeAsync as a separate envelope (CR 601.2b/c/d).
-                // Surface them as PriorityAction.CastSpell.Targets anyway so
-                // a future opt-in path that pre-resolves targets (kept for
-                // bot agents that already build full plans) can use the
-                // metadata if needed.
+                // TargetInstanceIds / XValue / ModeIndex carried in the
+                // priority command are NOT consumed by the engine here —
+                // SpellCastFlow prompts the agent for those choices via
+                // ChooseTargetsAsync / ChooseXAsync / ChooseModeAsync as a
+                // separate envelope (CR 601.2b/c/d). Surface them as
+                // PriorityAction.CastSpell.Targets anyway so a future opt-in
+                // path that pre-resolves targets (kept for bot agents that
+                // already build full plans) can use the metadata if needed.
                 var card = ResolveCard(cs.CardInstanceId);
                 // CR 608.2 — an instant or sorcery the cast dispatcher has no
                 // definition for would do nothing; the cast is refused with
                 // the reason instead of being accepted and dropped.
-                if (_pendingPriorityContext is { } castCtx
+                if (MayName(card) && _pendingPriorityContext is { } castCtx
                     && SpellSupport.IsUnsupported(card, _player, castCtx.SpellDefinitions))
                 {
                     throw new InvalidOperationException(SpellSupport.NotSupportedMessage(card));
                 }
+                // #4156 — a card the engine does not implement is not cast:
+                // refused with the reason. A named cast option was offered,
+                // so it already passed the same check.
+                if (cs.CastOptionId is null && MayName(card)
+                    && !Majik.Core.CardData.CardImplementation.IsFacePlayable(card, backFace: false, out var castNotPlayable))
+                {
+                    throw new InvalidOperationException(castNotPlayable);
+                }
+                // #4940 — CR 601.3 / 601.2b: the cast must be one this prompt
+                // lists for this card, never coerced to another cost. Without
+                // an option id it is the plain cast: a listed way that pays no
+                // alternative or additional cost.
+                var option = _pendingCastOptions?.FirstOrDefault(o =>
+                    o.Card.InstanceId == cs.CardInstanceId
+                    && (cs.CastOptionId is null
+                        ? o.Alternative is null && o.Additional is null
+                        : o.Id == cs.CastOptionId))
+                    ?? throw CastNotOffered(card, cs.CastOptionId);
                 var resolvedTargets = cs.TargetInstanceIds.Count == 0
                     ? (IReadOnlyList<object>)Array.Empty<object>()
                     : cs.TargetInstanceIds.Select(id => (object)ResolveCard(id)).ToList();
-                if (cs.CastOptionId is null)
-                {
-                    complete = Done<PriorityAction>(tcs,
-                        new PriorityAction.CastSpell(card, resolvedTargets));
-                    break;
-                }
-                // CR 601.2b — the way to cast named by the client must be one
-                // offered on this prompt for this card; never coerced to
-                // another cost.
-                var option = _pendingCastOptions?.FirstOrDefault(o =>
-                    o.Id == cs.CastOptionId && o.Card.InstanceId == cs.CardInstanceId)
-                    ?? throw new InvalidOperationException(
-                        $"Cast option '{cs.CastOptionId}' is not offered for {card.Name} on this prompt.");
-                complete = Done<PriorityAction>(tcs, new PriorityAction.CastSpell(
-                    option.Card, resolvedTargets,
-                    AlternativeCost: option.Alternative,
-                    AdditionalCosts: option.Additional,
-                    MdfcBackFace: option.BackFace));
+                complete = Done<PriorityAction>(tcs, cs.CastOptionId is null
+                    // A modal double-faced card's face is asked next.
+                    ? new PriorityAction.CastSpell(option.Card, resolvedTargets)
+                    : new PriorityAction.CastSpell(
+                        option.Card, resolvedTargets,
+                        AlternativeCost: option.Alternative,
+                        AdditionalCosts: option.Additional,
+                        MdfcBackFace: option.BackFace));
                 break;
             case MulliganCommand m:
                 complete = Done<MulliganDecision>(tcs, 
@@ -300,19 +303,10 @@ public sealed class RemoteAgent : IPlayerAgent
                 break;
             case ChooseTargetsCommand t:
             {
-                // CR 115.4 / 601.2c / 608.2b — validate every picked instance id
-                // against the engine-offered legal candidate pool (resolved
-                // upstream by TargetCollection from the TargetRequest's
-                // CandidateGatherer / "you control" / type restriction). A pick
-                // not in the offered set, or the same object picked twice
-                // (CR 601.2c), is ILLEGAL: the answer is rejected with the prompt
-                // left pending so the client can answer again — the agent-boundary
-                // recheck that stops the portal from smuggling an opponent's land
-                // into a "target land you control" slot. When the engine attached no
-                // candidate pool (targetCandidates == null — e.g. a request with
-                // only a Description string and no machine-readable restriction),
-                // fall back to the prior behaviour and resolve the ids as-is so
-                // we don't over-filter requests whose legality we can't express.
+                // CR 115.4 / 601.2c — each id is mapped to the candidate it was
+                // offered as; one that was not offered is refused, so a client
+                // cannot name an opponent's land for "target land you control".
+                // How many, and each once, is the record's judgement (Done).
                 IReadOnlyList<object> resolved;
                 if (targetCandidates == null)
                 {
@@ -332,11 +326,6 @@ public sealed class RemoteAgent : IPlayerAgent
                                 $"ChooseTargetsCommand selected instance {id}, which is not in the " +
                                 "offered legal-target set (CR 601.2c / 608.2b).");
                         }
-                        if (picked.Any(p => ReferenceEquals(p, match)))
-                        {
-                            throw new InvalidOperationException(
-                                $"ChooseTargetsCommand selected instance {id} more than once (CR 601.2c).");
-                        }
                         picked.Add(match);
                     }
                     resolved = picked;
@@ -345,43 +334,46 @@ public sealed class RemoteAgent : IPlayerAgent
                 break;
             }
             case ChooseXCommand x:
-                // CR 107.3 / 601.2b — X is announced as a number 0 or greater.
-                if (x.X < 0)
-                {
-                    throw new InvalidOperationException($"ChooseXCommand X can't be negative (got {x.X}).");
-                }
                 complete = Done<int>(tcs, x.X);
                 break;
             case ChooseModeCommand mc:
-                // CR 700.2 — the chosen mode must be one of the offered modes.
-                if (modeCount is int modes && (mc.ModeIndex < 0 || mc.ModeIndex >= modes))
-                {
-                    throw new InvalidOperationException(
-                        $"ChooseModeCommand mode index {mc.ModeIndex} is out of range (0..{modes - 1}).");
-                }
-                RejectUnavailableMode(mc.ModeIndex, modeUnavailable);
                 complete = Done<int>(tcs, mc.ModeIndex);
                 break;
             case ChooseManaCommand mp:
             {
-                var answer = new ManaPayment(mp.SourceInstanceIds.Select(ResolveCard).ToList())
+                var request = _pendingPayment;
+                Majik.Core.Payments.PaymentAnswer answer;
+                Majik.Core.Costs.ManaPaymentProblem? problem;
+                if (mp.Plan is { } planDto && request is not null)
                 {
+                    // CR 601.2g-h — the player's own plan: checked whole, as
+                    // the payment will check it.
+                    answer = Majik.Core.Payments.PaymentAnswer.Of(ToPlan(planDto, request));
+                    problem = request.Check(answer);
+                }
+                else
+                {
+                    var sources = mp.SourceInstanceIds.Select(ResolveCard).ToList();
                     // #3885 — CR 601.2b: pips not named are paid with mana;
                     // the engine never spends a person's life unasked.
-                    PhyrexianLife = PhyrexianLifeColors(mp.PhyrexianLifePips)
-                        ?? (_pendingPhyrexianPips.Count > 0 ? Array.Empty<Majik.Core.ValueObjects.ManaColor>() : null),
-                };
+                    var life = PhyrexianLifeColors(mp.PhyrexianLifePips)
+                        ?? (_pendingPhyrexianPips.Count > 0 ? Array.Empty<Majik.Core.ValueObjects.ManaColor>() : null);
+                    problem = request?.CheckSources(sources, life);
+                    answer = request is null || (sources.Count == 0 && life is null)
+                        ? Majik.Core.Payments.PaymentAnswer.Proposed
+                        : request.AnswerFrom(sources, life);
+                }
                 // CR 601.2g — an answer that cannot pay is refused with the
                 // reason and the mana prompt stays open (nothing is tapped).
-                if (_pendingManaRefusal?.Invoke(answer) is { } why)
+                if (problem is { } why)
                 {
                     throw new ManaPaymentRefusedException(ToDto(why));
                 }
-                _pendingManaRefusal = null;
-                complete = Done<ManaPayment>(tcs, answer);
+                _pendingPayment = null;
+                complete = Done<Majik.Core.Payments.PaymentAnswer>(tcs, answer);
                 break;
             }
-            case CancelCastCommand when tcs is not TaskCompletionSource<ManaPayment>:
+            case CancelCastCommand when tcs is not TaskCompletionSource<Majik.Core.Payments.PaymentAnswer>:
                 // CR 601.2 / 732.1 — backing out at a mode, X or targets
                 // prompt of a cast: the agent throws CastCancelledException
                 // and the cast flow reverses the cast as it does an illegal
@@ -397,35 +389,19 @@ public sealed class RemoteAgent : IPlayerAgent
                 // (must be a ChooseManaCommand awaiting) is enforced by
                 // _pendingKinds in Submit — a CancelCastCommand sent at
                 // any other prompt is rejected before reaching here.
-                _pendingManaRefusal = null;
-                complete = Done<ManaPayment>(tcs, ManaPayment.Cancelled);
+                _pendingPayment = null;
+                complete = Done<Majik.Core.Payments.PaymentAnswer>(tcs, Majik.Core.Payments.PaymentAnswer.Cancelled);
                 break;
             case ActivateManaAbilityCommand ama:
             {
                 // CR 605 — translate the wire command into the engine's
-                // PriorityAction.ActivateManaAbility. The source must be a
-                // Permanent the caller controls; we resolve it via the
-                // lookup, pick the matching IManaAbility by colour, and
-                // surface a clear InvalidOperationException on any mismatch
-                // (no source, not a permanent, wrong controller, no mana
-                // ability, ambiguous when Color is empty, no colour match).
+                // PriorityAction.ActivateManaAbility. The prompt lists each
+                // permanent whose mana ability can be activated now (#4940);
+                // the colour picks among that permanent's mana abilities.
                 var source = ResolveCard(ama.PermanentInstanceId);
-                if (source is not Permanent permanent)
-                {
-                    throw new InvalidOperationException(
-                        $"ActivateManaAbilityCommand source {ama.PermanentInstanceId} is not a Permanent ({source.GetType().Name}).");
-                }
-                if (permanent.Controller != null && !ReferenceEquals(permanent.Controller, _player))
-                {
-                    throw new InvalidOperationException(
-                        $"Player {_player.Id} does not control permanent {permanent.Name}.");
-                }
+                RequireOfferedAbility(source, Guid.Empty, PriorityLegalActions.ManaKind);
+                var permanent = (Permanent)source;
                 var manaAbilities = permanent.Abilities.OfType<IManaAbility>().ToList();
-                if (manaAbilities.Count == 0)
-                {
-                    throw new InvalidOperationException(
-                        $"Permanent {permanent.Name} has no mana abilities.");
-                }
                 var chosen = PickManaAbility(permanent, manaAbilities, ama.Color);
                 complete = Done<PriorityAction>(tcs, 
                     new PriorityAction.ActivateManaAbility(permanent, chosen));
@@ -433,59 +409,14 @@ public sealed class RemoteAgent : IPlayerAgent
             }
             case ActivateAbilityCommand aac:
             {
-                // CR 602 — translate the wire command into the engine's
-                // PriorityAction.ActivateAbility. Validate locally only the
-                // bits that gate command-routing (source exists, is a
-                // permanent the caller controls, has the named activated
-                // ability). Cost-payability, zone gates, sorcery-speed
-                // riders, target legality, etc. are all engine concerns
-                // and are validated by AbilityActivator / ActionValidator
-                // when GameFacade.DispatchActivate runs the activation.
+                // CR 602 — only an ability this prompt lists (#4940): who
+                // controls or owns the source, the zone the ability works
+                // from, timing, costs and targets are all in that list.
                 var source = ResolveCard(aac.PermanentInstanceId);
-                IActivatedAbility? ability;
-                if (source.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard)
-                {
-                    // CR 113.6 / 602.1 — a card in its owner's hand or
-                    // graveyard: only an ability whose cost names that zone
-                    // (cycling, channel, "Exile this card from your
-                    // graveyard") can be activated, by the card's owner.
-                    if (!ReferenceEquals(source.Owner, _player))
-                    {
-                        throw new InvalidOperationException(
-                            $"Player {_player.Id} does not own {source.Name} in {source.Zone}.");
-                    }
-                    ability = source.Abilities
-                        .OfType<IActivatedAbility>()
-                        .Where(a => a is not IManaAbility && Majik.Core.Abilities.ActivationZone.Of(a) == source.Zone)
-                        .FirstOrDefault(a => a.Id == aac.AbilityId);
-                    if (ability == null)
-                    {
-                        throw new InvalidOperationException(
-                            $"{source.Name} has no activated ability with id {aac.AbilityId} that works from the {source.Zone}.");
-                    }
-                }
-                else
-                {
-                    if (source is not Permanent permanent)
-                    {
-                        throw new InvalidOperationException(
-                            $"ActivateAbilityCommand source {aac.PermanentInstanceId} is not a Permanent ({source.GetType().Name}).");
-                    }
-                    if (permanent.Controller != null && !ReferenceEquals(permanent.Controller, _player))
-                    {
-                        throw new InvalidOperationException(
-                            $"Player {_player.Id} does not control permanent {permanent.Name}.");
-                    }
-                    ability = permanent.Abilities
-                        .OfType<IActivatedAbility>()
-                        .Where(a => a is not IManaAbility)
-                        .FirstOrDefault(a => a.Id == aac.AbilityId);
-                    if (ability == null)
-                    {
-                        throw new InvalidOperationException(
-                            $"Permanent {permanent.Name} has no non-mana activated ability with id {aac.AbilityId}.");
-                    }
-                }
+                RequireOfferedAbility(source, aac.AbilityId, PriorityLegalActions.ActivatedKind);
+                var ability = source.Abilities
+                    .OfType<IActivatedAbility>()
+                    .First(a => a is not IManaAbility && a.Id == aac.AbilityId);
                 // Targets are not pre-resolved here — the activation flow
                 // re-prompts via ChooseTargetsAsync (mirrors the
                 // CastSpellCommand posture above; CR 602.1b chooses targets
@@ -496,32 +427,12 @@ public sealed class RemoteAgent : IPlayerAgent
             }
             case ActivateLoyaltyAbilityCommand lac:
             {
-                // CR 606 — translate the wire command into the engine's
-                // PriorityAction.ActivateLoyaltyAbility. Validate locally only
-                // the bits that gate command-routing (source exists, is a
-                // permanent the caller controls, carries the named loyalty
-                // ability). Sorcery-speed timing, once-per-turn, and loyalty-
-                // cost payability are engine concerns and are re-verified by
-                // TurnDriver.DispatchLoyalty when the activation runs.
+                // CR 606 — only a loyalty ability this prompt lists (#4940).
                 var source = ResolveCard(lac.PermanentInstanceId);
-                if (source is not Permanent permanent)
-                {
-                    throw new InvalidOperationException(
-                        $"ActivateLoyaltyAbilityCommand source {lac.PermanentInstanceId} is not a Permanent ({source.GetType().Name}).");
-                }
-                if (permanent.Controller != null && !ReferenceEquals(permanent.Controller, _player))
-                {
-                    throw new InvalidOperationException(
-                        $"Player {_player.Id} does not control permanent {permanent.Name}.");
-                }
-                var loyaltyAbility = permanent.Abilities
+                RequireOfferedAbility(source, lac.LoyaltyAbilityId, PriorityLegalActions.LoyaltyKind);
+                var loyaltyAbility = source.Abilities
                     .OfType<LoyaltyAbility>()
-                    .FirstOrDefault(a => a.Id == lac.LoyaltyAbilityId);
-                if (loyaltyAbility == null)
-                {
-                    throw new InvalidOperationException(
-                        $"Permanent {permanent.Name} has no loyalty ability with id {lac.LoyaltyAbilityId}.");
-                }
+                    .First(a => a.Id == lac.LoyaltyAbilityId);
                 // Targets are not pre-resolved here — DispatchLoyalty re-prompts
                 // via ChooseTargetsAsync (CR 602.2b; mirrors ActivateAbilityCommand).
                 complete = Done<PriorityAction>(tcs, 
@@ -547,7 +458,6 @@ public sealed class RemoteAgent : IPlayerAgent
                 var byId = new Dictionary<Guid, ITriggeredAbility>(entryIds.Count);
                 for (var i = 0; i < entryIds.Count; i++) byId[entryIds[i]] = triggerOrder[i];
                 var orderedTriggers = new List<ITriggeredAbility>(ot.StackObjectIdsInOrder.Count);
-                var listed = new HashSet<Guid>();
                 foreach (var id in ot.StackObjectIdsInOrder)
                 {
                     if (!byId.TryGetValue(id, out var ability))
@@ -555,21 +465,7 @@ public sealed class RemoteAgent : IPlayerAgent
                         throw new InvalidOperationException(
                             $"OrderTriggersCommand referenced unknown stack object {id}.");
                     }
-                    // CR 603.3b — each trigger goes on the stack exactly once; a
-                    // duplicated id would otherwise pass the count check while
-                    // silently dropping another trigger.
-                    if (!listed.Add(id))
-                    {
-                        throw new InvalidOperationException(
-                            $"OrderTriggersCommand listed stack object {id} more than once.");
-                    }
                     orderedTriggers.Add(ability);
-                }
-                if (orderedTriggers.Count != triggerOrder.Count)
-                {
-                    throw new InvalidOperationException(
-                        $"OrderTriggersCommand listed {orderedTriggers.Count} triggers " +
-                        $"but engine expected {triggerOrder.Count}.");
                 }
                 complete = Done<IReadOnlyList<ITriggeredAbility>>(tcs, orderedTriggers);
                 break;
@@ -583,44 +479,16 @@ public sealed class RemoteAgent : IPlayerAgent
             {
                 // CR 701.42 — partition the peeked top-N into graveyard /
                 // top-order buckets and ship a SurveilDecision back to the
-                // engine. Validate that the wire payload covers the peeked
-                // set exactly once (no duplicates, no extras, no missing
-                // peeked card) so the client can't smuggle library order
-                // beyond what the engine offered.
+                // engine. The ids are mapped to the peeked cards; that the two
+                // buckets cover them exactly once is the record's judgement.
                 if (surveilPeeked == null)
                 {
                     throw new InvalidOperationException(
                         "ChooseSurveilCommand resolved without a pending peeked-card list.");
                 }
                 var surveilById = surveilPeeked.ToDictionary(c => c.InstanceId);
-                var seen = new HashSet<Guid>();
-                var toGy = new List<ICard>(sc.ToGraveyardInstanceIds.Count);
-                foreach (var id in sc.ToGraveyardInstanceIds)
-                {
-                    if (!surveilById.TryGetValue(id, out var gyCard))
-                        throw new InvalidOperationException(
-                            $"ChooseSurveilCommand ToGraveyard references unknown instance {id}.");
-                    if (!seen.Add(id))
-                        throw new InvalidOperationException(
-                            $"ChooseSurveilCommand listed instance {id} more than once.");
-                    toGy.Add(gyCard);
-                }
-                var top = new List<ICard>(sc.TopOrderInstanceIds.Count);
-                foreach (var id in sc.TopOrderInstanceIds)
-                {
-                    if (!surveilById.TryGetValue(id, out var topCard))
-                        throw new InvalidOperationException(
-                            $"ChooseSurveilCommand TopOrder references unknown instance {id}.");
-                    if (!seen.Add(id))
-                        throw new InvalidOperationException(
-                            $"ChooseSurveilCommand listed instance {id} more than once.");
-                    top.Add(topCard);
-                }
-                if (seen.Count != surveilPeeked.Count)
-                {
-                    throw new InvalidOperationException(
-                        $"ChooseSurveilCommand partitioned {seen.Count} cards but engine peeked {surveilPeeked.Count}.");
-                }
+                var toGy = Offered(surveilById, sc.ToGraveyardInstanceIds, "ChooseSurveilCommand ToGraveyard");
+                var top = Offered(surveilById, sc.TopOrderInstanceIds, "ChooseSurveilCommand TopOrder");
                 complete = Done<SurveilAction.SurveilDecision>(tcs, 
                     new SurveilAction.SurveilDecision(toGy, top));
                 break;
@@ -629,46 +497,30 @@ public sealed class RemoteAgent : IPlayerAgent
             {
                 // CR 701.20 — partition the peeked top-N into bottom /
                 // top-order buckets and ship a ScryDecision back to the engine.
-                // Validate the wire payload covers the peeked set exactly once
-                // (no duplicates, no extras, no missing peeked card) — mirrors
-                // the ChooseSurveilCommand validation ("bottom" replaces
-                // "graveyard").
+                // As surveil, with "bottom" for "graveyard".
                 if (scryPeeked == null)
                 {
                     throw new InvalidOperationException(
                         "ChooseScryCommand resolved without a pending peeked-card list.");
                 }
                 var scryById = scryPeeked.ToDictionary(c => c.InstanceId);
-                var scrySeen = new HashSet<Guid>();
-                var toBottom = new List<ICard>(scry.ToBottomInstanceIds.Count);
-                foreach (var id in scry.ToBottomInstanceIds)
-                {
-                    if (!scryById.TryGetValue(id, out var bottomCard))
-                        throw new InvalidOperationException(
-                            $"ChooseScryCommand ToBottom references unknown instance {id}.");
-                    if (!scrySeen.Add(id))
-                        throw new InvalidOperationException(
-                            $"ChooseScryCommand listed instance {id} more than once.");
-                    toBottom.Add(bottomCard);
-                }
-                var scryTop = new List<ICard>(scry.TopOrderInstanceIds.Count);
-                foreach (var id in scry.TopOrderInstanceIds)
-                {
-                    if (!scryById.TryGetValue(id, out var topCard))
-                        throw new InvalidOperationException(
-                            $"ChooseScryCommand TopOrder references unknown instance {id}.");
-                    if (!scrySeen.Add(id))
-                        throw new InvalidOperationException(
-                            $"ChooseScryCommand listed instance {id} more than once.");
-                    scryTop.Add(topCard);
-                }
-                if (scrySeen.Count != scryPeeked.Count)
-                {
-                    throw new InvalidOperationException(
-                        $"ChooseScryCommand partitioned {scrySeen.Count} cards but engine peeked {scryPeeked.Count}.");
-                }
+                var toBottom = Offered(scryById, scry.ToBottomInstanceIds, "ChooseScryCommand ToBottom");
+                var scryTop = Offered(scryById, scry.TopOrderInstanceIds, "ChooseScryCommand TopOrder");
                 complete = Done<ScryAction.ScryDecision>(tcs, 
                     new ScryAction.ScryDecision(toBottom, scryTop));
+                break;
+            }
+            case ChooseCardNameCommand cn:
+            {
+                // #3983, CR 201.3 — any card's name; a land's name when the
+                // prompt says "nonland" is refused (prompt left pending).
+                var view = _pendingPayload?.CardNameView
+                    ?? throw new InvalidOperationException("ChooseCardNameCommand resolved without a pending card-name prompt.");
+                var name = Majik.Core.CardData.CardNameChoice.Nameable(cn.Name, view.NonlandOnly)
+                    ?? throw new InvalidOperationException(view.NonlandOnly
+                        ? $"'{cn.Name}' is not the name of a nonland card."
+                        : $"'{cn.Name}' is not the name of a card.");
+                complete = Done<string>(tcs, name);
                 break;
             }
             case ChooseYesNoCommand yn:
@@ -722,12 +574,9 @@ public sealed class RemoteAgent : IPlayerAgent
                 // engine-offered eligible subset so the client can't smuggle
                 // an arbitrary revealed-but-ineligible card past the filter.
                 //
-                // An InstanceId not in the eligible set, or no pick on a
-                // mandatory prompt with eligible cards, is rejected with the
-                // prompt left pending (the client answers again; a rejected
-                // answer no longer wedges the game). No pick is legal when the
-                // prompt is optional or nothing is eligible — a mandatory clause
-                // can't force a pick from nothing.
+                // An InstanceId not in the eligible set is refused with the
+                // prompt left pending; whether no pick is an answer is the
+                // record's judgement (Done).
                 if (revealedEligible == null)
                 {
                     throw new InvalidOperationException(
@@ -742,11 +591,6 @@ public sealed class RemoteAgent : IPlayerAgent
                         throw new InvalidOperationException(
                             $"ChooseFromRevealedCommand selected instance {pickedId}, which is not in the offered eligible list.");
                     }
-                }
-                else if (!revealedOptional && revealedEligible.Count > 0)
-                {
-                    throw new InvalidOperationException(
-                        "ChooseFromRevealedCommand must pick a card: the prompt is mandatory and eligible cards exist.");
                 }
                 complete = Done<ICard?>(tcs, picked);
                 break;
@@ -782,54 +626,22 @@ public sealed class RemoteAgent : IPlayerAgent
             }
             case ChooseCardsToBottomCommand cb:
             {
-                // CR 103.4 — after a London mulligan the player puts N cards
-                // on the bottom of their library, where N = mulligans taken.
-                // Resolve each wire instance id to an ICard, then validate the
-                // pick before applying ANYTHING (no partial application):
-                //   1. the count must equal the required bottom count for the
-                //      pending prompt (the portal gates to exactly N; this is
-                //      server-side defence — surfaces as 400 invalid-command);
-                //   2. every chosen card must currently be in the player's hand
-                //      (the client can't smuggle a card from another zone onto
-                //      the bottom of the library).
-                // Pre-fix this command had no case here and fell through to the
-                // default throw, which MatchService turned into HTTP 400
-                // invalid-command — the mulligan flow (MulliganController
-                // awaiting ChooseCardsToBottomAsync) never completed and the
-                // game stuck.
-                if (bottomCount is not int required)
-                {
-                    throw new InvalidOperationException(
-                        "ChooseCardsToBottomCommand resolved without a pending bottom count.");
-                }
-                if (cb.CardInstanceIds.Count != required)
-                {
-                    throw new InvalidOperationException(
-                        $"ChooseCardsToBottomCommand listed {cb.CardInstanceIds.Count} cards " +
-                        $"but the player must put exactly {required} on the bottom.");
-                }
-                var chosen = new List<ICard>(cb.CardInstanceIds.Count);
-                foreach (var id in cb.CardInstanceIds)
-                {
-                    var resolved = ResolveCard(id);
-                    if (!_player.Zones.Hand.ContainsCard(resolved))
-                    {
-                        throw new InvalidOperationException(
-                            $"ChooseCardsToBottomCommand card {id} is not in the player's hand.");
-                    }
-                    chosen.Add(resolved);
-                }
+                // CR 103.5 — after a London mulligan the player puts N cards of
+                // their hand on the bottom. The ids are mapped to cards; that
+                // they are N different cards of the hand is the record's
+                // judgement (Done), before anything moves.
+                var chosen = cb.CardInstanceIds.Select(ResolveCard).ToList();
                 complete = Done<IReadOnlyList<ICard>>(tcs, chosen);
                 break;
             }
             case ChoiceCommand choice:
             {
-                // PLAN 01 (Slice C) — unified declarative choice. Validate the
-                // submitted Kind matches the outstanding prompt, then map each
-                // SelectedInstanceId back to its offered candidate object
-                // (ICard by InstanceId, Player by Id). An id not offered, an id
-                // named twice, or a pick count outside the request's bounds is
-                // rejected with the prompt left pending.
+                // PLAN 01 (Slice C) — unified declarative choice. The submitted
+                // Kind must be the outstanding prompt's, and each
+                // SelectedInstanceId is mapped back to its offered candidate
+                // (ICard by InstanceId, Player by Id). How many, each once and
+                // what a tap cost must add up to are the record's judgement
+                // (Done).
                 if (choiceCandidates == null || choiceKind == null)
                 {
                     throw new InvalidOperationException(
@@ -869,28 +681,7 @@ public sealed class RemoteAgent : IPlayerAgent
                             throw new InvalidOperationException(
                                 $"ChoiceCommand selected {id}, which is not in the offered candidate set.");
                         }
-                        if (picked.Any(p => ReferenceEquals(p, match)))
-                        {
-                            throw new InvalidOperationException(
-                                $"ChoiceCommand selected {id} more than once.");
-                        }
                         picked.Add(match);
-                    }
-                    // ChoiceRequest.Min / Max. An optional choice may pick none;
-                    // a minimum larger than the pool needs only the whole pool
-                    // (choose as many as possible).
-                    if (_pendingChoiceBounds is var (min, max))
-                    {
-                        var required = Math.Min(min, choiceCandidates.Count);
-                        if (picked.Count < required || picked.Count > max)
-                        {
-                            throw new InvalidOperationException(
-                                $"ChoiceCommand picked {picked.Count}; it must pick between {required} and {max}.");
-                        }
-                    }
-                    foreach (var p in picked)
-                    {
-                        if (p is int modeIdx) RejectUnavailableMode(modeIdx, modeUnavailable);
                     }
                     result = picked;
                 }
@@ -914,10 +705,10 @@ public sealed class RemoteAgent : IPlayerAgent
         _ => throw new InvalidOperationException("CancelCastCommand is not accepted at this prompt."),
     };
 
-    /// <summary>CR 601.2 — this player is casting a spell right now (it is on
-    /// the stack as being cast), so a casting prompt may be cancelled.</summary>
-    private bool CastInProgress(GameContext? ctx) =>
-        ctx?.Stack.BeingCast.Any(c => ReferenceEquals(c.Caster, _player)) == true;
+    /// <summary>CR 601.2 / 602.2b — this player is announcing a spell or
+    /// ability right now (<see cref="GameContext.IsAnnouncing"/>), so a prompt
+    /// of it may be cancelled.</summary>
+    private bool CastInProgress(GameContext? ctx) => ctx?.IsAnnouncing(_player) == true;
 
     private static Type[] WithCancel(bool cancellable, Type kind) =>
         cancellable ? new[] { kind, typeof(CancelCastCommand) } : new[] { kind };
@@ -930,11 +721,25 @@ public sealed class RemoteAgent : IPlayerAgent
 
     private string? _notice;
 
-    private static Action Done<T>(object tcs, T value)
+    private Action Done<T>(object tcs, T value)
     {
+        if (_pendingJudge?.Invoke(value) is { IsLegal: false } check)
+        {
+            throw new InvalidOperationException($"That answer is not allowed: {check.Problem}.");
+        }
         var typed = (TaskCompletionSource<T>)tcs;
         return () => typed.SetResult(value);
     }
+
+    private void Judge<T>(Func<T, DecisionCheck> check) => _pendingJudge = answer => check((T)answer!);
+
+    private static DecisionContext Asks(DecisionReason reason) => new(reason);
+
+    /// <summary>The offered cards a command's ids name.</summary>
+    private static List<ICard> Offered(Dictionary<Guid, ICard> offered, IReadOnlyList<Guid> ids, string where) =>
+        ids.Select(id => offered.TryGetValue(id, out var card)
+            ? card
+            : throw new InvalidOperationException($"{where} references unknown instance {id}.")).ToList();
 
     // Synthetic ids for value options ("MAJIKOPT" + index): stable per prompt,
     // derived from the option's position, and never drawn from the game's id
@@ -944,41 +749,45 @@ public sealed class RemoteAgent : IPlayerAgent
     /// <summary>The id a <see cref="ChoiceCommand"/> sends for the option at
     /// <paramref name="index"/>: the card's instance id, the player's id, the
     /// stack spell's id, or a synthetic positional id for a value sentinel.</summary>
-    private static Guid ChoiceOptionId(object candidate, int index) => candidate switch
+    private Guid ChoiceOptionId(object candidate, int index) => candidate switch
     {
-        ICard card => card.InstanceId,
+        ICard card => StateSnapshotter.IdFor(card, _player),
         Player player => player.Id,
         Majik.Core.Spells.ISpell spell => spell.Id,
         _ => new Guid(index + 1, 0, 0, SyntheticOptionTail),
     };
 
-    private static ChoiceOptionDto DescribeChoiceOption(object candidate, int index, Func<object, string?>? label, Player viewer)
+    private ChoiceOptionDto DescribeChoiceOption(object candidate, int index, Func<object, string?>? label)
     {
-        var custom = label?.Invoke(candidate);
+        // CR 708.2 / 406.3 — a label made from the card could name one this
+        // player may not look at.
+        var shown = candidate is Majik.Core.Spells.ISpell { Card: var spellCard } ? spellCard : candidate as ICard;
+        var custom = StateSnapshotter.IsFaceDownTo(shown, _player) ? null : label?.Invoke(candidate);
         return candidate switch
         {
-            ICard card => new ChoiceOptionDto(card.InstanceId, "Card", custom ?? StateSnapshotter.DisplayName(card, viewer)),
+            ICard card => new ChoiceOptionDto(ChoiceOptionId(card, index), "Card", custom ?? StateSnapshotter.DisplayName(card, _player)),
             Player player => new ChoiceOptionDto(player.Id, "Player", custom ?? player.Name),
-            Majik.Core.Spells.ISpell spell => new ChoiceOptionDto(spell.Id, "Spell", custom ?? spell.Card.Name),
+            Majik.Core.Spells.ISpell spell => new ChoiceOptionDto(spell.Id, "Spell", custom ?? StateSnapshotter.DisplayName(spell.Card, _player)),
             _ => new ChoiceOptionDto(ChoiceOptionId(candidate, index), "Value", custom ?? candidate.ToString() ?? ""),
         };
     }
 
     // PLAN 01 (Slice C) — match a ChoiceCommand instance id to a candidate
     // object (cards carry InstanceId, players carry Id).
-    private static bool CandidateMatchesId(object candidate, Guid id) => candidate switch
+    private bool CandidateMatchesId(object candidate, Guid id) => candidate switch
     {
-        ICard card => card.InstanceId == id,
+        ICard card => StateSnapshotter.IdFor(card, _player) == id,
         Player player => player.Id == id,
         Majik.Core.Stack.IStackObject stackObject => stackObject.Id == id,
         _ => false,
     };
 
     // CR 601.2d — the wire id for a divide-damage target token: a permanent /
-    // card target rides on its InstanceId; a player target on its Player.Id.
-    private static Guid DamageDivisionTargetId(object target) => target switch
+    // card target rides on the id this player knows it by; a player target on
+    // its Player.Id.
+    private Guid DamageDivisionTargetId(object target) => target switch
     {
-        ICard card => card.InstanceId,
+        ICard card => StateSnapshotter.IdFor(card, _player),
         Player player => player.Id,
         _ => Guid.Empty,
     };
@@ -1054,6 +863,64 @@ public sealed class RemoteAgent : IPlayerAgent
             ?? throw new InvalidOperationException($"No card found for instance {id}.");
     }
 
+    /// <summary>Whether a refusal may say which card was named: one of the
+    /// player's own cards that they can see. A command can carry any id, so a
+    /// card in a library or in another player's hand is never named back.</summary>
+    private bool MayName(ICard card) =>
+        card.Zone == Majik.Core.Zones.ZoneType.Battlefield
+            ? ReferenceEquals(card.Controller, _player)
+            : ReferenceEquals(card.Owner, _player)
+                && card.Zone is Majik.Core.Zones.ZoneType.Hand or Majik.Core.Zones.ZoneType.Graveyard
+                    or Majik.Core.Zones.ZoneType.Command;
+
+    // #4940 — CR 601.3 / 305.1 / 602.2: the engine does not trust a command
+    // that names a card. What may be done now is the list this prompt was
+    // built from (PromptDto.LegalActions); nothing else is accepted.
+    private InvalidOperationException NotOffered(string what, ICard card, string rule, string? why = null) =>
+        new($"{what} {(MayName(card) ? card.Name : "that card")} is not offered on this prompt ({rule})"
+            + (why is null ? "." : $": {why}."));
+
+    private InvalidOperationException CastNotOffered(ICard card, string? optionId)
+    {
+        var listed = _pendingCastOptions?.Where(o => o.Card.InstanceId == card.InstanceId)
+            .Select(o => $"'{o.Id}'").ToList();
+        return NotOffered(
+            optionId is null ? "Casting" : $"Cast option '{optionId}' for", card, "CR 601.3",
+            listed is { Count: > 0 } ? $"its listed cast options are {string.Join(", ", listed)}" : null);
+    }
+
+    private void RequireOfferedAbility(ICard source, Guid abilityId, string kind)
+    {
+        var legal = _pendingPayload?.LegalActions;
+        if (legal?.ActivatableAbilities.Any(a => a.PermanentInstanceId == source.InstanceId
+                && a.AbilityId == abilityId && a.Kind == kind) == true)
+        {
+            return;
+        }
+        var why = MayName(source)
+            ? legal?.UnavailableAbilities?.FirstOrDefault(u =>
+                u.PermanentInstanceId == source.InstanceId && u.AbilityId == abilityId)?.Reason
+            : null;
+        throw NotOffered($"That {kind.ToLowerInvariant()} ability of", source, "CR 602.2, 605.3a, 606.3", why);
+    }
+
+    /// <summary>The command kinds that answer a listed action.</summary>
+    private static IEnumerable<Type> KindsListed(LegalActionsDto? legal)
+    {
+        if (legal is null) yield break;
+        if (legal.PlayableLandIds.Count > 0) yield return typeof(PlayLandCommand);
+        if (legal.CastableCardIds.Count > 0) yield return typeof(CastSpellCommand);
+        foreach (var kind in legal.ActivatableAbilities.Select(a => a.Kind).Distinct())
+        {
+            yield return kind switch
+            {
+                PriorityLegalActions.ManaKind => typeof(ActivateManaAbilityCommand),
+                PriorityLegalActions.LoyaltyKind => typeof(ActivateLoyaltyAbilityCommand),
+                _ => typeof(ActivateAbilityCommand),
+            };
+        }
+    }
+
     /// <summary>
     /// Layer service used by <see cref="PriorityLegalActions"/> to discover
     /// layer-granted / retyped mana abilities (CR 305.6). Set by
@@ -1074,16 +941,13 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             throw new InvalidOperationException("A prompt is already pending.");
         }
-        _pendingPayload = new PromptPayload(LegalActions: BuildLegalActionsHint(ctx));
+        _pendingPayload = new PromptPayload(LegalActions: BuildLegalActions(ctx));
         _pendingPriorityContext = ctx;
-        var kinds = PriorityKinds.Build(ctx);
-        // CR 601.2 — a cast offered from another zone (flashback, exile) or
-        // only through an alternative cost is a cast the player may submit
-        // even when nothing in hand is castable for its printed cost.
-        if (_pendingCastOptions is { Count: > 0 } && !kinds.Contains(typeof(CastSpellCommand)))
-        {
-            kinds = kinds.Append(typeof(CastSpellCommand)).ToArray();
-        }
+        AfterPriorityPromptStagedForTest?.Invoke();
+        // CR 117.1 — every listed action can be submitted, also when the
+        // coarse kinds miss it (a cast from the graveyard, a land from exile).
+        var kinds = PriorityKinds.Build(ctx)
+            .Union(KindsListed(_pendingPayload.LegalActions)).ToArray();
         try
         {
             return Prompt<PriorityAction>(ct, kinds);
@@ -1097,10 +961,15 @@ public sealed class RemoteAgent : IPlayerAgent
         }
     }
 
-    /// <summary>The legal actions are a hint: a fault building them (beyond the
-    /// per-card containment inside <see cref="PriorityLegalActions.Build"/>)
-    /// ships the prompt without the list instead of faulting the game.</summary>
-    private LegalActionsDto? BuildLegalActionsHint(GameContext ctx)
+    /// <summary>Test seam: runs on the game's flow while a priority prompt is
+    /// being built, before it is published (#4176).</summary>
+    internal Action? AfterPriorityPromptStagedForTest { get; set; }
+
+    /// <summary>A fault building the legal actions (beyond the per-card
+    /// containment inside <see cref="PriorityLegalActions.Build"/>) ships the
+    /// prompt without the list instead of faulting the game; with no list only
+    /// passing is accepted (#4940).</summary>
+    private LegalActionsDto? BuildLegalActions(GameContext ctx)
     {
         _pendingCastOptions = null;
         try
@@ -1128,9 +997,8 @@ public sealed class RemoteAgent : IPlayerAgent
     /// players. This override stashes the required count on the prompt
     /// payload (so the portal can render the "bottom N card(s)" label and
     /// gate to exactly N) and awaits a <see cref="ChooseCardsToBottomCommand"/>
-    /// back from the client. The command's <c>CardInstanceIds</c> are
-    /// validated against the count + the player's hand in
-    /// <see cref="Resolve"/> before the cards are bottomed.
+    /// back from the client, judged as the <see cref="ChooseSome{T}"/> it
+    /// answers before the cards are bottomed.
     /// </summary>
     public Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(GameContext ctx, IReadOnlyList<ICard> hand, int countToBottom, CancellationToken ct = default)
     {
@@ -1141,18 +1009,20 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             throw new InvalidOperationException("A prompt is already pending.");
         }
-        _pendingBottomCount = countToBottom;
+        Judge<IReadOnlyList<ICard>>(new ChooseSome<ICard>(
+            _player, Asks(DecisionReason.MulliganBottom), hand, countToBottom, countToBottom).Check);
         _pendingPayload = new PromptPayload(
             Candidates: null,
             Label: countToBottom == 1 ? "bottom 1 card" : $"bottom {countToBottom} cards",
             BottomCount: countToBottom);
         try
         {
-            return Prompt<IReadOnlyList<ICard>>(ct, typeof(ChooseCardsToBottomCommand));
+            // A closed seat (CR 104.3a) puts its first cards on the bottom.
+            return Prompt<IReadOnlyList<ICard>>(() => hand.Take(countToBottom).ToList(), ct, typeof(ChooseCardsToBottomCommand));
         }
         catch
         {
-            _pendingBottomCount = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -1162,7 +1032,7 @@ public sealed class RemoteAgent : IPlayerAgent
     /// CR 115 / 601.2c / 603.3 — target prompt. The <paramref name="request"/>
     /// arrives from the shared targeting pipeline
     /// (<c>TargetCollection.CollectAsync</c>) with its
-    /// <see cref="TargetRequest.CandidateGatherer"/> already resolved into
+    /// target filter already resolved into
     /// <see cref="TargetRequest.LegalCandidates"/> (the "you control" / type
     /// restriction). We stash that legal pool (CR 608.2b recheck in
     /// <see cref="Resolve"/>) and ship the card candidates onto the prompt
@@ -1196,17 +1066,31 @@ public sealed class RemoteAgent : IPlayerAgent
             throw new InvalidOperationException("A prompt is already pending.");
         }
 
-        // The pipeline resolves the CandidateGatherer before calling us, but
-        // re-resolve defensively (ctx may differ) and union — ResolveCandidates
-        // returns LegalCandidates unchanged when there's no gatherer.
-        var candidates = request.ResolveCandidates(ctx);
+        // The prompt offers exactly these: the collection evaluated the spec,
+        // and an effect's own choice carries its objects.
+        var candidates = request.LegalCandidates;
         _pendingTargetCandidates = candidates;
+        // #4349 — fewer targets than needed is not refused here: it backs out a
+        // cast or activation (CR 601.2c, 732.1), and the channel, which knows
+        // whether that is open, judges it.
+        Judge<IReadOnlyList<object>>(
+            new ChooseTargets(_player, Asks(DecisionReason.Targets), request) { MayBackOut = true }.Check);
+
+        // #4349 — CR 115.1b / 601.2c / 602.2b: how many targets this
+        // requirement takes, and which requirement it is. Always shipped, so a
+        // client never has to guess the count ("up to one" = 0..1).
+        var targetsView = new TargetsViewDto(
+            MinTargets: request.MinTargets,
+            MaxTargets: request.MaxTargets,
+            RequirementIndex: request.RequirementIndex,
+            RequirementCount: request.RequirementCount);
+        _pendingPayload = new PromptPayload(TargetsView: targetsView);
 
         // Only ship a candidate payload when the request actually carries a
         // machine-readable pool (gatherer or static LegalCandidates). An empty
-        // pool → null payload, so the portal's existing "no candidates → free
-        // selection" behaviour is preserved for unrestricted requests and the
-        // Resolve recheck no-ops for them.
+        // pool → no candidate lists, so the portal's existing "no candidates →
+        // free selection" behaviour is preserved for unrestricted requests and
+        // the Resolve recheck no-ops for them.
         if (candidates.Count > 0)
         {
             var cardSnapshots = candidates
@@ -1241,7 +1125,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 Candidates: cardSnapshots.Count > 0 ? cardSnapshots : null,
                 Label: request.Description,
                 PlayerCandidates: playerSnapshots.Count > 0 ? playerSnapshots : null,
-                StackCandidates: stackSnapshots.Count > 0 ? stackSnapshots : null);
+                StackCandidates: stackSnapshots.Count > 0 ? stackSnapshots : null,
+                TargetsView: targetsView);
         }
 
         try
@@ -1251,6 +1136,7 @@ public sealed class RemoteAgent : IPlayerAgent
         catch
         {
             _pendingTargetCandidates = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -1268,30 +1154,28 @@ public sealed class RemoteAgent : IPlayerAgent
         GameContext ctx, ChoiceRequest req, CancellationToken ct = default)
         => ChooseCoreAsync(ctx, req, ct, label: null, decorate: null, cancellable: req?.Cancellable == true);
 
-    // The interface's "pick zero or one card" shims (ChooseFromHand /
-    // ChooseFromBattlefield / ChooseFromPile) document null as a decline the
-    // calling effect handles, but declare Min 1. Now that ChoiceCommand counts
-    // are enforced, the human seat states that contract explicitly (Optional)
-    // so an empty selection stays a legal decline. Same prompt and payload as
-    // the interface defaults; bots keep their own implementations.
+    // A card of a hand, of the battlefield or of a pile. The prompt says
+    // whether none may be taken, as the decision record does (#5199): a client
+    // reads a minimum of 0 to offer taking nothing. The prompt and payload are
+    // otherwise those of the baseline answers; bots keep their own.
     public Task<ICard?> ChooseFromHandAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
-        => PickOneOrNoneAsync("choose from hand", candidates, intent, ct);
+        Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
+        => PickCardAsync("choose from hand", candidates, optional, intent, ct);
 
     public Task<ICard?> ChooseFromBattlefieldAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct = default)
-        => PickOneOrNoneAsync("choose from battlefield", candidates, intent, ct);
+        Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default)
+        => PickCardAsync("choose from battlefield", candidates, optional, intent, ct);
 
     public Task<ICard?> ChooseFromPileAsync(
-        Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, BotIntent intent, CancellationToken ct = default)
-        => PickOneOrNoneAsync(pileLabel, candidates, intent, ct);
+        Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default)
+        => PickCardAsync(pileLabel, candidates, optional, intent, ct);
 
-    private async Task<ICard?> PickOneOrNoneAsync(
-        string description, IReadOnlyList<ICard> candidates, BotIntent intent, CancellationToken ct)
+    private async Task<ICard?> PickCardAsync(
+        string description, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct)
     {
         var req = new ChoiceRequest(
-            ChoiceKind.PickOne, description, Min: 1, Max: 1,
-            Candidates: candidates, Intent: intent, Optional: true);
+            ChoiceKind.PickOne, description, Min: optional ? 0 : 1, Max: 1,
+            Candidates: candidates, Intent: intent, Optional: optional);
         var chosen = await ChooseAsync(null!, req, ct).ConfigureAwait(false);
         return chosen.Count > 0 ? (ICard)chosen[0] : null;
     }
@@ -1302,7 +1186,8 @@ public sealed class RemoteAgent : IPlayerAgent
         CancellationToken ct,
         Func<object, string?>? label,
         Func<PromptPayload, PromptPayload>? decorate,
-        bool cancellable = false)
+        bool cancellable = false,
+        Func<IReadOnlyList<object>, DecisionCheck>? judge = null)
     {
         ArgumentNullException.ThrowIfNull(req);
         if (_pending != null)
@@ -1312,7 +1197,7 @@ public sealed class RemoteAgent : IPlayerAgent
         var live = req.ResolveCandidates(ctx);
         _pendingChoiceCandidates = live;
         _pendingChoiceKind = req.Kind;
-        _pendingChoiceBounds = (req.Optional ? 0 : req.Min, req.Max);
+        Judge(judge ?? new DeclarativeChoice(_player, Asks(DecisionReason.Declarative), req with { Candidates = live }).Check);
 
         // Ship the candidate cards + the choice descriptor onto the wire
         // payload (mirrors ChooseTargetsAsync). Without these the portal had
@@ -1338,7 +1223,7 @@ public sealed class RemoteAgent : IPlayerAgent
             .OfType<Player>()
             .Select(p => new Majik.Core.Api.Dtos.PlayerCandidateDto(p.Id, p.Name, p.LifeTotal))
             .ToList();
-        var options = live.Select((c, i) => DescribeChoiceOption(c, i, label, _player)).ToList();
+        var options = live.Select((c, i) => DescribeChoiceOption(c, i, label)).ToList();
         var payload = new PromptPayload(
             Candidates: cardSnapshots.Count > 0 ? cardSnapshots : null,
             Label: req.Description,
@@ -1354,7 +1239,7 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             _pendingChoiceCandidates = null;
             _pendingChoiceKind = null;
-            _pendingChoiceBounds = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -1372,20 +1257,23 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             throw new InvalidOperationException("A prompt is already pending.");
         }
+        Judge<int>(new ChooseNumber(_player, Asks(DecisionReason.X)).Check);
         _pendingPayload = new PromptPayload(MinX: 0, MaxX: AffordableMaxX(ctx, source));
         try
         {
             // Cancellable only while casting: the dispatcher announces a cast's
             // X with the card still in the zone it is cast from (hand,
             // graveyard, exile), or the card is already on the stack being
-            // cast. A source on the battlefield (an activation, an upkeep
+            // cast, or announcing an activation (ctx.ActivatingPlayer). A source on
+            // the battlefield otherwise (an upkeep
             // payment) or on the stack resolving (Harnessed Lightning) is not.
-            var casting = CastInProgress(ctx)
+            var casting = CastInProgress(ctx)  // a cast, or announcing an activation
                 || source.Zone is not (Majik.Core.Zones.ZoneType.Battlefield or Majik.Core.Zones.ZoneType.Stack);
             return Prompt<int>(ct, WithCancel(casting, typeof(ChooseXCommand)));
         }
         catch
         {
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -1421,6 +1309,20 @@ public sealed class RemoteAgent : IPlayerAgent
     }
 
     /// <summary>
+    /// #4425 — CR 616.1: the player orders the replacement effects; the
+    /// orders are offered as the options of a "choose one" prompt (each
+    /// option names the order and its outcome), so no new prompt kind.
+    /// </summary>
+    public Task<int> ChooseReplacementOrderAsync(
+        GameContext ctx,
+        IReadOnlyList<string> orders,
+        CancellationToken ct = default)
+        // Never part of announcing a spell or ability (it comes up as an event
+        // is about to happen: resolution, combat or paying a cost), so no
+        // cancel.
+        => ChooseModeAmongAsync(null!, orders, Array.Empty<string?>(), null, ct);
+
+    /// <summary>
     /// CR 700.2 — "choose one" modal prompt. Ships every mode
     /// (<see cref="PromptDto.ModeOptions"/>, index = the value
     /// <see cref="ChooseModeCommand.ModeIndex"/> accepts) with
@@ -1451,8 +1353,11 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             throw new InvalidOperationException("A prompt is already pending.");
         }
-        _pendingModeCount = modes.Count;
-        _pendingModeUnavailable = Enforced(unavailableReasons, modes.Count, min: 1);
+        var asked = new ChooseOption(_player, Asks(DecisionReason.Modes), modes)
+        {
+            Unavailable = Enforced(unavailableReasons, modes.Count, min: 1),
+        };
+        Judge<int>(index => asked.Check([index]));
         _pendingPayload = new PromptPayload(
             ModeOptions: ModeRows(modes, unavailableReasons), MinModes: 1, MaxModes: 1);
         try
@@ -1461,8 +1366,7 @@ public sealed class RemoteAgent : IPlayerAgent
         }
         catch
         {
-            _pendingModeCount = null;
-            _pendingModeUnavailable = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -1476,23 +1380,12 @@ public sealed class RemoteAgent : IPlayerAgent
             return new ModeOptionDto(i, text ?? "", why == null, why);
         }).ToList();
 
-    // The reasons are enforced only while enough modes remain choosable to
-    // answer at all. When too few do, the cast is illegal whatever is picked
-    // and is rewound at target collection (CR 601.2c), as before.
-    private static IReadOnlyList<string?>? Enforced(
-        IReadOnlyList<string?>? unavailable, int modeCount, int min)
+    // With fewer choosable modes than are needed the cast is illegal whatever is
+    // picked (CR 601.2c), so the prompt stays answerable: nothing is unavailable.
+    private static IReadOnlyList<string?>? Enforced(IReadOnlyList<string?> unavailable, int modeCount, int min)
     {
-        if (unavailable == null || unavailable.All(r => r == null)) return null;
         var choosable = Enumerable.Range(0, modeCount).Count(i => i >= unavailable.Count || unavailable[i] == null);
-        return choosable >= Math.Max(1, min) ? unavailable : null;
-    }
-
-    private static void RejectUnavailableMode(int index, IReadOnlyList<string?>? unavailable)
-    {
-        if (unavailable != null && index >= 0 && index < unavailable.Count && unavailable[index] is { } why)
-        {
-            throw new InvalidOperationException($"Mode {index} can't be chosen (CR 700.2): {why}");
-        }
+        return choosable >= min ? unavailable : null;
     }
 
     /// <summary>
@@ -1538,27 +1431,14 @@ public sealed class RemoteAgent : IPlayerAgent
             Candidates: Enumerable.Range(0, modes.Count).Cast<object>().ToList(),
             Intent: Majik.Core.Cards.BotIntent.None,
             Optional: false);
-        // Set inside decorate: it runs only once ChooseCoreAsync has checked no
-        // other prompt is pending, so a refused call never touches that prompt.
-        var stashed = false;
-        Task<IReadOnlyList<object>> prompt;
-        try
+        var asked = new ChooseOption(_player, Asks(DecisionReason.Modes), modes, min, max)
         {
-            prompt = ChooseCoreAsync(ctx, req, ct, cancellable: CastInProgress(ctx),
-                label: o => o is int i && i >= 0 && i < modes.Count ? modes[i] : null,
-                decorate: p =>
-                {
-                    _pendingModeUnavailable = Enforced(unavailableReasons, modes.Count, min);
-                    stashed = true;
-                    return p with { ModeOptions = ModeRows(modes, unavailableReasons), MinModes = min, MaxModes = max };
-                });
-        }
-        catch
-        {
-            if (stashed) _pendingModeUnavailable = null;
-            throw;
-        }
-        var chosen = await prompt.ConfigureAwait(false);
+            Unavailable = Enforced(unavailableReasons, modes.Count, min),
+        };
+        var chosen = await ChooseCoreAsync(ctx, req, ct, cancellable: CastInProgress(ctx),
+            label: o => o is int i && i >= 0 && i < modes.Count ? modes[i] : null,
+            decorate: p => p with { ModeOptions = ModeRows(modes, unavailableReasons), MinModes = min, MaxModes = max },
+            judge: picked => asked.Check(picked.Cast<int>().ToList())).ConfigureAwait(false);
 
         // Every accepted answer was validated (distinct offered ids, count in
         // [min, max]). The one unvalidated result is the empty decline handed
@@ -1583,15 +1463,19 @@ public sealed class RemoteAgent : IPlayerAgent
             throw new InvalidOperationException("A prompt is already pending.");
         }
         _pendingTriggerOrder = mine;
+        Judge<IReadOnlyList<ITriggeredAbility>>(
+            new ChooseOrder<ITriggeredAbility>(_player, Asks(DecisionReason.TriggerOrder), mine).Check);
         var entryIds = TriggerEntryIds(mine);
         _pendingPayload = new PromptPayload(TriggerOptions: mine.Select((t, i) => DescribeTrigger(t, entryIds[i])).ToList());
         try
         {
-            return Prompt<IReadOnlyList<ITriggeredAbility>>(ct, typeof(OrderTriggersCommand));
+            // A closed seat (CR 104.3a) keeps the order listed.
+            return Prompt<IReadOnlyList<ITriggeredAbility>>(() => mine, ct, typeof(OrderTriggersCommand));
         }
         catch
         {
             _pendingTriggerOrder = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -1600,12 +1484,14 @@ public sealed class RemoteAgent : IPlayerAgent
     // CR 603.3b — wire row for one trigger. Text = the trigger's effect text
     // (joined) when the ability carries any, else "<source> trigger" (the same
     // fallback StateSnapshotter uses for a trigger on the stack).
-    private static TriggerOptionDto DescribeTrigger(ITriggeredAbility trigger, Guid entryId)
+    private TriggerOptionDto DescribeTrigger(ITriggeredAbility trigger, Guid entryId)
     {
         var sourceCard = trigger.Source as ICard;
-        var sourceName = sourceCard?.Name ?? "";
-        var text = EventPayloadBuilder.TriggerText(trigger);
-        return new TriggerOptionDto(entryId, sourceCard?.InstanceId, sourceName, text);
+        var hidden = StateSnapshotter.IsFaceDownTo(sourceCard, _player);
+        var sourceName = hidden ? StateSnapshotter.DisplayName(sourceCard, _player) : sourceCard?.Name ?? "";
+        var text = hidden ? "triggered ability" : EventPayloadBuilder.TriggerText(trigger);
+        return new TriggerOptionDto(entryId,
+            sourceCard is null ? null : StateSnapshotter.IdFor(sourceCard, _player), sourceName, text);
     }
 
     /// <summary>
@@ -1639,18 +1525,19 @@ public sealed class RemoteAgent : IPlayerAgent
         return ids;
     }
 
-    /// <summary>CR 601.2g-h — the mana prompt, naming what it pays for on
+    /// <summary>CR 601.2g-h — the payment prompt: what it pays for, the
+    /// engine's proposal and what a plan of the player's own can name, on
     /// <see cref="PromptDto.ManaPayment"/>.</summary>
-    public Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
     {
-        ArgumentNullException.ThrowIfNull(cost);
-        ArgumentNullException.ThrowIfNull(subject);
+        ArgumentNullException.ThrowIfNull(request);
         if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
-        _pendingManaRefusal = subject.Refusal;
+        _pendingPayment = request;
+        var cost = request.Mana;
         // #3916 — built here, for the seat that shows the prompt; a bot never
         // builds it.
-        var options = subject.Options?.Invoke();
+        var options = request.Options;
         _pendingPhyrexianPips = cost.PhyrexianPips;
         var phyrexian = cost.PhyrexianPips.Count == 0 ? null
             : cost.PhyrexianPips.Select(c => "{" + c switch
@@ -1661,25 +1548,91 @@ public sealed class RemoteAgent : IPlayerAgent
                 Majik.Core.ValueObjects.ManaColor.Red => "R",
                 _ => "G",
             } + "/P}").ToList();
+
+        // CR 106.6, 605.3a — what a plan can name: each kind of unit, floating
+        // or made by an ability the player could activate, under a key.
+        var abilities = request.Abilities;
+        var floating = _player.ManaPool.Units;
+        _pendingUnits = new Dictionary<string, Majik.Core.Mana.ManaUnit>();
+        var keys = new Dictionary<Majik.Core.Mana.ManaUnit, string>();
+        foreach (var unit in floating.Concat(abilities.SelectMany(a => a.Makes)))
+        {
+            if (keys.ContainsKey(unit)) continue;
+            var key = "u" + keys.Count;
+            keys[unit] = key;
+            _pendingUnits[key] = unit;
+        }
+        var units = keys.Select(k => new ManaUnitDto(
+            k.Value, Majik.Core.Payments.CostSymbol.Of(k.Key.Color).ToString(),
+            k.Key.Source == default ? null : k.Key.Source.CardId,
+            floating.Count(u => u.Equals(k.Key)), k.Key.Restriction?.Description, k.Key.Rider?.Description)).ToList();
+        var abilityOptions = abilities.Select(a => new ManaAbilityOptionDto(
+            StateSnapshotter.IdFor(a.Source, _player), a.Use.Ability, a.Ability.ManaGenerated.ToBraceString(),
+            a.Makes.Select(u => keys[u]).ToList(), a.Ability.CostSacrificesOrDiscards)).ToList();
+
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
-            subject.StackEntryId, subject.Source.InstanceId,
-            StateSnapshotter.DisplayName(subject.Source, _player),
-            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool), subject.AutoPayAvailable && options?.AutoPayUnavailable is null,
-            options?.Sources.Select(o => new ManaSourceOptionDto(
-                o.Source.InstanceId, StateSnapshotter.DisplayName(o.Source, _player),
+            request.StackEntryId, request.Source is { } paying ? StateSnapshotter.IdFor(paying, _player) : Guid.Empty,
+            request.Source is { } source ? StateSnapshotter.DisplayName(source, _player) : request.Cost.What,
+            cost.ToBraceString(), cost.RemainingAfter(_player.ManaPool.Counts), request.AutoPayAvailable && options.AutoPayUnavailable is null,
+            options.Sources.Select(o => new ManaSourceOptionDto(
+                StateSnapshotter.IdFor(o.Source, _player), StateSnapshotter.DisplayName(o.Source, _player),
                 o.Produces, o.SpendsPermanent, o.CostNote)).ToList(),
-            options?.AutoPayUnavailable is { } why ? ToDto(why) : null,
+            options.AutoPayUnavailable is { } why ? ToDto(why) : null,
             phyrexian, phyrexian is null ? null : _player.LifeTotal,
-            options?.AutoPayCosts));
+            options.AutoPayCosts,
+            request.Proposal is { } proposal ? ToDto(proposal, keys) : null,
+            units, abilityOptions));
         try
         {
-            return ChooseManaSourcesAsync(ctx, cost, ct);
+            // CR 601.2 / CR 727 — CancelCastCommand is offered alongside
+            // ChooseManaCommand at the cost-payment prompt so the remote
+            // (human) player can back out before any mana is spent.
+            return Prompt<Majik.Core.Payments.PaymentAnswer>(ct, typeof(ChooseManaCommand), typeof(CancelCastCommand));
         }
         catch
         {
             _pendingPayload = null;
             throw;
         }
+    }
+
+    /// <summary>A plan as the wire carries it: each unit by its key on this
+    /// prompt, each Phyrexian pip paid with life by its index.</summary>
+    private PaymentPlanDto ToDto(Majik.Core.Payments.PaymentPlan plan, Dictionary<Majik.Core.Mana.ManaUnit, string> keys)
+    {
+        var pips = _pendingPhyrexianPips.ToList();
+        var life = new List<int>();
+        foreach (var color in plan.LifePips)
+        {
+            var index = Enumerable.Range(0, pips.Count).FirstOrDefault(i => pips[i] == color && !life.Contains(i), -1);
+            if (index >= 0) life.Add(index);
+        }
+        return new PaymentPlanDto(
+            plan.Activations.Select(a => new ManaAbilityUseDto(a.Source.CardId, a.Ability)).ToList(),
+            plan.Assignments.Where(a => keys.ContainsKey(a.Unit))
+                .Select(a => new UnitAssignmentDto(keys[a.Unit], a.Pays.ToString())).ToList(),
+            life.Count == 0 ? null : life);
+    }
+
+    /// <summary>The plan <paramref name="dto"/> names, for the open prompt.
+    /// A plan that names no units leaves them to the engine.</summary>
+    private Majik.Core.Payments.PaymentPlan ToPlan(PaymentPlanDto dto, Majik.Core.Payments.PaymentRequest request)
+    {
+        var activations = (dto.Activations ?? Array.Empty<ManaAbilityUseDto>())
+            .Select(a => Majik.Core.Payments.ManaAbilityUse.Of(ResolveCard(a.PermanentId), a.Ability)).ToList();
+        var life = PhyrexianLifeColors(dto.PhyrexianLifePips) ?? Array.Empty<Majik.Core.ValueObjects.ManaColor>();
+        if (dto.Assignments is null) return request.PlanWith(activations, life);
+        var assignments = dto.Assignments.Select(a =>
+        {
+            if (!_pendingUnits.TryGetValue(a.Unit, out var unit))
+                throw new InvalidOperationException($"This prompt lists no unit of mana '{a.Unit}'.");
+            if (!Majik.Core.Payments.CostSymbol.TryParse(a.Pays, out var pays))
+                throw new InvalidOperationException($"'{a.Pays}' is not a symbol a unit of mana pays; use {{W}}, {{U}}, {{B}}, {{R}}, {{G}}, {{C}} or {{1}}.");
+            return new Majik.Core.Payments.UnitAssignment(unit, pays);
+        });
+        return new Majik.Core.Payments.PaymentPlan(
+            [.. activations], [.. assignments],
+            [.. life.Select(c => (Majik.Core.Payments.NonManaChoice)new Majik.Core.Payments.PhyrexianLife(c))]);
     }
 
     /// <summary>CR 107.4f — the colours of the open prompt's Phyrexian pips that
@@ -1696,15 +1649,11 @@ public sealed class RemoteAgent : IPlayerAgent
         return indexes.Select(i => _pendingPhyrexianPips[i]).ToList();
     }
 
-    private static ManaPaymentProblemDto ToDto(Majik.Core.Costs.ManaPaymentProblem problem) =>
-        new(problem.Kind.ToString(), problem.Sources.Select(s => s.InstanceId).ToList(), problem.Text);
+    private ManaPaymentProblemDto ToDto(Majik.Core.Costs.ManaPaymentProblem problem) =>
+        new(problem.Kind.ToString(), problem.Sources.Select(s => StateSnapshotter.IdFor(s, _player)).ToList(), problem.Text);
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        // CR 601.2 / CR 727 — CancelCastCommand is offered alongside
-        // ChooseManaCommand at the cost-payment prompt so the remote
-        // (human) player can back out before any mana is spent. The
-        // resolver translates Cancelled → no-op cast at the dispatch site.
-        => Prompt<ManaPayment>(ct, typeof(ChooseManaCommand), typeof(CancelCastCommand));
+    // The id this player knows a permanent by (CR 708.2).
+    private Guid Known(Permanent permanent) => StateSnapshotter.IdFor(permanent, _player);
 
     /// <summary>
     /// CR 508.1a — declare-attackers prompt. Ships the engine-computed
@@ -1721,23 +1670,29 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             throw new InvalidOperationException("A prompt is already pending.");
         }
-        var players = ctx?.AllPlayers is { Count: > 0 } all ? all : new[] { _player };
-        var defender = players.FirstOrDefault(p => !ReferenceEquals(p, _player));
-        var restrictions = Majik.Core.Combat.AttackRestrictionRegistryProvider.Current;
-        var defenderIds = Majik.Core.Combat.CombatDeclarationRules.LegalDefenders(_player, players)
-            .Select(d => d is Player pl ? pl.Id : ((ICard)d).InstanceId)
-            .ToList();
-        var mustAttack = Majik.Core.Combat.CombatDeclarationRules.MustAttack(eligibleAttackers, _player, players, Layers, restrictions);
+        // The engine's request; a caller that only has the eligible creatures
+        // gets one built from them.
+        var request = ctx?.AttackDeclaration ?? new Majik.Core.Combat.AttackRequest(
+            _player, eligibleAttackers, ctx?.AllPlayers is { Count: > 0 } all ? all : new[] { _player },
+            Layers, Majik.Core.Combat.AttackRestrictionRegistryProvider.Current);
+        var mustAttack = request.MustAttack;
         _pendingPayload = new PromptPayload(
-            EligibleAttackerIds: eligibleAttackers.Select(p => p.InstanceId).ToList(),
-            AttackOptions: eligibleAttackers.Select(p => new AttackOptionDto(
-                p.InstanceId,
-                defenderIds,
-                mustAttack.Contains(p),
-                Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword))).ToList(),
-            RequirementsToObey: Majik.Core.Combat.CombatDeclarationRules.MaxAttackRequirements(
-                eligibleAttackers, _player, players, Layers, restrictions));
-        _pendingCombat = new CombatPromptState(eligibleAttackers, Array.Empty<Permanent>(), players, defender, restrictions);
+            EligibleAttackerIds: eligibleAttackers.Select(Known).ToList(),
+            AttackOptions: eligibleAttackers.Select(p =>
+            {
+                // CR 508.1b, 802.3 — each creature's own defenders.
+                var defenders = request.DefendersFor(p);
+                return new AttackOptionDto(
+                    Known(p),
+                    defenders.Select(d => d is Player pl ? pl.Id : StateSnapshotter.IdFor((ICard)d, _player)).ToList(),
+                    mustAttack.Contains(p),
+                    Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword),
+                    defenders.Select(d => request.RequirementsObeyed(p, d)).ToList());
+            }).ToList(),
+            RequirementsToObey: request.RequirementsToObey);
+        // A context with no opponent (a caller outside a game) has nothing to
+        // judge a defender against.
+        _pendingAttack = request.Players.Any(p => !ReferenceEquals(p, _player)) ? request : null;
         try
         {
             return Prompt<CombatPlan>(ct, typeof(DeclareAttackersCommand));
@@ -1745,7 +1700,7 @@ public sealed class RemoteAgent : IPlayerAgent
         catch
         {
             _pendingPayload = null;
-            _pendingCombat = null;
+            _pendingAttack = null;
             throw;
         }
     }
@@ -1764,21 +1719,22 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             throw new InvalidOperationException("A prompt is already pending.");
         }
+        var request = ctx?.BlockDeclaration
+            ?? new Majik.Core.Combat.BlockRequest(_player, attackers, eligibleBlockers, Layers);
         var legal = Majik.Core.Combat.CombatDeclarationRules.LegalBlocks(attackers, eligibleBlockers, Layers);
         _pendingPayload = new PromptPayload(
-            AttackerIds: attackers.Select(p => p.InstanceId).ToList(),
-            EligibleBlockerIds: eligibleBlockers.Select(p => p.InstanceId).ToList(),
+            AttackerIds: attackers.Select(Known).ToList(),
+            EligibleBlockerIds: eligibleBlockers.Select(Known).ToList(),
             BlockOptions: eligibleBlockers.Where(legal.ContainsKey).Select(b => new BlockOptionDto(
-                b.InstanceId,
-                legal[b].Select(a => a.InstanceId).ToList(),
+                Known(b),
+                legal[b].Select(Known).ToList(),
                 Majik.Core.Combat.CombatDeclarationRules.HasMarker(b, Majik.Core.Combat.CombatDeclarationRules.CantBlockAloneKeyword))).ToList(),
             AttackerBlockRules: attackers.Select(a => new AttackerBlockRuleDto(
-                a.InstanceId,
+                Known(a),
                 Majik.Core.Combat.CombatDeclarationRules.MinBlockers(a),
                 Majik.Core.Combat.CombatAbilities.MustBeBlockedByAllAble(a))).ToList(),
-            RequirementsToObey: Majik.Core.Combat.CombatDeclarationRules.MaxBlockRequirements(attackers, eligibleBlockers, Layers));
-        _pendingCombat = new CombatPromptState(
-            eligibleBlockers, attackers, ctx?.AllPlayers ?? Array.Empty<Player>(), _player, null);
+            RequirementsToObey: request.RequirementsToObey);
+        _pendingBlock = request;
         try
         {
             return Prompt<BlockPlan>(ct, typeof(DeclareBlockersCommand));
@@ -1786,7 +1742,7 @@ public sealed class RemoteAgent : IPlayerAgent
         catch
         {
             _pendingPayload = null;
-            _pendingCombat = null;
+            _pendingBlock = null;
             throw;
         }
     }
@@ -1828,32 +1784,20 @@ public sealed class RemoteAgent : IPlayerAgent
         return Checked(new CombatPlan(decls));
     }
 
-    /// <summary>CR 508.1 — an illegal attack (a restriction broken or a
-    /// must-attack creature left home) is rejected with the reason; the
-    /// prompt stays open.</summary>
-    private CombatPlan Checked(CombatPlan plan)
-    {
-        if (_pendingCombat is { Defender: { } defender } s
-            && Majik.Core.Combat.CombatDeclarationRules.ValidateAttacks(
-                plan, s.Eligible, _player, defender, s.Players, Layers, s.Restrictions) is { } reason)
-        {
-            throw new InvalidOperationException($"Illegal attack: {reason}");
-        }
-        return plan;
-    }
+    /// <summary>CR 508.1 — an illegal attack (a restriction broken, a
+    /// must-attack creature left home, a cost that can't be paid) is rejected
+    /// with the reason; the prompt stays open.</summary>
+    private CombatPlan Checked(CombatPlan plan) =>
+        _pendingAttack?.Check(plan) is { } reason
+            ? throw new InvalidOperationException($"Illegal attack: {reason}")
+            : plan;
 
-    /// <summary>CR 509.1 — an illegal block (a restriction broken or a
-    /// requirement unmet) is rejected with the reason; the prompt stays
-    /// open.</summary>
-    private BlockPlan Checked(BlockPlan plan)
-    {
-        if (_pendingCombat is { } s
-            && Majik.Core.Combat.CombatDeclarationRules.ValidateBlocks(plan, s.Attackers, s.Eligible, Layers) is { } reason)
-        {
-            throw new InvalidOperationException($"Illegal block: {reason}");
-        }
-        return plan;
-    }
+    /// <summary>CR 509.1 — an illegal block is rejected with the reason; the
+    /// prompt stays open.</summary>
+    private BlockPlan Checked(BlockPlan plan) =>
+        _pendingBlock?.Check(plan) is { } reason
+            ? throw new InvalidOperationException($"Illegal block: {reason}")
+            : plan;
 
     private static bool IsEffectivelyCreature(ICard card) => card is Permanent p && p.IsEffectivelyCreature();
 
@@ -1905,7 +1849,7 @@ public sealed class RemoteAgent : IPlayerAgent
 
         // Fall back to planeswalker on the battlefield.
         var card = _cardLookup?.Invoke(defenderId);
-        if (card is Majik.Core.Cards.Planeswalker pw) return pw;
+        if (card is Majik.Core.Cards.Permanent pw && pw.IsEffectivePlaneswalker()) return pw;
 
         throw new InvalidOperationException(
             $"Defender {defenderId} is neither a known player nor a Planeswalker.");
@@ -1943,16 +1887,21 @@ public sealed class RemoteAgent : IPlayerAgent
         }
         var snapshots = peeked.Select(StateSnapshotter.SnapshotCard).ToList();
         _pendingScryPeeked = peeked;
+        var asked = new Separate(_player, Asks(DecisionReason.Scry), peeked);
+        Judge<ScryAction.ScryDecision>(scry => asked.Check(new Separation(scry.TopOrder, scry.ToBottom)));
         _pendingPayload = new PromptPayload(
             Label: peeked.Count == 1 ? "scry 1" : $"scry {peeked.Count}",
             ScryView: snapshots);
         try
         {
-            return Prompt<ScryAction.ScryDecision>(ct, typeof(ChooseScryCommand));
+            // A closed seat (CR 104.3a) leaves the cards on top as they are.
+            return Prompt<ScryAction.ScryDecision>(
+                () => new ScryAction.ScryDecision(Array.Empty<ICard>(), peeked), ct, typeof(ChooseScryCommand));
         }
         catch
         {
             _pendingScryPeeked = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -1987,6 +1936,9 @@ public sealed class RemoteAgent : IPlayerAgent
         }
         var snapshots = peeked.Select(StateSnapshotter.SnapshotCard).ToList();
         _pendingSurveilPeeked = peeked;
+        var asked = new Separate(_player, Asks(DecisionReason.Surveil), peeked);
+        Judge<SurveilAction.SurveilDecision>(
+            surveil => asked.Check(new Separation(surveil.TopOrder, surveil.ToGraveyard)));
         _pendingPayload = new PromptPayload(
             Candidates: null,
             Label: peeked.Count == 1 ? "surveil 1" : $"surveil {peeked.Count}",
@@ -1994,11 +1946,14 @@ public sealed class RemoteAgent : IPlayerAgent
             SurveilView: snapshots);
         try
         {
-            return Prompt<SurveilAction.SurveilDecision>(ct, typeof(ChooseSurveilCommand));
+            // A closed seat (CR 104.3a) leaves the cards on top as they are.
+            return Prompt<SurveilAction.SurveilDecision>(
+                () => new SurveilAction.SurveilDecision(Array.Empty<ICard>(), peeked), ct, typeof(ChooseSurveilCommand));
         }
         catch
         {
             _pendingSurveilPeeked = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -2014,14 +1969,40 @@ public sealed class RemoteAgent : IPlayerAgent
     /// <see cref="ChooseLibraryPickCommand"/> back from the client. The
     /// command's <c>SelectedInstanceId</c> is resolved against the
     /// candidate set in <see cref="Resolve"/>; a <see langword="null"/>
-    /// id models the legal "find nothing" branch.
+    /// id models "find nothing", refused where
+    /// <paramref name="optional"/> is false.
     /// </summary>
     public Task<ICard?> ChooseLibraryPickAsync(
         GameContext? ctx,
         IReadOnlyList<ICard> candidates,
+        string kindLabel, bool optional,
+        CancellationToken ct = default) =>
+        // Asked with no word of what the player looks at: only what may be
+        // taken is shown (CR 401.2).
+        PromptLibraryPick(
+            new ChooseOne<ICard>(_player, Asks(DecisionReason.LibrarySearch), candidates, optional),
+            candidates, searchedLibraryOf: null, kindLabel, ct);
+
+    // The record of a library pick says what the player looks at: the library
+    // searched (CR 701.23a), which under player control (CR 720.1) is not this
+    // seat's own, or only the cards an effect shows them (CR 701.20e).
+    Task<ICard?> Majik.Core.Decisions.ILibraryPickScreen.ShowLibraryPickAsync(
+        GameContext view, ChooseOne<ICard> pick, CancellationToken ct) =>
+        PromptLibraryPick(
+            pick,
+            pick.Shown ?? pick.Options,
+            pick.Context.Reason == DecisionReason.LibrarySearch ? pick.For.Id : null,
+            pick.Context.Prompt,
+            ct);
+
+    private Task<ICard?> PromptLibraryPick(
+        ChooseOne<ICard> asked,
+        IReadOnlyList<ICard> shown,
+        Guid? searchedLibraryOf,
         string kindLabel,
-        CancellationToken ct = default)
+        CancellationToken ct)
     {
+        var candidates = asked.Options;
         ArgumentNullException.ThrowIfNull(candidates);
         // Stash candidates + payload BEFORE Prompt invokes PromptRequested
         // observers — GameFacade.BuildPrompt reads PendingPayload
@@ -2035,27 +2016,25 @@ public sealed class RemoteAgent : IPlayerAgent
             throw new InvalidOperationException("A prompt is already pending.");
         }
         var snapshots = candidates.Select(StateSnapshotter.SnapshotCard).ToList();
-        // CR 701.19a — while a player is searching their library, that player
-        // may look at it. Snapshot the full library (top-to-bottom order) so
-        // the portal can render a deck-flip view with candidates highlighted
-        // and ineligible cards muted. The prompt is published only to the
-        // searching player (per-recipient SignalR routing), so the opponent
-        // never sees the library order.
-        var libraryView = _player.Zones.Library.GetCards()
-            .Select(StateSnapshotter.SnapshotCard)
-            .ToList();
         _pendingLibraryCandidates = candidates;
+        Judge<ICard?>(asked.Check);
         _pendingPayload = new PromptPayload(
             Candidates: snapshots,
             Label: kindLabel,
-            LibraryView: libraryView);
+            LibraryView: shown.Select(StateSnapshotter.SnapshotCard).ToList(),
+            SearchedLibraryOf: searchedLibraryOf,
+            // The minimum says whether taking nothing is allowed (#5199).
+            ChoiceView: new ChoiceViewDto(ChoiceKind.PickOne.ToString(), asked.Optional ? 0 : 1, 1));
         try
         {
-            return Prompt<ICard?>(ct, typeof(ChooseLibraryPickCommand));
+            // A closed seat (CR 104.3a) finds nothing (CR 701.23b), or takes
+            // the record's fallback where a card must be taken.
+            return Prompt<ICard?>(() => asked.Fallback, ct, typeof(ChooseLibraryPickCommand));
         }
         catch
         {
             _pendingLibraryCandidates = null;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -2103,7 +2082,7 @@ public sealed class RemoteAgent : IPlayerAgent
         var revealedSnapshots = revealed.Select(StateSnapshotter.SnapshotCard).ToList();
         var eligibleIds = new HashSet<Guid>(eligible.Select(c => c.InstanceId));
         _pendingRevealedEligible = eligible;
-        _pendingRevealedOptional = optional;
+        Judge<ICard?>(new ChooseOne<ICard>(_player, Asks(DecisionReason.FromRevealed), eligible, optional).Check);
         _pendingPayload = new PromptPayload(
             Candidates: null,
             Label: label,
@@ -2117,12 +2096,13 @@ public sealed class RemoteAgent : IPlayerAgent
                 Label: label));
         try
         {
-            return Prompt<ICard?>(ct, typeof(ChooseFromRevealedCommand));
+            // A closed seat (CR 104.3a) takes none, or the first it must take.
+            return Prompt<ICard?>(() => optional ? null : eligible.FirstOrDefault(), ct, typeof(ChooseFromRevealedCommand));
         }
         catch
         {
             _pendingRevealedEligible = null;
-            _pendingRevealedOptional = false;
+            _pendingJudge = null;
             _pendingPayload = null;
             throw;
         }
@@ -2136,6 +2116,40 @@ public sealed class RemoteAgent : IPlayerAgent
     /// </summary>
     public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
         => ChooseYesNoAsync(ctx, offer.Question, offer.SourceName, ct);
+
+    /// <summary>
+    /// #3983 — CR 201.3: the person may name any card. The prompt carries
+    /// <see cref="CardNameViewDto"/> (the names they have seen, and whether a land's
+    /// name is allowed); they search with <see cref="GameFacade.SearchCardNames"/>
+    /// and answer with <see cref="ChooseCardNameCommand"/>.
+    /// </summary>
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, CardNameRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (_pending != null) throw new InvalidOperationException("A prompt is already pending.");
+        _pendingPayload = new PromptPayload(
+            Label: request.Label,
+            CardNameView: new CardNameViewDto(request.Label, request.Suggested, request.NonlandOnly, request.SourceCardName));
+        try
+        {
+            // A closed seat (CR 104.3a) names the first suggestion.
+            return Prompt<string>(
+                () => request.Suggested.Count > 0 ? request.Suggested[0] : string.Empty, ct, typeof(ChooseCardNameCommand));
+        }
+        catch
+        {
+            _pendingPayload = null;
+            throw;
+        }
+    }
+
+    /// <summary>Legacy overload: the engine asks through
+    /// <see cref="ChooseCardNameAsync(GameContext?, CardNameRequest, CancellationToken)"/>.</summary>
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, IReadOnlyList<string> suggested, string constraintLabel,
+        string fallback = "", CancellationToken ct = default)
+        => ChooseCardNameAsync(ctx, new CardNameRequest($"Choose {constraintLabel}", suggested ?? Array.Empty<string>(),
+            constraintLabel.Contains("nonland", StringComparison.OrdinalIgnoreCase), null), ct);
+
 
     /// <summary>
     /// CR 117.x / 605.1 — wire-shaped Yes/No prompt. Default in
@@ -2204,7 +2218,7 @@ public sealed class RemoteAgent : IPlayerAgent
 
     /// <summary>
     /// CR 601.2d / CR 119.4 — divide-damage allocation prompt (Inferno Titan,
-    /// Fury, Avacyn's Judgment, Arc Lightning, …). The interface default
+    /// Fury, Avacyn's Judgment, Arc Lightning, …). The baseline answer
     /// even-splits the damage, which silently auto-allocated for remote (human)
     /// players — they never saw a "how do you want to divide this?" UI. This
     /// override stashes a <see cref="DamageDivisionViewDto"/> (source name,
@@ -2233,7 +2247,7 @@ public sealed class RemoteAgent : IPlayerAgent
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(targets);
-        // No targets → nothing to divide; mirror the interface default (empty
+        // No targets → nothing to divide; mirror the baseline answer (empty
         // split) without firing a prompt the portal can't render.
         if (targets.Count == 0)
         {
@@ -2256,12 +2270,15 @@ public sealed class RemoteAgent : IPlayerAgent
             Candidates: null,
             Label: $"Divide {totalDamage} damage",
             DamageDivisionView: new DamageDivisionViewDto(
-                SourceCardName: source.Name,
+                SourceCardName: StateSnapshotter.DisplayName(source, _player),
                 TotalDamage: totalDamage,
                 Targets: targetRows));
         try
         {
-            return Prompt<IReadOnlyList<int>>(ct, typeof(ChooseDamageDivisionCommand));
+            // A closed seat (CR 104.3a): one to each target (CR 601.2d), the rest to the first.
+            return Prompt<IReadOnlyList<int>>(
+                () => targets.Select((_, i) => i == 0 ? Math.Max(totalDamage - (targets.Count - 1), 0) : 1).ToList(),
+                ct, typeof(ChooseDamageDivisionCommand));
         }
         catch
         {
@@ -2316,7 +2333,8 @@ public sealed class RemoteAgent : IPlayerAgent
                 MinimumPerTarget: 0));
         try
         {
-            return Prompt<IReadOnlyList<int>>(ct, typeof(ChooseDamageDivisionCommand));
+            // A closed seat (CR 104.3a) assigns the division suggested.
+            return Prompt<IReadOnlyList<int>>(() => suggested, ct, typeof(ChooseDamageDivisionCommand));
         }
         catch
         {
@@ -2326,7 +2344,14 @@ public sealed class RemoteAgent : IPlayerAgent
         }
     }
 
-    private Task<T> Prompt<T>(CancellationToken ct, params Type[] acceptedKinds)
+    private Task<T> Prompt<T>(CancellationToken ct, params Type[] acceptedKinds) =>
+        Prompt<T>(whenClosed: null, ct, acceptedKinds);
+
+    /// <param name="whenClosed">The answer a closed seat gives (CR 104.3a) for
+    /// a prompt whose type has no decline value of its own: the plainest legal
+    /// answer, so that a game that goes on without this player (CR 800.4) is
+    /// never cancelled by their leaving. Null: <see cref="Decline{T}"/>'s.</param>
+    private Task<T> Prompt<T>(Func<T>? whenClosed, CancellationToken ct, params Type[] acceptedKinds)
     {
         TaskCompletionSource<T> tcs;
         PromptPayload? payload;
@@ -2344,14 +2369,14 @@ public sealed class RemoteAgent : IPlayerAgent
                 // asked anything any more. Answer with the decline value so the
                 // engine runs straight to its game-over gate.
                 ClearPendingState();
-                Decline(tcs);
+                Decline(tcs, whenClosed);
                 return tcs.Task;
             }
 
             ct.Register(() => tcs.TrySetCanceled(ct));
             _pending = tcs;
             _pendingKinds = acceptedKinds;
-            _pendingAbort = () => Decline(tcs);
+            _pendingAbort = () => Decline(tcs, whenClosed);
             // Captured with the prompt: an answer clears _pendingPayload, and
             // one can arrive as soon as the first observer has seen the prompt.
             payload = _pendingPayload;
@@ -2373,7 +2398,7 @@ public sealed class RemoteAgent : IPlayerAgent
         try { GameFacade.RunOffEngineFlow(() => PromptRequested?.Invoke(acceptedKinds)); }
         catch { /* observer fault must not abort the engine */ }
 
-        return DeliverUnlessClosed(tcs.Task);
+        return DeliverUnlessClosed(tcs.Task, whenClosed);
     }
 
     /// <summary>Runs on the engine flow right before <see cref="PromptRequested"/>
@@ -2394,21 +2419,13 @@ public sealed class RemoteAgent : IPlayerAgent
     }
 
     /// <summary>
-    /// CR 104.3a — the game ended by concession. Completes the outstanding
-    /// prompt (if any) with its decline value — pass priority, keep, no
-    /// attackers / blockers, cancelled mana payment, no optional targets, X = 0,
-    /// mode 0, "no" — or cancels it when no safe decline exists, and makes every
-    /// later prompt resolve the same way immediately, so the engine never waits
-    /// on this seat again. Idempotent.
-    /// </summary>
-    /// <summary>
     /// CR 104.3a — an answer given before a concession but picked up by the
     /// engine after it must not be acted on: the conceder has left the game.
     /// The engine awaits this instead of the answer itself: if the seat has
     /// been closed by the time the answer is handed over, it gets the decline
     /// value (or a cancellation) instead.
     /// </summary>
-    private Task<T> DeliverUnlessClosed<T>(Task<T> answer)
+    private Task<T> DeliverUnlessClosed<T>(Task<T> answer, Func<T>? whenClosed)
     {
         var delivered = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         answer.ContinueWith(t =>
@@ -2429,7 +2446,7 @@ public sealed class RemoteAgent : IPlayerAgent
         {
             if (IsClosed && t.IsCompletedSuccessfully)
             {
-                Decline(delivered);
+                Decline(delivered, whenClosed);
                 return;
             }
             if (t.IsCanceled) delivered.TrySetCanceled();
@@ -2465,7 +2482,7 @@ public sealed class RemoteAgent : IPlayerAgent
                     if (agent._closed) continue;
                     agent._closed = true;
                     if (agent._pendingAbort is { } abort) aborts.Add(abort);
-                    agent.ClearPendingState();
+                    agent.RetirePrompt();
                 }
                 return;
             }
@@ -2476,6 +2493,16 @@ public sealed class RemoteAgent : IPlayerAgent
         }
     }
 
+    /// <summary>
+    /// CR 104.3a — this seat's player conceded (or the game ended by a
+    /// concession). Completes the outstanding prompt (if any) with its decline
+    /// value — pass priority, keep, no attackers / blockers, cancelled mana
+    /// payment, no optional targets, X = 0, mode 0, "no", and for the prompts
+    /// that have none the plainest legal answer (the order listed, the cards
+    /// left on top, nothing found) — and makes every later prompt resolve the
+    /// same way immediately, so the engine never waits on this seat again.
+    /// Idempotent.
+    /// </summary>
     public void Close()
     {
         Action? abort;
@@ -2484,32 +2511,39 @@ public sealed class RemoteAgent : IPlayerAgent
             if (_closed) return;
             _closed = true;
             abort = _pendingAbort;
-            ClearPendingState();
+            RetirePrompt();
         }
         abort?.Invoke();
     }
 
-    private void ClearPendingState()
+    // What makes the seat answerable. All a close may clear (#4176): it comes
+    // from another thread, at any moment, and the game's flow may be building a
+    // prompt in the other fields, which it writes and reads without the lock.
+    private void RetirePrompt()
     {
         _pending = null;
         _pendingKinds = null;
         _pendingAbort = null;
+    }
+
+    // The whole prompt, once nobody is building it: its answer is accepted (the
+    // game waits on it), or the game's own flow found the seat closed.
+    private void ClearPendingState()
+    {
+        RetirePrompt();
         _pendingTriggerOrder = null;
         _pendingLibraryCandidates = null;
         _pendingSurveilPeeked = null;
         _pendingScryPeeked = null;
         _pendingRevealedEligible = null;
-        _pendingRevealedOptional = false;
-        _pendingBottomCount = null;
         _pendingChoiceCandidates = null;
         _pendingChoiceKind = null;
-        _pendingChoiceBounds = null;
         _pendingTargetCandidates = null;
         _pendingDamageDivisionTargets = null;
-        _pendingModeCount = null;
-        _pendingModeUnavailable = null;
+        _pendingJudge = null;
         _pendingPayload = null;
-        _pendingCombat = null;
+        _pendingAttack = null;
+        _pendingBlock = null;
         _pendingCastOptions = null;
         _pendingPriorityContext = null;
     }
@@ -2522,15 +2556,35 @@ public sealed class RemoteAgent : IPlayerAgent
     // against the cast dispatcher's own definition resolver on it.
     private GameContext? _pendingPriorityContext;
 
-    private static void Decline<T>(TaskCompletionSource<T> tcs)
+    /// <summary>The context of the pending priority prompt, for tests that
+    /// compare the person's list with the bot's (<see cref="OfferedPriorityActions"/>).</summary>
+    internal GameContext? PendingPriorityContext => _pendingPriorityContext;
+
+    private static void Decline<T>(TaskCompletionSource<T> tcs, Func<T>? whenClosed = null)
     {
+        if (whenClosed is not null)
+        {
+            T plain;
+            try
+            {
+                plain = whenClosed();
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetException(ex);
+                return;
+            }
+            tcs.TrySetResult(plain);
+            return;
+        }
+
         object? decline = typeof(T) switch
         {
             var t when t == typeof(PriorityAction) => PriorityAction.Pass,
             var t when t == typeof(MulliganDecision) => MulliganDecision.Keep,
             var t when t == typeof(CombatPlan) => CombatPlan.None,
             var t when t == typeof(BlockPlan) => BlockPlan.None,
-            var t when t == typeof(ManaPayment) => ManaPayment.Cancelled,
+            var t when t == typeof(Majik.Core.Payments.PaymentAnswer) => Majik.Core.Payments.PaymentAnswer.Cancelled,
             var t when t == typeof(IReadOnlyList<object>) => Array.Empty<object>(),
             var t when t == typeof(bool) => false,
             var t when t == typeof(int) => 0,
@@ -2542,12 +2596,46 @@ public sealed class RemoteAgent : IPlayerAgent
         }
         else
         {
-            // No answer is safe to fabricate (trigger order, scry split, bottom
-            // cards, …): cancel. The engine observes an OperationCanceledException,
-            // which the facade's concede path absorbs.
+            // A type no prompt gives a plain answer for: cancel. The engine
+            // observes an OperationCanceledException, which the facade's
+            // concede path absorbs when the concession ended the game.
             tcs.TrySetCanceled();
         }
     }
+
+    // #4610: IPlayerAgent has no default implementations. RemoteAgent answers these
+    // prompts as the interface used to answer for it (BaselineAnswers).
+
+    public Task<Player?> ChoosePlayerAsync(GameContext? ctx, IReadOnlyList<Player> candidates, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePlayerAsync(this, ctx, candidates, label, intent, ct);
+
+    public Task<ManaColor> ChooseColorAsync(GameContext? ctx, string sourceLabel, ManaColor fallback = ManaColor.White, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseColorAsync(this, ctx, sourceLabel, fallback, ct);
+
+    public Task<ICard?> ChooseRevealCardFromHandAsync(GameContext? ctx, IReadOnlyList<ICard> matching, string matchLabel, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseRevealCardFromHandAsync(this, ctx, matching, matchLabel, ct);
+
+    public Task<bool> ChooseExploreKeepOnTopAsync(GameContext? ctx, ICard exploringCreature, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseExploreKeepOnTopAsync(this, ctx, exploringCreature, revealedCard, ct);
+
+    public Task<bool> ChooseClashTopOrBottomAsync(GameContext? ctx, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseClashTopOrBottomAsync(this, ctx, revealedCard, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseAndOrderFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, int count, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseAndOrderFromHandAsync(this, chooser, candidates, count, intent, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseSubsetToSacrificeAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, int minCount, int maxCount, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseSubsetToSacrificeAsync(this, ctx, candidates, minCount, maxCount, intent, ct);
+
+    public Task<(IReadOnlyList<ICard> PileOne, IReadOnlyList<ICard> PileTwo)> SplitIntoPilesAsync(GameContext? ctx, IReadOnlyList<ICard> objects, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.SplitIntoPilesAsync(this, ctx, objects, intent, ct);
+
+    public Task<int> ChoosePileAsync(GameContext? ctx, IReadOnlyList<ICard> pileOne, IReadOnlyList<ICard> pileTwo, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePileAsync(this, ctx, pileOne, pileTwo, label, intent, ct);
+
+    /// <summary>A seat that answers over a connection: an answer the decision
+    /// does not allow is a protocol error, refused and asked again (#4610).</summary>
+    public Majik.Core.Decisions.SeatKind Kind => Majik.Core.Decisions.SeatKind.Remote;
 }
 
 /// <summary>
@@ -2561,19 +2649,12 @@ public sealed record PromptPayload(
     IReadOnlyList<CardSnapshotDto>? Candidates = null,
     string? Label = null,
     /// <summary>
-    /// Full snapshot of the searching player's library (top-to-bottom order)
-    /// at the time the search prompt fires (CR 701.19a — while searching, a
-    /// player may look at their own library). Non-null only on library-search
-    /// prompts; null on every other prompt kind.
+    /// The cards the player looks at for a library pick, top to bottom (see
+    /// <see cref="PromptDto.LibraryView"/>). <c>Candidates</c> are those of
+    /// them that may be taken. Null on every other prompt kind.
     /// <para>
-    /// <c>Candidates.Select(c =&gt; c.InstanceId)</c> is the engine-filtered
-    /// eligible subset — the portal highlights those cards and mutes the rest
-    /// so it renders like flipping through the deck.
-    /// </para>
-    /// <para>
-    /// Privacy: the prompt envelope is published only to the searching player
-    /// (per-recipient SignalR routing). The full library order is never
-    /// broadcast to the opponent or spectators via this path.
+    /// Privacy: the prompt envelope goes only to the asked seat; it is never
+    /// broadcast to opponents or spectators.
     /// </para>
     /// </summary>
     IReadOnlyList<CardSnapshotDto>? LibraryView = null,
@@ -2703,4 +2784,10 @@ public sealed record PromptPayload(
     /// <summary>CR 509.1b — forwarded onto <see cref="PromptDto.AttackerBlockRules"/>.</summary>
     IReadOnlyList<AttackerBlockRuleDto>? AttackerBlockRules = null,
     /// <summary>CR 508.1d / 509.1c — forwarded onto <see cref="PromptDto.RequirementsToObey"/>.</summary>
-    int? RequirementsToObey = null);
+    int? RequirementsToObey = null,
+    /// <summary>#4349, CR 115.1b / 601.2c — forwarded onto <see cref="PromptDto.TargetsView"/>.</summary>
+    TargetsViewDto? TargetsView = null,
+    /// <summary>#3983, CR 201.3 — forwarded onto <see cref="PromptDto.CardNameView"/>.</summary>
+    CardNameViewDto? CardNameView = null,
+    /// <summary>CR 701.23a — forwarded onto <see cref="PromptDto.SearchedLibraryOf"/>.</summary>
+    Guid? SearchedLibraryOf = null);

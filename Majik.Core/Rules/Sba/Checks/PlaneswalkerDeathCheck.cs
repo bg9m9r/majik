@@ -9,7 +9,9 @@ public sealed class PlaneswalkerDeathCheck : IStateBasedActionCheck
 {
     public string Name => "PlaneswalkerDeath";
 
-    public bool Execute(SbaContext ctx)
+    public ValueTask<bool> ExecuteAsync(SbaContext ctx) => ValueTask.FromResult(Execute(ctx));
+
+    private static bool Execute(SbaContext ctx)
     {
         var anyExecuted = false;
         // CR 704.5j — a planeswalker with 0 loyalty dies. The loyalty body can
@@ -24,10 +26,7 @@ public sealed class PlaneswalkerDeathCheck : IStateBasedActionCheck
             if (pw.Zone != ZoneType.Battlefield) continue;
             if (!pw.IsLoyaltyDead()) continue;
 
-            if (ctx.ZoneService != null) ctx.ZoneService.MoveCardTo(pw, ZoneType.Graveyard);
-            else pw.SetZone(ZoneType.Graveyard);
-
-            ctx.EventBus?.Publish(new StateBasedActionExecutedEvent($"Planeswalker {pw.Name} died"));
+            ctx.PutIntoGraveyard(pw, $"Planeswalker {pw.Name} died");
             anyExecuted = true;
         }
         return anyExecuted;

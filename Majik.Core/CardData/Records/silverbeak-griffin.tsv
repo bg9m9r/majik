@@ -1,0 +1,4 @@
+card	line	proved by	text
+Silverbeak Griffin	hash	eee75b7cc34a7298	
+Silverbeak Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Creature — Griffin 2/2
+Silverbeak Griffin	1	family:combat-keyword(flying)	Flying

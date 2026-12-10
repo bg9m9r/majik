@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -126,16 +127,16 @@ public static class SakuraTribeScoutFactory
                     .ToList();
                 if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-                var agent = ctx.AgentFor(controller);
 
                 // "You may" — CR 117.1a optional gesture. Smart agent path
                 // via ChooseYesNoAsync(BotIntent.Ramp); no-agent fallback
                 // auto-accepts (matches the v1 posture every "may" factory
                 // uses pre-prompt — Sneak Attack / Through the Breach /
                 // Stoneforge Mystic).
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    var optIn = (await agent.ChooseOptionalAsync(
+                    var optIn = (await ctx.Decisions.MayAsync(
+                            controller, ctx.Game,
                             "Put a land card from your hand onto the battlefield?",
                             BotIntent.Ramp, CardName).ConfigureAwait(false));
                     if (!optIn) return;
@@ -145,13 +146,12 @@ public static class SakuraTribeScoutFactory
                 // with candidates pre-filtered to lands; no-agent fallback
                 // takes the first deterministically (mirrors Uro / Stoneforge).
                 ICard? land;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    land = (await agent.ChooseFromHandAsync(controller, candidates, BotIntent.Ramp).ConfigureAwait(false));
-                    // Re-validate at resolution (CR 608.2b).
-                    if (land == null || !candidates.Contains(land))
+                    land = (await ctx.Decisions.MayFromHandAsync(controller, candidates, BotIntent.Ramp).ConfigureAwait(false));
+                    if (land == null)
                     {
-                        return; // Agent declined / illegal pick → no-op.
+                        return; // declined → no-op.
                     }
                 }
                 else

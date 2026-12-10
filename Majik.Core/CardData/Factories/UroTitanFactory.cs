@@ -85,7 +85,7 @@ public static class UroTitanFactory
     /// CR 702.138 — Uro's printed Escape alt-cost ({G}{G}{U}{U}, exile
     /// five OTHER graveyard cards). The cast pipeline picks this up
     /// from <see cref="Players.Agents.EscapeAltCostProbe"/> / direct
-    /// <c>SpellCaster</c> calls; the ETB sacrifice trigger reads the
+    /// <c>CastPipeline</c> calls; the ETB sacrifice trigger reads the
     /// resulting <see cref="Card.WasCastForEscape"/> stamp to skip
     /// the sacrifice when Uro escaped.
     /// </summary>
@@ -136,14 +136,15 @@ public static class UroTitanFactory
         // Hardcast Uro lacks the stamp → always sacrificed; escaped
         // Uro skips the sacrifice and stays on the battlefield.
         // ----------------------------------------------------------------
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice unless escaped",
-            () =>
+            rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
+                // CR 400.7 — "sacrifice it": not an Uro that came back.
+                if (card.Zone != ZoneType.Battlefield || rc.SourceHasLeft(card)) return;
                 // CR 702.138b — "escaped" gate. Hardcast Uro is sacrificed;
                 // escaped Uro stays.
-                if (card.WasCastForEscape) return;
+                if (rc.SourceView(card).Cast.WasCastForEscape) return;
                 // CR 701.16 — sacrifice bypasses Indestructible /
                 // regeneration (CR 702.12b).
                 OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
@@ -212,19 +213,11 @@ public static class UroTitanFactory
         Player controller, ZoneService? zoneService, ResolutionContext ctx)
     {
         // CR 119.3 — "gain 3 life".
-        controller.GainLife(3);
+        Fx.GainLife(controller, 3);
 
         // CR 121.1 — "draw a card". Empty library is the CR 704.5b
         // pending-loss flag, not an exception.
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-        }
-        else
-        {
-            Fx.CompleteDraw(controller, top);
-        }
+        await Fx.DrawCardsAsync(controller, 1, ctx).ConfigureAwait(false);
 
         // CR 113.6c — "Then you may put a land card from your hand onto
         // the battlefield." v1 picks the first land in hand

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Blackcleave Goblin	hash	51198d639ed543c5	
+Blackcleave Goblin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B} Creature — Phyrexian Goblin Zombie 2/1
+Blackcleave Goblin	1	family:combat-keyword(haste)	Haste
+Blackcleave Goblin	2	family:infect(this)	Infect

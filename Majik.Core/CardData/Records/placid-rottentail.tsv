@@ -1,0 +1,5 @@
+card	line	proved by	text
+Placid Rottentail	hash	8c229b00c02dd446	
+Placid Rottentail	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Fungus Rabbit 1/1
+Placid Rottentail	1	family:combat-keyword(vigilance)	Vigilance
+Placid Rottentail	2	family:zone-ability(graveyard;{2}{G};Exile this card from your graveyard)	{2}{G}, Exile this card from your graveyard: Put two +1/+1 counters on target creature. Activate only as a sorcery.

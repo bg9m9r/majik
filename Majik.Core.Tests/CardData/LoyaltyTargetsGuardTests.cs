@@ -4,10 +4,12 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
 using Xunit;
 using Xunit.Abstractions;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -19,6 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// the card data: every implemented card with loyalty lines, each line mapped
 /// in order to the built card's loyalty abilities.
 /// </summary>
+[Trait("Category", "Guard")]
 public class LoyaltyTargetsGuardTests(ITestOutputHelper output)
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -33,6 +36,8 @@ public class LoyaltyTargetsGuardTests(ITestOutputHelper output)
     {
         // #3978 — the factory builds abilities that are not the printed ones.
         "Wrenn and Realmbreaker|+1",
+        // #4797 — no target is asked for; refused as not playable.
+        "Oko, Thief of Crowns|+1",
     };
 
     /// <summary>The (card, line) pairs of the inventory: the built card's
@@ -49,12 +54,9 @@ public class LoyaltyTargetsGuardTests(ITestOutputHelper output)
             var lines = LoyaltyLine.Matches(front).ToList();
             if (lines.Count == 0 || !(entity!.TypeLine.Split("//")[0].Contains("Planeswalker"))) continue;
 
-            using var scope = CastingRestrictions.PushScope();
-            using var activation = ActivatedAbilityRestrictions.PushScope();
-            var owner = new Player("Alice");
-            var s = GameServices.Scratch(() => new[] { owner, new Player("Bob") });
-            var card = DeckCardBuilder.Build(name, owner, Repo, s.Replacements, s.Effects,
-                s.Triggers, s.Zones, s.EventBus, routeThroughNamedFactories: true, services: s);
+            using var game = new TestGame();
+            var owner = game.Alice;
+            var card = game.Game.CreateCard(owner, name);
             var abilities = ((Permanent)card).EffectiveAbilities.OfType<LoyaltyAbility>().ToList();
             for (var i = 0; i < lines.Count; i++)
             {

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sprite Dragon	hash	0d5119f808662af1	
+Sprite Dragon	0	-	{U}{R} Creature — Faerie Dragon 1/1
+Sprite Dragon	1	family:combat-keyword(flying;haste)	Flying, haste
+Sprite Dragon	2	-	Whenever you cast a noncreature spell, put a +1/+1 counter on this creature.

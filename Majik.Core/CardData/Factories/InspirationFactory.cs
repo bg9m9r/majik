@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -70,7 +71,7 @@ public static class InspirationFactory
             TargetRequests: new[]
             {
                 // CR 601.2c — one player target, required.
-                new TargetRequest("target player", 1, 1, Array.Empty<object>(), BotIntent.Draw),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.Draw),
             },
             EffectFactory: p =>
             {
@@ -84,16 +85,7 @@ public static class InspirationFactory
 
                         // CR 121.1 — two top-of-library draws.
                         // CR 704.5b — empty library mid-draw sets SBA flag.
-                        for (var i = 0; i < 2; i++)
-                        {
-                            var top = target.Zones.Library.GetCards().FirstOrDefault();
-                            if (top == null)
-                            {
-                                target.MarkTriedToDrawFromEmptyLibrary();
-                                break;
-                            }
-                            Fx.CompleteDraw(target, top);
-                        }
+                        Fx.DrawCards(target, 2);
                     }),
                 };
             });

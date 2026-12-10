@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -41,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Destroy target nonland permanent</b> —
 ///   <see cref="BuildDefinition"/> returns a <see cref="SpellDefinition"/> with
 ///   a single 1..1 "target nonland permanent" <see cref="TargetRequest"/>. The
-///   live <c>CandidateGatherer</c> walks every player's battlefield, yielding
+///   live target filter walks every player's battlefield, yielding
 ///   permanents whose card-type set does NOT include
 ///   <see cref="CardType.Land"/> (CR 305 — Land is a card type, so the filter
 ///   also rejects e.g. Dryad Arbor).
@@ -125,20 +126,15 @@ public static class StrokeOfMidnightFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonland permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every nonland permanent on
-                    // any battlefield. Removal intent in the bot's ranker
-                    // pushes opponent permanents up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => !c.HasType(CardType.Land))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonland permanent",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => !c.HasType(CardType.Land))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

@@ -54,6 +54,12 @@ public sealed class GrumgullyEntersWithCounterEffect
     private readonly IEventBus? _eventBus;
     private readonly Action<CardMovedEvent> _handler;
     private readonly LambdaReplacement<ZoneMoveIntent> _effect;
+
+    /// <summary>#4006 — the replacement itself, for the card-build path, which
+    /// holds it on the game's bus while the source is on the battlefield
+    /// (<c>CardBuildContext.ReplacementsWhileOnBattlefield</c>) instead of
+    /// attaching this event-driven lifecycle.</summary>
+    internal IReplacementEffect<ZoneMoveIntent> Replacement => _effect;
     private bool _attached;
     private bool _registered;
 
@@ -81,7 +87,8 @@ public sealed class GrumgullyEntersWithCounterEffect
             replace: static (intent, _) =>
                 intent with { PlusOneCountersOnEnter = intent.PlusOneCountersOnEnter + 1 },
             oneShot: false,
-            tag: this);
+            tag: this,
+            source: _source);
     }
 
     /// <summary>Whether the replacement is currently registered.</summary>
@@ -118,10 +125,10 @@ public sealed class GrumgullyEntersWithCounterEffect
         if (ReferenceEquals(intent.Card, _source)) return false;
 
         // Only creatures qualify.
-        if (!intent.Card.HasType(CardType.Creature)) return false;
+        if (!CurrentTypes.HasType(intent.Card, CardType.Creature)) return false;
 
         // "non-Human" — a creature with the Human subtype is excluded.
-        if (intent.Card.HasSubtype(CardSubtype.Human)) return false;
+        if (CurrentTypes.HasSubtype(intent.Card, CardSubtype.Human)) return false;
 
         // "creature YOU control" (CR 109.5) — the entering permanent's
         // controller must match Grumgully's current controller.

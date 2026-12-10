@@ -50,12 +50,12 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ActivatedAbility"/> with a <see cref="ManaCostCost"/> of
 ///   <c>{3}{G}</c>. Resolution registers three end-of-turn-expirable continuous
 ///   effects against the supplied <see cref="ContinuousEffectsService"/>:
-///     - Layer 7b (<see cref="BecomesPTUntilEndOfTurnEffect"/>) — set-base P/T
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.BecomesPtUntilEndOfTurn"/>) — set-base P/T
 ///       5/3 (CR 613.7b). Werewolf Pack Leader already has the Creature row, so
 ///       this surfaces directly through
 ///       <see cref="ContinuousEffectsService.Compute(Permanent)"/> (unlike the
 ///       manland animate shims).
-///     - Layer 6 (<see cref="GrantKeywordUntilEndOfTurnEffect"/>) — gains
+///     - Layer 6 (<see cref="AbilityEffects.GrantUntilEndOfTurn"/>) — gains
 ///       Trample (CR 702.19).
 ///     - Layer 4 (<see cref="RemoveSubtypeUntilEndOfTurnEffect"/>) — removes the
 ///       Human subtype ("isn't a Human", CR 613.1d / CR 205.3). The Werewolf
@@ -137,13 +137,13 @@ public static class WerewolfPackLeaderFactory
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource,
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource,
         ContinuousEffectsService? effects)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         // Base shape (name / Creature — Human Werewolf / {G}{G} / 3/3) from the
         // embedded JSON.
@@ -179,21 +179,21 @@ public static class WerewolfPackLeaderFactory
             {
                 if (atk == null) continue;
                 if (!ReferenceEquals(atk.Controller, card.Controller)) continue;
-                total += atk.GetPower();
+                total += atk.GetEffectivePower();
             }
 
             return total >= PackTacticsThreshold;
         }
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName} — Pack tactics: draw a card (CR 603.4 intervening-if)",
-            () =>
+            ctx =>
             {
                 // CR 603.4 — re-check the intervening-if on resolution. If the
                 // condition is no longer met (attackers removed in response),
                 // the ability does nothing.
                 if (!PackTacticsConditionMet()) return;
-                Fx.DrawCards(card.Controller ?? owner, 1);
+                Fx.DrawCards(ctx.You(card), 1);
             });
 
         var packTacticsTrigger = new TriggeredAbility(
@@ -223,11 +223,11 @@ public static class WerewolfPackLeaderFactory
                 if (effectsInPlay == null) return; // no service wired — shape-only path
 
                 // Layer 7b — set base P/T 5/3 (CR 613.7b).
-                effectsInPlay.Register(new BecomesPTUntilEndOfTurnEffect(
+                effectsInPlay.Register(PtEffects.BecomesPtUntilEndOfTurn(
                     card, AnimatedPower, AnimatedToughness));
 
                 // Layer 6 — gains trample (CR 702.19).
-                effectsInPlay.Register(new GrantKeywordUntilEndOfTurnEffect(card, "Trample"));
+                effectsInPlay.Register(AbilityEffects.GrantUntilEndOfTurn(card, "Trample"));
 
                 // Layer 4 — isn't a Human (CR 613.1d / CR 205.3). Werewolf
                 // subtype is left intact.
@@ -248,7 +248,7 @@ public static class WerewolfPackLeaderFactory
 /// <summary>
 /// CR 613.1d / CR 205.3 — Layer 4 subtype-removing effect that strips a single
 /// named subtype from a specific permanent until end of turn (CR 514.2).
-/// Counterpart of <see cref="SetSubtypesEffect"/> (which rewrites a whole
+/// Counterpart of <see cref="TypeEffects.SetLandTypes"/> (which rewrites a whole
 /// category) for the "isn't a [subtype]" rider where only one subtype is
 /// removed and the rest are preserved. Werewolf Pack Leader's "{3}{G}: … isn't
 /// a Human" is the canonical caller — only the Human subtype is removed; the

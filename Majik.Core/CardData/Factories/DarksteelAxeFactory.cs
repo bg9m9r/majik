@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   cancelled against the Axe itself. Mirrors
 ///   <see cref="DarksteelCitadelFactory"/>'s printed-Indestructible wiring.
 /// - <b>"Equipped creature gets +2/+0"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (P/T modification, CR 613
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (P/T modification, CR 613
 ///   Layer 7c). Reads <see cref="Permanent.AttachedTo"/> dynamically so
 ///   re-equipping transfers the boost; gated on the Axe being on the
 ///   battlefield AND attached.
@@ -104,7 +104,7 @@ public static class DarksteelAxeFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 0));
         }
 
         // --------------------------------------------------------------
@@ -115,8 +115,7 @@ public static class DarksteelAxeFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

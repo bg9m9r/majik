@@ -254,6 +254,7 @@ public sealed class TurnState
     /// </summary>
     public void RecordCardDrawn(Player player)
     {
+        player.RecordCardDrawn();
         _cardsDrawnByPlayer[player.Id] =
             _cardsDrawnByPlayer.GetValueOrDefault(player.Id) + 1;
     }
@@ -271,10 +272,14 @@ public sealed class TurnState
     public void RecordSpellCast(
         Player caster,
         IReadOnlySet<ManaColor> colors,
-        bool isNoncreatureSpell = false)
+        bool isNoncreatureSpell = false,
+        bool isInstantOrSorcery = false)
     {
         if (caster == null) return;
         caster.RecordSpellCast();
+        if (isInstantOrSorcery) caster.RecordInstantOrSorceryCast();
+        // "As long as you haven't cast a spell this turn" is a continuous effect's condition.
+        caster.Game?.Services.Effects.BumpGeneration();
         _spellsCastByPlayer[caster.Id] =
             _spellsCastByPlayer.GetValueOrDefault(caster.Id) + 1;
         if (isNoncreatureSpell)

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Conifer Wurm	hash	418c62866cf43c1a	
+Conifer Wurm	0	-	{4}{G} Snow Creature — Wurm 4/4
+Conifer Wurm	1	family:combat-keyword(trample)	Trample
+Conifer Wurm	2	-	{3}{G}: This creature gets +X/+X until end of turn, where X is the number of snow permanents you control.

@@ -13,6 +13,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -30,26 +32,25 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "U")]
 public class AnnulFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
 
     public AnnulFactoryTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     [Fact]
     public void Create_HasInstantShape_Blue_U()
     {
-        var annul = AnnulFactory.Create(_alice);
+        var annul = (Instant)_game.Game.CreateCard(_alice, "Annul");
 
         annul.Name.Should().Be("Annul");
         annul.HasType(CardType.Instant).Should().BeTrue();
@@ -74,9 +75,8 @@ public class AnnulFactoryTests
     [Fact]
     public async Task CountersArtifactSpell()
     {
-        var annul = AnnulFactory.Create(_alice);
-        annul.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(annul);
+        var annul = (Instant)_game.Game.CreateCard(_alice, "Annul");
+        _game.Place(_alice, annul, ZoneType.Hand);
 
         // Bob casts an artifact spell.
         var bobArtifact = new Artifact("Sol Ring", "{1}") { Owner = _bob, Controller = _bob };
@@ -85,7 +85,7 @@ public class AnnulFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -103,9 +103,8 @@ public class AnnulFactoryTests
     [Fact]
     public async Task CountersEnchantmentSpell()
     {
-        var annul = AnnulFactory.Create(_alice);
-        annul.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(annul);
+        var annul = (Instant)_game.Game.CreateCard(_alice, "Annul");
+        _game.Place(_alice, annul, ZoneType.Hand);
 
         var bobEnchant = new Enchantment("Pacifism", "{1}{W}") { Owner = _bob, Controller = _bob };
         var bobSpell = new Majik.Core.Spells.Spell(bobEnchant, _bob);
@@ -113,7 +112,7 @@ public class AnnulFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -131,9 +130,8 @@ public class AnnulFactoryTests
     [Fact]
     public async Task DoesNotCounterCreatureSpell()
     {
-        var annul = AnnulFactory.Create(_alice);
-        annul.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(annul);
+        var annul = (Instant)_game.Game.CreateCard(_alice, "Annul");
+        _game.Place(_alice, annul, ZoneType.Hand);
 
         // Bob casts a creature spell (Grizzly Bears).
         var bobBear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
@@ -142,7 +140,7 @@ public class AnnulFactoryTests
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         // CR 601.2c: the target is already illegal when the spell is cast, so

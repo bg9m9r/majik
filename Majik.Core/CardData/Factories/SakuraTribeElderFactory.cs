@@ -146,11 +146,11 @@ public static class SakuraTribeElderFactory
             costs: new ICost[]
             {
                 // CR 701.16a — thread the bus into the SAC COST so the LIVE
-                // activation path (AbilityActivator → CostPayment → cost.Pay)
+                // activation path (ActivationPipeline → CostPayment → cost.Pay)
                 // publishes PermanentSacrificedEvent. The closure's
                 // SacrificeSelf is a bus-aware fallback for the resolve-only
                 // dispatcher/test path where the cost was never pre-paid.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { tutorEffect },
             rebindSafe: true);
@@ -181,7 +181,7 @@ public static class SakuraTribeElderFactory
             // controller; Fx.Sacrifice snapshots token-ness, routes the move
             // (Sacrifice reason — bypasses Indestructible / regeneration), and
             // publishes PermanentSacrificedEvent after the move.
-            Primitives.Fx.Sacrifice(card, controller, eventBus);
+            Primitives.Fx.Sacrifice(card);
             return;
         }
 
@@ -223,23 +223,7 @@ public static class SakuraTribeElderFactory
             // any ETB-tapped replacement has already applied; double-tapping
             // a tapped permanent is a no-op (CR 701.20).
             var zones = ZoneServiceRegistry.Get(player);
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent perm)
-                    if (!perm.IsTapped) perm.Tap();
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
         }
 
         // CR 701.20a — shuffle whether or not a card was found.

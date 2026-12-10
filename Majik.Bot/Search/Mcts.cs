@@ -118,11 +118,14 @@ internal sealed class Mcts
             rootNode.ResumeContext = ResumeCtx.ForRoot(root);
         }
 
-        var sw = Stopwatch.StartNew();
+        // No cap unless the config asks for one: a search cut off by the clock
+        // picks by how fast the machine was (#5047).
+        var sw = _config.MaxMillis is null ? null : Stopwatch.StartNew();
         int iterations = 0;
 
         // ── Main loop ──────────────────────────────────────────────────────────
-        while (iterations < _config.MaxIterations && sw.ElapsedMilliseconds < _config.MaxMillis)
+        while (iterations < _config.MaxIterations
+               && (sw is null || sw.ElapsedMilliseconds < _config.MaxMillis))
         {
             // ── Select ────────────────────────────────────────────────────────
             // Descend from root following UCB1 while the node is fully expanded

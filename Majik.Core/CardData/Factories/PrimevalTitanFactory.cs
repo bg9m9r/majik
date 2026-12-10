@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -91,7 +92,7 @@ public static class PrimevalTitanFactory
 
         // ----------------------------------------------------------------
         // Trample — CR 702.19. KeywordAbility marker; CombatAbilities
-        // .HasTrample / Attacker.HasTrample / CombatDamageAssigner consume it.
+        // .HasTrample and the combat damage step (CombatFlow) consume it.
         // ----------------------------------------------------------------
         card.AddAbility(new KeywordAbility("Trample", card, owner));
 
@@ -177,7 +178,6 @@ public static class PrimevalTitanFactory
         // Agent-driven path: two sequential single-land tutors. Each call
         // refilters the library so the agent never sees the previously
         // picked land in the candidate set.
-        var agent = ctx.AgentFor(caster);
         for (int slot = 0; slot < 2; slot++)
         {
             var candidates = caster.Zones.Library.GetCards()
@@ -185,8 +185,10 @@ public static class PrimevalTitanFactory
                 .ToList();
             if (candidates.Count == 0) break;
 
-            ICard? pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, candidates, "land card")
+            ICard? pick = ctx.Decisions.IsSeated(caster)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    caster, ctx.Game, candidates,
+                    "land card", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
             if (pick == null) break; // CR 701.19a — decline is legal.
@@ -207,12 +209,8 @@ public static class PrimevalTitanFactory
     /// through it so <see cref="Majik.Core.Events.CardMovedEvent"/>
     /// publishes and ETB-tapped / "untap on ETB tapped" replacements +
     /// triggers fire (bounce-land bounce, Amulet of Vigor untap).
-    /// We tap the card AFTER the move so any ETB-tapped replacement
-    /// (bounce lands, shock lands) has already run; double-tapping is
-    /// a no-op so this is safe. An Amulet-of-Vigor trigger that already
-    /// went pending off the move's CardMovedEvent stays pending — the
-    /// post-move tap doesn't suppress it because the trigger ran its
-    /// condition at event-publish time.
+    /// It enters tapped (CR 110.5b), so "enters tapped" abilities (Amulet of
+    /// Vigor) see it and "becomes tapped" abilities do not (CR 603.2e).
     /// </para>
     /// </summary>
     private static async ValueTask MoveToBattlefieldTappedAsync(
@@ -222,30 +220,13 @@ public static class PrimevalTitanFactory
         if (zones != null)
         {
             // Async move so the ResolutionContext (carrying the caster's
-            // agent) reaches a prompting ETB replacement — a tutored shock
-            // land must offer the controller the "pay 2 life?" choice
-            // (ShockLandReplacement.ReplaceAsync) rather than auto-paying
-            // via the synchronous replacement path. Primeval Titan's printed
-            // rider still taps the land afterward, so a sensible agent
-            // declines the payment; the sync path forced a pointless 2-life
-            // auto-pay.
-            await zones.MoveCardToAsync(pick, ZoneType.Battlefield, ctx, controller: caster)
+            // agent) reaches a prompting ETB replacement on the tutored land.
+            await zones.MoveCardToAsync(pick, ZoneType.Battlefield, ctx, controller: caster, entersTapped: true)
                 .ConfigureAwait(false);
-            if (pick is Permanent perm && !perm.IsTapped)
-            {
-                perm.Tap();
-            }
         }
         else
         {
-            caster.Zones.Library.RemoveCard(pick);
-            caster.Zones.Battlefield.AddCard(pick);
-            pick.SetZone(ZoneType.Battlefield);
-            pick.SetController(caster);
-            if (pick is Permanent perm)
-            {
-                if (!perm.IsTapped) perm.Tap();
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, caster, zones: null);
         }
     }
 }

@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -31,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Create"/>). CR 701.5b — an uncounterable spell can't be
 ///   countered; the parenthetical "(This includes by the ward ability.)" is
 ///   reminder text (CR 207.2) and adds no separate behaviour. The marker is
-///   structural / observable; enforcement at the StackResolver / SpellCaster
+///   structural / observable; enforcement at the StackResolver / CastPipeline
 ///   layer is deferred (same posture as Rending Volley / Abrupt Decay).
 /// - <b>4 damage to target creature or planeswalker</b> —
 ///   <see cref="BuildSpellDefinition"/> builds a <see cref="SpellDefinition"/>
@@ -50,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Can't-be-countered enforcement</b>: the keyword marker is attached but
-///   counter effects do not yet consult it at the StackResolver / SpellCaster
+///   counter effects do not yet consult it at the StackResolver / CastPipeline
 ///   layer (same deferral as <see cref="RendingVolleyFactory"/>).
 /// </summary>
 [CardName("Heated Debate")]
@@ -109,19 +110,16 @@ public static class HeatedDebateFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature or planeswalker",
-                    1, 1,
-                    Array.Empty<object>(),
-                    BotIntent.Removal,
-                    // Agent-prompt: every creature + planeswalker on the
-                    // battlefield across all players (CR 302 / CR 306).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                                 || c.HasType(CardType.Planeswalker))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or planeswalker",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                     || c.HasType(CardType.Planeswalker))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {

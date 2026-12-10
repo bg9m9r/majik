@@ -6,6 +6,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -52,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionFactory"/>.
 /// - <see cref="MdfcState"/> attached on the front half (Push).
 /// - <b>Destroy target tapped creature</b> — single 1..1 "target tapped
-///   creature" <see cref="TargetRequest"/>; the <c>CandidateGatherer</c> walks
+///   creature" <see cref="TargetRequest"/>; the target filter walks
 ///   every player's battlefield, yielding tapped creature permanents
 ///   (CR 302.6 — a creature can be tapped/untapped). On resolution it re-checks
 ///   the target is still a <see cref="Creature"/> on the Battlefield AND tapped
@@ -124,20 +125,7 @@ public static class PushFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target tapped creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt: walk every battlefield, yield creatures that
-                    // are tapped (CR 302.6).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => c.IsTapped)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("target tapped creature"), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -153,7 +141,7 @@ public static class PushFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             // Oracle constraint: target must still be TAPPED at

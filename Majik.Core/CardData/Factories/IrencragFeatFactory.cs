@@ -86,10 +86,10 @@ public static class IrencragFeatFactory
         ArgumentNullException.ThrowIfNull(controller);
         return new IEffect[]
         {
-            new Effect("Irencrag Feat: add {R}{R}{R}{R}{R}{R}{R}, then set one-more-spell cap.", () =>
+            Effect.WithContext("Irencrag Feat: add {R}{R}{R}{R}{R}{R}{R}, then set one-more-spell cap.", rc =>
             {
                 // CR 106.4 — seven red mana into the pool.
-                controller.AddManaToPool(ManaCost.Parse(ManaProduced));
+                controller.AddManaToPool(ManaCost.Parse(ManaProduced), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
 
                 // CR 601.3 — "You can cast only one more spell this turn."
                 // The cap is 1 (one MORE spell after Irencrag Feat itself;

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Vindicate	hash	cab34a548abdb895	
+Vindicate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{B} Sorcery
+Vindicate	1	family:destroy-target(artifact or creature or enchantment or land or planeswalker)	Destroy target permanent.

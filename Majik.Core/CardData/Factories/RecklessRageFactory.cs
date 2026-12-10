@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -30,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// Rather than relaxing the controller restriction to a caller-enforced
 /// invariant (the Arc Trail "any other target" posture), each
 /// <see cref="TargetRequest"/> carries a per-request
-/// <see cref="TargetRequest.CandidateGatherer"/> keyed off
+/// target filter keyed off
 /// <see cref="GameContext.Self"/> (the caster): the "you don't control"
 /// request gathers only battlefield creatures whose controller is not the
 /// caster, and the "you control" request gathers only creatures the caster
@@ -103,32 +104,28 @@ public static class RecklessRageFactory
             {
                 // CR 601.2c — "target creature you don't control": only
                 // battlefield creatures the caster does not control.
-                new TargetRequest(
-                    Description: "target creature you don't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal | BotIntent.Burn,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => !ReferenceEquals(c.Controller, ctx.Self))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you don't control",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => !ReferenceEquals(c.Controller, view.Viewer))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal | BotIntent.Burn),
                 // CR 601.2c — "target creature you control": only battlefield
                 // creatures the caster controls.
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => ReferenceEquals(c.Controller, ctx.Self))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you control",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => ReferenceEquals(c.Controller, view.Viewer))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Burn),
             },
             EffectFactory: chosen =>
             {

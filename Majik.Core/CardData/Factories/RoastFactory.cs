@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -84,19 +85,16 @@ public static class RoastFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature without flying",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 115.4 — only creatures WITHOUT flying are legal targets.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => !CombatAbilities.HasFlying(c))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature without flying",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => !CombatAbilities.HasFlying(c))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -107,7 +105,7 @@ public static class RoastFactory
                     {
                         // CR 608.2b — only creatures without flying are legal
                         // targets; re-check at resolution.
-                        if (target is not Creature creature) return;
+                        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         if (CombatAbilities.HasFlying(creature)) return;
                         Fx.DealDamageAny(creature, Damage);
                     }),

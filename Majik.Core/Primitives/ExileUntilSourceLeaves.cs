@@ -41,7 +41,7 @@ public sealed class ExileUntilSourceLeaves
     private readonly ICard _source;
     private readonly List<Held> _held = new();
 
-    private sealed record Held(ICard Card, Player Owner, ZoneType From, Permanent? Host, int? HostZoneChanges);
+    private sealed record Held(ICard Card, Player Owner, ZoneType From, TrackedObject? Host, TrackedObject? Exiled);
 
     private ExileUntilSourceLeaves(ICard source) => _source = source;
 
@@ -79,26 +79,13 @@ public sealed class ExileUntilSourceLeaves
     /// <summary>The cards exiled with the source and not yet returned.</summary>
     public IReadOnlyList<ICard> Exiled => _held.Select(h => h.Card).ToList();
 
-    /// <summary>
-    /// CR 400.7 — <paramref name="source"/> is on the battlefield and, when
-    /// <paramref name="zoneChangesWhenTriggered"/> is known, has not changed
-    /// zones since then.
-    /// </summary>
-    public static bool IsSameObjectOnTheBattlefield(ICard source, int? zoneChangesWhenTriggered)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        if (source.Zone != ZoneType.Battlefield) return false;
-        return zoneChangesWhenTriggered is not int then
-            || source is not Card card
-            || card.ZoneChangeCount == then;
-    }
-
     /// <summary>CR 610.3c — whether the resolving ability may exile: its
-    /// source is still the object it triggered for.</summary>
+    /// source is still the object it triggered for
+    /// (<see cref="ResolutionContext.SourceIsStillThatPermanent"/>).</summary>
     public bool CanExile(ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
-        return IsSameObjectOnTheBattlefield(_source, ctx.SourceZoneChangesWhenTriggered);
+        return ctx.SourceIsStillThatPermanent(_source);
     }
 
     /// <summary>CR 610.3c — as <see cref="CanExile(ResolutionContext)"/>, for
@@ -106,7 +93,7 @@ public sealed class ExileUntilSourceLeaves
     public bool CanExile(TriggeredAbility trigger)
     {
         ArgumentNullException.ThrowIfNull(trigger);
-        return IsSameObjectOnTheBattlefield(_source, trigger.SourceZoneChangesWhenTriggered);
+        return ResolutionContext.IsStillThatPermanent(_source, trigger.SourceObject);
     }
 
     /// <summary>Exile <paramref name="card"/> until the source leaves, if the
@@ -124,8 +111,8 @@ public sealed class ExileUntilSourceLeaves
         var owner = card.Owner;
         if (owner is null) return false;
         var from = card.Zone;
-        var host = (card as Permanent)?.AttachedTo;
-        var hostZoneChanges = (host as Card)?.ZoneChangeCount;
+        // CR 400.7 — what an exiled Aura enchanted, as the object it is now.
+        var host = TrackedObject.Of((card as Permanent)?.AttachedTo);
 
         TakeOut(card, owner);
         // The exile zone's add commits the move through the zone funnel.
@@ -134,7 +121,7 @@ public sealed class ExileUntilSourceLeaves
         // exiled with the source and nothing returns.
         if (card.Zone != ZoneType.Exile) return false;
 
-        _held.Add(new Held(card, owner, from, host, hostZoneChanges));
+        _held.Add(new Held(card, owner, from, host, TrackedObject.Of(card)));
         return true;
     }
 
@@ -163,8 +150,9 @@ public sealed class ExileUntilSourceLeaves
     private static void Return(Held h)
     {
         var card = h.Card;
-        // CR 400.7 — a card that has left exile since is a new object.
-        if (card.Zone != ZoneType.Exile) return;
+        // CR 400.7 — a card that has left exile since is a new object, also
+        // when it is in exile again.
+        if (card.Zone != ZoneType.Exile || h.Exiled is { IsGone: true }) return;
         // CR 111.8 / 704.5d — a token that left the battlefield has ceased to exist.
         if (card is Permanent { IsToken: true }) return;
 
@@ -179,14 +167,10 @@ public sealed class ExileUntilSourceLeaves
         }
 
         Permanent? host = null;
-        if (card.HasSubtype(CardSubtype.Aura))
+        if (CurrentTypes.HasSubtype(card, CardSubtype.Aura))
         {
             // CR 303.4g — an Aura with nothing to enchant stays in exile.
-            if (h.Host is not { Zone: ZoneType.Battlefield } stillThere
-                || (h.HostZoneChanges is int n && stillThere is Card hostCard && hostCard.ZoneChangeCount != n))
-            {
-                return;
-            }
+            if (h.Host?.Current is not Permanent { Zone: ZoneType.Battlefield } stillThere) return;
             host = stillThere;
         }
 

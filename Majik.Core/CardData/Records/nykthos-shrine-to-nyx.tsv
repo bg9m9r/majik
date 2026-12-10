@@ -1,0 +1,5 @@
+card	line	proved by	text
+Nykthos, Shrine to Nyx	hash	7e08bc4cb2cbd2d8	
+Nykthos, Shrine to Nyx	0	-	(no mana cost) Legendary Land
+Nykthos, Shrine to Nyx	1	family:tap-for-mana(C)	{T}: Add {C}.
+Nykthos, Shrine to Nyx	2	-	{2}, {T}: Choose a color. Add an amount of mana of that color equal to your devotion to that color.

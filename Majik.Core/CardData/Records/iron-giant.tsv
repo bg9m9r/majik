@@ -1,0 +1,4 @@
+card	line	proved by	text
+Iron Giant	hash	b65592d8d20f1334	
+Iron Giant	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{7} Artifact Creature — Demon 6/6
+Iron Giant	1	family:combat-keyword(reach;vigilance;trample)	Reach, vigilance, trample

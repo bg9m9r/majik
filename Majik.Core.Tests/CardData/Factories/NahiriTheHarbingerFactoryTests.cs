@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -30,9 +31,11 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - NamedCardFactory dispatch.
 /// </summary>
 [Trait("Color", "M")]
-public class NahiriTheHarbingerFactoryTests
+public class NahiriTheHarbingerFactoryTests : IDisposable
 {
     private readonly Player _alice = new("Alice", 20);
+
+    public void Dispose() => Majik.Core.Players.Agents.AgentRegistry.Clear();
     private readonly Player _bob = new("Bob", 20);
 
     // -----------------------------------------------------------------------
@@ -74,7 +77,7 @@ public class NahiriTheHarbingerFactoryTests
 
         var nahiri = NahiriTheHarbingerFactory.Create(_alice);
         var minus2 = nahiri.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2);
-        var candidates = minus2.TargetRequests[0].CandidateGatherer!(ContextResolve.Game(_alice, _alice, _bob));
+        var candidates = minus2.TargetRequests[0].CandidatesIn(ContextResolve.Game(_alice, _alice, _bob));
 
         candidates.Should().Contain(ench, "any enchantment is a legal target");
         candidates.Should().Contain(tappedArt, "a tapped artifact is a legal target");
@@ -91,6 +94,7 @@ public class NahiriTheHarbingerFactoryTests
         _bob.Zones.Battlefield.AddCard(ench); ench.SetZone(ZoneType.Battlefield);
 
         var nahiri = (Planeswalker)NamedCardFactory.Create("Nahiri, the Harbinger", _alice);
+        _alice.Zones.Battlefield.AddCard(nahiri);
         var minus2 = nahiri.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2);
         minus2.PayLoyaltyCost();
         ContextResolve.ResolveWithChosenTarget(minus2, _alice, ench, _alice, _bob);
@@ -138,6 +142,7 @@ public class NahiriTheHarbingerFactoryTests
     [Fact]
     public void Plus2_DiscardsOne_ThenDrawsOne_AndAddsLoyalty()
     {
+        Majik.Core.Players.Agents.AgentRegistry.Set(_alice, new Majik.Core.Players.Agents.ScriptedAgent());
         var inHand = new Card("Hand Card", "{1}") { Owner = _alice };
         _alice.Zones.Hand.AddCard(inHand);
         inHand.SetZone(ZoneType.Hand);
@@ -195,6 +200,7 @@ public class NahiriTheHarbingerFactoryTests
             _alice,
             targetResolver: () => new Permanent[] { enchantment },
             zoneService: null, triggers: null, eventBus: null, random: null);
+        _alice.Zones.Battlefield.AddCard(nahiri);
 
         nahiri.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2).Activate();
 
@@ -216,7 +222,7 @@ public class NahiriTheHarbingerFactoryTests
         tapped.SetOwner(_bob); tapped.SetController(_bob);
         _bob.Zones.Battlefield.AddCard(tapped);
         tapped.SetZone(ZoneType.Battlefield);
-        Fx.Tap(tapped);
+        Fx.Tap(tapped, null);
 
         // Resolver offers the untapped creature first — the filter must skip
         // it and exile the tapped one (and only one).

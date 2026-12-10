@@ -31,13 +31,13 @@ namespace Majik.Core.CardData.Factories;
 ///   wired as an <see cref="ActivatedAbility"/> with a
 ///   <see cref="ManaCostCost"/> of <c>{4}</c>. Resolution registers two
 ///   PERMANENT (non-EOT) continuous effects:
-///     - Layer 4 (<see cref="ManlandCycleAnimateEffect"/>) — adds
+///     - Layer 4 (<see cref="TypeEffects.Animation"/>) — adds
 ///       <see cref="CardType.Creature"/>, every creature subtype the engine
 ///       models (<see cref="MutavaultAnimateEffect.EveryCreatureType"/>,
 ///       CR 205.3m "all creature types"), and a Vigilance keyword marker
 ///       (CR 702.20). The printed Land type stays ("It's still a land",
 ///       CR 613.1c).
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T 3/3 (CR 613.7b).
 ///
 /// ## "Every creature type" simplification (v1 gap)
@@ -94,16 +94,15 @@ public static class SoulstoneSanctuaryFactory
 
                 // Layer 4 — Creature type + every creature subtype + Vigilance,
                 // permanent (no EOT expiry). Printed Land stays.
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: new[] { "Vigilance" },
                     subtypes: MutavaultAnimateEffect.EveryCreatureType,
-                    extraTypes: null,
-                    expiresAtEndOfTurn: false));
+                    keywords: new[] { "Vigilance" },
+                    untilEndOfTurn: false));
 
                 // Layer 7b — set base P/T 3/3, permanent.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
-                    land, Power, Toughness, expiresAtEndOfTurn: false));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
+                    land, Power, Toughness, untilEndOfTurn: false));
             });
 
         land.AddAbility(new ActivatedAbility(

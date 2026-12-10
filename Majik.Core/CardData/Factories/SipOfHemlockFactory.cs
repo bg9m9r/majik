@@ -4,6 +4,8 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -83,21 +85,7 @@ public static class SipOfHemlockFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Gather every creature on any battlefield.
-                    // No colour restriction — Sip of Hemlock is unconditional
-                    // removal. Removal intent in the bot's ranker pushes the
-                    // opponent's biggest threat up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -112,7 +100,7 @@ public static class SipOfHemlockFactory
                             // CR 608.2b — resolution-time legality re-check.
                             // If the target is illegal the entire spell does
                             // nothing — including the 2 life-loss rider.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             // Capture the controller BEFORE destruction — the
@@ -131,7 +119,7 @@ public static class SipOfHemlockFactory
                             // Oracle text: "Its controller loses 2 life."
                             // Applied to the creature's controller (captured
                             // above), not the caster (CR 119.3).
-                            controller.LoseLife(2);
+                            Fx.LoseLife(controller, 2);
                         }),
                 };
             });

@@ -11,6 +11,8 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Server.Matches;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Server.Tests.Matches;
@@ -44,6 +46,25 @@ public class MatchFacadeBridgeTests
         public List<UserCall> PerRecipient { get; } = new();
         public List<ConnectionCall> Connection { get; } = new();
 
+        // Set by the engine's own thread as the bridge publishes a prompt, so a
+        // test that waits for one needs no clock. The bridge buffers a prompt
+        // before it publishes it.
+        public TaskCompletionSource<PromptDto> FirstPrompt { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource<PromptDto> MulliganPrompt { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private TaskCompletionSource _nextPrompt = NewSignal();
+
+        private static TaskCompletionSource NewSignal() =>
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Completes when the next prompt is published. Take it
+        /// before reading the buffer, so a prompt that lands in between is not
+        /// missed.</summary>
+        public Task NextPromptPublished() => Volatile.Read(ref _nextPrompt).Task;
+
         public void Publish(Guid matchId, string @event, object payload) =>
             Group.Add(new GroupCall(matchId, @event, payload));
 
@@ -56,7 +77,14 @@ public class MatchFacadeBridgeTests
             foreach (var sub in recipientSubs)
             {
                 if (string.IsNullOrEmpty(sub)) continue;
-                PerRecipient.Add(new UserCall(matchId, @event, sub, payloadFor(sub)));
+                var payload = payloadFor(sub);
+                PerRecipient.Add(new UserCall(matchId, @event, sub, payload));
+                if (@event == "prompt" && payload is PromptDto prompt)
+                {
+                    FirstPrompt.TrySetResult(prompt);
+                    if (prompt.ExpectedKinds.Contains(nameof(MulliganCommand))) MulliganPrompt.TrySetResult(prompt);
+                    Interlocked.Exchange(ref _nextPrompt, NewSignal()).TrySetResult();
+                }
             }
         }
 
@@ -1036,19 +1064,51 @@ public class MatchFacadeBridgeTests
 
     private sealed record EngineErrorCall(Guid MatchId, EngineFaultReason Reason, Exception? Fault);
 
+    /// <summary>The clock the watchdog under test runs on, and each of its
+    /// timers' runs. Nothing waits for time to pass (#5136): a test moves
+    /// <see cref="Time"/> and waits for the runs it moved it past.</summary>
+    private sealed class WatchdogClock
+    {
+        public FakeTimeProvider Time { get; } = new();
+        private readonly List<Task> _runs = new();
+
+        public void Record(Task run) { lock (_runs) _runs.Add(run); }
+
+        /// <summary>The timers started so far.</summary>
+        public Task[] Runs { get { lock (_runs) return _runs.ToArray(); } }
+
+        /// <summary>Move the clock by <paramref name="by"/> and wait for every
+        /// timer started before it to end: fired and done, replaced or cancelled.
+        /// Only call it when each of them ends that way.</summary>
+        public async Task AdvanceAndSettleAsync(TimeSpan by)
+        {
+            // Taken first: a timer that fires may arm a new one, which this
+            // advance does not reach.
+            var runs = Runs;
+            Time.Advance(by);
+            await Task.WhenAll(runs).WaitAsync(HangGuard.Bound);
+        }
+    }
+
     private static MatchFacadeBridge BuildBridgeWithWatchdog(
         CaptureHub hub,
         TimeSpan timeout,
         out List<EngineErrorCall> errors,
-        out TaskCompletionSource<EngineErrorCall> firstError)
+        out TaskCompletionSource<EngineErrorCall> firstError,
+        out WatchdogClock clock)
     {
         var captured = new List<EngineErrorCall>();
         var tcs = new TaskCompletionSource<EngineErrorCall>(
             TaskCreationOptions.RunContinuationsAsynchronously);
         errors = captured;
         firstError = tcs;
+        var watchdogClock = new WatchdogClock();
+        clock = watchdogClock;
         var watchdog = new MatchEngineWatchdog(
-            NullLogger<MatchEngineWatchdog>.Instance, timeout);
+            NullLogger<MatchEngineWatchdog>.Instance, timeout, watchdogClock.Time)
+        {
+            TimerStartedForTest = watchdogClock.Record,
+        };
         return new MatchFacadeBridge(
             hub, NullLogger<MatchFacadeBridge>.Instance, replay: null,
             onActivePlayerChanged: null,
@@ -1067,7 +1127,7 @@ public class MatchFacadeBridgeTests
     {
         var hub = new CaptureHub();
         var bridge = BuildBridgeWithWatchdog(
-            hub, TimeSpan.FromMilliseconds(120), out var errors, out _);
+            hub, TimeSpan.FromMilliseconds(120), out var errors, out _, out var clock);
         var facade = BuildInertFacade();
         var matchId = Guid.NewGuid();
         bridge.Attach(matchId, "creator-sub", "opponent-sub", facade);
@@ -1077,15 +1137,22 @@ public class MatchFacadeBridgeTests
         // bumps the watchdog, so it must never fire.
         for (var i = 0; i < 5; i++)
         {
-            await Task.Delay(40);
+            clock.Time.Advance(TimeSpan.FromMilliseconds(40));
             bridge.ForwardEvent(
                 matchId, new EventEnvelope(FakeEvent("StepStartedEvent"), PerPlayer: null), routing);
         }
 
         errors.Should().BeEmpty("bumps faster than the timeout keep resetting the watchdog");
 
-        // Clean up so the still-armed timer doesn't fire after the test ends.
+        // Detach ends the timer still armed, and so every timer the bumps
+        // replaced and this one: none is left running after the test ends.
         bridge.Detach(matchId);
+        await Task.WhenAll(clock.Runs).WaitAsync(HangGuard.Bound);
+        errors.Should().BeEmpty();
+        // The inert facade reports no wedge even when the watchdog fires (it
+        // only arms itself again), so errors alone cannot show it never fired:
+        // a fire would leave a timer beyond the Attach's and the five bumps'.
+        clock.Runs.Should().HaveCount(6, "Attach armed one timer and each bump replaced it; none fired and re-armed");
     }
 
     [Fact]
@@ -1093,15 +1160,16 @@ public class MatchFacadeBridgeTests
     {
         var hub = new CaptureHub();
         var bridge = BuildBridgeWithWatchdog(
-            hub, TimeSpan.FromMilliseconds(80), out var errors, out _);
+            hub, TimeSpan.FromMilliseconds(80), out var errors, out _, out var clock);
         var facade = BuildInertFacade();
         var matchId = Guid.NewGuid();
 
         bridge.Attach(matchId, "creator-sub", "opponent-sub", facade);
         bridge.Detach(matchId);
 
-        // Wait well past the timeout — Detach cancelled the watchdog.
-        await Task.Delay(250);
+        // Move the clock well past the timeout — Detach cancelled the watchdog.
+        await clock.AdvanceAndSettleAsync(TimeSpan.FromMilliseconds(250));
+        clock.Runs.Should().ContainSingle("Detach ended the only timer, and nothing re-armed one");
         errors.Should().BeEmpty("Detach cancels the watchdog before it can fire");
     }
 
@@ -1194,14 +1262,15 @@ public class MatchFacadeBridgeTests
         // Fault/Hang positive paths are covered by ClassifyWedge unit tests.)
         var hub = new CaptureHub();
         var bridge = BuildBridgeWithWatchdog(
-            hub, TimeSpan.FromMilliseconds(80), out var errors, out _);
+            hub, TimeSpan.FromMilliseconds(80), out var errors, out _, out var clock);
         var facade = BuildInertFacade();
         var matchId = Guid.NewGuid();
 
         bridge.Attach(matchId, "creator-sub", "opponent-sub", facade);
 
-        // Wait past the timeout so the watchdog fires + classifies.
-        await Task.Delay(250);
+        // Move the clock past the timeout so the watchdog fires + classifies.
+        await clock.AdvanceAndSettleAsync(TimeSpan.FromMilliseconds(250));
+        clock.Runs.Should().HaveCount(2, "the watchdog fired and, finding no wedge, armed itself again");
         errors.Should().BeEmpty("FullGameTask is null on an inert facade → not a wedge");
 
         bridge.Detach(matchId);
@@ -1222,7 +1291,7 @@ public class MatchFacadeBridgeTests
     {
         var hub = new CaptureHub();
         var bridge = BuildBridgeWithWatchdog(
-            hub, TimeSpan.FromSeconds(30), out var errors, out var firstError);
+            hub, HangGuard.Bound, out var errors, out var firstError, out _);
         var matchId = Guid.NewGuid();
         var boom = new InvalidOperationException("boom");
 
@@ -1230,7 +1299,7 @@ public class MatchFacadeBridgeTests
 
         // Bounded wait for the async continuation → report path.
         // Generous for a loaded CI runner (#3581); completes as soon as it reports.
-        var call = await firstError.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        var call = await firstError.Task.WaitAsync(HangGuard.Bound);
 
         call.MatchId.Should().Be(matchId);
         call.Reason.Should().Be(EngineFaultReason.Fault);
@@ -1243,13 +1312,11 @@ public class MatchFacadeBridgeTests
     {
         var hub = new CaptureHub();
         var bridge = BuildBridgeWithWatchdog(
-            hub, TimeSpan.FromSeconds(30), out var errors, out _);
+            hub, HangGuard.Bound, out var errors, out _, out _);
         var matchId = Guid.NewGuid();
 
-        bridge.SuperviseLoop(matchId, Task.CompletedTask);
-
-        // Give the continuation ample time to run; it must NOT report.
-        await Task.Delay(200);
+        // The continuation has run when this returns; it must NOT report.
+        await bridge.Supervise(matchId, Task.CompletedTask).WaitAsync(HangGuard.Bound);
         errors.Should().BeEmpty("a loop that completes normally is not an engine error");
     }
 
@@ -1265,9 +1332,11 @@ public class MatchFacadeBridgeTests
         var act = () => bridge.SuperviseLoop(matchId, Task.FromException(new InvalidOperationException("boom")));
         act.Should().NotThrow();
 
-        // The continuation runs asynchronously; give it a moment and confirm
-        // nothing crashed the test host.
-        await Task.Delay(100);
+        // The continuation runs asynchronously; its end is the proof that it
+        // logged and threw nothing.
+        var supervised = bridge.Supervise(matchId, Task.FromException(new InvalidOperationException("boom")));
+        await supervised.WaitAsync(HangGuard.Bound);
+        supervised.IsCompletedSuccessfully.Should().BeTrue();
     }
 
     [Fact]
@@ -1275,12 +1344,13 @@ public class MatchFacadeBridgeTests
     {
         var hub = new CaptureHub();
         var bridge = BuildBridgeWithWatchdog(
-            hub, TimeSpan.FromSeconds(30), out var errors, out _);
+            hub, HangGuard.Bound, out var errors, out _, out _);
 
         var act = () => bridge.SuperviseLoop(Guid.NewGuid(), loopTask: null!);
         act.Should().NotThrow();
 
-        await Task.Delay(100);
+        bridge.Supervise(Guid.NewGuid(), loopTask: null!).IsCompletedSuccessfully
+            .Should().BeTrue("there is no continuation to wait for");
         errors.Should().BeEmpty();
     }
 
@@ -1369,12 +1439,17 @@ public class MatchFacadeBridgeTests
             var buffered = bridge.PeekBufferedPrompt(matchId, creatorSub);
             if (buffered == null)
             {
-                // No prompt currently owed to the human -> nothing to submit.
-                // Let the loop settle briefly; if it never owes Alice a prompt
-                // the scenario isn't reached this iteration.
-                await Task.Delay(5);
-                if (bridge.PeekBufferedPrompt(matchId, creatorSub) == null) break;
-                buffered = bridge.PeekBufferedPrompt(matchId, creatorSub)!;
+                // No prompt currently owed to the human: the engine is on a
+                // bot's turn, and it ends by prompting Alice or finishing the
+                // game (Bob is a bot). Wait for whichever comes first.
+                while (buffered == null && !game.IsCompleted)
+                {
+                    var published = hub.NextPromptPublished();   // before the read
+                    buffered = bridge.PeekBufferedPrompt(matchId, creatorSub);
+                    if (buffered == null && !game.IsCompleted)
+                        await Task.WhenAny(game, published).WaitAsync(HangGuard.Bound);
+                }
+                if (buffered == null) break;   // the game ended owing Alice nothing
             }
 
             creatorSeen = true;
@@ -1470,19 +1545,8 @@ public class MatchFacadeBridgeTests
         // The engine's FIRST decision owed to the human is the opening mulligan.
         // Spin briefly until ForwardPrompt has buffered it (the engine raised it
         // on the driver task during StartFullGameAsync).
-        PromptDto? mulliganPrompt = null;
-        // Deadline, not a fixed 200 x 5 ms (= 1 s) budget that a slow runner can miss (#3581).
-        var mulliganDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (mulliganPrompt == null && DateTime.UtcNow < mulliganDeadline)
-        {
-            var b = bridge.PeekBufferedPrompt(matchId, creatorSub);
-            if (b != null && b.ExpectedKinds.Contains(nameof(MulliganCommand)))
-            {
-                mulliganPrompt = b;
-                break;
-            }
-            await Task.Delay(5);
-        }
+        // Waited for, not polled for under a budget that a slow runner can miss (#3581).
+        var mulliganPrompt = await hub.MulliganPrompt.Task.WaitAsync(HangGuard.Bound);
 
         mulliganPrompt.Should().NotBeNull(
             "the engine's first decision owed to the human seat is the opening " +
@@ -1564,14 +1628,8 @@ public class MatchFacadeBridgeTests
         // Wait for the engine's first prompt (opening mulligan) to be buffered.
         // Crucially, submit NOTHING — simulate a client that reloads the page
         // before it ever answers the opening decision.
-        PromptDto? first = null;
-        // Deadline, not a fixed 200 x 5 ms (= 1 s) budget that a slow runner can miss (#3581).
-        var firstDeadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (first == null && DateTime.UtcNow < firstDeadline)
-        {
-            first = bridge.PeekBufferedPrompt(matchId, creatorSub);
-            if (first == null) await Task.Delay(5);
-        }
+        // Waited for, not polled for under a budget that a slow runner can miss (#3581).
+        var first = await hub.FirstPrompt.Task.WaitAsync(HangGuard.Bound);
 
         first.Should().NotBeNull("the engine raises the opening mulligan as the first prompt");
 

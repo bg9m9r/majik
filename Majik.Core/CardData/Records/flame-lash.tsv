@@ -1,0 +1,4 @@
+card	line	proved by	text
+Flame Lash	hash	af10883de1d109a4	
+Flame Lash	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Instant
+Flame Lash	1	family:damage-to-any-target(4)	Flame Lash deals 4 damage to any target.

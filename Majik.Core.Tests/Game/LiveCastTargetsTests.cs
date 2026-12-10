@@ -12,7 +12,9 @@ using Majik.Core.StateMachine;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Tests.Game;
@@ -29,31 +31,22 @@ public class LiveCastTargetsTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly Creature _bear;
     private readonly Creature _skite;
 
     public LiveCastTargetsTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
-        _bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
-        _skite = OnBattlefield(SpellskiteFactory.Create(_bob), _bob);
-    }
-
-    private static T OnBattlefield<T>(T card, Player owner) where T : Card
-    {
-        card.SetOwner(owner); card.SetController(owner);
-        owner.Zones.Battlefield.AddCard(card); card.SetZone(ZoneType.Battlefield);
-        return card;
+        _bear = _game.Place(_bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        _skite = (Creature)_game.Place(_bob, "Spellskite");
     }
 
     private async Task<(Spell Spell, ICard Card)> Cast(string name, params object[][] targets) =>
@@ -61,16 +54,14 @@ public class LiveCastTargetsTests
 
     private async Task<(Spell Spell, ICard Card)> Cast(string name, SpellDefinition? definition, params object[][] targets)
     {
-        var card = NamedCardFactory.Create(name, _alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = _game.Place(_alice, name, ZoneType.Hand);
         // The production cast-time resolver (what TurnDriver uses in a live game).
         var def = definition ?? SpellDefinitionResolverFactory.Create(Repo, eventBus: _bus, zones: _zones)!(card, _alice, _stack)!;
         def.Should().NotBeNull();
 
         var agent = new ScriptedAgent();
         foreach (var t in targets) agent.QueueTargets(t);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
         var spell = await _flow.CastAsync(_alice, card, def, agent, ctx);
         card.Zone.Should().Be(ZoneType.Stack);
@@ -79,8 +70,7 @@ public class LiveCastTargetsTests
 
     private void LeaveTheBattlefield(Creature c)
     {
-        _bob.Zones.Battlefield.RemoveCard(c);
-        _bob.Zones.Exile.AddCard(c); c.SetZone(ZoneType.Exile);
+        _zones.MoveCard(c, ZoneType.Battlefield, ZoneType.Exile);
     }
 
     [Fact]

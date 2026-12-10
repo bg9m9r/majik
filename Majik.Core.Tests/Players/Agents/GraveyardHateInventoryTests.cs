@@ -1,7 +1,8 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
-using Majik.Core.CardData.Factories;
+using Majik.Core.Cards;
+using Majik.TestSupport;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
@@ -37,11 +38,13 @@ public sealed class GraveyardHateInventoryTests
     public void TheMarkedHateAbilities_OverEveryImplementedCard_AreTheListedOnes()
     {
         var found = new Dictionary<string, int>(StringComparer.Ordinal);
+        using var game = new TestGame();
         foreach (var name in ImplementedCardNames.All)
         {
-            var owner = new Player("Alice");
-            var card = NamedCardFactory.TryCreate(name, new CardBuildContext(owner, Repo.GetByName(name), GameServices.Scratch()))
-                       ?? NamedCardFactory.Create(name, owner);
+            if (Repo.GetByName(name) is null) continue;
+            ICard card;
+            try { card = game.Game.CreateCard(game.Alice, name); }
+            catch { continue; }
             var marked = card.Abilities.OfType<IActivatedAbility>().Count(GraveyardHateActivationPolicy.IsGraveyardHate);
             if (marked > 0) found[name] = marked;
         }
@@ -56,9 +59,8 @@ public sealed class GraveyardHateInventoryTests
     [InlineData("Agatha's Soul Cauldron")]
     public void AnAbilityThatNamesAGraveyard_IsNotHate_UnlessMarked(string name)
     {
-        var owner = new Player("Alice");
-        var card = NamedCardFactory.TryCreate(name, new CardBuildContext(owner, Repo.GetByName(name), GameServices.Scratch()))
-                   ?? NamedCardFactory.Create(name, owner);
+        using var game = new TestGame();
+        var card = game.Game.CreateCard(game.Alice, name);
         card.Abilities.OfType<IActivatedAbility>().Should().NotContain(a => GraveyardHateActivationPolicy.IsGraveyardHate(a));
     }
 }

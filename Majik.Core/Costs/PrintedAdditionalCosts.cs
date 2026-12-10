@@ -61,7 +61,7 @@ public sealed class SacrificePermanentsAdditionalCost : IAdditionalCost, ISacrif
         _chosen = null;
         foreach (var p in picks)
         {
-            SacrificeCostHelper.Sacrifice(caster, p, _eventBus);
+            SacrificeCostHelper.Sacrifice(caster, p);
             _sacrificed.Add(p);
         }
         return true;
@@ -167,8 +167,8 @@ public sealed class BeholdAdditionalCost : IAdditionalCost
 
     private ICard? Candidate(Player caster, ICard? spell) =>
         (ICard?)Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Permanent>()
-            .FirstOrDefault(p => ReferenceEquals(p.Controller ?? caster, caster) && p.HasSubtype(Subtype))
-        ?? AdditionalCostHand.Without(caster, spell).FirstOrDefault(c => c.HasSubtype(Subtype));
+            .FirstOrDefault(p => ReferenceEquals(p.Controller ?? caster, caster) && CurrentTypes.HasSubtype(p, Subtype))
+        ?? AdditionalCostHand.Without(caster, spell).FirstOrDefault(c => CurrentTypes.HasSubtype(c, Subtype));
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
@@ -201,12 +201,12 @@ public sealed class DiscardTypedCardAdditionalCost : IAdditionalCost, IChooseCar
     public ICard? Discarded { get; private set; }
 
     public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
-        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => c.HasType(_type)).ToList();
+        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => CurrentTypes.HasType(c, _type)).ToList();
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
     public bool CanPayToCast(Player caster, ICard? spell) =>
-        caster != null && AdditionalCostHand.Without(caster, spell).Any(c => c.HasType(_type));
+        caster != null && AdditionalCostHand.Without(caster, spell).Any(c => CurrentTypes.HasType(c, _type));
 
     public bool Pay(Player caster)
     {
@@ -224,7 +224,7 @@ public sealed class DiscardTypedCardAdditionalCost : IAdditionalCost, IChooseCar
 }
 
 /// <summary>"Return a land you control to its owner's hand" (CR 601.2h).</summary>
-public sealed class ReturnPermanentYouControlAdditionalCost : IAdditionalCost
+public sealed class ReturnPermanentYouControlAdditionalCost : IAdditionalCost, IRemovesPermanentCost
 {
     private readonly Func<Permanent, bool> _eligible;
 
@@ -257,9 +257,10 @@ public sealed class ReturnPermanentYouControlAdditionalCost : IAdditionalCost
 
 /// <summary>"Tap an untapped creature you control", "tap four untapped
 /// creatures you control", "tap an untapped artifact you control".</summary>
-public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost
+public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost, ITapChoiceCost
 {
     private readonly Func<Permanent, bool> _eligible;
+    private IReadOnlyList<Permanent>? _chosen;
 
     public TapUntappedPermanentsAdditionalCost(int count, string noun, Func<Permanent, bool> eligible)
     {
@@ -280,10 +281,19 @@ public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost
 
     public bool CanPay(Player caster) => caster != null && Eligible(caster).Count >= Count;
 
+    public TapRequirement Requirement => TapRequirement.Exactly(Count);
+    public IReadOnlyList<Permanent> EligibleToTap(Player player) => Eligible(player);
+    public void ChooseTapped(IReadOnlyList<Permanent>? chosen) => _chosen = chosen?.ToList();
+
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        foreach (var p in Eligible(caster).Take(Count)) p.Tap();
+        var eligible = Eligible(caster);
+        var tapped = _chosen is { } c && c.All(eligible.Contains) && Requirement.Refusal(c) is null
+            ? c
+            : eligible.Take(Count).ToList();
+        _chosen = null;
+        foreach (var p in tapped) Majik.Core.Primitives.Fx.Tap(p, caster, asCost: true);
         return true;
     }
 }
@@ -292,18 +302,21 @@ public sealed class TapUntappedPermanentsAdditionalCost : IAdditionalCost
 public sealed class MinusCounterOnCreatureAdditionalCost : IAdditionalCost
 {
     public string Description => "put a -1/-1 counter on a creature you control";
-    public Creature? Countered { get; private set; }
+    public Permanent? Countered { get; private set; }
 
-    private static Creature? Candidate(Player caster) =>
-        Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Creature>()
-            .FirstOrDefault(c => c.Zone == ZoneType.Battlefield && ReferenceEquals(c.Controller ?? caster, caster));
+    private static Permanent? Candidate(Player caster) =>
+        Majik.Core.Primitives.SacrificeChoice.Controlled(caster).Creatures()
+            .FirstOrDefault(c => c.Zone == ZoneType.Battlefield && ReferenceEquals(c.Controller ?? caster, caster)
+                // "That cost can't be paid" on a creature that can't get one.
+                && Majik.Core.Services.CountersService.CanPut(c, CounterType.MinusOneMinusOne));
 
     public bool CanPay(Player caster) => caster != null && Candidate(caster) != null;
 
     public bool Pay(Player caster)
     {
         if (caster == null || Candidate(caster) is not { } creature) return false;
-        Majik.Core.Primitives.Fx.PlaceCounter(creature, CounterType.MinusOneMinusOne);
+        Majik.Core.Services.CountersService.Add(
+            creature, CounterType.MinusOneMinusOne, 1, replacements: null, byEffect: false);
         Countered = creature;
         return true;
     }
@@ -329,7 +342,7 @@ public interface IAddsManaToTotalCost : IAdditionalCost
 /// (<see cref="ManaOption"/>) is paid only when no other can, and then joins
 /// the total cost (<see cref="IAddsManaToTotalCost"/>).
 /// </summary>
-public sealed class OneOfAdditionalCost : IAddsManaToTotalCost
+public sealed class OneOfAdditionalCost : IAddsManaToTotalCost, IChooseCostOption, IRemovesPermanentCost
 {
     public OneOfAdditionalCost(IReadOnlyList<IAdditionalCost> options, ManaCost? manaOption)
     {
@@ -339,7 +352,30 @@ public sealed class OneOfAdditionalCost : IAddsManaToTotalCost
         var parts = options.Select(o => o.Description).ToList();
         if (manaOption is not null) parts.Add($"pay {manaOption}");
         Description = string.Join(" or ", parts);
+        CostOptions = options.Select((o, i) => new CostOption(i, o.Description))
+            .Concat(manaOption is null ? Array.Empty<CostOption>() : new[] { new CostOption(options.Count, $"pay {manaOption.ToBraceString()}", IsMana: true) })
+            .ToList();
     }
+
+    /// <summary>CR 601.2b — the options in printed order, a mana option last;
+    /// the player chooses which is paid, then what that option uses
+    /// (<see cref="ChosenCost"/> is asked like any other cost).</summary>
+    public IReadOnlyList<CostOption> CostOptions { get; }
+
+    /// <inheritdoc/>
+    public int? ChosenOption { get; private set; }
+
+    /// <inheritdoc/>
+    public void ChooseOption(int? index) => ChosenOption = index;
+
+    /// <inheritdoc/>
+    public bool CanPayOption(Player caster, ICard? spell, int index) =>
+        caster != null && (index < Options.Count ? Options[index].CanPayToCast(caster, spell) : ManaOption is not null);
+
+    /// <summary>The non-mana option chosen, or null (none chosen, or the mana).</summary>
+    public IAdditionalCost? ChosenCost => ChosenOption is int i && i < Options.Count ? Options[i] : null;
+
+    private bool ManaChosen => ChosenOption is int i && i >= Options.Count;
 
     public IReadOnlyList<IAdditionalCost> Options { get; }
     public ManaCost? ManaOption { get; }
@@ -350,7 +386,9 @@ public sealed class OneOfAdditionalCost : IAddsManaToTotalCost
     public bool PaidMana { get; private set; }
 
     private IAdditionalCost? Payable(Player caster, ICard? spell) =>
-        Options.FirstOrDefault(o => o.CanPayToCast(caster, spell));
+        ChosenOption is null
+            ? Options.FirstOrDefault(o => o.CanPayToCast(caster, spell))
+            : ChosenCost is { } chosen && chosen.CanPayToCast(caster, spell) ? chosen : null;
 
     public bool CanPay(Player caster) => CanPayToCast(caster, null);
 
@@ -358,7 +396,8 @@ public sealed class OneOfAdditionalCost : IAddsManaToTotalCost
         caster != null && (ManaOption is not null || Payable(caster, spell) is not null);
 
     public ManaCost? ManaAddedToTotal(Player caster, ICard? spell) =>
-        ManaOption is not null && caster != null && Payable(caster, spell) is null ? ManaOption : null;
+        ManaOption is not null && caster != null && (ManaChosen || (ChosenOption is null && Payable(caster, spell) is null))
+            ? ManaOption : null;
 
     public bool Pay(Player caster)
     {
@@ -369,6 +408,7 @@ public sealed class OneOfAdditionalCost : IAddsManaToTotalCost
             Paid = option;
             return true;
         }
+        if (ChosenCost is not null) return false; // the chosen option can no longer be paid
         // The mana was added to the total cost and is paid with it.
         PaidMana = ManaOption is not null;
         return PaidMana;

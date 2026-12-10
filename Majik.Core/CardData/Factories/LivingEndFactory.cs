@@ -8,6 +8,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -125,28 +126,32 @@ public static class LivingEndFactory
                 // by step 2 (the sacrifices) is excluded by construction.
                 // ---------------------------------------------------------
                 var exiledByPlayer = new Dictionary<Player, List<ICard>>(p.AllPlayers.Count);
-                foreach (var player in p.AllPlayers)
+                // #5293 — each step's cards move at the same time (CR 603.10a).
+                using (zones?.Simultaneously())
                 {
-                    var creatureCards = player.Zones.Graveyard.GetCards()
-                        .Where(c => c.HasType(CardType.Creature))
-                        .ToList();
-
-                    var moved = new List<ICard>(creatureCards.Count);
-                    foreach (var card in creatureCards)
+                    foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
                     {
-                        if (zones != null)
+                        var creatureCards = player.Zones.Graveyard.GetCards()
+                            .Where(c => c.HasType(CardType.Creature))
+                            .ToList();
+
+                        var moved = new List<ICard>(creatureCards.Count);
+                        foreach (var card in creatureCards)
                         {
-                            zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Exile);
+                            if (zones != null)
+                            {
+                                zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Exile);
+                            }
+                            else
+                            {
+                                player.Zones.Graveyard.RemoveCard(card);
+                                player.Zones.Exile.AddCard(card);
+                                card.SetZone(ZoneType.Exile);
+                            }
+                            moved.Add(card);
                         }
-                        else
-                        {
-                            player.Zones.Graveyard.RemoveCard(card);
-                            player.Zones.Exile.AddCard(card);
-                            card.SetZone(ZoneType.Exile);
-                        }
-                        moved.Add(card);
+                        exiledByPlayer[player] = moved;
                     }
-                    exiledByPlayer[player] = moved;
                 }
 
                 // ---------------------------------------------------------
@@ -156,25 +161,30 @@ public static class LivingEndFactory
                 // owner's graveyard (CR 701.16b). These are NOT picked up
                 // by step 3 because step 1's snapshot was already taken.
                 // ---------------------------------------------------------
-                foreach (var player in p.AllPlayers)
+                using (zones?.Simultaneously())
                 {
-                    var creatures = player.Zones.Battlefield.GetCards()
-                        .Where(c => c.HasType(CardType.Creature)
-                                 && ReferenceEquals(c.Controller, player))
-                        .ToList();
-
-                    foreach (var creature in creatures)
+                    foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
                     {
-                        var owner = creature.Owner ?? player;
-                        if (zones != null)
+                        var creatures = player.Zones.Battlefield.GetCards()
+                            .Where(c => c.HasType(CardType.Creature)
+                                     && ReferenceEquals(c.Controller, player))
+                            .ToList();
+
+                        foreach (var creature in creatures)
                         {
-                            zones.MoveCard(creature, ZoneType.Battlefield, ZoneType.Graveyard);
-                        }
-                        else
-                        {
-                            player.Zones.Battlefield.RemoveCard(creature);
-                            owner.Zones.Graveyard.AddCard(creature);
-                            creature.SetZone(ZoneType.Graveyard);
+                            var owner = creature.Owner ?? player;
+                            if (zones != null)
+                            {
+                                // CR 701.21a — a sacrifice, announced as one
+                                // (#5344): sacrifice triggers see each creature.
+                                zones.Sacrifice(creature);
+                            }
+                            else
+                            {
+                                player.Zones.Battlefield.RemoveCard(creature);
+                                owner.Zones.Graveyard.AddCard(creature);
+                                creature.SetZone(ZoneType.Graveyard);
+                            }
                         }
                     }
                 }
@@ -185,8 +195,12 @@ public static class LivingEndFactory
                 // the player who exiled it (CR 110.2 — "their battlefield").
                 // ZoneService routing here is what makes ETB triggers fire
                 // (mirrors PR #165 / #174 wiring).
+                // CR 613.7m — they all enter at once, so their timestamps are
+                // in APNAP order whatever order this loop puts them in.
                 // ---------------------------------------------------------
-                foreach (var player in p.AllPlayers)
+                using var atOnce = Majik.Core.Game.TimestampAuthority.Of(p.Caster).Together();
+                using var returning = zones?.Simultaneously();
+                foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
                 {
                     if (!exiledByPlayer.TryGetValue(player, out var cards)) continue;
                     foreach (var card in cards)
@@ -209,5 +223,12 @@ public static class LivingEndFactory
                     }
                 }
             }),
-        });
+        })
+    {
+        // #4318 — with no creature card in a graveyard and no creature on the
+        // battlefield, all three clauses move nothing (CR 701.21, 608.2c).
+        WouldChangeSomething = probe => probe.Ctx.AllPlayers.Any(pl =>
+            pl.Zones.Graveyard.GetCards().Any(c => c.HasType(CardType.Creature))
+            || pl.Zones.Battlefield.GetCards().Any(c => c.HasType(CardType.Creature))),
+    };
 }

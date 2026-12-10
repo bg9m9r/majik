@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -137,11 +138,7 @@ public static class ShatterskullSmashingFactory
             HasVariableX: true,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to two target creatures and/or planeswalkers",
-                    MinTargets: 0,
-                    MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("up to two target creatures and/or planeswalkers", min: 0, max: 2)),
             },
             EffectFactory: chosen =>
             {
@@ -180,7 +177,14 @@ public static class ShatterskullSmashingFactory
                             }
                         }),
                 };
-            });
+            })
+        {
+            // #3899 — X = 0 deals no damage, and with no creature or planeswalker
+            // there is nothing to aim it at (the targets are "up to two").
+            WouldChangeSomething = probe => probe.X is not 0
+                && probe.Ctx.AllPlayers.Any(pl => pl.Zones.Battlefield.GetCards()
+                    .Any(c => c.HasType(Majik.Core.Cards.Types.CardType.Creature) || c.HasType(Majik.Core.Cards.Types.CardType.Planeswalker))),
+        };
     }
 
     /// <summary>
@@ -251,8 +255,8 @@ public static class ShatterskullSmashingFactory
     /// </summary>
     private static bool IsLegalTarget(object live)
     {
-        if (live is Creature c && c.Zone == ZoneType.Battlefield) return true;
-        if (live is Planeswalker pw && pw.Zone == ZoneType.Battlefield) return true;
+        if (live is Permanent c && c.IsEffectivelyCreature() && c.Zone == ZoneType.Battlefield) return true;
+        if (live is Permanent pw && pw.IsEffectivePlaneswalker() && pw.Zone == ZoneType.Battlefield) return true;
         return false;
     }
 

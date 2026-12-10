@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -38,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="BuildSpellDefinition"/> declares a single 1..1 "target
 ///   creature" <see cref="TargetRequest"/> (Intent:
 ///   <see cref="BotIntent.Bounce"/>) with a live
-///   <see cref="TargetRequest.CandidateGatherer"/> that enumerates every
+///   target filter that enumerates every
 ///   creature on the battlefield across every player. On resolution the
 ///   targeted creature returns to its OWNER'S hand (CR 701.20) via
 ///   <see cref="ZoneService.MoveCard"/> when supplied (so any
@@ -122,21 +123,15 @@ public static class HardEvidenceFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // Live gatherer: every creature on the battlefield
-                    // across all players. HeuristicBotAgent's Bounce
-                    // intent prefers opponent-controlled targets so
-                    // self-bounce is a last-resort fallback.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Bounce),
             },
             EffectFactory: chosen =>
             {
@@ -148,7 +143,7 @@ public static class HardEvidenceFactory
                         () => ResolveBounce(raw, zoneService)),
                     new Effect(
                         $"{CardName}: investigate (create a Clue)",
-                        () => TokenFactory.CreateClue(caster)),
+                        () => Majik.Core.Primitives.Fx.Investigate(caster)),
                 };
             });
     }

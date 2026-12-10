@@ -1,10 +1,12 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -120,52 +122,21 @@ public static class LilianaOfTheVeilFactory
         liliana.AddAbility(new LoyaltyAbility(liliana, +1,
             new[]
             {
-                Fx.Inline("Each player discards a card", rc =>
+                Fx.Inline("Each player discards a card", async rc =>
                 {
-                    var players = rc.Game?.AllPlayers;
-                    if (players == null) return default;
-                    foreach (var p in players)
-                    {
-                        if (p == null) continue;
-                        var hand = p.Zones.Hand.GetCards().ToList();
-                        if (hand.Count == 0) continue;
+                    if (rc.Game is null) return;
 
-                        // CR 701.16a / CR 118.x — EACH player chooses THEIR OWN
-                        // card. Resolve the per-player agent in priority order:
-                        //   1. explicit agentSelector (test/back-compat seam),
-                        //   2. rc.Agent when p is the activating controller
-                        //      (the resolver-supplied agent already on context),
-                        //   3. the per-game AgentRegistry.Get(p) seam (the
-                        //      #2543 / #2551b each-player-agent-choice pattern —
-                        //      this is what the live routed build uses for the
-                        //      non-controller seat(s)).
-                        // No agent for a seat → first-card-in-hand (CR-legal
-                        // deterministic fallback for headless/shape-only paths).
-                        var agent = agentSelector?.Invoke(p)
-                            ?? (ReferenceEquals(p, rc.Controller) ? rc.Agent : null)
-                            ?? AgentRegistry.Get(p);
-                        ICard pick;
-                        if (agent != null)
-                        {
-                            var chosen = agent
-                                .ChooseFromHandAsync(p, hand, BotIntent.Discard)
-                                .GetAwaiter().GetResult();
-                            pick = (chosen != null && chosen.Zone == ZoneType.Hand)
-                                ? chosen
-                                : hand[0];
-                        }
-                        else
-                        {
-                            pick = hand[0];
-                        }
-
-                        // CR 701.8 — route through the central discard chokepoint
-                        // so DiscardedEvent fires (madness / "whenever you
-                        // discard …" triggers observe it). wasCost: false — this
-                        // is an effect discard, not a cost.
-                        Fx.DiscardCard(p, pick, wasCost: false);
-                    }
-                    return default;
+                    // CR 701.8a — EACH player chooses THEIR OWN card; CR 101.4
+                    // — in APNAP order, each on their own seat (the explicit
+                    // agentSelector first: the test seam), and then the cards
+                    // are discarded together. An empty hand discards nothing.
+                    // CR 701.8 — the discards go through the central discard
+                    // chokepoint so DiscardedEvent fires (madness / "whenever
+                    // you discard …" triggers observe it); an effect discard,
+                    // not a cost.
+                    await EachPlayer.DiscardAsync(rc, EachPlayer.Of(rc), through: agentSelector is null
+                            ? null : new Majik.Core.Decisions.AgentDecisions(agentSelector, rc.Decisions))
+                        .ConfigureAwait(false);
                 }),
             }));
 
@@ -178,15 +149,13 @@ public static class LilianaOfTheVeilFactory
         // captured resolver) on the legacy direct-activation path. That player
         // then sacrifices the first creature on their battlefield (v1
         // deterministic pick).
-        var sacrificePlayerRequest = new TargetRequest(
-            Description: "Target player sacrifices a creature",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .Cast<object>()
-                .ToList());
+        var sacrificePlayerRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Target player sacrifices a creature",
+                static view => view.Game.AllPlayers
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         liliana.AddAbility(new LoyaltyAbility(
             liliana,
@@ -195,22 +164,21 @@ public static class LilianaOfTheVeilFactory
             {
                 Fx.Inline("Target player sacrifices a creature", async rc =>
                 {
-                    var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
+                    // CR 608.2b — no target, nothing happens.
+                    var target = rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
-                        : null)
-                        ?? ContextOpponents.Of(rc, rc.Controller)
-                            .FirstOrDefault(p => SacrificeChoice.Eligible(p, c => c is Creature).Count > 0);
+                        : null;
                     if (target == null) return;
 
                     // CR 701.21a — the target player chooses among every
                     // creature they control, whoever owns it.
                     var victim = await SacrificeChoice.ChooseAsync(rc, target,
-                        c => c is Creature, "Choose a creature to sacrifice").ConfigureAwait(false);
+                        SacrificeChoice.IsCreature, "Choose a creature to sacrifice").ConfigureAwait(false);
                     if (victim == null) return;
                     // CR 701.16 — sacrifice: to its owner's graveyard, publishing
                     // the sacrifice event when the player's bus is known.
                     var bus = Majik.Core.Events.EventBusRegistry.Get(target);
-                    if (bus != null) Fx.Sacrifice(victim, target, bus);
+                    if (bus != null) Fx.Sacrifice(victim);
                     else Fx.Sacrifice(victim);
                 }),
             },
@@ -228,9 +196,7 @@ public static class LilianaOfTheVeilFactory
         //      IPlayerAgent.ChoosePileAsync (PickOne over the two piles).
         //   3. The target player sacrifices every permanent in the chosen pile
         //      via Fx.Sacrifice (CR 701.16 — bypasses indestructible/regen).
-        // The target player is read off the ResolutionContext (slot 0), falling
-        // back to the first opponent read off ContextOpponents (live game
-        // context — no captured resolver) on the legacy direct-activation path.
+        // The target player is read off the ResolutionContext (slot 0).
         // Each agent is resolved in the same priority order the +1 uses:
         // explicit agentSelector, then rc.Agent for the activating controller,
         // then the per-game AgentRegistry seam for the other seat(s). A seat
@@ -238,15 +204,13 @@ public static class LilianaOfTheVeilFactory
         // pile one). With no live game context the effect silently no-ops while
         // the loyalty change still applies (CR 606.3 — the cost is paid even if
         // the effect does nothing).
-        var pileSplitTargetRequest = new TargetRequest(
-            Description: "Separate all permanents target player controls into two piles",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            Intent: BotIntent.Removal,
-            CandidateGatherer: gameCtx => gameCtx.AllPlayers
-                .Cast<object>()
-                .ToList());
+        var pileSplitTargetRequest = TargetRequest.For(
+            TargetSpec.Matching(
+                "Separate all permanents target player controls into two piles",
+                static view => view.Game.AllPlayers
+                    .Cast<object>()
+                    .ToList()),
+            BotIntent.Removal);
 
         liliana.AddAbility(new LoyaltyAbility(
             liliana,
@@ -255,47 +219,39 @@ public static class LilianaOfTheVeilFactory
             {
                 Fx.Inline(
                     "Separate target player's permanents into two piles; that player sacrifices one pile",
-                    rc =>
+                    async rc =>
                     {
-                        if (rc.Game == null) return default;
+                        if (rc.Game == null) return;
 
-                        // CR 115 — the target player (slot 0), or the first
-                        // opponent with permanents on the legacy path.
-                        var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
+                        // CR 115 / 608.2b — the target player (slot 0); no
+                        // target, nothing happens.
+                        var target = rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                             ? rc.ChosenTargets[0][0] as Player
-                            : null)
-                            ?? ContextOpponents.Of(rc, rc.Controller)
-                                .FirstOrDefault(p => p.Zones.Battlefield.GetCards().Any());
-                        if (target == null) return default;
+                            : null;
+                        if (target == null) return;
 
                         // CR 700.6 — "all permanents target player controls".
                         // CR 701.21a — every permanent they control, whoever owns it.
                         var permanents = SacrificeChoice.Controlled(target)
                             .Cast<ICard>()
                             .ToList();
-                        if (permanents.Count == 0) return default;
+                        if (permanents.Count == 0) return;
 
                         // Resolve the partitioner (player A = Liliana's
                         // controller) and the chooser (player B = the target
                         // player) agents, same priority order as +1.
-                        IPlayerAgent? AgentFor(Player p) =>
-                            agentSelector?.Invoke(p)
-                            ?? (ReferenceEquals(p, rc.Controller) ? rc.Agent : null)
-                            ?? AgentRegistry.Get(p);
-
-                        var partitioner = AgentFor(rc.Controller);
-                        var chooser = AgentFor(target);
+                        var decisions = agentSelector is null ? rc.Decisions : new AgentDecisions(agentSelector, rc.Decisions);
 
                         // Stage 1 — player A separates into two piles. With no
                         // partitioner agent, even-split via the interface
                         // default would still need an agent instance; fall back
                         // to a deterministic even split inline.
                         IReadOnlyList<ICard> pileOne, pileTwo;
-                        if (partitioner != null)
+                        if (decisions.IsSeated(rc.Controller))
                         {
-                            (pileOne, pileTwo) = partitioner
-                                .SplitIntoPilesAsync(rc.Game, permanents, BotIntent.Removal)
-                                .GetAwaiter().GetResult();
+                            (pileOne, pileTwo) = await decisions
+                                .TwoPilesAsync(rc.Controller, rc.Game, permanents, BotIntent.Removal)
+                                .ConfigureAwait(false);
                         }
                         else
                         {
@@ -307,11 +263,11 @@ public static class LilianaOfTheVeilFactory
                         // Stage 2 — player B (the target player) chooses which
                         // pile to sacrifice. No chooser agent → pile one (the
                         // CR-legal deterministic default).
-                        var chosenIndex = chooser != null
-                            ? chooser.ChoosePileAsync(
-                                rc.Game, pileOne, pileTwo,
+                        var chosenIndex = decisions.IsSeated(target)
+                            ? await decisions.PileAsync(
+                                target, rc.Game, pileOne, pileTwo,
                                 "Choose a pile to sacrifice",
-                                BotIntent.Removal).GetAwaiter().GetResult()
+                                BotIntent.Removal).ConfigureAwait(false)
                             : 0;
                         var doomed = chosenIndex == 1 ? pileTwo : pileOne;
 
@@ -321,7 +277,6 @@ public static class LilianaOfTheVeilFactory
                         {
                             Fx.Sacrifice(perm);
                         }
-                        return default;
                     }),
             },
             targetRequests: new[] { pileSplitTargetRequest }));

@@ -135,7 +135,7 @@ public static class InsolentNeonateFactory
         // ----------------------------------------------------------------
         var drawEffect = new Effect(
             $"{CardName}: sacrifice self + draw a card",
-            ctx =>
+            async ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 var subject = (ctx.Source as Permanent) ?? card;
@@ -148,7 +148,7 @@ public static class InsolentNeonateFactory
                 if (subject.Zone == ZoneType.Battlefield)
                 {
                     var sacrificer = subject.Controller ?? drawer;
-                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(subject, sacrificer, eventBusInPlay);
+                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(subject);
                     else Primitives.Fx.Sacrifice(subject);
                 }
 
@@ -156,14 +156,7 @@ public static class InsolentNeonateFactory
                 // library. Empty library flags the CR 704.5b SBA loss via
                 // MarkTriedToDrawFromEmptyLibrary (same handling as
                 // Faithless Looting / Faithless Salvaging / Psychic Frog).
-                var top = drawer.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    drawer.MarkTriedToDrawFromEmptyLibrary();
-                    return ValueTask.CompletedTask;
-                }
-                Fx.CompleteDraw(drawer, top);
-                return ValueTask.CompletedTask;
+                await Fx.DrawCardsAsync(drawer, 1, ctx).ConfigureAwait(false);
             });
 
         var drawAbility = new ActivatedAbility(
@@ -172,7 +165,7 @@ public static class InsolentNeonateFactory
             costs: new ICost[]
             {
                 new DiscardACardCost(),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { drawEffect },
             rebindSafe: true);

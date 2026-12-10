@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -27,11 +28,11 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 608.2b — only a Creature still on the battlefield with a live
 ///   continuous-effects service is affected):
 ///   1. <b>+1/+1 until end of turn</b> — Layer 7c fixed pump (CR 613.4d) via
-///      <see cref="PumpUntilEndOfTurnEffect"/>(+1, +1).
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +1).
 ///   2. <b>gains hexproof until end of turn</b> — Layer 6 grant (CR 613.1c) of
 ///      "Hexproof" (CR 702.11b — "can't be the target of spells or abilities
 ///      your opponents control") via
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/>. The printed reminder
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/>. The printed reminder
 ///      clause resolves through the engine's existing Hexproof handling in
 ///      <see cref="Majik.Core.Targeting.TargetLegality"/>.
 ///   3. <b>Untap it</b> — CR 701.21a; <see cref="Permanent.Untap"/> on the same
@@ -87,12 +88,7 @@ public static class ShoreUpFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CombatTrick),
+                TargetRequest.For(TargetSpec.CreatureYouControl(), BotIntent.CombatTrick),
             },
             EffectFactory: chosen =>
             {
@@ -110,19 +106,19 @@ public static class ShoreUpFactory
     {
         // CR 608.2b — illegal target: only a Creature on the battlefield with a
         // live continuous-effects service is affected.
-        if (resolved is not Creature target) return;
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
         // CR 613.4d Layer 7c — fixed +1/+1 until end of turn (CR 514.2 expiry).
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+            PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
         // CR 613.1c Layer 6 — grant Hexproof until end of turn (CR 702.11b).
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedHexproof));
 
         // CR 701.21a — "Untap it." One-shot; no-op if already untapped.
-        if (target.IsTapped) target.Untap();
+        Majik.Core.Primitives.Fx.Untap(target);
     }
 }

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Wren's Run Hydra	hash	dadd26a7895d41f8	
+Wren's Run Hydra	0	-	{X}{G} Creature — Hydra 0/0
+Wren's Run Hydra	1	-	Reach
+Wren's Run Hydra	2	-	This creature enters with X +1/+1 counters on it.
+Wren's Run Hydra	3	family:reinforce(X;{X}{G}{G})	Reinforce X—{X}{G}{G}

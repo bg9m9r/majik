@@ -9,6 +9,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -108,12 +109,12 @@ public static class WistfulnessFactory
         // opponent controls." CR 603.4 intervening-if on SpentAtLeast(G, 2).
         // ----------------------------------------------------------------
         TriggeredAbility? ggTrigger = null;
-        var ggEffect = new Effect(
+        var ggEffect = Effect.WithContext(
             $"{CardName}: exile target artifact/enchantment an opponent controls (if GG spent)",
-            () =>
+            rc =>
             {
                 ResolveExile(card, owner, ggTrigger);
-                card.ClearPendingCastColors();
+                if (!rc.SourceHasLeft(card)) card.ClearPendingCastColors();
             });
 
         ggTrigger = new TriggeredAbility(
@@ -121,23 +122,14 @@ public static class WistfulnessFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { ggEffect },
-            interveningIf: () => card.SpentAtLeast(ManaColor.Green, 2),
+            interveningIfFor: firing => firing.SourceView(card).SpentAtLeast(ManaColor.Green, 2),
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target artifact or enchantment an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: GatherOpponentTargets(card, owner).Cast<object>().ToList(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Artifact)
-                                 || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target artifact or enchantment an opponent controls"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(ggTrigger);
@@ -147,13 +139,13 @@ public static class WistfulnessFactory
         // UU ETB — "if {U}{U} spent, draw two cards, then discard a card."
         // CR 603.4 intervening-if on SpentAtLeast(Blue, 2).
         // ----------------------------------------------------------------
-        var uuEffect = new Effect(
+        var uuEffect = Effect.WithContext(
             $"{CardName}: draw {DrawCount} then discard {DiscardCount} (if UU spent)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 DrawThenDiscard(controller);
-                card.ClearPendingCastColors();
+                if (!rc.SourceHasLeft(card)) card.ClearPendingCastColors();
             });
 
         var uuTrigger = new TriggeredAbility(
@@ -161,25 +153,13 @@ public static class WistfulnessFactory
             controller: owner,
             condition: Triggers.OnEnterBattlefieldSelf(card),
             effects: new IEffect[] { uuEffect },
-            interveningIf: () => card.SpentAtLeast(ManaColor.Blue, 2),
+            interveningIfFor: firing => firing.SourceView(card).SpentAtLeast(ManaColor.Blue, 2),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(uuTrigger);
         triggers?.RegisterTriggeredAbility(uuTrigger);
 
         return card;
-    }
-
-    /// <summary>Snapshot the controller-visible opponent-controlled
-    /// artifact/enchantment set at trigger-creation time. Production callers
-    /// refresh via the <see cref="TargetRequest.CandidateGatherer"/> against
-    /// a live game context (which can see every opponent's battlefield).</summary>
-    private static IReadOnlyList<ICard> GatherOpponentTargets(Creature card, Player owner)
-    {
-        // No game context here — the controller can't see opponents' zones
-        // through this overload, so the snapshot is conservatively empty.
-        // The live gatherer (above) populates the real set at resolution.
-        return Array.Empty<ICard>();
     }
 
     /// <summary>
@@ -216,16 +196,7 @@ public static class WistfulnessFactory
     /// </summary>
     private static void DrawThenDiscard(Player player)
     {
-        for (var i = 0; i < DrawCount; i++)
-        {
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null)
-            {
-                player.MarkTriedToDrawFromEmptyLibrary();
-                break;
-            }
-            Fx.CompleteDraw(player, top);
-        }
+        Fx.DrawCards(player, DrawCount);
 
         for (var i = 0; i < DiscardCount; i++)
         {

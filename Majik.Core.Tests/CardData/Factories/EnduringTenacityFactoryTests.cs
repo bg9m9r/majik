@@ -12,6 +12,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -31,8 +32,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Identity ({2}{B}{B} Enchantment Creature — Snake Glimmer, 4/3, mono-B).
 /// - Lifegain-drain trigger condition (CR 119.3 / 603.6a): controller's
 ///   strictly-positive deltas only.
-/// - Resolution drains "that much" life from the opponent — amount captured via
-///   the SetPendingGainAmount test hook and via an EventBus subscription.
+/// - Resolution drains "that much" life from the targeted opponent — amount
+///   recorded by the trigger condition, or the SetPendingGainAmount hook.
 /// - Dies → return-to-battlefield + Layer-4 type-strip (CR 603.6c / 701.20 /
 ///   613.1d): after the return it's an enchantment but no longer a creature;
 ///   a subsequent death does not re-return it.
@@ -112,6 +113,7 @@ public class EnduringTenacityFactoryTests : IDisposable
         c.SetZone(ZoneType.Battlefield);
 
         EnduringTenacityFactory.SetPendingGainAmount(c, 3);
+        LifegainTrigger(c).SetChosenTargets([[_bob]]);
 
         ResolveWithGame(LifegainTrigger(c), _alice, _alice, _bob);
 
@@ -125,30 +127,14 @@ public class EnduringTenacityFactoryTests : IDisposable
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
 
-        EnduringTenacityFactory.SetPendingGainAmount(c, 4);
+        var trigger = LifegainTrigger(c);
+        trigger.Condition.Matches(new LifeChangedEvent(_alice, 20, 24), trigger).Should().BeTrue();
+        trigger.SetChosenTargets([[_bob]]);
 
         ResolveWithGame(LifegainTrigger(c), _alice, _alice, _bob);
 
         _bob.LifeTotal.Should().Be(16,
-            "the prod-built lifegain trigger reads opponents from the live context (not inert)");
-    }
-
-    [Fact]
-    public void BusWiring_StampsAmountAutomatically()
-    {
-        var bus = new EventBus();
-        var c = EnduringTenacityFactory.Create(
-            _alice, eventBus: bus, triggers: null, continuousEffects: null, zoneService: null);
-        _alice.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
-
-        // Fire a LifeChangedEvent on the bus — the subscription should stamp the
-        // "that much" amount slot (NewLife - PreviousLife = 5).
-        bus.Publish(new LifeChangedEvent(_alice, 20, 25));
-
-        ResolveWithGame(LifegainTrigger(c), _alice, _alice, _bob);
-
-        _bob.LifeTotal.Should().Be(15, "target opponent loses 5 — controller gained 5 life");
+            "the prod-built lifegain trigger records the amount (not inert)");
     }
 
     [Fact]
@@ -172,7 +158,7 @@ public class EnduringTenacityFactoryTests : IDisposable
     {
         var service = new ContinuousEffectsService();
         var c = EnduringTenacityFactory.Create(
-            _alice, eventBus: null, triggers: null, continuousEffects: service, zoneService: null);
+            _alice, triggers: null, continuousEffects: service, zoneService: null);
 
         c.SetOwner(_alice);
         c.SetController(_alice);
@@ -192,7 +178,7 @@ public class EnduringTenacityFactoryTests : IDisposable
     {
         var service = new ContinuousEffectsService();
         var c = EnduringTenacityFactory.Create(
-            _alice, eventBus: null, triggers: null, continuousEffects: service, zoneService: null);
+            _alice, triggers: null, continuousEffects: service, zoneService: null);
 
         c.SetOwner(_alice);
         c.SetController(_alice);
@@ -209,30 +195,22 @@ public class EnduringTenacityFactoryTests : IDisposable
     }
 
     [Fact]
-    public void DiesTrigger_OnlyReturnsOnce_SecondDeathDoesNotReturn()
+    public async Task DiesTrigger_OnlyReturnsOnce_SecondDeathDoesNotReturn()
     {
-        var service = new ContinuousEffectsService();
-        var c = EnduringTenacityFactory.Create(
-            _alice, eventBus: null, triggers: null, continuousEffects: service, zoneService: null);
+        using var game = new TestGame();
+        var card = game.Enter(game.Alice, EnduringTenacityFactory.Create(
+            game.Alice, game.Services.Triggers, game.Services.Effects, game.Services.Zones));
 
-        c.SetOwner(_alice);
-        c.SetController(_alice);
+        // First death: it was a creature, so it returns.
+        game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
+        card.Zone.Should().Be(ZoneType.Battlefield);
 
-        var diesTrigger = DiesTrigger(c);
+        // Second death, as a non-creature enchantment: the intervening if fails.
+        game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.ResolveAsync();
 
-        // First death → return.
-        _alice.Zones.Graveyard.AddCard(c);
-        c.SetZone(ZoneType.Graveyard);
-        foreach (var effect in diesTrigger.Effects) effect.Execute();
-        c.Zone.Should().Be(ZoneType.Battlefield);
-
-        // Second death (now a non-creature enchantment) → intervening-if fails.
-        _alice.Zones.Battlefield.RemoveCard(c);
-        _alice.Zones.Graveyard.AddCard(c);
-        c.SetZone(ZoneType.Graveyard);
-        foreach (var effect in diesTrigger.Effects) effect.Execute();
-
-        c.Zone.Should().Be(ZoneType.Graveyard,
+        card.Zone.Should().Be(ZoneType.Graveyard,
             "once it has returned as a non-creature enchantment, dying again does not re-return it");
     }
 

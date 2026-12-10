@@ -12,6 +12,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,7 +30,7 @@ namespace Majik.Core.Tests.CardData;
 /// so the factory IS the prod path. Each now exposes the source-generator-
 /// recognised effects-aware <c>Create(Player, ContinuousEffectsService?)</c>
 /// overload that threads <c>effects.EventBus</c> into
-/// <see cref="AdditionalCost.Sacrifice(Permanent, IEventBus?)"/> so paying the
+/// <see cref="AdditionalCost.Sacrifice(Permanent)"/> so paying the
 /// self-sacrifice cost publishes a <see cref="PermanentSacrificedEvent"/>
 /// (CR 701.16a) crediting the cost-payer. The single-arg overload stays
 /// bus-less (publish-nothing legacy posture) for shape / dispatcher tests.</para>
@@ -39,12 +40,13 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class ArtifactEnchantmentSacrificeBusTests
 {
-    private static (EventBus bus, ContinuousEffectsService effects, List<PermanentSacrificedEvent> seen) Wired()
+    private readonly TestGame _game = new();
+    private (IEventBus bus, ContinuousEffectsService effects, List<PermanentSacrificedEvent> seen) Wired()
     {
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
-        return (bus, new ContinuousEffectsService(bus), seen);
+        return (bus, _game.Services.Effects, seen);
     }
 
     private static AdditionalCost SacCost(Permanent permanent) =>
@@ -55,29 +57,28 @@ public class ArtifactEnchantmentSacrificeBusTests
 
     public static IEnumerable<object[]> SelfSacFactories => new[]
     {
-        new object[] { "Sterling Grove",          (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => SterlingGroveFactory.Create(o, e)) },
-        new object[] { "Seal of Fire",            (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => SealOfFireFactory.Create(o, e)) },
-        new object[] { "Aura of Silence",         (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => AuraOfSilenceFactory.Create(o, e)) },
-        new object[] { "Seal of Cleansing",       (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => SealOfCleansingFactory.Create(o, e)) },
-        new object[] { "Cindervines",             (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => CindervinesFactory.Create(o, e)) },
-        new object[] { "Omen of the Sea",         (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => OmenOfTheSeaFactory.Create(o, e)) },
-        new object[] { "The Underworld Cookbook", (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => TheUnderworldCookbookFactory.Create(o, e)) },
-        new object[] { "Mindslaver",              (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => MindslaverFactory.Create(o, e)) },
-        new object[] { "Lantern of Insight",      (Func<Player, ContinuousEffectsService, Permanent>)((o, e) => LanternOfInsightFactory.Create(o, e)) },
+        new object[] { "Sterling Grove" },
+        new object[] { "Seal of Fire" },
+        new object[] { "Aura of Silence" },
+        new object[] { "Seal of Cleansing" },
+        new object[] { "Cindervines" },
+        new object[] { "Omen of the Sea" },
+        new object[] { "The Underworld Cookbook" },
+        new object[] { "Mindslaver" },
+        new object[] { "Lantern of Insight" },
     };
 
     [Theory]
     [MemberData(nameof(SelfSacFactories))]
     public void EffectsAwareOverload_ThreadsBus_SacCostPublishes(
-        string name, Func<Player, ContinuousEffectsService, Permanent> create)
+        string name)
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var (_, effects, seen) = Wired();
 
-        var perm = create(alice, effects);
+        var perm = (Permanent)_game.Game.CreateCard(alice, name);
         perm.Name.Should().Be(name);
-        alice.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, perm);
 
         // Pay only the sacrifice cost in isolation (the bus-bearing one).
         SacCost(perm).Pay(alice);
@@ -92,18 +93,16 @@ public class ArtifactEnchantmentSacrificeBusTests
     [Theory]
     [MemberData(nameof(SelfSacFactories))]
     public void ShapeOnlyOverload_StaysBusLess_NoPublish(
-        string name, Func<Player, ContinuousEffectsService, Permanent> create)
+        string name)
     {
-        _ = create; // shape-only path uses the single-arg dispatcher below
-        var alice = new Player("Alice", 20);
-        var bus = new EventBus();
+        var alice = _game.Alice;
+        var bus = UnconnectedBus();
         var seen = new List<PermanentSacrificedEvent>();
         bus.Subscribe<PermanentSacrificedEvent>(seen.Add);
 
         // Single-arg overload — no bus threaded (legacy publish-nothing posture).
         var perm = (Permanent)NamedCardFactory.Create(name, alice);
-        alice.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, perm);
 
         SacCost(perm).Pay(alice);
 
@@ -122,16 +121,14 @@ public class ArtifactEnchantmentSacrificeBusTests
     [Theory]
     [MemberData(nameof(SelfSacFactories))]
     public void ProdEffectsDispatch_ThreadsBus_SacCostPublishes(
-        string name, Func<Player, ContinuousEffectsService, Permanent> create)
+        string name)
     {
-        _ = create; // prod path goes through the generated effects dispatcher
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var (_, effects, seen) = Wired();
 
         var perm = (Permanent)NamedCardFactory.Create(name, alice, effects);
         perm.Name.Should().Be(name);
-        alice.Zones.Battlefield.AddCard(perm);
-        perm.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, perm);
 
         SacCost(perm).Pay(alice);
 
@@ -150,26 +147,20 @@ public class ArtifactEnchantmentSacrificeBusTests
     [Fact]
     public async System.Threading.Tasks.Task GoblinEngineer_SacrificesChosenArtifact_PublishesViaBus()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Alice;
         var (_, effects, seen) = Wired();
 
-        var engineer = GoblinEngineerFactory.Create(alice, effects);
+        var engineer = (Creature)_game.Game.CreateCard(alice, "Goblin Engineer");
         engineer.Name.Should().Be("Goblin Engineer");
-        alice.Zones.Battlefield.AddCard(engineer);
-        engineer.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, engineer);
 
         // A spare artifact on the battlefield to sacrifice, and a creature in
         // the graveyard to reanimate (so the closure doesn't early-bail).
         var spare = new Artifact("Ornithopter", "{0}");
-        spare.SetOwner(alice);
-        spare.SetController(alice);
-        alice.Zones.Battlefield.AddCard(spare);
-        spare.SetZone(ZoneType.Battlefield);
+        _game.Place(alice, spare);
 
         var graveArtifact = new Artifact("Bottle Gnomes", "{3}");
-        graveArtifact.SetOwner(alice);
-        alice.Zones.Graveyard.AddCard(graveArtifact);
-        graveArtifact.SetZone(ZoneType.Graveyard);
+        _game.Place(alice, graveArtifact, ZoneType.Graveyard);
 
         var ability = engineer.Abilities.OfType<ActivatedAbility>().First();
         var ctx = new ResolutionContext(
@@ -189,5 +180,15 @@ public class ArtifactEnchantmentSacrificeBusTests
             ev => ev.SacrificedCard == spare
                 && ev.SacrificingPlayer == alice
                 && !ev.WasToken);
+    }
+
+    /// <summary>A bus this game does not publish to: another game's. The "bus-less
+    /// build" cases watched a bus nothing was connected to, and still do. In a game
+    /// the sacrifice itself is announced on the game's bus (CR 701.16a), which the
+    /// other cases here prove.</summary>
+    private static IEventBus UnconnectedBus()
+    {
+        using var other = new TestGame();
+        return other.Services.EventBus;
     }
 }

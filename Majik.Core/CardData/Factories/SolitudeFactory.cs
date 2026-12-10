@@ -6,7 +6,9 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -103,14 +105,14 @@ public static class SolitudeFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return; // "up to one" — zero is legal
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 // "other" — cannot target Solitude itself even if somehow legal.
                 if (ReferenceEquals(target, card)) return;
                 if (target.Zone != ZoneType.Battlefield) return; // illegal at resolution
 
                 // Snapshot power BEFORE moving the creature (CR 112.7a — last
                 // known information once it leaves the battlefield).
-                var snapshotPower = target.Power;
+                var snapshotPower = target.GetEffectivePower();
                 var targetController = target.Controller ?? target.Owner;
 
                 // Exile (CR 701.21).
@@ -125,7 +127,7 @@ public static class SolitudeFactory
                 // Lifegain to the exiled creature's controller (CR 119.3).
                 if (targetController != null && snapshotPower > 0)
                 {
-                    targetController.GainLife(snapshotPower);
+                    Fx.GainLife(targetController, snapshotPower);
                 }
             });
 
@@ -138,24 +140,17 @@ public static class SolitudeFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one other target creature",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live candidate gatherer (agent-prompt MVP). Enumerates
-                    // every Creature on the battlefield except Solitude itself
-                    // — "other" rider per CR 109.5. Engine resolves this at
-                    // prompt time so the agent picks against the live board,
-                    // not an empty list. Bot ranks opponent creatures higher
-                    // than self for Removal intent (HeuristicBotAgent.Score).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Where(c => !ReferenceEquals(c, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "up to one other target creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Where(c => !ReferenceEquals(c, view.SourceCard))
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(exileTrigger);

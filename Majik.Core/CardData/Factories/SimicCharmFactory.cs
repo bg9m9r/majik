@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -26,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// (MinTargets=0 so unchosen modes don't gate the cast per CR 601.2c).
 ///
 /// Mode 0 — "Target creature gets +3/+3 until end of turn":
-///   Registers a <see cref="PumpUntilEndOfTurnEffect"/>(+3, +3) on the
+///   Registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3) on the
 ///   target creature's <see cref="Creature.ActiveEffects"/> (CR 613.1g
 ///   Layer 7c, expiring at cleanup CR 514.2). Same shape as the pump
 ///   family (e.g. Vines of Vastwood's kicked +4/+4). Non-creature /
@@ -35,14 +36,10 @@ namespace Majik.Core.CardData.Factories;
 /// Mode 1 — "Permanents you control gain hexproof until end of turn":
 ///   Mirrors <see cref="BorosCharmFactory"/>'s "permanents you control gain
 ///   indestructible" mode. Enumerates the caster's battlefield and registers
-///   a <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Hexproof"
+///   a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Hexproof"
 ///   (CR 702.11b, Layer 6 grant CR 613.1f, expiring at cleanup CR 514.2) to
-///   every <see cref="Creature"/> the caster controls. Hexproof drives the
-///   engine's existing target-legality handling in
-///   <see cref="Majik.Core.Targeting.TargetLegality"/>. Non-creature
-///   permanents (lands, artifacts, enchantments, planeswalkers) are not yet
-///   wired for the EOT keyword grant — same creatures-only v1 limitation as
-///   <see cref="BorosCharmFactory"/> / <see cref="SelflessSpiritFactory"/>.
+///   every permanent the caster controls as it resolves, of every type
+///   (CR 611.2c). <see cref="Majik.Core.Rules.Targetability"/> reads it (#5299).
 ///
 /// Mode 2 — "Return target creature to its owner's hand":
 ///   Bounce. Mirrors <see cref="PrismariCharmFactory"/>'s mode-2 bounce but
@@ -126,11 +123,11 @@ public static class SimicCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — target creature (+3/+3).
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.CombatTrick),
+            TargetRequest.For(TargetSpec.Target("target creature", min: 0, max: 1), BotIntent.CombatTrick),
             // Mode 1 — no target (permanents you control).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Protection),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Protection),
             // Mode 2 — target creature (bounce).
-            new TargetRequest("target creature", 0, 1, Array.Empty<object>(), BotIntent.Bounce),
+            TargetRequest.For(TargetSpec.Target("target creature", min: 0, max: 1), BotIntent.Bounce),
         };
 
         return new SpellDefinition(
@@ -191,13 +188,13 @@ public static class SimicCharmFactory
             var resolved = resolver(slot[0]);
 
             // CR 608.2b — target must still be a creature on the battlefield.
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
             if (target.ActiveEffects == null) return;
 
             // CR 613.1g Layer 7c — +3/+3 with EOT expiry (CR 514.2).
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, PumpAmount, PumpAmount));
+                PtEffects.PumpUntilEndOfTurn(target, PumpAmount, PumpAmount));
         });
 
     // -----------------------------------------------------------------------
@@ -212,19 +209,16 @@ public static class SimicCharmFactory
             var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
             if (continuousEffectsInPlay == null) return;
 
-            // CR 702.11b / 613.1f — grant Hexproof until end of turn to every
-            // creature the caster controls on the battlefield.
-            // GrantKeywordUntilEndOfTurnEffect targets Creature objects; for
-            // non-creature permanents (lands, artifacts, enchantments) the
-            // EOT keyword grant path is not yet wired — same creatures-only
-            // limitation as BorosCharmFactory / SelflessSpiritFactory.
-            foreach (var creature in caster.Zones.Battlefield
+            // CR 702.11b / 613.1f / 611.2c — grant Hexproof until end of turn to
+            // every permanent the caster controls as it resolves, of every type
+            // (#5299).
+            foreach (var permanent in caster.Zones.Battlefield
                 .GetCards()
-                .OfType<Creature>()
+                .OfType<Permanent>()
                 .ToList())
             {
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, GrantedHexproof));
+                    AbilityEffects.GrantUntilEndOfTurn(permanent, GrantedHexproof));
             }
         });
 
@@ -245,7 +239,7 @@ public static class SimicCharmFactory
             var resolved = resolver(slot[0]);
 
             // CR 608.2b — target must still be a creature on the battlefield.
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
 
             var targetOwner = target.Owner;

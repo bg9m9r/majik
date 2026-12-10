@@ -23,24 +23,16 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +2/+2"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (P/T modification,
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (P/T modification,
 ///   CR 613 Layer 7c). The effect reads the source's
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping the
 ///   Sword transfers the boost without re-registration — same pattern as
 ///   <see cref="ColossusHammerFactory"/> / <see cref="UmezawasJitteFactory"/>.
-/// - <b>Static "has protection from black and from green"</b> — granted
-///   to the equipped creature via two
-///   <see cref="AttachedAuraAbilityGrantStaticEffect"/> lifecycles (one
-///   per colour). Each adds a <see cref="ProtectionAbility"/> to the
-///   bearer's <see cref="Card.Abilities"/> collection while the Sword is
-///   attached and on the battlefield, and revokes the grant on detach /
-///   LTB. <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/>
-///   scans <c>Abilities</c> for <see cref="ProtectionAbility"/> entries,
-///   so the granted abilities feed the same downstream gameplay rules
-///   (CR 702.16) used for printed protection. Lifecycle subscribes to the
-///   shared <see cref="IEventBus"/> when one is supplied; without a bus
-///   the lifecycle still grants synchronously via
-///   <see cref="AttachedAuraAbilityGrantStaticEffect.Sync"/>.
+/// - <b>Static "has protection from black and from green"</b> — two layer 6
+///   grants (<see cref="Majik.Core.Effects.AbilityEffects.AttachedHas"/>), one
+///   per colour. <see cref="Majik.Core.Rules.Protection.HasProtectionFromColor"/>
+///   reads the <see cref="ProtectionAbility"/> each puts on the equipped
+///   creature (CR 702.16).
 /// - <b>Combat-damage-to-a-player trigger</b> — fires on a
 ///   <see cref="CombatDamageDealtEvent"/> whose
 ///   <see cref="CombatDamageDealtEvent.Source"/> matches the source's
@@ -64,11 +56,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Lifecycle
 ///
-/// When the runtime overload is used, the +2/+2 boost is registered into
-/// the supplied <see cref="ContinuousEffectsService"/>, and the two
-/// <see cref="AttachedAuraAbilityGrantStaticEffect"/> lifecycles
-/// (black + green) are attached against the optional
-/// <see cref="IEventBus"/>. The combat-damage trigger is registered into
+/// When the runtime overload is used, the +2/+2 boost and the two protection
+/// grants are registered into the supplied
+/// <see cref="ContinuousEffectsService"/>, and the combat-damage trigger into
 /// the supplied <see cref="TriggerManager"/> when present. The single-arg
 /// overload omits service wiring and produces the correct card shape only
 /// — suitable for factory-shape / dispatch tests.
@@ -103,11 +93,8 @@ public static class SwordOfFeastAndFamineFactory
     /// Constructs Sword of Feast and Famine with optional runtime
     /// services. When <paramref name="continuousEffects"/> is supplied
     /// the static +2/+2 boost is registered. The protection-from-black
-    /// and protection-from-green ability grants are attached
-    /// unconditionally (their lifecycles re-sync against the supplied
-    /// <paramref name="eventBus"/> on aura-source moves, and call
-    /// <c>Sync()</c> once at construction so an immediate <c>AttachTo</c>
-    /// is picked up without bus traffic). When
+    /// and protection-from-green grants are registered with it
+    /// too. When
     /// <paramref name="triggers"/> is supplied the combat-damage trigger
     /// is registered so a <see cref="CombatDamageDealtEvent"/> from the
     /// equipped creature automatically queues the ability.
@@ -136,42 +123,17 @@ public static class SwordOfFeastAndFamineFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
         }
 
         // ----------------------------------------------------------------
-        // Static ability grants — "has protection from black and from
-        // green" (CR 702.16). Implemented as two
-        // AttachedAuraAbilityGrantStaticEffect lifecycles, one per colour.
-        // Each grant adds a ProtectionAbility(colour) to the equipped
-        // creature's Abilities collection while the Sword is attached +
-        // on the battlefield. Majik.Core.Rules.Protection scans the
-        // bearer's Abilities for ProtectionAbility, so the grants feed
-        // the same downstream targeting / damage / blocking gates used
-        // for printed protection.
-        //
-        // Attach()'ing the lifecycle calls Sync() once immediately, so
-        // an AttachTo() executed before Attach() also gets picked up.
-        // Without a bus the lifecycle still works for synchronous
-        // attach/detach (callers can call Sync() manually after a
-        // re-equip).
+        // "Has protection from black and from green" (CR 702.16, 613.1f).
         // ----------------------------------------------------------------
-        var protBlack = new AttachedAuraAbilityGrantStaticEffect(
-            auraSource: card,
-            eventBus: eventBus,
-            abilityFactory: _ => new ProtectionAbility("black"));
-        var protGreen = new AttachedAuraAbilityGrantStaticEffect(
-            auraSource: card,
-            eventBus: eventBus,
-            abilityFactory: _ => new ProtectionAbility("green"));
-
-        protBlack.Attach();
-        protGreen.Attach();
-
-        // Expose the lifecycles via per-card registry so tests / lifecycle-
-        // aware callers can Sync() after manual AttachTo() outside the bus
-        // path. Mirrors SplinterTwinFactory's pattern.
-        ProtectionGrants.SetLifecycles(card, protBlack, protGreen);
+        if (continuousEffects != null)
+        {
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("black")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("green")));
+        }
 
         // ----------------------------------------------------------------
         // Combat-damage-to-a-player trigger — CR 510, CR 603.1.
@@ -187,9 +149,9 @@ public static class SwordOfFeastAndFamineFactory
         // ----------------------------------------------------------------
         Player? capturedDamaged = null;
 
-        var combatEffect = new Effect(
+        var combatEffect = Effect.WithContext(
             $"{CardName}: damaged player discards 1 + untap all your lands",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
@@ -213,10 +175,10 @@ public static class SwordOfFeastAndFamineFactory
                 // 2) Untap all lands the Sword's controller controls
                 //    (CR 701.20). Permanent.Untap() throws on an
                 //    already-untapped permanent, so each call is gated.
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 foreach (var land in controller.Zones.Battlefield.GetCards().OfType<Land>())
                 {
-                    if (land.IsTapped) land.Untap();
+                    Majik.Core.Primitives.Fx.Untap(land);
                 }
             });
 
@@ -252,58 +214,10 @@ public static class SwordOfFeastAndFamineFactory
         var equipAbility = new EquipActivatedAbility(
             source: card,
             cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider,
-            onAttached: (_, _) =>
-            {
-                protBlack.Sync();
-                protGreen.Sync();
-            });
+            onAttached: (_, _) => continuousEffects?.SyncAbilityGrants());
 
         card.AddAbility(equipAbility);
 
         return card;
-    }
-
-    /// <summary>
-    /// Per-card registry for the two protection-grant lifecycles. Lets
-    /// tests / lifecycle-aware callers call <see cref="Sync"/> after
-    /// re-equipping outside the bus path. Mirrors
-    /// <see cref="SplinterTwinFactory"/>'s lifecycle-stash pattern.
-    /// </summary>
-    public static class ProtectionGrants
-    {
-        // Thread-safe: parallel test collections (and any future parallel game
-        // hosts) can build this card concurrently, so the lifecycle stash must
-        // tolerate concurrent writes/reads. A plain Dictionary corrupts its
-        // internal state under a concurrent SetLifecycles race.
-        private static readonly System.Collections.Concurrent.ConcurrentDictionary<
-            Artifact,
-            (AttachedAuraAbilityGrantStaticEffect Black, AttachedAuraAbilityGrantStaticEffect Green)>
-            _lifecycles = new();
-
-        public static void SetLifecycles(
-            Artifact sword,
-            AttachedAuraAbilityGrantStaticEffect black,
-            AttachedAuraAbilityGrantStaticEffect green)
-        {
-            _lifecycles[sword] = (black, green);
-        }
-
-        public static (AttachedAuraAbilityGrantStaticEffect Black, AttachedAuraAbilityGrantStaticEffect Green)?
-            GetLifecycles(Artifact sword)
-            => _lifecycles.TryGetValue(sword, out var l) ? l : null;
-
-        /// <summary>
-        /// Re-sync both protection grants for the given sword. Call after
-        /// a manual <see cref="Permanent.AttachTo"/> outside the bus path.
-        /// </summary>
-        public static void Sync(Artifact sword)
-        {
-            if (_lifecycles.TryGetValue(sword, out var l))
-            {
-                l.Black.Sync();
-                l.Green.Sync();
-            }
-        }
     }
 }

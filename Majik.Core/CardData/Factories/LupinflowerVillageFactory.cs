@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   mana with a spend restriction can only pay for objects matching the
 ///   restriction). The payment-gate enforcement is LIVE via
 ///   <see cref="Majik.Core.Costs.ManaPaymentResolver"/> /
-///   <see cref="Majik.Core.Mana.ManaProvenanceSlot"/> — same gate as
+///   <see cref="Majik.Core.Mana.ManaUnit"/> — same gate as
 ///   Ancient Ziggurat / Cavern of Souls. Wired in the factory (not JSON)
 ///   because the JSON <c>{ "kind": "mana" }</c> shape produces only
 ///   unrestricted abilities.
@@ -241,7 +241,6 @@ public static class LupinflowerVillageFactory
         foreach (var c in remainder)
         {
             lib.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
     }
 }

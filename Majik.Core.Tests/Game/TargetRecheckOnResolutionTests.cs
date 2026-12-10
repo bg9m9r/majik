@@ -11,7 +11,10 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
+using Majik.Core.Targeting;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Tests.Game;
@@ -27,46 +30,37 @@ public class TargetRecheckOnResolutionTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly Creature _bear;
     private readonly Creature _elk;
     private readonly List<SpellCounteredEvent> _countered = new();
 
     public TargetRecheckOnResolutionTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
         _bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
         _elk = OnBattlefield(new Creature("Elk", "{1}{G}", 3, 3), _bob);
         _bus.Subscribe<SpellCounteredEvent>(_countered.Add);
     }
 
-    private static T OnBattlefield<T>(T card, Player owner) where T : Card
-    {
-        card.SetOwner(owner); card.SetController(owner);
-        owner.Zones.Battlefield.AddCard(card); card.SetZone(ZoneType.Battlefield);
-        return card;
-    }
+    private T OnBattlefield<T>(T card, Player owner) where T : Card => _game.Place(owner, card);
 
     private GameContext Ctx => new(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
     private async Task<Spell> Cast(string name, SpellDefinition? definition, params object[][] targets)
     {
-        var card = NamedCardFactory.Create(name, _alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = _game.Place(_alice, name, ZoneType.Hand);
         var def = definition ?? SpellDefinitionResolverFactory.Create(Repo, eventBus: _bus, zones: _zones)!(card, _alice, _stack)!;
         var agent = new ScriptedAgent();
         foreach (var t in targets) agent.QueueTargets(t);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         return (Spell)await _flow.CastAsync(_alice, card, def, agent, Ctx);
     }
 
@@ -113,14 +107,30 @@ public class TargetRecheckOnResolutionTests
     }
 
     [Fact]
+    public async Task ATwoTargetSpell_WithHexproofOnOneTarget_ResolvesForTheOther()
+    {
+        // Hexproof prevents no damage, so only the recheck spares the bear. In
+        // the test above the game also prevents it (CR 702.16e).
+        await Cast("Arc Trail", ArcTrailFactory.BuildSpellDefinition(o => o!),
+            new object[] { _bear }, new object[] { _elk });
+        _bear.AddAbility(new KeywordAbility("Hexproof", _bear, _bob));
+
+        await _resolver.ResolveTopAsync(_stack, null, Ctx);
+
+        _countered.Should().BeEmpty("one target is still legal (CR 608.2b)");
+        _bear.Damage.Should().Be(0, "an illegal target is not affected (CR 608.2b)");
+        _elk.Damage.Should().Be(1);
+    }
+
+    [Fact]
     public async Task ATargetWhoseControllerChanged_NoLongerMeetsItsRequest()
     {
         // "Target creature you don't control": the caster gains control of
         // it in response, so it no longer meets the request.
         var hit = new List<object>();
-        var request = new TargetRequest("target creature you don't control", 1, 1, Array.Empty<object>(),
-            CandidateGatherer: ctx => ctx.AllPlayers.Where(p => !ReferenceEquals(p, ctx.Self))
-                .SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Creature>().Cast<object>().ToList());
+        var request = TargetRequest.For(TargetSpec.Matching("target creature you don't control",
+            static view => view.Game.AllPlayers.Where(p => !ReferenceEquals(p, view.Viewer))
+                .SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Creature>().Cast<object>().ToList()));
         var def = new SpellDefinition(Array.Empty<string>(), false, new[] { request },
             chosen => new IEffect[] { new Effect("hit", () => hit.AddRange(chosen.Targets[0])) });
         await Cast("Lightning Bolt", def, new object[] { _bear });

@@ -153,6 +153,6 @@ public static class MistriseVillageFactory
         Player controller,
         ICard self,
         CardSubtype subtype) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Any(c => !ReferenceEquals(c, self) && c.HasSubtype(subtype));
 }

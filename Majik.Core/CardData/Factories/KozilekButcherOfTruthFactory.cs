@@ -147,25 +147,16 @@ public static class KozilekButcherOfTruthFactory
                 return true;
             });
 
-        var castEffect = new Effect(
+        var castEffect = Effect.WithContext(
             $"{CardName}: draw four cards (cast trigger)",
-            () =>
+            rc =>
             {
-                var controller = capturedController ?? card.Controller ?? owner;
+                var controller = capturedController ?? rc.You(card);
 
                 // CR 120 — draw one card at a time. Empty-library halts the
                 // loop and stamps the CR 704.5b / 120.3 loss condition
                 // (mirrors Kozilek the Great Distortion's refill loop).
-                for (var i = 0; i < CastDrawCount; i++)
-                {
-                    var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        controller.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, CastDrawCount);
             });
 
         var castTrigger = new TriggeredAbility(
@@ -208,7 +199,7 @@ public static class KozilekButcherOfTruthFactory
         // target) so there is no TargetRequest.
         // ----------------------------------------------------------------
         var shuffleCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.ArrivedCard, card)
                       && e.ToZone == ZoneType.Graveyard);
 
         var shuffleEffect = new Effect(
@@ -224,7 +215,6 @@ public static class KozilekButcherOfTruthFactory
                 {
                     owner.Zones.Graveyard.RemoveCard(c);
                     owner.Zones.Library.AddCard(c);
-                    c.SetZone(ZoneType.Library);
                 }
 
                 // Shared shuffle hook — Fisher-Yates with the registered

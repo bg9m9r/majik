@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using Majik.Core.Domain.Exceptions;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
@@ -82,16 +83,11 @@ public sealed class SacrificeSelfCost : ICost, IBusAwareCost, IRebindableCost
     /// <inheritdoc/>
     /// <remarks>
     /// CR 701.16 — a sacrifice paid as a cost is still a sacrifice. Pays
-    /// identically to <see cref="Pay(Player)"/> and additionally publishes a
-    /// <see cref="PermanentSacrificedEvent"/> on <paramref name="eventBus"/>
-    /// so "whenever a/an [player] sacrifices …" aristocrat triggers fire when
-    /// this cost is the activation cost of a "Sacrifice CARDNAME:" ability —
-    /// the central cost-payment seam the bare <see cref="Pay(Player)"/> never
-    /// had. The token-ness snapshot is taken BEFORE the move (CR 111.7 — a
-    /// token ceases to exist as an SBA the instant it hits the graveyard) and
-    /// the event publishes AFTER the move (so a steal-on-sacrifice payoff
-    /// reads the card from the graveyard), exactly as
-    /// <see cref="Primitives.Fx.Sacrifice(ICard, Player, IEventBus)"/> does.
+    /// identically to <see cref="Pay(Player)"/>: in a game the zone service
+    /// announces the sacrifice with the move (<see cref="PermanentSacrificedEvent"/>,
+    /// #5315), so "whenever a/an [player] sacrifices …" aristocrat triggers fire
+    /// when this cost is the activation cost of a "Sacrifice CARDNAME:" ability.
+    /// The bus is not read.
     /// </remarks>
     public void Pay(Player player, IEventBus eventBus)
     {
@@ -108,27 +104,24 @@ public sealed class SacrificeSelfCost : ICost, IBusAwareCost, IRebindableCost
                 $"Cannot pay {Description}: {_self.Name} is not on " +
                 $"{player.Name}'s battlefield.");
 
-        // CR 111.7 — snapshot token-ness BEFORE the move: once the permanent
-        // reaches the graveyard it may be cleaned up as a state-based action,
-        // so any "nontoken" filtering downstream must read the live object.
-        var wasToken = _self is Permanent p && p.IsToken;
-
         // CR 701.16a — sacrificed permanents go to their OWNER's graveyard,
         // not the activating player's. Route through the owner so this
         // behaves correctly when the activating player has stolen the
         // permanent (its Controller is the caster, but Owner stays put).
         var owner = _self.Owner ?? player;
 
-        // A stolen permanent is held in its owner's battlefield collection.
-        (owner.Zones.Battlefield.ContainsCard(_self) ? owner : player).Zones.Battlefield.RemoveCard(_self);
+        // The zone service makes the move and announces the sacrifice with it
+        // (#5315), inside the event of what is sacrificed together (#5344). With
+        // no game there is no zone service and nothing announces a sacrifice.
+        if (ZoneServiceRegistry.Get(owner) is { } zones)
+        {
+            zones.Sacrifice(_self);
+            return;
+        }
+
+        player.Zones.Battlefield.RemoveCard(_self);
         owner.Zones.Graveyard.AddCard(_self);
         // Zone.AddCard internally calls card.SetZone — no manual SetZone
         // needed.
-
-        // CR 701.16 — publish AFTER the zone move so the sacrificed card is
-        // already in the graveyard for a steal-on-sacrifice payoff. The
-        // sacrificing player is the controller at sacrifice time (the
-        // activating player), per CR 701.16a.
-        (eventBus ?? EventBusRegistry.Get(player))?.Publish(new PermanentSacrificedEvent(_self, player, wasToken));
     }
 }

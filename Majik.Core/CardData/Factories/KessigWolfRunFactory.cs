@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -45,12 +46,12 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="AdditionalCost.Tap"/> rider, and a single 1..1 "target
 ///   creature" <see cref="TargetRequest"/>. On resolution it registers, against
 ///   the chosen creature's own <see cref="Creature.ActiveEffects"/>:
-///     - A Layer 7c <see cref="PumpUntilEndOfTurnEffect"/> of <c>+X/+0</c>
+///     - A Layer 7c <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of <c>+X/+0</c>
 ///       (power only — toughness is unchanged), where X is sampled from the
 ///       wired <paramref name="xValueProvider"/> at resolution. X = 0 is a
 ///       legal activation (no "X can't be 0" rider on this card), in which case
 ///       the +0/+0 pump is a no-op for P/T but the trample grant still applies.
-///     - A Layer 6 <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting
+///     - A Layer 6 <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
 ///       Trample (CR 702.19), granted unconditionally regardless of X.
 ///   Both carry <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> = true so the
 ///   cleanup-step expiry (CR 514.2) reverts the target.
@@ -134,7 +135,7 @@ public static class KessigWolfRunFactory
                 if (pumpAbility.ChosenTargets[0].Count == 0) return;
 
                 // CR 608.2b — non-Creature / illegal target → no-op.
-                if (pumpAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (pumpAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // Defence-in-depth: target left the battlefield → no-op.
                 if (creature.Zone != ZoneType.Battlefield) return;
@@ -152,12 +153,12 @@ public static class KessigWolfRunFactory
                 if (x > 0)
                 {
                     creature.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(creature, p: x, t: 0));
+                        PtEffects.PumpUntilEndOfTurn(creature, p: x, t: 0));
                 }
 
                 // Layer 6 — gains Trample (CR 702.19), granted regardless of X.
                 creature.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, GrantedTrample));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedTrample));
             });
 
         pumpAbility = new ActivatedAbility(
@@ -171,11 +172,7 @@ public static class KessigWolfRunFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             });
 
         land.AddAbility(pumpAbility);

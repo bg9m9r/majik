@@ -1,0 +1,4 @@
+card	line	proved by	text
+Volcanic Upheaval	hash	420a8cb834b50a61	
+Volcanic Upheaval	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Instant
+Volcanic Upheaval	1	family:destroy-target(land)	Destroy target land.

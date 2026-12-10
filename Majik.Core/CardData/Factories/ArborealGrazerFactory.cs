@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -98,7 +99,7 @@ public static class ArborealGrazerFactory
             $"{CardName}: put a land card from hand onto the battlefield tapped",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await PutLandFromHandTappedAsync(controller, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
             });
 
@@ -133,13 +134,13 @@ public static class ArborealGrazerFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.AgentFor(player);
 
         // "You may" — CR 117.1a optional gesture. Agent path via
         // ChooseYesNoAsync(BotIntent.Ramp); no-agent fallback auto-accepts.
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(player))
         {
-            var optIn = await agent.ChooseOptionalAsync(
+            var optIn = await ctx.Decisions.MayAsync(
+                    player, ctx.Game,
                     "Put a land card from your hand onto the battlefield tapped?",
                     BotIntent.Ramp, CardName).ConfigureAwait(false);
             if (!optIn) return;
@@ -148,11 +149,11 @@ public static class ArborealGrazerFactory
         // Which land. Agent-driven via ChooseFromHandAsync with candidates
         // pre-filtered to lands; no-agent fallback takes the first.
         ICard? land;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(player))
         {
-            land = await agent.ChooseFromHandAsync(player, candidates, BotIntent.Ramp).ConfigureAwait(false);
+            land = await ctx.Decisions.MayFromHandAsync(player, candidates, BotIntent.Ramp).ConfigureAwait(false);
             // Re-validate at resolution (CR 608.2b).
-            if (land == null || !candidates.Contains(land)) return;
+            if (land == null) return;
         }
         else
         {
@@ -164,18 +165,12 @@ public static class ArborealGrazerFactory
         if (zoneService != null)
         {
             await zoneService.MoveCardAsync(
-                land, ZoneType.Hand, ZoneType.Battlefield, ctx, player)
+                land, ZoneType.Hand, ZoneType.Battlefield, ctx, player, entersTapped: true)
                 .ConfigureAwait(false);
         }
         else
         {
-            player.Zones.Hand.RemoveCard(land);
-            player.Zones.Battlefield.AddCard(land);
-            land.SetZone(ZoneType.Battlefield);
-            land.SetController(player);
+            Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(land, player, zones: null);
         }
-
-        // CR 701.18 — the printed "tapped" rider, applied after the move.
-        if (land is Permanent perm && !perm.IsTapped) perm.Tap();
     }
 }

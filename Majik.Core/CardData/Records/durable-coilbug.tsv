@@ -1,0 +1,4 @@
+card	line	proved by	text
+Durable Coilbug	hash	217787e05cb7eac5	
+Durable Coilbug	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Insect 2/2
+Durable Coilbug	1	family:zone-ability(graveyard;{4}{B})	{4}{B}: Return this card from your graveyard to your hand.

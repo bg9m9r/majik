@@ -1,0 +1,5 @@
+card	line	proved by	text
+Birds of Paradise	hash	09d0ec6ab376ea77	
+Birds of Paradise	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Bird 0/1
+Birds of Paradise	1	family:combat-keyword(flying)	Flying
+Birds of Paradise	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

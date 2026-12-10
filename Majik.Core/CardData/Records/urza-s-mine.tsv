@@ -1,0 +1,4 @@
+card	line	proved by	text
+Urza's Mine	hash	aa31d119bc49a2e5	
+Urza's Mine	0	-	(no mana cost) Land — Urza's Mine
+Urza's Mine	1	EldraziTronLandsInAGameTests.Tron_TheThreeLandsAlone_PaySevenMana_AndTwoOfThemDoNot, EldraziTronLandsInAGameTests.UrzasMine_MakesTwoWithBothOtherTronLands_OneOtherwise	{T}: Add {C}. If you control an Urza's Power-Plant and an Urza's Tower, add {C}{C} instead.

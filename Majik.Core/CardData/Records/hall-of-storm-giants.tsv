@@ -1,0 +1,6 @@
+card	line	proved by	text
+Hall of Storm Giants	hash	4b0aa031f10893fb	
+Hall of Storm Giants	0	-	(no mana cost) Land
+Hall of Storm Giants	1	-	If you control two or more other lands, this land enters tapped.
+Hall of Storm Giants	2	family:tap-for-mana(U)	{T}: Add {U}.
+Hall of Storm Giants	3	-	{5}{U}: Until end of turn, this land becomes a 7/7 blue Giant creature with ward {3}. It's still a land.

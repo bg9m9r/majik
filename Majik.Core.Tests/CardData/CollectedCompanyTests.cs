@@ -12,6 +12,7 @@ using Majik.Core.Random;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -229,14 +230,14 @@ public class CollectedCompanyTests
     /// Used to verify the "up to two" upper bound is honoured by an
     /// agent-driven decline.
     /// </summary>
-    private sealed class DeclineAfterFirstAgent : IPlayerAgent
+    private sealed class DeclineAfterFirstAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private int _calls;
 
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
         {
             _calls++;
@@ -260,7 +261,7 @@ public class CollectedCompanyTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

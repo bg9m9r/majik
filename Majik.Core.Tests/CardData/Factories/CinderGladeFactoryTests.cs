@@ -190,7 +190,7 @@ public class CinderGladeFactoryTests
     [Fact]
     public void CinderGlade_Create_ThrowsOnNullOwner()
     {
-        var act = () => CinderGladeFactory.Create(null!);
+        var act = () => CinderGladeFactory.Create((Player)null!);
         act.Should().Throw<ArgumentNullException>();
     }
 

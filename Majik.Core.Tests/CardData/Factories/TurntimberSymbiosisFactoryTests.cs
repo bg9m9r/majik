@@ -13,6 +13,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using ManaColor = Majik.Core.ValueObjects.ManaColor;
 using Xunit;
+using Majik.TestSupport.Blocking;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -366,7 +368,7 @@ public class TurntimberSymbiosisFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeFalse(
             "enters untapped when the controller pays 3 life");
@@ -389,7 +391,7 @@ public class TurntimberSymbiosisFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after.Should().NotBeNull();
         after!.EntersTapped.Should().BeTrue("enters tapped when agent declines");
         _alice.LifeTotal.Should().Be(20, "no life paid");
@@ -413,7 +415,7 @@ public class TurntimberSymbiosisFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after!.EntersTapped.Should().BeTrue(
             "can't pay 3 life with only 2 — enters tapped (CR 119.4)");
         _alice.LifeTotal.Should().Be(2, "no payment taken");
@@ -433,19 +435,19 @@ public class TurntimberSymbiosisFactoryTests : IDisposable
             ToZone: ZoneType.Battlefield,
             Controller: _alice);
 
-        var after = bus.Apply(intent);
+        var after = bus.ApplyAsync(intent, ResolutionContext.Legacy).Sync();
         after!.EntersTapped.Should().BeTrue("no agent → default decline → enters tapped");
         _alice.LifeTotal.Should().Be(20);
     }
 
     // ── Test agent: always declines the library pick ─────────────────────
 
-    private sealed class DeclineLibraryPickAgent : IPlayerAgent
+    private sealed class DeclineLibraryPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
 
@@ -464,7 +466,7 @@ public class TurntimberSymbiosisFactoryTests : IDisposable
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

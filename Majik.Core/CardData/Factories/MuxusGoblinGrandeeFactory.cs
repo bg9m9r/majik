@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///   same wiring as <see cref="GoblinChieftainFactory"/> /
 ///   <see cref="GoblinGuideFactory"/>.
 /// - <b>Lord static (CR 613.1f)</b>: "Other Goblins you control get
-///   +1/+1." Wired via <see cref="LordStaticEffect"/> with
+///   +1/+1." Wired via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>matchingSubtype: Goblin</c>, <c>power: 1, toughness: 1</c>,
 ///   <c>includeSelf: false</c>, <c>opponentsOnly: false</c>. Same shape
 ///   as Goblin Chieftain's +1/+1 (minus the granted Haste).
@@ -71,7 +71,7 @@ namespace Majik.Core.CardData.Factories;
 ///   through <paramref name="zoneService"/>.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>LTB unregister</b> on the lord static: <see cref="LordStaticEffect.IsActive"/>
+/// - <b>LTB unregister</b> on the lord static: <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 ///   short-circuits when Muxus isn't on the battlefield so the +1/+1
 ///   lifts correctly, but the registration stays on the service.
 ///   Matches Goblin Chieftain / Plague Engineer posture.
@@ -115,7 +115,7 @@ public static class MuxusGoblinGrandeeFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">When supplied, the
-    /// "Other Goblins you control get +1/+1" <see cref="LordStaticEffect"/>
+    /// "Other Goblins you control get +1/+1" <see cref="Majik.Core.Effects.PtEffects.Lord"/>
     /// is registered against the layers service.</param>
     /// <param name="zoneService">When supplied, ETB-trigger
     /// battlefield placements + library-bottom moves route through
@@ -158,7 +158,7 @@ public static class MuxusGoblinGrandeeFactory
         // Chieftain shape minus the Haste rider).
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Goblin,
                 power: 1,
@@ -178,7 +178,7 @@ public static class MuxusGoblinGrandeeFactory
         var etbEffect = Effect.WithContext(
             $"{CardName}: reveal top {EtbRevealCount}, Goblin creatures → battlefield, " +
             "rest → bottom of library in random order",
-            rc => ResolveEtb(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.EventBus(rc, eventBus)));
+            rc => ResolveEtb(rc.You(card), ResolvingGame.Zones(rc, zoneService), ResolvingGame.EventBus(rc, eventBus)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -256,7 +256,6 @@ public static class MuxusGoblinGrandeeFactory
                 controller.Zones.Battlefield.AddCard(goblin);
                 goblin.SetController(controller);
                 goblin.SetZone(ZoneType.Battlefield);
-                if (goblin is Permanent perm) perm.MarkEnteredBattlefield();
             }
         }
 
@@ -273,7 +272,6 @@ public static class MuxusGoblinGrandeeFactory
         foreach (var c in toBottom)
         {
             library.AddCard(c); // Append == bottom.
-            c.SetZone(ZoneType.Library);
         }
 
         return new MuxusEtbResolution(

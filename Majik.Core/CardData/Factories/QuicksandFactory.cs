@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -39,14 +40,13 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 602.1, uses the stack) whose costs are <see cref="AdditionalCost.Tap"/>
 ///   on the land + <see cref="AdditionalCost.Sacrifice"/> of the land itself.
 ///   The 1..1 "target attacking creature without flying" <see cref="TargetRequest"/>
-///   draws its candidates from the caller-injected <paramref name="attackerLookup"/>
-///   (production wires <see cref="CombatManager.CurrentCombat"/>'s
-///   <see cref="Combat.Attackers"/> per CR 506.2; tests inject directly),
+///   draws its candidates from the game's combat
+///   (<see cref="CombatStatus"/>, CR 506.2),
 ///   filtered to creatures that do NOT have flying
 ///   (<see cref="Creature.HasEffectiveKeyword"/>("Flying")). On resolution the
 ///   factory reads <see cref="ActivatedAbility.ChosenTargets"/>[0][0] and, when
 ///   the choice is a <see cref="Creature"/> still on the battlefield, registers
-///   a <see cref="PumpUntilEndOfTurnEffect"/>(-1, -2) on its
+///   a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-1, -2) on its
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — "until end of turn"
 ///   Layer 7c effect). A non-Creature / off-battlefield target makes the
 ///   ability no-op per CR 608.2b (illegal target at resolution). When
@@ -81,15 +81,7 @@ public static class QuicksandFactory
     /// on top.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="attackerLookup">Returns the attacking creatures currently in
-    /// combat. Production callers wire this from
-    /// <see cref="CombatManager.CurrentCombat"/>'s <see cref="Combat.Attackers"/>
-    /// (CR 506.2); test callers inject a list directly. Null (or a delegate
-    /// returning null / empty) is legal — the shape-only / dispatcher path with
-    /// no live combat reports no candidates.</param>
-    public static Land Create(
-        Player owner,
-        Func<IReadOnlyList<Creature>>? attackerLookup = null)
+    public static Land Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -114,7 +106,7 @@ public static class QuicksandFactory
                 if (pumpAbility == null) return;
                 if (pumpAbility.ChosenTargets.Count == 0) return;
                 if (pumpAbility.ChosenTargets[0].Count == 0) return;
-                if (pumpAbility.ChosenTargets[0][0] is not Creature target) return;
+                if (pumpAbility.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — target must still be a creature on the battlefield.
                 if (target.Zone != ZoneType.Battlefield) return;
@@ -124,7 +116,7 @@ public static class QuicksandFactory
                 // (shape-only tests) the registration is a no-op.
                 if (target.ActiveEffects == null) return;
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, PowerDelta, ToughnessDelta));
+                    PtEffects.PumpUntilEndOfTurn(target, PowerDelta, ToughnessDelta));
             });
 
         pumpAbility = new ActivatedAbility(
@@ -138,29 +130,15 @@ public static class QuicksandFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target attacking creature without flying",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gatherer: only attacking creatures from the current
-                    // combat (CR 506.2) that do NOT have flying. Injected by
-                    // the caller so the factory stays testable without a live
-                    // game loop.
-                    CandidateGatherer: _ =>
-                    {
-                        // #4131 review — in a game, the live combat registry
-                        // names the attackers (CR 506.2); without one, nothing
-                        // is attacking and nothing can be targeted.
-                        var registry = Majik.Core.Combat.CombatMembershipRegistryProvider.Current;
-                        var pool = attackerLookup?.Invoke()
-                            ?? registry.AttackingOrBlocking().OfType<Creature>().Where(registry.IsAttacking).ToList();
-                        return pool
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target attacking creature without flying",
+                        static view => Majik.Core.Combat.CombatStatus.AttackingCreatures(view.Viewer)
+                            .OfType<Creature>()
                             .Where(c => !c.HasEffectiveKeyword("Flying"))
                             .Cast<object>()
-                            .ToList();
-                    }),
+                            .ToList()),
+                    BotIntent.Removal),
             });
 
         land.AddAbility(pumpAbility);

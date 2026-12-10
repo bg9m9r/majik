@@ -4,12 +4,12 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
-using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Services;
 
@@ -25,12 +25,13 @@ namespace Majik.Core.Tests.Services;
 /// </summary>
 public class SpellCopierStackObjectTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private static Majik.Core.Spells.Spell BuildSpell(Player controller, List<string> log, string tag, object? target = null)
+    private Majik.Core.Spells.Spell BuildSpell(Player controller, List<string> log, string tag, object? target = null)
     {
-        var instant = new Instant("Bolt", "R") { Owner = controller };
+        var instant = new Instant("Bolt", "R");
         var effect = new Effect($"verb-{tag}", ctx =>
         {
             var hit = ctx.ChosenTargets.Count > 0 && ctx.ChosenTargets[0].Count > 0
@@ -39,7 +40,7 @@ public class SpellCopierStackObjectTests
             log.Add($"{tag}->{hit}");
             return System.Threading.Tasks.ValueTask.CompletedTask;
         });
-        var spell = new Majik.Core.Spells.Spell(instant, controller, effects: new IEffect[] { effect });
+        var spell = _game.PushSpell(controller, instant, effect);
         if (target is not null) spell.ChosenTargets.Add(target);
         return spell;
     }
@@ -47,14 +48,11 @@ public class SpellCopierStackObjectTests
     [Fact]
     public void Copy_IsPushedAsDistinctStackObject_AboveTheOriginal()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var added = new List<Majik.Core.Stack.IStackObject>();
-        bus.Subscribe<StackObjectAddedEvent>(e => added.Add(e.StackObject));
+        var stack = _game.Services.Stack;
+        var added = _game.Record<StackObjectAddedEvent>();
 
         var log = new List<string>();
         var original = BuildSpell(_alice, log, "orig", target: _bob);
-        stack.Push(original);
 
         SpellCopier.PushCopyOfTopSpell(stack, original);
 
@@ -75,13 +73,11 @@ public class SpellCopierStackObjectTests
     [Fact]
     public void Copy_ResolvesFirst_ThenCeasesToExist_LeavingOriginalUntouched()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var resolver = new StackResolver(bus);
+        var stack = _game.Services.Stack;
+        var resolver = _game.Services.Resolver;
 
         var log = new List<string>();
         var original = BuildSpell(_alice, log, "orig", target: _bob);
-        stack.Push(original);
 
         SpellCopier.PushCopyOfTopSpell(stack, original);
         stack.Count.Should().Be(2);
@@ -106,13 +102,11 @@ public class SpellCopierStackObjectTests
     [Fact]
     public void Copy_OfUntargetedSpell_StillResolvesOnce()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var resolver = new StackResolver(bus);
+        var stack = _game.Services.Stack;
+        var resolver = _game.Services.Resolver;
 
         var log = new List<string>();
         var original = BuildSpell(_alice, log, "orig"); // no target
-        stack.Push(original);
 
         SpellCopier.PushCopyOfTopSpell(stack, original);
         resolver.ResolveTop(stack);

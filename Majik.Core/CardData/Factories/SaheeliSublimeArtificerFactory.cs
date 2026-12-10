@@ -52,8 +52,8 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>−2: Target artifact you control becomes a copy of another target
 ///   artifact or creature you control until end of turn, except it's an
 ///   artifact in addition to its other types (CR 606 + CR 707.2 + CR 613)</b>:
-///   registers a <see cref="CopyCharacteristicsEffect"/> via
-///   <see cref="CopyCharacteristicsEffect.RegisterCopy"/> with
+///   registers a <see cref="CopyEffects"/> via
+///   <see cref="CopyEffects.RegisterCopy"/> with
 ///   <c>expiresAtEndOfTurn: true</c> on the target artifact (dropped at the
 ///   cleanup step CR 514.2). The copy source is the chosen artifact/creature.
 ///   The "except it's an artifact in addition to its other types" rider
@@ -107,7 +107,7 @@ public static class SaheeliSublimeArtificerFactory
     /// creature you control" whose characteristics are copied. May be null /
     /// yield null — the −2 no-ops.</param>
     /// <param name="effects">Continuous-effects service the −2's
-    /// <see cref="CopyCharacteristicsEffect"/> is registered on. May be null —
+    /// <see cref="CopyEffects"/> is registered on. May be null —
     /// the −2 still applies loyalty but records no copy effect.</param>
     /// <param name="zones">ZoneService used to mint Servo tokens so
     /// CardMovedEvent fires (Soul Warden etc.). May be null — tokens enter via
@@ -145,7 +145,7 @@ public static class SaheeliSublimeArtificerFactory
             $"{CardName}: create 1/1 colourless Servo artifact creature token (whenever you cast a noncreature spell)",
             ctx =>
             {
-                var controller = saheeli.Controller ?? owner;
+                var controller = ctx.You(saheeli);
                 CreateServoToken(controller, ResolvingGame.Zones(ctx, zones));
             });
 
@@ -192,23 +192,15 @@ public static class SaheeliSublimeArtificerFactory
             // also mirrors the source's printed non-keyword activated/triggered
             // abilities onto the target (re-instantiated bound to it; CR 707.2),
             // dropped at the cleanup step alongside the copy.
-            CopyCharacteristicsEffect.RegisterCopy(
+            // CR 707.9b — "except it's an artifact in addition to its other
+            // types" is part of the copy effect.
+            CopyEffects.RegisterCopy(
                 layers,
                 target,
                 copySource,
-                abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,
-                expiresAtEndOfTurn: true);
-
-            // CR 707.9b — "except it's an artifact in addition to its other
-            // types". The characteristic copy (Layer 1) overwrites the target's
-            // type line with the source's; a Layer-4 AddCardTypeEffect re-adds
-            // Artifact ON TOP (CR 613.1d) so a copy of a (non-artifact) creature
-            // remains an artifact. Same primitive Phyrexian Metamorph uses for
-            // its identical rider — here paired with expiresAtEndOfTurn so the
-            // Artifact stamp drops at the same cleanup step as the copy
-            // (CR 514.2).
-            layers.Register(new AddCardTypeEffect(
-                target, CardType.Artifact, expiresAtEndOfTurn: true));
+                abilityRebind: CopyEffects.DefaultAbilityRebind,
+                expiresAtEndOfTurn: true,
+                except: new CopyExceptions(AddTypes: [CardType.Artifact]));
         },
             () => new IEnumerable<object>?[]
             {

@@ -112,11 +112,11 @@ public static class SramSeniorEdificerFactory
                 || spellCard.HasSubtype(CardSubtype.Vehicle);
         });
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: draw a card (whenever you cast an Aura/Equipment/Vehicle spell)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Majik.Core.Primitives.Fx.DrawCards(controller, 1);
             });
 

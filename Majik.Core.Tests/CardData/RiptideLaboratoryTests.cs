@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -171,7 +172,7 @@ public class RiptideLaboratoryTests
             _alice, new[] { _alice, _bob }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
             new Majik.Core.Stack.Stack(new Majik.Core.Events.EventBus()));
-        var candidates = request.ResolveCandidates(ctx);
+        var candidates = request.CandidatesIn(ctx);
 
         candidates.Should().Contain(myWizard, "a Wizard you control is a legal target");
         candidates.Should().NotContain(myBear, "a non-Wizard you control is not a legal target (CR 205.3m)");

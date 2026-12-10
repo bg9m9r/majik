@@ -1,0 +1,5 @@
+card	line	proved by	text
+Aven Initiate	hash	723588fb70807c44	
+Aven Initiate	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Bird Warrior 3/2
+Aven Initiate	1	family:combat-keyword(flying)	Flying
+Aven Initiate	2	family:embalm({6}{U})	Embalm {6}{U}

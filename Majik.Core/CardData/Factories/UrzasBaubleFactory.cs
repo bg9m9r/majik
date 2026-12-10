@@ -54,12 +54,10 @@ namespace Majik.Core.CardData.Factories;
 ///   primitive to the bot; the peek is collapsed to a deterministic
 ///   first-card-in-hand sample (no mutation). Will replace once a
 ///   random-pick prompt lands.
-/// - <b>"Next turn" specifically</b>: the upkeep delayed trigger here
-///   fires on the first Upkeep StepStartedEvent <em>after</em> the
-///   activation, which is the next upkeep regardless of whose turn it
-///   is. Strictly Rule 603.7c says "the next turn's upkeep" — same
-///   behavior for the simple two-player case. Multi-player turn-skipping
-///   semantics deferred.
+/// - <b>"Next turn" specifically</b>: the delayed trigger fires on the first
+///   upkeep step after the ability resolves, whoever's turn it is. An extra
+///   upkeep step in the same turn (CR 500.9) would draw early
+///   (Majik-Gaming/majik#3687).
 /// - <b>Sacrifice payment side effects</b>: the engine's generic
 ///   <see cref="AdditionalCost"/> sacrifice payment is currently a no-op
 ///   stub. The effect closure performs the zone move so behavior is
@@ -120,7 +118,11 @@ public static class UrzasBaubleFactory
                 // .FirstOrDefault as a deterministic stand-in for "random"
                 // (real random-pick prompt deferred — see class xmldoc).
                 // ----------------------------------------------------------
-                _ = owner.Zones.Hand.GetCards().FirstOrDefault();
+                // CR 401.7 — the controller alone is told the card (#4391).
+                var looked = owner.Zones.Hand.GetCards().FirstOrDefault();
+                if (looked != null)
+                    LookAt.Publish(ResolvingGame.EventBus(rc, eventBus), bauble.Controller ?? owner,
+                        owner, ZoneType.Hand, new[] { looked }, CardName);
 
                 // ----------------------------------------------------------
                 // Sacrifice payment is currently a no-op stub in
@@ -150,14 +152,13 @@ public static class UrzasBaubleFactory
                     $"{CardName}: draw a card (delayed upkeep)",
                     () =>
                     {
-                        var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null) return; // SBAs handle empty-library elsewhere
-                        Fx.CompleteDraw(owner, top);
+                        Fx.DrawCards(owner, 1);
                     });
 
                 var delayed = new DelayedTriggeredAbility(
                     source: bauble,
                     controller: owner,
+                    about: About.NoObject,
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == StepStateType.Upkeep
                                   && e.Timestamp > activatedAt),
@@ -174,7 +175,7 @@ public static class UrzasBaubleFactory
                 AdditionalCost.Tap(bauble),
                 // CR 701.16a — thread the in-scope bus so paying the sac cost
                 // publishes PermanentSacrificedEvent for aristocrat payoffs.
-                AdditionalCost.Sacrifice(bauble, eventBus),
+                AdditionalCost.Sacrifice(bauble),
             },
             effects: new IEffect[] { effect });
 

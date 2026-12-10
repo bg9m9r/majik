@@ -23,14 +23,14 @@ namespace Majik.Core.CardData.Factories;
 ///   resource; same posture as <see cref="VeilOfSummerFactory"/>).
 /// - <b>Player hexproof until end of turn (CR 702.11 / CR 514.2)</b> — the
 ///   caster is registered into <see cref="Majik.Core.Rules.PlayerStaticAbilities"/>
-///   via a <see cref="PlayerHexproofUntilEndOfTurnEffect"/> on the caster's
+///   via a <c>RuleEffects.PlayersHaveHexproofThisTurn</c> on the caster's
 ///   <see cref="ContinuousEffectsService"/>, so opponents can't target the
 ///   caster; the grant is torn down at cleanup.
 ///   <see cref="Majik.Core.Targeting.TargetLegality"/> /
 ///   <see cref="Majik.Core.Rules.ActionValidator"/> read it.
 /// - <b>"Permanents you control" hexproof until end of turn (CR 702.11)</b> —
 ///   each creature the caster currently controls receives a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Hexproof".
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Hexproof".
 ///   (Only creatures can be spell/ability targets in practice; the keyword set
 ///   is creature-scoped — non-creature permanents carry no targetable surface
 ///   the engine models today.)
@@ -107,12 +107,13 @@ public static class SurgeOfSalvationFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new PlayerHexproofUntilEndOfTurnEffect(new[] { caster }));
+                RuleEffects.PlayersHaveHexproofThisTurn(new[] { caster }));
 
-            foreach (var creature in caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+            // CR 611.2c — "permanents you control": every type (#5299).
+            foreach (var permanent in caster.Zones.Battlefield.GetCards().OfType<Permanent>().ToList())
             {
                 continuousEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, "Hexproof"));
+                    AbilityEffects.GrantUntilEndOfTurn(permanent, "Hexproof"));
             }
         }
 

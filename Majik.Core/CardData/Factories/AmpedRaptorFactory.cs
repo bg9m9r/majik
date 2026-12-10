@@ -154,12 +154,12 @@ public static class AmpedRaptorFactory
         //    library. You may cast a spell with mana value 2 or less
         //    from among them without paying its mana cost."
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName} — exile top {ExileCount}, may cast a spell with mana value " +
             $"≤ {MaxCastableManaValue} from among them for free",
-            () =>
+            rc =>
             {
-                var result = ResolveEtb(owner, chooseSpell);
+                var result = ResolveEtb(rc.You(card), chooseSpell);
                 onEtbResolved?.Invoke(result);
             });
 

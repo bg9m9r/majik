@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -83,11 +84,7 @@ public static class BurglarRatFactory
         // ----------------------------------------------------------------
         var etbEffect = new Effect(
             $"{CardName}: each opponent discards a card",
-            ctx =>
-            {
-                ResolveOpponentsDiscard(owner, card, ctx, opponentAgent);
-                return ValueTask.CompletedTask;
-            });
+            ctx => ResolveOpponentsDiscardAsync(owner, card, ctx, opponentAgent));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -109,46 +106,29 @@ public static class BurglarRatFactory
     // resolver, which was null on the routed prod build). Mirrors
     // KroxaTitanFactory's discard plumbing minus the conditional drain.
     // -----------------------------------------------------------------------
-    private static void ResolveOpponentsDiscard(
+    private static async ValueTask ResolveOpponentsDiscardAsync(
         Player owner,
         Creature card,
         ResolutionContext ctx,
         IPlayerAgent? opponentAgent)
     {
-        var controller = card.Controller ?? owner;
+        var controller = ctx.You(card);
 
-        foreach (var opp in ContextOpponents.Of(ctx, controller))
+        // CR 101.4 — each opponent chooses a card of their hand in APNAP
+        // order (the discarding player chooses, CR 701.8a), then the cards are
+        // discarded together. An empty hand → no discard.
+        var chosen = await EachPlayer.ChooseAsync<ICard?>(
+            ctx,
+            ContextOpponents.Of(ctx, controller),
+            (opponent, _) => EachPlayer.DiscardDecision(ctx, opponent),
+            opponentAgent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(opponentAgent)).ConfigureAwait(false);
+
+        foreach (var (opponent, pick) in chosen)
         {
-            OpponentDiscardsOne(opp, opponentAgent);
+            if (pick is null || pick.Zone != ZoneType.Hand) continue;
+            opponent.Zones.Hand.RemoveCard(pick);
+            opponent.Zones.Graveyard.AddCard(pick);
+            pick.SetZone(ZoneType.Graveyard);
         }
-    }
-
-    /// <summary>
-    /// CR 701.8 — <paramref name="opponent"/> discards one card of their
-    /// choice. An empty hand → no discard (a player with no cards cannot
-    /// discard). When an agent is supplied the discarding player chooses;
-    /// otherwise a deterministic first-card pick is used.
-    /// </summary>
-    private static void OpponentDiscardsOne(Player opponent, IPlayerAgent? opponentAgent)
-    {
-        var hand = opponent.Zones.Hand.GetCards().ToList();
-        if (hand.Count == 0) return; // couldn't discard at all.
-
-        ICard pick;
-        if (opponentAgent != null)
-        {
-            var chosen = opponentAgent
-                .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
-            pick = (chosen != null && chosen.Zone == ZoneType.Hand) ? chosen : hand[0];
-        }
-        else
-        {
-            pick = hand[0];
-        }
-
-        opponent.Zones.Hand.RemoveCard(pick);
-        opponent.Zones.Graveyard.AddCard(pick);
-        pick.SetZone(ZoneType.Graveyard);
     }
 }

@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -34,10 +35,8 @@ namespace Majik.Core.CardData.Factories;
 /// roster) and returns {1} when NO opponent controls a basic land, else 0.
 ///
 /// <para>"Basic land" = a land with the Basic supertype (CR 205.4a / 305.6).
-/// The condition is "an opponent controls no basic lands" — i.e. the {1}
-/// discount applies iff <i>every</i> opponent's battlefield is free of basic
-/// lands (when there is exactly one opponent — the Modern norm — this is just
-/// "the opponent controls no basic lands"). Coloured pips ({B}{B}) are
+/// The condition is "an opponent controls no basic lands": one such
+/// opponent is enough. Coloured pips ({B}{B}) are
 /// untouched (CR 117.7c); floor-at-zero is enforced by
 /// <see cref="CostReduction.GetEffectiveCost(ICard, Player,
 /// System.Collections.Generic.IEnumerable{Player})"/>. When the cost-calc
@@ -101,10 +100,11 @@ public static class HagraMaulingFactory
         card.SetController(owner);
 
         // CR 117.7 — "This spell costs {1} less to cast if an opponent
-        // controls no basic lands." Board-aware reducer: {1} when no opponent
-        // controls a basic land (a Land with the Basic supertype — CR 205.4a /
-        // 305.6), else 0. Floor-at-zero / coloured-pip preservation enforced
-        // by CostReduction.GetEffectiveCost.
+        // controls no basic lands." Board-aware reducer: {1} when some
+        // opponent controls no basic land (a Land with the Basic supertype —
+        // CR 205.4a / 305.6), else 0: one opponent without a basic is enough,
+        // whatever the others control (CR 102.2). Floor-at-zero /
+        // coloured-pip preservation enforced by CostReduction.GetEffectiveCost.
         card.AddAbility(new OpponentBoardCostReductionAbility(
             ctx =>
             {
@@ -118,10 +118,10 @@ public static class HagraMaulingFactory
                 // {2}{B}{B}, never over-discounting.
                 if (opponents.Count == 0) return 0;
 
-                var anyOpponentHasABasic = opponents
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Any(c => c is Land land && land.HasSupertype(CardSupertype.Basic));
-                return anyOpponentHasABasic ? 0 : 1;
+                // CR 110.2 — a player's battlefield list is what that player controls.
+                var anOpponentControlsNoBasic = opponents.Any(static o => !o.Zones.Battlefield.GetCards()
+                    .Any(static c => c is Land land && land.HasSupertype(CardSupertype.Basic)));
+                return anOpponentControlsNoBasic ? 1 : 0;
             },
             description: "costs {1} less to cast if an opponent controls no basic lands"));
 
@@ -161,17 +161,7 @@ public static class HagraMaulingFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -184,7 +174,7 @@ public static class HagraMaulingFactory
                         () =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             if (target.Zone != ZoneType.Battlefield) return;
 
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)

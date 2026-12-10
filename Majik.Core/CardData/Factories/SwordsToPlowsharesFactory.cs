@@ -4,7 +4,9 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -61,20 +63,7 @@ public static class SwordsToPlowsharesFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather all creatures on the
-                    // battlefield. Removal intent in the bot's ranker pushes
-                    // opponent's biggest threat to the top.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -86,7 +75,7 @@ public static class SwordsToPlowsharesFactory
                         "Swords to Plowshares — exile target creature; its controller gains life equal to its power",
                         () =>
                         {
-                            if (resolved is not Creature target) return;
+                            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
                             // CR 608.2b — illegal target at resolution → no-op.
                             if (target.Zone != ZoneType.Battlefield) return;
 
@@ -94,7 +83,7 @@ public static class SwordsToPlowsharesFactory
                             // since lifegain references the creature as last
                             // seen on the battlefield. Floor negative power
                             // to zero (CR 119.3).
-                            var snapshotPower = target.Power;
+                            var snapshotPower = target.GetEffectivePower();
                             var lifeAmount = snapshotPower < 0 ? 0 : snapshotPower;
                             var targetController = target.Controller ?? target.Owner;
 
@@ -111,7 +100,7 @@ public static class SwordsToPlowsharesFactory
                             // (CR 119.3).
                             if (targetController != null && lifeAmount > 0)
                             {
-                                targetController.GainLife(lifeAmount);
+                                Fx.GainLife(targetController, lifeAmount);
                             }
                         }),
                 };

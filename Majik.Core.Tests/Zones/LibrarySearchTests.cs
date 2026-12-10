@@ -8,6 +8,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Zones;
 
@@ -25,7 +27,8 @@ namespace Majik.Core.Tests.Zones;
 [Collection(nameof(StaticRegistryCollection))]
 public class LibrarySearchTests : IDisposable
 {
-    private readonly Player _alice;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     public LibrarySearchTests()
     {
@@ -34,7 +37,6 @@ public class LibrarySearchTests : IDisposable
         EventBusRegistry.Clear();
         EventBusRegistry.SetDefault(null);
         GameRandomRegistry.SetDefault(new GameRandom(seed: 0));
-        _alice = new Player("Alice");
     }
 
     public void Dispose()
@@ -48,7 +50,7 @@ public class LibrarySearchTests : IDisposable
     // Minimal IPlayerAgent that only implements the choice we care about.
     // Throws on anything else so a test that accidentally exercises an
     // unrelated agent surface fails loudly rather than silently passing.
-    private sealed class RecordingAgent : IPlayerAgent
+    private sealed class RecordingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public int CallCount { get; private set; }
         public IReadOnlyList<ICard>? LastCandidates { get; private set; }
@@ -58,7 +60,7 @@ public class LibrarySearchTests : IDisposable
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
         {
             CallCount++;
@@ -75,7 +77,7 @@ public class LibrarySearchTests : IDisposable
         public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<int> ChooseModeAsync(GameContext ctx, IReadOnlyList<string> modes, IReadOnlyList<BotIntent>? modeIntents = null, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Majik.Core.Cards.Permanent> eligibleAttackers, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<BlockPlan> DeclareBlockersAsync(GameContext ctx, IReadOnlyList<Majik.Core.Cards.Permanent> attackers, IReadOnlyList<Majik.Core.Cards.Permanent> eligibleBlockers, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<Majik.Core.Keywords.ScryAction.ScryDecision> ChooseScryDecisionAsync(GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default) => throw new NotImplementedException();
@@ -88,7 +90,7 @@ public class LibrarySearchTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = null };
         AgentRegistry.Set(_alice, agent);
 
-        var result = LibrarySearch.PromptAndShuffle(
+        var result = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: Array.Empty<ICard>(),
             kindLabel: "green creature card with mana value 3 or less",
@@ -109,11 +111,11 @@ public class LibrarySearchTests : IDisposable
         AgentRegistry.Set(_alice, agent);
 
         var observed = new List<LibraryShuffledEvent>();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
-        _ = LibrarySearch.PromptAndShuffle(
+        _ = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: Array.Empty<ICard>(),
             kindLabel: "green creature card",
@@ -131,11 +133,11 @@ public class LibrarySearchTests : IDisposable
         // No agent registered — tests that exercise factories without
         // setting up an IPlayerAgent should still see a sensible result.
         var observed = new List<LibraryShuffledEvent>();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
-        var result = LibrarySearch.PromptAndShuffle(
+        var result = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: Array.Empty<ICard>(),
             kindLabel: "anything",
@@ -152,11 +154,11 @@ public class LibrarySearchTests : IDisposable
         var bop = new Creature("Birds of Paradise", "G", 0, 1);
 
         var observed = new List<LibraryShuffledEvent>();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
-        var result = LibrarySearch.PromptAndShuffle(
+        var result = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: new ICard[] { elf, bop },
             kindLabel: "green creature",
@@ -174,7 +176,7 @@ public class LibrarySearchTests : IDisposable
         var agent = new RecordingAgent { PickToReturn = bop };
         AgentRegistry.Set(_alice, agent);
 
-        var result = LibrarySearch.PromptAndShuffle(
+        var result = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: new ICard[] { elf, bop },
             kindLabel: "green creature",
@@ -192,11 +194,11 @@ public class LibrarySearchTests : IDisposable
         AgentRegistry.Set(_alice, agent);
 
         var observed = new List<LibraryShuffledEvent>();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
-        var result = LibrarySearch.PromptAndShuffle(
+        var result = SyncLibrary.PromptAndShuffle(
             _alice,
             candidates: new ICard[] { elf },
             kindLabel: "creature",
@@ -237,11 +239,11 @@ public class LibrarySearchTests : IDisposable
         AgentRegistry.Set(_alice, agent);
 
         var observed = new List<LibraryShuffledEvent>();
-        var bus = new EventBus();
+        var bus = _game.Services.EventBus;
         bus.Subscribe<LibraryShuffledEvent>(observed.Add);
         EventBusRegistry.Set(_alice, bus);
 
-        var result = LibrarySearch.PromptOnly(
+        var result = SyncLibrary.PromptOnly(
             _alice,
             candidates: Array.Empty<ICard>(),
             kindLabel: "anything");

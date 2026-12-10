@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,8 +30,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FlameSweepTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -39,7 +41,7 @@ public class FlameSweepTests
     [Fact]
     public void FlameSweep_Identity()
     {
-        var c = FlameSweepFactory.Create(_alice);
+        var c = (Instant)_game.Game.CreateCard(_alice, "Flame Sweep");
 
         c.Name.Should().Be("Flame Sweep");
         c.ManaCost.Should().Be("{2}{R}");
@@ -117,13 +119,11 @@ public class FlameSweepTests
 
         var artifact = new Artifact("Mishra's Bauble", "{0}");
         artifact.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(artifact);
-        artifact.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, artifact);
 
         var land = new Land("Mountain");
         land.SetOwner(_alice);
-        _alice.Zones.Battlefield.AddCard(land);
-        land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land);
 
         var effects = FlameSweepFactory.BuildResolveEffect(new[] { _alice, _bob }, _alice);
         foreach (var e in effects) e.Execute();
@@ -146,7 +146,7 @@ public class FlameSweepTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static Creature NewCreatureOnBattlefield(
+    private Creature NewCreatureOnBattlefield(
         Player owner, string name, string manaCost, int power, int toughness, bool flying = false)
     {
         var c = new Creature(name, manaCost, power, toughness);
@@ -156,8 +156,7 @@ public class FlameSweepTests
         {
             c.AddAbility(new KeywordAbility("Flying", source: c, controller: owner));
         }
-        owner.Zones.Battlefield.AddCard(c);
-        c.SetZone(ZoneType.Battlefield);
+        _game.Place(owner, c);
         return c;
     }
 }

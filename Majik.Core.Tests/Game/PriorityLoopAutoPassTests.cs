@@ -1,14 +1,14 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Domain.DomainEvents;
-using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
-using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Game;
 
@@ -40,7 +40,7 @@ public class PriorityLoopAutoPassTests
     /// delegate to a DeterministicBotAgent — none should fire in these
     /// tests since the loop is driven against an empty board.
     /// </summary>
-    private sealed class CountingAgent : IPlayerAgent
+    private sealed class CountingAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly DeterministicBotAgent _inner = new();
         public int PromptCount { get; private set; }
@@ -63,8 +63,8 @@ public class PriorityLoopAutoPassTests
             => _inner.ChooseModeAsync(ctx, modes, modeIntents, ct);
         public Task<System.Collections.Generic.IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, System.Collections.Generic.IReadOnlyList<Majik.Core.Abilities.ITriggeredAbility> mine, CancellationToken ct = default)
             => _inner.OrderTriggersAsync(ctx, mine, ct);
-        public Task<Majik.Core.Players.Agents.ManaPayment> ChooseManaSourcesAsync(GameContext ctx, Majik.Core.ValueObjects.ManaCost cost, CancellationToken ct = default)
-            => _inner.ChooseManaSourcesAsync(ctx, cost, ct);
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest cost, CancellationToken ct = default)
+            => _inner.ChoosePaymentAsync(ctx, cost, ct);
         public Task<Majik.Core.Players.Agents.CombatPlan> DeclareAttackersAsync(GameContext ctx, System.Collections.Generic.IReadOnlyList<Majik.Core.Cards.Permanent> eligibleAttackers, CancellationToken ct = default)
             => _inner.DeclareAttackersAsync(ctx, eligibleAttackers, ct);
         public Task<Majik.Core.Players.Agents.BlockPlan> DeclareBlockersAsync(GameContext ctx, System.Collections.Generic.IReadOnlyList<Majik.Core.Cards.Permanent> attackers, System.Collections.Generic.IReadOnlyList<Majik.Core.Cards.Permanent> eligibleBlockers, CancellationToken ct = default)
@@ -75,21 +75,10 @@ public class PriorityLoopAutoPassTests
             => _inner.ChooseSurveilDecisionAsync(ctx, peeked, ct);
     }
 
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly TriggerManager _triggers;
-    private readonly PriorityManager _priority;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public PriorityLoopAutoPassTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _priority = new PriorityManager(new System.Collections.Generic.List<Player> { _alice, _bob }, _stack, _bus, _triggers);
-        _resolver = new StackResolver(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private PriorityLoop NewLoop(
         CountingAgent aliceAgent, CountingAgent bobAgent,
@@ -104,14 +93,14 @@ public class PriorityLoopAutoPassTests
         };
         return new PriorityLoop(
             players: new[] { _alice, _bob },
-            priority: _priority,
+            priority: _game.Services.Priority,
             stack: _stack,
-            stackResolver: _resolver,
-            zoneService: new ZoneService(_bus),
+            stackResolver: _game.Services.Resolver,
+            zoneService: _game.Services.Zones,
             agents: agents,
             turnNumberAccessor: () => 1,
             phaseAccessor: () => phase,
-            landDropTracker: new LandDropTracker(),
+            landDropTracker: _game.Services.LandDrops,
             autoPassPrefsProvider: prefs,
             isPassOnlyDeadWindow: deadWindow);
     }
@@ -315,12 +304,12 @@ public class PriorityLoopAutoPassTests
         // dead window auto-passes regardless. (No bus is wired into the loop
         // any more; this publish is a no-op for it and merely documents the
         // "fresh mutation" intent.)
-        var permanent = new Majik.Core.Cards.Creature("Goblin", "R", 1, 1) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var permanent = _game.Place(_alice, new Majik.Core.Cards.Creature("Goblin", "R", 1, 1));
         var trig = new Majik.Core.Abilities.TriggeredAbility(
             permanent, _alice,
             Majik.Core.Abilities.Triggers.OnEnterBattlefieldSelf(permanent),
             effects: System.Array.Empty<Majik.Core.Abilities.IEffect>());
-        _bus.Publish(new StackObjectAddedEvent(trig));
+        _game.Services.EventBus.Publish(new StackObjectAddedEvent(trig));
 
         await loop.RunUntilRoundEndsAsync(_alice);
 
@@ -345,12 +334,12 @@ public class PriorityLoopAutoPassTests
             deadWindow: _ => true,
             phase: StepStateType.PreCombatMain);
 
-        var permanent = new Majik.Core.Cards.Creature("Goblin", "R", 1, 1) { Owner = _alice, Zone = ZoneType.Battlefield };
+        var permanent = _game.Place(_alice, new Majik.Core.Cards.Creature("Goblin", "R", 1, 1));
         var trig = new Majik.Core.Abilities.TriggeredAbility(
             permanent, _alice,
             Majik.Core.Abilities.Triggers.OnEnterBattlefieldSelf(permanent),
             effects: System.Array.Empty<Majik.Core.Abilities.IEffect>());
-        _bus.Publish(new StackObjectResolvedEvent(trig));
+        _game.Services.EventBus.Publish(new StackObjectResolvedEvent(trig));
 
         await loop.RunUntilRoundEndsAsync(_alice);
 
@@ -397,7 +386,7 @@ public class PriorityLoopAutoPassTests
         // Bound the whole thing so a regression manifests as a FAILED test, not
         // a hung suite. The fixed loop drains synchronously in microseconds.
         var run = loop.RunUntilRoundEndsAsync(_alice);
-        var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(10)));
+        var finished = await Task.WhenAny(run, Task.Delay(HangGuard.Bound));
 
         finished.Should().BeSameAs(run,
             "the dead window must auto-pass server-side and let the opponent's " +
@@ -425,11 +414,7 @@ public class PriorityLoopAutoPassTests
     /// </summary>
     private void PushOwnedStackObject(Player controller)
     {
-        var permanent = new Majik.Core.Cards.Creature("Goblin", "R", 1, 1)
-        {
-            Owner = controller,
-            Zone = ZoneType.Battlefield,
-        };
+        var permanent = _game.Place(controller, new Majik.Core.Cards.Creature("Goblin", "R", 1, 1));
         var trig = new Majik.Core.Abilities.TriggeredAbility(
             permanent, controller,
             Majik.Core.Abilities.Triggers.OnEnterBattlefieldSelf(permanent),

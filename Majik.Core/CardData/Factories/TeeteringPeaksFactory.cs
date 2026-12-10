@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -42,11 +43,11 @@ namespace Majik.Core.CardData.Factories;
 /// destroy / exile / return / untap / tap / damage / prevent-damage /
 /// lose-life / gain-control). The trigger declares a single 1..1
 /// "target creature" <see cref="TargetRequest"/> whose
-/// <see cref="TargetRequest.CandidateGatherer"/> enumerates every creature on
+/// target filter enumerates every creature on
 /// the battlefield ("target creature" means ANY creature — no opponent
 /// restriction). On resolution it reads the chosen target off
 /// <see cref="TriggeredAbility.ChosenTargets"/> and registers a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(+2, +0) on the target's
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +0) on the target's
 /// <see cref="Creature.ActiveEffects"/> (CR 613.1g layer 7c; CR 514.2 —
 /// expires in cleanup) — the same pump primitive used by
 /// <see cref="DistortionStrikeFactory"/> / the pump-template family. CR 608.2b
@@ -118,7 +119,7 @@ public static class TeeteringPeaksFactory
                 if (etb == null) return;
                 if (etb.ChosenTargets.Count == 0 || etb.ChosenTargets[0].Count == 0) return;
 
-                if (etb.ChosenTargets[0][0] is not Creature target) return;
+                if (etb.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — both clauses apply only while the target is
                 // still a creature on the battlefield; otherwise fizzle.
@@ -127,7 +128,7 @@ public static class TeeteringPeaksFactory
 
                 // CR 613.1g layer 7c — +2/+0; CR 514.2 — until end of turn.
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
             });
 
         etb = new TriggeredAbility(
@@ -139,19 +140,7 @@ public static class TeeteringPeaksFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    // "target creature" — ANY creature on the battlefield
-                    // (no controller restriction).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Buff, bringsItsPool: true),
             });
 
         land.AddAbility(etb);

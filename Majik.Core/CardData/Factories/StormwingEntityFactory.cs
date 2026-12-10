@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -236,16 +237,15 @@ public static class StormwingEntityFactory
             $"{CardName}: when this creature enters, scry {ScryAmount} (CR 701.20)",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (peeked.Count == 0) return;
+                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
-                var agent = ctx.AgentFor(controller);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+                    decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
                         .ConfigureAwait(false);
                 }
                 else
@@ -257,7 +257,7 @@ public static class StormwingEntityFactory
                         TopOrder: Array.Empty<ICard>());
                 }
 
-                ScryAction.Apply(controller, peeked.Count, decision);
+                ScryAction.Apply(controller, ScryAmount, decision);
             });
 
         var trigger = new TriggeredAbility(

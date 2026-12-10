@@ -1,0 +1,4 @@
+card	line	proved by	text
+Moldering Karok	hash	eda54c31df8e428a	
+Moldering Karok	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{G} Creature — Zombie Crocodile 3/3
+Moldering Karok	1	family:combat-keyword(trample;lifelink)	Trample, lifelink

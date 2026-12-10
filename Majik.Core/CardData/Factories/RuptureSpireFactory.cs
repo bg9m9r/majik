@@ -78,6 +78,13 @@ public static class RuptureSpireFactory
     public static Land Create(Player owner) =>
         Create(owner, triggers: null, replacements: null);
 
+    /// <summary>The real game's build (#4006): how this land enters (CR 614.1c, 614.12) is registered on the game's bus when the card is built; the binders do not read this wording, so before this it entered untapped in a game.</summary>
+    public static Land Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsForTheGame(bus => Create(ctx.Owner, triggers: null, bus));
+    }
+
     /// <summary>
     /// Construct Rupture Spire with optional runtime wiring.
     /// </summary>
@@ -87,7 +94,7 @@ public static class RuptureSpireFactory
     /// the land enters (CR 603.6e).</param>
     /// <param name="replacements">When supplied, the unconditional
     /// enters-tapped restriction (CR 614.1c) is registered against it.</param>
-    public static Land Create(
+    internal static Land Create(
         Player owner,
         TriggerManager? triggers,
         ReplacementBus? replacements)
@@ -118,15 +125,15 @@ public static class RuptureSpireFactory
             $"{CardName}: when this enters, sacrifice it unless you pay {{1}}",
             async ctx =>
             {
-                if (land.Zone != ZoneType.Battlefield) return;
+                if (!ctx.SourceIsStillThatPermanent(land)) return;
 
-                var controller = land.Controller ?? owner;
+                var controller = ctx.You(land);
                 var cost = ManaCost.Parse(SacrificeTax);
 
                 // Asked through the one resolution payment (#3952, CR 605.3a).
                 if (!await Majik.Core.Primitives.ResolutionPayment.TryPayAsync(
                         Majik.Core.Players.Agents.PaymentOffer.SacrificeUnless(controller, cost, land), ctx)
-                        .ConfigureAwait(false))
+                        .ConfigureAwait(false) && ctx.SourceIsStillThatPermanent(land))
                 {
                     // Sacrifice — Battlefield → Graveyard (CR 701.17). Raw
                     // zone move, same shape as StasisFactory's sacrifice tail.

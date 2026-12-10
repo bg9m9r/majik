@@ -1,0 +1,5 @@
+card	line	proved by	text
+Containment Priest	hash	497ef1c02638c7f8	
+Containment Priest	0	-	{1}{W} Creature — Human Cleric 2/2
+Containment Priest	1	family:flash(this)	Flash
+Containment Priest	2	-	If a nontoken creature would enter and it wasn't cast, exile it instead.

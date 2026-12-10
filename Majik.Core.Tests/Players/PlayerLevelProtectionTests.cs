@@ -10,8 +10,10 @@ using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using TargetLegality = Majik.Core.Targeting.TargetLegality;
-using TargetSpec = Majik.Core.Targeting.TargetSpec;
+using TargetTypeFilter = Majik.Core.Targeting.TargetTypeFilter;
 using Xunit;
+using Majik.Core.Players.Agents;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players;
 
@@ -24,8 +26,9 @@ namespace Majik.Core.Tests.Players;
 /// </summary>
 public class PlayerLevelProtectionTests : IDisposable
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public PlayerLevelProtectionTests() => PlayerStaticAbilities.Clear();
 
@@ -74,7 +77,7 @@ public class PlayerLevelProtectionTests : IDisposable
     {
         // CR 702.18a — shroud blocks ALL targeting, even the player's own.
         PlayerStaticAbilities.AddShroud(new object(), _alice);
-        var spec = new TargetSpec("any").AnyCreatureOrPlayer();
+        var spec = new TargetTypeFilter("any").AnyCreatureOrPlayer();
 
         TargetLegality.IsLegal(spec, _alice, _bob).Should().BeFalse();   // opponent
         TargetLegality.IsLegal(spec, _alice, _alice).Should().BeFalse(); // self too
@@ -95,7 +98,7 @@ public class PlayerLevelProtectionTests : IDisposable
 
         var result = new ActionValidator().ValidateAction(action);
         result.IsValid.Should().BeFalse();
-        result.Violation!.RuleNumber.Should().Be("702.16");
+        result.Violation!.RuleNumber.Should().Be("702.16b");
 
         // A sorcery (different card type) is unaffected.
         var sorcery = new Sorcery("Lava Spike", "{R}") { Owner = _bob };
@@ -114,9 +117,9 @@ public class PlayerLevelProtectionTests : IDisposable
     {
         var source = new Enchantment("Solitary Confinement", "{2}{W}") { Owner = _alice };
         source.SetController(_alice);
-        source.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+        _game.Place(_alice, source);
 
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventAllDamageToPlayerShield(source));
 
         var attacker = new Creature("Goblin", "{R}", 2, 2) { Owner = _bob };
@@ -128,7 +131,7 @@ public class PlayerLevelProtectionTests : IDisposable
         bus.Apply(toBob).Should().NotBeNull();
 
         // Source off the battlefield → no prevention (CR 614.6).
-        source.SetZone(Majik.Core.Zones.ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Graveyard);
         bus.Apply(new DamageIntent(attacker, 3, TargetPlayer: _alice)).Should().NotBeNull();
     }
 
@@ -137,9 +140,9 @@ public class PlayerLevelProtectionTests : IDisposable
     {
         var source = new Creature("Serra's Emissary", "{4}{W}{W}{W}", 7, 7) { Owner = _alice };
         source.SetController(_alice);
-        source.SetZone(Majik.Core.Zones.ZoneType.Battlefield);
+        _game.Place(_alice, source);
 
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         bus.Register<DamageIntent>(new PreventDamageToPlayerFromCardTypeShield(source, CardType.Creature));
 
         // A creature source dealing damage to Alice is prevented.
@@ -156,9 +159,9 @@ public class PlayerLevelProtectionTests : IDisposable
     [Fact]
     public void SolitaryConfinement_GrantsShroud_AndPreventsDamage_WhileOnBattlefield()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var replacements = new ReplacementBus();
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
+        var replacements = _game.Services.Replacements;
         SkipDrawRegistry.Clear();
 
         var sc = SolitaryConfinementFactory.Create(_alice, bus, replacements, triggers: null);
@@ -166,7 +169,7 @@ public class PlayerLevelProtectionTests : IDisposable
 
         // Shroud — Alice can't be targeted by anyone (CR 702.18a).
         _alice.HasShroud.Should().BeTrue();
-        var spec = new TargetSpec("any").AnyCreatureOrPlayer();
+        var spec = new TargetTypeFilter("any").AnyCreatureOrPlayer();
         TargetLegality.IsLegal(spec, _alice, _alice).Should().BeFalse();
         TargetLegality.IsLegal(spec, _alice, _bob).Should().BeFalse();
 
@@ -185,30 +188,34 @@ public class PlayerLevelProtectionTests : IDisposable
     }
 
     [Fact]
-    public void SolitaryConfinement_Upkeep_SacrificesWhenHandEmpty()
+    public async Task SolitaryConfinement_Upkeep_SacrificesWhenHandEmpty()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
         var sc = SolitaryConfinementFactory.Create(_alice, bus, replacements: null, triggers: null);
         PlaceOnBattlefield(_alice, sc, zones);
         // No cards in hand → can't discard → sacrifice.
-        SolitaryConfinementFactory.ResolveUpkeep(sc, bus);
+        await SolitaryConfinementFactory.ResolveUpkeepAsync(sc, bus,
+            new Majik.Core.Abilities.ResolutionContext(Controller: _alice, Agent: null, Game: null,
+                ChosenTargets: System.Array.Empty<IReadOnlyList<object>>()));
         sc.Zone.Should().Be(ZoneType.Graveyard);
     }
 
     [Fact]
-    public void SolitaryConfinement_Upkeep_DiscardsToSurvive_NoAgent_DefaultDiscards()
+    public async Task SolitaryConfinement_Upkeep_DiscardsToSurvive_NoAgent_DefaultDiscards()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        AgentRegistry.Remove(_alice);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
         var sc = SolitaryConfinementFactory.Create(_alice, bus, replacements: null, triggers: null);
         PlaceOnBattlefield(_alice, sc, zones);
 
         var card = new Instant("Opt", "{U}") { Owner = _alice };
-        _alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand);
 
-        SolitaryConfinementFactory.ResolveUpkeep(sc, bus);
+        await SolitaryConfinementFactory.ResolveUpkeepAsync(sc, bus,
+            new Majik.Core.Abilities.ResolutionContext(Controller: _alice, Agent: null, Game: null,
+                ChosenTargets: System.Array.Empty<IReadOnlyList<object>>()));
 
         sc.Zone.Should().Be(ZoneType.Battlefield, "the default (no agent) discards to keep it");
         card.Zone.Should().Be(ZoneType.Graveyard);
@@ -219,10 +226,10 @@ public class PlayerLevelProtectionTests : IDisposable
     [Fact]
     public void SerrasEmissary_Grant_ProtectsPlayerAndControlledCreatures()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
-        var continuous = new ContinuousEffectsService();
-        var replacements = new ReplacementBus();
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
+        var continuous = _game.Services.Effects;
+        var replacements = _game.Services.Replacements;
 
         var emissary = SerrasEmissaryFactory.Create(_alice, continuous, replacements, triggers: null, eventBus: bus);
         PlaceOnBattlefield(_alice, emissary, zones);
@@ -247,11 +254,10 @@ public class PlayerLevelProtectionTests : IDisposable
         replacements.Apply(new DamageIntent(instantSrc, 3, TargetPlayer: _alice)).Should().BeNull();
     }
 
-    private static void PlaceOnBattlefield(Player controller, ICard card, ZoneService zones)
+    private void PlaceOnBattlefield(Player controller, ICard card, ZoneService zones)
     {
         if (card is Permanent perm) perm.SetController(controller);
-        controller.Zones.Library.AddCard(card);
-        card.SetZone(ZoneType.Library);
+        _game.Place(controller, card, ZoneType.Library);
         zones.MoveCard(card, ZoneType.Library, ZoneType.Battlefield);
     }
 }

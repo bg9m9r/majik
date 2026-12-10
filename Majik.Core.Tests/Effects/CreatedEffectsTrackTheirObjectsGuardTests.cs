@@ -16,18 +16,13 @@ namespace Majik.Core.Tests.Effects;
 /// their source instead, CR 611.3; those with an "until end of turn" option
 /// track their object when created that way.)
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CreatedEffectsTrackTheirObjectsGuardTests
 {
     private static readonly Dictionary<string, string> TracksNothing = new()
     {
         ["StaticAbilityEffect"] = "the base of static abilities' effects (CR 611.3), which follow their source",
         ["AshiokSearchRestrictionEffect"] = "applies to players, not to an object",
-        ["LeoninArbiterSearchRestrictionEffect"] = "applies to players, not to an object",
-        ["PlayerHexproofUntilEndOfTurnEffect"] = "applies to a player, not to an object",
-        ["EmblemAnthemEffect"] = "an emblem's static anthem: applies to whatever matches, emblems never change zones",
-        ["WhileAttackingPumpEffect"] = "a static condition read each time, built with its card",
-        ["WhileControllersTurnKeywordStaticEffect"] = "a static condition read each time, built with its card",
-        ["WhileControllersTurnPumpEffect"] = "a static condition read each time, built with its card",
     };
 
     private static readonly Regex Subclass = new(@"class\s+(\w+)\s*(?:\([^)]*\))?\s*:\s*ContinuousEffect\b");
@@ -55,7 +50,7 @@ public sealed class CreatedEffectsTrackTheirObjectsGuardTests
             }
         }
 
-        total.Should().BeGreaterThan(60, "the scan finds the effect classes");
+        total.Should().BeGreaterThan(30,"the scan finds the effect classes (step 6 turns them into data, so they get fewer)");
         untracked.Should().BeEquivalentTo(TracksNothing.Keys,
             "a created effect declares the objects it applies to (CR 400.7, 611.2c), or is listed with why it tracks none");
     }

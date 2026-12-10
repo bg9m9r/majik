@@ -1,0 +1,38 @@
+{
+  "/decks/parse": {
+    "post": {
+      "operationId": "ParseDeck",
+      "requestBody": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ParseDeckRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ParseDeckResultDto"
+              }
+            }
+          },
+          "description": "OK"
+        },
+        "400": {
+          "description": "Bad Request"
+        },
+        "503": {
+          "description": "Service Unavailable"
+        }
+      },
+      "tags": [
+        "Decks"
+      ]
+    }
+  }
+}

@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -23,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ReclamationSageFactory"/> and <see cref="EternalWitnessFactory"/>.
 ///   - Mandatory 1..1 <see cref="TargetRequest"/> for "target creature an
 ///     opponent controls" — NOT a "may" ability (printed oracle has no
-///     optional clause). <see cref="TargetRequest.CandidateGatherer"/>
+///     optional clause). target filter
 ///     enumerates every creature controlled by a player OTHER than the
 ///     Chupacabra's controller (CR 109.1 — opponent = any other player in
 ///     the game), tagged with <see cref="BotIntent.Removal"/> so the bot's
@@ -104,9 +105,9 @@ public static class RavenousChupacabraFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target creature an opponent controls",
-            () =>
+            rc =>
             {
                 if (etbTrigger == null) return;
                 if (etbTrigger.ChosenTargets.Count == 0
@@ -115,7 +116,7 @@ public static class RavenousChupacabraFactory
                     return;
                 }
 
-                if (etbTrigger.ChosenTargets[0][0] is not Creature target) return;
+                if (etbTrigger.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality check.
                 if (target.Zone != ZoneType.Battlefield) return;
@@ -123,7 +124,7 @@ public static class RavenousChupacabraFactory
                 // CR 109.1 — "opponent" = any player other than Chupacabra's
                 // controller. Re-check at resolution time in case control of
                 // either side changed between trigger and resolve.
-                var myController = card.Controller ?? owner;
+                var myController = rc.You(card);
                 if (ReferenceEquals(target.Controller, myController)) return;
 
                 // CR 701.7 — destroy. Indestructible (CR 702.12) cancels;
@@ -140,18 +141,10 @@ public static class RavenousChupacabraFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, card.Controller ?? owner))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature an opponent controls"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);

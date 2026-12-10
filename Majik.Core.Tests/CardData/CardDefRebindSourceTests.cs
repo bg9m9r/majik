@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,9 +37,11 @@ namespace Majik.Core.Tests.CardData;
 /// <see cref="CardDefActivatedAbility"/> mark its output
 /// <see cref="ActivatedAbility.RebindSafe"/>.
 /// </summary>
+[Trait("Category", "Guard")]
 public class CardDefRebindSourceTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     /// <summary>Build a real Creature from a CardDef carrying a single
     /// data-driven activated ability ({R}: ...self verb...).</summary>
@@ -81,13 +84,9 @@ public class CardDefRebindSourceTests
     [Fact]
     public async Task PumpSelf_NormalPlay_PumpsTheCardItself()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
-
         var dork = BuildCreatureWith(_alice, "Firey Dork", 2, 2,
             new PumpSelfEffectDef { Power = 1, Toughness = 0 });
-        dork.SetZone(ZoneType.Battlefield);
-        dork.ActiveEffects = effects;
+        _game.Place(_alice, dork);
 
         var powerBefore = dork.GetPower();
         // Resolve through the real ability path so ResolutionContext.Source = dork.
@@ -100,16 +99,15 @@ public class CardDefRebindSourceTests
     [Fact]
     public async Task PumpSelf_RebindToBearer_PumpsBearer_NotOriginalCard()
     {
-        var bus = new EventBus();
-        var effects = new ContinuousEffectsService(bus);
+        var effects = _game.Services.Effects;
 
         var dork = BuildCreatureWith(_alice, "Firey Dork", 2, 2,
             new PumpSelfEffectDef { Power = 1, Toughness = 0 });
         // The original card is NOT on the battlefield (exiled, in Agatha terms).
-        dork.SetZone(ZoneType.Exile);
+        _game.Place(_alice, dork, ZoneType.Exile);
 
         var bearer = new Creature("Bearer", "1G", 3, 3) { Controller = _alice };
-        bearer.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bearer);
         bearer.ActiveEffects = effects;
 
         var rebound = ActivatedOf(dork).RebindTo(bearer, _alice);
@@ -131,26 +129,23 @@ public class CardDefRebindSourceTests
     [Fact]
     public async Task ExploreSelf_RebindToBearer_ExploresBearer()
     {
-        var bus = new EventBus();
-        var zones = new ZoneService(bus);
+        var zones = _game.Services.Zones;
         ZoneServiceRegistry.Set(_alice, zones);
         try
         {
             var explorer = BuildCreatureWith(_alice, "Explorer Dork", 1, 1,
                 new ExploreSelfEffectDef { Count = 1 });
-            explorer.SetZone(ZoneType.Exile);
+            _game.Place(_alice, explorer, ZoneType.Exile);
 
             // A nonland on top of the library → explore puts a +1/+1 counter on
             // the exploring permanent (CR 701.40c).
             var topNonland = new Creature("Top Bear", "1G", 2, 2);
-            topNonland.SetOwner(_alice);
-            _alice.Zones.Library.AddCard(topNonland);
-            topNonland.SetZone(ZoneType.Library);
+            _game.Place(_alice, topNonland, ZoneType.Library);
 
             var bearer = new Creature("Bearer", "1G", 3, 3);
             bearer.SetOwner(_alice);
             bearer.ChangeController(_alice);
-            bearer.SetZone(ZoneType.Battlefield);
+            _game.Place(_alice, bearer);
 
             var rebound = ActivatedOf(explorer).RebindTo(bearer, _alice);
             await rebound.ResolveAsync(agent: null, game: null);
@@ -175,15 +170,15 @@ public class CardDefRebindSourceTests
     [Fact]
     public async Task PutCounterSelf_RebindToBearer_PutsTheCounterOnTheBearer()
     {
-        var ballista = (Creature)Majik.Core.CardData.Factories.WalkingBallistaFactory.Create(_alice);
-        ballista.SetZone(ZoneType.Exile);
+        var ballista = (Creature)_game.Game.CreateCard(_alice, "Walking Ballista");
+        _game.Place(_alice, ballista, ZoneType.Exile);
         var putCounter = ballista.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.All(c => c is not Majik.Core.Costs.RemovePlusOnePlusOneCounterCost));
 
         var bearer = new Creature("Bearer", "1G", 2, 2);
         bearer.SetOwner(_alice);
         bearer.ChangeController(_alice);
-        bearer.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, bearer);
 
         await putCounter.RebindTo(bearer, _alice).ResolveAsync(agent: null, game: null);
 
@@ -196,8 +191,8 @@ public class CardDefRebindSourceTests
     [Fact]
     public async Task PutCounterSelf_NormalPlay_PutsTheCounterOnTheCardItself()
     {
-        var ballista = (Creature)Majik.Core.CardData.Factories.WalkingBallistaFactory.Create(_alice);
-        ballista.SetZone(ZoneType.Battlefield);
+        var ballista = (Creature)_game.Game.CreateCard(_alice, "Walking Ballista");
+        _game.Place(_alice, ballista);
         var putCounter = ballista.Abilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.All(c => c is not Majik.Core.Costs.RemovePlusOnePlusOneCounterCost));
 

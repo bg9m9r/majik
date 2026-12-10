@@ -13,6 +13,8 @@ using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -39,22 +41,18 @@ namespace Majik.Core.Tests.CardData;
 ///   - Empty library: no-op; no throws.
 /// </summary>
 [Collection(nameof(StaticRegistryCollection))]
-public class ExpressiveIterationFactoryTests : IDisposable
+public class ExpressiveIterationFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── Identity ──────────────────────────────────────────────────────────
 
     [Fact]
     public void ExpressiveIteration_HasExpectedShape()
     {
-        var card = ExpressiveIterationFactory.Create(_alice);
+        var card = (Sorcery)_game.Game.CreateCard(_alice, "Expressive Iteration");
 
         card.Name.Should().Be("Expressive Iteration");
         card.ManaCost.Should().Be("{U}{R}");
@@ -125,7 +123,7 @@ public class ExpressiveIterationFactoryTests : IDisposable
         var extra = SeedLibraryCard("Extra");
 
         // Agent picks: hand=Y, bottom=X, exile=Z (third slot gets remainder).
-        AgentRegistry.Set(_alice, new ScriptedPickAgent(
+        _game.SetAgent(_alice, new ScriptedPickAgent(
             handPick: "Y",
             bottomPick: "X"));
 
@@ -192,8 +190,7 @@ public class ExpressiveIterationFactoryTests : IDisposable
     {
         var c = new Card(name, cost);
         c.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(_alice, c, ZoneType.Library);
         return c;
     }
 
@@ -202,7 +199,7 @@ public class ExpressiveIterationFactoryTests : IDisposable
     /// the exile pick gets whatever remains (no explicit choice needed —
     /// factory assigns it automatically).
     /// </summary>
-    private sealed class ScriptedPickAgent : IPlayerAgent
+    private sealed class ScriptedPickAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly string _handPick;
         private readonly string _bottomPick;
@@ -217,7 +214,7 @@ public class ExpressiveIterationFactoryTests : IDisposable
         public Task<ICard?> ChooseLibraryPickAsync(
             GameContext? ctx,
             IReadOnlyList<ICard> candidates,
-            string kindLabel,
+            string kindLabel, bool optional,
             CancellationToken ct = default)
         {
             _callCount++;
@@ -242,7 +239,7 @@ public class ExpressiveIterationFactoryTests : IDisposable
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> a, CancellationToken ct = default)
             => throw new NotSupportedException();

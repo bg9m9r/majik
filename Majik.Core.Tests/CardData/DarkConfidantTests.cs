@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,13 +30,14 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class DarkConfidantTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void DarkConfidant_IsCreature_HumanWizard_2_1_AtCost1B()
     {
-        var bob = DarkConfidantFactory.Create(_alice);
+        var bob = (Creature)_game.Game.CreateCard(_alice, "Dark Confidant");
 
         bob.Name.Should().Be("Dark Confidant");
         bob.ManaCost.Should().Be("{1}{B}");
@@ -51,7 +53,7 @@ public class DarkConfidantTests
     [Fact]
     public void DarkConfidant_HasUpkeepTrigger_OnlyOnBattlefield()
     {
-        var bob = DarkConfidantFactory.Create(_alice);
+        var bob = (Creature)_game.Game.CreateCard(_alice, "Dark Confidant");
 
         var triggers = bob.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1);
@@ -68,12 +70,10 @@ public class DarkConfidantTests
         // Confidant on the battlefield. Simulate the upkeep trigger by
         // executing its effect directly.
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
 
-        var bob = DarkConfidantFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(bob);
-        bob.SetZone(ZoneType.Battlefield);
+        var bob = (Creature)_game.Game.CreateCard(_alice, "Dark Confidant");
+        _game.Place(_alice, bob);
 
         var trigger = bob.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();
@@ -91,12 +91,10 @@ public class DarkConfidantTests
     {
         // A free spell (no mana cost) reveals → goes to hand → no life loss.
         var bauble = new Card("Mishra's Bauble", "") { Owner = _alice };
-        _alice.Zones.Library.AddCard(bauble);
-        bauble.SetZone(ZoneType.Library);
+        _game.Place(_alice, bauble, ZoneType.Library);
 
-        var bob = DarkConfidantFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(bob);
-        bob.SetZone(ZoneType.Battlefield);
+        var bob = (Creature)_game.Game.CreateCard(_alice, "Dark Confidant");
+        _game.Place(_alice, bob);
 
         var trigger = bob.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();
@@ -106,39 +104,35 @@ public class DarkConfidantTests
     }
 
     [Fact]
-    public void DarkConfidant_Upkeep_EmptyLibrary_NoLifeLoss_MarksDrawFromEmpty()
+    public void DarkConfidant_Upkeep_EmptyLibrary_NoLifeLoss_IsNotADraw()
     {
-        // Alice's library is empty. The trigger should no-op the draw and
-        // not deal any life loss (there's nothing to compute MV from). The
-        // "tried to draw from empty library" flag should be set per CR
-        // 120.3 / 704.5b.
+        // Alice's library is empty. There is no card to reveal, so the trigger
+        // does nothing and loses no life. It is not a draw (CR 121.1: the card
+        // is revealed and put into the hand), so no empty-library draw is
+        // attempted (CR 704.5b).
         _alice.Zones.Library.GetCards().Should().BeEmpty();
 
-        var bob = DarkConfidantFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(bob);
-        bob.SetZone(ZoneType.Battlefield);
+        var bob = (Creature)_game.Game.CreateCard(_alice, "Dark Confidant");
+        _game.Place(_alice, bob);
 
         var trigger = bob.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();
 
         _alice.LifeTotal.Should().Be(20);
-        _alice.TriedToDrawFromEmptyLibrary.Should().BeTrue();
+        _alice.TriedToDrawFromEmptyLibrary.Should().BeFalse();
     }
 
     [Fact]
     public void DarkConfidant_LiveWiring_UpkeepStepRegistersPendingTrigger()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
+        var triggers = _game.Services.Triggers;
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
 
-        var bob = DarkConfidantFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(bob);
-        bob.SetZone(ZoneType.Battlefield);
+        var bob = (Creature)_game.Game.CreateCard(_alice, "Dark Confidant");
+        _game.Place(_alice, bob);
 
         // Bob's upkeep — Alice's Confidant does NOT trigger (only her own).
         bus.Publish(new StepStartedEvent(StepStateType.Upkeep, _bob));
@@ -151,25 +145,21 @@ public class DarkConfidantTests
     }
 
     [Fact]
-    public void DarkConfidant_LiveWiring_EmitsRevealedEvent()
+    public async Task DarkConfidant_LiveWiring_EmitsRevealedEvent()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var bus = _game.Services.EventBus;
 
         var bolt = new Instant("Lightning Bolt", "R") { Owner = _alice };
-        _alice.Zones.Library.AddCard(bolt);
-        bolt.SetZone(ZoneType.Library);
+        _game.Place(_alice, bolt, ZoneType.Library);
 
         var revealed = new List<CardRevealedEvent>();
         bus.Subscribe<CardRevealedEvent>(revealed.Add);
 
-        var bob = DarkConfidantFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(bob);
-        bob.SetZone(ZoneType.Battlefield);
+        var bob = (Creature)_game.Game.CreateCard(_alice, "Dark Confidant");
+        _game.Place(_alice, bob);
 
         var trigger = bob.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
+        await trigger.ResolveAsync(agent: null, game: _game.Context(_alice));
 
         revealed.Should().HaveCount(1);
         revealed[0].Card.Should().BeSameAs(bolt);

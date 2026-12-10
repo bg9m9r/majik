@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -41,11 +42,11 @@ namespace Majik.Core.CardData.Factories;
 ///   of turn. If it's a Vampire, put a +1/+1 counter on it
 ///   (CR 606 + CR 702.2 + CR 702.15 + CR 121.1)</b>: picks the first creature
 ///   from <paramref name="ownCreatureResolver"/> and registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> for "Deathtouch" and one for
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for "Deathtouch" and one for
 ///   "Lifelink" (both Layer 6, expiring at cleanup — CR 514.2) against the
 ///   creature's <see cref="Permanent.ActiveEffects"/>. If that creature is a
 ///   Vampire (CR 205.3m), a +1/+1 counter is placed on it via
-///   <see cref="Fx.PlaceCounter"/>. With no resolver wired (or no creature) the
+///   <see cref="Majik.Core.Services.CountersService.Add"/>. With no resolver wired (or no creature) the
 ///   clause no-ops; the loyalty change still applies (CR 606.3). A creature
 ///   with no <see cref="Permanent.ActiveEffects"/> service attached still gets
 ///   the Vampire counter — only the keyword grants need the layer system.
@@ -144,13 +145,13 @@ public static class SorinImperiousBloodlordFactory
                 // Needs the continuous-effects layer system; null ActiveEffects
                 // (shape-only path) silently skips the keyword grants.
                 creature.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, Deathtouch));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, Deathtouch));
                 creature.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, Lifelink));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, Lifelink));
 
                 // "If it's a Vampire, put a +1/+1 counter on it." (CR 205.3m).
                 if (creature.HasSubtype(CardSubtype.Vampire))
-                    Fx.PlaceCounter(creature, CounterType.PlusOnePlusOne, VampireCounterAmount);
+                    CountersService.Add(creature, CounterType.PlusOnePlusOne, VampireCounterAmount);
             },
             () => ownCreatureResolver?.Invoke()));
         // -- +1: You may sacrifice a Vampire. When you do, Sorin deals 3 damage
@@ -164,7 +165,7 @@ public static class SorinImperiousBloodlordFactory
             Fx.Inline("You may sacrifice a Vampire. When you do, Sorin deals 3 damage to any target and you gain 3 life.", async rc =>
             {
                 var controller = sorin.Controller ?? owner;
-                static bool IsVampire(Permanent p) => p is Creature && p.HasSubtype(CardSubtype.Vampire);
+                static bool IsVampire(Permanent p) => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Vampire);
                 if (SacrificeChoice.Eligible(controller, IsVampire).Count == 0) return;
                 await ReflexiveTrigger.WhenYouDoAsync(rc, controller, may: true,
                     question: "Sacrifice a Vampire? When you do, Sorin deals 3 damage to any target and you gain 3 life",

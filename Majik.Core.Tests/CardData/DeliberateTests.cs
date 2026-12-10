@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,19 +30,15 @@ namespace Majik.Core.Tests.CardData;
 ///     the player without throwing.
 /// </summary>
 [Collection(nameof(StaticRegistryCollection))]
-public class DeliberateTests : IDisposable
+public class DeliberateTests
 {
-    private readonly Player _alice = new("Alice", 20);
-
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     [Fact]
     public void Deliberate_HasExpectedShape()
     {
-        var card = DeliberateFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Deliberate");
 
         card.Name.Should().Be("Deliberate");
         card.ManaCost.Should().Be("{1}{U}");
@@ -53,7 +50,7 @@ public class DeliberateTests : IDisposable
     [Fact]
     public void Deliberate_HasManaValueTwo()
     {
-        var card = DeliberateFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Deliberate");
 
         card.ManaCostValue.TotalValue.Should().Be(2, because: "{1}{U} = mana value 2");
     }
@@ -106,7 +103,7 @@ public class DeliberateTests : IDisposable
         agent.QueueScryDecision(new ScryAction.ScryDecision(
             ToBottom: Array.Empty<ICard>(),
             TopOrder: new ICard[] { a, b }));
-        AgentRegistry.Set(_alice, agent);
+        _game.SetAgent(_alice, agent);
 
         var effect = DeliberateFactory.BuildResolveEffect(_alice).Single();
         effect.Execute();
@@ -150,8 +147,7 @@ public class DeliberateTests : IDisposable
     {
         var c = new Card(name, "");
         c.SetOwner(_alice);
-        _alice.Zones.Library.AddCard(c);
-        c.SetZone(ZoneType.Library);
+        _game.Place(_alice, c, ZoneType.Library);
         return c;
     }
 }

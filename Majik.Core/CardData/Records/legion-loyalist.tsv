@@ -1,0 +1,5 @@
+card	line	proved by	text
+Legion Loyalist	hash	258646d9343921b1	
+Legion Loyalist	0	-	{R} Creature — Goblin Soldier 1/1
+Legion Loyalist	1	family:combat-keyword(haste)	Haste
+Legion Loyalist	2	-	Battalion — Whenever this creature and at least two other creatures attack, creatures you control gain first strike and trample until end of turn and can't be blocked by creature tokens this turn.

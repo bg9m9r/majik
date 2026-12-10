@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -27,12 +28,8 @@ namespace Majik.Core.CardData.Factories;
 ///   (<c>nameless-inversion.json</c>) via
 ///   <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
 ///   <see cref="CardDefinitionFactory.Build"/> — same JSON-first posture as
-///   <see cref="TarfireFactory"/> (the other former-Kindred instant in the
-///   pool). The printed type line is "Kindred Instant — Shapeshifter", but
-///   the Kindred (formerly "Tribal") card type was removed by the 2024
-///   type-line errata and the seed no longer carries it, so the JSON lists
-///   only <c>Instant</c> (Tribal product decision — see the semantic-parity
-///   -tail PR); the Shapeshifter subtype rides on the spell.
+///   <see cref="TarfireFactory"/>. The JSON lists <c>Instant</c> and
+///   <c>Kindred</c> (CR 308) with the Shapeshifter creature type.
 /// - <b>Changeling (CR 702.73 / 312)</b> — modelled as a
 ///   <see cref="KeywordAbility"/> marker plus the printed Shapeshifter base
 ///   subtype carried on the JSON shape. This is the v1 Changeling posture used
@@ -47,9 +44,9 @@ namespace Majik.Core.CardData.Factories;
 ///   creature on the battlefield, CR 608.2b), two end-of-turn-scoped
 ///   continuous effects are registered on the target's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — both expire at cleanup):
-///     1. <see cref="PumpUntilEndOfTurnEffect"/>(+3, -3) — Layer 7c (same
+///     1. <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, -3) — Layer 7c (same
 ///        pattern as <see cref="DisfigureFactory"/> / <see cref="DismemberFactory"/>).
-///     2. <see cref="LoseAllCreatureTypesUntilEndOfTurnEffect"/> — Layer 4,
+///     2. <see cref="TypeEffects.LoseAllCreatureTypesUntilEndOfTurn"/> — Layer 4,
 ///        strips every creature subtype.
 ///   When <see cref="Creature.ActiveEffects"/> is null (shape-only tests
 ///   without a live ContinuousEffectsService) the registration is a no-op,
@@ -70,7 +67,7 @@ public static class NamelessInversionFactory
     public const int ToughnessDelta = -3;
 
     /// <summary>
-    /// Materialise the Kindred/Tribal Instant card shape from the embedded
+    /// Materialise the Kindred Instant card shape from the embedded
     /// JSON definition, then attach the Changeling keyword marker
     /// (CR 702.73 / 312). Resolve behaviour (+3/-3 + lose all creature types
     /// until end of turn) is built on demand via <see cref="BuildDefinition"/>,
@@ -111,8 +108,8 @@ public static class NamelessInversionFactory
     ///
     /// On resolve: validates the target is still a <see cref="Creature"/> on
     /// the Battlefield (CR 608.2b — illegal target → no-op). When valid,
-    /// registers a <see cref="PumpUntilEndOfTurnEffect"/>(+3, -3) and a
-    /// <see cref="LoseAllCreatureTypesUntilEndOfTurnEffect"/> on the target's
+    /// registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, -3) and a
+    /// <see cref="TypeEffects.LoseAllCreatureTypesUntilEndOfTurn"/> on the target's
     /// <see cref="Creature.ActiveEffects"/> (CR 514.2 — both expire at EOT).
     /// </summary>
     public static SpellDefinition BuildDefinition() =>
@@ -121,21 +118,7 @@ public static class NamelessInversionFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: enumerate every creature live; the
-                    // Removal intent ranks the opponent's best target. +3/-3
-                    // is a kill on anything with toughness <= 3 (and a combat
-                    // trick the rest of the time).
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -152,7 +135,7 @@ public static class NamelessInversionFactory
     private static void Resolve(object raw)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // Register the EOT-scoped Layer 7c (+3/-3) and Layer 4
@@ -161,8 +144,8 @@ public static class NamelessInversionFactory
         // registration is a no-op — same guard as DisfigureFactory.
         if (target.ActiveEffects == null) return;
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PowerDelta, ToughnessDelta));
+            PtEffects.PumpUntilEndOfTurn(target, PowerDelta, ToughnessDelta));
         target.ActiveEffects.Register(
-            new LoseAllCreatureTypesUntilEndOfTurnEffect(target));
+            TypeEffects.LoseAllCreatureTypesUntilEndOfTurn(target));
     }
 }

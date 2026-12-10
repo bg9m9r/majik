@@ -56,9 +56,9 @@ namespace Majik.Core.Effects;
 ///
 /// ## Agent selector
 /// The lifecycle takes a <see cref="Func{Player, IPlayerAgent}"/> so the
-/// caller can override the registered <see cref="AgentRegistry"/> lookup
-/// (tests pass a scripted agent directly). Falls back to
-/// <see cref="AgentRegistry.Get(Player)"/> when the selector is null
+/// caller can override who is asked
+/// (tests pass a scripted agent directly). Asks through the
+/// resolution's decisions (<c>ResolutionContext.DecisionsOf</c>) when the selector is null
 /// (production wiring path — same posture as
 /// <see cref="Majik.Core.CardData.Factories.AnnihilatorFactory"/>).
 ///
@@ -179,7 +179,7 @@ public sealed class MoxDiamondEntersReplacementEffect
             return intent with { ToZone = ZoneType.Graveyard };
         }
 
-        var pick = await PromptLandPickAsync(chooser, lands, ctx).ConfigureAwait(false) ?? lands[0];
+        var pick = await PromptLandPickAsync(chooser, lands, ctx).ConfigureAwait(false);
         DiscardPick(chooser, pick);
         return intent;
     }
@@ -196,7 +196,7 @@ public sealed class MoxDiamondEntersReplacementEffect
     /// <summary>CR 614.6 — the alternative cost ("discard a land") is only
     /// payable when the chooser has a land card in hand.</summary>
     private static List<ICard> LandsInHand(Player chooser) =>
-        chooser.Zones.Hand.GetCards().Where(c => c.HasType(CardType.Land)).ToList();
+        chooser.Zones.Hand.GetCards().Where(c => CurrentTypes.HasType(c, CardType.Land)).ToList();
 
     /// <summary>Move the chosen land Hand → Graveyard (CR 701.16).</summary>
     private static void DiscardPick(Player chooser, ICard pick)
@@ -209,26 +209,36 @@ public sealed class MoxDiamondEntersReplacementEffect
     /// <summary>Async path agent resolution — the test-supplied selector wins
     /// (so scripted tests drive a specific agent), else the live context agent,
     /// else the ambient registry.</summary>
-    private IPlayerAgent? AgentFor(Player chooser, ResolutionContext ctx) =>
-        _agentSelector != null ? _agentSelector(chooser)
-        : ctx.AgentFor(chooser);
+    private Majik.Core.Decisions.IDecisions? DecisionsOf(Player chooser, ResolutionContext ctx) =>
+        _agentSelector == null ? ctx.DecisionsOf(chooser)
+        : _agentSelector(chooser) is { } supplied ? Majik.Core.Decisions.AgentDecisions.Of(supplied)
+        : null;
 
     private async ValueTask<bool> PromptYesNoAsync(Player chooser, ResolutionContext ctx)
     {
-        var agent = AgentFor(chooser, ctx);
-        if (agent == null) return false;
+        var decisions = DecisionsOf(chooser, ctx);
+        if (decisions == null) return false;
 
-        return await agent.ChooseOptionalAsync(DiscardQuestion, BotIntent.DiscardCost, "Mox Diamond", ctx.Ct)
+        return await Majik.Core.Decisions.EffectQuestions.MayAsync(
+                decisions, chooser, ctx.Game, DiscardQuestion, BotIntent.DiscardCost, "Mox Diamond", ctx.Ct)
             .ConfigureAwait(false);
     }
 
-    private async ValueTask<ICard?> PromptLandPickAsync(
+    private async ValueTask<ICard> PromptLandPickAsync(
         Player chooser, IReadOnlyList<ICard> lands, ResolutionContext ctx)
     {
-        var agent = AgentFor(chooser, ctx);
-        if (agent == null) return lands.Count > 0 ? lands[0] : null;
+        var decisions = DecisionsOf(chooser, ctx);
+        if (decisions == null) return lands[0];
 
-        return await agent.ChooseFromHandAsync(chooser, lands, BotIntent.DiscardCost, ctx.Ct)
-            .ConfigureAwait(false);
+        return (await decisions.Ask(
+            new Majik.Core.Decisions.ChooseOne<ICard>(
+                chooser,
+                new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.FromHand)
+                {
+                    Intent = BotIntent.DiscardCost,
+                    Chooser = chooser,
+                },
+                lands),
+            ctx.Ct).ConfigureAwait(false))!;
     }
 }

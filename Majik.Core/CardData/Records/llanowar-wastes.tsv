@@ -1,0 +1,5 @@
+card	line	proved by	text
+Llanowar Wastes	hash	0590f1bdd29da71a	
+Llanowar Wastes	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Llanowar Wastes	1	family:tap-for-mana(C)	{T}: Add {C}.
+Llanowar Wastes	2	family:tap-for-mana-and-damage(B or G;1)	{T}: Add {B} or {G}. This land deals 1 damage to you.

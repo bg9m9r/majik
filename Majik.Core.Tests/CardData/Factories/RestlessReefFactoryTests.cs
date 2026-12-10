@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -26,8 +27,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - <see cref="NamedCardFactory"/> dispatch + ability shape counts.
 /// - Two mana abilities ({T}: Add {U} / {T}: Add {B}).
 /// - Animate ability ({2}{U}{B}) registers a
-///   <see cref="ManlandCycleAnimateEffect"/> + a
-///   <see cref="ManlandCycleBecomesPTEffect"/>:
+///   <see cref="TypeEffects.Animation"/> + a
+///   <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>:
 ///     * Adds Creature + Shark subtype + Deathtouch keyword on Layer 4.
 ///     * Records 4/4 base P/T on Layer 7b.
 ///     * Both expire at end of turn.
@@ -124,7 +125,7 @@ public class RestlessReefFactoryTests
     public void RestlessReef_BecomesPTEffect_Records4By4()
     {
         var land = RestlessReefFactory.Create(_alice);
-        var pt = new ManlandCycleBecomesPTEffect(land, 4, 4);
+        var pt = PtEffects.AnimatedBasePt(land, 4, 4);
 
         pt.NewPower.Should().Be(4);
         pt.NewToughness.Should().Be(4);

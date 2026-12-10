@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Rules;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -25,9 +26,8 @@ namespace Majik.Core.CardData.Factories;
 /// <list type="bullet">
 ///   <item>Counter body: <see cref="OracleSpellBinder.RemoveFromStack"/> +
 ///   graveyard move (CR 701.5 / CR 608.2b), identical to Counterspell.</item>
-///   <item>Lockout rider: <see cref="CastingRestrictions.AddCannotCastAnySpell"/>
-///   keyed by the card's object reference — the same total-cast block rail
-///   <see cref="OrimSChantFactory"/> / Voice of Victory / Grand Abolisher use
+///   <item>Lockout rider:
+///   <see cref="CastingRestrictions.AddCannotCastAnySpellThisTurn"/>
 ///   (CR 601.3). <see cref="ActionValidator.ValidateCastSpell"/> consults
 ///   <see cref="CastingRestrictions.CannotCastAnySpell"/> and rejects every
 ///   subsequent cast by that player — creature and noncreature alike.</item>
@@ -44,9 +44,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>"Its controller can't cast spells this turn" (CR 601.3 / CR 514.2)</b>:
 ///   the restriction is registered against the COUNTERED spell's controller
 ///   (read off the live <see cref="ISpell.Controller"/> at resolution — not a
-///   separate target), keyed by the Render Silent card so end-of-turn cleanup
-///   can tear it down via
-///   <see cref="CastingRestrictions.RemoveCannotCastAnySpell(object)"/>. The
+///   separate target); the turn driver ends it in the cleanup step. The
 ///   rider applies even though the spell is the same target as the counter —
 ///   the controller is determined by the chosen spell, so no second
 ///   <see cref="TargetRequest"/> is needed (matching the printed text:
@@ -55,16 +53,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Rules citations
 /// - CR 701.5 — counter a spell (remove from stack, card to graveyard).
 /// - CR 601.3 — "<player> can't cast spells" cast restriction.
-/// - CR 514.2 — "this turn" effects expire at cleanup; the caller / end-of-turn
-///   machinery clears the rider via the card token.
-///
-/// ## Deferred (v1 gaps)
-/// - <b>End-of-turn auto-clear wiring</b>: like Orim's Chant, the rider is
-///   keyed by the card token and cleared by the caller / end-of-turn machinery
-///   (or <see cref="CastingRestrictions.Clear"/> in tests). The factory does
-///   not subscribe its own <see cref="Majik.Core.Events.TurnEndedEvent"/>
-///   handler — the total-cast-block rail is already swept by the shared turn
-///   lifecycle that owns the Voice-of-Victory / Orim's-Chant rail.
+/// - CR 514.2 — "this turn" effects end in the cleanup step.
 /// </summary>
 [CardName("Render Silent")]
 public static class RenderSilentFactory
@@ -86,12 +75,9 @@ public static class RenderSilentFactory
     /// 1..1 "target spell" request (no type filter). On resolution: counter
     /// the target spell (CR 701.5) — remove from stack, card to graveyard —
     /// then register a turn-scoped total-cast block against that spell's
-    /// controller (CR 601.3), keyed by <paramref name="card"/> so it can be
-    /// cleared at end of turn.
+    /// controller (CR 601.3, 514.2).
     /// </summary>
-    /// <param name="card">The cast Render Silent instance — used as the unique
-    /// restriction token so the lockout can be cleared via
-    /// <see cref="CastingRestrictions.RemoveCannotCastAnySpell(object)"/>.</param>
+    /// <param name="card">The cast Render Silent instance.</param>
     /// <param name="targetResolver">Maps the agent-supplied raw target token to
     /// the live engine object (chosen → live stack object). Pass
     /// <c>o =&gt; o</c> for tests.</param>
@@ -110,7 +96,7 @@ public static class RenderSilentFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target spell", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Spell()),
             },
             EffectFactory: p =>
             {
@@ -143,7 +129,7 @@ public static class RenderSilentFactory
                             // Victory / Grand Abolisher.
                             if (controller != null)
                             {
-                                CastingRestrictions.AddCannotCastAnySpell(card, controller);
+                                CastingRestrictions.AddCannotCastAnySpellThisTurn(controller);
                             }
                         }),
                 };

@@ -15,6 +15,8 @@ using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -44,22 +46,19 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FoundationBreakerTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly TriggerManager _triggers;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private TriggerManager _triggers => _game.Services.Triggers;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public FoundationBreakerTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _triggers = new TriggerManager(_stack, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // ── Shape ────────────────────────────────────────────────────────────
@@ -67,7 +66,7 @@ public class FoundationBreakerTests
     [Fact]
     public void Create_HasCorrectShape()
     {
-        var fb = FoundationBreakerFactory.Create(_alice);
+        var fb = (Creature)_game.Game.CreateCard(_alice, "Foundation Breaker");
 
         fb.Name.Should().Be("Foundation Breaker");
         fb.ManaCost.Should().Be("{3}{G}");
@@ -103,7 +102,7 @@ public class FoundationBreakerTests
     [Fact]
     public void EtbTrigger_HasOptionalSingleTarget_ArtifactOrEnchantment()
     {
-        var fb = FoundationBreakerFactory.Create(_alice);
+        var fb = (Creature)_game.Game.CreateCard(_alice, "Foundation Breaker");
 
         // The destroy trigger is the one with target requests; the evoke
         // sacrifice trigger has none.
@@ -128,8 +127,7 @@ public class FoundationBreakerTests
         var trinket = new Artifact("Bob's Trinket", "{2}");
         trinket.SetOwner(_bob);
         trinket.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(trinket);
-        trinket.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, trinket);
 
         await CastNormalAndResolveAndTarget(fb, trinket);
 
@@ -151,8 +149,7 @@ public class FoundationBreakerTests
         var aura = new Enchantment("Bob's Aura", "{1}{W}");
         aura.SetOwner(_bob);
         aura.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(aura);
-        aura.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, aura);
 
         await CastNormalAndResolveAndTarget(fb, aura);
 
@@ -171,8 +168,7 @@ public class FoundationBreakerTests
         var trinket = new Artifact("Bob's Trinket", "{2}");
         trinket.SetOwner(_bob);
         trinket.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(trinket);
-        trinket.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, trinket);
 
         await CastNormalAndResolveWithZeroTargets(fb);
 
@@ -194,8 +190,7 @@ public class FoundationBreakerTests
         var bear = new Creature("Bob's Bear", "{1}{G}", 2, 2);
         bear.SetOwner(_bob);
         bear.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(bear);
-        bear.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, bear);
 
         await CastNormalAndResolveAndTarget(fb, bear);
 
@@ -214,14 +209,13 @@ public class FoundationBreakerTests
         var trinket = new Artifact("Bob's Trinket", "{2}");
         trinket.SetOwner(_bob);
         trinket.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(trinket);
-        trinket.SetZone(ZoneType.Battlefield);
+        _game.Place(_bob, trinket);
 
         // Evoke {1}{G} — pure-mana evoke (no pitch component).
         var evokeCost = new EvokeAlternativeCost(ManaCost.Parse("{1}{G}"));
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -246,6 +240,7 @@ public class FoundationBreakerTests
             new object[] { trinket },
         });
 
+        _game.Script(_alice).QueueYesNo(true);
         _triggers.PutPendingTriggersOnStack(_alice);
         while (!_stack.IsEmpty)
         {
@@ -262,16 +257,15 @@ public class FoundationBreakerTests
 
     private Creature FoundationBreakerInHand(Player owner)
     {
-        var fb = FoundationBreakerFactory.Create(owner);
-        fb.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(fb);
+        var fb = (Creature)_game.Game.CreateCard(owner, "Foundation Breaker");
+        _game.Place(owner, fb, ZoneType.Hand);
         return fb;
     }
 
     private async Task CastNormalAndResolveAndTarget(Creature fb, Permanent target)
     {
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -291,6 +285,7 @@ public class FoundationBreakerTests
             new object[] { target },
         });
 
+        _game.Script(_alice).QueueYesNo(true);
         _triggers.PutPendingTriggersOnStack(_alice);
         while (!_stack.IsEmpty)
         {
@@ -301,7 +296,7 @@ public class FoundationBreakerTests
     private async Task CastNormalAndResolveWithZeroTargets(Creature fb)
     {
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -320,6 +315,7 @@ public class FoundationBreakerTests
             Array.Empty<object>(),
         });
 
+        _game.Script(_alice).QueueYesNo(true);
         _triggers.PutPendingTriggersOnStack(_alice);
         while (!_stack.IsEmpty)
         {

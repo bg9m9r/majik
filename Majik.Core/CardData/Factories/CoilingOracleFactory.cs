@@ -131,11 +131,11 @@ public static class CoilingOracleFactory
         // ----------------------------------------------------------------
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: reveal top of library; land → battlefield, else → hand",
-            rc =>
+            async rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var library = controller.Zones.Library;
                 var top = library.GetCards().FirstOrDefault();
                 if (top == null) return; // empty library — no-op (CR 701.16)
@@ -145,30 +145,20 @@ public static class CoilingOracleFactory
                 ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                     top, controller, ZoneType.Library, CardName));
 
-                library.RemoveCard(top);
-
                 if (top.HasType(CardType.Land))
                 {
                     // CR 305.1 — putting a land onto the battlefield this
                     // way does NOT count as a land drop (CR 305.2 — "put",
                     // not "play"). Land enters untapped (no text qualifier).
-                    // Raw-zone wiring; route through ZoneService in
-                    // fully-wired callers to get ETB / replacement effects.
-                    controller.Zones.Battlefield.AddCard(top);
-                    top.SetZone(ZoneType.Battlefield);
-                    if (top is Permanent perm)
-                    {
-                        perm.SetController(controller);
-                        perm.MarkEnteredBattlefield();
-                    }
-                    else
-                    {
-                        top.SetController(controller);
-                    }
+                    // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                    // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                    // enters, choose") is asked.
+                    await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(top, controller, rc).ConfigureAwait(false);
                 }
                 else
                 {
                     // Nonland — put it into the controller's hand.
+                    library.RemoveCard(top);
                     controller.Zones.Hand.AddCard(top);
                     top.SetZone(ZoneType.Hand);
                 }

@@ -12,6 +12,7 @@ using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -165,7 +166,7 @@ public static class SowingMycospawnFactory
 
         var tutorEffect = new Effect(
             $"{CardName}: tutor any land -> battlefield (cast trigger)",
-            () => ResolveLandTutor(owner));
+            _ => ResolveLandTutorAsync(owner));
 
         var tutorTrigger = new TriggeredAbility(
             source: card,
@@ -208,20 +209,14 @@ public static class SowingMycospawnFactory
             // SpellCastFlow appends the kicker-cleanup effect AFTER the
             // resolution body runs (and this is a trigger ON the cast,
             // not the spell's printed body — see SpellCastFlow ordering).
-            interveningIf: () => card.WasKicked,
+            interveningIfFor: firing => firing.SourceView(card).Cast.WasKicked,
             activeZones: new[] { ZoneType.Stack },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // CR 305 — any Land permanent is a legal target
-                    // (basic or nonbasic; the printed text is plain
-                    // "target land", not "target nonbasic land").
-                    CandidateGatherer: GatherLands),
+                TargetRequest.For(
+                    TargetSpec.Target("target land"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(exileTrigger);
@@ -252,20 +247,7 @@ public static class SowingMycospawnFactory
     // Resolution helpers
     // -------------------------------------------------------------------
 
-    private static List<object> GatherLands(GameContext ctx)
-    {
-        var pool = new List<object>();
-        foreach (var p in ctx.AllPlayers)
-        {
-            foreach (var c in p.Zones.Battlefield.GetCards())
-            {
-                if (c.HasType(CardType.Land)) pool.Add(c);
-            }
-        }
-        return pool;
-    }
-
-    private static void ResolveLandTutor(Player owner)
+    private static async ValueTask ResolveLandTutorAsync(Player owner)
     {
         // Reuse the shared "search for a land, put onto battlefield"
         // template (CR 701.19a search + CR 701.20a shuffle). tapped=false
@@ -279,10 +261,11 @@ public static class SowingMycospawnFactory
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty);
+            Mana: Majik.Core.Payments.PaymentPlan.Empty,
+            Caster: owner);
         foreach (var ef in spellDef.EffectFactory(chosen))
         {
-            ef.Execute();
+            await ef.ExecuteAsync(ResolutionContext.Legacy).ConfigureAwait(false);
         }
     }
 

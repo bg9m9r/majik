@@ -1,0 +1,5 @@
+card	line	proved by	text
+Hill Gigas	hash	03addf2199dfdbf4	
+Hill Gigas	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{R} Creature — Giant 5/4
+Hill Gigas	1	family:combat-keyword(trample;haste)	Trample, haste
+Hill Gigas	2	family:typecycling(Mountaincycling;{2})	Mountaincycling {2}

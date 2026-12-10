@@ -53,6 +53,12 @@ public sealed class ContainmentPriestExileReplacementEffect
     private readonly IEventBus? _eventBus;
     private readonly Action<CardMovedEvent> _handler;
     private readonly LambdaReplacement<ZoneMoveIntent> _effect;
+
+    /// <summary>#4006 — the replacement itself, for the card-build path, which
+    /// holds it on the game's bus while the source is on the battlefield
+    /// (<c>CardBuildContext.ReplacementsWhileOnBattlefield</c>) instead of
+    /// attaching this event-driven lifecycle.</summary>
+    internal IReplacementEffect<ZoneMoveIntent> Replacement => _effect;
     private bool _attached;
     private bool _registered;
 
@@ -82,13 +88,14 @@ public sealed class ContainmentPriestExileReplacementEffect
         _effect = new LambdaReplacement<ZoneMoveIntent>(
             applies: static (intent, _) =>
                 intent.ToZone == ZoneType.Battlefield
-                && intent.Card.HasType(CardType.Creature)
+                && CurrentTypes.HasType(intent.Card, CardType.Creature)
                 && (intent.Card is not Permanent p || !p.IsToken)
                 && !intent.WasCast,
             replace: static (intent, _) =>
                 intent with { ToZone = ZoneType.Exile },
             oneShot: false,
-            tag: null);
+            tag: null,
+            source: _source);
     }
 
     /// <summary>Whether the replacement is currently registered.</summary>

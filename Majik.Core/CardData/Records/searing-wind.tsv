@@ -1,0 +1,4 @@
+card	line	proved by	text
+Searing Wind	hash	5fd4d045c5ae6b8f	
+Searing Wind	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{8}{R} Instant
+Searing Wind	1	family:damage-to-any-target(10)	Searing Wind deals 10 damage to any target.

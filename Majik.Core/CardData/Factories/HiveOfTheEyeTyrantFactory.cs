@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardData.Factories;
@@ -219,14 +220,7 @@ public static class HiveOfTheEyeTyrantFactory
             controller: owner,
             condition: Triggers.OnAttackSelf(land),
             effects: new IEffect[] { exileEffect },
-            targetRequests: new[]
-            {
-                new TargetRequest(
-                    Description: "target card from defending player's graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
-            });
+            targetRequestsFor: DefendingPlayerTargets.GraveyardCard(BotIntent.Removal));
 
         land.AddAbility(attackTrigger);
 
@@ -239,7 +233,7 @@ public static class HiveOfTheEyeTyrantFactory
     /// tapped predicate ("two or more OTHER lands").
     /// </summary>
     private static int CountOtherLands(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Count(c => !ReferenceEquals(c, self) && c.HasType(CardType.Land));
 }
 

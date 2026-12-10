@@ -175,7 +175,7 @@ public static class SaiMasterThopteristFactory
             $"{CardName}: create 1/1 colourless Thopter token (flying) on artifact cast",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateThopterToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -37,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Return target nonland permanent</b> — <see cref="BuildDefinition"/>
 ///   returns a <see cref="SpellDefinition"/> with a single 1..1 "target
 ///   nonland permanent" <see cref="TargetRequest"/>. The live
-///   <c>CandidateGatherer</c> walks every player's battlefield, yielding
+///   target filter walks every player's battlefield, yielding
 ///   permanents whose card-type set does NOT include
 ///   <see cref="CardType.Land"/> (CR 305 — Land is a card type).
 /// - <b>...and all other permanents with the same name</b> — on resolution,
@@ -139,20 +140,15 @@ public static class EchoingTruthFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonland permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Bounce,
-                    // Agent-prompt MVP: live gather every nonland permanent on
-                    // any battlefield (CR 305 — Land is a card type). Bounce
-                    // intent in the bot's ranker pushes opponent permanents up.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => !c.HasType(CardType.Land))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target nonland permanent",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => !c.HasType(CardType.Land))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Bounce),
             },
             EffectFactory: p =>
             {
@@ -189,16 +185,15 @@ public static class EchoingTruthFactory
 
         // CR 201.2 / 707.2 — same-name matching reads the EFFECTIVE name so a
         // clone of the target is bounced too. Mirrors Izzet Staticaster (#2475).
-        var targetName = target.GetEffectiveName();
-
+        // CR 201.2a — a nameless target (face down) is still affected itself.
         // CR 201.2 — collect every permanent (target included) whose name
         // matches, across every battlefield, controller-agnostic. Snapshot
         // first so bouncing one (a zone move) doesn't disturb enumeration
         // (mirrors the Maelstrom Pulse snapshot pattern).
-        var toBounce = allPlayers
+        var toBounce = ApnapOrdering.PlayersThisTurn(allPlayers)
             .SelectMany(pl => pl.Zones.Battlefield.GetCards())
             .OfType<Permanent>()
-            .Where(perm => string.Equals(perm.GetEffectiveName(), targetName, StringComparison.Ordinal))
+            .Where(perm => ReferenceEquals(perm, target) || CardNames.Shared(target, perm))
             .ToList();
 
         foreach (var perm in toBounce)

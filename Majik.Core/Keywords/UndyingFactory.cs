@@ -50,15 +50,15 @@ public static class UndyingFactory
         if (source == null) throw new ArgumentNullException(nameof(source));
 
         var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
-            ReferenceEquals(e.Card, source)
+            ReferenceEquals(e.DepartedCard, source)
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);
 
-        var effect = new Effect("Undying — return to battlefield with +1/+1 counter", () =>
+        var effect = Effect.WithContext("Undying — return to battlefield with +1/+1 counter", ctx =>
         {
             // Guard: creature must still be in graveyard (replacement effects
             // could have moved it, though this is rare).
-            if (source.Zone != ZoneType.Graveyard) return;
+            if (!ctx.SourceIsStillThatCard(source, ZoneType.Graveyard)) return;
 
             var owner = source.Owner;
             if (owner == null) return;
@@ -76,13 +76,6 @@ public static class UndyingFactory
             // not apply to this return yet; that class is tracked separately.
             if (source.Zone != ZoneType.Battlefield) return;
 
-            // CR 121.2 — counters left the battlefield when the creature died.
-            // Clear the bag so the second death accurately shows no counters.
-            foreach (var entry in source.Counters.All.ToList())
-            {
-                source.Counters.Remove(entry.Key, entry.Value);
-            }
-
             // Undying grant: one +1/+1 counter (CR 702.93b). Routed via
             // CountersService so Hardened Scales / Doubling Season can
             // rewrite the count on the return (CR 614).
@@ -90,23 +83,19 @@ public static class UndyingFactory
             // deck build), so Hardened Scales applies in a real game (#3929).
             CountersService.Add(source, CounterType.PlusOnePlusOne, 1,
                 replacements ?? ZoneServiceRegistry.Get(owner)?.Replacements);
-
-            // Permanent ETB bookkeeping (summoning sickness is already true
-            // from construction; re-mark the entry timestamp).
-            source.MarkEnteredBattlefield();
         });
 
         // interveningIf: "if it had no +1/+1 counters on it" (CR 603.4 /
         // CR 702.93). Checked once when the trigger is about to be put on the
-        // stack. Counters survive on the graveyard object, so this accurately
-        // reflects the state at death.
+        // stack. "Had" is last known information (CR 603.10a): the card in the
+        // graveyard has no counters (CR 400.7).
         return new TriggeredAbility(
             source,
             source.Controller ?? source.Owner
                 ?? throw new InvalidOperationException("Undying source must have a controller or owner"),
             condition,
             effects: new[] { effect },
-            interveningIf: () => source.Counters.Count(CounterType.PlusOnePlusOne) == 0,
+            interveningIfFor: firing => firing.SourceView(source).Status.Counters.Count(CounterType.PlusOnePlusOne) == 0,
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Undying" };
     }
 }

@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -19,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// Bile Blight is the same-name <i>sweep</i> sibling of
 /// <see cref="LastGaspFactory"/> (single-target -3/-3): it shares Last Gasp's
 /// -3/-3-until-EOT per-creature effect (a Layer 7c
-/// <see cref="PumpUntilEndOfTurnEffect"/>), but, like
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>), but, like
 /// <see cref="EchoingTruthFactory"/>'s "target permanent + all other
 /// same-name permanents" shape, it additionally collects every other creature
 /// sharing the target's name (CR 201.2) and applies the same -3/-3 to each.
@@ -34,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   does not yet express the same-name sweep, so the resolve behaviour is
 ///   layered on here via <see cref="BuildDefinition"/>).
 /// - <b>Target creature</b> — a single 1..1 "target creature"
-///   <see cref="TargetRequest"/>. The live <c>CandidateGatherer</c> walks every
+///   <see cref="TargetRequest"/>. The live target filter walks every
 ///   player's battlefield, yielding creatures.
 /// - <b>...and all other creatures with the same name</b> — on resolution,
 ///   after a CR 608.2b re-check that the target is still a creature on the
@@ -44,10 +45,10 @@ namespace Majik.Core.CardData.Factories;
 ///   and is controller-agnostic (CR 201.2 — objects with the same English
 ///   name) — the caster's own same-name creatures get -3/-3 too.
 /// - <b>-3/-3 until end of turn</b> — each collected creature gets its OWN
-///   <see cref="PumpUntilEndOfTurnEffect"/>(-3, -3) registered on its OWN
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-3, -3) registered on its OWN
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires at EOT; CR 613
 ///   Layer 7c). A per-creature effect is required because
-///   <see cref="PumpUntilEndOfTurnEffect.AppliesTo"/> matches by reference
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> matches by reference
 ///   identity. Same per-creature mechanic as <see cref="LastGaspFactory"/>.
 ///
 /// ## Rules notes
@@ -102,7 +103,7 @@ public static class BileBlightFactory
     ///     (target included) whose name equals the target's name,
     ///     controller-agnostic.</item>
     ///   <item>CR 514.2 / CR 613 Layer 7c — register a -3/-3
-    ///     <see cref="PumpUntilEndOfTurnEffect"/> on each collected creature's
+    ///     <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on each collected creature's
     ///     own <see cref="Creature.ActiveEffects"/>.</item>
     /// </list>
     /// </summary>
@@ -125,20 +126,7 @@ public static class BileBlightFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: live gather every creature on any
-                    // battlefield. Removal intent pushes the opponent's best
-                    // small/multi-copy threat up the bot's ranker.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: p =>
             {
@@ -165,14 +153,13 @@ public static class BileBlightFactory
         // CR 608.2b — resolution-time legality re-check. The chosen target must
         // still be a creature on the battlefield, else the entire spell does
         // nothing (no same-name sweep without a legal target).
-        if (resolved is not Creature target) return;
+        if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
         // CR 201.2 / 707.2 — same-name matching reads the EFFECTIVE name so a
         // clone of the target (whose printed Card.Name differs but whose copied
         // identity matches) is swept in. Mirrors Izzet Staticaster (#2475).
-        var targetName = target.GetEffectiveName();
-
+        // CR 201.2a — a nameless target (face down) still gets it itself.
         // CR 201.2 — collect every creature (target included) whose name
         // matches, across every battlefield, controller-agnostic. Snapshot
         // first; registering effects mutates ActiveEffects, not the
@@ -180,8 +167,8 @@ public static class BileBlightFactory
         // the Echoing Truth / Maelstrom Pulse sweep pattern.
         var toAffect = allPlayers
             .SelectMany(pl => pl.Zones.Battlefield.GetCards())
-            .OfType<Creature>()
-            .Where(c => string.Equals(c.GetEffectiveName(), targetName, StringComparison.Ordinal))
+            .Creatures()
+            .Where(c => ReferenceEquals(c, target) || CardNames.Shared(target, c))
             .ToList();
 
         foreach (var creature in toAffect)
@@ -192,7 +179,7 @@ public static class BileBlightFactory
             // without a live ContinuousEffectsService) the registration is a
             // silent no-op for that creature.
             if (creature.ActiveEffects == null) continue;
-            creature.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(creature, -3, -3));
+            creature.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(creature, -3, -3));
         }
     }
 }

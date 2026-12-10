@@ -1,0 +1,4 @@
+card	line	proved by	text
+Manalith	hash	3e8c28ee1ee6e372	
+Manalith	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Manalith	1	family:tap-for-mana(any color)	{T}: Add one mana of any color.

@@ -1,8 +1,10 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.CardData.Definitions;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -97,13 +99,9 @@ public static class SkullcapSnailFactory
 
         var etbEffect = new Effect(
             $"{CardName}: target opponent exiles a card from their hand",
-            () => ResolveEtb(etbTrigger, targetAgent));
+            _ => ResolveEtbAsync(etbTrigger, targetAgent));
 
-        var targetRequest = new TargetRequest(
-            Description: "target opponent",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>());
+        var targetRequest = TargetRequest.For(TargetSpec.Opponent());
 
         etbTrigger = new TriggeredAbility(
             source: card,
@@ -130,7 +128,7 @@ public static class SkullcapSnailFactory
     /// fallback otherwise). The card moves to the exile zone (CR 406.3 /
     /// 701.10a). An empty hand is a no-op.
     /// </summary>
-    private static void ResolveEtb(TriggeredAbility? trigger, IPlayerAgent? targetAgent)
+    private static async ValueTask ResolveEtbAsync(TriggeredAbility? trigger, IPlayerAgent? targetAgent)
     {
         var opponent = ResolveTargetOpponent(trigger);
         if (opponent is null) return; // no legal target chosen → no-op.
@@ -138,21 +136,14 @@ public static class SkullcapSnailFactory
         var hand = opponent.Zones.Hand.GetCards().ToList();
         if (hand.Count == 0) return; // empty hand → exile nothing (CR 701.10a).
 
-        ICard exilePick;
-        if (targetAgent != null)
-        {
-            // CR 609.2 — the opponent chooses. Discard intent is the closest
-            // hand-disruption decision class (same posture as Archon's
-            // discard step); the affected player picks what to part with.
-            var pick = targetAgent
-                .ChooseFromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
-                .GetAwaiter().GetResult();
-            exilePick = (pick != null && pick.Zone == ZoneType.Hand) ? pick : hand[0];
-        }
-        else
-        {
-            exilePick = hand[0];
-        }
+        // CR 609.2 — the opponent chooses. Discard intent is the closest
+        // hand-disruption decision class (same posture as Archon's
+        // discard step); the affected player picks what to part with.
+        var exilePick = targetAgent != null
+            ? await AgentDecisions.Of(targetAgent)
+                .FromHandAsync(opponent, hand.Cast<ICard>().ToList(), BotIntent.Discard)
+                .ConfigureAwait(false)
+            : hand[0];
 
         // CR 406.3 / 701.10a — move the chosen card from hand to exile.
         opponent.Zones.Hand.RemoveCard(exilePick);

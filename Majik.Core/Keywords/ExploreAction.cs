@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -56,8 +57,9 @@ public static class ExploreAction
     /// +1/+1 counter goes on this permanent).</param>
     /// <param name="controller">The exploring permanent's controller — whose
     /// library is revealed and who chooses keep-or-graveyard (CR 701.40b).</param>
-    /// <param name="agent">Agent consulted for the keep-or-graveyard choice;
-    /// falls back to <see cref="AgentRegistry"/> then keep-on-top.</param>
+    /// <param name="decisions">How the controller is asked the keep-or-graveyard
+    /// choice; their game's channel when not given. With nobody to ask the card
+    /// stays on top.</param>
     /// <param name="game">Live game context passed to the agent prompt
     /// (nullable on the v1 sync-over-async closure path).</param>
     /// <param name="replacements">Replacement bus for the +1/+1 counter
@@ -70,18 +72,30 @@ public static class ExploreAction
     public static async ValueTask ExploreAsync(
         ICard creature,
         Player controller,
-        IPlayerAgent? agent,
+        IDecisions? decisions,
         Majik.Core.Game.GameContext? game,
         ReplacementBus? replacements,
         IEventBus? eventBus,
         ZoneService? zones,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool permanentHasLeft = false)
     {
         ArgumentNullException.ThrowIfNull(creature);
         ArgumentNullException.ThrowIfNull(controller);
 
         var bus = eventBus ?? EventBusRegistry.Get(controller);
         var zoneSvc = zones ?? ZoneServiceRegistry.Get(controller);
+        // CR 701.44c, 400.7 — a permanent that left the battlefield still
+        // explores (the card is revealed and moved), but there is nothing to
+        // put the counter on; a later object of the same card gets none.
+        var counterTarget = permanentHasLeft || creature.Zone != ZoneType.Battlefield ? null : creature;
+
+        // CR 701.44b — the permanent explored once the process is complete.
+        void Explored(ICard? card, bool land)
+        {
+            bus?.Publish(new CreatureExploredEvent(creature, controller, card, revealedLand: land));
+            bus?.Publish(new KeywordActionEvent(KeywordActionFamilies.Explore, controller, 1, [creature]));
+        }
 
         // CR 701.40b — reveal the top card of the controller's library (peek
         // only; the card stays on top until we decide where it goes).
@@ -91,28 +105,36 @@ public static class ExploreAction
         {
             // CR 701.40d — empty library: still put a +1/+1 counter on the
             // exploring permanent. No card to move.
-            PlaceCounter(creature, replacements, bus);
-            bus?.Publish(new CreatureExploredEvent(creature, controller, revealedCard: null, revealedLand: false));
+            PlaceCounter(counterTarget, replacements, bus);
+            Explored(null, land: false);
             return;
         }
 
-        if (revealed.HasType(CardType.Land))
+        if (CurrentTypes.HasType(revealed, CardType.Land))
         {
             // CR 701.40b — land card goes to the controller's hand. No counter.
             MoveFromLibrary(revealed, controller, ZoneType.Hand, zoneSvc);
-            bus?.Publish(new CreatureExploredEvent(creature, controller, revealed, revealedLand: true));
+            Explored(revealed, land: true);
             return;
         }
 
         // CR 701.40c — non-land: +1/+1 counter on the exploring permanent,
         // then keep on top OR put into graveyard (controller's choice).
-        PlaceCounter(creature, replacements, bus);
+        PlaceCounter(counterTarget, replacements, bus);
 
-        var chooser = agent ?? AgentRegistry.Get(controller);
-        var keepOnTop = chooser is null
-            ? true // No agent — keep on top (library-preserving default).
-            : await chooser.ChooseExploreKeepOnTopAsync(game, creature, revealed, ct)
-                .ConfigureAwait(false);
+        var asked = decisions ?? PlayerDecisions.Of(controller);
+        var keepOnTop = !asked.IsSeated(controller)
+            // Nobody to ask — keep on top (library-preserving default).
+            || await asked.Ask(new YesNo(
+                controller,
+                new DecisionContext(DecisionReason.Explore, $"Keep {revealed.Name} on top of your library?")
+                {
+                    View = game,
+                    Source = creature,
+                })
+            {
+                Card = revealed,
+            }, ct).ConfigureAwait(false);
 
         if (!keepOnTop)
         {
@@ -120,10 +142,10 @@ public static class ExploreAction
         }
         // keepOnTop: the card is already on top of the library — no move.
 
-        bus?.Publish(new CreatureExploredEvent(creature, controller, revealed, revealedLand: false));
+        Explored(revealed, land: false);
     }
 
-    private static void PlaceCounter(ICard creature, ReplacementBus? replacements, IEventBus? bus)
+    private static void PlaceCounter(ICard? creature, ReplacementBus? replacements, IEventBus? bus)
     {
         // CR 701.40c / CR 122 — a single +1/+1 counter on the exploring
         // permanent. Routed through CountersService so replacement effects

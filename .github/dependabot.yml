@@ -1,29 +1,41 @@
 # Dependabot version updates.
 # Docs: https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 #
-# Each ecosystem groups all bumps into a single weekly PR to keep noise low.
-# NOTE: Dependabot does not sign off its commits, so the required `dco` check
-# is configured to skip the Signed-off-by verification for dependabot[bot]
-# (see .github/workflows/dco.yml) — otherwise these PRs would never merge.
+# Each ecosystem groups all bumps into a single monthly PR, with at most one
+# open at a time: CI time and the merge queue (5 entries) are shared with all
+# other work. Security updates are not held back by this schedule or limit.
+# The required `dco` check passes for these PRs: see .github/workflows/dco.yml.
 version: 2
 updates:
   # .NET / NuGet packages across the solution (Majik.sln at repo root).
   - package-ecosystem: "nuget"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 1
     groups:
       dotnet:
         patterns:
           - "*"
+    ignore:
+      # The analyzers and source generator are loaded by the compiler in the
+      # SDK that global.json pins, so they cannot reference a newer Roslyn
+      # than that compiler (CS9057). Raise these by hand with the SDK.
+      - dependency-name: "Microsoft.CodeAnalysis.CSharp"
+      - dependency-name: "Microsoft.CodeAnalysis.Analyzers"
+      # These packages ship with each .NET release; their major version
+      # follows the target framework (net10.0) and moves with it.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
 
   # GitHub Actions used by the workflows under .github/workflows/.
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 1
     groups:
       github-actions:
         patterns:
@@ -33,8 +45,8 @@ updates:
   - package-ecosystem: "docker"
     directory: "/Majik.Server"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "monthly"
+    open-pull-requests-limit: 1
     groups:
       docker:
         patterns:

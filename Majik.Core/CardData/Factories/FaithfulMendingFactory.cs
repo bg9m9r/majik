@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -116,16 +117,7 @@ public static class FaithfulMendingFactory
                 // halves resolve as a single instruction sequence — we
                 // never partial-out the discard if the draw underflowed.
                 // ----------------------------------------------------------
-                for (var i = 0; i < 2; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                await Fx.DrawCardsAsync(caster, 2, ctx).ConfigureAwait(false);
 
                 // ----------------------------------------------------------
                 // CR 701.16 — "Discard two cards." Agent path: consult
@@ -143,21 +135,13 @@ public static class FaithfulMendingFactory
                 {
                     var hand = caster.Zones.Hand.GetCards().ToList();
                     if (hand.Count == 0) break;
-                    ICard? pick;
-                    if (agent != null)
-                    {
-                        pick = (await agent.ChooseFromHandAsync(caster, hand, BotIntent.Discard).ConfigureAwait(false));
-                        // null = decline. "Discard a card" is mandatory
-                        // (not "may"); fall back to the deterministic pick
-                        // so the rules-effect remains observable. Same
-                        // posture as FaithlessLootingFactory's fallback.
-                        if (pick == null || pick.Zone != ZoneType.Hand)
-                            pick = hand[^1];
-                    }
-                    else
-                    {
-                        pick = hand[^1];
-                    }
+                    // The discard is mandatory. A refused answer, or no agent
+                    // to ask: the newest card.
+                    var pick = agent != null
+                        ? await AgentDecisions.Of(agent)
+                            .FromHandAsync(caster, hand, BotIntent.Discard, otherwise: hand[^1])
+                            .ConfigureAwait(false)
+                        : hand[^1];
                     caster.Zones.Hand.RemoveCard(pick);
                     caster.Zones.Graveyard.AddCard(pick);
                     pick.SetZone(ZoneType.Graveyard);

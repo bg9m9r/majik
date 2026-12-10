@@ -3,43 +3,34 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Combat;
 using Majik.Core.Costs;
-using Majik.Core.Domain.DomainEvents;
-using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
 /// <summary>
 /// Tests for Usher of the Fallen (Kaldheim, {W}, 2/1 Spirit Warrior) — the
 /// Boast-keyword (CR 702.135) cluster card this deferral unblocks. Verifies the
-/// printed shape, the Boast activated ability + its "attacked this turn / only
-/// once each turn" gate, the white Human Warrior token, and Birgi's boast-twice
-/// cap override.
+/// printed shape, the Boast activated ability and the white Human Warrior token.
+/// The "attacked this turn / only once each turn" gate and Birgi's "boast twice"
+/// are proved in games (OnceEachTurnCardsInAGameTests).
 /// </summary>
 public class UsherOfTheFallenFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
-    private Creature Usher(IEventBus? bus = null)
+    private Creature Usher()
     {
-        var u = UsherOfTheFallenFactory.Create(_alice, bus, zones: null);
-        u.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(u);
+        var u = UsherOfTheFallenFactory.Create(_alice);
+        _game.Place(_alice, u);
         return u;
-    }
-
-    private Core.Combat.Combat DeclareAttack(Creature attacker)
-    {
-        var combat = new Core.Combat.Combat(_alice, _bob);
-        combat.AddAttacker(new Attacker(attacker, targetPlayer: _bob));
-        return combat;
     }
 
     private ActivatedAbility BoastOf(Creature u) =>
@@ -69,33 +60,6 @@ public class UsherOfTheFallenFactoryTests
     }
 
     [Fact]
-    public void Boast_GateClosedUntilAttack_ThenOpens()
-    {
-        var bus = new EventBus();
-        var u = Usher(bus);
-        var boast = BoastOf(u);
-
-        boast.CanActivateNow().Should().BeFalse("hasn't attacked yet");
-
-        bus.Publish(new AttackersDeclaredEvent(DeclareAttack(u)));
-        boast.CanActivateNow().Should().BeTrue();
-    }
-
-    [Fact]
-    public void Boast_OnlyOnceEachTurn()
-    {
-        var bus = new EventBus();
-        var u = Usher(bus);
-        var boast = BoastOf(u);
-
-        bus.Publish(new AttackersDeclaredEvent(DeclareAttack(u)));
-        boast.CanActivateNow().Should().BeTrue();
-
-        bus.Publish(new AbilityActivatedEvent(boast));
-        boast.CanActivateNow().Should().BeFalse("only once each turn");
-    }
-
-    [Fact]
     public void Boast_CreatesWhiteHumanWarriorToken()
     {
         var token = UsherOfTheFallenFactory.CreateHumanWarriorToken(_alice);
@@ -111,8 +75,7 @@ public class UsherOfTheFallenFactoryTests
     [Fact]
     public void Boast_EffectMintsTokenOntoBattlefield()
     {
-        var bus = new EventBus();
-        var u = Usher(bus);
+        var u = Usher();
         var boast = BoastOf(u);
 
         var before = _alice.Zones.Battlefield.GetCards().Count();
@@ -122,26 +85,5 @@ public class UsherOfTheFallenFactoryTests
         after.Should().Be(before + 1);
         _alice.Zones.Battlefield.GetCards().OfType<Creature>()
             .Should().Contain(c => c.Name == "Human Warrior");
-    }
-
-    [Fact]
-    public void Birgi_RaisesUsherBoastCapToTwo()
-    {
-        // CR 702.135c — Birgi: "Creatures you control can boast twice during
-        // each of your turns rather than once."
-        var bus = new EventBus();
-        var u = Usher(bus);
-        var boast = BoastOf(u);
-
-        var birgi = BirgiGodOfStorytellingFactory.Create(_alice);
-        birgi.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(birgi);
-
-        bus.Publish(new AttackersDeclaredEvent(DeclareAttack(u)));
-        boast.CanActivateNow().Should().BeTrue();
-        bus.Publish(new AbilityActivatedEvent(boast));   // first boast
-        boast.CanActivateNow().Should().BeTrue("Birgi lets it boast twice");
-        bus.Publish(new AbilityActivatedEvent(boast));   // second boast
-        boast.CanActivateNow().Should().BeFalse("cap of 2 reached");
     }
 }

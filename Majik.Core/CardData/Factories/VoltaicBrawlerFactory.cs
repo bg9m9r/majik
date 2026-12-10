@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -51,9 +52,9 @@ namespace Majik.Core.CardData.Factories;
 ///       when affordable — the rider is strictly upside, mirroring Harnessed
 ///       Lightning's "spend energy when it advances the board" fallback.
 ///   When the payment is made the creature gets:
-///     - +1/+1 EOT via <see cref="PumpUntilEndOfTurnEffect"/> (Layer 7c
+///     - +1/+1 EOT via <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (Layer 7c
 ///       CR 613.1g).
-///     - Trample EOT via <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///     - Trample EOT via <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///       (Layer 6 CR 613.1c).
 ///   registered against this creature's own <see cref="Creature.ActiveEffects"/>.
 ///   When <see cref="Creature.ActiveEffects"/> is null (shape-only tests with
@@ -124,11 +125,11 @@ public static class VoltaicBrawlerFactory
         // three-pip-style oracle wording collapses to a single ledger call
         // (energy is a single integer resource on Player).
         // ----------------------------------------------------------------
-        var etbEnergyEffect = new Effect(
+        var etbEnergyEffect = Effect.WithContext(
             $"{CardName}: you get {{E}}{{E}} (two energy counters)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 controller.GainEnergy(EtbEnergyGain);
             });
 
@@ -157,19 +158,19 @@ public static class VoltaicBrawlerFactory
             $"{CardName}: may pay {{E}} — if you do, +{PumpAmount}/+{PumpAmount} and gains trample until end of turn",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 117.5 — "you may pay" is optional and bounded by
                 // affordability. Decide first whether to pay.
                 if (controller.EnergyCounters < AttackEnergyCost) return;
 
-                var agent = ctx.AgentFor(controller);
                 bool pay;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
                     // Resolution-time optional-cost prompt (CR 603.4). The
                     // rider is strict upside, so it is classified Buff.
-                    pay = (await agent.ChooseOptionalAsync(
+                    pay = (await ctx.Decisions.MayAsync(
+                            controller, ctx.Game,
                             $"{CardName}: pay {{E}} for +{PumpAmount}/+{PumpAmount} and trample until end of turn?",
                             BotIntent.Buff, CardName).ConfigureAwait(false));
                 }
@@ -191,11 +192,11 @@ public static class VoltaicBrawlerFactory
 
                 // CR 613.1g Layer 7c — +1/+1 until end of turn.
                 card.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(card, PumpAmount, PumpAmount));
+                    PtEffects.PumpUntilEndOfTurn(card, PumpAmount, PumpAmount));
 
                 // CR 613.1c Layer 6 — gains Trample until end of turn.
                 card.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, "Trample"));
+                    AbilityEffects.GrantUntilEndOfTurn(card, "Trample"));
             });
 
         var attackTrigger = new TriggeredAbility(

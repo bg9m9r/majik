@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Deferred (v1 gaps)
 ///
 /// - <b>Agent prompt for which creature to tap</b> — the cost falls back
-///   to the first eligible (untapped, no summoning sickness, not the drum
+///   to the first eligible (untapped, not the drum
 ///   itself) creature on the controller's battlefield via
 ///   <see cref="TapAnotherUntappedCreatureCost"/>'s deterministic pick.
 ///   Agents can pre-set <see cref="TapAnotherUntappedCreatureCost.Target"/>
@@ -133,7 +133,7 @@ public sealed class SpringleafDrumManaAbility : ManaAbility
             canActivateCheck: () => source is Permanent p
                 && !p.IsTapped
                 && tapCost.CanPay(controller),
-            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped creature you control"), p => tapCost.Pay(p)))
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped creature you control", OnlyTaps: true), ManaAbilityCosts.Pays(tapCost)))
     {
         ColorPip = colorPip;
         TapChoice = tapCost;

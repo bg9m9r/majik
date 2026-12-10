@@ -1,0 +1,5 @@
+card	line	proved by	text
+Arcane Sanctum	hash	099031c3e2daea6f	
+Arcane Sanctum	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Arcane Sanctum	1	family:enters-tapped(this)	This land enters tapped.
+Arcane Sanctum	2	family:tap-for-mana(W or U or B)	{T}: Add {W}, {U}, or {B}.

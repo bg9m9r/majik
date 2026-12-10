@@ -5,13 +5,14 @@ using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
 /// <summary>
 /// Boros Charm / Glorious Charge family — "Untap up to two target creatures.
 /// They each get +P/+T until end of turn." Two creature target slots (0..2)
-/// and applies <see cref="PumpUntilEndOfTurnEffect"/> per chosen target on
+/// and applies <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> per chosen target on
 /// top of an untap.
 ///
 /// Cards: Battlewise Valor, Sun-Blessed Healer, etc. (any
@@ -56,12 +57,9 @@ public sealed class UntapUpToTwoAndPumpTemplate : ISpellTemplate
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "up to two target creatures",
-                    MinTargets: 0,
-                    MaxTargets: 2,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff | BotIntent.CombatTrick),
+                TargetRequest.For(
+                    TargetSpec.Target("up to two target creatures", min: 0, max: 2),
+                    BotIntent.Buff | BotIntent.CombatTrick),
             },
             EffectFactory: param =>
             {
@@ -74,11 +72,11 @@ public sealed class UntapUpToTwoAndPumpTemplate : ISpellTemplate
                     foreach (var raw in chosen)
                     {
                         var resolved = resolver(raw);
-                        if (resolved is not Creature c) continue;
-                        if (c.IsTapped) c.Untap();
+                        if (resolved is not Permanent c || !c.IsEffectivelyCreature()) continue;
+                        Majik.Core.Primitives.Fx.Untap(c);
                         if ((p != 0 || t != 0) && c.ActiveEffects is not null)
                         {
-                            c.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(c, p, t));
+                            c.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(c, p, t));
                         }
                     }
                 }) };

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Loxodon Warhammer	hash	acd46f77b18cad30	
+Loxodon Warhammer	0	-	{3} Artifact — Equipment
+Loxodon Warhammer	1	-	Equipped creature gets +3/+0 and has trample and lifelink.
+Loxodon Warhammer	2	family:equip({3})	Equip {3}

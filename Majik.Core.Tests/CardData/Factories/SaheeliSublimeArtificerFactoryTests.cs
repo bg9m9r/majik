@@ -144,6 +144,7 @@ public class SaheeliSublimeArtificerFactoryTests
             copySourceResolver: () => bear,
             effects: effects,
             zones: null);
+        _alice.Zones.Battlefield.AddCard(saheeli);
 
         saheeli.Abilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == -2).Activate();
 
@@ -173,6 +174,7 @@ public class SaheeliSublimeArtificerFactoryTests
             copySourceResolver: () => null,
             effects: effects,
             zones: null);
+        _alice.Zones.Battlefield.AddCard(saheeli);
 
         var act = () => saheeli.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == -2).Activate();

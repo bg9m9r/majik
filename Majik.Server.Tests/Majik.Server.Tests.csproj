@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <Import Project="..\Majik.Core.Analyzers\BannedApi.Diagnostics.props" />
+
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
@@ -13,6 +15,7 @@
     <PackageReference Include="FluentAssertions" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="EphemeralMongo" />
     <PackageReference Include="Moq" />
@@ -26,6 +29,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Majik.Server\Majik.Server.csproj" />
     <ProjectReference Include="..\Majik.Core.Api\Majik.Core.Api.csproj" />
+    <!-- FolderSnapshot: the contract snapshot is a folder, one file for each record. -->
+    <ProjectReference Include="..\Majik.TestSupport\Majik.TestSupport.csproj" />
   </ItemGroup>
 
 </Project>

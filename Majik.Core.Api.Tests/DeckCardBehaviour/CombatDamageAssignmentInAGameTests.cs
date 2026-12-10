@@ -172,8 +172,9 @@ public sealed class CombatDamageAssignmentInAGameTests
     /// <summary>Trample (CR 702.19b): Ghor-Clan Rampager (4/4) blocked by
     /// Memnite and Grizzly Bears. The person may keep all 4 on the blockers
     /// (1 and 3, nothing to Bob). An answer giving Bob damage before the
-    /// Bears has lethal (0, 2, 2) is illegal, and the default 1, 2, 1 is
-    /// dealt instead.</summary>
+    /// Bears has lethal (0, 2, 2) is illegal: it is refused and asked again
+    /// (#4610), and a seat that gives it every time gets the default 1, 2, 1
+    /// after the channel's last refusal.</summary>
     [Theory]
     [InlineData(1, 3, 0, 1, 3, 20)]
     [InlineData(0, 2, 2, 1, 2, 19)]
@@ -183,7 +184,9 @@ public sealed class CombatDamageAssignmentInAGameTests
         var (t, seen) = await Fight(new[] { "Ghor-Clan Rampager" }, new[] { "Memnite", "Grizzly Bears" }, Blocks("Ghor-Clan Rampager", "Memnite", "Grizzly Bears"),
             setUp: t => t.DivisionAnswer = Divide(asked, ("Memnite", toMemnite), ("Grizzly Bears", toBears), ("Bob", toBob)));
 
-        var view = asked.Should().ContainSingle().Which.DamageDivisionView!;
+        // The first ask, and for the illegal split one more per allowed refusal.
+        asked.Should().HaveCount(toBob == 0 ? 1 : 1 + Majik.Core.Decisions.DecisionPolicy.Default.Remote.MaxRefusals);
+        var view = asked[0].DamageDivisionView!;
         view.Trample.Should().BeTrue();
         view.Targets.Select(r => (r.Name, r.LethalDamage)).Should().Equal(("Memnite", (int?)1), ("Grizzly Bears", (int?)2), ("Bob", (int?)null));
         seen.Where(s => s.Source == "Ghor-Clan Rampager" && s.Target == "Memnite").Sum(s => s.Amount).Should().Be(dealtMemnite);
@@ -194,7 +197,7 @@ public sealed class CombatDamageAssignmentInAGameTests
     /// <summary>Deathtouch makes 1 lethal (CR 702.2c, 702.19b): Plague
     /// Engineer (2/2 deathtouch) blocked by Memnite and Grizzly Bears. The
     /// prompt shows lethal 1 for each, and the person's 1 and 1 kills both.
-    /// (Deathtouch with trample in a real game waits on #4191, Rancor not
+    /// (Deathtouch with trample in a real game waits on #4206, Rancor not
     /// staying attached; the unit tests cover it.)</summary>
     [Fact]
     public async Task Deathtouch_OneIsLethal_ToEachBlocker()

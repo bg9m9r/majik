@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -140,7 +141,7 @@ public static class MurasaSproutlingFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: if kicked, return target card with a kicker ability from your graveyard to your hand",
-            rc => ResolveReturnKickerCard(card, owner, etb, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveReturnKickerCard(card, rc.You(card), etb, ResolvingGame.Zones(rc, zoneService)));
 
         etb = new TriggeredAbility(
             source: card,
@@ -151,13 +152,8 @@ public static class MurasaSproutlingFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card with a kicker ability in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: owner.Zones.Graveyard.GetCards()
-                        .Where(KickerAbilityDetector.HasKickerAbility)
-                        .Cast<object>().ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target card with a kicker ability in your graveyard")),
             });
 
         card.AddAbility(etb);
@@ -190,17 +186,13 @@ public static class MurasaSproutlingFactory
     /// </summary>
     private static void ResolveReturnKickerCard(
         Creature sproutling,
-        Player owner,
+        Player controller,
         TriggeredAbility? etb,
         ZoneService? zoneService)
     {
         // CR 603.4 / 702.33b — intervening-if "if it was kicked", sampled at
         // resolution. Not kicked → the trigger does nothing.
-        if (!sproutling.WasKicked) return;
-
-        // CR 110.2 — "your graveyard" is the controller's graveyard.
-        var controller = sproutling.Controller ?? owner;
-
+        if (!ObjectViews.Of(sproutling, etb?.SourceObject).Cast.WasKicked) return;
         ICard? picked = null;
 
         // 1) Honour the agent-set target if present (production path).

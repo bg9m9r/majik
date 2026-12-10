@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TheOneRingFactory"/>. This is an intrinsic static keyword on
 ///   the equipment, not granted to the bearer.
 /// - <b>Static "equipped creature gets +1/+1"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c). The
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c). The
 ///   effect reads <see cref="Permanent.AttachedTo"/> dynamically, so
 ///   re-equipping transfers the boost without re-registration. Same shape as
 ///   Goldvein Pick's +1/+1.
@@ -153,7 +153,7 @@ public static class DiamondPickAxeFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: PowerBoost, toughness: ToughnessBoost));
+                PtEffects.AttachedBoost(card, power: PowerBoost, toughness: ToughnessBoost));
         }
 
         // --------------------------------------------------------------
@@ -173,7 +173,7 @@ public static class DiamondPickAxeFactory
                 // CR 111.10 — Treasure token: colourless artifact with
                 // "{T}, Sacrifice this token: Add one mana of any color."
                 // TokenFactory.CreateTreasure handles the full spec.
-                TokenFactory.CreateTreasure(card.Controller ?? owner, ResolvingGame.Zones(rc, zones));
+                TokenFactory.CreateTreasure(rc.You(card), ResolvingGame.Zones(rc, zones));
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -183,9 +183,9 @@ public static class DiamondPickAxeFactory
             {
                 var equipped = card.AttachedTo;
                 if (equipped == null) return false;
-                foreach (var atk in e.Combat.Attackers)
+                foreach (var atk in e.Combat.AttackingCreatures())
                 {
-                    if (atk?.Creature != null && ReferenceEquals(atk.Creature, equipped))
+                    if (atk != null && ReferenceEquals(atk, equipped))
                         return true;
                 }
                 return false;
@@ -202,8 +202,7 @@ public static class DiamondPickAxeFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

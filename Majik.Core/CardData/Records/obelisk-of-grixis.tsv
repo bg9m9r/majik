@@ -1,0 +1,4 @@
+card	line	proved by	text
+Obelisk of Grixis	hash	585afbde2bec9706	
+Obelisk of Grixis	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact
+Obelisk of Grixis	1	family:tap-for-mana(U or B or R)	{T}: Add {U}, {B}, or {R}.

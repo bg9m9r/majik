@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
@@ -43,7 +44,7 @@ public sealed class ContinuousEffectsService
     // (CounterCollection mutation) never need to bump generation.
     // -----------------------------------------------------------------------
     private long _generation;
-    private readonly Dictionary<Permanent, (long gen, PermanentCharacteristics chars)> _cache
+    private Dictionary<Permanent, (long gen, PermanentCharacteristics chars)> _cache
         = new(ReferenceEqualityComparer.Instance);
 
     // -----------------------------------------------------------------------
@@ -66,7 +67,7 @@ public sealed class ContinuousEffectsService
     // recomputing. Entries are dropped alongside the layered cache in Clear /
     // Prune / ExpireEndOfTurn so the two never diverge.
     // -----------------------------------------------------------------------
-    private readonly Dictionary<Permanent, (long gen, int power, int toughness)> _ptCache
+    private Dictionary<Permanent, (long gen, int power, int toughness)> _ptCache
         = new(ReferenceEqualityComparer.Instance);
 
     private readonly IEventBus? _eventBus;
@@ -114,7 +115,7 @@ public sealed class ContinuousEffectsService
     /// service is wired to a bus, so a factory routed through the effects-aware
     /// overload (<c>Create(Player, ContinuousEffectsService)</c>) can build a
     /// "during your turn" conditional static
-    /// (<see cref="WhileControllersTurnPumpEffect"/>, Skophos Reaver) WITHOUT a
+    /// (<see cref="Majik.Core.Effects.PtEffects.DuringYourTurn"/>, Skophos Reaver) WITHOUT a
     /// separately-threaded turn-state parameter the source-generated dispatch
     /// doesn't supply. The predicate compares this to the source's controller
     /// on every <see cref="Compute(Permanent)"/>.
@@ -163,7 +164,7 @@ public sealed class ContinuousEffectsService
     /// routed through the effects-aware overload (<c>Create(Player,
     /// ContinuousEffectsService)</c>) can build a WHOLE-BATTLEFIELD candidate
     /// gatherer for a controller-scoped group ability-grant
-    /// (<see cref="GrantAbilityToGroupStaticEffect"/>) WITHOUT a separately
+    /// (<see cref="AbilityEffects.PermanentsHave"/>) WITHOUT a separately
     /// threaded players parameter the source-generated dispatch doesn't supply.
     ///
     /// <para>This is what makes the controlled-but-not-owned cross-battlefield
@@ -209,10 +210,20 @@ public sealed class ContinuousEffectsService
         // long as this remains on the battlefield" — Sower of Temptation). That
         // departure rides a CardMovedEvent off the battlefield; pruning here
         // drops any now-inactive effect and fires its OnExpired teardown (e.g. a
-        // TemporaryControlChangeEffect restoring the prior controller) as soon as
+        // ControlEffects restoring the prior controller) as soon as
         // the game next processes events — the SBA-style condition check the
         // persistent-steal duration needs, without a separate sweep boundary.
-        if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } && !_pruning)
+        // #5293 — of a simultaneous move, once, after every move of it has
+        // been looked at (CR 603.10a): control that lasts while a Sower of
+        // Temptation stays ends after the creatures dying with it were seen.
+        var leftTheBattlefield = e switch
+        {
+            CardMovedEvent { Simultaneous: not null } => false,
+            CardMovedEvent { FromZone: ZoneType.Battlefield } => true,
+            CardsMovedTogetherEvent together => LeftTheBattlefield(together.Moves),
+            _ => false,
+        };
+        if (leftTheBattlefield && !_pruning)
         {
             // Re-entrancy guard: OnExpired teardown inside Prune can ripple
             // further events; a single pass per departure is sufficient.
@@ -224,12 +235,54 @@ public sealed class ContinuousEffectsService
 
     private bool _pruning;
 
+    private static bool LeftTheBattlefield(SimultaneousMoves moves)
+    {
+        foreach (var moved in moves.Moves)
+            if (moved.FromZone == ZoneType.Battlefield) return true;
+        return false;
+    }
+
     /// <summary>
     /// Invalidate the whole memoization cache by advancing the global
     /// generation. Called by every mutator that can change a computed
     /// characteristic (see the INVARIANT note on the cache fields).
     /// </summary>
     internal void BumpGeneration() => _generation++;
+
+    /// <summary>The cache generation: it moves with every invalidation, so a
+    /// watcher knows whether any answer can have changed since it last asked.</summary>
+    internal long Generation => _generation;
+
+    /// <summary>Set inside <see cref="Observe"/>.</summary>
+    private bool _observing;
+
+    /// <summary>
+    /// Runs <paramref name="read"/> so that it leaves no trace on the game, for
+    /// a watcher that must not change what it watches (the shadow of structural
+    /// step 6.5, #4587). The reads inside get fresh answers from caches of their
+    /// own, which are thrown away: the game's caches are neither read nor
+    /// written. Ability grants are not reconciled (their abilities are on the
+    /// bearers as the game last left them) and a re-entered pass is not
+    /// reported, so the game's own report of it is not used up.
+    /// </summary>
+    internal T Observe<T>(Func<T> read)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        if (_observing) return read();
+        var (cache, ptCache, typesCache) = (_cache, _ptCache, _typesCache);
+        var generation = _generation;
+        _cache = new(ReferenceEqualityComparer.Instance);
+        _ptCache = new(ReferenceEqualityComparer.Instance);
+        _typesCache = new(ReferenceEqualityComparer.Instance);
+        _observing = true;
+        try { return read(); }
+        finally
+        {
+            _observing = false;
+            (_cache, _ptCache, _typesCache) = (cache, ptCache, typesCache);
+            _generation = generation;
+        }
+    }
 
     /// <summary>
     /// CR 613 — full invalidate (mirror of <c>TriggerManager.Clear</c>).
@@ -240,6 +293,7 @@ public sealed class ContinuousEffectsService
     {
         _cache.Clear();
         _ptCache.Clear();
+        _typesCache.Clear();
         _generation++;
     }
 
@@ -258,6 +312,9 @@ public sealed class ContinuousEffectsService
         // expire only at its controller's NEXT untap step (see
         // ExpireAtControllersNextUntap). Harmless for all other effects.
         effect.CreatedOnTurn = _currentTurnNumber;
+        // CR 609.7 — the object whose spell or ability is resolving made it; the
+        // origin of the abilities it adds (AbilityOrigin).
+        effect.CreatedBy ??= DamageSourceScope.SourceOf(DamageSourceScope.Current) as Majik.Core.Cards.ICard;
         // CR 400.7 / 611.3a — a static ability's effect remembers whether its
         // source was on the battlefield as it was registered (see
         // StaticAbilityEffect.HasEnded).
@@ -265,7 +322,10 @@ public sealed class ContinuousEffectsService
         // CR 400.7 / 611.2c — a created effect applies to the objects it
         // tracks as they are now; a zone change makes them new objects.
         effect.StampTrackedObjects();
+        // CR 608.2h — and it may ask about its source as it is now.
+        effect.NoteSourceObject();
         _effects.Add(effect);
+        effect.OnRegistered(this);
         // CR 613 — an effect's existence/applicability frequently gates on its
         // SOURCE permanent's state (IsActive() ⇒ source on battlefield; "you
         // control" ⇒ source's controller; etc.). Wire the source to this
@@ -284,12 +344,23 @@ public sealed class ContinuousEffectsService
         _eventBus?.Publish(new ContinuousEffectAddedEvent(effect));
     }
 
+    /// <summary>
+    /// CR 800.4a — <paramref name="player"/> has left the game: every effect
+    /// that gives them control of an object ends. Each one's teardown restores
+    /// the control it replaced (CR 800.4c exiles the object when that
+    /// controller has left too).
+    /// </summary>
+    internal void EndControlGivenTo(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        var theirs = _effects.OfType<DefinedEffect>()
+            .Where(e => e.Control is not null && ReferenceEquals(e.NamedPlayer, player))
+            .ToList();
+        foreach (var effect in theirs) Unregister(effect);
+    }
+
     public void Unregister(ContinuousEffect effect)
     {
-        if (effect is GrantAbilityEffect grant) grant.Revoke();
-        // CR 613.6e — a group ability-grant must release every bearer when
-        // its source leaves / the effect is torn down.
-        if (effect is GrantAbilityToGroupStaticEffect groupGrant) groupGrant.RevokeAll();
         // CR 613 — fire the teardown hook (e.g. restore a temporarily swapped
         // controller) only if the effect was actually registered here.
         if (_effects.Remove(effect))
@@ -309,39 +380,23 @@ public sealed class ContinuousEffectsService
     /// CR 611.3a) or whose source has not entered yet (Equipment in the
     /// library) must apply again once the condition holds (#3805).
     /// </summary>
+    /// <summary>How many times <see cref="Prune"/> has run: a simultaneous move
+    /// prunes once, not once per card (#5293).</summary>
+    internal long PruneCount { get; private set; }
+
     public void Prune()
     {
-        // CR 613.6e — when a Layer-6 ability-grant ends, the granted ability
-        // is removed from the bearer. Revoke before drop so the bearer's
-        // Abilities list stays consistent.
-        foreach (var grant in _effects.OfType<GrantAbilityEffect>())
-        {
-            if (!grant.IsLive()) grant.Revoke();
-        }
-        // CR 613.6e — same for group ability-grants going inactive.
-        foreach (var groupGrant in _effects.OfType<GrantAbilityToGroupStaticEffect>())
-        {
-            if (!groupGrant.IsLive()) groupGrant.RevokeAll();
-        }
+        PruneCount++;
         // CR 613 — an effect that mutated real game state on registration must
         // restore it when it is dropped for going inactive (e.g. a temporary
-        // control swap whose target left the battlefield). Fire OnExpired on
-        // each inactive effect as it is removed.
-        _effects.RemoveAll(e =>
-        {
-            if (!e.HasEnded() && !e.TrackedObjectGone()) return false;
-            e.OnExpired();
-            // Log-only removal surface — published here (this is its own
-            // funnel; Prune does NOT route through Unregister, so no
-            // double-publish).
-            _eventBus?.Publish(new ContinuousEffectRemovedEvent(e));
-            return true;
-        });
+        // control swap whose target left the battlefield).
+        Drop(e => e.HasEnded() || e.TrackedObjectGone());
         // Effects may have changed AND permanents may have left play; clear
         // opportunistically to bound cache growth, and bump so any survivor's
         // recompute reflects the dropped effects.
         _cache.Clear();
         _ptCache.Clear();
+        _typesCache.Clear();
         BumpGeneration();
     }
 
@@ -388,7 +443,7 @@ public sealed class ContinuousEffectsService
         finally { ExitPass(permanent, PassKind.Full); }
     }
 
-    private enum PassKind { Full, Keywords, Colors }
+    private enum PassKind { Full, Keywords, Colors, Types }
 
     /// <summary>The layer passes running on this thread, by service and
     /// permanent. A pass is synchronous, so a thread-local set sees exactly
@@ -405,7 +460,7 @@ public sealed class ContinuousEffectsService
     {
         t_passes ??= new HashSet<(ContinuousEffectsService, Permanent, PassKind)>();
         if (t_passes.Add((this, permanent, kind))) return true;
-        if (ReportedReentry.TryAdd(permanent, new object()))
+        if (!_observing && ReportedReentry.TryAdd(permanent, new object()))
         {
             // Nothing is thrown: the report carries where it was raised
             // (new StackTrace()), so a fault signature names the re-entry
@@ -458,7 +513,10 @@ public sealed class ContinuousEffectsService
         // and re-apply the counter delta on the returned clone.
         if (_effects.Count == 0)
         {
-            var printed = SeedPrintedCharacteristics(permanent);
+            var printed = SettleCreatureTypes(SeedPrintedCharacteristics(permanent));
+            KeywordCounters.On(permanent).ApplyRest(printed);
+            ApplyCharacteristicDefiningPowerToughness(printed, permanent);
+            ApplyOwnPowerToughnessModifier(printed, permanent);
             _cache[permanent] = (genAtEntry, printed);
             var result = CloneLayered(printed, permanent);
             ApplyCounterPostlude(result, permanent);
@@ -468,17 +526,8 @@ public sealed class ContinuousEffectsService
         var chars = SeedPrintedCharacteristics(permanent);
 
         // CR 613.6 — pre-compute the set of creatures whose abilities have been
-        // stripped by an active Layer 6 ability-removing effect. We then drop
-        // any continuous effect whose Source is a stripped creature, since a
-        // creature with no abilities can no longer produce continuous effects
-        // (the dependency relationship between Layer 6 and Layer 7 under CR
-        // 613.8). The LoseAllAbilitiesEffect itself is exempt — it must keep
-        // applying so its own Apply() clears the affected creature's keywords.
-        //
-        // Source-suppression here is limited to creature sources: Source is
-        // typed as Permanent? but the stripped-set is HashSet<Creature>.
-        // Broader stripped-source tracking keyed by Permanent (e.g. for
-        // type-changing-to-creature permanents) is a follow-up.
+        // stripped by an active Layer 6 ability-removing effect, and drop the
+        // effects their lost static abilities would have had (IsLost).
         var stripped = ComputeStrippedSet();
 
         // CR 613.1f / 613.6e — reconcile every Layer-6 ability-grant before
@@ -491,9 +540,7 @@ public sealed class ContinuousEffectsService
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics)
             .Where(e => e.IsLive() && e.AppliesTo(permanent))
-            .Where(e => e is LoseAllAbilitiesEffect
-                        || e.Source is not Creature src
-                        || !stripped.Contains(src))
+            .Where(e => !IsLost(e, stripped))
             .ToList();
 
         // CR 613.1c / 613.7b — creature-row upgrade for animated NON-creature
@@ -508,23 +555,62 @@ public sealed class ContinuousEffectsService
         // so the animated form's P/T surfaces through Compute (and therefore
         // combat math, which reads it). Printed Creature instances already
         // seed a creature row above, so this only fires for the animate case.
-        if (chars is not CreatureCharacteristics && GrantsCreatureType(permanent, applicable, stripped))
+        if (chars is not CreatureCharacteristics && GrantsCreatureType(permanent, applicable))
         {
-            chars = ReseedAsCreatureRow(chars);
+            chars = ReseedAsCreatureRow(chars, permanent);
         }
 
         // CR 613.8 — group by layer, then dependency-sort within each group.
+        // An effect with parts in layer 6 and a later layer is in both.
         var byLayer = applicable
-            .GroupBy(e => (int)e.Layer)
+            .Where(e => e.GrantsAbilitiesBeforeItsLayer)
+            .Select(e => (Layer: (int)Layer.Abilities, Effect: e))
+            .Concat(applicable.Select(e => (Layer: (int)e.Layer, Effect: e)))
+            .GroupBy(step => step.Layer, step => step.Effect)
             .OrderBy(g => g.Key);
 
+        // CR 613.4a — the object's own characteristic-defining P/T applies in
+        // layer 7a: after layers 1-6, before every other layer-7 effect. Its own
+        // "gets +N/+N" ability applies in 7c (613.4c), after every 7b set and
+        // before a 7d switch; modifications commute, so first in 7c will do.
+        var typed = false;
+        var defined = false;
+        var modified = false;
+        var counters = KeywordCounters.On(permanent);
         foreach (var group in byLayer)
         {
+            if (!typed && group.Key > (int)Layer.Type)
+            {
+                SettleCreatureTypes(chars);
+                typed = true;
+            }
+            if (group.Key > (int)Layer.Abilities) counters.ApplyRest(chars);
+            if (!defined && group.Key >= (int)Layer.PT_Cda)
+            {
+                ApplyCharacteristicDefiningPowerToughness(chars, permanent);
+                defined = true;
+            }
+            if (!modified && group.Key >= (int)Layer.PT_Modify)
+            {
+                ApplyOwnPowerToughnessModifier(chars, permanent);
+                modified = true;
+            }
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
-                effect.Apply(chars);
+                if (group.Key == (int)Layer.Abilities) counters.ApplyBefore(chars, effect.Timestamp);
+                // CR 707.2 — what a copy effect copies is the object's own; any other
+                // effect adds, and a keyword it adds says whose effect it was.
+                chars.Keywords.Applying = effect.Layer == Layer.Copy ? null : effect.Origin;
+                effect.ApplyIn((Layer)group.Key, chars);
+                chars.Keywords.Applying = null;
+                if (group.Key == (int)Layer.PT_Switch && chars is CreatureCharacteristics creatureRow)
+                    creatureRow.Switched = !creatureRow.Switched;
             }
         }
+        if (!typed) SettleCreatureTypes(chars);
+        counters.ApplyRest(chars);
+        if (!defined) ApplyCharacteristicDefiningPowerToughness(chars, permanent);
+        if (!modified) ApplyOwnPowerToughnessModifier(chars, permanent);
 
         // Cache the LAYERED result against the generation we SEEDED from
         // (genAtEntry), not the possibly-bumped current value — see the
@@ -592,29 +678,33 @@ public sealed class ContinuousEffectsService
     /// and the printed/static colour set. SHARED by both the zero-effect fast
     /// path and the full layer pipeline so the two can never diverge.
     /// </summary>
-    private static PermanentCharacteristics SeedPrintedCharacteristics(Permanent permanent)
+    /// <param name="granted">Ability objects to leave out: the ones grants put on the
+    /// permanent, for a reader that applies the grants itself (the layer engine's capture).</param>
+    internal static PermanentCharacteristics SeedPrintedCharacteristics(
+        Permanent permanent, HashSet<IAbility>? granted = null)
     {
-        // CR 711 / Layer-0 — a transform DFC permanent that is currently
-        // back-face up (and NOT face-down — CR 708.2 wins, handled below)
-        // seeds from its BACK face's printed characteristics, replacing the
-        // front-printed values. The normal CR 613 layer pipeline (anthems,
-        // counters, type/colour grants) then applies on top of this seed.
-        var back = permanent.MdfcState?.BackFaceCharacteristics;
-        if (back != null
-            && permanent.MdfcState!.IsBackFace
-            && !permanent.IsFaceDown)
-        {
-            return SeedBackFaceCharacteristics(back, permanent);
-        }
+        if (permanent.IsFaceDown) return SeedFaceDown(permanent, granted);
 
+        // CR 712.8e — a transforming permanent with its back face up has the
+        // back face's characteristics: every read below goes through
+        // Card.UpBackFace. A back face that is not a creature (a planeswalker)
+        // has no power or toughness.
         PermanentCharacteristics chars;
-        if (permanent is Creature creature)
+        if (permanent is Creature creature && creature.UpBackFace is not { IsCreature: false })
         {
             chars = new CreatureCharacteristics
             {
                 Power = creature.BasePower,
                 Toughness = creature.BaseToughness,
+                CharacteristicPowerToughness = creature.CharacteristicPowerToughness,
+                PowerToughnessModifier = creature.PowerToughnessModifier,
             };
+        }
+        else if (permanent.UpBackFace is { IsCreature: true } back)
+        {
+            // CR 712.8e, 111.10i — a front face that is no creature with a
+            // creature back face up (an Incubator token as a Phyrexian).
+            chars = new CreatureCharacteristics { Power = back.Power, Toughness = back.Toughness };
         }
         else
         {
@@ -622,7 +712,7 @@ public sealed class ContinuousEffectsService
         }
 
         // CR 707.2 / 613.2 (Layer 1) — seed the printed name + mana cost;
-        // CopyCharacteristicsEffect (Layer 1) overwrites them when this
+        // CopyEffects (Layer 1) overwrites them when this
         // permanent is a copy. Read back via GetEffectiveName / GetEffectiveManaCost.
         chars.Name = permanent.Name;
         chars.ManaCost = permanent.ManaCost;
@@ -630,14 +720,22 @@ public sealed class ContinuousEffectsService
         foreach (var t in permanent.CardTypes) chars.Types.Add(t);
         // Seed printed subtypes; Layer 4 effects add/remove on top.
         foreach (var st in permanent.Subtypes) chars.Subtypes.Add(st);
-        // CR 205.4 / 613.1d — seed printed supertypes; GrantSupertypeEffect
-        // (Layer 4) adds on top. Mirrors the colour-set seed below.
+        // CR 205.4 / 613.1d — seed printed supertypes; layer 4 effects
+        // add and remove on top. Mirrors the colour-set seed below.
         foreach (var sup in permanent.Supertypes) chars.Supertypes.Add(sup);
         // Bake in keywords already attached as KeywordAbility markers
         // (printed evergreens like Flying on Air Elemental).
         foreach (var kw in permanent.Abilities.OfType<KeywordAbility>())
         {
+            if (granted?.Contains(kw) == true) continue;
             chars.Keywords.Add(kw.Keyword);
+            if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
+        }
+        // A back face's keywords, also when its card has no controller yet to
+        // attach their markers to.
+        foreach (var kw in permanent.UpBackFace?.Keywords ?? Array.Empty<string>())
+        {
+            chars.Keywords.Add(kw);
         }
         // CR 105 / 613.1e — seed the printed/static colour set (mana-cost
         // pips + colour indicator + token override + Devoid). Layer 5
@@ -651,36 +749,31 @@ public sealed class ContinuousEffectsService
     }
 
     /// <summary>
-    /// CR 711 / Layer-0 — seed the working set from a transform DFC's BACK
-    /// face printed characteristics. A creature back seeds a
-    /// <see cref="CreatureCharacteristics"/> with the back face's P/T; a
-    /// non-creature back seeds a plain <see cref="PermanentCharacteristics"/>.
-    /// Types/subtypes/supertypes/keywords/colours come straight off the
-    /// <see cref="Majik.Core.CardData.MDFCs.BackFaceCharacteristics"/> carrier;
-    /// the CR 613 layer pipeline applies on top of this seed exactly as it
-    /// does for a front-printed seed.
+    /// CR 708.2a, 613.2b — what the layers start from for a face-down
+    /// permanent, whatever card is under it: a 2/2 creature with no name, mana
+    /// cost, colour, subtype or supertype, and only the abilities face-down
+    /// status gives it (cloak's ward). Layer 1b comes after the copy effects of
+    /// 1a, so a copy effect on a face-down permanent changes nothing
+    /// (<see cref="DefinedEffects.Apply"/>); layers 2-7 apply on top.
     /// </summary>
-    private static PermanentCharacteristics SeedBackFaceCharacteristics(
-        Majik.Core.CardData.MDFCs.BackFaceCharacteristics back,
-        Permanent permanent)
+    private static CreatureCharacteristics SeedFaceDown(Permanent permanent, HashSet<IAbility>? granted)
     {
-        PermanentCharacteristics chars = back.IsCreature
-            ? new CreatureCharacteristics { Power = back.Power, Toughness = back.Toughness }
-            : new PermanentCharacteristics();
+        var chars = new CreatureCharacteristics { Power = 2, Toughness = 2, Name = "", ManaCost = "" };
+        chars.Types.Add(Majik.Core.Cards.Types.CardType.Creature);
+        foreach (var kw in permanent.EffectiveAbilities.OfType<KeywordAbility>())
+        {
+            if (granted?.Contains(kw) == true) continue;
+            chars.Keywords.Add(kw.Keyword);
+            if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
+        }
+        return chars;
+    }
 
-        // CR 711.4 — the back face's name is its own; a transforming DFC's back
-        // face has no mana cost (mana value 0), so the runtime card's printed
-        // ManaCost string (the front's cost) is left to represent the cost
-        // string slot rather than fabricating one. Effective-name reads (#1715
-        // analogue) surface the back face's name.
-        chars.Name = back.Name;
-        chars.ManaCost = permanent.ManaCost;
-
-        foreach (var t in back.Types) chars.Types.Add(t);
-        foreach (var st in back.Subtypes) chars.Subtypes.Add(st);
-        foreach (var sup in back.Supertypes) chars.Supertypes.Add(sup);
-        foreach (var kw in back.Keywords) chars.Keywords.Add(kw);
-        foreach (var c in back.Colors) chars.Colors.Add(c);
+    /// <summary>CR 205.3d — layer 4 has applied, so the card types are final: an
+    /// object that is no creature and not kindred has no creature types.</summary>
+    private static PermanentCharacteristics SettleCreatureTypes(PermanentCharacteristics chars)
+    {
+        if (!chars.Types.CanHaveCreatureTypes()) chars.Subtypes.RemoveWhere(CreatureTypes.IsCreatureType);
         return chars;
     }
 
@@ -692,14 +785,9 @@ public sealed class ContinuousEffectsService
     /// P/T row (manlands + Earthbend). Applies ONLY the Type-layer effects
     /// from <paramref name="applicable"/> — in the same dependency order the
     /// full pass uses — to a throwaway type set seeded from the printed
-    /// types, then checks for Creature. Stripped-source effects are already
-    /// filtered out of <paramref name="applicable"/>; the
-    /// <paramref name="stripped"/> set is accepted for symmetry / future use.
+    /// types, then checks for Creature.
     /// </summary>
-    private bool GrantsCreatureType(
-        Permanent permanent,
-        List<ContinuousEffect> applicable,
-        HashSet<Creature> stripped)
+    private bool GrantsCreatureType(Permanent permanent, List<ContinuousEffect> applicable)
     {
         // Fast exit: no Layer-1 or Layer-4 effect at all → printed types decide, and a
         // non-Creature instance is never printed as a creature here.
@@ -716,7 +804,7 @@ public sealed class ContinuousEffectsService
         // a probe row seeded from the printed types, honouring the same
         // intra-layer dependency order.
         var probe = new PermanentCharacteristics();
-        foreach (var t in permanent.CardTypes) probe.Types.Add(t);
+        foreach (var t in SeedPrintedCharacteristics(permanent).Types) probe.Types.Add(t);
         foreach (var layer in typeLayers.GroupBy(e => (int)e.Layer).OrderBy(g => g.Key))
         {
             foreach (var effect in TopoSortByDependencies(layer.ToList()))
@@ -729,20 +817,29 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// Promote a plain <see cref="PermanentCharacteristics"/> working set to a
-    /// <see cref="CreatureCharacteristics"/> with base P/T 0/0 (CR 613.7b
-    /// default for an animated permanent), preserving every characteristic
+    /// <see cref="CreatureCharacteristics"/>, preserving every characteristic
     /// already seeded (types, subtypes, supertypes, keywords, colours). Used
     /// by the creature-row upgrade once a Layer-4 Creature grant is detected.
+    /// Its base power and toughness are the card's printed ones (CR 301.7a, a
+    /// Vehicle), else 0/0 until a layer-7 effect sets them.
     /// </summary>
-    private static CreatureCharacteristics ReseedAsCreatureRow(PermanentCharacteristics src)
+    private static CreatureCharacteristics ReseedAsCreatureRow(PermanentCharacteristics src, Permanent permanent)
     {
-        var dst = new CreatureCharacteristics { Power = 0, Toughness = 0 };
+        var printed = permanent.PrintedPowerToughness;
+        var dst = new CreatureCharacteristics
+        {
+            Power = printed?.Power ?? 0,
+            Toughness = printed?.Toughness ?? 0,
+            CharacteristicPowerToughness = permanent.CharacteristicPowerToughness,
+            PowerToughnessModifier = permanent.PowerToughnessModifier,
+        };
         dst.Name = src.Name;
         dst.ManaCost = src.ManaCost;
         foreach (var t in src.Types) dst.Types.Add(t);
         foreach (var st in src.Subtypes) dst.Subtypes.Add(st);
         foreach (var sup in src.Supertypes) dst.Supertypes.Add(sup);
-        foreach (var kw in src.Keywords) dst.Keywords.Add(kw);
+        dst.Keywords.CopyFrom(src.Keywords);
+        dst.KeywordValues.AddRange(src.KeywordValues);
         foreach (var c in src.Colors) dst.Colors.Add(c);
         return dst;
     }
@@ -758,7 +855,7 @@ public sealed class ContinuousEffectsService
         PermanentCharacteristics dst;
         if (src is CreatureCharacteristics scc)
         {
-            dst = new CreatureCharacteristics { Power = scc.Power, Toughness = scc.Toughness };
+            dst = new CreatureCharacteristics { Power = scc.Power, Toughness = scc.Toughness, Switched = scc.Switched };
         }
         else
         {
@@ -769,9 +866,77 @@ public sealed class ContinuousEffectsService
         foreach (var t in src.Types) dst.Types.Add(t);
         foreach (var st in src.Subtypes) dst.Subtypes.Add(st);
         foreach (var sup in src.Supertypes) dst.Supertypes.Add(sup);
-        foreach (var kw in src.Keywords) dst.Keywords.Add(kw);
+        dst.Keywords.CopyFrom(src.Keywords);
+        dst.KeywordValues.AddRange(src.KeywordValues);
         foreach (var c in src.Colors) dst.Colors.Add(c);
         return dst;
+    }
+
+    /// <summary>
+    /// CR 122.1b — the keywords a permanent's keyword counters give it, applied
+    /// in layer 6 in timestamp order with the effects there (CR 613.1f,
+    /// 613.7c): "loses all abilities" takes away the counters' keywords put on
+    /// before it, not later ones. The layered cache holds them, and a change of
+    /// counters ends it (<see cref="Majik.Core.Counters.CounterCollection.OnMutated"/>).
+    /// </summary>
+    private sealed class KeywordCounters(
+        Permanent? holder, List<(Majik.Core.Layers.Timestamp Since, string Keyword)> pending)
+    {
+        private static readonly KeywordCounters None = new(null, []);
+        private int _next;
+
+        public static KeywordCounters On(Permanent permanent)
+        {
+            if (permanent.Zone != Majik.Core.Zones.ZoneType.Battlefield) return None;
+            List<(Majik.Core.Layers.Timestamp Since, string Keyword)>? found = null;
+            foreach (var (type, count) in permanent.Counters.All)
+            {
+                if (count > 0 && Majik.Core.Layers.CounterRules.Keyword(type) is { } keyword)
+                    (found ??= []).Add((permanent.Counters.Since(type), keyword));
+            }
+            if (found is null) return None;
+            found.Sort(static (a, b) => a.Since.CompareTo(b.Since));
+            return new KeywordCounters(permanent, found);
+        }
+
+        public void ApplyBefore(PermanentCharacteristics chars, Majik.Core.Layers.Timestamp stamp)
+        {
+            while (_next < pending.Count && pending[_next].Since.CompareTo(stamp) < 0)
+                Give(chars, pending[_next++].Keyword);
+        }
+
+        public void ApplyRest(PermanentCharacteristics chars)
+        {
+            while (_next < pending.Count) Give(chars, pending[_next++].Keyword);
+        }
+
+        // CR 122.1b — a keyword counter gives the permanent the keyword: added, by the
+        // permanent that has the counter (nothing records who put it there).
+        private void Give(PermanentCharacteristics chars, string keyword)
+        {
+            chars.Keywords.Applying = new AbilityOrigin(holder);
+            chars.Keywords.Add(keyword);
+            chars.Keywords.Applying = null;
+        }
+    }
+
+    private void ApplyCharacteristicDefiningPowerToughness(PermanentCharacteristics chars, Permanent permanent)
+    {
+        if (chars is not CreatureCharacteristics { CharacteristicPowerToughness: { } ability } cc) return;
+        if (Majik.Core.Cards.CharacteristicContext.For(permanent, this) is not { } ctx) return;
+        if (ability.Power is { } power) cc.Power = power(ctx);
+        if (ability.Toughness is { } toughness) cc.Toughness = toughness(ctx);
+    }
+
+    private void ApplyOwnPowerToughnessModifier(PermanentCharacteristics chars, Permanent permanent)
+    {
+        // CR 113.6 — a static ability that is not characteristic-defining
+        // functions only on the battlefield.
+        if (chars is not CreatureCharacteristics { PowerToughnessModifier: { } ability } cc) return;
+        if (permanent.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
+        if (Majik.Core.Cards.CharacteristicContext.For(permanent, this) is not { } ctx) return;
+        cc.Power += ability.Power(ctx);
+        cc.Toughness += ability.Toughness(ctx);
     }
 
     /// <summary>
@@ -793,16 +958,20 @@ public sealed class ContinuousEffectsService
         var plus = permanent.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne);
         var minus = permanent.Counters.Count(Majik.Core.Counters.CounterType.MinusOneMinusOne);
         var minusZeroMinusOne = permanent.Counters.Count(Majik.Core.Counters.CounterType.MinusZeroMinusOne);
-        cc.Power += plus - minus;
-        cc.Toughness += plus - minus - minusZeroMinusOne;
+        var (power, toughness) = (plus - minus, plus - minus - minusZeroMinusOne);
+        // CR 613.4c-d — counters apply in 7c, before a switch in 7d: on a row
+        // that was switched, what a counter does to power lands on toughness.
+        if (cc.Switched) (power, toughness) = (toughness, power);
+        cc.Power += power;
+        cc.Toughness += toughness;
     }
 
     /// <summary>
     /// Walk <see cref="_effects"/> once and collect every creature targeted
-    /// by an active <see cref="LoseAllAbilitiesEffect"/>. Used by Compute to
+    /// by an active "loses all abilities" effect. Used by Compute to
     /// suppress effects sourced from stripped creatures WITHOUT re-entering
     /// Compute (which would recurse indefinitely). Short-circuits to an empty
-    /// set when no LoseAllAbilitiesEffect is registered.
+    /// set when no such effect is registered.
     ///
     /// Stripped-set remains keyed by <see cref="Creature"/> for now. A broader
     /// Permanent-keyed stripped-set (needed once non-creature permanents can
@@ -813,15 +982,31 @@ public sealed class ContinuousEffectsService
         var stripped = new HashSet<Creature>();
         foreach (var e in _effects)
         {
-            if (e is not LoseAllAbilitiesEffect strip) continue;
-            if (!strip.IsLive()) continue;
-            foreach (var c in strip.AffectedCreatures())
-            {
-                stripped.Add(c);
-            }
+            // Every removal the engine makes is bound to the one object it strips.
+            if (e is not DefinedEffect { Anchor: Creature { Zone: Majik.Core.Zones.ZoneType.Battlefield } creature }
+                || !DefinedEffects.RemovesAllAbilities(e)
+                || !e.IsLive()) continue;
+            stripped.Add(creature);
         }
         return stripped;
     }
+
+    /// <summary>
+    /// CR 613.6, 611.3 — the one answer to "does this effect stop because an
+    /// object lost all abilities". Only the effect of that object's own static
+    /// ability does (<see cref="ContinuousEffect.StaticAbilityOf"/>): one a
+    /// spell or ability created exists on its own (CR 611.2), whatever its
+    /// <see cref="ContinuousEffect.Source"/> says. And only one that starts in
+    /// layer 6 or later: an effect that already applied in layers 1-5 goes on
+    /// applying after its ability is removed (Magus of the Moon under Dress
+    /// Down). A "loses all abilities" is never lost this way.
+    /// </summary>
+    private static bool IsLost(ContinuousEffect effect, HashSet<Creature> stripped) =>
+        stripped.Count > 0
+        && effect.Layer >= Layer.Abilities
+        && effect.StaticAbilityOf is Creature bearer
+        && stripped.Contains(bearer)
+        && !DefinedEffects.RemovesAllAbilities(effect);
 
     /// <summary>
     /// CR 613.8 — Kahn's topological sort within a single layer/sublayer.
@@ -903,30 +1088,42 @@ public sealed class ContinuousEffectsService
         foreach (var idx in remaining) yield return group[idx];
     }
 
+    /// <summary>
+    /// Drop every effect <paramref name="ended"/> picks: all of them end
+    /// together, then each one's teardown runs. A teardown may move an object
+    /// (CR 800.4c exiles one), which registers and drops effects of its own, so
+    /// none runs while the list is being walked.
+    /// </summary>
+    private int Drop(Func<ContinuousEffect, bool> ended)
+    {
+        var dropped = new List<ContinuousEffect>();
+        _effects.RemoveAll(e =>
+        {
+            if (!ended(e)) return false;
+            dropped.Add(e);
+            return true;
+        });
+        if (dropped.Count > 0) BumpGeneration();
+        foreach (var effect in dropped)
+        {
+            effect.OnExpired();
+            // Log-only removal surface; these passes do not go through Unregister.
+            _eventBus?.Publish(new ContinuousEffectRemovedEvent(effect));
+        }
+        return dropped.Count;
+    }
+
     /// <summary>Expire and drop all effects whose duration is "until end of turn".</summary>
     public void ExpireEndOfTurn()
     {
-        // CR 613.6e — revoke grant lifecycles before drop so the bearer's
-        // Abilities list reflects the cleanup-step end of the grant.
-        foreach (var grant in _effects.OfType<GrantAbilityEffect>())
-        {
-            if (grant.ExpiresAtEndOfTurn) grant.Revoke();
-        }
-        // CR 514.2 — "until end of turn" effects end in the cleanup step. Fire
-        // each expiring effect's OnExpired teardown (e.g. restore a temporarily
-        // swapped controller — Threaten / Act of Treason) as it is dropped.
-        _effects.RemoveAll(e =>
-        {
-            if (!e.ExpiresAtEndOfTurn) return false;
-            e.OnExpired();
-            // Log-only removal surface — published here (own funnel; the
-            // cleanup-step RemoveAll does NOT route through Unregister).
-            _eventBus?.Publish(new ContinuousEffectRemovedEvent(e));
-            return true;
-        });
+        // CR 514.2 — "until end of turn" effects end in the cleanup step, which
+        // undoes e.g. a temporary control swap (Threaten / Act of Treason). A
+        // duration of "until <player>'s next turn" replaces it (CR 611.2b).
+        Drop(e => e.ExpiresAtEndOfTurn && !e.ExpiresAtControllersNextTurn);
         // Effects dropped → clear opportunistically (bounds growth) and bump.
         _cache.Clear();
         _ptCache.Clear();
+        _typesCache.Clear();
         BumpGeneration();
     }
 
@@ -955,89 +1152,165 @@ public sealed class ContinuousEffectsService
     {
         if (controller == null) throw new ArgumentNullException(nameof(controller));
 
-        // CR 613.6e — revoke grant lifecycles before drop (mirror of the
-        // end-of-turn sweep) so a Layer-6 ability grant releases its bearer.
-        foreach (var grant in _effects.OfType<GrantAbilityEffect>())
-        {
-            if (grant.ExpiresAtControllersNextTurn
-                && ReferenceEquals(grant.ExpiryController, controller)
-                && grant.CreatedOnTurn != turnNumber)
-            {
-                grant.Revoke();
-            }
-        }
-
-        var dropped = _effects.RemoveAll(e =>
-        {
-            if (!e.ExpiresAtControllersNextTurn) return false;
-            if (!ReferenceEquals(e.ExpiryController, controller)) return false;
-            // Same turn it was created on → its controller's untap already
-            // elapsed; keep it until the NEXT untap.
-            if (e.CreatedOnTurn == turnNumber) return false;
-            e.OnExpired();
-            _eventBus?.Publish(new ContinuousEffectRemovedEvent(e));
-            return true;
-        });
+        // An effect made on this turn stays: its controller's untap had already
+        // passed, so it lasts until the next one.
+        var dropped = Drop(e => e.ExpiresAtControllersNextTurn
+            && ReferenceEquals(e.ExpiryController, controller)
+            && e.CreatedOnTurn != turnNumber);
 
         if (dropped > 0)
         {
             _cache.Clear();
             _ptCache.Clear();
+            _typesCache.Clear();
             BumpGeneration();
         }
     }
 
     /// <summary>
-    /// CR 613.1f — reconcile every active <see cref="GrantAbilityEffect"/>
-    /// against the current battlefield state. A grant is revoked when its
-    /// source has been Humility-stripped (source is in
-    /// <paramref name="strippedCreatures"/>) or when its current target is
-    /// stripped; otherwise <see cref="GrantAbilityEffect.Sync"/> ensures the
-    /// granted ability sits on the live bearer.
+    /// CR 613.1f, 611.3a — puts the ability objects of every grant on the
+    /// permanents that have the ability now, and takes them off the others.
+    /// The layer passes call it; a caller that changed an attachment and reads
+    /// a permanent's ability list with no pass between may too.
     /// </summary>
+    public void SyncAbilityGrants() => SyncAbilityGrants(ComputeStrippedSet());
+
     private void SyncAbilityGrants(HashSet<Creature> strippedCreatures)
     {
-        foreach (var grant in _effects.OfType<GrantAbilityEffect>())
+        if (_observing) return; // it changes the bearers: not from a watcher
+        Dictionary<Permanent, Majik.Core.Layers.Timestamp>? removals = null;
+        var removalsRead = false;
+        foreach (var effect in _effects)
         {
-            // Source stripped → grant suppressed (CR 613.8 dependency).
-            if (grant.Source is Creature srcCreature && strippedCreatures.Contains(srcCreature))
-            {
-                grant.Revoke();
-                continue;
-            }
+            if (DefinedEffects.GrantOf(effect) is not { } grant) continue;
+            if (!removalsRead) (removals, removalsRead) = (AbilityRemovals(), true);
+            Sync(effect, grant, strippedCreatures, removals);
+        }
+    }
 
-            // Target stripped → granted ability is removed from the
-            // characteristic ability set (CR 613.6 — strip applies after the
-            // grant within Layer 6; the strip wins).
-            if (grant.GrantedTo is Creature bearerCreature && strippedCreatures.Contains(bearerCreature))
-            {
-                grant.Revoke();
-                continue;
-            }
+    internal void SyncAbilityGrant(ContinuousEffect effect)
+    {
+        if (_observing || DefinedEffects.GrantOf(effect) is not { } grant || !_effects.Contains(effect)) return;
+        Sync(effect, grant, ComputeStrippedSet(), AbilityRemovals());
+    }
 
-            grant.Sync();
-
-            // Re-check target-stripping in case Sync attached to a freshly
-            // resolved bearer that's also under a strip.
-            if (grant.GrantedTo is Creature freshBearer && strippedCreatures.Contains(freshBearer))
-            {
-                grant.Revoke();
-            }
+    private void Sync(
+        ContinuousEffect effect,
+        AbilityGrant grant,
+        HashSet<Creature> strippedCreatures,
+        Dictionary<Permanent, Majik.Core.Layers.Timestamp>? removals)
+    {
+        // CR 613.8 — the effect of a static ability its permanent has lost does not exist.
+        if (!effect.IsLive() || IsLost(effect, strippedCreatures))
+        {
+            grant.RevokeAll();
+            return;
         }
 
-        // CR 613.1f / 611.2c — reconcile every group ability-grant against the
-        // live membership set (Chromatic Lantern: "lands you control have
-        // …"). Members entering / leaving the battlefield are picked up here on
-        // each Compute pass.
-        foreach (var groupGrant in _effects.OfType<GrantAbilityToGroupStaticEffect>())
+        var desired = new List<Permanent>();
+        var data = (IDefinedEffect)effect;
+        switch (data.Def.Affects)
         {
-            groupGrant.Sync();
+            case Majik.Core.Targeting.SourceSelector:
+                Consider(data.Anchor);
+                break;
+            case Majik.Core.Targeting.AttachedToSelector:
+                Consider(data.Anchor?.AttachedTo);
+                break;
+            default:
+                var candidates = grant.Candidates?.Invoke()
+                    ?? new LiveScope(data.Anchor, data.You, this).Players
+                        .SelectMany(p => p.Zones.Battlefield.CardsView.OfType<Permanent>());
+                foreach (var candidate in candidates) Consider(candidate);
+                break;
         }
+        grant.Reconcile(desired);
+
+        void Consider(Permanent? permanent)
+        {
+            if (permanent is not { Zone: Majik.Core.Zones.ZoneType.Battlefield } || !effect.AppliesTo(permanent)) return;
+            // CR 613.7 — "loses all abilities" takes what is earlier; a later grant stays.
+            if (removals is not null && removals.TryGetValue(permanent, out var removed)
+                && (grant.IsCopiedValue || removed.CompareTo(effect.Timestamp) > 0)) return;
+            desired.Add(permanent);
+        }
+    }
+
+    /// <summary>For each permanent that has lost all abilities, when the latest such effect began.</summary>
+    private Dictionary<Permanent, Majik.Core.Layers.Timestamp>? AbilityRemovals()
+    {
+        Dictionary<Permanent, Majik.Core.Layers.Timestamp>? removals = null;
+        foreach (var e in _effects)
+        {
+            if (e is not DefinedEffect { Anchor: { Zone: Majik.Core.Zones.ZoneType.Battlefield } permanent }
+                || !DefinedEffects.RemovesAllAbilities(e)
+                || !e.IsLive()) continue;
+            removals ??= new(ReferenceEqualityComparer.Instance);
+            if (!removals.TryGetValue(permanent, out var seen) || e.Timestamp.CompareTo(seen) > 0)
+                removals[permanent] = e.Timestamp;
+        }
+        return removals;
+    }
+
+    /// <summary>CR 603.10a — the triggered abilities grants have on
+    /// <paramref name="permanent"/> now, for its last known information as it
+    /// leaves the battlefield.</summary>
+    internal IReadOnlyList<GrantedTrigger> GrantedTriggersOf(Permanent permanent)
+    {
+        List<GrantedTrigger>? triggers = null;
+        foreach (var effect in _effects)
+        {
+            if (DefinedEffects.GrantOf(effect) is not { } grant) continue;
+            foreach (var trigger in grant.TriggersOn(permanent)) (triggers ??= []).Add(trigger);
+        }
+        return triggers ?? (IReadOnlyList<GrantedTrigger>)[];
+    }
+
+    /// <summary>
+    /// CR 613.1f, 707.2 — where each keyword and ability of <paramref name="permanent"/>
+    /// comes from, as the layers have it now: native (its copiable values: printed, or
+    /// copied) or added by an effect, with the object that effect came from. The
+    /// keywords are answered by the pass that works them out
+    /// (<see cref="KeywordSet.Applying"/>); the ability objects by the grant that put
+    /// each on the permanent. A grant a copy effect makes is native (CR 707.2); a
+    /// keyword object a grant adds takes its keyword's origin, so a keyword printed
+    /// and granted is native.
+    /// </summary>
+    public AbilityOrigins OriginsOf(Permanent permanent)
+    {
+        ArgumentNullException.ThrowIfNull(permanent);
+        var keywords = Compute(permanent).Keywords.Added;
+        Dictionary<IAbility, AbilityOrigin>? objects = null;
+        foreach (var effect in _effects)
+        {
+            if (DefinedEffects.GrantOf(effect) is not { IsCopiedValue: false } grant) continue;
+            foreach (var ability in grant.On(permanent))
+            {
+                var origin = ability is KeywordAbility keyword
+                    ? (keywords.TryGetValue(keyword.Keyword, out var added) ? added : null)
+                    : effect.Origin;
+                if (origin is null) continue;
+                (objects ??= new(ReferenceEqualityComparer.Instance)).TryAdd(ability, origin);
+            }
+        }
+        return new AbilityOrigins(keywords, (IReadOnlyDictionary<IAbility, AbilityOrigin>?)objects ?? AbilityOrigins.None.Objects);
+    }
+
+    /// <summary>The ability objects on <paramref name="permanent"/> that grants put there.</summary>
+    internal HashSet<IAbility>? GrantedAbilityObjects(Permanent permanent)
+    {
+        HashSet<IAbility>? granted = null;
+        foreach (var effect in _effects)
+        {
+            if (DefinedEffects.GrantOf(effect)?.On(permanent) is not { Count: > 0 } abilities) continue;
+            (granted ??= new(ReferenceEqualityComparer.Instance)).UnionWith(abilities);
+        }
+        return granted;
     }
 
     /// <summary>
     /// CR 509.1b — return true iff every active
-    /// <see cref="CantBeBlockedExceptByEffect"/> whose source is
+    /// <see cref="RuleEffects.BlockableOnlyBy"/> effect of
     /// <paramref name="attacker"/> accepts <paramref name="blocker"/>.
     /// Multiple such effects intersect (any single rejecting effect forbids
     /// the block). Returns true when no restriction is registered.
@@ -1048,17 +1321,17 @@ public sealed class ContinuousEffectsService
         if (blocker == null) throw new ArgumentNullException(nameof(blocker));
         foreach (var e in _effects)
         {
-            if (e is not CantBeBlockedExceptByEffect r) continue;
+            if (e is not DefinedEffect { Rule.Blockers: { } allowed } r) continue;
             if (!r.IsLive()) continue;
-            if (!ReferenceEquals(r.SourceCard, attacker)) continue;
-            if (!r.AllowedBlockerPredicate(blocker)) return false;
+            if (!ReferenceEquals(r.Anchor, attacker)) continue;
+            if (!allowed(blocker)) return false;
         }
         return true;
     }
 
     /// <summary>
-    /// True iff any registered <see cref="CombatRestrictionEffect"/> matches
-    /// <paramref name="restriction"/> and either targets
+    /// True iff any registered <see cref="RuleEffects.Cant(CombatRestriction, Permanent?, bool)"/>
+    /// effect matches <paramref name="restriction"/> and either targets
     /// <paramref name="creature"/> directly or has no target (a mass effect
     /// applying to every creature). Consulted by the combat validator
     /// before accepting an attack / block declaration.
@@ -1075,51 +1348,33 @@ public sealed class ContinuousEffectsService
 
     /// <summary>
     /// <see cref="Permanent"/> overload of
-    /// <see cref="HasRestriction(Creature, CombatRestriction)"/> so an animated
-    /// NON-creature combatant (a manland — deferral
-    /// <c>animated-noncreature-as-combatant</c>) can be checked for per-turn
-    /// attack/block restrictions. A real <see cref="Creature"/> routes to the
-    /// full check (including the <see cref="Creature"/>-typed dynamic predicate);
-    /// a non-Creature permanent matches only direct-target / mass restrictions
-    /// (the predicate family — Ensnaring Bridge etc. — is creature-power-keyed
-    /// and does not apply to lands).
+    /// <see cref="HasRestriction(Creature, CombatRestriction)"/>: an animated
+    /// non-Creature combatant (a manland, an earthbended land) is checked for
+    /// every restriction a creature is, the predicate family (Ensnaring Bridge)
+    /// included, with its power read through the layers (#4352).
     /// </summary>
     public bool HasRestriction(Permanent permanent, CombatRestriction restriction)
     {
         if (permanent == null) throw new ArgumentNullException(nameof(permanent));
-        if (permanent is Creature creature) return HasRestriction(creature, restriction);
         foreach (var e in _effects)
         {
-            if (e is not CombatRestrictionEffect r) continue;
-            if (!r.IsLive()) continue;
-            if (r.Restriction != restriction) continue;
-            if (r.Predicate != null) continue; // Creature-typed; N/A to a non-creature
-            if (r.Target == null || ReferenceEquals(r.Target, permanent)) return true;
+            if (MatchesCombatRestriction(e, permanent, restriction)) return true;
         }
         return false;
     }
 
-    /// <summary>True iff <paramref name="effect"/> is an active
-    /// <see cref="CombatRestrictionEffect"/> of the queried
-    /// <paramref name="restriction"/> kind that applies to
+    /// <summary>True iff <paramref name="effect"/> is an active effect of the
+    /// queried <paramref name="restriction"/> that reaches
     /// <paramref name="creature"/> — either via its dynamic predicate
     /// (Ensnaring Bridge), a direct target match, or a mass effect
-    /// (no target).</summary>
+    /// (no target). #4352 — any permanent: a land animated into a creature
+    /// is restricted like any other creature (CR 508.1c, 509.1b).</summary>
     private static bool MatchesCombatRestriction(
-        ContinuousEffect effect, Creature creature, CombatRestriction restriction)
-    {
-        if (effect is not CombatRestrictionEffect r) return false;
-        if (!r.IsLive()) return false;
-        if (r.Restriction != restriction) return false;
-        // Predicate mode (Ensnaring Bridge): evaluate against the queried
-        // creature directly so dynamic conditions (power > controller's
-        // hand size, etc.) are recomputed every validation pass.
-        if (r.Predicate != null)
-        {
-            return r.Predicate(creature);
-        }
-        return r.Target == null || ReferenceEquals(r.Target, creature);
-    }
+        ContinuousEffect effect, Permanent creature, CombatRestriction restriction) =>
+        DefinedEffects.RuleOf(effect) is { } rule
+        && rule == RuleEffects.ChangeFor(restriction)
+        && effect.IsLive()
+        && effect.AppliesTo(creature);
 
     /// <summary>
     /// CR 305.7 — true while an effect sets <paramref name="permanent"/>'s land
@@ -1137,21 +1392,38 @@ public sealed class ContinuousEffectsService
         ArgumentNullException.ThrowIfNull(permanent);
         foreach (var e in _effects)
         {
-            if (e is not SetSubtypesEffect set) continue;
-            if (!set.Category.SetEquals(Majik.Core.Cards.Types.LandSubtypes.All)) continue;
-            if (!set.IsLive() || !set.AppliesTo(permanent)) continue;
+            if (e is not IDefinedEffect data || !SetsLandTypes(data.Def)) continue;
+            if (!e.IsLive() || !e.AppliesTo(permanent)) continue;
             return true;
         }
         return false;
     }
+
+    private static bool SetsLandTypes(Majik.Core.Layers.ContinuousEffectDef def)
+    {
+        foreach (var part in def.Parts)
+            if (part is Majik.Core.Layers.LayerPart.Type { Change: Majik.Core.Layers.TypeChange.SetLandSubtypes }) return true;
+        return false;
+    }
+
+    /// <summary>The card types the layers start from (CR 613.1), for the filter of
+    /// an effect of layer 4 or earlier (<see cref="LiveScope.BeforeTypeLayer"/>).</summary>
+    internal static bool SeedHasType(Card card, Majik.Core.Cards.Types.CardType type) =>
+        card is Permanent { IsFaceDown: true }
+            ? type == Majik.Core.Cards.Types.CardType.Creature
+            : card.CardTypes.Contains(type);
+
+    /// <summary><see cref="SeedHasType"/> for a subtype.</summary>
+    internal static bool SeedHasSubtype(Card card, Majik.Core.Cards.Types.CardSubtype subtype) =>
+        card is not Permanent { IsFaceDown: true } && card.Subtypes.Contains(subtype);
     /// <summary>
     /// CR 602.5 / 605.1a — true iff any registered
-    /// <see cref="ActivationRestrictionEffect"/> matches
+    /// <see cref="RuleEffects.CantActivate"/> effect reaches
     /// <paramref name="permanent"/>. Consulted by the activation path
     /// before pushing an ability to the stack.
     ///
     /// When <paramref name="isManaAbility"/> is true, restrictions whose
-    /// <see cref="ActivationRestrictionEffect.ExcludesManaAbilities"/> is
+    /// <c>ExcludesManaAbilities</c> is
     /// true do not match — mana abilities (CR 605) bypass the "can't
     /// activate non-mana abilities" lockout.
     /// </summary>
@@ -1160,19 +1432,19 @@ public sealed class ContinuousEffectsService
         if (permanent == null) throw new ArgumentNullException(nameof(permanent));
         foreach (var e in _effects)
         {
-            if (e is not ActivationRestrictionEffect r) continue;
-            if (!r.IsLive()) continue;
-            if (isManaAbility && r.ExcludesManaAbilities) continue;
-            if (r.Target == null || ReferenceEquals(r.Target, permanent)) return true;
+            if (DefinedEffects.RuleOf(e) is not Majik.Core.Layers.RuleChange.CantActivate rule) continue;
+            if (!e.IsLive()) continue;
+            if (isManaAbility && rule.ExcludesManaAbilities) continue;
+            if (e.AppliesTo(permanent)) return true;
         }
         return false;
     }
 
     /// <summary>
     /// CR 205.4 / CR 613.1d — current (effective) supertype set of a
-    /// permanent after the Layer-4 type-changing pass, including any active
-    /// <see cref="GrantSupertypeEffect"/> (e.g. the Ring-bearer "is legendary"
-    /// clause). Mirrors the <c>Compute(perm).Colors</c> read behind
+    /// permanent after the Layer-4 type-changing pass, including a granted
+    /// one (<see cref="TypeEffects.GrantSupertype(Permanent, Majik.Core.Cards.Types.CardSupertype)"/>, the
+    /// Ring-bearer "is legendary" clause). Mirrors the <c>Compute(perm).Colors</c> read behind
     /// <see cref="Permanent.GetEffectiveColors"/>: it runs the full layer
     /// pipeline and returns the resulting supertype set. The legend-rule and
     /// other supertype-sensitive SBAs read through this so a granted
@@ -1187,7 +1459,7 @@ public sealed class ContinuousEffectsService
     /// <summary>
     /// CR 707.2 / CR 613.2 (Layer 1) — current (effective) NAME of a permanent
     /// after the copy-effect pass, including any active
-    /// <see cref="CopyCharacteristicsEffect"/> (so a clone of a permanent named
+    /// <see cref="CopyEffects"/> (so a clone of a permanent named
     /// X reports "X"). Mirrors <see cref="EffectiveSupertypes"/> and the
     /// <c>Compute(perm).Colors</c> read behind
     /// <see cref="Permanent.GetEffectiveColors"/>: it runs the full layer
@@ -1214,28 +1486,25 @@ public sealed class ContinuousEffectsService
     }
 
     /// <summary>
-    /// CR 205.3 / CR 613.1d — the EFFECTIVE subtype set of a permanent after
-    /// the Layer-4 type-changing pass. Mirrors <see cref="EffectiveSupertypes"/>
-    /// and the <c>Compute(perm).Colors</c> read behind
-    /// <see cref="Permanent.GetEffectiveColors"/>: it runs the full layer
-    /// pipeline and returns the resulting subtype set, so a granted creature
-    /// type (Changeling printed-subtype stamping, a "becomes a Dragon" Layer-4
-    /// effect) is honoured. Read by protection-from-subtype
-    /// (<see cref="Majik.Core.Rules.Protection.HasProtectionFromSubtype"/>) so a
-    /// creature animated into a Demon/Dragon is correctly blocked by
-    /// Baneslayer Angel's protection.
+    /// CR 205.3 / CR 613.1d — the subtypes of <paramref name="perm"/> after the
+    /// copy (1) and type-changing (4) layers, so a granted or set subtype (a
+    /// "becomes a Dragon" effect, Blood Moon's Mountain, a copy's creature
+    /// types) is honoured. Subtypes are settled by layer 4 (CR 613.1d), so like
+    /// <see cref="EffectiveTypes"/> the read stops there: an effect of a later
+    /// layer ("other Elves you control get +1/+1", layer 7c) may ask it about
+    /// the object it is deciding on without re-entering its own pass (CR 613.8).
     /// </summary>
     public IReadOnlySet<Majik.Core.Cards.Types.CardSubtype> EffectiveSubtypes(Permanent perm)
     {
         if (perm == null) throw new ArgumentNullException(nameof(perm));
-        return Compute(perm).Subtypes;
+        return TypeLine(perm).subtypes;
     }
 
     /// <summary>
     /// CR 613.1f / 613.8 — the EFFECTIVE keyword set of a creature after the
     /// Layer-6 (ability-adding/removing) pass, computed WITHOUT running the
     /// Layer-7 P/T pass. Used by keyword-gated anthems
-    /// (<see cref="LordStaticEffect"/> with a <c>matchingKeyword</c>):
+    /// (<see cref="Majik.Core.Effects.PtEffects.Lord"/> with a <c>matchingKeyword</c>):
     /// "Other creatures you control with flying get +1/+1" reads each
     /// candidate's POST-Layer-6 keywords (so a creature GRANTED flying counts)
     /// to decide whether the Layer-7c boost applies.
@@ -1255,11 +1524,11 @@ public sealed class ContinuousEffectsService
     /// <para>Honours Layer-6 strips (Humility-class) and grant reconciliation
     /// exactly as <see cref="Compute(Permanent)"/> does: it shares
     /// <see cref="ComputeStrippedSet"/> + <see cref="SyncAbilityGrants"/> and
-    /// the same stripped-source suppression filter. NOT memoized (the layered
+    /// <see cref="IsLost"/>. NOT memoized (the layered
     /// cache stores the full-pipeline result); the cost is a single bounded
     /// pass over the active effects, called only by keyword-gated anthems.</para>
     /// </summary>
-    public IReadOnlySet<string> EffectiveKeywords(Creature creature)
+    public IReadOnlySet<string> EffectiveKeywords(Permanent creature)
     {
         if (creature == null) throw new ArgumentNullException(nameof(creature));
         if (!EnterPass(creature, PassKind.Keywords)) return SeedPrintedCharacteristics(creature).Keywords;
@@ -1267,35 +1536,41 @@ public sealed class ContinuousEffectsService
         finally { ExitPass(creature, PassKind.Keywords); }
     }
 
-    private IReadOnlySet<string> EffectiveKeywordsCore(Creature creature)
+    private IReadOnlySet<string> EffectiveKeywordsCore(Permanent creature)
     {
         var chars = SeedPrintedCharacteristics(creature);
+        var counters = KeywordCounters.On(creature);
 
-        if (_effects.Count == 0) return chars.Keywords;
+        if (_effects.Count == 0)
+        {
+            counters.ApplyRest(chars);
+            return chars.Keywords;
+        }
 
         var stripped = ComputeStrippedSet();
         SyncAbilityGrants(stripped);
 
         var applicable = _effects
-            .Where(e => e.ChangesCharacteristics && (int)e.Layer <= (int)Layer.Abilities)
+            .Where(e => e.ChangesCharacteristics
+                        && ((int)e.Layer <= (int)Layer.Abilities || e.GrantsAbilitiesBeforeItsLayer))
             .Where(e => e.IsLive() && e.AppliesTo(creature))
-            .Where(e => e is LoseAllAbilitiesEffect
-                        || e.Source is not Creature src
-                        || !stripped.Contains(src))
+            .Where(e => !IsLost(e, stripped))
             .ToList();
 
         var byLayer = applicable
-            .GroupBy(e => (int)e.Layer)
+            .GroupBy(e => (int)(e.GrantsAbilitiesBeforeItsLayer ? Layer.Abilities : e.Layer))
             .OrderBy(g => g.Key);
 
         foreach (var group in byLayer)
         {
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
-                effect.Apply(chars);
+                if (group.Key == (int)Layer.Abilities) counters.ApplyBefore(chars, effect.Timestamp);
+                effect.ApplyIn((Layer)group.Key, chars);
             }
         }
 
+        counters.ApplyRest(chars);
         return chars.Keywords;
     }
 
@@ -1334,15 +1609,13 @@ public sealed class ContinuousEffectsService
 
         if (_effects.Count == 0) return chars.Colors;
 
-        var stripped = ComputeStrippedSet();
-        SyncAbilityGrants(stripped);
+        SyncAbilityGrants();
 
+        // CR 613.6 — no strip filter: an effect that applies before layer 6
+        // applies even if that layer then removes the ability generating it.
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics && (int)e.Layer <= (int)Layer.Color)
             .Where(e => e.IsLive() && e.AppliesTo(perm))
-            .Where(e => e is LoseAllAbilitiesEffect
-                        || e.Source is not Creature src
-                        || !stripped.Contains(src))
             .ToList();
 
         var byLayer = applicable
@@ -1361,17 +1634,94 @@ public sealed class ContinuousEffectsService
     }
 
     /// <summary>
-    /// CR 613.2 — current controller of a permanent after applying any
-    /// active Layer 2 control-change effects (latest-timestamp wins). Falls
-    /// back to <see cref="Permanent.Controller"/> when no override is active.
+    /// CR 613.1a-d / 613.8 — the card types of <paramref name="perm"/> after the
+    /// copy (1) and type-changing (4) layers, computed WITHOUT running layers 5-7
+    /// and without reconciling ability grants (#4352).
+    ///
+    /// <para>This is the read for "is this object a creature?" asked by anything
+    /// that is itself part of a later layer: an anthem or a pump deciding whether
+    /// it applies (layer 7c), or a group ability grant ("creatures you control
+    /// with +1/+1 counters on them have …", layer 6) deciding its bearers. Under
+    /// CR 613.8 such an effect depends on the type-changing effects, which
+    /// therefore apply first; the layer-4 result is exactly what it needs.
+    /// Reading the full <see cref="Compute(Permanent)"/> instead re-entered the
+    /// pass it is part of: the full pass reconciles every group grant
+    /// (<see cref="SyncAbilityGrants"/>), the grant's scope asked each candidate
+    /// for its full characteristics, and that nested pass reconciled the grant
+    /// again. This pass applies only layers 1-4 and never reconciles grants, so
+    /// it cannot recurse into a later layer.</para>
+    ///
+    /// <para>CR 613.6: a type-changing effect that applies in layer 4 keeps
+    /// applying even if a later layer removes the ability that generated it, so
+    /// no layer-6 ability-strip filter is applied here. Served from the full
+    /// layered cache when it is fresh; otherwise memoized against the same
+    /// generation counter.</para>
+    /// </summary>
+    public IReadOnlySet<Majik.Core.Cards.Types.CardType> EffectiveTypes(Permanent perm)
+    {
+        if (perm == null) throw new ArgumentNullException(nameof(perm));
+        return TypeLine(perm).types;
+    }
+
+    /// <summary>The type line after layers 1-4, by permanent, for the
+    /// generation it was computed in.</summary>
+    private Dictionary<Permanent, (long gen, IReadOnlySet<Majik.Core.Cards.Types.CardType> types, IReadOnlySet<Majik.Core.Cards.Types.CardSubtype> subtypes)> _typesCache
+        = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>
+    /// CR 613.1a-d — the type line (card types and subtypes) after the copy (1)
+    /// and type-changing (4) layers, the one read behind
+    /// <see cref="EffectiveTypes"/> and <see cref="EffectiveSubtypes"/>: the full
+    /// layered result when it is fresh, else the memoized layers 1-4 pass. A read
+    /// made from inside that pass for the same permanent (a layer-4 effect asking
+    /// about the object it is deciding on) answers with the printed type line.
+    /// </summary>
+    private (IReadOnlySet<Majik.Core.Cards.Types.CardType> types, IReadOnlySet<Majik.Core.Cards.Types.CardSubtype> subtypes) TypeLine(Permanent perm)
+    {
+        var gen = _generation;
+        if (_cache.TryGetValue(perm, out var full) && full.gen == gen) return (full.chars.Types, full.chars.Subtypes);
+        if (_typesCache.TryGetValue(perm, out var cached) && cached.gen == gen) return (cached.types, cached.subtypes);
+        if (!EnterPass(perm, PassKind.Types))
+        {
+            var printed = SeedPrintedCharacteristics(perm);
+            return (printed.Types, printed.Subtypes);
+        }
+        try
+        {
+            var chars = TypeLineCore(perm);
+            _typesCache[perm] = (gen, chars.Types, chars.Subtypes);
+            return (chars.Types, chars.Subtypes);
+        }
+        finally { ExitPass(perm, PassKind.Types); }
+    }
+
+    private PermanentCharacteristics TypeLineCore(Permanent perm)
+    {
+        var chars = SeedPrintedCharacteristics(perm);
+        if (_effects.Count == 0) return SettleCreatureTypes(chars);
+
+        var typeLayers = _effects
+            .Where(e => e.ChangesCharacteristics && (e.Layer == Layer.Copy || e.Layer == Layer.Type))
+            .Where(e => e.IsLive() && e.AppliesTo(perm))
+            .ToList();
+        foreach (var group in typeLayers.GroupBy(e => (int)e.Layer).OrderBy(g => g.Key))
+        {
+            foreach (var effect in TopoSortByDependencies(group.ToList()))
+            {
+                effect.Apply(chars);
+            }
+        }
+        return SettleCreatureTypes(chars);
+    }
+
+    /// <summary>
+    /// CR 613.1b — the controller of a permanent. A control-changing effect
+    /// (<see cref="ControlEffects"/>) sets <see cref="Permanent.Controller"/>
+    /// itself, so there is no second answer to compute here.
     /// </summary>
     public Player EffectiveController(Permanent perm)
     {
         if (perm == null) throw new ArgumentNullException(nameof(perm));
-        var swap = _effects.OfType<ControlChangeEffect>()
-            .Where(e => e.IsLive() && ReferenceEquals(e.Target, perm))
-            .OrderByDescending(e => e.Timestamp)
-            .FirstOrDefault();
-        return swap?.NewController ?? perm.Controller!;
+        return perm.Controller!;
     }
 }

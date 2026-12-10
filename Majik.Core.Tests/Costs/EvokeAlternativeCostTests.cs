@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -16,8 +17,9 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class EvokeAlternativeCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── Pure-mana evoke (Mulldrifter style) ──────────────────────────────────
 
@@ -92,19 +94,19 @@ public class EvokeAlternativeCostTests
     }
 
     [Fact]
-    public void Pitch_CanCastFor_SpellNotInHand_False()
+    public void Pitch_CanCastFor_SpellNotInHand_LeavesTheZoneToCastFrom()
     {
-        // Evoke must be announced from hand (CR 601.2).
+        // #5246: evoke no longer judges the zone; CastFrom does (CR 601.3), and any
+        // zone the player may cast from allows the alternative cost (CR 118.9a, 601.2b).
+        // A graveyard cast with no permission is refused in CastOptionsInAGameTests.
         var solitude = MakeCreatureInHand(_alice, "Solitude", "{3}{W}{W}", 3, 2);
         // Move spell out of hand to simulate Solitude in graveyard.
-        _alice.Zones.Hand.RemoveCard(solitude);
-        _alice.Zones.Graveyard.AddCard(solitude);
-        solitude.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(solitude, ZoneType.Hand, ZoneType.Graveyard);
 
         var pitch = MakeCreatureInHand(_alice, "Savannah Lions", "{W}", 2, 1);
         var cost = new EvokeAlternativeCost(ManaCost.Zero, ManaColor.White, pitch);
 
-        cost.CanCastFor(solitude, _alice).Should().BeFalse();
+        cost.CanCastFor(solitude, _alice).Should().BeTrue();
     }
 
     [Fact]
@@ -129,9 +131,7 @@ public class EvokeAlternativeCostTests
         var solitude = MakeCreatureInHand(_alice, "Solitude", "{3}{W}{W}", 3, 2);
         var pitch = MakeCreatureInHand(_alice, "Savannah Lions", "{W}", 2, 1);
         // Pre-move the pitched card out of hand (rare interaction).
-        _alice.Zones.Hand.RemoveCard(pitch);
-        _alice.Zones.Graveyard.AddCard(pitch);
-        pitch.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(pitch, ZoneType.Hand, ZoneType.Graveyard);
 
         var cost = new EvokeAlternativeCost(ManaCost.Zero, ManaColor.White, pitch);
         var act = () => cost.PayAtCast(solitude, _alice);
@@ -163,11 +163,10 @@ public class EvokeAlternativeCostTests
 
     // ── Helpers ──────────────────────────────────────────────────────────────
 
-    private static Creature MakeCreatureInHand(Player owner, string name, string cost, int power, int toughness)
+    private Creature MakeCreatureInHand(Player owner, string name, string cost, int power, int toughness)
     {
         var c = new Creature(name, cost, power, toughness) { Owner = owner };
-        c.SetZone(ZoneType.Hand);
-        owner.Zones.Hand.AddCard(c);
+        _game.Place(owner, c, ZoneType.Hand);
         return c;
     }
 }

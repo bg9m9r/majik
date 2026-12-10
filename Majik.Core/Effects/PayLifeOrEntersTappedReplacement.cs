@@ -12,25 +12,23 @@ namespace Majik.Core.Effects;
 /// enters tapped." On the async zone-move path (a land played from hand,
 /// including the back face of a modal double-faced card) the controller's
 /// agent is asked through the resolution context, so a remote seat gets a
-/// yes/no prompt. The synchronous path keeps the card's own
-/// <c>entersUntappedIf</c> predicate, which cannot await a prompt.
+/// yes/no prompt. #4710 — a move that cannot ask (the synchronous
+/// <see cref="Majik.Core.Services.ZoneService.MoveCard"/>) takes the "if you
+/// don't" branch: it enters tapped, no life is paid, and the skipped choice is
+/// reported (#4142). Nothing blocks on a prompt.
 /// </summary>
 public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMoveIntent>
 {
     private readonly ICard _land;
     private readonly int _life;
-    private readonly Func<Player, ICard, bool> _syncEntersUntappedIf;
 
     /// <param name="land">The land this replacement is bound to.</param>
     /// <param name="life">The life paid for it to enter untapped.</param>
-    /// <param name="syncEntersUntappedIf">The decision on the synchronous move
-    /// path (no resolution context to prompt on).</param>
-    public PayLifeOrEntersTappedReplacement(ICard land, int life, Func<Player, ICard, bool> syncEntersUntappedIf)
+    public PayLifeOrEntersTappedReplacement(ICard land, int life)
     {
         _land = land ?? throw new ArgumentNullException(nameof(land));
         if (life < 1) throw new ArgumentOutOfRangeException(nameof(life));
         _life = life;
-        _syncEntersUntappedIf = syncEntersUntappedIf ?? throw new ArgumentNullException(nameof(syncEntersUntappedIf));
     }
 
     public bool OneShot => false;
@@ -47,9 +45,20 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
         var controller = intent.Controller ?? _land.Owner;
-        if (controller is null) return intent with { EntersTapped = true };
-        return _syncEntersUntappedIf(controller, _land) ? intent : intent with { EntersTapped = true };
+        // #4710 — no context to ask on: CR 614.1c "if you don't, it enters
+        // tapped". The skipped choice is reported (#4142).
+        if (controller is not null)
+            Majik.Core.Services.ZoneServiceRegistry.Get(controller)?.ReportChoiceSkipped(_land, this);
+        return intent with { EntersTapped = true };
     }
+
+    /// <summary>What <see cref="Replace"/> would do, without reporting.</summary>
+    public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { EntersTapped = true };
+
+    /// <summary>#4710 — not asked: "if you don't, it enters tapped" (CR 614.1c).</summary>
+    public ZoneMoveIntent? IfNotAsked(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+        intent with { EntersTapped = true };
 
     public async ValueTask<ZoneMoveIntent?> ReplaceAsync(
         ZoneMoveIntent intent, IReadOnlyList<object> history, ResolutionContext ctx)
@@ -58,17 +67,15 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
         // CR 119.4 — a player can pay life only up to their life total.
         if (controller is null || !Majik.Core.Rules.LifePayment.CanPay(controller, _life)) return intent with { EntersTapped = true };
 
-        var agent = ctx.AgentFor(controller);
-        if (agent is null) return intent with { EntersTapped = true };
+        var decisions = ctx.DecisionsOf(controller);
+        if (decisions is null) return intent with { EntersTapped = true };
 
         bool pay;
         try
         {
-            pay = await agent.ChooseYesNoAsync(
-                ctx: ctx.Game,
-                question: $"Pay {_life} life for {_land.Name} to enter untapped?",
-                sourceCardName: _land.Name,
-                ct: ctx.Ct).ConfigureAwait(false);
+            pay = await Majik.Core.Decisions.EffectQuestions.AsEntersAsync(
+                decisions, controller, ctx.Game, $"Pay {_life} life for {_land.Name} to enter untapped?",
+                _land.Name, ctx.Ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -82,9 +89,10 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
 
         if (!pay) return intent with { EntersTapped = true };
 
-        // CR 118.8 / 119.4 — the life is paid; publish the payment.
-        controller.LoseLife(_life);
-        EventBusRegistry.Get(controller)?.Publish(new LifePaidEvent(controller, _life, wasCost: true));
-        return intent with { EntersTapped = false };
+        // CR 118.8 / 119.4 — the life is paid.
+        Majik.Core.Primitives.Fx.PayLife(controller, _life);
+        // Paying only avoids this land's own "enters tapped": an effect that
+        // puts it onto the battlefield tapped, or another replacement, stands.
+        return intent;
     }
 }

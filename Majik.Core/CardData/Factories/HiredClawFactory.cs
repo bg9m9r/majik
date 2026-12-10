@@ -63,12 +63,8 @@ namespace Majik.Core.CardData.Factories;
 ///     and the live driver both supply a GameContext), so the gate WORKS on the
 ///     production routed build — unlike the old build-time <c>opponentResolver</c>,
 ///     which was null on prod and made the ability permanently un-activatable.
-///   * <b>"only once each turn" (CR 602.5e)</b> — an <c>int[1]{0}</c> per-turn
-///     lock folded into the same context-aware gate, flipped to 1 by the
-///     resolve body and reset to 0 by a <see cref="TurnStartedEvent"/> handler
-///     (CR 500.1). Same lock shape as <see cref="WirewoodSymbioteFactory"/>,
-///     but folded into the activation gate rather than a cost because the cost
-///     here is plain mana.
+///   * <b>"only once each turn" (CR 602.5b)</b> —
+///     <see cref="ActivatedAbility.OnceEachTurn"/>.
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Trigger-on-stack targeting</b>: the attack trigger's target opponent
@@ -88,40 +84,7 @@ public static class HiredClawFactory
     /// <summary>CR 121.1 — counters added per activation.</summary>
     public const int CounterAmount = 1;
 
-    /// <summary>
-    /// Construct Hired Claw with no live runtime services. This is the overload
-    /// <see cref="NamedCardFactory"/> dispatches to on the production routed
-    /// build. Both abilities are fully live on prod: the attack-trigger damage
-    /// reads its target off the trigger's <c>ChosenTargets</c> (falling back to
-    /// the first live opponent off <see cref="ContextOpponents.Of"/>) at
-    /// resolution, and the +1/+1 ability's "an opponent lost life this turn"
-    /// gate reads the opponent set off the live
-    /// <see cref="Majik.Core.Game.GameContext"/> the engine threads into the
-    /// activation check — neither depends on a build-time resolver any longer.
-    /// (The once-per-turn lock is only reset when an event bus is supplied;
-    /// see the multi-arg overload.)
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, eventBus: null, triggers: null, replacements: null);
-
-    /// <summary>
-    /// Construct Hired Claw with optional runtime services.
-    /// </summary>
-    /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="eventBus">When supplied, a <see cref="TurnStartedEvent"/>
-    /// handler resets the once-per-turn activation lock (CR 500.1), and the
-    /// +1/+1 counter placement publishes <see cref="CounterAddedEvent"/>.</param>
-    /// <param name="triggers">TriggerManager the attack trigger registers with
-    /// so it surfaces as pending. May be null — the trigger is still attached
-    /// to the card shape.</param>
-    /// <param name="replacements">Optional <see cref="ReplacementBus"/> routed
-    /// through <see cref="CountersService.Add"/> for the +1/+1 placement
-    /// (Hardened Scales / Doubling Season — CR 614).</param>
-    public static Creature Create(
-        Player owner,
-        IEventBus? eventBus,
-        TriggerManager? triggers,
-        ReplacementBus? replacements)
+    public static Creature Create(Player owner)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -131,18 +94,15 @@ public static class HiredClawFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        BuildAttackTrigger(card, owner, triggers);
-        BuildCounterAbility(card, owner, eventBus, replacements);
+        BuildAttackTrigger(card, owner);
+        BuildCounterAbility(card, owner);
 
         return card;
     }
 
     // --- Attack-with-Lizards trigger (CR 508.1f / 119.3) -------------------
 
-    private static void BuildAttackTrigger(
-        Creature card,
-        Player owner,
-        TriggerManager? triggers)
+    private static void BuildAttackTrigger(Creature card, Player owner)
     {
         // CR 603.1 / CR 508.1f — "Whenever you attack with one or more Lizards,
         // this creature deals 1 damage to target opponent." Fires on
@@ -153,14 +113,11 @@ public static class HiredClawFactory
             $"{CardName}: deal {DamageAmount} damage to target opponent (whenever you attack with one or more Lizards)",
             rc =>
             {
-                // CR 119.3 — damage to a player reduces their life total;
-                // Fx.DealDamage routes Player → Player.LoseLife (CR 119.8).
-                // The target is read off the trigger's ChosenTargets (the prod
-                // async trigger-drain prompts the agent), falling back to the
-                // first live opponent off ContextOpponents.Of — never a captured
-                // build-time resolver, so it is live on the prod routed build.
-                var opponent = ResolveTargetOpponent(attackTrigger, card, owner, rc);
-                if (opponent != null) Fx.DealDamage(opponent, DamageAmount);
+                // CR 119.3 — damage to a player reduces their life total. The
+                // player is the one targeted as the trigger went on the stack;
+                // with no target the ability does nothing (CR 608.2b).
+                var opponent = ContextOpponents.Target(attackTrigger?.ChosenTargets, rc.You(card));
+                if (opponent != null) Fx.DealDamageAny(opponent, DamageAmount, card);
                 return ValueTask.CompletedTask;
             });
 
@@ -173,15 +130,10 @@ public static class HiredClawFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Opponent()),
             });
 
         card.AddAbility(attackTrigger);
-        triggers?.RegisterTriggeredAbility(attackTrigger);
     }
 
     private static bool IsAttackWithLizardsMatch(AttackersDeclaredEvent e, Creature card, Player owner)
@@ -189,66 +141,28 @@ public static class HiredClawFactory
         var controller = card.Controller ?? owner;
         if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;
         // CR 700.2 — "one or more Lizards" satisfies on a count of ≥ 1.
-        foreach (var atk in e.Combat.Attackers)
+        foreach (var atk in e.Combat.AttackingCreatures())
         {
-            if (atk?.Creature == null) continue;
-            if (atk.Creature.HasSubtype(CardSubtype.Lizard)) return true;
+            if (atk == null) continue;
+            if (atk.HasSubtype(CardSubtype.Lizard)) return true;
         }
         return false;
     }
 
-    private static Player? ResolveTargetOpponent(
-        TriggeredAbility? attackTrigger,
-        Creature card,
-        Player owner,
-        ResolutionContext rc)
-    {
-        var controller = card.Controller ?? owner;
-
-        // CR 115 — honour an explicit target if the trigger was dispatched with
-        // one (ChosenTargets[0][0] is the agent-picked opponent).
-        if (attackTrigger != null
-            && attackTrigger.ChosenTargets.Count > 0
-            && attackTrigger.ChosenTargets[0].Count > 0
-            && attackTrigger.ChosenTargets[0][0] is Player chosenPlayer
-            && !ReferenceEquals(chosenPlayer, controller))
-        {
-            return chosenPlayer;
-        }
-
-        // CR 102.1 — fall back to the first live opponent read off the
-        // resolution context (no captured resolver — live on the prod build).
-        return ContextOpponents.Of(rc, controller).FirstOrDefault();
-    }
 
     // --- {1}{R}: +1/+1 counter (CR 602.1 / 121.1 / 602.5c / 602.5e) --------
 
-    private static void BuildCounterAbility(
-        Creature card,
-        Player owner,
-        IEventBus? eventBus,
-        ReplacementBus? replacements)
+    private static void BuildCounterAbility(Creature card, Player owner)
     {
-        // CR 602.5e — "Activate only ... once each turn." Closure shared
-        // between the activation gate and the TurnStartedEvent reset handler.
-        var usedThisTurn = new int[] { 0 };
-
-        // CR 602.5c — "Activate only if an opponent lost life this turn, and
-        // only once each turn." Both riders fold into a single CONTEXT-AWARE
-        // gate evaluated against the live GameContext on every consult — the
-        // opponent set is read off ctx.Opponents (live on prod), not a captured
-        // build-time resolver.
-        bool CanActivate(Majik.Core.Game.GameContext ctx)
-        {
-            if (usedThisTurn[0] != 0) return false; // once-per-turn lock closed.
-            return ctx.Opponents.Any(o => o.LifeLostThisTurn > 0);
-        }
+        // CR 602.5b — "Activate only if an opponent lost life this turn": a
+        // context-aware gate, so the opponent set is read off the live game.
+        static bool CanActivate(Majik.Core.Game.GameContext ctx) =>
+            ctx.Opponents.Any(o => o.LifeLostThisTurn > 0);
 
         // CR 121.1 — "Put a +1/+1 counter on this creature." Routes through
         // CountersService.Add so replacements (Hardened Scales / Doubling
         // Season — CR 614) rewrite the count and the post-commit
-        // CounterAddedEvent publishes. The resolve body also flips the
-        // once-per-turn lock (CR 602.5e).
+        // CounterAddedEvent publishes.
         var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on this creature",
             rc =>
@@ -257,11 +171,8 @@ public static class HiredClawFactory
                     card,
                     CounterType.PlusOnePlusOne,
                     CounterAmount,
-                    ResolvingGame.Replacements(rc, replacements),
-                    ResolvingGame.EventBus(rc, eventBus));
-
-                // CR 602.5e — record this turn's single permitted activation.
-                usedThisTurn[0] = 1;
+                    ResolvingGame.Replacements(rc, null),
+                    ResolvingGame.EventBus(rc, null));
             });
 
         var counterAbility = new ActivatedAbility(
@@ -269,16 +180,11 @@ public static class HiredClawFactory
             controller: owner,
             costs: new ICost[] { new ManaCostCost("{1}{R}") },
             effects: new IEffect[] { counterEffect },
-            canActivateCheckCtx: CanActivate);
+            canActivateCheckCtx: CanActivate)
+        {
+            OnceEachTurn = true,
+        };
 
         card.AddAbility(counterAbility);
-
-        // CR 500.1 — reset the per-turn activation lock at the start of each
-        // turn. Without an event bus the lock stays set after the first
-        // activation (acceptable for shape / single-turn tests).
-        if (eventBus != null)
-        {
-            eventBus.Subscribe<TurnStartedEvent>(_ => usedThisTurn[0] = 0);
-        }
     }
 }

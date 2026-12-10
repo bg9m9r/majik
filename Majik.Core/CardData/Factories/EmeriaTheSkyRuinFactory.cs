@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -163,10 +164,12 @@ public static class EmeriaTheSkyRuinFactory
         // stack-push time and gates at >= 7.
         // ----------------------------------------------------------------
         TriggeredAbility? upkeep = null;
-        var reanimateEffect = new Effect(
+        var reanimateEffect = Effect.WithContext(
             $"{CardName}: return target creature card from your graveyard to the battlefield",
-            () =>
+            rc =>
             {
+                // "You" is the resolving ability's controller (CR 603.3a, #4225).
+                var you = rc.You(land);
                 if (upkeep is null) return;
                 if (upkeep.ChosenTargets.Count == 0) return;
                 if (upkeep.ChosenTargets[0].Count == 0) return;
@@ -175,14 +178,14 @@ public static class EmeriaTheSkyRuinFactory
                 // CR 608.2b — illegal-on-resolution rechecks: still a creature
                 // card in the controller's graveyard.
                 if (target.Zone != ZoneType.Graveyard) return;
-                if (!owner.Zones.Graveyard.ContainsCard(target)) return;
+                if (!you.Zones.Graveyard.ContainsCard(target)) return;
                 if (!target.HasType(CardType.Creature)) return;
 
                 // CR 701.20 — reanimate to the controller's battlefield, routed
                 // through the registered ZoneService so ETB triggers on the
                 // reanimated creature fire (CR 603.6a).
-                var zones = ZoneServiceRegistry.Get(owner);
-                Fx.ReturnFromGraveyardToBattlefield(target, owner, zones);
+                var zones = ZoneServiceRegistry.Get(you);
+                Fx.ReturnFromGraveyardToBattlefield(target, you, zones);
             });
 
         upkeep = new TriggeredAbility(
@@ -190,15 +193,12 @@ public static class EmeriaTheSkyRuinFactory
             controller: owner,
             condition: Triggers.OnStepBegin(owner, StepStateType.Upkeep),
             effects: new IEffect[] { reanimateEffect },
-            interveningIf: () => CountPlains(owner) >= PlainsThreshold,
+            // CR 603.4 / 603.3a (#4225): "you control" is the current controller.
+            interveningIf: () => CountPlains(land.Controller ?? land.Owner!) >= PlainsThreshold,
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target creature card in your graveyard")),
             },
             optionalPrompt: ReanimatePrompt);
 

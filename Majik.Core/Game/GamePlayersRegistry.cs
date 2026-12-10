@@ -17,18 +17,18 @@ namespace Majik.Core.Game;
 /// <c>opponentResolver</c> that the production binder path
 /// (<see cref="Majik.Core.CardData.OracleManaBinder"/>) never supplied — it was
 /// inert in real games. This registry is the mana-ability analogue of
-/// <see cref="Majik.Core.CardData.Factories.ContextOpponents"/>: it reads the
+/// <see cref="Majik.Core.CardData.ContextOpponents"/>: it reads the
 /// opponent set from live game state at activation time instead.
 /// </para>
 ///
 /// <para>
 /// Backed by an <see cref="AmbientRegistryStore{TStore}"/> scoped per-game via
-/// <see cref="GameRegistryScope.PushForGame"/> (installed at game start in
+/// <see cref="Majik.Core.Game.Game.EnterScope"/> (installed at game start in
 /// <c>GameDriver.RunGameAsync</c> / <c>GameFacade</c>, mirroring
 /// <see cref="Majik.Core.Players.Agents.AgentRegistry"/>). The driver/facade
 /// call <see cref="Set"/> with the seated players just after the scope is
 /// installed. Concurrent matches in one process see independent player sets;
-/// a finished match's entry is reclaimed when its scope ends. Outside any game
+/// a finished match's entry is reclaimed with its game. Outside any game
 /// scope (direct-construction unit tests) <see cref="AllPlayers"/> resolves the
 /// process-wide fallback store (empty unless the test installs a scope), so
 /// shape-only mana-ability paths are a safe no-op rather than throwing.
@@ -50,9 +50,12 @@ public static class GamePlayersRegistry
     /// <summary>
     /// Install a fresh per-game store as the ambient store for the current
     /// async flow until the returned scope is disposed. Used at game start so
-    /// concurrent matches are isolated. See <see cref="GameRegistryScope"/>.
+    /// concurrent matches are isolated. See <see cref="Majik.Core.Game.GameRegistries"/>.
     /// </summary>
     public static IDisposable PushScope() => _ambient.Push(new Store());
+
+    /// <summary>Install a game's own store (<see cref="Majik.Core.Game.GameRegistries"/>).</summary>
+    internal static IDisposable PushScope(Store store) => _ambient.Push(store);
 
     /// <summary>Register the live seated players for the active game.</summary>
     public static void Set(IReadOnlyList<Player> players)
@@ -77,9 +80,10 @@ public static class GamePlayersRegistry
 
     /// <summary>
     /// CR 102.1 / 102.4 — every opponent of <paramref name="controller"/> still
-    /// in the game (not the controller, not a player who has left). The
+    /// in the game (not the controller, not a player who has left), in APNAP
+    /// order (CR 101.4). The
     /// mana-ability analogue of
-    /// <see cref="Majik.Core.CardData.Factories.ContextOpponents.Of"/>: reads the
+    /// <see cref="Majik.Core.CardData.ContextOpponents.Of"/>: reads the
     /// live player set off this ambient registry at activation. Returns an empty
     /// sequence when no player set is installed, so an "each opponent" mana-
     /// ability rider is a safe no-op on shape-only paths.
@@ -87,7 +91,7 @@ public static class GamePlayersRegistry
     public static IEnumerable<Player> OpponentsOf(Player controller)
     {
         ArgumentNullException.ThrowIfNull(controller);
-        foreach (var p in AllPlayers)
+        foreach (var p in Services.ApnapOrdering.PlayersThisTurn(AllPlayers))
         {
             if (p == null) continue;
             // CR 102.1 — a player is never their own opponent.

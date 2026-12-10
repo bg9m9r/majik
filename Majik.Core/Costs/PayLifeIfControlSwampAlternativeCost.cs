@@ -66,7 +66,7 @@ public sealed class PayLifeIfControlSwampAlternativeCost : IAlternativeCost
         if (caster == null) return false;
         if (!Majik.Core.Rules.LifePayment.CanPay(caster, LifeAmount)) return false;
         return caster.Zones.Battlefield.GetCards()
-            .Any(c => c.HasType(CardType.Land) && c.HasSubtype(RequiredSubtype));
+            .Any(c => CurrentTypes.HasType(c, CardType.Land) && CurrentTypes.HasSubtype(c, RequiredSubtype));
     }
 
     /// <summary>
@@ -75,17 +75,7 @@ public sealed class PayLifeIfControlSwampAlternativeCost : IAlternativeCost
     /// </summary>
     public void PayAtCast(ICard card, Player caster)
     {
-        if (LifeAmount > 0 && caster != null)
-        {
-            caster.LoseLife(LifeAmount);
-
-            // CR 118.8 — the life is paid as the spell's alternative cost.
-            // Publish a LifePaidEvent (life-payment provenance); best-effort
-            // bus lookup, no IEventBus in scope here (mirrors the shock-land
-            // ETB pay-life publish).
-            Events.EventBusRegistry.Get(caster)?.Publish(
-                new Events.LifePaidEvent(caster, LifeAmount, wasCost: true));
-        }
+        if (caster != null) Majik.Core.Primitives.Fx.PayLife(caster, LifeAmount);
     }
 
     /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>

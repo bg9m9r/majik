@@ -17,6 +17,7 @@ namespace Majik.Core.Tests.CardData.SpellTemplates;
 /// <see cref="ITestOutputHelper"/> for the PR body. The test is always
 /// green so it doesn't gate CI; CI just doesn't care about the number.
 /// </summary>
+[Trait("NotAGuard", "a measurement, asserts nothing about the tree")]
 public class BinderCoverageMeasurementTests
 {
     private readonly ITestOutputHelper _out;

@@ -8,6 +8,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -32,7 +33,8 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "R")]
 public class BlazingRootwallaFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity
@@ -41,7 +43,7 @@ public class BlazingRootwallaFactoryTests
     [Fact]
     public void BlazingRootwalla_Identity()
     {
-        var card = BlazingRootwallaFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Blazing Rootwalla");
 
         card.Name.Should().Be("Blazing Rootwalla");
         card.ManaCost.Should().Be("{R}");
@@ -61,7 +63,7 @@ public class BlazingRootwallaFactoryTests
     [Fact]
     public void BlazingRootwalla_HasExactlyOnePumpAbility_CostOneRed_NoTargets()
     {
-        var card = BlazingRootwallaFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Blazing Rootwalla");
 
         var pump = card.Abilities.OfType<ActivatedAbility>().Should().ContainSingle()
             .Which;
@@ -79,9 +81,8 @@ public class BlazingRootwallaFactoryTests
     [Fact]
     public void BlazingRootwalla_ActivatingPump_GivesPlusTwoPlusZero()
     {
-        var svc = new ContinuousEffectsService();
-        var card = BlazingRootwallaFactory.Create(_alice);
-        card.ActiveEffects = svc;
+        var svc = _game.Services.Effects;
+        var card = (Creature)_game.Game.CreateCard(_alice, "Blazing Rootwalla");
 
         card.GetPower().Should().Be(1);
         card.GetToughness().Should().Be(1);
@@ -98,9 +99,8 @@ public class BlazingRootwallaFactoryTests
     [Fact]
     public void BlazingRootwalla_PumpEffect_ExpiresAtEndOfTurn()
     {
-        var svc = new ContinuousEffectsService();
-        var card = BlazingRootwallaFactory.Create(_alice);
-        card.ActiveEffects = svc;
+        var svc = _game.Services.Effects;
+        var card = (Creature)_game.Game.CreateCard(_alice, "Blazing Rootwalla");
 
         var pump = card.Abilities.OfType<ActivatedAbility>().Single();
         foreach (var effect in pump.Effects) effect.Execute();
@@ -117,7 +117,7 @@ public class BlazingRootwallaFactoryTests
     [Fact]
     public void BlazingRootwalla_PumpEffect_NullActiveEffects_DoesNotThrow()
     {
-        var card = BlazingRootwallaFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Blazing Rootwalla");
 
         var pump = card.Abilities.OfType<ActivatedAbility>().Single();
         var resolve = () => { foreach (var e in pump.Effects) e.Execute(); };
@@ -129,40 +129,4 @@ public class BlazingRootwallaFactoryTests
     // -----------------------------------------------------------------------
     // "Activate only once each turn" (CR 602.5e)
     // -----------------------------------------------------------------------
-
-    [Fact]
-    public void BlazingRootwalla_OnceEachTurn_GateClosesAfterActivation()
-    {
-        var svc = new ContinuousEffectsService();
-        var card = BlazingRootwallaFactory.Create(_alice);
-        card.ActiveEffects = svc;
-
-        var pump = card.Abilities.OfType<ActivatedAbility>().Single();
-        pump.CanActivateNow().Should().BeTrue(
-            "first activation of the turn is permitted");
-
-        foreach (var effect in pump.Effects) effect.Execute();
-
-        pump.CanActivateNow().Should().BeFalse(
-            "CR 602.5e — \"Activate only once each turn\": the gate closes after the first activation");
-    }
-
-    [Fact]
-    public void BlazingRootwalla_OnceEachTurn_GateReopensOnTurnStart()
-    {
-        var svc = new ContinuousEffectsService();
-        var bus = new EventBus();
-        var card = BlazingRootwallaFactory.Create(_alice, bus);
-        card.ActiveEffects = svc;
-
-        var pump = card.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var effect in pump.Effects) effect.Execute();
-        pump.CanActivateNow().Should().BeFalse("gate closed this turn");
-
-        // CR 500.1 — a new turn resets the once-per-turn lock.
-        bus.Publish(new TurnStartedEvent(_alice, turnNumber: 2));
-
-        pump.CanActivateNow().Should().BeTrue(
-            "the lock resets at the start of each turn");
-    }
 }

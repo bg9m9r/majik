@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -51,7 +52,7 @@ public class NeoformTests
             ModeIndex: null,
             X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty,
+            Mana: PaymentPlan.Empty,
             AllPlayers: null,
             ModeIndexes: null,
             AdditionalCostPayments: new IAdditionalCost[] { paidCost });
@@ -257,7 +258,7 @@ public class NeoformTests
         alice.Zones.Library.AddCard(libCreature);
 
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(
             alice, new[] { alice, bob }, alice, 1,

@@ -99,11 +99,11 @@ public static class FearOfMissingOutFactory
         // ----------------------------------------------------------------
         // ETB — "discard a card, then draw a card." (CR 603.2.)
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: discard a card, then draw a card (when this enters)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 701.16 — discard a card. v1 deterministic pick = last in
                 // hand; empty hand discards nothing (CR 608.2b — do as much as
@@ -117,13 +117,7 @@ public static class FearOfMissingOutFactory
                 }
 
                 // CR 121.1 — "then draw a card" (unconditional).
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(controller, top);
+                Fx.DrawCards(controller, 1);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -166,9 +160,9 @@ public static class FearOfMissingOutFactory
                 // land regardless).
                 var chosen = deliriumTrigger?.ChosenTargets;
                 if (chosen is { Count: > 0 } && chosen[0].Count > 0
-                    && chosen[0][0] is Creature target && target.IsTapped)
+                    && chosen[0][0] is Creature target)
                 {
-                    target.Untap();
+                    Majik.Core.Primitives.Fx.Untap(target);
                 }
 
                 // CR 506.4 — "After this phase, there is an additional combat
@@ -192,17 +186,16 @@ public static class FearOfMissingOutFactory
                 // "untap target creature" — any creature on the battlefield
                 // (CR 115). MinTargets 0 so the additional-combat half still
                 // lands when there is no creature to untap.
-                new TargetRequest(
-                    Description: "target creature to untap",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature to untap",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Cast<object>()
+                            .ToList(),
+                        min: 0, max: 1),
+                    BotIntent.Buff),
             });
 
         card.AddAbility(deliriumTrigger);

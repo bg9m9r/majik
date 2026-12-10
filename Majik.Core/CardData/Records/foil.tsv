@@ -1,0 +1,5 @@
+card	line	proved by	text
+Foil	hash	20c9a9df866a6d10	
+Foil	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U}{U} Instant
+Foil	1	PoolWideningCardsInAGameTests.Foil_DiscardsAnIslandCardAndAnotherCard_ToCounter	You may discard an Island card and another card rather than pay this spell's mana cost.
+Foil	2	PoolWideningCardsInAGameTests.Foil_DiscardsAnIslandCardAndAnotherCard_ToCounter	Counter target spell.

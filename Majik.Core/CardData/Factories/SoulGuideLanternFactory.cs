@@ -7,6 +7,8 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -120,12 +122,7 @@ public static class SoulGuideLanternFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target card in a graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target card in a graveyard"), BotIntent.Removal),
             });
 
         lantern.AddAbility(etbTrigger);
@@ -228,7 +225,7 @@ public static class SoulGuideLanternFactory
         IReadOnlyList<Player>? allPlayers)
     {
         if (allPlayers == null) return;
-        foreach (var opp in allPlayers)
+        foreach (var opp in ApnapOrdering.PlayersThisTurn(allPlayers))
         {
             // CR 102.1 — the controller is never their own opponent.
             if (ReferenceEquals(opp, controller)) continue;
@@ -246,8 +243,6 @@ public static class SoulGuideLanternFactory
     {
         // Empty library = silent no-op (SBAs handle the loss condition;
         // mirrors Pyrite Spellbomb's cantrip mode).
-        var top = owner.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null) return;
-        Fx.CompleteDraw(owner, top);
+        Fx.DrawCards(owner, 1);
     }
 }

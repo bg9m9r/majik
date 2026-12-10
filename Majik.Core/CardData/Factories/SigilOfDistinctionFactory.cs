@@ -5,10 +5,12 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.CardData.Factories;
@@ -39,20 +41,11 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - <b>"This Equipment enters with X charge counters on it"</b> — the engine
-///   has no per-cast X ledger, so this mirrors
-///   <see cref="EngineeredExplosivesFactory"/>'s Sunburst approximation: an
-///   ETB-self <see cref="TriggeredAbility"/> reads a caller-supplied
-///   <c>Func&lt;int&gt; xValueProvider</c> and adds that many
-///   <see cref="CounterType.Charge"/> counters (CR 122.1). The strictly
-///   correct rules model is "enters with N counters" as a replacement effect
-///   (CR 614.13 / CR 122.6), but the engine has no enters-with-counters
-///   replacement primitive yet (same deferral as Engineered Explosives /
-///   Walking Ballista); the ETB-trigger approximation lands the counters on
-///   the battlefield. The single-arg dispatcher / shape path provides X=0 —
-///   Sigil enters with no counters there ("cast for X=0").
+/// - #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+///   that EntersWithCountersBinder registers from the oracle text: it enters
+///   with them, and no player gets priority while it has none.
 /// - <b>Static "+1/+1 for each charge counter on this Equipment"</b> — the
-///   dynamic-N <see cref="AttachedBoostEffect"/> overload (Layer 7c, CR 613
+///   dynamic-N <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> overload (Layer 7c, CR 613
 ///   Layer 7c). Both the power and toughness closures sample the SAME live
 ///   charge-counter count on the Sigil, so the bonus is symmetric +N/+N
 ///   (contrast Cranial Plating's +N/+0). Note this counts the counters on the
@@ -60,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///   equip cost (which removes a counter) shrinks the boost. Reads
 ///   <see cref="Permanent.AttachedTo"/> dynamically so re-equipping transfers
 ///   the boost without re-registration;
-///   <see cref="AttachedBoostEffect.IsActive"/> gates on being on the
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> gates on being on the
 ///   battlefield AND attached.
 /// - <b>"Equip—Remove a charge counter from this Equipment"</b> — the equip
 ///   cost here is NOT mana, so the shared <see cref="EquipActivatedAbility"/>
@@ -80,14 +73,10 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// The single-arg <see cref="Create(Player)"/> overload omits all service
 /// wiring and produces the correct card shape only (factory-shape / dispatch
-/// tests). The ETB trigger is attached for shape but not registered with a
-/// <see cref="TriggerManager"/>; the dynamic boost is not registered against
-/// any <see cref="ContinuousEffectsService"/>.
+/// tests); the dynamic boost is not registered against any
+/// <see cref="ContinuousEffectsService"/>.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Enters-with-X provenance</b>: the engine does not track a spell's
-///   cast-time X, so the ETB-counter count is caller-supplied (default 0) —
-///   identical posture to Engineered Explosives' Sunburst X provider.
 /// - <b>Equip target prompt</b>: v1 picks the first controller-side creature
 ///   deterministically when no agent target is supplied (same gap as the rest
 ///   of the equipment cycle).
@@ -103,10 +92,8 @@ public static class SigilOfDistinctionFactory
 
     /// <summary>
     /// Constructs Sigil of Distinction with no live runtime wiring (the shape
-    /// / dispatcher path). Enters with zero charge counters (the single-arg
-    /// path can't know X); the dynamic boost is not registered against any
-    /// <see cref="ContinuousEffectsService"/>; the ETB trigger is attached but
-    /// not registered with a <see cref="TriggerManager"/>.
+    /// / dispatcher path): the dynamic boost is not registered against any
+    /// <see cref="ContinuousEffectsService"/>.
     /// </summary>
     public static Artifact Create(Player owner)
         => Create(owner, continuousEffects: null, xValueProvider: null, triggers: null);
@@ -123,11 +110,10 @@ public static class SigilOfDistinctionFactory
     /// Constructs Sigil of Distinction with optional runtime services. When
     /// <paramref name="continuousEffects"/> is supplied the +N/+N boost
     /// (Layer 7c, N = charge counters on the Sigil) is registered against it.
-    /// When <paramref name="xValueProvider"/> is supplied the
-    /// enters-with-X-charge-counters ETB effect adds that many counters when
-    /// executed (callers wire this to the cast-time X value). When
-    /// <paramref name="triggers"/> is supplied the ETB-counter trigger is
-    /// registered for bus-driven firing.
+    /// The X charge counters it enters with are not built here: they are the
+    /// enters replacement EntersWithCountersBinder registers in a real game
+    /// (#4050), so <paramref name="xValueProvider"/> and
+    /// <paramref name="triggers"/> are unused.
     /// </summary>
     public static Artifact Create(
         Player owner,
@@ -143,33 +129,9 @@ public static class SigilOfDistinctionFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // --------------------------------------------------------------
-        // "This Equipment enters with X charge counters on it."
-        // CR 122.1 / CR 614.13. The engine has no enters-with-counters
-        // replacement primitive and no cast-time-X ledger, so this is the
-        // Engineered-Explosives Sunburst approximation: an ETB-self trigger
-        // reads a caller-supplied X provider and adds that many charge
-        // counters. X defaults to 0 on the shape-only path.
-        // --------------------------------------------------------------
-        var etbEffect = new Effect(
-            $"{CardName}: enter with X charge counters",
-            () =>
-            {
-                if (card.Zone != ZoneType.Battlefield) return;
-                var x = xValueProvider?.Invoke() ?? 0;
-                if (x <= 0) return;
-                card.Counters.Add(CounterType.Charge, x);
-            });
-
-        var etbTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: Triggers.OnEnterBattlefieldSelf(card),
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(etbTrigger);
-        triggers?.RegisterTriggeredAbility(etbTrigger);
+        // #4050 — "This Equipment enters with X charge counters on it." is a replacement (CR 122.6, 614.1c), registered
+        // from the oracle text by EntersWithCountersBinder: it enters with the
+        // counters, no trigger, no window in which it has none.
 
         // --------------------------------------------------------------
         // Static "Equipped creature gets +1/+1 for each charge counter on
@@ -180,10 +142,10 @@ public static class SigilOfDistinctionFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
-                powerFn: () => CountChargeCounters(card),
-                toughnessFn: () => CountChargeCounters(card)));
+                power: ChargeCounters,
+                toughness: ChargeCounters));
         }
 
         // --------------------------------------------------------------
@@ -222,20 +184,14 @@ public static class SigilOfDistinctionFactory
                 card.AttachTo(bearer);
             });
 
-        var equipTargetRequest = new TargetRequest(
-            Description: "Attach to target creature you control",
-            MinTargets: 1,
-            MaxTargets: 1,
-            LegalCandidates: Array.Empty<object>(),
-            CandidateGatherer: _ =>
-            {
-                var ctrl = card.Controller ?? card.Owner ?? owner;
-                return ctrl.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
-                    .Where(c => ReferenceEquals(c.Controller, ctrl))
-                    .Cast<object>()
-                    .ToList();
-            });
+        var equipTargetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "Attach to target creature you control",
+                    static view => view.Viewer.Zones.Battlefield.GetCards()
+                        .OfType<Creature>()
+                        .Where(c => ReferenceEquals(c.Controller, view.Viewer))
+                        .Cast<object>()
+                        .ToList()));
 
         equipAbility = new ActivatedAbility(
             source: card,
@@ -250,13 +206,9 @@ public static class SigilOfDistinctionFactory
         return card;
     }
 
-    /// <summary>
-    /// Live count of charge counters on the Sigil itself (CR 613 Layer 7c
-    /// source-of-truth). Defaults to 0 cleanly when the Sigil has no counters
-    /// or has left the battlefield (its Counters bag persists on the object
-    /// but the boost gates off-battlefield via
-    /// <see cref="AttachedBoostEffect.IsActive"/>).
-    /// </summary>
-    public static int CountChargeCounters(Permanent equipment)
-        => equipment.Counters.Count(CounterType.Charge);
+    /// <summary>The count the effect applies, as it stands for <paramref name="equipment"/>.</summary>
+    public static int CountChargeCounters(Permanent equipment) => ChargeCounters.In(equipment);
+
+    /// <summary>"For each charge counter on Sigil of Distinction".</summary>
+    private static Quantity ChargeCounters => Quantity.CountersOnSource(CounterType.Charge);
 }

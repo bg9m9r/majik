@@ -149,8 +149,7 @@ public static class ItThatBetraysFactory
         // (CR 111.7 — a token in the graveyard ceases to exist). "That card"
         // is captured off the live event at match time.
         // ----------------------------------------------------------------
-        ICard? capturedCard = null;
-        var stealCondition = new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
+        var stealCondition = new EventTriggerCondition<PermanentSacrificedEvent>((e, ability) =>
         {
             // "an opponent" — any player that is not the controller (CR
             // 102.1). Re-read the live controller so a control change is
@@ -160,23 +159,28 @@ public static class ItThatBetraysFactory
             // "a nontoken permanent" — tokens cease to exist in the
             // graveyard (CR 111.7), nothing to steal.
             if (e.WasToken) return false;
-            capturedCard = e.SacrificedCard;
+            // CR 603.2c — each firing names its own sacrificed permanent.
+            if (e.SacrificedCard is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
-        var stealEffect = Effect.WithContext(
+        var stealEffect = new Effect(
             $"{CardName}: put the sacrificed nontoken permanent onto the battlefield under your control",
-            rc =>
+            async rc =>
             {
-                if (capturedCard is null) return;
-                var controller = card.Controller ?? owner;
+                if (rc.TriggeringObject?.Card is not { } sacrificed) return;
+                var controller = rc.You(card);
                 // CR 701.20 — the sacrificed card is in its owner's
                 // graveyard (CR 701.16a); pull it onto the controller's
                 // battlefield under their control. Guard: only steal a card
                 // still resident in a graveyard (CR 608.2 — if it has since
                 // moved, the steal does nothing).
-                if (capturedCard.Zone != ZoneType.Graveyard) return;
-                Fx.ReturnFromGraveyardToBattlefield(capturedCard, controller, ResolvingGame.Zones(rc, zones));
+                if (!rc.TriggeringCardIsStillThatCard(sacrificed, ZoneType.Graveyard)) return;
+                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                // enters, choose") is asked.
+                await Fx.ReturnFromGraveyardToBattlefieldAsync(sacrificed, controller, rc, ResolvingGame.Zones(rc, zones))
+                    .ConfigureAwait(false);
             });
 
         var stealTrigger = new TriggeredAbility(

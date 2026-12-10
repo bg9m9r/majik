@@ -342,7 +342,7 @@ public class GuideOfSoulsTests
         target.GetPower().Should().Be(2, "pump expired (PumpUntilEndOfTurnEffect)");
         target.GetToughness().Should().Be(2);
         svc.Compute(target).Keywords.Should().NotContain("Flying",
-            "Flying grant expired (GrantKeywordUntilEndOfTurnEffect)");
+            "Flying grant expired (AbilityEffects.GrantUntilEndOfTurn)");
     }
 
     [Fact]

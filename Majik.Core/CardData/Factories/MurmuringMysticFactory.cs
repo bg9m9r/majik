@@ -88,8 +88,8 @@ public static class MurmuringMysticFactory
         // Sorcery card type (CR 300.1 / 307.1). Creature spells do not fire even
         // if they happen to carry a secondary instant/sorcery type — the printed
         // oracle tests the card types of the spell as cast (CR 112.1).
-        var tokenCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
-            ReferenceEquals(e.Spell.Controller, owner)
+        var tokenCondition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
+            ReferenceEquals(e.Spell.Controller, Triggers.You(ability, owner))
             && (e.Spell.Card.HasType(CardType.Instant)
                 || e.Spell.Card.HasType(CardType.Sorcery)));
 
@@ -97,7 +97,7 @@ public static class MurmuringMysticFactory
             $"{CardName}: create a 1/1 blue Bird Illusion token with flying (whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateBirdIllusionToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

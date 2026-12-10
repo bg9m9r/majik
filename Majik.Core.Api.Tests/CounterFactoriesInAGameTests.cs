@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Random;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Api.Tests;
 
@@ -45,17 +46,14 @@ public class CounterFactoriesInAGameTests
             foreach (var name in hand)
             {
                 var built = p.Zones.Library.GetCards().First(c => c.Name == name);
-                p.Zones.Library.RemoveCard(built);
-                p.Zones.Hand.AddCard(built);
-                built.SetZone(ZoneType.Hand);
+                facade.Place(p, built, ZoneType.Hand);
             }
             foreach (var sub in lands)
             {
                 var land = new Land(sub.ToString(), supertypes: new[] { CardSupertype.Basic }, subtypes: new[] { sub });
                 land.SetOwner(p); land.ChangeController(p);
-                land.SetZone(ZoneType.Battlefield);
                 OracleManaBinder.BindBasicLandMana(land, p);
-                p.Zones.Battlefield.AddCard(land);
+                facade.Place(p, land, ZoneType.Battlefield);
             }
         }
         Seat(facade.Alice, aliceHand, aliceLands);
@@ -134,7 +132,7 @@ public class CounterFactoriesInAGameTests
         }
         await f.StartFullGameAsync(firstPlayerSlot: firstSlot, maxTurns: maxTurns, rng: new GameRandom(1));
         var game = f.FullGameTask!;
-        var finished = await Task.WhenAny(game, Task.Delay(TimeSpan.FromSeconds(30))) == game;
+        var finished = await Task.WhenAny(game, Task.Delay(HangGuard.Bound)) == game;
         unanswered.Should().BeEmpty("the script answers every prompt");
         finished.Should().BeTrue($"the game reaches its turn limit (last prompts: {string.Join(" | ", seen.TakeLast(8))}; scripted cards: {string.Join(", ", steps.Select(s => $"{s.Card}@{Zone(t, s.Card)}"))})");
         await game;
@@ -143,7 +141,7 @@ public class CounterFactoriesInAGameTests
 
     private static string Zone(Table t, string name) =>
         string.Join("+", new[] { t.Facade.Alice, t.Facade.Bob }
-            .SelectMany(p => Enum.GetValues<ZoneType>().Where(z => z != ZoneType.Sideboard && z != ZoneType.Command)
+            .SelectMany(p => Enum.GetValues<ZoneType>().Where(z => z != ZoneType.None).Where(z => z != ZoneType.Sideboard && z != ZoneType.Command)
                 .Select(z => (z, p.Zones.GetZone(z))))
             .Where(x => x.Item2.GetCards().Any(c => c.Name == name))
             .Select(x => x.z.ToString()).Distinct());
@@ -197,7 +195,7 @@ public class CounterFactoriesInAGameTests
     [Theory]
     [InlineData("Lightning Bolt", 1)]
     [InlineData("Skewer the Critics", 3)]
-    public async Task SpellSnare_IsNotOffered_AndAForcedCastRewinds_AgainstOtherManaValues(string spell, int manaValue)
+    public async Task SpellSnare_IsNotOffered_AndAForcedCastIsRefused_AgainstOtherManaValues(string spell, int manaValue)
     {
         var t = Build(new[] { "Spell Snare" }, new[] { CardSubtype.Island },
             new[] { spell }, new[] { CardSubtype.Mountain, CardSubtype.Mountain, CardSubtype.Mountain });
@@ -205,7 +203,7 @@ public class CounterFactoriesInAGameTests
         var snare = t.Get("Spell Snare");
         var sawItOnTheStack = false;
         var offered = false;
-        var forced = false;
+        bool? refused = null;
 
         // Bob's turn first, so he can cast a sorcery.
         await Play(t, 1, 1, p =>
@@ -213,17 +211,18 @@ public class CounterFactoriesInAGameTests
             if (p.PlayerId != t.Facade.Alice.Id || theirs.Zone != ZoneType.Stack) return null;
             sawItOnTheStack = true;
             offered |= p.LegalActions?.CastableCardIds.Contains(snare.InstanceId) == true;
-            if (forced || p.LegalActions is null) return null;
-            // A scripted cast aimed at it anyway finds no legal target and is
-            // rewound (CR 601.2c, 732.2), as any forced cast with none is.
-            forced = true;
-            return new CastSpellCommand(snare.InstanceId, new[] { theirs.InstanceId }, null, null);
+            if (refused is not null || p.LegalActions is null) return null;
+            // A scripted cast aimed at it anyway is refused: it has no legal
+            // target (CR 601.2c), so it is not offered (#4940).
+            refused = t.Facade.SubmitAsync(
+                new CastSpellCommand(snare.InstanceId, new[] { theirs.InstanceId }, null, null) { PlayerId = p.PlayerId }).IsFaulted;
+            return null;
         }, new Step(false, spell, () => true));
 
         sawItOnTheStack.Should().BeTrue();
         offered.Should().BeFalse($"{spell} has mana value {manaValue}, not 2 (CR 202.3, 601.2c)");
-        forced.Should().BeTrue("control: the forced cast was submitted");
-        snare.Zone.Should().Be(ZoneType.Hand, "the cast is rewound: Spell Snare has no legal target");
+        refused.Should().BeTrue("the forced cast was submitted and refused");
+        snare.Zone.Should().Be(ZoneType.Hand, "Spell Snare has no legal target");
         t.Facade.Alice.LifeTotal.Should().Be(17, $"{spell} resolved");
     }
 

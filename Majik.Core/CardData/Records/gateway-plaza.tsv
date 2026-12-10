@@ -1,0 +1,6 @@
+card	line	proved by	text
+Gateway Plaza	hash	a14ce89f53b7e82b	
+Gateway Plaza	0	-	(no mana cost) Land — Gate
+Gateway Plaza	1	family:enters-tapped(this)	This land enters tapped.
+Gateway Plaza	2	-	When this land enters, sacrifice it unless you pay {1}.
+Gateway Plaza	3	family:tap-for-mana(any color)	{T}: Add one mana of any color.

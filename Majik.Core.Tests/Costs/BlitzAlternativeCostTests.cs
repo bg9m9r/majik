@@ -5,6 +5,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -21,8 +22,9 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class BlitzAlternativeCostTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public void CanCastFor_CardInGraveyard_OwnedBySelf_True()
@@ -40,12 +42,28 @@ public class BlitzAlternativeCostTests
         // Tenacious Underdog's blitz is graveyard-only; a hand-resident copy
         // can't use the graveyard blitz gate.
         var underdog = MakeCreatureInGraveyard(_alice, "Tenacious Underdog", "{1}{B}", 3, 2);
-        _alice.Zones.Graveyard.RemoveCard(underdog);
-        _alice.Zones.Hand.AddCard(underdog);
-        underdog.SetZone(ZoneType.Hand);
+        _game.Services.Zones.MoveCard(underdog, ZoneType.Graveyard, ZoneType.Hand);
 
         var cost = BlitzAlternativeCost.FromGraveyard(ManaCost.Parse("2BB"));
         cost.CanCastFor(underdog, _alice).Should().BeFalse();
+    }
+
+    [Fact]
+    public void CanCastFor_HandBlitz_AsksNothingOfTheZone()
+    {
+        // #5284 — a blitz from the hand is a price like any other: CastFrom says
+        // where the card may be cast from (CR 601.3, 118.9a), so a permission
+        // that names no price lets it be paid from the library top or the
+        // command zone too. The graveyard blitz stays tied to its zone.
+        var creature = MakeCreatureInGraveyard(_alice, "Blitzer", "{2}{B}", 3, 2);
+        var cost = BlitzAlternativeCost.FromHand(ManaCost.Parse("1BB"));
+
+        foreach (var zone in new[] { ZoneType.Hand, ZoneType.Library, ZoneType.Graveyard })
+        {
+            if (creature.Zone != zone) _game.Services.Zones.MoveCard(creature, creature.Zone, zone);
+            cost.CanCastFor(creature, _alice).Should().BeTrue($"the card is in the {zone}");
+        }
+        cost.CanCastFor(creature, _bob).Should().BeFalse("only the card's owner blitzes it (CR 702.152a)");
     }
 
     [Fact]
@@ -81,9 +99,7 @@ public class BlitzAlternativeCostTests
     {
         // The generic blitz cluster (non-Tenacious-Underdog) is cast from hand.
         var hasty = MakeCreatureInGraveyard(_alice, "Generic Blitzer", "{1}{R}", 2, 2);
-        _alice.Zones.Graveyard.RemoveCard(hasty);
-        _alice.Zones.Hand.AddCard(hasty);
-        hasty.SetZone(ZoneType.Hand);
+        _game.Services.Zones.MoveCard(hasty, ZoneType.Graveyard, ZoneType.Hand);
 
         var cost = BlitzAlternativeCost.FromHand(ManaCost.Parse("R"));
         cost.CanCastFor(hasty, _alice).Should().BeTrue();
@@ -91,12 +107,11 @@ public class BlitzAlternativeCostTests
         hasty.BlitzWasPaid.Should().BeTrue();
     }
 
-    private static Creature MakeCreatureInGraveyard(
+    private Creature MakeCreatureInGraveyard(
         Player owner, string name, string cost, int power, int toughness)
     {
         var c = new Creature(name, cost, power, toughness) { Owner = owner };
-        c.SetZone(ZoneType.Graveyard);
-        owner.Zones.Graveyard.AddCard(c);
+        _game.Place(owner, c, ZoneType.Graveyard);
         return c;
     }
 }

@@ -27,13 +27,13 @@ public static class CastingPermission
     {
         if (card == null) throw new ArgumentNullException(nameof(card));
 
-        if (card.HasType(CardType.Land))
+        if (CurrentTypes.HasType(card, CardType.Land))
         {
             reason = "lands aren't cast as spells (see LandDropTracker)";
             return false;
         }
 
-        if (card.HasType(CardType.Sorcery))
+        if (CurrentTypes.HasType(card, CardType.Sorcery))
         {
             if (!ReferenceEquals(caster, activePlayer))
             {

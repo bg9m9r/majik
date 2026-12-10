@@ -38,7 +38,7 @@ public class BotVsBotGameTests
     /// one theory row per deck, so a newly-added archetype is smoke-tested
     /// automatically with no test edit.</summary>
     public static IEnumerable<object[]> AllArchetypes =>
-        BotDeckCatalog.Archetypes.Select(a => new object[] { a });
+        BotDeckCatalog.AllArchetypes.Select(a => new object[] { a });
 
     /// <summary>
     /// Full-game smoke for EACH bot deck: a mirror match (the archetype
@@ -67,10 +67,9 @@ public class BotVsBotGameTests
             cardRepo:  Repo);
 
         // Runtime coverage hook: capture every vanilla-shell card the bots
-        // actually encounter. The facade's bus isn't directly subscribable for
-        // raw GameEvents, so use the VanillaShellTracker + shared-bus pattern.
+        // actually encounter, on the game's own bus.
         var encountered = new List<string>();
-        var sharedBus = new EventBus();
+        var sharedBus = facade.EventBus;
         sharedBus.Subscribe<UnimplementedCardEncounteredEvent>(e =>
         {
             lock (encountered) encountered.Add(e.CardName);

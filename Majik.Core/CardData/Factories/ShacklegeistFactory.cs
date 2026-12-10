@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -138,23 +139,21 @@ public sealed class ShacklegeistTapAbility : ActivatedAbility
             // The entire activation cost is the tap-two-Spirits cost (no mana,
             // no {T} symbol on Shacklegeist itself).
             costs: new ICost[] { tapCost },
-            effects: new IEffect[] { BuildTapTargetEffect(controller) },
+            effects: new IEffect[] { BuildTapTargetEffect(source) },
             // CR 109.5 — "target creature you don't control": gather creatures
             // controlled by a player OTHER than the activating controller.
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you don't control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .Where(p => !ReferenceEquals(p, controller))
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you don't control",
+                        static view => view.Game.AllPlayers
+                            .Where(p => !ReferenceEquals(p, view.Viewer))
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Creatures()
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             })
     {
         TapChoice = tapCost;
@@ -166,7 +165,7 @@ public sealed class ShacklegeistTapAbility : ActivatedAbility
     /// still be a creature on the battlefield controlled by someone other than
     /// this ability's controller, else the ability does nothing.
     /// </summary>
-    private static IEffect BuildTapTargetEffect(Player controller) =>
+    private static IEffect BuildTapTargetEffect(Creature source) =>
         new Effect(
             "Shacklegeist: tap target creature you don't control",
             ctx =>
@@ -179,10 +178,12 @@ public sealed class ShacklegeistTapAbility : ActivatedAbility
                 if (!target.HasType(CardType.Creature)) return ValueTask.CompletedTask;
                 if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 // CR 109.5 — must still be controlled by an opponent.
-                if (ReferenceEquals(target.Controller, controller)) return ValueTask.CompletedTask;
+                // CR 109.5 — "you" is the ability's controller, as in the target spec.
+                var you = ctx.You(source);
+                if (ReferenceEquals(target.Controller, you)) return ValueTask.CompletedTask;
 
                 // CR 701.21 — tap. Idempotent on an already-tapped permanent.
-                Fx.Tap(target);
+                Fx.Tap(target, you);
                 return ValueTask.CompletedTask;
             });
 }

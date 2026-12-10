@@ -1,0 +1,6 @@
+card	line	proved by	text
+Quietus Spike	hash	f7371210aca957a6	
+Quietus Spike	0	-	{3} Artifact — Equipment
+Quietus Spike	1	-	Equipped creature has deathtouch.
+Quietus Spike	2	-	Whenever equipped creature deals combat damage to a player, that player loses half their life, rounded up.
+Quietus Spike	3	family:equip({3})	Equip {3}

@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -59,7 +60,7 @@ namespace Majik.Core.CardData.Factories;
 ///     <item>Adds one <see cref="CounterType.PlusOnePlusOne"/> counter to
 ///       Wicked Wolf (CR 122.1).</item>
 ///     <item>Grants indestructible until end of turn via
-///       <see cref="GrantKeywordUntilEndOfTurnEffect"/> (CR 702.12 /
+///       <see cref="AbilityEffects.GrantUntilEndOfTurn"/> (CR 702.12 /
 ///       CR 613.1f Layer 6, cleanup expiry CR 514.2) — so it survives the
 ///       lethal it took fighting a bigger creature.</item>
 ///     <item>Taps it (CR 701.21a — the printed "Tap it." drawback; the
@@ -132,7 +133,7 @@ public static class WickedWolfFactory
             $"{CardName}: fight up to one target creature you don't control",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 701.12c — both fighters must be on the battlefield;
                 // if Wicked Wolf already left, the fight does nothing.
@@ -144,7 +145,7 @@ public static class WickedWolfFactory
                 // shared deferred gap (see class xmldoc).
                 var foe = ContextOpponents.Of(ctx, controller)
                     .SelectMany(opp => opp.Zones.Battlefield.GetCards())
-                    .OfType<Creature>()
+                    .Creatures()
                     .FirstOrDefault(c => c.Zone == ZoneType.Battlefield);
 
                 // "up to one" — no opposing creature means a clean no-op.
@@ -176,17 +177,17 @@ public static class WickedWolfFactory
             () =>
             {
                 // CR 122.1 — put a +1/+1 counter on Wicked Wolf.
-                card.Counters.Add(CounterType.PlusOnePlusOne);
+                CountersService.Add(card, CounterType.PlusOnePlusOne);
 
                 // CR 702.12 / CR 613.1f Layer 6 — gains indestructible until
                 // end of turn (cleanup expiry, CR 514.2). Registered on the
                 // card's own layer stack so it survives lethal fight damage.
                 card.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(card, GrantedKeyword));
+                    AbilityEffects.GrantUntilEndOfTurn(card, GrantedKeyword));
 
                 // CR 701.21a — "Tap it." The printed drawback taps Wicked
                 // Wolf regardless of combat. Idempotent if already tapped.
-                if (!card.IsTapped) card.Tap();
+                Majik.Core.Primitives.Fx.Tap(card, card.Controller ?? owner);
             });
 
         var pumpAbility = new ActivatedAbility(

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Mausoleum Wanderer	hash	db92e45ca3a4e405	
+Mausoleum Wanderer	0	-	{U} Creature — Spirit 1/1
+Mausoleum Wanderer	1	family:combat-keyword(flying)	Flying
+Mausoleum Wanderer	2	-	Whenever another Spirit you control enters, this creature gets +1/+1 until end of turn.
+Mausoleum Wanderer	3	-	Sacrifice this creature: Counter target instant or sorcery spell unless its controller pays {X}, where X is this creature's power.

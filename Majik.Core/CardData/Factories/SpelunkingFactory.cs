@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -92,6 +93,18 @@ public static class SpelunkingFactory
     public static Enchantment Create(Player owner)
         => Create(owner, eventBus: null, triggers: null, replacementBus: null, zoneService: null);
 
+    /// <summary>The real game's build (#4006): the replacement effects of this permanent's static abilities are held on the game's bus while it is on the battlefield (CR 611.3a, 614).</summary>
+    public static Enchantment Create(CardBuildContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.ReplacementsWhileOnBattlefield(bus =>
+        {
+            var card = Create(ctx.Owner, eventBus: null, triggers: null, replacementBus: null, zoneService: null);
+            bus.Register(new SpelunkingLandsEnterUntappedEffect(card, bus, eventBus: null).Replacement);
+            return card;
+        });
+    }
+
     /// <summary>
     /// Construct a fully-wired Spelunking.
     /// </summary>
@@ -106,7 +119,7 @@ public static class SpelunkingFactory
     /// <param name="zoneService">When supplied the put-land move routes
     /// through <see cref="ZoneService.MoveCard"/> so ETB triggers /
     /// replacements on the played land fire (CR 603.6a). May be null.</param>
-    public static Enchantment Create(
+    internal static Enchantment Create(
         Player owner,
         IEventBus? eventBus,
         TriggerManager? triggers,
@@ -134,7 +147,7 @@ public static class SpelunkingFactory
             $"{CardName}: draw a card, then you may put a land from hand onto the battlefield (Cave => gain {CaveLifeGain} life).",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 121.1 — "draw a card." Empty library stamps the CR 704.5b
                 // pending-loss flag via Fx.DrawCards (no throw). Runs FIRST so
@@ -196,22 +209,22 @@ public static class SpelunkingFactory
             .ToList();
         if (candidates.Count == 0) return; // No lands → "may" no-op.
 
-        var agent = ctx.AgentFor(controller);
 
         ICard? land;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
             // CR 117.1a — optional "you may" gesture, resolved by the agent.
-            var optIn = await agent.ChooseOptionalAsync(
+            var optIn = await ctx.Decisions.MayAsync(
+                    controller, ctx.Game,
                     "Put a land card from your hand onto the battlefield?",
                     BotIntent.Ramp, CardName)
                 .ConfigureAwait(false);
             if (!optIn) return;
 
-            land = await agent.ChooseFromHandAsync(controller, candidates, BotIntent.Ramp)
+            land = await ctx.Decisions.MayFromHandAsync(controller, candidates, BotIntent.Ramp)
                 .ConfigureAwait(false);
             // CR 608.2b — re-validate the agent's pick at resolution.
-            if (land == null || !candidates.Contains(land)) return;
+            if (land == null) return;
         }
         else
         {
@@ -227,7 +240,10 @@ public static class SpelunkingFactory
         var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);
         if (effectiveZones != null)
         {
-            effectiveZones.MoveCard(land, ZoneType.Hand, ZoneType.Battlefield, controller);
+            // #4710 — the awaited move: the land's own "pay life or reveal,
+            // or it enters tapped" asks the controller.
+            await effectiveZones.MoveCardAsync(land, ZoneType.Hand, ZoneType.Battlefield, ctx, controller)
+                .ConfigureAwait(false);
         }
         else
         {

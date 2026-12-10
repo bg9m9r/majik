@@ -1,0 +1,18 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+
+namespace Fixture;
+
+public static class Factory
+{
+    public static TriggeredAbility Build(Card card, Player owner)
+    {
+        // The lambda already takes the resolution context, under its own name.
+        return new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            Effect.WithContext("a", resolving => (card.Controller ?? owner).LoseLife(1)),
+            new Effect("b", async ctx => { await Task.Yield(); (card.Controller ?? card.Owner!).LoseLife(1); }),
+        });
+    }
+}

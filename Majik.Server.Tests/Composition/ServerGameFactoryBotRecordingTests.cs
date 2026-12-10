@@ -27,7 +27,8 @@ public class ServerGameFactoryBotRecordingTests
         var facade = factory.Create(
             "Human", "Bot", BuildDeck(), BuildDeck(), botSeatArchetype: "gruul");
 
-        var agent = AgentRegistry.Get(facade.Bob);
+        using var scope = facade.Game.EnterScope();
+        var agent = AgentRegistry.Registered(facade.Bob);
         agent.Should().BeOfType<Majik.Bot.BotPlayerAgent>(
             "persistence off must be byte-identical to today's path — no decorator");
     }
@@ -41,7 +42,8 @@ public class ServerGameFactoryBotRecordingTests
             "Human", "Bot", BuildDeck(), BuildDeck(), botSeatArchetype: "gruul",
             botDecisionRecorder: r => { recorded.Add(r); return Task.CompletedTask; });
 
-        var agent = AgentRegistry.Get(facade.Bob);
+        using var scope = facade.Game.EnterScope();
+        var agent = AgentRegistry.Registered(facade.Bob);
         var recording = agent.Should().BeOfType<RecordingPlayerAgent>().Subject;
         recording.Inner.Should().BeOfType<Majik.Bot.BotPlayerAgent>();
     }
@@ -60,7 +62,8 @@ public class ServerGameFactoryBotRecordingTests
             botReplayScript: script,
             botDecisionRecorder: _ => Task.CompletedTask);
 
-        var agent = AgentRegistry.Get(facade.Bob);
+        using var scope = facade.Game.EnterScope();
+        var agent = AgentRegistry.Registered(facade.Bob);
         var scripted = agent.Should().BeOfType<ScriptedPlayerAgent>().Subject;
         var continuation = scripted.Continuation.Should().BeOfType<RecordingPlayerAgent>().Subject;
         continuation.Inner.Should().BeOfType<Majik.Bot.BotPlayerAgent>();
@@ -73,7 +76,8 @@ public class ServerGameFactoryBotRecordingTests
         var facade = factory.BuildUnregisteredFacade(
             "Human", "Bot", BuildDeck(), BuildDeck(), botSeatArchetype: "gruul");
 
-        AgentRegistry.Get(facade.Bob).Should().BeOfType<Majik.Bot.BotPlayerAgent>();
+        using var scope = facade.Game.EnterScope();
+        AgentRegistry.Registered(facade.Bob).Should().BeOfType<Majik.Bot.BotPlayerAgent>();
     }
 
     [Fact]
@@ -94,7 +98,8 @@ public class ServerGameFactoryBotRecordingTests
             botReplayScript: script,
             botDecisionRecorder: r => { recorded.Add(r); return Task.CompletedTask; });
 
-        var scripted = (ScriptedPlayerAgent)AgentRegistry.Get(facade.Bob)!;
+        using var scope = facade.Game.EnterScope();
+        var scripted = (ScriptedPlayerAgent)AgentRegistry.Registered(facade.Bob)!;
 
         // Drain the script (two YesNo prompts), then one live prompt.
         await scripted.ChooseYesNoAsync(null, "q1", null);

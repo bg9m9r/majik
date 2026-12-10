@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -71,7 +72,7 @@ namespace Majik.Core.CardData.Factories;
 /// (<see cref="Game.GameContext.AllPlayers"/>) at activation/enumeration time —
 /// NO captured build-time resolver (#2710 context-aware-predicate family,
 /// v1-deferrals resolver-null-continuous-effect-predicate-on-land-factories).
-/// Consumed by <c>AbilityActivator</c>, <c>ActionValidator</c>, and the bot's
+/// Consumed by <c>ActivationPipeline</c>, <c>ActionValidator</c>, and the bot's
 /// <c>LegalActionEnumerator</c>. This factory's
 /// <see cref="OpponentControlsFourOrMoreLands"/> predicate + captured-resolver
 /// resolve-time guard remain only for the test-only factory path.
@@ -128,12 +129,9 @@ public static class TectonicEdgeFactory
             {
                 if (destroyAbility == null) return ValueTask.CompletedTask;
 
-                // Self-sacrifice — Wasteland / Field of Ruin posture
-                // (AdditionalCost.Sacrifice is a stub today; the cost was
-                // declared at activation, the visible zone-move catches up
-                // here ahead of the destroy step). The sac is part of the
-                // already-paid cost, so it runs regardless of the gate.
-                SacrificeToOwnersGraveyard(land);
+                // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
+                // CR 602.2b / 601.2h), so it is paid even when the target becomes
+                // illegal and the ability does not resolve (CR 608.2b).
 
                 // CR 602.5b activation gate — defensive re-check at resolve
                 // time. The gate should already have been enforced at
@@ -177,16 +175,12 @@ public static class TectonicEdgeFactory
             {
                 new ManaCostCost("{1}"),
                 AdditionalCost.Tap(land),
+                new SacrificeSelfCost(land),
             },
             effects: new IEffect[] { destroyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target nonbasic land",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target nonbasic land"), BotIntent.Removal),
             });
 
         land.AddAbility(destroyAbility);
@@ -231,18 +225,6 @@ public static class TectonicEdgeFactory
         }
 
         return false;
-    }
-
-    private static void SacrificeToOwnersGraveyard(Land self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return;
-        if (self.Zone != ZoneType.Battlefield) return;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
     }
 
     private static void DestroyToOwnersGraveyard(ICard card)

@@ -1,0 +1,5 @@
+// #4608 (structural step 7.11) — a spell or ability put on the stack some other way.
+// Read by CountedBanAnalyzer (MJKB05). Format: <documentation id>;<what to use instead>.
+// Applies to Majik.Core, Majik.Core.Api and Majik.Bot. No use is baselined; the ways
+// onto the stack are listed in BannedApiFunnels.tsv.
+M:Majik.Core.Stack.Stack.Push(Majik.Core.Stack.IStackObject);Cast with CastPipeline (SpellCastFlow.CastAsync) or activate with ActivationPipeline: the push is their last stage (CR 601.2i, 602.2b). Triggers go on through TriggerManager (CR 603.3), copies through SpellCopier (CR 707.10). Each puts the object on through OntoTheStack.Put, which announces its targets (CR 601.2c, #5300)

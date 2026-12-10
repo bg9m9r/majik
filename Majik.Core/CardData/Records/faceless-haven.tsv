@@ -1,0 +1,5 @@
+card	line	proved by	text
+Faceless Haven	hash	2cd79593c063acbd	
+Faceless Haven	0	-	(no mana cost) Snow Land
+Faceless Haven	1	family:tap-for-mana(C)	{T}: Add {C}.
+Faceless Haven	2	-	{S}{S}{S}: This land becomes a 4/3 creature with vigilance and all creature types until end of turn. It's still a land.

@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -31,7 +32,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (the exact shape <see cref="PinnacleMonkFactory"/> uses). Declares a 1..1
 ///   <see cref="TargetRequest"/> for an instant or sorcery card in the
 ///   controller's graveyard, with a live
-///   <see cref="TargetRequest.CandidateGatherer"/> that enumerates the
+///   target filter that enumerates the
 ///   controller's graveyard restricted to instant / sorcery cards (the new
 ///   instant-or-sorcery graveyard candidate predicate this factory wires onto
 ///   the existing gatherer system — sibling of
@@ -102,7 +103,7 @@ public static class RevolutionistFactory
         //    card from your graveyard to your hand."
         // Self-ETB via EventTriggerCondition<CardMovedEvent> (Pinnacle Monk /
         // Snapcaster Mage condition shape). Declares a 1..1 TargetRequest with
-        // a live CandidateGatherer scoped to the controller's graveyard,
+        // a live target filter scoped to the controller's graveyard,
         // restricted to instant / sorcery cards. CR 608.2b applied at
         // resolution: the target must still be an instant or sorcery in the
         // controller's graveyard.
@@ -111,9 +112,9 @@ public static class RevolutionistFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: return target instant or sorcery card from your graveyard to your hand (ETB)",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -126,7 +127,7 @@ public static class RevolutionistFactory
                 // still be (a) in the controller's graveyard and (b) an
                 // instant or sorcery card.
                 if (target.Zone != ZoneType.Graveyard) return;
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 if (!ReferenceEquals(target.Owner, controller)) return;
                 if (!IsInstantOrSorcery(target)) return;
 
@@ -143,16 +144,10 @@ public static class RevolutionistFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target instant or sorcery card in your graveyard",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: System.Array.Empty<object>(),
-                    Intent: BotIntent.Draw,
-                    // Live instant-or-sorcery graveyard candidate pool (CR 110.4 —
-                    // a card in a graveyard). Scoped to the controller's
-                    // graveyard ("your graveyard" — CR 109.5 / 110.4).
-                    CandidateGatherer: _ => GraveyardInstantOrSorceryCards(card.Controller ?? owner)),
+                TargetRequest.For(
+                    TargetSpec.Target("target instant or sorcery card in your graveyard"),
+                    BotIntent.Draw,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etb);
@@ -167,15 +162,4 @@ public static class RevolutionistFactory
     /// </summary>
     private static bool IsInstantOrSorcery(ICard card) =>
         card.HasType(CardType.Instant) || card.HasType(CardType.Sorcery);
-
-    /// <summary>
-    /// Candidate pool for the ETB recursion target — instant / sorcery CARDS
-    /// in the controller's graveyard (CR 110.4 — a card in a graveyard, not a
-    /// permanent).
-    /// </summary>
-    private static IReadOnlyList<object> GraveyardInstantOrSorceryCards(Player controller) =>
-        controller.Zones.Graveyard.GetCards()
-            .Where(IsInstantOrSorcery)
-            .Cast<object>()
-            .ToList();
 }

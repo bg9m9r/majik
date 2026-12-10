@@ -1,0 +1,5 @@
+card	line	proved by	text
+Hall of Heliod's Generosity	hash	269a625fbe41d057	
+Hall of Heliod's Generosity	0	-	(no mana cost) Legendary Land
+Hall of Heliod's Generosity	1	family:tap-for-mana(C)	{T}: Add {C}.
+Hall of Heliod's Generosity	2	-	{1}{W}, {T}: Put target enchantment card from your graveyard on top of your library.

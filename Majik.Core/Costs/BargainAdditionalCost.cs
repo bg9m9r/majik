@@ -23,7 +23,7 @@ namespace Majik.Core.Costs;
 /// shares the deferred sacrifice-picker prompt queue with the sibling
 /// sacrifice costs.</para>
 /// </summary>
-public sealed class BargainAdditionalCost : IAdditionalCost
+public sealed class BargainAdditionalCost : IAdditionalCost, IRemovesPermanentCost
 {
     private readonly ICard _card;
 
@@ -67,7 +67,7 @@ public sealed class BargainAdditionalCost : IAdditionalCost
         // CR 701.21 / 111.7 — through the one sacrifice helper: to the
         // graveyard (a token then ceases to exist as an SBA), and the
         // PermanentSacrificedEvent is published (#4014 review).
-        SacrificeCostHelper.Sacrifice(caster, pick, null);
+        SacrificeCostHelper.Sacrifice(caster, pick);
         Sacrificed = pick;
 
         if (_card is Card concrete) concrete.SetWasBargained(true);
@@ -76,6 +76,6 @@ public sealed class BargainAdditionalCost : IAdditionalCost
 
     private static bool IsBargainable(Permanent p) =>
         p.IsToken
-        || p.HasType(CardType.Artifact)
-        || p.HasType(CardType.Enchantment);
+        || CurrentTypes.HasType(p, CardType.Artifact)
+        || CurrentTypes.HasType(p, CardType.Enchantment);
 }

@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -77,7 +78,7 @@ public static class RefuteFactory
             TargetRequests: new[]
             {
                 // Any spell on the stack is a legal target (no type filter).
-                new TargetRequest("target spell", 1, 1, Array.Empty<object>(), BotIntent.Counter),
+                TargetRequest.For(TargetSpec.Spell(), BotIntent.Counter),
             },
             EffectFactory: p =>
             {
@@ -99,15 +100,7 @@ public static class RefuteFactory
 
                         // 2. "Draw a card, then discard a card." (CR 121.1 / 701.16)
                         //    Empty-library draw flags SBA loss (CR 704.5b).
-                        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                        if (top == null)
-                        {
-                            caster.MarkTriedToDrawFromEmptyLibrary();
-                        }
-                        else
-                        {
-                            Fx.CompleteDraw(caster, top);
-                        }
+                        Fx.DrawCards(caster, 1);
 
                         // v1 deterministic last-in-hand discard (prompt deferred,
                         // same queue as Izzet Charm / Faithless Looting).

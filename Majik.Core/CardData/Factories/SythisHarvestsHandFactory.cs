@@ -110,14 +110,12 @@ public static class SythisHarvestsHandFactory
             () =>
             {
                 // Gain 1 life (CR 119).
-                owner.GainLife(1);
+                Fx.GainLife(owner, 1);
 
                 // Draw a card — top of controller's library → hand
                 // (CR 121). Mirrors UpTheBeanstalkFactory.DrawOne /
                 // PuresteelPaladinFactory's inline draw.
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null) return;
-                Fx.CompleteDraw(owner, top);
+                Fx.DrawCards(owner, 1);
             });
 
         var constellationTrigger = new TriggeredAbility(

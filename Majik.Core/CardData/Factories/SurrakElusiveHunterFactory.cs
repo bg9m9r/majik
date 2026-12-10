@@ -51,8 +51,8 @@ namespace Majik.Core.CardData.Factories;
 ///   a spell or ability an opponent controls, draw a card." Wired via
 ///   <see cref="TargetsChosenEvent"/>, the engine's existing "becomes the
 ///   target" seam (published by both
-///   <see cref="Majik.Core.Services.SpellCaster"/> and
-///   <see cref="Majik.Core.Services.AbilityActivator"/>, so "a spell or
+///   <c>CastPipeline</c> and
+///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>, so "a spell or
 ///   ability" is covered uniformly — same attachment point as
 ///   <see cref="PawpatchRecruitFactory"/> / <see cref="NaduWingedWisdomFactory"/>).
 ///   Surrak's filters layered on the Pawpatch shape:
@@ -178,22 +178,12 @@ public static class SurrakElusiveHunterFactory
             return false;
         });
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: draw a card (becomes-the-target trigger, CR 603.6c / 120.2)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
-                var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    // CR 704.5b — drawing from an empty library is tracked via
-                    // the SBA, resolved when the player next receives priority.
-                    controller.MarkTriedToDrawFromEmptyLibrary();
-                }
-                else
-                {
-                    Fx.CompleteDraw(controller, top);
-                }
+                var controller = rc.You(card);
+                Fx.DrawCards(controller, 1);
             });
 
         return new TriggeredAbility(

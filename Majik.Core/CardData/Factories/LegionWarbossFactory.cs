@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.CardData.Factories;
@@ -64,7 +65,7 @@ namespace Majik.Core.CardData.Factories;
 ///   controller (CR 111 / CR 111.4) via
 ///   <see cref="TokenFactory.CreateOnBattlefield"/> and grants it Haste until
 ///   end of turn (CR 702.10 / 613.1c) via
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/>, clearing summoning
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/>, clearing summoning
 ///   sickness so it can be declared as an attacker the same turn.
 ///
 /// - <b>"attacks this combat if able"</b> (CR 508.1a — the must-attack combat
@@ -157,31 +158,36 @@ public static class LegionWarbossFactory
         // is set via TriggeredAbility.SetChosenTargets by the prompt
         // pipeline / tests; resolution rechecks legality (CR 608.2b).
         // ----------------------------------------------------------------
+        // #4369 — CR 506.4 / 702.134a: the attacking creatures now. With no
+        // source supplied (the deck path), the game's combat.
+        System.Collections.Generic.IReadOnlyList<Permanent> Attackers() =>
+            attackingCreaturesSource is not null
+                ? attackingCreaturesSource() ?? (System.Collections.Generic.IReadOnlyList<Permanent>)System.Array.Empty<Permanent>()
+                : Majik.Core.Combat.CombatStatus.AttackingCreatures(card.Controller ?? owner);
+
         TriggeredAbility? mentorTrigger = null;
-        var mentorEffect = new Effect(
+        var mentorEffect = Effect.WithContext(
             $"{CardName} (Mentor): put a +1/+1 counter on target attacking creature with lesser power",
-            () =>
+            rc =>
             {
                 if (mentorTrigger == null) return;
-                if (attackingCreaturesSource == null) return; // shape-only path
                 if (mentorTrigger.ChosenTargets.Count == 0) return;
                 if (mentorTrigger.ChosenTargets[0].Count == 0) return;
 
-                if (mentorTrigger.ChosenTargets[0][0] is not Creature target) return;
+                if (mentorTrigger.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolve-time legality recheck. The chosen
                 // target must STILL be an attacking creature on the
                 // battlefield whose power is strictly less than Warboss's
                 // current power (CR 702.134a — "lesser power").
-                var attackers = attackingCreaturesSource()
-                    ?? System.Array.Empty<Creature>();
+                var attackers = Attackers();
                 bool stillAttacking = attackers.Any(a => ReferenceEquals(a, target));
                 if (!stillAttacking) return;
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Creature)) return;
-                if (target.Power >= card.Power) return; // strict "lesser power"
+                if (target.GetEffectivePower() >= rc.SourceView(card).Power) return; // strict "lesser power"
 
-                target.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                CountersService.Add(target, CounterType.PlusOnePlusOne, 1);
             });
 
         mentorTrigger = new TriggeredAbility(
@@ -192,12 +198,16 @@ public static class LegionWarbossFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target attacking creature with lesser power",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: System.Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target attacking creature with lesser power",
+                        static view => view.SourceCard is Permanent mentor
+                            ? Majik.Core.Combat.CombatStatus.AttackingCreatures(view.Viewer)
+                                .Where(a => a.IsEffectivelyCreature() && a.GetEffectivePower() < mentor.GetEffectivePower())
+                                .Cast<object>()
+                                .ToList()
+                            : Array.Empty<object>()),
+                    BotIntent.Buff),
             }) { KeywordName = "Mentor" };
 
         card.AddAbility(mentorTrigger);
@@ -217,7 +227,8 @@ public static class LegionWarbossFactory
         // ----------------------------------------------------------------
         var beginCombatEffect = Effect.WithContext(
             $"{CardName}: at beginning of combat, create a 1/1 red Goblin token with haste (attacks if able)",
-            rc => CreateGoblinToken(card.Controller ?? owner, ResolvingGame.Zones(rc, zoneService)));
+            // CR 603.3a (#4225): the token is created under the resolving ability's controller.
+            rc => CreateGoblinToken(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
 
         var beginCombatTrigger = new TriggeredAbility(
             source: card,
@@ -277,7 +288,7 @@ public static class LegionWarbossFactory
         // ZoneService). If this token ever gains a CDA, bus-wire this instance.
         token.ActiveEffects ??= new ContinuousEffectsService();
         token.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(token, "Haste"));
+            AbilityEffects.GrantUntilEndOfTurn(token, "Haste"));
         token.HasSummoningSickness = false;
 
         // "and attacks this combat if able." CR 508.1a must-attack

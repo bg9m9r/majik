@@ -4,6 +4,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -71,7 +72,7 @@ public static class ScorchingShotFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -81,7 +82,7 @@ public static class ScorchingShotFactory
                     Fx.Inline("Scorching Shot: 5 damage to target creature", () =>
                     {
                         // CR 608.2b — only creatures are legal targets.
-                        if (target is not Creature creature) return;
+                        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         Fx.DealDamageAny(creature, Damage);
                     }),
                 };

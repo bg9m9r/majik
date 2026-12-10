@@ -1,0 +1,21 @@
+{
+  "properties": {
+    "$type": {
+      "enum": [
+        "play-land"
+      ],
+      "type": "string"
+    },
+    "landInstanceId": {
+      "format": "uuid",
+      "type": "string"
+    },
+    "playerId": {
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "required": [
+    "landInstanceId"
+  ]
+}

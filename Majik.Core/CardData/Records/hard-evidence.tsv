@@ -1,0 +1,5 @@
+card	line	proved by	text
+Hard Evidence	hash	8d3e23f2f9486f1a	
+Hard Evidence	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Sorcery
+Hard Evidence	1	LinesBesideKeywordActionsInAGameTests.HardEvidence_CreatesOneBlueZeroThreeCrab, PredefinedTokenCardsInAGameTests.HardEvidence_CreatesACrab_AndInvestigates	Create a 0/3 blue Crab creature token.
+Hard Evidence	2	PredefinedTokenCardsInAGameTests.HardEvidence_CreatesACrab_AndInvestigates, family:investigate(you;1)	Investigate.

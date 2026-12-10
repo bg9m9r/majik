@@ -1,0 +1,5 @@
+card	line	proved by	text
+Firewing Phoenix	hash	7d554667ab6d5e5d	
+Firewing Phoenix	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Phoenix 4/2
+Firewing Phoenix	1	family:combat-keyword(flying)	Flying
+Firewing Phoenix	2	family:zone-ability(graveyard;{1}{R}{R}{R})	{1}{R}{R}{R}: Return this card from your graveyard to your hand.

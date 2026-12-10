@@ -2,63 +2,44 @@ using Majik.Core.Abilities;
 using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Game;
-using Majik.Core.Mana;
+using Majik.Core.Game.Offering;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.Rules;
-using Majik.Core.StateMachine;
-using Majik.Core.ValueObjects;
-using Majik.Core.Zones;
 
 namespace Majik.Core.Api;
 
 /// <summary>
-/// Computes the specific legal priority actions for <see cref="GameContext.Self"/>
+/// The specific legal priority actions of <see cref="GameContext.Self"/>
 /// — shipped on the human seat's priority prompt as
-/// <see cref="PromptDto.LegalActions"/>. Where <see cref="PriorityKinds"/> is the
+/// <see cref="PromptDto.LegalActions"/>, and the only card-naming commands that
+/// prompt accepts (<see cref="RemoteAgent"/>, #4940). Where <see cref="PriorityKinds"/> is the
 /// coarse, permissive list of command TYPES, this names the exact lands, cards
-/// and abilities, built on the same gates the live engine applies when the
-/// command is dispatched (<see cref="Majik.Core.Game.TurnDriver"/>):
+/// and abilities.
+/// <para>This lists what there is to try; whether each can be done is the dry
+/// run of the stages that would do it (<see cref="OfferDryRun"/>, CR 601.2,
+/// 602.2; #4604). No rule of casting or activating is judged here: add it to
+/// the stage it belongs to, and the offer has it. What is listed:</para>
 /// <list type="bullet">
-/// <item><b>Lands</b> — CR 305.1 / 305.2: own main phase, empty stack, land drop
-/// available (<see cref="GameContext.LandPlayAvailable"/>, computed from the
-/// engine's <see cref="LandDropTracker"/>). Hand lands plus lands an
-/// "you may play it from exile" permission covers.</item>
-/// <item><b>Casts</b> — non-land cards in hand. Timing and registered casting
-/// restrictions via <see cref="ActionValidator"/> (CR 117.1 / 307.1 / 601.3: a
-/// non-instant, non-Flash card needs a sorcery window). A card with no mana cost
-/// can't be cast (CR 118.6). The effective cost
-/// (<see cref="CostReduction.GetEffectiveCost(ICard, Player, IEnumerable{Player}?)"/>,
-/// X = 0) must be payable from the floating pool plus untapped mana sources
-/// (CR 601.2g-h) — the same pool-then-sources path DispatchCast uses.</item>
-/// <item><b>Activated</b> — non-mana <see cref="IActivatedAbility"/>s of
-/// permanents Self controls: Pithing-Needle / activate-only-if / sorcery-speed
-/// gates via <see cref="ActionValidator"/> (CR 602.5c / 307.5), the context-aware
-/// <see cref="ActivatedAbility.CanActivateNow(GameContext?)"/>, and
-/// <see cref="CostPayment.CanPayCosts(Player, IEnumerable{ICost}, ManaSpendContext)"/>
-/// for the costs other than mana, and for the mana cost the same pool-then-sources
-/// check as a cast (CR 601.2g-h, 602.2b), leaving out the ability's own source when
-/// its cost taps or sacrifices it — the dispatchers pay it the same way
-/// (<see cref="ActivationMana"/>, #3692). {T} costs honour CR 302.6 summoning
-/// sickness.</item>
-/// <item><b>Activated from the hand or a graveyard</b> — CR 113.6 / 602.1: the
-/// same checks for a non-mana activated ability of a card Self owns in its hand
-/// or graveyard, when the ability's cost names that zone
-/// (<see cref="ActivationZone"/>: "Discard this card" for cycling and channel,
-/// "Exile this card from your graveyard"). <see cref="AbilityRefDto.PermanentInstanceId"/>
-/// is then the card's instance id in that zone.</item>
-/// <item><b>Loyalty</b> — CR 606.3: sorcery window, once per turn, loyalty cost
-/// payable (<see cref="LoyaltyAbility.CanActivate"/>).</item>
+/// <item><b>Lands</b> — hand lands and those an effect permits elsewhere
+/// (<see cref="PlayPermissions.Lands"/>).</item>
+/// <item><b>Casts</b> — every way to cast each card
+/// (<see cref="CastOptions.Candidates"/>).</item>
+/// <item><b>Activated and loyalty</b> — the abilities of permanents Self
+/// controls; one that cannot be activated is listed with the reason.</item>
+/// <item><b>Activated from the hand, a graveyard or the command zone</b> —
+/// CR 113.6: abilities that work there (<see cref="ActivationZone"/>).
+/// <see cref="AbilityRefDto.PermanentInstanceId"/> is then the card's instance
+/// id in that zone.</item>
 /// <item><b>Mana</b> — CR 605.3a: one entry per permanent Self controls with at
-/// least one <see cref="IManaAbility"/> whose <c>CanActivate()</c> holds
-/// (untapped, not summoning-sick for {T} creature sources).
+/// least one <see cref="IManaAbility"/> whose <c>CanActivate()</c> holds, the
+/// check its activation makes.
 /// <see cref="AbilityRefDto.AbilityId"/> is <see cref="Guid.Empty"/>; the
 /// client sends <c>ActivateManaAbilityCommand(permanent, colour)</c>.</item>
 /// </list>
-/// Pure and side-effect free: nothing is tapped, paid, moved or published; no
-/// search is run. Known approximations are documented on the helpers below.
+/// Pure and side-effect free: nothing is tapped, paid, moved or published.
 /// <para>Fault-contained: every card / ability check runs card-supplied code
 /// (gates, costs, reductions, mana abilities). One that throws is left out of
 /// the list and reported via <see cref="GameFacade.OnEngineDiagnostic"/>; the
@@ -66,8 +47,6 @@ namespace Majik.Core.Api;
 /// </summary>
 public static class PriorityLegalActions
 {
-    private static readonly ActionValidator Validator = new();
-
     /// <summary>Kind tag for <see cref="AbilityRefDto.Kind"/>: CR 605 mana ability.</summary>
     public const string ManaKind = "Mana";
     /// <summary>Kind tag for <see cref="AbilityRefDto.Kind"/>: CR 602 activated ability.</summary>
@@ -99,56 +78,48 @@ public static class PriorityLegalActions
                 Array.Empty<CastOptionDto>()), Array.Empty<CastOption>());
         }
 
-        // CR 307.1 / 117.1a — sorcery-speed window: own main phase, empty stack.
-        var sorceryWindow = ctx.CurrentPhase is { } phase
-            && phase.IsMain()
-            && ReferenceEquals(ctx.ActivePlayer, self)
-            && ctx.Stack.Count == 0;
+        // CR 117.1 — the offer is the dry run of the stages: one for this
+        // window, which reads the board's mana once.
+        var dry = new OfferDryRun(ctx, layers);
+        var sorceryWindow = dry.SorceryWindow;
 
         var lands = new List<Guid>();
         var casts = new List<Guid>();
         var abilities = new List<AbilityRefDto>();
+        var unavailable = new List<UnavailableAbilityDto>();
 
         // CR 305.1 / 305.2 — land plays.
         if (sorceryWindow && ctx.LandPlayAvailable)
         {
-            foreach (var card in self.Zones.Hand.GetCards())
-            {
-                if (Guard(card, "land play", () => card.HasType(CardType.Land))) lands.Add(card.InstanceId);
-            }
-            var fromExile = Guard<IReadOnlyList<ICard>>(self, "lands playable from exile",
-                () => Majik.Core.Keywords.ExilePlayPermission.PlayableLandsFromExile(self).ToList(),
+            // The hand, and wherever else an effect permits: the top of the
+            // library, a graveyard, exile.
+            var permitted = Guard<IReadOnlyList<ICard>>(self, "lands playable from outside the hand",
+                () => PlayPermissions.Lands(self, ctx.AllPlayers, ctx.ActivePlayer).ToList(),
                 fallback: Array.Empty<ICard>());
-            foreach (var card in fromExile)
+            foreach (var card in self.Zones.Hand.GetCards().Where(c => c.HasType(CardType.Land)).Concat(permitted))
             {
-                if (!lands.Contains(card.InstanceId)) lands.Add(card.InstanceId);
+                if (!lands.Contains(card.InstanceId)
+                    && Guard(card, "land play", () => dry.WhyNotPlayLand(card) is null))
+                {
+                    lands.Add(card.InstanceId);
+                }
             }
         }
 
         // CR 601.2 / 601.2b — every way to cast each card: from hand for its
         // printed cost, and the alternative ways (flashback, pitch, a cast
-        // from exile). Each is listed only when that cast is legal now.
-        var sources = ManaSources(self, layers);
+        // from exile). Each is listed when the dry run of the casting steps
+        // completes it.
         var castOptions = new List<CastOption>();
         var candidates = Guard<IReadOnlyList<CastOption>>(self, "cast options",
             () => CastOptions.Candidates(self, ctx).ToList(), fallback: Array.Empty<CastOption>());
         foreach (var option in candidates)
         {
-            var legal = option.Kind switch
+            if (!Guard(option.Card, "cast " + option.Label, () => dry.WhyNotCast(
+                    option.Card, option.Alternative, option.Additional, backFace: option.BackFace == true) is null))
             {
-                CastOptions.NormalKind when option.BackFace == false =>
-                    Guard(option.Card, "cast front face", () =>
-                        !SpellSupport.FrontFaceIsUnsupported(option.Card, self, ctx.SpellDefinitions)
-                        && IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
-                CastOptions.NormalKind => Guard(option.Card, "cast", () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
-                CastOptions.BackFaceKind => Guard(option.Card, "back face", () => IsBackFaceLegal(option, self, ctx, sorceryWindow, sources)),
-                CastOptions.SuspendKind => Guard(option.Card, "suspend", () => IsSuspendable(option, self, ctx, sorceryWindow, sources)),
-                _ when option.Alternative is IFaceCastCost face =>
-                    Guard(option.Card, "cast " + face.FaceName, () => IsFaceCastLegal(option, face, self, ctx, sorceryWindow, sources)),
-                CastOptions.SplitHalfKind => Guard(option.Card, "cast " + option.Label, () => IsCastable(option.Card, self, ctx, sorceryWindow, sources)),
-                _ => Guard(option.Card, "cast " + option.Kind, () => IsCastableAs(option, self, ctx, sorceryWindow, sources)),
-            };
-            if (!legal) continue;
+                continue;
+            }
             castOptions.Add(option);
             if (!casts.Contains(option.Card.InstanceId)) casts.Add(option.Card.InstanceId);
         }
@@ -163,29 +134,35 @@ public static class PriorityLegalActions
                 var controller = permanent.Controller ?? permanent.Owner;
                 if (!ReferenceEquals(controller, self)) continue;
                 var list = Guard<IReadOnlyList<IAbility>>(permanent, "abilities", () => permanent.Abilities.ToList(), fallback: Array.Empty<IAbility>());
-                CollectAbilities(permanent, list, self, ctx, sorceryWindow, sources, abilities);
+                CollectAbilities(permanent, list, self, dry, abilities, unavailable);
             }
         }
 
         // CR 113.6 / 602.1 — activated abilities that work from the hand or
         // the graveyard (cycling, typecycling, channel, "Discard this card:",
-        // "Exile this card from your graveyard:"), of cards Self owns there.
-        foreach (var card in self.Zones.Hand.GetCards().Concat(self.Zones.Graveyard.GetCards()))
+        // "Exile this card from your graveyard:", ninjutsu), of cards Self
+        // owns there; the command zone for commander ninjutsu (CR 702.49d).
+        foreach (var card in self.Zones.Hand.GetCards().Concat(self.Zones.Graveyard.GetCards())
+                     .Concat(self.Zones.Command.GetCards()))
         {
             var list = Guard<IReadOnlyList<IAbility>>(card, "abilities", () => card.Abilities.ToList(), fallback: Array.Empty<IAbility>());
             foreach (var activated in list.OfType<IActivatedAbility>())
             {
                 if (activated is IManaAbility) continue;
-                if (Guard(card, "ability", () => ActivationZone.Of(activated) == card.Zone
-                        && IsActivatable(activated, card, self, ctx, sorceryWindow, sources)))
+                if (Guard(card, "ability", () => ActivationZone.WorksFrom(activated, card.Zone)
+                        && dry.WhyNotActivate(activated) is null))
                 {
                     abilities.Add(new AbilityRefDto(card.InstanceId, activated.Id, ActivatedKind));
                 }
             }
         }
 
-        return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(o => o.ToDto()).ToList()), castOptions);
+        return (new LegalActionsDto(lands, casts, abilities, castOptions.Select(ToDto).ToList(), unavailable), castOptions);
     }
+
+    private static CastOptionDto ToDto(CastOption option) =>
+        new(option.Id, option.Card.InstanceId, option.Zone.ToString(), option.Kind,
+            CastOptions.Braces(option.ManaCost), option.Label);
 
     /// <summary>Run one card-supplied check; a throw counts as "not legal" for
     /// that item only, and is reported (not swallowed, not fail-fast).</summary>
@@ -211,8 +188,8 @@ public static class PriorityLegalActions
     };
 
     private static void CollectAbilities(
-        Permanent permanent, IEnumerable<IAbility> abilities, Player self, GameContext ctx, bool sorceryWindow,
-        IReadOnlyList<ManaSource> sources, List<AbilityRefDto> into)
+        Permanent permanent, IEnumerable<IAbility> abilities, Player self,
+        OfferDryRun dry, List<AbilityRefDto> into, List<UnavailableAbilityDto> unavailable)
     {
         var manaListed = false;
         foreach (var ability in abilities)
@@ -237,23 +214,21 @@ public static class PriorityLegalActions
                     }
                     break;
                 case LoyaltyAbility loyalty:
-                    // CR 606.3 — sorcery speed, once per turn, payable loyalty.
-                    if (sorceryWindow && loyalty.CanActivate()
-                        && Targeting.TargetFeasibility.HasLegalTargets(loyalty.TargetRequests, ctx))
-                    {
-                        into.Add(new AbilityRefDto(permanent.InstanceId, loyalty.Id, LoyaltyKind));
-                    }
+                    Offer(loyalty.Id, LoyaltyKind, dry.WhyNotActivate(loyalty));
                     break;
                 case IActivatedAbility activated:
                     // CR 113.6 — an ability that works from the hand or a
                     // graveyard is not activated from the battlefield.
-                    if (!ActivationZone.IsOffBattlefield(activated)
-                        && IsActivatable(activated, permanent, self, ctx, sorceryWindow, sources))
-                    {
-                        into.Add(new AbilityRefDto(permanent.InstanceId, activated.Id, ActivatedKind));
-                    }
+                    if (!ActivationZone.IsOffBattlefield(activated))
+                        Offer(activated.Id, ActivatedKind, dry.WhyNotActivate(activated));
                     break;
             }
+        }
+
+        void Offer(Guid id, string kind, string? why)
+        {
+            if (why is null) into.Add(new AbilityRefDto(permanent.InstanceId, id, kind));
+            else unavailable.Add(new UnavailableAbilityDto(permanent.InstanceId, id, kind, why));
         }
     }
 
@@ -263,299 +238,11 @@ public static class PriorityLegalActions
         catch (InvalidOperationException) { return false; }
     }
 
-    private static bool IsActivatable(
-        IActivatedAbility ability, ICard source, Player self, GameContext ctx, bool sorceryWindow,
-        IReadOnlyList<ManaSource> sources)
-    {
-        // CR 602.5c / 307.5 — suppression, activate-only-if, sorcery-speed rider.
-        if (!Validator.ValidateAction(new ActivateAbilityAction(ability, self, sorceryWindow)).IsValid)
-        {
-            return false;
-        }
-        // CR 602.5c — the context-aware condition the live activator consults.
-        if (ability is ActivatedAbility concrete && !concrete.CanActivateNow(ctx))
-        {
-            return false;
-        }
-        // CR 602.2b / 601.2g-h — the costs are payable: everything but mana as
-        // DispatchActivate pays it ({T} via AdditionalCost → CR 302.6 summoning
-        // sickness), and the mana from the pool plus untapped sources, as for a
-        // cast (#3692). A source the cost taps or sacrifices makes no mana for it.
-        if (!CanPayActivationCosts(ability, source, self, sources)) return false;
-        // CR 602.2b — an ability that requires targets is activated only if
-        // enough legal targets exist (same pools the activation prompts with).
-        return ability is not ActivatedAbility withTargets
-            || Targeting.TargetFeasibility.HasLegalTargets(withTargets.TargetRequests, ctx);
-    }
-
-    private static bool CanPayActivationCosts(
-        IActivatedAbility ability, ICard source, Player self, IReadOnlyList<ManaSource> sources)
-    {
-        var spend = ManaSpendContext.ForAbilityCost(source);
-        var payment = new CostPayment();
-        if (payment.CanPayCosts(self, ability.Costs, spend)) return true;
-        if (ActivationMana.ManaPart(ability.Costs, self) is not { } mana) return false;
-        if (!payment.CanPayCosts(self, ActivationMana.NonMana(ability.Costs), spend)) return false;
-        // CR 106.4 — only mana this ability's cost may spend: a source's
-        // restricted ability (Ancient Ziggurat: creature spells only) and
-        // restricted floating mana do not count. Payment uses the same context.
-        var spent = ActivationMana.SourceSpentByCost(ability.Costs, source);
-        var usable = sources
-            .Where(s => !ReferenceEquals(s.Permanent, spent))
-            .Select(s => s.For(spend))
-            .OfType<ManaSource>()
-            .ToList();
-        return CanAfford(source, self.SpendablePool(spend), self, mana, usable);
-    }
-
-    private static bool IsCastable(
-        ICard card, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
-    {
-        // CR 118.6 — an object with no mana cost can't be cast via its mana
-        // cost (alternative costs are not offered here).
-        if (card is Card concrete && string.IsNullOrWhiteSpace(concrete.ManaCost)) return false;
-
-        // CR 117.1 / 307.1 / 601.3 — timing + registered casting restrictions.
-        var action = new CastSpellAction(
-            card, self, sorceryWindow, ZoneType.Hand, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
-        if (!Validator.ValidateAction(action).IsValid) return false;
-
-        // CR 601.2f — effective cost after reductions / increases; X chosen as 0.
-        // A printed "or pay {N}" cost paid with mana is in the total (#4014).
-        ManaCost cost;
-        try
-        {
-            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, alternative: null,
-                PrintedCostMana.With(null, ctx.SpellDefinitions?.Invoke(card, self)?.AdditionalCosts));
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
-        if (!CanAfford(card, self, cost, sources)) return false;
-
-        // CR 601.2c — a spell that requires targets can be cast only if enough
-        // legal targets exist; for a modal spell, enough modes must have them.
-        // The definition is the one the cast dispatcher resolves (memoized by
-        // the priority loop); without a resolver the check is skipped.
-        // CR 608.2 — an instant or sorcery the dispatcher has no definition
-        // for would do nothing; it is not offered. Nor is one whose printed
-        // additional cost cannot be paid (CR 601.2g, #4014).
-        if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
-        var definition = ctx.SpellDefinitions?.Invoke(card, self);
-        return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
-    }
-
-    /// <summary>
-    /// CR 601.2b / 118.9 — an alternative way to cast is offered only when the
-    /// cast would be legal: the alternative cost allows this card and caster
-    /// (and, for a pitch cost, the turn); timing and casting restrictions
-    /// apply from the real source zone (an alternative cost does not change
-    /// when a spell may be cast, CR 601.3); its mana and any additional costs
-    /// are payable; and the spell has legal targets (CR 601.2c).
-    /// </summary>
-    private static bool IsCastableAs(
-        CastOption option, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
-    {
-        var card = option.Card;
-        if (option.Alternative is { } alternative)
-        {
-            if (!alternative.CanCastFor(card, self)) return false;
-            if (alternative is PitchAlternativeCost pitch && !pitch.IsLegalInContext(ctx.ActivePlayer)) return false;
-        }
-
-        var action = new CastSpellAction(
-            card, self, sorceryWindow, option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
-        if (!Validator.ValidateAction(action).IsValid) return false;
-
-        // A cast from exile may let mana be spent as though it were any colour.
-        var cost = card is Card { RuntimeExileCastSpendAsAnyColor: true } && option.Zone == ZoneType.Exile
-            ? option.ManaCost.WithColoredFoldedToGeneric()
-            : option.ManaCost;
-        if (!CanAfford(card, self, cost, sources)) return false;
-        if (option.Additional is { } additional && !additional.All(c => c.CanPay(self))) return false;
-
-        if (SpellSupport.CannotBeCast(card, self, ctx.SpellDefinitions)) return false;
-        var definition = ctx.SpellDefinitions?.Invoke(card, self);
-        return definition is null || Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
-    }
-
-    /// <summary>
-    /// CR 702.62a — a card in hand may be suspended "any time you could cast
-    /// that card": the timing and casting restrictions of a cast from hand
-    /// apply, and the suspend cost must be payable. Targets are not chosen now
-    /// (they are chosen when the card is cast as the last time counter is
-    /// removed, CR 702.62a), so they are not checked. An instant or sorcery the
-    /// engine has no definition for would do nothing when cast; it is not offered.
-    /// </summary>
-    private static bool IsSuspendable(
-        CastOption option, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
-    {
-        var card = option.Card;
-        if (option.Alternative is not { } suspend || !suspend.CanCastFor(card, self)) return false;
-        // Suspending is not casting (CR 116.2f), so a "can't be cast from your
-        // hand" gate (a card with no mana cost, CR 118.6) does not apply; only
-        // the timing does. No source zone is named, so the zone gates are skipped.
-        var action = new CastSpellAction(
-            card, self, sorceryWindow, fromZone: null, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
-        if (!Validator.ValidateAction(action).IsValid) return false;
-        // CR 116.2f / 106.4 — the suspend cost is paid as a special action,
-        // not for a spell: mana restricted to spells (Cavern of Souls) does
-        // not pay it. The same spend context as the payment (TurnDriver).
-        var spend = ManaSpendContext.None;
-        var usable = sources.Select(s => s.For(spend)).OfType<ManaSource>().ToList();
-        if (!CanAfford(card, self.SpendablePool(spend), self, option.ManaCost, usable)) return false;
-        return !SpellSupport.IsUnsupported(card, self, ctx.SpellDefinitions);
-    }
-
-    /// <summary>
-    /// CR 709.3 / 702.102 / 715.3 — a split card's right half, a fused split
-    /// card, or an adventure: the cost allows this card and caster; the
-    /// spell's own timing (an adventurer creature without flash may still
-    /// cast an instant adventure at instant speed); its mana is payable; the
-    /// engine has a definition for the spell (else it is not offered,
-    /// issue 3617); and the spell has legal targets (CR 601.2c).
-    /// </summary>
-    private static bool IsFaceCastLegal(
-        CastOption option, IFaceCastCost face, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
-    {
-        var card = option.Card;
-        if (!face.CanCastFor(card, self)) return false;
-        if (!face.IsLegalInContext(ctx.ActivePlayer, ctx.CurrentPhase, ctx.Stack.Count == 0, self)) return false;
-        // Casting restrictions other than timing (CR 601.3); the spell's own
-        // timing was checked above.
-        var action = new CastSpellAction(
-            card, self, face.IsSorcerySpeed ? sorceryWindow : sorceryWindow || !card.HasType(CardType.Instant),
-            option.Zone, targets: null, targetSpec: null, currentStep: ctx.CurrentPhase);
-        if (!Validator.ValidateAction(action).IsValid) return false;
-        // CR 601.2f — cost increases and reductions apply to the spell cast.
-        ManaCost cost;
-        try
-        {
-            cost = CostReduction.TotalCost(card, self, ctx.AllPlayers, face,
-                PrintedCostMana.With(option.Additional, face.Definition(card, self, ctx)?.AdditionalCosts));
-        }
-        catch (InvalidOperationException)
-        {
-            return false;
-        }
-        if (!CanAfford(card, self, cost, sources)) return false;
-        if (face.Definition(card, self, ctx) is not { } definition) return false;
-        return Targeting.TargetFeasibility.HasLegalTargets(definition, ctx);
-    }
-
-    /// <summary>
-    /// The back face of a modal double-faced card. A land face is played only
-    /// when a land play is available (CR 305.2); a spell face is cast at
-    /// sorcery speed for its own cost.
-    /// </summary>
-    private static bool IsBackFaceLegal(
-        CastOption option, Player self, GameContext ctx, bool sorceryWindow, IReadOnlyList<ManaSource> sources)
-    {
-        if (option.Card is not Card { MdfcState.CastableBackFace: { } back }) return false;
-        if (back.IsLand) return ctx.LandPlayAvailable;
-        return sorceryWindow && CanAfford(option.Card, self, option.ManaCost, sources);
-    }
-
-    /// <summary>One untapped permanent's mana capability (each source taps once).</summary>
-    private sealed record ManaSource(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
-    {
-        // #3949 — net of what an ability costs in mana (a Signet adds one).
-        public int MaxTotal => Abilities.Count == 0 ? 0
-            : Abilities.Max(a => a.ManaGenerated.TotalValue - (a.ExtraCost?.Mana?.CheapestTotal ?? 0));
-
-        /// <summary>CR 106.4 — this source with only the abilities whose mana
-        /// <paramref name="spend"/> may spend; null when none is left.</summary>
-        public ManaSource? For(ManaSpendContext spend)
-        {
-            var permitted = Abilities.Where(a => spend.Permits((a as ManaAbility)?.SpendRestriction)).ToList();
-            return permitted.Count == Abilities.Count ? this : permitted.Count == 0 ? null : new ManaSource(Permanent, permitted);
-        }
-    }
-
-    private static IReadOnlyList<ManaSource> ManaSources(Player self, ContinuousEffectsService? layers)
-    {
-        // Same candidate set ManaPaymentResolver.TryAutoSelectSources uses:
-        // untapped permanents with an activatable (layer-aware) mana ability.
-        var list = new List<ManaSource>();
-        foreach (var card in self.Zones.Battlefield.GetCards())
-        {
-            if (card is not Permanent perm || perm.IsTapped) continue;
-            var abilities = Guard<IReadOnlyList<IManaAbility>>(perm, "mana source", () => EffectiveManaAbilities.For(perm, layers)
-                .Where(ManaPaymentResolver.CouldActivate)
-                // #4115 — a bot does not count a source that costs its last life.
-                .Where(a => !self.DeclinesLastLifeFor(a))
-                .ToList(), fallback: Array.Empty<IManaAbility>());
-            if (abilities.Count > 0) list.Add(new ManaSource(perm, abilities));
-        }
-        return list;
-    }
-
     /// <summary>
     /// Total mana <paramref name="player"/> could produce right now, colour-blind:
     /// floating pool plus one activation (largest output) of every untapped mana
     /// source — the same candidate set auto-pay uses. Used for the X hint.
     /// </summary>
     public static int PotentialMana(Player player, ContinuousEffectsService? layers) =>
-        player.ManaPool.Total + ManaSources(player, layers).Sum(s => s.MaxTotal);
-
-
-    /// <summary>
-    /// CR 601.2g-h — can <paramref name="cost"/> be paid from the floating pool
-    /// plus the untapped <paramref name="sources"/> (each activated at most once)?
-    /// Coloured and {C} pips are matched exactly by the bounded search auto-pay
-    /// uses (<see cref="ManaPaymentResolver.CanPayFrom"/>), so a dual land is
-    /// not "spent" on the wrong colour; generic takes any leftover output
-    /// (CR 106.1c / 107.4b). A Phyrexian pip is paid
-    /// with its colour or 2 life (CR 107.4f): each split is checked.
-    /// Approximations: spend restrictions on
-    /// floating mana and the "spend as any
-    /// colour" permission are ignored. An ability that costs mana (a filter
-    /// land, a Signet) is charged its cost (#3949); one that costs life counts
-    /// as its output.
-    /// </summary>
-    // CR 106.4 — casting reads the sources and the floating pool under the
-    // spell's spend, as the payment does: Ancient Ziggurat's coloured mana
-    // pays only a creature spell, Cavern of Souls' only through its {C}
-    // otherwise (#3726).
-    private static bool CanAfford(ICard card, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
-    {
-        var spend = ManaSpendContext.ForProspectiveCast(card, self);
-        var usable = sources.Select(s => s.For(spend)).OfType<ManaSource>().ToList();
-        return CanAfford(card, self.SpendablePool(spend), self, cost, usable);
-    }
-
-    private static bool CanAfford(ICard card, ManaPool pool, Player self, ManaCost cost, IReadOnlyList<ManaSource> sources)
-    {
-        if (pool.CanPay(cost)) return true;
-        // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.
-        if (pool.Total + sources.Sum(s => s.MaxTotal) < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;
-
-        // CR 107.4f / 119.4 — each Phyrexian pip is paid with mana of its
-        // colour or 2 life (#3885): the cost is payable when some split of its
-        // pips has life the player can pay (losing the game is legal) and the
-        // rest is payable as a plain cost by the same search. A hybrid pip
-        // (CR 107.4e) goes through the payment search, which pays each with
-        // one of its halves.
-        if (cost.PhyrexianPips.Count > 0)
-        {
-            return cost.PhyrexianSplits().Any(split =>
-                Majik.Core.Rules.LifePayment.CanPay(self, 2 * split.Count)
-                && CanAfford(card, pool, self, cost.PayPhyrexian(split), sources));
-        }
-
-        // The same bounded search auto-pay uses (issue 3608): its work is
-        // fixed by the cost, not by the number of sources, so a hand of
-        // unaffordable cards on a large board stays cheap.
-        // A search over its budget has not shown the cost is unpayable
-        // (issue 3611): the card stays offered, and the miss is reported.
-        var check = ManaPaymentResolver.CheckPayFromAbilities(pool, sources.Select(s => s.Abilities).ToList(), cost,
-            self.SpendablePool(Majik.Core.Mana.ManaSpendContext.None));
-        if (check != PaymentCheck.Unknown) return check == PaymentCheck.Pays;
-        GameFacade.ReportContainedFaultOnce(card, "PriorityLegalActions:payment-budget",
-            new PaymentSearchBudgetExceededException(
-                $"the payment search for {card.Name} ({cost}) exceeded its budget of {ManaPaymentResolver.EffectiveSearchBudget} states"),
-            $"affordability of {card.Name} unknown; the card is offered and its payment is chosen at the mana prompt");
-        return true;
-    }
+        new ManaAvailability(new PaymentContext(player, layers)).Potential;
 }

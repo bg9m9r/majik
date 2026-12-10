@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -85,17 +86,7 @@ public static class FieryImpulseFactory
                 // CR 115.4 — "target creature": every creature on every
                 // battlefield (CR 301). Bot ranks opponent creatures highest
                 // via the Removal intent.
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -106,7 +97,7 @@ public static class FieryImpulseFactory
                     {
                         // CR 608.2b — resolution-time legality re-check: the
                         // target must still be a creature on the battlefield.
-                        if (target is not Creature creature) return;
+                        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         if (creature.Zone != ZoneType.Battlefield) return;
 
                         var amount = IsSpellMasteryActive(controller)

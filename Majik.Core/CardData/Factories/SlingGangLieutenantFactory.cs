@@ -7,7 +7,9 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -137,7 +139,7 @@ public static class SlingGangLieutenantFactory
             $"{CardName}: create two 1/1 red Goblin creature tokens",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateGoblinTokens(controller, ResolvingGame.Zones(rc, zones));
             });
 
@@ -293,20 +295,13 @@ public sealed class SlingGangLieutenantAbility : ActivatedAbility
 
                         // CR 119.3 — life loss and life gain are discrete
                         // events.
-                        target.LoseLife(SlingGangLieutenantFactory.DrainAmount);
-                        controller.GainLife(SlingGangLieutenantFactory.GainAmount);
+                        Fx.LoseLife(target, SlingGangLieutenantFactory.DrainAmount);
+                        Fx.GainLife(controller, SlingGangLieutenantFactory.GainAmount);
                     }),
             },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // CR — the drain is a direct life-loss attack on a
-                    // player; Burn is the closest bot intent classifier.
-                    Intent: BotIntent.Burn),
+                TargetRequest.For(TargetSpec.Player(), BotIntent.Burn),
             })
     {
         SacrificeChoice = sacCost;

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using Majik.Bot.Tests.Invariants;
 using Majik.Core.Api;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
@@ -7,13 +8,17 @@ using Majik.Core.Events;
 using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.Random;
+using Majik.TestSupport;
 
 namespace Majik.Bot.Tests.FullGameGate;
 
-/// <summary>One full game of the gate: the client's bot (<see cref="Majik.Bot.BotSeat"/>) on both seats.</summary>
-public sealed record GateGame(string DeckA, string DeckB, int Seed)
+/// <summary>One full game of the gate: the client's bot (<see cref="Majik.Bot.BotSeat"/>)
+/// on both seats, unless <see cref="Chaos"/> names a seat ("A", "B" or "AB")
+/// that a <see cref="Invariants.ChaosAgent"/> plays instead (#4465).</summary>
+public sealed record GateGame(string DeckA, string DeckB, int Seed, string Chaos = "")
 {
-    public override string ToString() => $"{DeckA} vs {DeckB} seed {Seed}";
+    public override string ToString() =>
+        $"{DeckA} vs {DeckB} seed {Seed}" + (Chaos.Length > 0 ? $" chaos {Chaos}" : "");
 }
 
 /// <summary>The outcome of one gate game: the distinct failure signatures it
@@ -23,6 +28,9 @@ public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, s
     /// <summary><see cref="NoChangeDetector"/> signature → how many times it happened in this game.</summary>
     public IReadOnlyDictionary<string, int> NoChange { get; init; } = new Dictionary<string, int>();
 
+    /// <summary>"A|signature" / "B|signature" → how many of those actions the seat controlled.</summary>
+    public IReadOnlyDictionary<string, int> NoChangeBySeat { get; init; } = new Dictionary<string, int>();
+
     /// <summary>"A" (the first deck's seat), "B", "draw" (no winner, e.g. the
     /// turn cap), or "none" when the game did not finish.</summary>
     public string Winner { get; init; } = "none";
@@ -30,13 +38,21 @@ public sealed record GateGameResult(GateGame Game, IReadOnlyDictionary<string, s
     /// <summary>Events the game published: with the winner and turns, the
     /// game's fingerprint for replay checks.</summary>
     public long Events { get; init; }
+
+    /// <summary>The broken invariants (#4465), report-only.</summary>
+    public IReadOnlyList<InvariantViolation> Violations { get; init; } = Array.Empty<InvariantViolation>();
+
+    /// <summary>The game's shadow of the layer engine (#4587); null when it was
+    /// played without one.</summary>
+    public LayerShadow? Shadow { get; init; }
 }
 
 /// <summary>
 /// Runs gate games. Each game asserts (a) its game task does not fault,
 /// (b) zone integrity (CR 400.1) at every step boundary, and (c) no contained
-/// engine fault was reported on its flow, and (d) no event handler threw (only
-/// while <see cref="CaptureHandlerFaults"/> is open). A failure becomes a stable
+/// engine fault was reported on its flow, (d) no event handler threw (only
+/// while <see cref="CaptureHandlerFaults"/> is open) and (e) no answer was
+/// refused and no decision took its fallback (#4610). A failure becomes a stable
 /// signature: exception type + top engine frame for faults, invariant name +
 /// card name + zone pair for zone integrity, the tripped limit for a game the
 /// loop safety net ended as a draw, and the last event type for a hang (a hang has
@@ -46,24 +62,9 @@ public static class FullGameGateRunner
 {
     private static readonly ICardRepository Repo = new EmbeddedCardRepository();
 
-    // GameFacade.ContainedFaultReported is process-wide; each game marks its
-    // own async flow so a contained fault is attributed to the game it came from.
+    // The handler-exception hook is process-wide; each game marks its own
+    // async flow so an exception is attributed to the game it came from.
     private static readonly AsyncLocal<ConcurrentDictionary<string, string>?> CurrentGame = new();
-    private static int _subscribed;
-
-    private static void EnsureSubscribed()
-    {
-        if (Interlocked.Exchange(ref _subscribed, 1) == 1) return;
-        GameFacade.ContainedFaultReported += (ex, ctx) =>
-        {
-            var sigs = CurrentGame.Value;
-            if (sigs is null) return; // not a gate game (another test's flow)
-            // Recorded as a Draw signature from the event (see RunAsync); the
-            // exception is built, not thrown, so it has no frame to key on.
-            if (ex is LoopSafetyNetException) return;
-            sigs.TryAdd(Signature("ContainedFault", ex), $"{ctx}: {ex.Message}");
-        };
-    }
 
     private static readonly object HookLock = new();
     private static int _hookDepth;
@@ -143,29 +144,61 @@ public static class FullGameGateRunner
         return (unlisted, vanished);
     }
 
-    public static async Task<GateGameResult> RunAsync(GateGame game, int maxTurns, TimeSpan timeout,
-        Action<GameFacade>? configure = null)
+    /// <summary>The shadow mode's verdict over a set of results (#4587): one
+    /// line per difference between the layer engine and the legacy layer system
+    /// that <see cref="LayerShadowBaseline"/> does not list. The gate and the
+    /// soak fail on any, chaos games included.</summary>
+    public static IReadOnlyList<string> LayerShadowProblems(IEnumerable<GateGameResult> results)
     {
-        EnsureSubscribed();
+        // One line per (effect class, characteristic), naming the first game that showed it.
+        return results.OrderBy(r => r.Game.ToString(), StringComparer.Ordinal)
+            .Where(r => r.Shadow is not null)
+            .SelectMany(r => LayerShadowBaseline.Unlisted(r.Shadow!.Found).Select(line => (Line: line, r.Game)))
+            .DistinctBy(x => x.Line[..x.Line.IndexOf(':')])
+            .Select(x => $"{x.Line} e.g. {x.Game}")
+            .ToList();
+    }
+
+    /// <param name="shadow">The game's shadow of the layer engine; omitted, it
+    /// has none, because the shadow about doubles a game's time: only a caller
+    /// that judges what it found asks for one (the gate for the games
+    /// <see cref="FullGameGateTests.IsShadowed"/> names, the invariant soak for all).</param>
+    public static async Task<GateGameResult> RunAsync(GateGame game, int maxTurns, TimeSpan timeout,
+        Action<GameFacade>? configure = null, Func<LayerShadow?>? shadow = null)
+    {
         var sigs = new ConcurrentDictionary<string, string>();
         CurrentGame.Value = sigs;
+        // (c) the contained faults of this game's flow, no other game's.
+        using var contained = Majik.Core.Game.EngineDiagnostics.Collect();
         var sw = Stopwatch.StartNew();
         int turns = 0;
         var winner = "none";
         long eventCount = 0;
         NoChangeDetector? noChange = null;
+        InvariantMonitor? invariants = null;
+        var layerShadow = shadow?.Invoke();
         try
         {
             using var ids = DeterministicIdScope.Push(new DeterministicIdSource(game.Seed));
-            var facade = GameFacade.Create(
-                $"{game.DeckA}-A", $"{game.DeckB}-B",
-                Deck(game.DeckA), Deck(game.DeckB), cardRepo: Repo);
+            invariants = new InvariantMonitor();
+            var facade = GameFacade.Create(new GameSetup(
+                [
+                    new SeatSetup($"{game.DeckA}-A", Deck(game.DeckA)),
+                    new SeatSetup($"{game.DeckB}-B", Deck(game.DeckB)),
+                ],
+                Repo,
+                new GameOptions { Observers = layerShadow is null ? [invariants] : [invariants, layerShadow] }));
             // As the desktop client starts a game: each seat's sideboard
             // (wishboard) is filled from its deck list.
             facade.PopulateSideboard(facade.Alice, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckA)));
             facade.PopulateSideboard(facade.Bob, Cards(Majik.Bot.Decks.BotDeckCatalog.GetSideboard(game.DeckB)));
-            facade.ReplaceAliceAgent(CreateAgent(facade.Alice, game.DeckA, game.Seed));
-            facade.ReplaceBobAgent(CreateAgent(facade.Bob, game.DeckB, game.Seed));
+            IPlayerAgent Seat(Majik.Core.Players.Player player, string deck, char seat) => invariants.Watch(
+                game.Chaos.Contains(seat)
+                    ? new ChaosAgent(facade, player, unchecked(game.Seed * 31 + seat))
+                    : CreateAgent(player, deck, game.Seed),
+                player);
+            facade.ReplaceAliceAgent(Seat(facade.Alice, game.DeckA, 'A'));
+            facade.ReplaceBobAgent(Seat(facade.Bob, game.DeckB, 'B'));
             var players = new[] { facade.Alice, facade.Bob };
             noChange = new NoChangeDetector(facade);
             configure?.Invoke(facade);
@@ -214,6 +247,16 @@ public static class FullGameGateRunner
             }
             foreach (var d in ZoneIntegrity.FindDuplicates(players))
                 sigs.TryAdd(d.Signature, $"{d.FirstZone} and {d.SecondZone}");
+            // A game that timed out may still be running: leave its state alone.
+            if (facade.FullGameTask is { IsCompleted: true })
+            {
+                invariants.GameEnded();
+                layerShadow?.Check();
+            }
+            // (e) #4610 — every answer is one its decision allows, and no
+            // decision is left to its fallback: a bot, and the chaos seat,
+            // answer every question put to them.
+            foreach (var (signature, detail) in invariants.UnansweredOrRefused) sigs.TryAdd(signature, detail);
         }
         catch (Exception ex)
         {
@@ -224,12 +267,22 @@ public static class FullGameGateRunner
         {
             CurrentGame.Value = null;
         }
+        foreach (var fault in contained.Faults)
+        {
+            // Recorded as a Draw signature from the event above; the exception
+            // is built, not thrown, so it has no frame to key on.
+            if (fault.Exception is LoopSafetyNetException) continue;
+            sigs.TryAdd(Signature("ContainedFault", fault.Exception), $"{fault.Context}: {fault.Exception.Message}");
+        }
         sw.Stop();
         return new GateGameResult(game, new Dictionary<string, string>(sigs), sw.Elapsed, turns)
         {
             NoChange = noChange?.Counts ?? new Dictionary<string, int>(),
+            NoChangeBySeat = noChange?.SeatCounts ?? new Dictionary<string, int>(),
             Winner = winner,
             Events = eventCount,
+            Violations = invariants?.Violations ?? Array.Empty<InvariantViolation>(),
+            Shadow = layerShadow,
         };
     }
 

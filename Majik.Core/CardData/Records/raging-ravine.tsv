@@ -1,0 +1,6 @@
+card	line	proved by	text
+Raging Ravine	hash	6d9fd34b3837a3e8	
+Raging Ravine	0	-	(no mana cost) Land
+Raging Ravine	1	family:enters-tapped(this)	This land enters tapped.
+Raging Ravine	2	family:tap-for-mana(R or G)	{T}: Add {R} or {G}.
+Raging Ravine	3	-	{2}{R}{G}: Until end of turn, this land becomes a 3/3 red and green Elemental creature with "Whenever this creature attacks, put a +1/+1 counter on it." It's still a land.

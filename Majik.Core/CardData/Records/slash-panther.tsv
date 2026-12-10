@@ -1,0 +1,4 @@
+card	line	proved by	text
+Slash Panther	hash	79d844e26d241cde	
+Slash Panther	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R/P} Artifact Creature — Phyrexian Cat 4/2
+Slash Panther	1	family:combat-keyword(haste)	Haste

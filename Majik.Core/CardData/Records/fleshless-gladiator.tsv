@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fleshless Gladiator	hash	47ff6d5cf1b59058	
+Fleshless Gladiator	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Phyrexian Skeleton 2/2
+Fleshless Gladiator	1	family:zone-ability(graveyard;{2}{B})	Corrupted — {2}{B}: Return this card from your graveyard to the battlefield tapped. You lose 1 life. Activate only if an opponent has three or more poison counters.

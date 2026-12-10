@@ -1,0 +1,24 @@
+{
+  "name": "Cursed Courtier",
+  "manaCost": "{2}{W}",
+  "types": ["Creature"],
+  "subtypes": ["Human", "Noble"],
+  "power": 3,
+  "toughness": 3,
+  "keywords": ["Lifelink"],
+  "abilities": [
+    {
+      "kind": "triggered",
+      "trigger": {
+        "type": "etb_self"
+      },
+      "effects": [
+        {
+          "type": "create_predefined_token",
+          "token": "Cursed Role",
+          "attachedTo": "it"
+        }
+      ]
+    }
+  ]
+}

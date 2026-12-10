@@ -1,0 +1,5 @@
+card	line	proved by	text
+Constricting Tendrils	hash	3d3b50e81108e0de	
+Constricting Tendrils	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
+Constricting Tendrils	1	family:target-creature-gets(-3/-0)	Target creature gets -3/-0 until end of turn.
+Constricting Tendrils	2	family:cycling({2})	Cycling {2}

@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -10,6 +11,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -98,7 +100,7 @@ public class TakeVengeanceFactoryTests
         var def = TakeVengeanceFactory.BuildDefinition(targetResolver: o => o);
         var tr  = def.TargetRequests[0];
 
-        var candidates = tr.ResolveCandidates(ctx);
+        var candidates = tr.CandidatesIn(ctx);
 
         candidates.Should().Contain(tappedBear,
             "a tapped creature is a legal target for Take Vengeance");
@@ -116,7 +118,7 @@ public class TakeVengeanceFactoryTests
         var def = TakeVengeanceFactory.BuildDefinition(targetResolver: o => o);
         var tr  = def.TargetRequests[0];
 
-        var candidates = tr.ResolveCandidates(ctx);
+        var candidates = tr.CandidatesIn(ctx);
 
         candidates.Should().NotContain(untappedBear);
     }
@@ -193,7 +195,7 @@ public class TakeVengeanceFactoryTests
             ModeIndex: null,
             X:         null,
             Targets:   new IReadOnlyList<object>[] { new object[] { target } },
-            Mana:      ManaPayment.Empty);
+            Mana:      PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen))
         {

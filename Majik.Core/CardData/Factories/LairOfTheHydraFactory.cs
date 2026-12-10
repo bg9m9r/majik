@@ -45,12 +45,12 @@ namespace Majik.Core.CardData.Factories;
 ///   <c>{X}{G}</c>. Resolution registers two end-of-turn-expirable
 ///   continuous effects against the supplied
 ///   <see cref="ContinuousEffectsService"/>:
-///     - Layer 4 (<see cref="ManlandCycleAnimateEffect"/>) — adds
+///     - Layer 4 (<see cref="TypeEffects.Animation"/>) — adds
 ///       <see cref="CardType.Creature"/> and the
 ///       <see cref="CardSubtype.Hydra"/> subtype. The printed Land type is
 ///       left intact ("It's still a land", CR 613.1c). No printed keywords
 ///       on the animated body.
-///     - Layer 7b (<see cref="ManlandCycleBecomesPTEffect"/>) — set-base
+///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T <c>X/X</c>, with the X sampled at resolution from the
 ///       caller-supplied <paramref name="xValueProvider"/>. Same posture as
 ///       <see cref="LavaclawReachesFactory"/> — the engine has no live
@@ -178,14 +178,12 @@ public static class LairOfTheHydraFactory
                 // Layer 4 — add Creature type + Hydra subtype. No printed
                 // keywords on the animated body. Printed Land type stays
                 // ("it's still a land", CR 613.1c).
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Hydra },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Hydra }));
 
                 // Layer 7b — set base P/T to X/X (CR 613.7b).
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(land, x, x));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, x, x));
                 return ValueTask.CompletedTask;
             });
 
@@ -204,6 +202,6 @@ public static class LairOfTheHydraFactory
     /// tapped predicate ("two or more OTHER lands").
     /// </summary>
     private static int CountOtherLands(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Count(c => !ReferenceEquals(c, self) && c.HasType(CardType.Land));
 }

@@ -11,6 +11,7 @@ using Majik.Core.Services;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -46,10 +47,10 @@ namespace Majik.Core.CardData.Factories;
 /// On resolution:
 ///   1. CR 608.2b — re-check the target is still a Creature the caster
 ///      controls on the battlefield; otherwise no-op.
-///   2. Layer 7c — register a <see cref="PumpUntilEndOfTurnEffect"/>(+2,+0)
+///   2. Layer 7c — register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2,+0)
 ///      on the target's <see cref="Creature.ActiveEffects"/> (CR 613.1g /
 ///      CR 514.2 — expires in cleanup).
-///   3. Layer 6 — register a <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   3. Layer 6 — register a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///      granting Haste (CR 702.10) until end of turn.
 ///   4. CR 603.7 — register a one-shot <see cref="DelayedTriggeredAbility"/>
 ///      watching <see cref="CardMovedEvent"/> for the EXACT targeted
@@ -115,19 +116,7 @@ public static class FeloniousRageFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff,
-                    // CR 109.5 / CR 608.2b — "you control" reads
-                    // Permanent.Controller at choose-time (controller-scoped).
-                    CandidateGatherer: ctx => caster.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
-                        .Where(c => ReferenceEquals(c.Controller, caster))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Target("target creature you control"), BotIntent.Buff, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -153,7 +142,7 @@ public static class FeloniousRageFactory
         ZoneService? zones)
     {
         // CR 608.2b — illegal target / non-Creature resolver → no-op.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         // CR 109.5 — "you control" re-checked at resolution.
         if (!ReferenceEquals(target.Controller, caster)) return;
@@ -163,11 +152,11 @@ public static class FeloniousRageFactory
         if (target.ActiveEffects != null)
         {
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
 
             // Layer 6 — grant Haste until end of turn (CR 702.10).
             target.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(target, GrantedHaste));
+                AbilityEffects.GrantUntilEndOfTurn(target, GrantedHaste));
         }
 
         // No trigger manager (shape-only path) — skip the delayed clause.
@@ -179,6 +168,9 @@ public static class FeloniousRageFactory
         // fence — a creature that already died earlier this turn isn't
         // retroactively counted). CR 700.4 — Battlefield→Graveyard = dies.
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+        // CR 603.7c / 400.7 — "that creature" is this object: the same card
+        // back on the battlefield and dying is another creature.
+        var doomed = About.Watching(target);
         var tokenEffect = Effect.WithContext(
             $"{CardName}: create a 2/2 W/U Detective token ({target.Name} died this turn)",
             // CR 111 — mint one 2/2 white-and-blue Detective creature token
@@ -196,8 +188,9 @@ public static class FeloniousRageFactory
         var delayed = new DelayedTriggeredAbility(
             source: target,
             controller: caster,
+            about: doomed,
             condition: new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.Card, target)
+                (e, _) => doomed.IsAbout(e)
                           && e.FromZone == ZoneType.Battlefield
                           && e.ToZone == ZoneType.Graveyard
                           && e.Timestamp > resolvedAt),

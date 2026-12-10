@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Xunit;
@@ -25,6 +26,7 @@ namespace Majik.Core.Tests.Effects;
 /// (LiveTable) fails on either. Regenerate with
 /// <c>MAJIK_UPDATE_DAMAGE_FUNNEL_SITES=1</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class DamageFunnelScanTests
 {
     private static readonly Regex Mark = new(@"\.(?:TakeDamage|MarkDamage)\(");
@@ -59,7 +61,7 @@ public sealed class DamageFunnelScanTests
             "damage is dealt through the one damage funnel (Fx.DealDamage / Fx.DealDamageFrom), so the replacement bus and the source rules see it (#3991)");
         var stale = listed.Where(kv => found.GetValueOrDefault(kv.Key) < kv.Value)
             .Select(kv => $"{kv.Key.Kind} {kv.Key.File} ({found.GetValueOrDefault(kv.Key)} of {kv.Value})").ToList();
-        stale.Should().BeEmpty("a listed site is gone: lower or remove its entry");
+        stale.Should().BeEmpty($"a listed site is gone: lower or remove its entry; {GeneratedTables.HowToRegenerate("damage")}");
     }
 
     private static Dictionary<(string Kind, string File), int> Scan()
@@ -102,7 +104,6 @@ public sealed class DamageFunnelScanTests
     private static readonly HashSet<string> MayBuildDamageEvent = new(StringComparer.Ordinal)
     {
         "Effects/DamageFunnel.cs",
-        "Combat/CombatDamageAssigner.cs",
     };
 
     [Fact]

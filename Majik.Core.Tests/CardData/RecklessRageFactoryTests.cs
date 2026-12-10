@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -9,6 +10,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -117,8 +119,8 @@ public class RecklessRageFactoryTests
 
         var def = RecklessRageFactory.BuildSpellDefinition(o => o!);
 
-        var dontControl = def.TargetRequests[0].ResolveCandidates(ctx);
-        var control = def.TargetRequests[1].ResolveCandidates(ctx);
+        var dontControl = def.TargetRequests[0].CandidatesIn(ctx);
+        var control = def.TargetRequests[1].CandidatesIn(ctx);
 
         dontControl.Should().ContainSingle().Which.Should().BeSameAs(enemy);
         control.Should().ContainSingle().Which.Should().BeSameAs(mine);
@@ -143,5 +145,5 @@ public class RecklessRageFactoryTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { first, second },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 }

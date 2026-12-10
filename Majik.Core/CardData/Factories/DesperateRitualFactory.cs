@@ -101,6 +101,8 @@ public static class DesperateRitualFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Instant)CardDefRuntime.Build(Define(), owner);
+        card.SetPrintedSplice(new PrintedSplice(ManaCost.Parse(SpliceCostText),
+            static controller => BuildResolveEffect(controller)));
 
         // CR 702.46 — Splice onto Arcane {1}{R}. Marker only; the Splice
         // primitive (alt-cost + effect-merge surface in SpellCastFlow) is
@@ -126,9 +128,9 @@ public static class DesperateRitualFactory
         ArgumentNullException.ThrowIfNull(controller);
         return new IEffect[]
         {
-            new Effect("Desperate Ritual: add {R}{R}{R}.", () =>
+            Effect.WithContext("Desperate Ritual: add {R}{R}{R}.", rc =>
             {
-                controller.AddManaToPool(ManaCost.Parse(ManaProduced));
+                controller.AddManaToPool(ManaCost.Parse(ManaProduced), rc.ManaSource(), Majik.Core.Mana.ManaDuration.Step);
             }),
         };
     }

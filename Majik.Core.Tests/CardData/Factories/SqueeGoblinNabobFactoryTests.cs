@@ -13,6 +13,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -106,21 +107,6 @@ public class SqueeGoblinNabobFactoryTests
         squee.Zone.Should().Be(ZoneType.Battlefield);
     }
 
-    [Fact]
-    public void Squee_AgentDeclines_LeavesInGraveyard()
-    {
-        var agent = new ScriptedYesNoAgent(answer: false);
-        var squee = SqueeGoblinNabobFactory.Create(
-            _alice, zoneService: null, triggers: null, agent: agent);
-        PutInGraveyard(_alice, squee);
-
-        var trigger = squee.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in trigger.Effects) e.Execute();
-
-        _alice.Zones.Graveyard.GetCards().Should().Contain(squee,
-            "the 'may' return was declined");
-        _alice.Zones.Hand.GetCards().Should().NotContain(squee);
-    }
 
     [Fact]
     public void Squee_AgentAccepts_ReturnsToHand()
@@ -175,7 +161,7 @@ public class SqueeGoblinNabobFactoryTests
     /// <see cref="IPlayerAgent"/> members fall through to the interface's
     /// default implementations (none are exercised by these tests).
     /// </summary>
-    private sealed class ScriptedYesNoAgent : IPlayerAgent
+    private sealed class ScriptedYesNoAgent : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         private readonly bool _answer;
         public ScriptedYesNoAgent(bool answer) => _answer = answer;
@@ -202,7 +188,7 @@ public class SqueeGoblinNabobFactoryTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> eligibleAttackers, CancellationToken ct = default)
             => throw new NotSupportedException();

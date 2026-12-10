@@ -58,7 +58,7 @@ public sealed record GraveyardExileClause(string Object, GraveyardScope Scope, F
             case "card": return i => !IsToken(i.Card);                                 // a token is not a card (CR 108.2b)
             case "permanent": return i => i.FromZone == ZoneType.Battlefield;           // CR 110.1
             case "instant or sorcery card":
-                return i => !IsToken(i.Card) && (i.Card.HasType(CardType.Instant) || i.Card.HasType(CardType.Sorcery));
+                return i => !IsToken(i.Card) && (CurrentTypes.HasType(i.Card, CardType.Instant) || CurrentTypes.HasType(i.Card, CardType.Sorcery));
         }
         // "black or red permanent, spell, or card not on the battlefield"
         // (Sanctifier en-Vec): any object of one of the colours.
@@ -88,8 +88,10 @@ public sealed record GraveyardExileClause(string Object, GraveyardScope Scope, F
 /// this way never dies, so "dies" abilities do not trigger (CR 700.4).
 /// The graveyard an object would go to is its owner's (CR 404.2).
 /// </summary>
-public sealed class GraveyardExileReplacement(Permanent source, GraveyardExileClause clause) : IReplacementEffect<ZoneMoveIntent>
+public sealed class GraveyardExileReplacement(Permanent source, GraveyardExileClause clause) : IReplacementEffect<ZoneMoveIntent>, IReplacementSource
 {
+    Majik.Core.Cards.ICard? IReplacementSource.Source => Source;
+
     public Permanent Source { get; } = source;
     public GraveyardExileClause Clause { get; } = clause;
 

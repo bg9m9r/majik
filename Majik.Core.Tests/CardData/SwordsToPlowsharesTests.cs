@@ -1,3 +1,4 @@
+using Majik.Core.Tests.Helpers;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
@@ -14,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -112,7 +114,7 @@ public class SwordsToPlowsharesTests
         var effects = new ContinuousEffectsService();
         Func<IEnumerable<ICard>> allGraveyards = () =>
             _alice.Zones.Graveyard.GetCards().Concat(_bob.Zones.Graveyard.GetCards());
-        var goyf = TarmogoyfFactory.Create(_bob, effects, _bus, allGraveyards);
+        var goyf = TarmogoyfFactory.Create(_bob).InGame(effects, _alice, _bob);
         goyf.ActiveEffects = effects;
         _bob.Zones.Library.AddCard(goyf); // on the battlefield for real, so it can be targeted
         _zones.MoveCard(goyf, ZoneType.Library, ZoneType.Battlefield, _bob);
@@ -190,7 +192,7 @@ public class SwordsToPlowsharesTests
     {
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(
             _alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 

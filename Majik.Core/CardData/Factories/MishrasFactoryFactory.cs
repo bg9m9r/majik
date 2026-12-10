@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -26,9 +27,9 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>{1}: become a 2/2 Assembly-Worker artifact creature EOT; still a
 ///   land</b> — wired as an <see cref="ActivatedAbility"/> with a
 ///   <see cref="ManaCostCost"/> of {1}. Resolution registers a
-///   <see cref="ManlandCycleAnimateEffect"/> (Layer 4 — adds Creature +
+///   <see cref="TypeEffects.Animation"/> (Layer 4 — adds Creature +
 ///   Artifact types, <see cref="CardSubtype.AssemblyWorker"/> subtype,
-///   no keyword grants) and a <see cref="ManlandCycleBecomesPTEffect"/>
+///   no keyword grants) and a <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>
 ///   (Layer 7b — base 2/2). Both flagged
 ///   <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so cleanup
 ///   (CR 514.2) lifts the animation.
@@ -38,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TargetRequest"/>. The resolution effect validates the
 ///   chosen creature is on the battlefield (CR 608.2b) and carries the
 ///   Assembly-Worker subtype (the printed type predicate) and registers
-///   a <see cref="PumpUntilEndOfTurnEffect"/> against its
+///   a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> against its
 ///   <see cref="Creature.ActiveEffects"/>. The +1/+1 buff is a Layer 7c
 ///   pump (CR 613.7c) with EOT expiry.
 ///
@@ -104,13 +105,12 @@ public static class MishrasFactoryFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // shape-only path
 
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
                     subtypes: new[] { CardSubtype.AssemblyWorker },
                     extraTypes: new[] { CardType.Artifact }));
 
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -142,7 +142,7 @@ public static class MishrasFactoryFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                 if (target.Zone != ZoneType.Battlefield) return; // CR 608.2b
 
                 // Printed-subtype predicate (CR 205.3m — Assembly-Worker
@@ -155,7 +155,7 @@ public static class MishrasFactoryFactory
                 if (target.ActiveEffects == null) return; // shape-only no-op
 
                 target.ActiveEffects.Register(
-                    new PumpUntilEndOfTurnEffect(target, PumpPower, PumpToughness));
+                    PtEffects.PumpUntilEndOfTurn(target, PumpPower, PumpToughness));
             });
 
         pumpAbility = new ActivatedAbility(
@@ -165,12 +165,7 @@ public static class MishrasFactoryFactory
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target Assembly-Worker creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("target Assembly-Worker creature"), BotIntent.Buff),
             });
 
         land.AddAbility(pumpAbility);

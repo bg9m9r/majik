@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
@@ -145,7 +146,7 @@ public static class SimulacrumSynthesizerFactory
             $"{CardName}: scry {ScryAmount} (when this artifact enters)",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return ExecuteScryAsync(controller, ctx);
             });
 
@@ -191,7 +192,7 @@ public static class SimulacrumSynthesizerFactory
             rc =>
             {
                 // CR 113.7a — the ability resolves even if the Synthesizer has left (#3998).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 KarnScionOfUrzaFactory.CreateConstructToken(controller, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, effects));
             });
 
@@ -230,13 +231,12 @@ public static class SimulacrumSynthesizerFactory
     private static async ValueTask ExecuteScryAsync(Player controller, ResolutionContext ctx)
     {
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
-        var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
                 .ConfigureAwait(false);
         }
         else
@@ -246,6 +246,6 @@ public static class SimulacrumSynthesizerFactory
                 TopOrder: Array.Empty<ICard>());
         }
 
-        ScryAction.Apply(controller, peeked.Count, decision);
+        ScryAction.Apply(controller, ScryAmount, decision);
     }
 }

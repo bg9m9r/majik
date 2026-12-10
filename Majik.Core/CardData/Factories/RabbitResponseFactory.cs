@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -34,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   {W}{W} pips by the layer pipeline; no explicit color stamp needed.
 /// - <b>Resolve-time team pump</b> (via <see cref="BuildResolveEffect"/>): on
 ///   resolution it snapshots the controller's battlefield creatures (CR 608.2)
-///   and registers a <see cref="PumpUntilEndOfTurnEffect"/>(+2, +1) on each —
+///   and registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +1) on each —
 ///   a CR 613.1c Layer 7c +P/+T modification that expires at the cleanup step
 ///   (CR 514.2). Same team-pump shape as the +P/+0 half of
 ///   <see cref="GoblinSurpriseFactory"/> / the +1/+1 half of
@@ -128,7 +129,7 @@ public static class RabbitResponseFactory
         // Snapshot before applying so any same-step zone-move side effects
         // don't disturb enumeration. Same posture as Zealous Persecution.
         var creatures = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .ToList();
 
         foreach (var creature in creatures)
@@ -141,7 +142,7 @@ public static class RabbitResponseFactory
             if (creature.ActiveEffects == null) continue;
 
             creature.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(creature, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(creature, PumpPower, PumpToughness));
         }
     }
 
@@ -164,15 +165,14 @@ public static class RabbitResponseFactory
         if (!controlsRabbit) return;
 
         var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
 
         // Prompt the live agent off the resolution context; fall back to the
         // registry, then all-to-bottom (same posture as BuildScrySelfEffect).
-        var agent = ctx.AgentFor(controller);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
-            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked, ctx.Ct)
+            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked, ctx.Ct)
                 .ConfigureAwait(false);
         }
         else

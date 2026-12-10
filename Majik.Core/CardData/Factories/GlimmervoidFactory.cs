@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///      sacrifice this land." (CR 603.4 — intervening if)
 /// Wired as a <see cref="TriggeredAbility"/> over
 /// <see cref="StepStartedEvent"/> filtered to
-/// <c>StepType == End &amp;&amp; Player == controller</c> (your end step only).
+/// <c>StepType == End</c>: "the end step" is every player's (CR 513.1a).
 ///
 /// CR 603.4 — "intervening if" clause: the condition is checked at BOTH the
 /// trigger event (via <see cref="TriggeredAbility.IsTriggered"/>'s
@@ -59,9 +59,6 @@ namespace Majik.Core.CardData.Factories;
 /// - "Add one mana of any color" is five separate ManaAbility instances;
 ///   a single modal-colour ability (choose at activation) is not yet in the
 ///   engine — same gap as Mox Opal / Delighted Halfling / City of Brass.
-/// - The trigger uses <c>Triggers.OnStepBegin(owner, End)</c> to capture
-///   "your end step"; multiplayer "each player's end step" semantics are
-///   not relevant for Modern (2-player).
 /// </summary>
 [CardName("Glimmervoid")]
 public static class GlimmervoidFactory
@@ -118,9 +115,9 @@ public static class GlimmervoidFactory
         // ------------------------------------------------------------------
 
         // The intervening-if predicate (live read at each check point).
-        bool ControllerHasNoArtifacts()
+        // CR 603.3a (#4225): "you" is the ability's controller, passed in.
+        bool HasNoArtifacts(Player controller)
         {
-            var controller = card.Controller ?? owner;
             foreach (var permanent in controller.Zones.Battlefield.GetCards())
             {
                 if (permanent.HasType(CardType.Artifact))
@@ -129,35 +126,29 @@ public static class GlimmervoidFactory
             return true;
         }
 
-        var sacEffect = new Effect(
+        var sacEffect = Effect.WithContext(
             $"{CardName}: sacrifice if you control no artifacts at end step",
-            () =>
+            rc =>
             {
+                var you = rc.You(card);
                 // CR 603.4 — re-check condition at resolution.
-                if (!ControllerHasNoArtifacts()) return;
+                if (!HasNoArtifacts(you)) return;
 
                 // Zone guard — must still be on the battlefield.
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (!rc.SourceIsStillThatPermanent(card)) return;
 
-                // CR 701.16 — sacrifice: controller's battlefield → owner's
-                // graveyard (raw zone move, same shape as StasisFactory /
-                // NihilSpellbombFactory).
-                var controller = card.Controller ?? owner;
-                var graveyardOwner = card.Owner ?? owner;
-
-                controller.Zones.Battlefield.RemoveCard(card);
-                graveyardOwner.Zones.Graveyard.AddCard(card);
-                card.SetZone(ZoneType.Graveyard);
+                // CR 701.21a — only if you still control it; to its owner's
+                // graveyard through the zone service (#4225).
+                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, card, you);
             });
 
-        // Trigger fires only on *your* end step (controller's own
-        // StepStartedEvent). Restricts active zone to Battlefield.
+        // Every player's end step (CR 513.1a).
         var endStepTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: Triggers.OnStepBegin(owner, StepStateType.End),
+            condition: new EventTriggerCondition<StepStartedEvent>(static (e, _) => e.StepType == StepStateType.End),
             effects: new IEffect[] { sacEffect },
-            interveningIf: ControllerHasNoArtifacts,
+            interveningIf: () => HasNoArtifacts(card.Controller ?? card.Owner!),
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(endStepTrigger);

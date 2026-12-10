@@ -14,6 +14,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -156,7 +157,7 @@ public class DisruptingShoalFactoryTests
         var agent = new ScriptedAgent();
         agent.QueueX(x);
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob, 2, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -193,7 +194,7 @@ public class DisruptingShoalFactoryTests
         var agent = new ScriptedAgent();
         agent.QueueX(x);
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob, 2, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(
@@ -205,9 +206,10 @@ public class DisruptingShoalFactoryTests
         _resolver.ResolveTop(_stack);
 
         bobSpellCard.Zone.Should().NotBe(ZoneType.Graveyard,
-            because: "Disrupting Shoal does NOT counter a spell whose mana value (4) differs from X (3) — CR 608.2b");
-        // The pitched card is still exiled — the cost was paid even though the
-        // counter fizzled on an illegal-at-resolution target.
+            because: "Disrupting Shoal does NOT counter a spell whose mana value (4) differs from X (3)");
+        // #4369 review — "counter target spell if its mana value is X": the
+        // mana value is a resolution condition, not a target restriction
+        // (CR 115.1), so the cast is legal and the pitched card was paid.
         pitchCard.Zone.Should().Be(ZoneType.Exile);
     }
 
@@ -228,7 +230,7 @@ public class DisruptingShoalFactoryTests
         var agent = new ScriptedAgent();
         agent.QueueX(x);
         agent.QueueTargets(new[] { (object)bobSpell });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _bob, 2, StepStateType.PreCombatMain, _stack);
 
         await _flow.CastAsync(

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Soulstone Sanctuary	hash	b970bffc95a34614	
+Soulstone Sanctuary	0	-	(no mana cost) Land
+Soulstone Sanctuary	1	family:tap-for-mana(C)	{T}: Add {C}.
+Soulstone Sanctuary	2	-	{4}: This land becomes a 3/3 creature with vigilance and all creature types. It's still a land.

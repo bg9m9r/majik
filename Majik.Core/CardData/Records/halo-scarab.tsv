@@ -1,0 +1,4 @@
+card	line	proved by	text
+Halo Scarab	hash	d01dfec1b3c44f35	
+Halo Scarab	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Insect 2/1
+Halo Scarab	1	family:zone-ability(graveyard;{2};Exile this card from your graveyard)	{2}, Exile this card from your graveyard: Create a Treasure token.

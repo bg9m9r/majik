@@ -29,6 +29,10 @@ public enum UnpaidConsequence
     /// <summary>"... unless that player pays ...": another player gains
     /// something (Esper Sentinel's draw).</summary>
     OpponentBenefits,
+
+    /// <summary>"... loses N life unless they discard a card" (Painful
+    /// Quandary): the payer loses <see cref="PaymentOffer.AtStake"/> life.</summary>
+    LoseLife,
 }
 
 /// <summary>
@@ -73,6 +77,12 @@ public sealed record PaymentOffer(
     /// <summary>"Pay ... If you don't, you lose the game."</summary>
     public static PaymentOffer LoseUnless(Player payer, ManaCost mana, ICard? source) =>
         Make(payer, mana, null, source, "or lose the game", UnpaidConsequence.LoseGame, null, BotIntent.None);
+
+    /// <summary>"... loses <paramref name="life"/> life unless they pay / discard ..."
+    /// (Painful Quandary).</summary>
+    public static PaymentOffer LoseLifeUnless(Player payer, ManaCost mana, int life, ICard? source,
+        IReadOnlyList<ICost>? otherCosts = null) =>
+        Make(payer, mana, otherCosts, source, $"or lose {life} life", UnpaidConsequence.LoseLife, life, BotIntent.None);
 
     /// <summary>"Sacrifice ... unless you pay ..." (echo, Stasis, Gateway Plaza).</summary>
     public static PaymentOffer SacrificeUnless(Player payer, ManaCost mana, ICard permanent, ICard? source = null,

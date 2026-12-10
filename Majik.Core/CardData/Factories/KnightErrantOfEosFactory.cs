@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -189,20 +190,17 @@ public static class KnightErrantOfEosFactory
             .ToList();
 
         var picks = new List<ICard>(MaxPicks);
-        var agent = ctx.AgentFor(controller);
-
         // Up to MaxPicks sequential prompts. "Up to two" — the agent may
         // decline at any iteration by returning null; once eligible is
         // empty we stop early.
         for (int i = 0; i < MaxPicks && eligible.Count > 0; i++)
         {
             ICard? pick;
-            if (agent is not null)
+            if (ctx.Decisions.IsSeated(controller))
             {
-                pick = await agent.ChooseLibraryPickAsync(
-                    ctx.Game,
-                    candidates: eligible,
-                    kindLabel: $"creature card with mana value {ManaValueCeiling} or less (pick {i + 1} of up to {MaxPicks})")
+                pick = await ctx.Decisions.FromLookedAtAsync(
+                    controller, ctx.Game, peeked, eligible,
+                    $"creature card with mana value {ManaValueCeiling} or less (pick {i + 1} of up to {MaxPicks})", ctx.Ct)
                     .ConfigureAwait(false);
             }
             else
@@ -242,7 +240,6 @@ public static class KnightErrantOfEosFactory
         foreach (var c in remainder)
         {
             library.AddCard(c);
-            c.SetZone(ZoneType.Library);
         }
     }
 }

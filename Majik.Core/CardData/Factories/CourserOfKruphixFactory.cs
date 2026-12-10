@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 
@@ -27,10 +28,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented
 /// - <b>Play with the top card revealed + play lands from the top</b>
-///   (CR 715.4 / CR 601.3e / CR 305.6): a battlefield-gated continuous
-///   permission registered into <see cref="LibraryTopPlayPermissions"/> by a
-///   <see cref="LibraryTopPlayStaticEffect"/> while Courser is on the
-///   battlefield (and revoked on leave, CR 603.6e). The grant is
+///   (CR 401.5 / 601.3 / 305.1): a permission
+///   registered with <see cref="ZonePlayPermissions.WhileOnBattlefield"/>, so it is
+///   held while Courser is on the battlefield and ends as it leaves. The grant is
 ///   <see cref="TopPlayFilter.Lands"/> + reveal-top. When the controller's top
 ///   library card is a land they may play it as their land for the turn — it is
 ///   played from the library (the engine's land-play path already moves a land
@@ -68,12 +68,9 @@ public static class CourserOfKruphixFactory
         CardDefinitionLoader.FromEmbeddedResource("courser-of-kruphix");
 
     /// <summary>
-    /// Construct Courser of Kruphix with no live bus / trigger wiring. The
-    /// static-ability markers and the landfall trigger are attached for shape
-    /// inspection, but the play-from-top grant is not registered and the
-    /// landfall trigger is not bus-registered. Suitable for shape / dispatch
-    /// tests. Use <see cref="Create(Player, IEventBus, TriggerManager)"/> for
-    /// live play.
+    /// Construct Courser of Kruphix with no trigger manager. The play-from-top
+    /// permission needs none.
+    /// </summary>
     /// </summary>
     public static Creature Create(Player owner) => Create(owner, eventBus: null, triggers: null);
 
@@ -81,10 +78,8 @@ public static class CourserOfKruphixFactory
     /// Construct Courser of Kruphix with live wiring.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="eventBus">When supplied, a
-    /// <see cref="LibraryTopPlayStaticEffect"/> is attached so the
-    /// "play lands from the top, revealed" grant is registered while Courser is
-    /// on the battlefield and revoked when it leaves.</param>
+    /// <param name="eventBus">Not used: the play-from-top permission follows the
+    /// card itself.</param>
     /// <param name="triggers">When supplied, the landfall lifegain trigger is
     /// registered with the bus so a land entering under the controller's
     /// control gains them 1 life.</param>
@@ -118,12 +113,12 @@ public static class CourserOfKruphixFactory
         // life." Same landfall predicate as Lotus Cobra / Steppe Lynx
         // (Triggers.OnLandEntersUnderControl, CR 603.6a).
         // ----------------------------------------------------------------
-        var landfallEffect = new Effect(
+        var landfallEffect = Effect.WithContext(
             $"{CardName}: landfall — gain {LifeGainPerLandfall} life",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
-                if (!controller.HasLost) controller.GainLife(LifeGainPerLandfall);
+                var controller = rc.You(card);
+                if (!controller.HasLost) Fx.GainLife(controller, LifeGainPerLandfall);
             });
 
         var landfallTrigger = new TriggeredAbility(
@@ -136,22 +131,10 @@ public static class CourserOfKruphixFactory
         card.AddAbility(landfallTrigger);
         triggers?.RegisterTriggeredAbility(landfallTrigger);
 
-        // ----------------------------------------------------------------
-        // CR 601.3e / CR 305.6 / CR 715.4 — live "may play lands from the top,
-        // revealed" grant, battlefield-gated. Registered now if Courser is
-        // already on the battlefield; the lifecycle re-syncs on every move of
-        // the source.
-        // ----------------------------------------------------------------
-        if (eventBus != null)
-        {
-            var lifecycle = new LibraryTopPlayStaticEffect(
-                source: card,
-                controller: owner,
-                filter: TopPlayFilter.Lands,
-                eventBus: eventBus,
-                revealsTop: true);
-            lifecycle.Attach();
-        }
+        // CR 601.3e / 305.1 / 401.5 — "you may play lands from the top of your library",
+        // revealed, while Courser is on the battlefield.
+        ZonePlayPermissions.WhileOnBattlefield(
+            card, LibraryTopPlayPermissions.Permission(TopPlayFilter.Lands));
 
         return card;
     }

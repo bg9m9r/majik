@@ -7,9 +7,11 @@ using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -31,6 +33,7 @@ namespace Majik.Core.Tests.CardData;
 /// card with such text is not registered and is not on
 /// <see cref="KnownUnregistered"/>, a shrink-only list.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class CostModifierInventoryTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -82,7 +85,7 @@ public sealed class CostModifierInventoryTests
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_COST_INVENTORY") == "1")
             File.WriteAllText(path, text);
         var expected = File.Exists(path) ? File.ReadAllText(path).ReplaceLineEndings("\n") : "";
-        text.Should().Be(expected, "the inventory is generated from the card data; regenerate it with MAJIK_UPDATE_COST_INVENTORY=1");
+        text.Should().Be(expected, $"the inventory is generated from the card data; {GeneratedTables.HowToRegenerate("costs")}");
 
         var unregistered = rows.Where(r => r.Implemented && !r.Registered.StartsWith("yes", StringComparison.Ordinal))
             .Select(r => r.Name).Except(RegisteredOnChoice.Keys).ToList();
@@ -154,12 +157,9 @@ public sealed class CostModifierInventoryTests
     {
         try
         {
-            var owner = new Player("Alice");
-            var opponent = new Player("Bob");
-            var services = GameServices.Scratch(() => new[] { owner, opponent });
-            var card = DeckCardBuilder.Build(name, owner, Repo, services.Replacements, services.Effects,
-                services.Triggers, services.Zones, services.EventBus,
-                routeThroughNamedFactories: true, services: services);
+            using var game = new TestGame();
+            var owner = game.Alice;
+            var card = game.Game.CreateCard(owner, name);
             if (card.Abilities.Any(a => a is CostReductionAbility or SpellCostIncreaseAbility
                     or SpellCostReductionAbility or SpellCostMinimumAbility))
                 return "yes";

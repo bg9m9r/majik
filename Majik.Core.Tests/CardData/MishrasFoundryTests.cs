@@ -6,6 +6,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
 
@@ -86,7 +87,7 @@ public class MishrasFoundryTests
 
         var registered = GetRegisteredEffects(effects).ToList();
 
-        var anim = registered.OfType<ManlandCycleAnimateEffect>()
+        var anim = registered.Animations()
             .SingleOrDefault(e => ReferenceEquals(e.Target, land));
         anim.Should().NotBeNull();
         anim!.Subtypes.Should().BeEquivalentTo(new[] { CardSubtype.AssemblyWorker });
@@ -94,7 +95,7 @@ public class MishrasFoundryTests
         anim.Keywords.Should().BeEmpty();
         anim.ExpiresAtEndOfTurn.Should().BeTrue();
 
-        var pt = registered.OfType<ManlandCycleBecomesPTEffect>()
+        var pt = registered.AnimatedBasePts()
             .SingleOrDefault(e => e.AppliesTo(land));
         pt.Should().NotBeNull();
         pt!.NewPower.Should().Be(2);
@@ -161,7 +162,7 @@ public class MishrasFoundryTests
         pump.Resolve();
 
         var pumps = GetRegisteredEffects(perTargetEffects)
-            .OfType<PumpUntilEndOfTurnEffect>()
+            .PumpsUntilEndOfTurn()
             .Where(e => e.AppliesTo(worker))
             .ToList();
         pumps.Should().HaveCount(1);
@@ -170,7 +171,7 @@ public class MishrasFoundryTests
         // Cleanup lifts it.
         perTargetEffects.ExpireEndOfTurn();
         GetRegisteredEffects(perTargetEffects)
-            .OfType<PumpUntilEndOfTurnEffect>()
+            .PumpsUntilEndOfTurn()
             .Where(e => e.AppliesTo(worker))
             .Should().BeEmpty();
     }
@@ -213,7 +214,7 @@ public class MishrasFoundryTests
         pump.Resolve();
 
         GetRegisteredEffects(perTargetEffects)
-            .OfType<PumpUntilEndOfTurnEffect>()
+            .PumpsUntilEndOfTurn()
             .Should().BeEmpty("Grizzly Bears isn't an Assembly-Worker");
     }
 

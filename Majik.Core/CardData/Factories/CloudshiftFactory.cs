@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -26,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant shape, mana cost {W}.
 /// - <b>Cast body</b>: single 1..1 "target creature you control"
 ///   <see cref="TargetRequest"/> via <see cref="BuildSpellDefinition"/>.
-///   Live <c>CandidateGatherer</c> walks the casting controller's
+///   Live target filter walks the casting controller's
 ///   battlefield for Creature permanents (controller-scoped — CR 109.5
 ///   "you control" reads <see cref="Permanent.Controller"/>).
 /// - <b>Resolve</b>: re-checks the target is still a controller-side
@@ -105,19 +106,10 @@ public static class CloudshiftFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Protection,
-                    // Controller-scoped gather. CR 109.5 / CR 608.2b — "you
-                    // control" reads Permanent.Controller at choose-time.
-                    CandidateGatherer: ctx => caster.Zones.Battlefield.GetCards()
-                        .OfType<Creature>()
-                        .Where(c => ReferenceEquals(c.Controller, caster))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature you control"),
+                    BotIntent.Protection,
+                    bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -125,7 +117,7 @@ public static class CloudshiftFactory
                 {
                     return Array.Empty<IEffect>();
                 }
-                if (chosen.Targets[0][0] is not Creature target)
+                if (chosen.Targets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                 {
                     return Array.Empty<IEffect>();
                 }

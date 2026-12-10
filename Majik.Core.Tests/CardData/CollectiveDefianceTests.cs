@@ -12,6 +12,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -28,16 +30,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class CollectiveDefianceTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public CollectiveDefianceTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _bus);
     }
 
     private GameContext Ctx() =>
@@ -48,16 +50,15 @@ public class CollectiveDefianceTests
 
     private Sorcery NewDefiance()
     {
-        var cd = CollectiveDefianceFactory.Create(_alice);
-        cd.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(cd);
+        var cd = (Sorcery)_game.Game.CreateCard(_alice, "Collective Defiance");
+        _game.Place(_alice, cd, ZoneType.Hand);
         return cd;
     }
 
     [Fact]
     public void Create_HasSorceryShape_Red()
     {
-        var cd = CollectiveDefianceFactory.Create(_alice);
+        var cd = (Sorcery)_game.Game.CreateCard(_alice, "Collective Defiance");
 
         cd.Name.Should().Be("Collective Defiance");
         cd.HasType(CardType.Sorcery).Should().BeTrue();
@@ -95,7 +96,7 @@ public class CollectiveDefianceTests
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveDefianceFactory.ModeDamageThree);
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
         spell.Resolve();
@@ -108,11 +109,10 @@ public class CollectiveDefianceTests
     {
         // Modes 1 (4 dmg to creature) + 2 (3 dmg to opponent) → one escalate {1}.
         var cd = NewDefiance();
-        _alice.AddManaToPool(ManaCost.Parse("{R}")); // escalate {1} for the extra mode
+        _alice.AddManaToPool(ManaCost.Parse("{R}{R}{R}{R}")); // {1}{R}{R} and escalate {1} for the extra mode
 
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
 
         var agent = new ScriptedAgent();
         // Announce in reverse; resolution must run mode 1 before mode 2 (printed
@@ -123,11 +123,11 @@ public class CollectiveDefianceTests
         // declaration order: mode 1 (creature), then mode 2 (opponent).
         agent.QueueTargets(new object[] { bear }); // mode 1 — creature
         agent.QueueTargets(new object[] { _bob });  // mode 2 — opponent
-        agent.QueueMana(ManaPayment.Empty);
 
-        var spell = await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
+        var spell = await _flow.CastAsync(_alice, cd, Def(), agent, Ctx(),
+            payment: CastPayment.Asked(Majik.Core.Payments.PaymentContext.For(_alice)));
 
-        // Escalate {1} consumed the pooled mana before resolution.
+        // One total (CR 601.2f): the mana cost and one escalate {1}.
         _alice.ManaPool.Total.Should().Be(0, because: "two modes cost one escalate {1}");
 
         spell.Resolve();
@@ -142,6 +142,7 @@ public class CollectiveDefianceTests
         // Two modes need one escalate {1}, but Alice's pool is empty.
         // CR 601.2g — the cast is illegal and throws.
         var cd = NewDefiance();
+        _game.Place(_bob, "Grizzly Bears"); // so the 4-damage mode can be chosen (CR 700.2)
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveDefianceFactory.ModeDamageThree,
@@ -158,13 +159,14 @@ public class CollectiveDefianceTests
     {
         // CR 601.2c — a chosen targeted mode with no legal target makes the
         // WHOLE cast illegal. Alice chooses mode 1 (4 damage to target
-        // creature) but no creature exists; the agent returns an empty slot.
+        // creature) and the agent returns an empty slot.
         var cd = NewDefiance();
+        _game.Place(_bob, "Grizzly Bears");
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveDefianceFactory.ModeDamageFour);
-        agent.QueueTargets(System.Array.Empty<object>()); // no legal creature
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueTargets(System.Array.Empty<object>()); // names none
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         Func<Task> act = async () => await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
 
@@ -173,27 +175,46 @@ public class CollectiveDefianceTests
     }
 
     [Fact]
+    public async Task AModeWithNoLegalTarget_CannotBeChosen()
+    {
+        // CR 700.2 — no creature exists, so the answer "4 damage to target
+        // creature" is refused where every answer is judged.
+        var cd = NewDefiance();
+        var refused = new List<Majik.Core.Decisions.RefusedAnswer>();
+        _game.Services.Decisions.Refused += refused.Add;
+        var agent = new ScriptedAgent();
+        agent.QueueModes(CollectiveDefianceFactory.ModeDamageFour);
+        agent.QueueTargets(new object[] { _bob });
+        agent.QueueMana(PaymentAnswer.Proposed);
+
+        await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
+
+        refused.Should().ContainSingle(r => r.Decision is Majik.Core.Decisions.ChooseOption)
+            .Which.Check.Problem.Should().Contain("CR 700.2");
+    }
+
+    [Fact]
     public async Task ModeWheel_TargetPlayerDiscardsHand_DrawsThatMany()
     {
         // Mode 0 — Bob discards his whole hand (2 cards), then draws 2.
         var cd = NewDefiance();
 
-        var bobCard1 = new Instant("Bob Spell 1", "{R}") { Owner = _bob, Zone = ZoneType.Hand };
-        var bobCard2 = new Instant("Bob Spell 2", "{R}") { Owner = _bob, Zone = ZoneType.Hand };
-        _bob.Zones.Hand.AddCard(bobCard1);
-        _bob.Zones.Hand.AddCard(bobCard2);
+        var bobCard1 = new Instant("Bob Spell 1", "{R}") { Owner = _bob };
+        var bobCard2 = new Instant("Bob Spell 2", "{R}") { Owner = _bob };
+        _game.Place(_bob, bobCard1, ZoneType.Hand);
+        _game.Place(_bob, bobCard2, ZoneType.Hand);
 
         // Bob has 3 cards in library to draw from.
         for (var i = 0; i < 3; i++)
         {
-            var lib = new Land("Mountain") { Owner = _bob, Zone = ZoneType.Library };
-            _bob.Zones.Library.AddCard(lib);
+            var lib = new Land("Mountain") { Owner = _bob };
+            _game.Place(_bob, lib, ZoneType.Library);
         }
 
         var agent = new ScriptedAgent();
         agent.QueueModes(CollectiveDefianceFactory.ModeWheel);
         agent.QueueTargets(new object[] { _bob });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var spell = await _flow.CastAsync(_alice, cd, Def(), agent, Ctx());
         spell.Resolve();

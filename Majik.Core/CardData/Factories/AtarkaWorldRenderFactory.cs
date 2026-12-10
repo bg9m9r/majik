@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 /// - On resolution, the effect re-reads the live attackers via the
 ///   supplied <c>attackingCreaturesSource</c> closure (Rabblemaster /
 ///   Piledriver shape), and registers a
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> for "Double strike"
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for "Double strike"
 ///   (CR 702.4) on every attacking Dragon Atarka's controller controls.
 ///   This collapses one-trigger-per-attacking-Dragon down to one
 ///   resolution scan — observationally identical at the combat-damage
@@ -93,12 +93,12 @@ public static class AtarkaWorldRenderFactory
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         var card = new Creature(
             name: CardName,
@@ -126,13 +126,13 @@ public static class AtarkaWorldRenderFactory
         // attacking Dragon Atarka's controller controls (idempotent —
         // keyword set dedupes).
         // ----------------------------------------------------------------
-        var grantEffect = new Effect(
+        var grantEffect = Effect.WithContext(
             $"{CardName}: each attacking Dragon you control gains {GrantedDoubleStrike} EOT",
-            () =>
+            rc =>
             {
                 if (attackingCreaturesSource == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
 
                 foreach (var atk in attackers)
@@ -144,7 +144,7 @@ public static class AtarkaWorldRenderFactory
 
                     // CR 613.1c Layer 6 — keyword grant: Double strike.
                     atk.ActiveEffects.Register(
-                        new GrantKeywordUntilEndOfTurnEffect(atk, GrantedDoubleStrike));
+                        AbilityEffects.GrantUntilEndOfTurn(atk, GrantedDoubleStrike));
                 }
             });
 

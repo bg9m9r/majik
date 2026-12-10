@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///      <see cref="ZoneService"/>;
 ///   3. attaches it to the chosen Forest (CR 303.4f — an Aura enters already
 ///      attached to its host);
-///   4. grants that Forest two abilities via <see cref="GrantAbilityEffect"/>
+///   4. grants that Forest two abilities via <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///      (CR 613.1f), which follow the Aura and drop when it leaves play:
 ///        * "{T}: Add {G}{G}" — a <see cref="ManaAbility"/> (CR 605.1);
 ///        * "{1}, {T}, Sacrifice this land: Create a tapped 4/4 green Troll
@@ -146,10 +146,12 @@ public static class OldGrowthTrollFactory
                     // "enchant Forest you control" (CR 702.5b / 303.4).
                     hostPredicate: static p =>
                         p.HasType(CardType.Land) && p.HasSubtype(CardSubtype.Forest),
-                    grantedAbilityFactories: new Func<Permanent, IAbility>[]
+                    grantedAbilities: new[]
                     {
-                        BuildGrantedManaAbility,
-                        host => BuildGrantedTokenAbility(host, zonesInPlay),
+                        GrantedAbility.Activated("{T}: Add {G}{G}.", BuildGrantedManaAbility),
+                        GrantedAbility.Activated(
+                            "{1}, {T}, Sacrifice this land: Create a 4/4 green Troll Warrior creature token with trample.",
+                            host => BuildGrantedTokenAbility(host, zonesInPlay)),
                     },
                     continuousEffects: ResolvingGame.Effects(rc, continuousEffects),
                     zones: zonesInPlay);
@@ -196,7 +198,7 @@ public static class OldGrowthTrollFactory
 
                 // CR 111 / 111.4 — create one tapped 4/4 green Troll Warrior
                 // creature token with trample for the controller.
-                var token = TokenFactory.CreateOnBattlefield(
+                TokenFactory.CreateOnBattlefield(
                     new TokenFactory.TokenSpec(
                         Name: "Troll Warrior",
                         Power: 4,
@@ -204,11 +206,9 @@ public static class OldGrowthTrollFactory
                         Subtypes: new[] { CardSubtype.Troll, CardSubtype.Warrior },
                         Keywords: new[] { "Trample" },
                         Colors: new[] { ManaColor.Green }),
-                    controller,
-                    ResolvingGame.Zones(rc, zones));
-
-                // CR 110.5 — the token enters tapped.
-                token.Tap();
+                    rc.You(host), // CR 109.5 — who activated it (#5204)
+                    ResolvingGame.Zones(rc, zones),
+                    entersTapped: true); // CR 110.5b
             });
 
         return new ActivatedAbility(

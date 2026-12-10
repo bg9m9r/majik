@@ -6,6 +6,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -126,7 +127,7 @@ public static class SiegeGangCommanderFactory
             {
                 // CR 111 / CR 111.4 — three 1/1 red Goblin tokens under the
                 // entering card's controller (defaults to owner for v1).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 for (int i = 0; i < TokenCount; i++)
                 {
                     GoblinRabblemasterFactory.CreateGoblinToken(controller, ResolvingGame.Zones(rc, zoneService));
@@ -175,11 +176,7 @@ public static class SiegeGangCommanderFactory
             effects: new IEffect[] { pingEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         card.AddAbility(pingAbility);

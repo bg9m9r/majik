@@ -1,0 +1,4 @@
+card	line	proved by	text
+Leonin Skyhunter	hash	0b1f808d35963305	
+Leonin Skyhunter	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W}{W} Creature — Cat Knight 2/2
+Leonin Skyhunter	1	family:combat-keyword(flying)	Flying

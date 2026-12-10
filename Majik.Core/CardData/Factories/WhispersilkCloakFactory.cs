@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// - <b>"has shroud"</b> (CR 702.18) — a Layer-6 <see cref="GrantAbilityEffect"/>
+/// - <b>"has shroud"</b> (CR 702.18) — a Layer-6 <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   (CR 613.1f) projecting a <see cref="KeywordAbility"/>("Shroud") onto the
 ///   live equipped creature. The selector reads
 ///   <see cref="Permanent.AttachedTo"/> at sync time, so re-equipping transfers
@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   ability — including the controller's own. Identical shape to
 ///   <see cref="LightningGreavesFactory"/>'s shroud grant.
 /// - <b>"can't be blocked"</b> (CR 509.1c) — a predicate-mode
-///   <see cref="CombatRestrictionEffect"/> registered with
+///   <c>RuleEffects.Cant</c> registered with
 ///   <see cref="CombatRestriction.CannotBeBlocked"/>. The predicate gates on
 ///   "is the currently equipped creature" so the restriction tracks
 ///   re-attachment; <c>IsActiveGate</c> ties it to the Cloak being on the
@@ -114,24 +114,16 @@ public static class WhispersilkCloakFactory
             // re-projected onto the live equipped creature; TargetLegality reads
             // "Shroud" off the bearer's computed keyword set and rejects it as a
             // target for any spell or ability, including the controller's own.
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: bearer =>
-                    new KeywordAbility("Shroud", bearer, bearer.Controller ?? owner)));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Keyword("Shroud")));
 
             // CR 509.1c — "can't be blocked." Predicate-mode restriction gating
             // on "is the currently equipped creature" so it tracks
             // re-attachment. IsActiveGate ties the restriction to the Cloak being
             // on the battlefield AND attached to a battlefield permanent.
-            continuousEffects.Register(new CombatRestrictionEffect(
+            continuousEffects.Register(RuleEffects.StaticCant(
+                card,
                 CombatRestriction.CannotBeBlocked,
-                predicate: c => ReferenceEquals(card.AttachedTo, c),
-                isActiveGate: () =>
-                    card.Zone == Majik.Core.Zones.ZoneType.Battlefield
-                    && card.AttachedTo is { Zone: Majik.Core.Zones.ZoneType.Battlefield },
-                expiresAtEndOfTurn: false,
-                staticSource: card));
+                c => ReferenceEquals(card.AttachedTo, c)));
         }
 
         // --------------------------------------------------------------
@@ -141,8 +133,7 @@ public static class WhispersilkCloakFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -20,7 +21,7 @@ namespace Majik.Core.Tests.CardData;
 /// Covers:
 /// - Identity (Artifact Equipment, {5}).
 /// - <see cref="NamedCardFactory"/> dispatch.
-/// - Static +4/+4 boost via <see cref="AttachedBoostEffect"/>.
+/// - Static +4/+4 boost via <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/>.
 /// - Vigilance + lifelink grants on equipped creature.
 /// - Living-weapon ETB trigger spawns a 0/0 black Germ token and
 ///   attaches Batterskull to it (CR 702.91).
@@ -29,7 +30,8 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class BatterskullTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // -----------------------------------------------------------------------
     // Identity + dispatch
@@ -38,7 +40,7 @@ public class BatterskullTests
     [Fact]
     public void Batterskull_Identity()
     {
-        var b = BatterskullFactory.Create(_alice);
+        var b = (Artifact)_game.Game.CreateCard(_alice, "Batterskull");
 
         b.Name.Should().Be("Batterskull");
         b.ManaCost.Should().Be("{5}");
@@ -70,7 +72,7 @@ public class BatterskullTests
     [Fact]
     public void Batterskull_EquipAbility_HasGenericFiveCost()
     {
-        var b = BatterskullFactory.Create(_alice);
+        var b = (Artifact)_game.Game.CreateCard(_alice, "Batterskull");
 
         var equip = b.Abilities.OfType<EquipActivatedAbility>().Single();
         equip.EquipCost.Generic.Should().Be(5, "Equip {5} is the printed activation cost");
@@ -79,7 +81,7 @@ public class BatterskullTests
     [Fact]
     public void Batterskull_BounceAbility_HasGenericThreeCost()
     {
-        var b = BatterskullFactory.Create(_alice);
+        var b = (Artifact)_game.Game.CreateCard(_alice, "Batterskull");
 
         // Three activated abilities exist on Batterskull: the bounce
         // (instant-speed, {3}) and the EquipActivatedAbility ({5},
@@ -102,17 +104,17 @@ public class BatterskullTests
     [Fact]
     public void Batterskull_Equipped_Bear_Becomes_6_6_AndHasVigilanceAndLifelink()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
+        _game.Place(_alice, bear);
 
-        var skull = BatterskullFactory.Create(_alice, svc, triggers: null, zoneService: null);
-        skull.Zone = ZoneType.Battlefield;
+        var skull = (Artifact)_game.Game.CreateCard(_alice, "Batterskull");
+        _game.Place(_alice, skull);
         skull.AttachTo(bear);
 
         bear.GetPower().Should().Be(6, "+4 power from Batterskull");
@@ -126,22 +128,23 @@ public class BatterskullTests
     [Fact]
     public void Batterskull_Detach_RestoresPT_AndKeywordsLapse()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
         };
+        _game.Place(_alice, bear);
 
-        var skull = BatterskullFactory.Create(_alice, svc, triggers: null, zoneService: null);
-        skull.Zone = ZoneType.Battlefield;
+        var skull = (Artifact)_game.Game.CreateCard(_alice, "Batterskull");
+        _game.Place(_alice, skull);
         skull.AttachTo(bear);
 
         // Sanity
         bear.GetPower().Should().Be(6);
         CombatAbilities.HasLifelink(bear).Should().BeTrue();
+
 
         skull.Unattach();
 
@@ -153,24 +156,13 @@ public class BatterskullTests
     }
 
     [Fact]
-    public void Batterskull_ShapeOnly_CarriesVigilanceAndLifelinkMarkers()
+    public void Batterskull_ItselfHasNeitherVigilanceNorLifelink()
     {
-        var b = BatterskullFactory.Create(_alice);
+        // "Equipped creature … has vigilance and lifelink", not the Equipment.
+        var b = _game.Place(_alice, "Batterskull");
 
-        // Shape-only path (no ContinuousEffectsService): keyword markers
-        // live on Batterskull itself so factory-shape tests observe the
-        // keywords somewhere on the equipment. The live path projects
-        // them onto the equipped creature instead.
-        var keywords = b.Abilities.OfType<KeywordAbility>()
-            .Select(k => k.Keyword)
-            .ToList();
-
-        keywords.Should().Contain(
-            k => string.Equals(k, "Vigilance", System.StringComparison.OrdinalIgnoreCase),
-            "shape-only path stamps Vigilance on Batterskull");
-        keywords.Should().Contain(
-            k => string.Equals(k, "Lifelink", System.StringComparison.OrdinalIgnoreCase),
-            "shape-only path stamps Lifelink on Batterskull");
+        b.Abilities.OfType<KeywordAbility>().Select(k => k.Keyword.ToLowerInvariant())
+            .Should().NotContain(new[] { "vigilance", "lifelink" });
     }
 
     // -----------------------------------------------------------------------
@@ -183,9 +175,8 @@ public class BatterskullTests
         // Resolve the ETB effect directly — same posture as the rest of
         // the equipment / token factory smoke tests. Without a ZoneService
         // the token is inserted directly into the battlefield.
-        var skull = BatterskullFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(skull);
-        skull.SetZone(ZoneType.Battlefield);
+        var skull = (Artifact)_game.Game.CreateCard(_alice, "Batterskull");
+        _game.Place(_alice, skull);
 
         var etb = skull.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var effect in etb.Effects) effect.Execute();
@@ -215,12 +206,10 @@ public class BatterskullTests
     {
         // With a ContinuousEffectsService wired, the +4/+4 boost takes
         // the 0/0 Germ to 4/4, so SBAs don't kill it (CR 704.5f).
-        var svc = new ContinuousEffectsService();
-        var skull = BatterskullFactory.Create(
-            _alice, svc, triggers: null, zoneService: null);
+        var svc = _game.Services.Effects;
+        var skull = (Artifact)_game.Game.CreateCard(_alice, "Batterskull");
 
-        _alice.Zones.Battlefield.AddCard(skull);
-        skull.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, skull);
 
         var etb = skull.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var effect in etb.Effects) effect.Execute();
@@ -247,17 +236,15 @@ public class BatterskullTests
     [Fact]
     public void Batterskull_BounceAbility_ReturnsToOwnersHand()
     {
-        var skull = BatterskullFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(skull);
-        skull.SetZone(ZoneType.Battlefield);
+        var skull = (Artifact)_game.Game.CreateCard(_alice, "Batterskull");
+        _game.Place(_alice, skull);
 
         var bear = new Creature("Bear", "1G", 2, 2)
         {
             Owner = _alice,
             Controller = _alice,
-            Zone = ZoneType.Battlefield,
         };
-        _alice.Zones.Battlefield.AddCard(bear);
+        _game.Place(_alice, bear);
         skull.AttachTo(bear);
 
         var bounce = skull.Abilities.OfType<ActivatedAbility>()
@@ -278,10 +265,9 @@ public class BatterskullTests
     [Fact]
     public void Batterskull_BounceAbility_NoopIfAlreadyOffBattlefield()
     {
-        var skull = BatterskullFactory.Create(_alice);
+        var skull = (Artifact)_game.Game.CreateCard(_alice, "Batterskull");
         // Batterskull is in hand — bounce should be idempotent.
-        skull.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(skull);
+        _game.Place(_alice, skull, ZoneType.Hand);
 
         var bounce = skull.Abilities.OfType<ActivatedAbility>()
             .Where(a => a is not EquipActivatedAbility)

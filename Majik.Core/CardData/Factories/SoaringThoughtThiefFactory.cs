@@ -33,7 +33,7 @@ namespace Majik.Core.CardData.Factories;
 ///   a target opponent (1..1 TargetRequest) and mills 2 (CR 701.13b)
 ///   via <see cref="MillAction.Apply"/>.
 /// - <b>Lord rider</b> "Other Rogues you control have flying" wired
-///   via <see cref="LordStaticEffect"/> with
+///   via <see cref="Majik.Core.Effects.PtEffects.Lord"/> with
 ///   <c>matchingSubtype: Rogue</c>, <c>power: 0, toughness: 0</c>,
 ///   <c>grantedKeywords: ["Flying"]</c>, <c>includeSelf: false</c>
 ///   (CR 613.1f — keyword-only grant in layer 6 / layer 7c via the
@@ -57,7 +57,7 @@ namespace Majik.Core.CardData.Factories;
 ///   in <paramref name="allPlayersResolver"/> when no explicit target
 ///   was supplied. Observationally equivalent for the mill payload.
 /// - <b>LTB unregister for the lord static</b>: the registered
-///   <see cref="LordStaticEffect"/> stays on the
+///   <see cref="Majik.Core.Effects.PtEffects.Lord"/> stays on the
 ///   <see cref="ContinuousEffectsService"/> across zone changes;
 ///   <see cref="ContinuousEffect.IsActive"/> short-circuits when
 ///   Thought-Thief isn't on the battlefield so the granted Flying lifts
@@ -97,7 +97,7 @@ public static class SoaringThoughtThiefFactory
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="continuousEffects">Layers service to register the
-    /// "Other Rogues you control have flying" <see cref="LordStaticEffect"/>
+    /// "Other Rogues you control have flying" <see cref="Majik.Core.Effects.PtEffects.Lord"/>
     /// against. May be null — no live grant.</param>
     /// <param name="triggers">TriggerManager to register the attack-with-
     /// Rogues trigger against. May be null — the trigger is still attached
@@ -128,7 +128,7 @@ public static class SoaringThoughtThiefFactory
         // Goblins you control have haste" rider.
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new LordStaticEffect(
+            continuousEffects.Register(PtEffects.Lord(
                 source: card,
                 matchingSubtype: CardSubtype.Rogue,
                 power: 0,
@@ -138,39 +138,33 @@ public static class SoaringThoughtThiefFactory
                 opponentsOnly: false));
         }
 
-        // CR 603.1 / CR 508.1f — "Whenever you attack with one or more
-        // Rogues, target opponent puts the top two cards of their library
-        // into their graveyard."
+        // CR 603.1 / CR 508.1f — "Whenever one or more Rogues you control
+        // attack, each opponent mills two cards."
         //
-        // Fires on AttackersDeclaredEvent (published once by CombatManager
-        // when attackers are locked in) where the attacking player is this
+        // Fires on AttackersDeclaredEvent (published once by CombatFlow
+        // when attackers are declared, CR 508.1m) where the attacking player is this
         // card's controller AND at least one declared attacker is a Rogue
         // creature controlled by the controller. Mirrors the per-combat
         // semantics of Edric, Spymaster of Trest / Coastal Piracy.
-        TriggeredAbility? attackTrigger = null;
         var attackEffect = new Effect(
-            $"{CardName}: target opponent mills 2",
+            $"{CardName}: each opponent mills {MillCount}",
             ctx =>
             {
-                ResolveAttackMill(attackTrigger, card, owner, ctx.Game?.AllPlayers);
+                foreach (var opponent in ContextOpponents.Of(ctx, ctx.You(card)))
+                {
+                    // CR 701.13b — a short library mills what it has.
+                    MillAction.Apply(opponent, MillCount);
+                }
                 return ValueTask.CompletedTask;
             });
 
-        attackTrigger = new TriggeredAbility(
+        var attackTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<AttackersDeclaredEvent>(
                 (e, _) => IsAttackWithRoguesMatch(e, card, owner)),
             effects: new IEffect[] { attackEffect },
-            activeZones: new[] { ZoneType.Battlefield },
-            targetRequests: new[]
-            {
-                new TargetRequest(
-                    Description: "target opponent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
-            });
+            activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);
@@ -185,55 +179,11 @@ public static class SoaringThoughtThiefFactory
         var controller = card.Controller ?? owner;
         if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;
         // CR 700.2 — "one or more Rogues" satisfies on count ≥ 1.
-        foreach (var atk in e.Combat.Attackers)
+        foreach (var atk in e.Combat.AttackingCreatures())
         {
-            if (atk?.Creature == null) continue;
-            if (atk.Creature.HasSubtype(CardSubtype.Rogue)) return true;
+            if (atk == null) continue;
+            if (atk.HasSubtype(CardSubtype.Rogue)) return true;
         }
         return false;
-    }
-
-    private static void ResolveAttackMill(
-        TriggeredAbility? attackTrigger,
-        Creature card,
-        Player owner,
-        IReadOnlyList<Player>? players)
-    {
-        if (players == null) return;
-
-        var controller = card.Controller ?? owner;
-        var chosen = ResolveMillTarget(attackTrigger, players, controller);
-        if (chosen == null) return;
-
-        // CR 701.13b — mill N. MillAction.Apply gracefully handles libraries
-        // with fewer than N cards (mills the remainder).
-        MillAction.Apply(chosen, MillCount);
-    }
-
-    private static Player? ResolveMillTarget(
-        TriggeredAbility? attackTrigger,
-        IReadOnlyList<Player> players,
-        Player controller)
-    {
-        // CR 115 — honour an explicit target if the trigger was dispatched
-        // with one. ChosenTargets[0][0] is the agent / resolver-picked
-        // opponent.
-        if (attackTrigger != null
-            && attackTrigger.ChosenTargets.Count > 0
-            && attackTrigger.ChosenTargets[0].Count > 0
-            && attackTrigger.ChosenTargets[0][0] is Player chosenPlayer
-            && !ReferenceEquals(chosenPlayer, controller))
-        {
-            return chosenPlayer;
-        }
-
-        // v1 fallback — first opponent in the player list (same posture as
-        // Ashiok, Dream Render's -1 mill rider).
-        foreach (var p in players)
-        {
-            if (ReferenceEquals(p, controller)) continue;
-            return p;
-        }
-        return null;
     }
 }

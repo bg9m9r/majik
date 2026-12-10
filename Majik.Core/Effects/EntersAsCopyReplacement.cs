@@ -1,134 +1,53 @@
+using Majik.Core.Abilities;
+using Majik.Core.Counters;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
+using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Effects;
 
 /// <summary>
-/// CR 706.9 / 706.10 — "You may have this [permanent] enter as a copy of
-/// [a/any creature | artifact-or-creature | land | creature-or-planeswalker
-/// you control]." Watches the owning card's ETB <see cref="ZoneMoveIntent"/>
-/// and, on apply, installs a copy of the chosen source onto the entering
-/// permanent.
+/// CR 614.1c, 707.5 — "You may have this [permanent] enter as a copy of …"
+/// (<see cref="EntersAsCopy"/>). As the permanent enters, its controller chooses
+/// one of what the line names, or nothing, and it enters as that copy (CR 707.2)
+/// with the line's exceptions (CR 707.9).
 ///
-/// ## Two copy machineries
-/// <list type="bullet">
-///   <item><b>Creature-only legacy path</b> (the original 3-arg constructor):
-///   registers a <see cref="CopyEffect"/> (mirrors printed P/T + keywords).
-///   Used by Clone / Phantasmal Image / Glasspool Mimic — kept byte-for-byte
-///   so those tests stay green.</item>
-///   <item><b>Generalized characteristics path</b> (the options constructor):
-///   registers a <see cref="CopyCharacteristicsEffect"/> (CR 707.2 — full
-///   copiable type line / subtypes / supertypes / colour / P/T), so the copy
-///   source may be a NON-creature artifact, a land, or a planeswalker. This is
-///   the path Phyrexian Metamorph / Vesuva / Spark Double use.</item>
-/// </list>
-///
-/// ## Riders (generalized path, CR 706.2 / 706.9b / 613.1d)
-/// <list type="bullet">
-///   <item><b>Extra type-add</b> (<see cref="Options.AddTypeOnCopy"/>) —
-///   Layer-4 <see cref="AddCardTypeEffect"/> "it's an Artifact in addition"
-///   (Phyrexian Metamorph, CR 706.9c).</item>
-///   <item><b>Strip legendary</b> (<see cref="Options.StripLegendary"/>) —
-///   Layer-4 <see cref="RemoveSupertypeEffect"/> "it's not legendary if that
-///   permanent is legendary" (Vesuva / Spark Double, CR 706.2).</item>
-///   <item><b>Conditional entry counter</b>
-///   (<see cref="Options.PlusOneCounterIfCopiedCreature"/> /
-///   <see cref="Options.LoyaltyCounterIfCopiedPlaneswalker"/>) — CR 706.9b:
-///   "enters with an additional +1/+1 counter if it's a creature / loyalty
-///   counter if it's a planeswalker" (Spark Double). The +1/+1 counter rides
-///   through <see cref="ZoneMoveIntent.PlusOneCountersOnEnter"/> so it lands
-///   after the permanent is placed.</item>
-///   <item><b>Enters tapped</b> (<see cref="Options.EntersTapped"/>) — Vesuva
-///   "enter tapped as a copy" rides through
-///   <see cref="ZoneMoveIntent.EntersTapped"/>.</item>
-/// </list>
-///
-/// ## v1 lossy
-/// - The "you may" choice is auto-yes when any candidate exists; no agent
-///   prompt yet. Tests model "decline" by leaving the pool empty.
-/// - Deterministic first-candidate pick (no agent picker through the
-///   replacement bus yet).
-/// - GraveyardAny: controller's graveyard only (Body Double's "any graveyard"
-///   is lossy).
+/// <para>The question is asked on every path that puts the card onto the
+/// battlefield. Where no game is running nobody can be asked, and the first
+/// candidate is taken.</para>
 /// </summary>
 public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
 {
-    public enum CopyPool { AnyBattlefield, BattlefieldYouControl, GraveyardAny }
-
-    /// <summary>
-    /// CR 706.9 — which permanents the copy source may be drawn from (in
-    /// addition to the <see cref="CopyPool"/> zone restriction).
-    /// </summary>
-    public enum SourceFilter
-    {
-        /// <summary>Creature sources only (Clone family).</summary>
-        Creature,
-        /// <summary>Any artifact OR creature (Phyrexian Metamorph).</summary>
-        ArtifactOrCreature,
-        /// <summary>Any land (Vesuva).</summary>
-        Land,
-        /// <summary>A creature OR planeswalker (Spark Double).</summary>
-        CreatureOrPlaneswalker,
-    }
-
-    /// <summary>
-    /// Riders applied on the generalized characteristics-copy path (CR 706.2 /
-    /// 706.9b / 706.9c). Defaults reproduce a plain copy with no riders.
-    /// </summary>
-    public sealed record Options(
-        SourceFilter Filter,
-        CardType? AddTypeOnCopy = null,
-        bool StripLegendary = false,
-        bool PlusOneCounterIfCopiedCreature = false,
-        bool LoyaltyCounterIfCopiedPlaneswalker = false,
-        bool EntersTapped = false);
-
     private readonly ICard _card;
-    private readonly CopyPool _pool;
+    private readonly EntersAsCopy _line;
     private readonly ContinuousEffectsService _effects;
-    private readonly Options? _options;
+    private readonly ReplacementBus _bus;
 
-    /// <summary>
-    /// Legacy creature-only constructor — registers a <see cref="CopyEffect"/>
-    /// against the entering creature. Preserved for Clone / Phantasmal Image /
-    /// Glasspool Mimic.
-    /// </summary>
     public EntersAsCopyReplacement(
         ICard card,
-        CopyPool pool,
-        ContinuousEffectsService effects)
-    {
-        _card = card ?? throw new ArgumentNullException(nameof(card));
-        _pool = pool;
-        _effects = effects ?? throw new ArgumentNullException(nameof(effects));
-        _options = null;
-    }
-
-    /// <summary>
-    /// Generalized constructor — registers a
-    /// <see cref="CopyCharacteristicsEffect"/> against the entering permanent
-    /// and applies the riders in <paramref name="options"/>. Supports
-    /// non-creature copy sources (artifact, land, planeswalker).
-    /// </summary>
-    public EntersAsCopyReplacement(
-        ICard card,
-        CopyPool pool,
+        EntersAsCopy line,
         ContinuousEffectsService effects,
-        Options options)
+        ReplacementBus bus)
     {
         _card = card ?? throw new ArgumentNullException(nameof(card));
-        _pool = pool;
+        _line = line ?? throw new ArgumentNullException(nameof(line));
         _effects = effects ?? throw new ArgumentNullException(nameof(effects));
-        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _bus = bus ?? throw new ArgumentNullException(nameof(bus));
     }
+
+    /// <summary>The line as read from the card.</summary>
+    public EntersAsCopy Line => _line;
 
     public bool OneShot => false;
     public object? Tag => this;
 
     /// <summary>#3929 — "you may have it enter as a copy": a player's choice.</summary>
     public bool RequiresChoice => true;
+
+    public bool AsksOnEveryPath => true;
 
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         ReferenceEquals(intent.Card, _card)
@@ -137,125 +56,106 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
 
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
-        var controller = intent.Controller ?? _card.Owner;
+        if (!Offer(intent, out var target, out var controller, out var candidates)) return intent;
 
-        // ---- Legacy creature-only path (CopyEffect) -----------------------
-        if (_options == null)
+        ICard? chosen = candidates[0];
+        // A move with no context to await through: the game asks and its thread
+        // waits, as it does for an order of replacements (CR 616.1).
+        _bus.AskNow?.Invoke(async ct =>
         {
-            if (_card is not Creature copier) return intent;
-            var creatureSource = PickCreatureSource(controller);
-            if (creatureSource != null)
+            chosen = await PlayerDecisions.Of(controller)
+                .Ask(Question(controller, candidates, view: null), ct).ConfigureAwait(false);
+            return true;
+        });
+        return Enter(intent, target, chosen as Permanent);
+    }
+
+    public async ValueTask<ZoneMoveIntent?> ReplaceAsync(
+        ZoneMoveIntent intent, IReadOnlyList<object> history, ResolutionContext ctx)
+    {
+        if (!Offer(intent, out var target, out var controller, out var candidates)) return intent;
+
+        var chosen = await ctx.Decisions
+            .Ask(Question(controller, candidates, ctx.Game), ctx.Ct).ConfigureAwait(false);
+        return Enter(intent, target, chosen as Permanent);
+    }
+
+    private bool Offer(
+        ZoneMoveIntent intent, out Permanent target, out Player controller, out IReadOnlyList<ICard> candidates)
+    {
+        target = (_card as Permanent)!;
+        controller = (intent.Controller ?? _card.Owner)!;
+        candidates = [];
+        if (target is null || controller is null) return false;
+
+        // CR 400.7 — a loyalty body from an earlier copy is not this object's.
+        if (target.MdfcState is null) target.SetTransientLoyalty(null);
+
+        candidates = [.. _line.Sources.CandidatesFor(controller, _card)];
+        return candidates.Count > 0; // no candidate → enters as printed.
+    }
+
+    private ChooseOne<ICard> Question(Player controller, IReadOnlyList<ICard> candidates, GameContext? view) =>
+        new(
+            controller,
+            new DecisionContext(DecisionReason.FromPile, $"{_card.Name} — choose what to enter as a copy of")
             {
-                // CR 707.9 / 400.7 — the copy applies to the permanent the card
-                // becomes as it enters (the card is entering now).
-                _effects.Register(new CopyEffect(copier, creatureSource, ObjectTracking.NextBattlefieldObject));
-            }
-            return intent;
-        }
+                View = view,
+                SourceName = _card.Name,
+                Chooser = controller,
+            },
+            candidates,
+            Optional: true)
+        {
+            // A seat that does not answer takes the first one rather than none.
+            Suggested = candidates[0],
+        };
 
-        // ---- Generalized characteristics path -----------------------------
-        if (_card is not Permanent target) return intent;
+    private ZoneMoveIntent Enter(ZoneMoveIntent intent, Permanent target, Permanent? source)
+    {
+        if (source is null) return intent; // declined.
 
-        var source = PickPermanentSource(controller);
-        if (source == null) return intent;  // no candidate → enters as printed.
-
-        // CR 707.2 — full copiable characteristics copy (lasts while on the
-        // battlefield, Clone-style). Source may be an artifact / land /
-        // planeswalker, not just a creature. RegisterCopy ALSO mirrors the
-        // source's printed non-keyword activated / triggered abilities onto the
-        // entering permanent (re-instantiated bound to it via the default
-        // rebind), so a clone of an ability permanent (Phyrexian Metamorph /
-        // Spark Double / Vesuva onto an ability source) gets the source's
-        // abilities, not just its keyword markers. Granted triggered abilities
-        // auto-bind to the TriggerManager when they land on the copy's
-        // Abilities list; the grant revokes when the copy leaves play (CR 613.6e).
-        CopyCharacteristicsEffect.RegisterCopy(
+        // CR 707.2 — the copy lasts while the permanent stays on the
+        // battlefield, with the source's activated and triggered abilities
+        // bound to it. The exceptions are part of the copy effect, so a copy of
+        // this permanent has them too (CR 707.9b).
+        CopyEffects.RegisterCopy(
             _effects,
             target,
             source,
-            abilityRebind: CopyCharacteristicsEffect.DefaultAbilityRebind,
-            expiresAtEndOfTurn: false,
+            abilityRebind: CopyEffects.DefaultAbilityRebind,
             // The entering permanent (CR 707.9, 400.7).
-            tracking: ObjectTracking.NextBattlefieldObject);
-
-        // CR 706.9c / 613.1d — "it's an [type] in addition to its other types".
-        if (_options.AddTypeOnCopy is { } addType)
-        {
-            _effects.Register(new AddCardTypeEffect(target, addType, tracking: ObjectTracking.NextBattlefieldObject));
-        }
-
-        // CR 706.2 — "it's not legendary if that permanent is legendary".
-        if (_options.StripLegendary)
-        {
-            _effects.Register(new RemoveSupertypeEffect(target, CardSupertype.Legendary, ObjectTracking.NextBattlefieldObject));
-        }
+            tracking: ObjectTracking.NextBattlefieldObject,
+            except: _line.Except);
 
         // Plumb the layer service into the card so P/T / type / subtype reads
         // consult the copied characteristics (CR 613).
         target.ActiveEffects = _effects;
 
-        // CR 706.9b — conditional extra entry counter, keyed on what we copied.
+        // CR 707.9 — conditional extra entry counter, keyed on what was copied.
         var extraPlusOne = intent.PlusOneCountersOnEnter;
-        if (_options.PlusOneCounterIfCopiedCreature && source.HasType(CardType.Creature))
+        if (_line.PlusOneCounterIfCreature && CurrentTypes.HasType(source, CardType.Creature))
         {
             extraPlusOne += 1;
         }
-        // CR 706.9b — "an additional loyalty counter if it's a planeswalker".
-        // The source qualifies whether it is a real Planeswalker (HasType) OR an
-        // EFFECTIVE planeswalker — a creature-front DFC flipped to its
-        // planeswalker back (CR 712.4). For the effective-PW source the copy's
-        // loyalty lives on the Option-B transient surface that RegisterCopy
-        // stamped above, so the extra counter rides through AddTransientLoyalty;
-        // for a real-PW entering instance it adds to its own field via AddLoyalty.
-        if (_options.LoyaltyCounterIfCopiedPlaneswalker
-            && (source.HasType(CardType.Planeswalker) || source.IsEffectivePlaneswalker()))
+        // CR 707.2 / 306.5b — loyalty is a copiable value: a copy of a
+        // planeswalker enters with that many loyalty counters. (A copy of a
+        // flipped planeswalker back got its body from RegisterCopy above.)
+        if (source.PrintedLoyalty is { } loyalty) target.SetTransientLoyalty(loyalty);
+
+        // CR 707.9 — "an additional loyalty counter if it's a planeswalker"
+        // (a real one, or a DFC flipped to its planeswalker back, CR 712.4):
+        // one more counter it enters with.
+        if (_line.LoyaltyCounterIfPlaneswalker
+            && (CurrentTypes.HasType(source, CardType.Planeswalker) || source.IsEffectivePlaneswalker()))
         {
-            if (target is Planeswalker pw) pw.AddLoyalty(1);
-            else target.AddTransientLoyalty(1);
+            intent = intent.WithExtraCounter(CounterType.Loyalty, 1);
         }
 
         return intent with
         {
             PlusOneCountersOnEnter = extraPlusOne,
-            EntersTapped = intent.EntersTapped || _options.EntersTapped,
+            EntersTapped = intent.EntersTapped || _line.EntersTapped,
         };
     }
-
-    private Creature? PickCreatureSource(Player? controller)
-    {
-        if (controller == null) return null;
-
-        IEnumerable<Creature> candidates = _pool switch
-        {
-            CopyPool.GraveyardAny => controller.Zones.Graveyard.GetCards().OfType<Creature>(),
-            _ => controller.Zones.Battlefield.GetCards().OfType<Creature>(),
-        };
-        return candidates.FirstOrDefault(c => !ReferenceEquals(c, _card));
-    }
-
-    private Permanent? PickPermanentSource(Player? controller)
-    {
-        if (controller == null || _options == null) return null;
-
-        IEnumerable<Permanent> zone = _pool switch
-        {
-            CopyPool.GraveyardAny => controller.Zones.Graveyard.GetCards().OfType<Permanent>(),
-            _ => controller.Zones.Battlefield.GetCards().OfType<Permanent>(),
-        };
-
-        return zone
-            .Where(p => !ReferenceEquals(p, _card))
-            .FirstOrDefault(p => MatchesFilter(p, _options.Filter));
-    }
-
-    private static bool MatchesFilter(Permanent p, SourceFilter filter) => filter switch
-    {
-        SourceFilter.Creature => p.HasType(CardType.Creature),
-        SourceFilter.ArtifactOrCreature =>
-            p.HasType(CardType.Artifact) || p.HasType(CardType.Creature),
-        SourceFilter.Land => p.HasType(CardType.Land),
-        SourceFilter.CreatureOrPlaneswalker =>
-            p.HasType(CardType.Creature) || p.HasType(CardType.Planeswalker),
-        _ => false,
-    };
 }

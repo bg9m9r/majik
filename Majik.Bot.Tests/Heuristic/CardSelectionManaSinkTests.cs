@@ -9,6 +9,8 @@ using Majik.Core.Game;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
 using Xunit;
+using Majik.Core.Zones;
+using Majik.Core.Targeting;
 using Kind = Majik.Bot.Heuristic.PrintedAbilityEffects.EffectKind;
 
 namespace Majik.Bot.Tests.Heuristic;
@@ -33,14 +35,14 @@ public class CardSelectionManaSinkTests
     private static ActivatedAbility Henge(BotTestScenario s)
     {
         var land = Majik.Core.CardData.Factories.MonumentalHengeFactory.Create(s.Self);
-        s.Self.Zones.Battlefield.AddCard(land);
+        s.Self.Game!.Place(s.Self, land, ZoneType.Battlefield);
         return land.Abilities.OfType<ActivatedAbility>().Single(a => a.Costs.OfType<ManaCostCost>().Any());
     }
 
     private static ActivatedAbility RelicSweep(BotTestScenario s)
     {
         var relic = Majik.Core.CardData.Factories.RelicOfProgenitusFactory.Create(s.Self);
-        s.Self.Zones.Battlefield.AddCard(relic);
+        s.Self.Game!.Place(s.Self, relic, ZoneType.Battlefield);
         return relic.Abilities.OfType<ActivatedAbility>().Single(a => a.Costs.OfType<ManaCostCost>().Any());
     }
 
@@ -105,8 +107,8 @@ public class CardSelectionManaSinkTests
         // Counterspell's "target spell" (CR 601.2c): the stack is empty.
         var counterspell = new Majik.Core.Game.SpellDefinition(
             Array.Empty<string>(), false,
-            new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>(),
-                CandidateGatherer: c => c.Stack.GetAll().Cast<object>().ToList()) },
+            new[] { TargetRequest.For(TargetSpec.Matching("target spell",
+                static view => view.AsViewer.Stack.GetAll().Cast<object>().ToList())) },
             _ => Array.Empty<IEffect>());
         var action = new PriorityPolicy(ArchetypeWeights.AzoriusControl).Pick(
             new GameContext(s.Self, new[] { s.Self, s.Opponent }, ourTurn ? s.Self : s.Opponent, 5, step, s.Stack, false)

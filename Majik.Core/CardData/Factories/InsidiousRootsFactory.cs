@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
@@ -35,7 +36,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>"Creature tokens you control have '{T}: Add one mana of any color.'"
 ///   (CR 613.1f)</b>: a Layer-6 group ability-grant via
-///   <see cref="GrantAbilityToGroupStaticEffect"/>, wired by
+///   <see cref="Majik.Core.Effects.AbilityEffects.PermanentsHave"/>, wired by
 ///   <see cref="GrantAbilityToGroupLifecycle"/> — the SAME machinery Chromatic
 ///   Lantern / Enduring Vitality use, differing only in the scope predicate
 ///   (every Creature that is a token AND that this card's controller controls,
@@ -54,9 +55,9 @@ namespace Majik.Core.CardData.Factories;
 ///   controller &amp;&amp; card is a Creature" — byte-identical to the
 ///   <c>card_leaves_your_graveyard</c> JSON trigger (cardTypes [Creature])
 ///   that Dredger's Insight uses, but with a bespoke effect body. The "one or
-///   more … cards" batch wording (CR 603.3b) collapses to a single trigger per
-///   <see cref="Majik.Core.Events.CardMovedEvent"/> in v1 (same batching
-///   posture as Dredger's Insight). On resolution: (1) create a 0/1 green Plant
+///   more … cards" wording (CR 603.2c) is a
+///   <see cref="BatchedTriggerCondition"/>: one event moving several creature
+///   cards out of the graveyard triggers it once. On resolution: (1) create a 0/1 green Plant
 ///   creature token (CR 111.4 — colour stamped green; <see cref="TokenFactory"/>),
 ///   then (2) put a +1/+1 counter (CR 122) on each Plant the controller controls
 ///   — INCLUDING the just-created token, matching the "then" ordering on the
@@ -128,13 +129,12 @@ public static class InsidiousRootsFactory
         // Predicate mirrors the card_leaves_your_graveyard JSON trigger
         // (cardTypes [Creature]) used by Dredger's Insight: a CardMovedEvent
         // FROM the graveyard, of a card the trigger's controller owns, that is
-        // a Creature card. CR 603.3b "one or more" batch wording collapses to
-        // one trigger per move in v1 (same posture as Dredger's Insight).
+        // a Creature card. CR 603.2c "one or more": batched, one trigger per event.
         // ----------------------------------------------------------------
         var leavesTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
             {
                 if (e.FromZone != ZoneType.Graveyard) return false;
                 // "Your graveyard" — the controller of this trigger's source.
@@ -186,11 +186,9 @@ public static class InsidiousRootsFactory
                 card,
                 effects,
                 effects.EventBus,
-                scope: p => p is Creature
-                            && p.IsToken
-                            && ReferenceEquals(p.Controller, card.Controller),
-                abilityFactory: member => BuildAnyColorMana(member, card),
-                membershipProvider: membership);
+                ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl & ObjectFilter.Token,
+                GrantedAbility.ActivatedSet("{T}: Add one mana of any color.", member => BuildAnyColorMana(member, card)),
+                membership);
             lifecycle.Attach();
         }
 
@@ -234,7 +232,7 @@ public static class InsidiousRootsFactory
                      .Where(p => p.Zone == ZoneType.Battlefield
                                  && p.HasSubtype(CardSubtype.Plant)))
         {
-            Fx.PlaceCounter(plant, CounterType.PlusOnePlusOne, 1);
+            CountersService.Add(plant, CounterType.PlusOnePlusOne, 1);
         }
     }
 

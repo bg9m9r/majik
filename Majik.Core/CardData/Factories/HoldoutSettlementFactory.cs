@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Agent prompt for which creature to tap</b> — the cost falls back to
-///   the first eligible (untapped, no summoning sickness) creature on the
+///   the first eligible (untapped) creature on the
 ///   controller's battlefield via <see cref="TapAnotherUntappedCreatureCost"/>'s
 ///   deterministic pick. Agents/tests can pre-set
 ///   <see cref="TapAnotherUntappedCreatureCost.Target"/> to override — the
@@ -133,7 +133,7 @@ public sealed class HoldoutSettlementManaAbility : ManaAbility
             canActivateCheck: () => source is Permanent p
                 && !p.IsTapped
                 && tapCost.CanPay(controller),
-            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped creature you control"), p => tapCost.Pay(p)))
+            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped creature you control", OnlyTaps: true), ManaAbilityCosts.Pays(tapCost)))
     {
         ColorPip = colorPip;
         TapChoice = tapCost;

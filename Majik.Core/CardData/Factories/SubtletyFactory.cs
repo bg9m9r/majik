@@ -1,11 +1,13 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -136,12 +138,11 @@ public static class SubtletyFactory
                 var peeked = ScryAction.Peek(targetOwner, 1);
                 if (peeked.Count == 0) return; // empty library — nothing to look at.
 
-                var agent = ctx.AgentFor(targetOwner);
                 ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(targetOwner))
                 {
                     // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                    decision = await ctx.Decisions.ScryAsync(targetOwner, ctx.Game, peeked).ConfigureAwait(false);
                 }
                 else
                 {
@@ -150,7 +151,7 @@ public static class SubtletyFactory
                         ToBottom: Array.Empty<ICard>(),
                         TopOrder: peeked.ToList());
                 }
-                ScryAction.Apply(targetOwner, 1, decision);
+                ScryAction.PutBack(targetOwner, 1, decision);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -162,11 +163,7 @@ public static class SubtletyFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature or planeswalker an opponent controls",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target creature or planeswalker an opponent controls")),
             });
 
         card.AddAbility(etbTrigger);

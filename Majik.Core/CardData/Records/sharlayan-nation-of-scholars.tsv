@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sharlayan, Nation of Scholars	hash	292f89951fe95a76	
+Sharlayan, Nation of Scholars	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Town
+Sharlayan, Nation of Scholars	1	family:enters-tapped(this)	This land enters tapped.
+Sharlayan, Nation of Scholars	2	family:tap-for-mana(W or U)	{T}: Add {W} or {U}.

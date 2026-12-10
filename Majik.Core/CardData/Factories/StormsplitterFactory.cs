@@ -79,7 +79,7 @@ namespace Majik.Core.CardData.Factories;
 ///   cast" trigger on subsequent spells unless the copy's own
 ///   <see cref="TriggeredAbility"/> were registered (the snapshot copies the
 ///   keyword markers, not the bespoke C#-layered cast trigger). Aligns with the
-///   v1 <see cref="CopyEffect"/> lossiness documented on Kiki-Jiki / Splinter
+///   v1 <see cref="CopyEffects"/> lossiness documented on Kiki-Jiki / Splinter
 ///   Twin.
 /// </summary>
 [CardName("Stormsplitter")]
@@ -135,7 +135,7 @@ public static class StormsplitterFactory
             $"{CardName}: create a token copy of this creature, exile it at the next end step (whenever you cast an instant or sorcery spell)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 var token = CreateSelfCopyToken(card, controller, ResolvingGame.Zones(rc, zoneService));
                 RegisterEndStepExile(token, controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
@@ -176,6 +176,8 @@ public static class StormsplitterFactory
 
         var spec = new TokenFactory.TokenSpec(
             Name: self.Name,
+            DefinedPowerToughness: self.CharacteristicPowerToughness,
+            OwnModifier: self.PowerToughnessModifier,
             Power: self.BasePower,
             Toughness: self.BaseToughness,
             Subtypes: self.Subtypes.ToList(),
@@ -232,6 +234,7 @@ public static class StormsplitterFactory
         var delayed = new DelayedTriggeredAbility(
             source: token,
             controller: controller,
+            about: About.Objects(token),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

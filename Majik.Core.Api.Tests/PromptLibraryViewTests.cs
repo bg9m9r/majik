@@ -6,6 +6,8 @@ using Majik.Core.Api.Dtos;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
+using Majik.TestSupport;
+using Majik.Core.Zones;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -18,7 +20,8 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class PromptLibraryViewTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     // ── RemoteAgent / PromptPayload unit tests ───────────────────────────
 
@@ -33,7 +36,7 @@ public class PromptLibraryViewTests
         var candidates = library.Take(4).ToList<ICard>();
         var agent = new RemoteAgent(_alice);
 
-        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "basic land card");
+        _ = Search(agent, _alice, candidates, "basic land card");
 
         agent.PendingPayload.Should().NotBeNull();
         agent.PendingPayload!.LibraryView.Should().NotBeNull();
@@ -51,7 +54,7 @@ public class PromptLibraryViewTests
         var candidates = library.Skip(5).Take(3).ToList<ICard>();
         var agent = new RemoteAgent(_alice);
 
-        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "creature card");
+        _ = Search(agent, _alice, candidates, "creature card");
 
         var payload = agent.PendingPayload!;
         var libraryIds = payload.LibraryView!.Select(c => c.InstanceId).ToHashSet();
@@ -73,7 +76,7 @@ public class PromptLibraryViewTests
         var candidates = library.Take(2).ToList<ICard>();
         var agent = new RemoteAgent(_alice);
 
-        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "land card");
+        _ = Search(agent, _alice, candidates, "land card");
 
         var expectedOrder = _alice.Zones.Library.GetCards()
             .Select(c => c.InstanceId)
@@ -131,7 +134,7 @@ public class PromptLibraryViewTests
         var candidates = library.Take(2).ToList<ICard>();
         var agent = new RemoteAgent(_alice);
 
-        var task = agent.ChooseLibraryPickAsync(ctx: null, candidates, "land card");
+        var task = Search(agent, _alice, candidates, "land card");
         agent.PendingPayload!.LibraryView.Should().NotBeNull("set before submit");
 
         agent.Submit(new ChooseLibraryPickCommand(candidates[0].InstanceId) { PlayerId = _alice.Id });
@@ -149,7 +152,7 @@ public class PromptLibraryViewTests
         // a zero-length deck.
         var agent = new RemoteAgent(_alice);
 
-        _ = agent.ChooseLibraryPickAsync(ctx: null, Array.Empty<ICard>(), "any card");
+        _ = Search(agent, _alice, Array.Empty<ICard>(), "any card");
 
         agent.PendingPayload.Should().NotBeNull();
         agent.PendingPayload!.LibraryView.Should().NotBeNull();
@@ -175,20 +178,17 @@ public class PromptLibraryViewTests
         foreach (var card in library)
         {
             card.SetOwner(facade.Alice);
-            facade.Alice.Zones.Library.AddCard(card);
+            facade.Place(facade.Alice, card, ZoneType.Library);
         }
 
         var prompts = new List<PromptDto>();
         using var _ = facade.SubscribePrompts(prompts.Add);
 
         // Manually trigger a library-search prompt on Alice's agent.
-        var aliceAgent = (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+        var aliceAgent = facade.AliceAgent();
 
         var candidates = library.Take(3).ToList<ICard>();
-        var task = aliceAgent.ChooseLibraryPickAsync(ctx: null, candidates, "land card");
+        var task = Search(aliceAgent, facade.Alice, candidates, "land card");
 
         prompts.Should().ContainSingle("one library-search prompt fired");
         var dto = prompts[0];
@@ -277,7 +277,27 @@ public class PromptLibraryViewTests
         }
     }
 
+    [Fact]
+    public async Task APickThatDoesNotSayWhatIsLookedAt_ShowsOnlyTheCandidates()
+    {
+        // CR 401.2 — a library is hidden: nothing is shown that was not named.
+        var candidates = BuildLibrary(_alice, 10).Take(2).ToList<ICard>();
+        var agent = new RemoteAgent(_alice);
+
+        _ = agent.ChooseLibraryPickAsync(ctx: null, candidates, "card", optional: true);
+
+        agent.PendingPayload!.LibraryView!.Select(c => c.InstanceId)
+            .Should().Equal(candidates.Select(c => c.InstanceId));
+        agent.PendingPayload.SearchedLibraryOf.Should().BeNull();
+        await Task.CompletedTask;
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────
+
+    private static Task<ICard?> Search(
+        RemoteAgent agent, Player searcher, IReadOnlyList<ICard> candidates, string label) =>
+        Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(
+            Majik.Core.Decisions.AgentDecisions.Of(agent), searcher, view: null, candidates, label, CancellationToken.None);
 
     private static List<Land> BuildLibrary(Player? owner, int count)
     {
@@ -288,7 +308,7 @@ public class PromptLibraryViewTests
             if (owner != null)
             {
                 card.SetOwner(owner);
-                owner.Zones.Library.AddCard(card);
+                owner.Game!.Place(owner, card, ZoneType.Library);
             }
             cards.Add(card);
         }
@@ -298,5 +318,5 @@ public class PromptLibraryViewTests
     private GameContext NewContext() =>
         new(_alice, new[] { _alice }, _alice, 1,
             Majik.Core.StateMachine.StepStateType.PreCombatMain,
-            new Majik.Core.Stack.Stack());
+            _game.Services.Stack);
 }

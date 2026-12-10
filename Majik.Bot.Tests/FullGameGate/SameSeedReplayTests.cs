@@ -10,6 +10,7 @@ namespace Majik.Bot.Tests.FullGameGate;
 /// event. These pairings diverged on most runs while cascade, Endurance and
 /// Ral, Monsoon Mage drew from unseeded RNGs.
 /// </summary>
+[Trait("NotAGuard", "plays whole games twice; reflects only to print a difference")]
 public class SameSeedReplayTests
 {
     private static async Task<List<string>> Trace(GateGame game)

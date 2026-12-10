@@ -9,6 +9,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -31,9 +32,9 @@ namespace Majik.Core.CardData.Factories;
 ///   1. Samples the target's current power X (CR 613.4d — Berserk's "+X/+0"
 ///      is calculated at the moment the spell starts resolving).
 ///   2. Registers a Layer 6 Trample grant via
-///      <see cref="GrantKeywordUntilEndOfTurnEffect"/>.
+///      <see cref="AbilityEffects.GrantUntilEndOfTurn"/>.
 ///   3. Registers a Layer 7c "+X/+0" pump via
-///      <see cref="PumpUntilEndOfTurnEffect"/>.
+///      <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>.
 ///   4. (Optional) Subscribes a one-shot
 ///      <see cref="CreatureAttacksEvent"/> listener that flips an
 ///      <c>attacked</c> flag closed over by step 5. Without an event bus
@@ -140,7 +141,7 @@ public static class BerserkFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -159,24 +160,24 @@ public static class BerserkFactory
         TriggerManager? triggers)
     {
         // CR 608.2b — illegal target / non-Creature → no-op.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
         // CR 613.4d — Berserk samples X (the creature's power) at the
         // moment it starts resolving.
-        var x = target.GetPower();
+        var x = target.GetEffectivePower();
 
         // Layer 6 — grant Trample until end of turn.
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
 
         // Layer 7c — +X/+0 until end of turn. Identical shape to
         // MutagenicGrowthFactory's pump, but power-only.
         if (x > 0)
         {
             target.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(target, x, 0));
+                PtEffects.PumpUntilEndOfTurn(target, x, 0));
         }
 
         // "Destroy that creature if it attacked this turn" — handled
@@ -199,6 +200,9 @@ public static class BerserkFactory
         // creature attacked this turn, destroy it (CR 701.7 — honours
         // indestructible/regeneration via OracleSpellBinder.MoveToGraveyard).
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
+        // CR 603.7c / 400.7 — "that creature" is this object. The ability
+        // resolves either way (it stops listening for the attack).
+        var berserked = About.Watching(target);
         var destroyEffect = Effect.WithContext(
             $"{CardName}: destroy {target.Name} at next end step if attacked",
             rc =>
@@ -207,7 +211,7 @@ public static class BerserkFactory
                 ResolvingGame.EventBus(rc, bus).Unsubscribe(onAttack);
 
                 if (!attacked[0]) return;
-                if (target.Zone != ZoneType.Battlefield) return;
+                if (!berserked.Names(target) || target.Zone != ZoneType.Battlefield) return;
                 // CR 701.7 — destroy. Indestructible (CR 702.12) +
                 // regeneration (CR 701.15) honoured by the
                 // Destroy-reason gate in MoveToGraveyard.
@@ -217,6 +221,7 @@ public static class BerserkFactory
         var delayed = new DelayedTriggeredAbility(
             source: target,
             controller: target.Controller!,
+            about: berserked,
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

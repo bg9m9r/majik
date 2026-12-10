@@ -1,0 +1,5 @@
+card	line	proved by	text
+Swarming of Moria	hash	a6f79fe079d63da1	
+Swarming of Moria	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Sorcery
+Swarming of Moria	1	LinesBesideArmyTokenAndExertInAGameTests.SwarmingOfMoria_CreatesATreasureToken, family:treasure(you;1)	Create a Treasure token.
+Swarming of Moria	2	family:amass(you;2 Orcs)	Amass Orcs 2.

@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -114,39 +115,31 @@ public static class BantCharmFactory
         var targetRequests = new[]
         {
             // Mode 0 — destroy target artifact.
-            new TargetRequest(
-                Description: "target artifact",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Removal,
-                // Agent-prompt: walk every battlefield, yield artifacts (CR 301).
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Artifact))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target artifact",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Artifact))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Removal),
 
             // Mode 1 — put target creature on the bottom of its owner's library.
-            new TargetRequest(
-                Description: "target creature",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Bounce,
-                CandidateGatherer: ctx => ctx.AllPlayers
-                    .SelectMany(p => p.Zones.Battlefield.GetCards())
-                    .Where(c => c.HasType(CardType.Creature))
-                    .Cast<object>()
-                    .ToList()),
+            TargetRequest.For(
+                TargetSpec.Matching(
+                    "target creature",
+                    static view => view.Game.AllPlayers
+                        .SelectMany(p => p.Zones.Battlefield.GetCards())
+                        .Where(c => c.HasType(CardType.Creature))
+                        .Cast<object>()
+                        .ToList(),
+                    min: 0, max: 1),
+                BotIntent.Bounce),
 
             // Mode 2 — counter target instant spell.
-            new TargetRequest(
-                Description: "target instant spell",
-                MinTargets: 0,
-                MaxTargets: 1,
-                LegalCandidates: Array.Empty<object>(),
-                Intent: BotIntent.Counter),
+            TargetRequest.For(TargetSpec.Target("target instant spell", min: 0, max: 1), BotIntent.Counter),
         };
 
         return new SpellDefinition(
@@ -223,7 +216,7 @@ public static class BantCharmFactory
             var resolved = resolver(slot[0]);
 
             // CR 608.2b — resolution-time legality re-check.
-            if (resolved is not Creature target) return;
+            if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
             if (target.Zone != ZoneType.Battlefield) return;
 
             // CR 109.5 — "its owner's library" (NOT the controller's). The
@@ -237,7 +230,6 @@ public static class BantCharmFactory
             if (owner == null) return;
             owner.Zones.Battlefield.RemoveCard(target);
             owner.Zones.Library.AddCard(target);
-            target.SetZone(ZoneType.Library);
         });
 
     private static IEffect BuildCounterInstantEffect(

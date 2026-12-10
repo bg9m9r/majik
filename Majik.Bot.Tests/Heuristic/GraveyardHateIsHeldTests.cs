@@ -34,7 +34,7 @@ public sealed class GraveyardHateIsHeldTests
     public void Relic_IsHeld_WithNoGraveyardThreat_InTheOpponentsMainPhase(string archetype)
     {
         var (s, ctx) = OpponentsMainPhase();
-        Relic(s.Self);
+        s.Game.Place(s.Self, "Relic of Progenitus");
 
         var pick = new PriorityPolicy(ArchetypeWeights.ForArchetype(archetype)).Pick(ctx, s.Self);
 
@@ -46,15 +46,13 @@ public sealed class GraveyardHateIsHeldTests
     public void EveryHateAbility_IsHeld_WithNoThreat_AndOffered_WithOne(string name)
     {
         var (s, ctx) = OpponentsMainPhase();
-        var card = (Card)NamedCardFactory.Create(name, s.Self);
-        card.ChangeController(s.Self);
-        s.Self.Zones.Battlefield.AddCard(card);
+        var card = s.Game.Place(s.Self, name);
         var hate = card.Abilities.OfType<ActivatedAbility>().Where(GraveyardHateActivationPolicy.IsGraveyardHate).ToList();
         hate.Should().NotBeEmpty($"{name}'s graveyard exile is recognised as graveyard hate");
 
         LegalActionEnumerator.ForPriority(ctx, s.Self).Should().NotContain(a => IsHate(a), "no graveyard threat yet");
 
-        AddToGraveyard(s.Opponent, NamedCardFactory.Create("Griselbrand", s.Opponent));
+        s.Game.Place(s.Opponent, "Griselbrand", ZoneType.Graveyard);
         LegalActionEnumerator.ForPriority(ctx, s.Self).Should().Contain(a => IsHate(a), "a reanimation target is in the opponent's graveyard");
     }
 
@@ -78,7 +76,7 @@ public sealed class GraveyardHateIsHeldTests
     public void ACardThatWorksFromTheGraveyard_IsAThreat_InTheOpponentsGraveyard(string name)
     {
         var (s, ctx) = OpponentsMainPhase();
-        AddToGraveyard(s.Opponent, Build(name, s.Opponent));
+        s.Game.Place(s.Opponent, name, ZoneType.Graveyard);
         GraveyardHateActivationPolicy.ThreatExists(s.Self, ctx.AllPlayers, ctx.Stack).Should().BeTrue($"{name} works from the graveyard");
     }
 
@@ -89,25 +87,18 @@ public sealed class GraveyardHateIsHeldTests
     public void ACardThatDoesNothingFromTheGraveyard_IsNotAThreat(string name)
     {
         var (s, ctx) = OpponentsMainPhase();
-        AddToGraveyard(s.Opponent, Build(name, s.Opponent));
+        s.Game.Place(s.Opponent, name, ZoneType.Graveyard);
         GraveyardHateActivationPolicy.ThreatExists(s.Self, ctx.AllPlayers, ctx.Stack).Should().BeFalse();
     }
-
-    private static readonly EmbeddedCardRepository Repo = new();
-
-    /// <summary>As a game builds a deck card: its context factory, with the game's services.</summary>
-    private static ICard Build(string name, Player p) =>
-        NamedCardFactory.TryCreate(name, new CardBuildContext(p, Repo.GetByName(name), GameServices.Scratch()))
-        ?? NamedCardFactory.Create(name, p);
 
     [Fact]
     public void AFlashbackCard_InTheOpponentsGraveyard_IsAThreat_ButNotInTheBotsOwn()
     {
         var (s, ctx) = OpponentsMainPhase();
-        AddToGraveyard(s.Self, Looting(s.Self));
+        s.Game.Place(s.Self, "Faithless Looting", ZoneType.Graveyard);
         GraveyardHateActivationPolicy.ThreatExists(s.Self, ctx.AllPlayers, ctx.Stack).Should().BeFalse("the bot's own flashback card is not a threat to it");
 
-        AddToGraveyard(s.Opponent, Looting(s.Opponent));
+        s.Game.Place(s.Opponent, "Faithless Looting", ZoneType.Graveyard);
         GraveyardHateActivationPolicy.ThreatExists(s.Self, ctx.AllPlayers, ctx.Stack).Should().BeTrue("flashback is cast from the graveyard (CR 702.34)");
     }
 
@@ -119,8 +110,8 @@ public sealed class GraveyardHateIsHeldTests
     [InlineData("Agatha's Soul Cauldron")]
     public void AGraveyardExileWithOtherValue_IsNotGraveyardHate(string name)
     {
-        var p = new Player("Bot");
-        var card = NamedCardFactory.Create(name, p);
+        var s = new BotTestScenario();
+        var card = s.Game.Place(s.Self, name);
         card.Abilities.OfType<ActivatedAbility>().Any(GraveyardHateActivationPolicy.IsGraveyardHate).Should().BeFalse();
     }
 
@@ -137,26 +128,6 @@ public sealed class GraveyardHateIsHeldTests
             currentPhase: StepStateType.PreCombatMain,
             stack: s.Stack);
         return (s, ctx);
-    }
-
-    private static void Relic(Player p)
-    {
-        var relic = (Card)NamedCardFactory.Create("Relic of Progenitus", p);
-        relic.ChangeController(p);
-        p.Zones.Battlefield.AddCard(relic);
-    }
-
-    /// <summary>Faithless Looting with its printed flashback, as a game's deck builds it (GameFacade).</summary>
-    private static Card Looting(Player p)
-    {
-        var card = (Card)NamedCardFactory.Create("Faithless Looting", p);
-        card.SetPrintedFlashback(FlashbackOracleParser.TryParse("Flashback {2}{R}"));
-        return card;
-    }
-
-    private static void AddToGraveyard(Player p, ICard card)
-    {
-        p.Zones.Graveyard.AddCard(card);
     }
 
     private static bool IsHate(PriorityAction a) =>

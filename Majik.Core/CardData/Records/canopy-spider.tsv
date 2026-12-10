@@ -1,0 +1,4 @@
+card	line	proved by	text
+Canopy Spider	hash	6654efad2affb3c7	
+Canopy Spider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Spider 1/3
+Canopy Spider	1	family:combat-keyword(reach)	Reach

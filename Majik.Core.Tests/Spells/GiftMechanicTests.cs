@@ -11,6 +11,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.Spells;
 
@@ -33,20 +35,18 @@ namespace Majik.Core.Tests.Spells;
 /// </summary>
 public class GiftMechanicTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public GiftMechanicTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     [Fact]
@@ -55,18 +55,16 @@ public class GiftMechanicTests
         // Bob controls a 2/2 Grizzly Bears he owns.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         { Owner = _bob, Controller = _bob };
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
 
         // Alice casts Into the Flood Maw, declines the gift.
         var card = IntoTheFloodMawFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         // No QueueGiftRecipient call — ScriptedAgent defaults to "decline".
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(
@@ -96,17 +94,15 @@ public class GiftMechanicTests
         // Base mode could not target it; gift mode can (CR 701.59 upgrade).
         var stax = new Enchantment("Ghostly Prison", "{2}{W}")
         { Owner = _bob, Controller = _bob };
-        stax.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(stax);
+        _game.Place(_bob, stax);
 
         var card = IntoTheFloodMawFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueGiftRecipient(_bob);
         agent.QueueTargets(new[] { (object)stax });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(
@@ -149,20 +145,18 @@ public class GiftMechanicTests
         // Engine v1 deviation: gift delivery is CAST-TIME, so a counter
         // does not undo the token. (See IGiftClause xmldoc.)
         var card = IntoTheFloodMawFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Hand);
 
         // Pre-seat a placeholder creature so target selection has *something*
         // to chew on; we will not actually resolve.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         { Owner = _bob, Controller = _bob };
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
 
         var agent = new ScriptedAgent();
         agent.QueueGiftRecipient(_bob);
         agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
         var spell = await _flow.CastAsync(
@@ -208,20 +202,17 @@ public class GiftMechanicTests
         // is strictly better than the base mode, so the small "give
         // opponent a 1/1 Fish" cost is dominated.
         var card = IntoTheFloodMawFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        _game.Place(_alice, card, ZoneType.Hand);
 
         // Bob has BOTH a creature AND an enchantment. Base mode could
         // only see the creature. Gift mode can see either.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
         { Owner = _bob, Controller = _bob };
-        bear.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(bear);
+        _game.Place(_bob, bear);
 
         var stax = new Enchantment("Ghostly Prison", "{2}{W}")
         { Owner = _bob, Controller = _bob };
-        stax.SetZone(ZoneType.Battlefield);
-        _bob.Zones.Battlefield.AddCard(stax);
+        _game.Place(_bob, stax);
 
         // PLAN 01 (Slice G) — the bespoke ChooseGiftRecipientAsync is gone.
         // The gift recipient is now an optional declarative PickOne over the

@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -38,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///     (printed wording is unrestricted, including the controller's own
 ///     and opponents').
 ///   - Resolution registers one
-///     <see cref="GrantKeywordUntilEndOfTurnEffect"/> granting "Swampwalk"
+///     <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting "Swampwalk"
 ///     (CR 702.14 — landwalk; Layer 6 ability addition, CR 613.1f) against
 ///     the supplied <see cref="ContinuousEffectsService"/>. The effect
 ///     expires in the cleanup step (CR 514.2) via the base
@@ -87,7 +88,7 @@ public static class RestlessBonesFactory
     /// <summary>
     /// Construct Restless Bones. When <paramref name="continuousEffects"/>
     /// is supplied, the swampwalk-grant activated ability registers a
-    /// <see cref="GrantKeywordUntilEndOfTurnEffect"/> against it per
+    /// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> against it per
     /// activation; the regenerate ability is independent of the service.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
@@ -122,7 +123,7 @@ public static class RestlessBonesFactory
                 if (continuousEffectsInPlay == null) return; // shape-only path
                 if (swampwalkAbility.ChosenTargets.Count == 0) return;
                 if (swampwalkAbility.ChosenTargets[0].Count == 0) return;
-                if (swampwalkAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (swampwalkAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolution-time legality. The rules engine
                 // drops illegal targets from ChosenTargets; double-check the
@@ -130,7 +131,7 @@ public static class RestlessBonesFactory
                 if (creature.Zone != ZoneType.Battlefield) return;
 
                 continuousEffectsInPlay.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, "Swampwalk"));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, "Swampwalk"));
             });
 
         swampwalkAbility = new ActivatedAbility(
@@ -144,11 +145,7 @@ public static class RestlessBonesFactory
             effects: new IEffect[] { swampwalkEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             });
 
         card.AddAbility(swampwalkAbility);

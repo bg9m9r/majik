@@ -9,14 +9,17 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.SpellTemplates.Templates.Bespoke;
 
 public class DamagePreventionTemplateTests
 {
-    private static SpellBindContext Ctx(string text, ReplacementBus? bus, Player? caster = null)
+    private readonly TestGame _game = new();
+    private SpellBindContext Ctx(string text, ReplacementBus? bus, Player? caster = null)
         => new(new CardEntity { Name = "X", OracleText = text },
-            caster ?? new Player("A", 20), _ => _, Effects: null, Stack: null,
+            caster ?? _game.Alice, _ => _, Effects: null, Stack: null,
             Replacements: bus);
 
     // -------- Family A: Prevent the next N to any target --------
@@ -27,7 +30,7 @@ public class DamagePreventionTemplateTests
     [InlineData("Prevent the next 7 damage that would be dealt to any target this turn.")]
     public void PreventNextN_BindsForFamilyTexts(string oracle)
     {
-        new PreventNextNDamageToAnyTargetTemplate().TryBind(Ctx(oracle, new ReplacementBus()))
+        new PreventNextNDamageToAnyTargetTemplate().TryBind(Ctx(oracle, _game.Services.Replacements))
             .Should().NotBeNull();
     }
 
@@ -46,14 +49,14 @@ public class DamagePreventionTemplateTests
         // "target creature" not "any target" — out of family.
         new PreventNextNDamageToAnyTargetTemplate().TryBind(Ctx(
             "Prevent the next 3 damage that would be dealt to target creature this turn.",
-            new ReplacementBus()))
+            _game.Services.Replacements))
             .Should().BeNull();
     }
 
     [Fact]
     public void PreventNextN_Rehydrate_RegistersShieldWithCorrectPool()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var spell = new PreventNextNDamageToAnyTargetTemplate().TryBind(Ctx(
             "Prevent the next 4 damage that would be dealt to any target this turn.",
             bus));
@@ -61,15 +64,15 @@ public class DamagePreventionTemplateTests
 
         foreach (var fx in spell!.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null, Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty)))
+            Mana: PaymentPlan.Empty)))
         {
             fx.Execute();
         }
 
         // Resolve: a 5-damage intent gets 4 absorbed, 1 passes through.
         var attacker = new Creature("a", "", 5, 5);
-        var defender = new Player("D", 20);
-        var result = bus.Apply(new DamageIntent(attacker, 5, TargetPlayer: defender));
+        var defender = _game.Bob;
+        var result = bus.Apply(new DamageIntent(attacker, 5, TargetPlayer: defender) { IsCombatDamage = true });
         result.Should().NotBeNull();
         result!.Amount.Should().Be(1);
     }
@@ -81,7 +84,7 @@ public class DamagePreventionTemplateTests
     [InlineData("Prevent all damage that would be dealt to you and creatures you control this turn.")]
     public void PreventAllToYouAndPermanents_BindsForFamilyTexts(string oracle)
     {
-        new PreventAllDamageToYouAndPermanentsTemplate().TryBind(Ctx(oracle, new ReplacementBus()))
+        new PreventAllDamageToYouAndPermanentsTemplate().TryBind(Ctx(oracle, _game.Services.Replacements))
             .Should().NotBeNull();
     }
 
@@ -101,16 +104,16 @@ public class DamagePreventionTemplateTests
         // The lead clause has extra qualifier so the strict pattern rejects it.
         new PreventAllDamageToYouAndPermanentsTemplate().TryBind(Ctx(
             "Prevent all damage that would be dealt to you and permanents you control this turn by sources you don't control.",
-            new ReplacementBus()))
+            _game.Services.Replacements))
             .Should().BeNull();
     }
 
     [Fact]
     public void PreventAllToYouAndPermanents_Rehydrate_BlocksDamageToCasterAndPermanents()
     {
-        var bus = new ReplacementBus();
-        var caster = new Player("A", 20);
-        var opp = new Player("B", 20);
+        var bus = _game.Services.Replacements;
+        var caster = _game.Alice;
+        var opp = _game.Bob;
         var spell = new PreventAllDamageToYouAndPermanentsTemplate().TryBind(Ctx(
             "Prevent all damage that would be dealt to you and permanents you control this turn.",
             bus, caster));
@@ -118,14 +121,14 @@ public class DamagePreventionTemplateTests
 
         foreach (var fx in spell!.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null, Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty)))
+            Mana: PaymentPlan.Empty)))
         {
             fx.Execute();
         }
 
         var src = new Creature("src", "", 3, 3);
-        var myCreature = new Creature("mine", "", 2, 2) { Owner = caster, Controller = caster };
-        var oppCreature = new Creature("yours", "", 2, 2) { Owner = opp, Controller = opp };
+        var myCreature = _game.Place(caster, new Creature("mine", "", 2, 2));
+        var oppCreature = _game.Place(opp, new Creature("yours", "", 2, 2));
 
         // Damage to caster: prevented.
         bus.Apply(new DamageIntent(src, 3, TargetPlayer: caster)).Should().BeNull();
@@ -143,7 +146,7 @@ public class DamagePreventionTemplateTests
     [InlineData("Prevent all combat damage that would be dealt to players this turn.")]
     public void PreventAllCombatDamageToPlayers_Binds(string oracle)
     {
-        new PreventAllCombatDamageToPlayersTemplate().TryBind(Ctx(oracle, new ReplacementBus()))
+        new PreventAllCombatDamageToPlayersTemplate().TryBind(Ctx(oracle, _game.Services.Replacements))
             .Should().NotBeNull();
     }
 
@@ -162,14 +165,14 @@ public class DamagePreventionTemplateTests
         // Plain Fog — no "to players" filter, belongs to FogTemplate.
         new PreventAllCombatDamageToPlayersTemplate().TryBind(Ctx(
             "Prevent all combat damage that would be dealt this turn.",
-            new ReplacementBus()))
+            _game.Services.Replacements))
             .Should().BeNull();
     }
 
     [Fact]
     public void PreventAllCombatDamageToPlayers_Rehydrate_PreventsOnlyPlayerBoundCombatDamage()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var spell = new PreventAllCombatDamageToPlayersTemplate().TryBind(Ctx(
             "Prevent all combat damage that would be dealt to players this turn.",
             bus));
@@ -177,17 +180,17 @@ public class DamagePreventionTemplateTests
 
         foreach (var fx in spell!.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null, Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: ManaPayment.Empty)))
+            Mana: PaymentPlan.Empty)))
         {
             fx.Execute();
         }
 
         var attacker = new Creature("a", "", 4, 4);
         var blocker = new Creature("b", "", 2, 2);
-        var defender = new Player("D", 20);
+        var defender = _game.Bob;
 
-        bus.Apply(new DamageIntent(attacker, 4, TargetPlayer: defender)).Should().BeNull();
-        bus.Apply(new DamageIntent(attacker, 4, TargetCreature: blocker))
+        bus.Apply(new DamageIntent(attacker, 4, TargetPlayer: defender) { IsCombatDamage = true }).Should().BeNull();
+        bus.Apply(new DamageIntent(attacker, 4, TargetCreature: blocker) { IsCombatDamage = true })
             .Should().NotBeNull("creature-bound combat damage still resolves");
     }
 
@@ -203,9 +206,9 @@ public class DamagePreventionTemplateTests
     [InlineData("Defend the Hearth", "Prevent all combat damage that would be dealt to players this turn.")]
     public void OracleBinder_BindsRealCards(string cardName, string oracleText)
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         var entity = new CardEntity { Name = cardName, OracleText = oracleText };
-        var caster = new Player("A", 20);
+        var caster = _game.Alice;
 
         var spell = Majik.Core.CardData.OracleSpellBinder.Bind(
             entity, caster, _ => _, effects: null, stack: null, replacements: bus);

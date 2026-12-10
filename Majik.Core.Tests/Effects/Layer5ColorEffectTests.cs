@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -5,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Effects;
 
@@ -13,15 +15,17 @@ namespace Majik.Core.Tests.Effects;
 /// effective colour is computed by seeding the printed/static colour
 /// (mana cost pips + colour indicator + token override + Devoid) and then
 /// applying any active Layer-5 SET or ADD colour effects in timestamp
-/// order. <see cref="SetColorsEffect"/> overwrites the colour set;
-/// <see cref="AddColorsEffect"/> unions onto it.
+/// order. <see cref="ColorEffects.SetColors"/> overwrites the colour set;
+/// <see cref="ColorEffects.AddColors"/> unions onto it.
 /// </summary>
 public class Layer5ColorEffectTests
 {
+    private readonly TestGame _game = new();
+
     [Fact]
     public void Compute_NoColorEffect_SeedsStaticColorsFromManaCost()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2);
 
         var chars = svc.Compute((Permanent)bear);
@@ -32,12 +36,10 @@ public class Layer5ColorEffectTests
     [Fact]
     public void Compute_SetColorsEffect_OverwritesPrintedColor()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2) { Zone = ZoneType.Battlefield }; // green printed
-        svc.Register(new SetColorsEffect(
-            source: bear,
-            scope: p => ReferenceEquals(p, bear),
-            colors: new[] { ManaColor.Blue }));
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2)); // green printed
+        svc.Register(ColorEffects.SetColors(
+            bear, Selector.Source, new[] { ManaColor.Blue }));
 
         var chars = svc.Compute((Permanent)bear);
 
@@ -48,11 +50,10 @@ public class Layer5ColorEffectTests
     [Fact]
     public void Compute_SetAllColors_ReportsEveryColor()
     {
-        var svc = new ContinuousEffectsService();
-        var artifact = new Artifact("Etched Champion", "3") { Zone = ZoneType.Battlefield }; // colorless
-        svc.Register(SetColorsEffect.AllColors(
-            source: artifact,
-            scope: p => ReferenceEquals(p, artifact)));
+        var svc = _game.Services.Effects;
+        var artifact = _game.Place(_game.Alice, new Artifact("Etched Champion", "3")); // colorless
+        svc.Register(ColorEffects.AllColors(
+            artifact, Selector.Source));
 
         var chars = svc.Compute((Permanent)artifact);
 
@@ -66,12 +67,10 @@ public class Layer5ColorEffectTests
     [Fact]
     public void Compute_AddColorsEffect_UnionsOntoPrintedColor()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2) { Zone = ZoneType.Battlefield }; // green
-        svc.Register(new AddColorsEffect(
-            source: bear,
-            scope: p => ReferenceEquals(p, bear),
-            colors: new[] { ManaColor.White }));
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2)); // green
+        svc.Register(ColorEffects.AddColors(
+            bear, Selector.Source, new[] { ManaColor.White }));
 
         var chars = svc.Compute((Permanent)bear);
 
@@ -82,12 +81,10 @@ public class Layer5ColorEffectTests
     [Fact]
     public void Compute_RemovingEffect_RevertsToStaticColor()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2) { Zone = ZoneType.Battlefield };
-        var effect = new SetColorsEffect(
-            source: bear,
-            scope: p => ReferenceEquals(p, bear),
-            colors: new[] { ManaColor.Blue });
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2));
+        var effect = ColorEffects.SetColors(
+            bear, Selector.Source, new[] { ManaColor.Blue });
         svc.Register(effect);
 
         svc.Compute((Permanent)bear).Colors.Should().BeEquivalentTo(new[] { ManaColor.Blue });
@@ -100,15 +97,13 @@ public class Layer5ColorEffectTests
     [Fact]
     public void Compute_SetThenAdd_AppliesInTimestampOrder()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2) { Zone = ZoneType.Battlefield }; // green
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2)); // green
         // SET to blue (earlier), then ADD red (later) → {Blue, Red}.
-        svc.Register(new SetColorsEffect(
-            source: bear, scope: p => ReferenceEquals(p, bear),
-            colors: new[] { ManaColor.Blue }));
-        svc.Register(new AddColorsEffect(
-            source: bear, scope: p => ReferenceEquals(p, bear),
-            colors: new[] { ManaColor.Red }));
+        svc.Register(ColorEffects.SetColors(
+            bear, Selector.Source, new[] { ManaColor.Blue }));
+        svc.Register(ColorEffects.AddColors(
+            bear, Selector.Source, new[] { ManaColor.Red }));
 
         var chars = svc.Compute((Permanent)bear);
 
@@ -118,11 +113,10 @@ public class Layer5ColorEffectTests
     [Fact]
     public void Compute_OnNonCreaturePermanent_AppliesColorEffect()
     {
-        var svc = new ContinuousEffectsService();
-        var enchantment = new Enchantment("Test Enchantment", "1W") { Zone = ZoneType.Battlefield }; // white
-        svc.Register(SetColorsEffect.AllColors(
-            source: enchantment,
-            scope: p => ReferenceEquals(p, enchantment)));
+        var svc = _game.Services.Effects;
+        var enchantment = _game.Place(_game.Alice, new Enchantment("Test Enchantment", "1W")); // white
+        svc.Register(ColorEffects.AllColors(
+            enchantment, Selector.Source));
 
         var chars = svc.Compute((Permanent)enchantment);
 
@@ -133,11 +127,10 @@ public class Layer5ColorEffectTests
     [Fact]
     public void GetEffectiveColors_ConsultsLayerService_WhenActiveEffectsSet()
     {
-        var svc = new ContinuousEffectsService();
-        var bear = new Creature("Bear", "1G", 2, 2) { Zone = ZoneType.Battlefield };
-        bear.ActiveEffects = svc;
-        svc.Register(SetColorsEffect.AllColors(
-            source: bear, scope: p => ReferenceEquals(p, bear)));
+        var svc = _game.Services.Effects;
+        var bear = _game.Place(_game.Alice, new Creature("Bear", "1G", 2, 2));
+        svc.Register(ColorEffects.AllColors(
+            bear, Selector.Source));
 
         bear.GetEffectiveColors().Should().HaveCount(5);
     }
@@ -153,7 +146,7 @@ public class Layer5ColorEffectTests
     [Fact]
     public void GetEffectiveColors_FallsBackToStatic_WhenServiceHasNoColorEffect()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
         var bear = new Creature("Bear", "1G", 2, 2);
         bear.ActiveEffects = svc;
 

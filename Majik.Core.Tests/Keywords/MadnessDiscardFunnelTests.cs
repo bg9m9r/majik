@@ -6,11 +6,13 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
+using Majik.Core.Abilities;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -24,31 +26,15 @@ namespace Majik.Core.Tests.Keywords;
 /// (CR 702.35b) and is offered for its madness cost (CR 702.35c), while a
 /// non-Madness card still funnels to the graveyard.
 /// </summary>
-public sealed class MadnessDiscardFunnelTests : IDisposable
+public sealed class MadnessDiscardFunnelTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
-    public MadnessDiscardFunnelTests()
+    private (IEventBus bus, ZoneService zones) WireGame()
     {
-        ZoneServiceRegistry.Clear();
-        EventBusRegistry.Clear();
-    }
-
-    public void Dispose()
-    {
-        ZoneServiceRegistry.Clear();
-        EventBusRegistry.Clear();
-    }
-
-    private (EventBus bus, ZoneService zones) WireGame()
-    {
-        var bus = new EventBus();
-        var replacements = new ReplacementBus();
-        var zones = new ZoneService(eventBus: bus, replacements: replacements);
-        // Mirror GameDriver.RunGameAsync: register the per-game ZoneService for
-        // the player so Fx.DiscardCard's registry lookup finds it.
-        ZoneServiceRegistry.Set(_alice, zones);
-        EventBusRegistry.Set(_alice, bus);
+        var bus = _game.Services.EventBus;
+        var zones = _game.Services.Zones;
         return (bus, zones);
     }
 
@@ -56,8 +42,7 @@ public sealed class MadnessDiscardFunnelTests : IDisposable
     {
         var c = new Card(name, "");
         c.SetOwner(_alice);
-        _alice.Zones.Hand.AddCard(c);
-        c.SetZone(ZoneType.Hand);
+        _game.Place(_alice, c, ZoneType.Hand);
         return c;
     }
 
@@ -67,8 +52,7 @@ public sealed class MadnessDiscardFunnelTests : IDisposable
         WireGame();
         // Fiery Temper has Madness {R} in the catalog. Build the real card shell.
         var temper = FieryTemperFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(temper);
-        temper.SetZone(ZoneType.Hand);
+        _game.Place(_alice, temper, ZoneType.Hand);
 
         // An EFFECT discards it (NOT a direct MadnessHelper call) — Fx.Discard is
         // the effect-discard funnel (Mind Rot, Liliana +1, connive, etc.).
@@ -85,8 +69,7 @@ public sealed class MadnessDiscardFunnelTests : IDisposable
     {
         WireGame();
         var temper = FieryTemperFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(temper);
-        temper.SetZone(ZoneType.Hand);
+        _game.Place(_alice, temper, ZoneType.Hand);
 
         Fx.DiscardCard(_alice, temper, wasCost: false);
 
@@ -105,17 +88,16 @@ public sealed class MadnessDiscardFunnelTests : IDisposable
     }
 
     [Fact]
-    public void FxDiscardEffect_OfMadnessCard_RoutesToExile_ViaTheEffectFunnel()
+    public async Task DiscardChoice_OfMadnessCard_RoutesToExile_ViaTheEffectFunnel()
     {
-        // Fx.Discard(player, n) is the EFFECT-discard funnel (Mind Rot, Liliana
+        // DiscardChoice is the EFFECT-discard funnel (Mind Rot, Liliana
         // +1, connive's discard leg, …) — NOT a direct MadnessHelper call. It
         // must route the same madness behaviour through DiscardCard.
         WireGame();
         var temper = FieryTemperFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(temper);
-        temper.SetZone(ZoneType.Hand);
+        _game.Place(_alice, temper, ZoneType.Hand);
 
-        var discarded = Fx.Discard(_alice, 1);
+        var discarded = await DiscardChoice.DiscardAsync(ResolutionContext.For(_alice, null, null, null), _alice, 1);
 
         discarded.Should().ContainSingle().Which.Should().BeSameAs(temper);
         temper.Zone.Should().Be(ZoneType.Exile, "an effect discard of a madness card exiles it");
@@ -143,8 +125,7 @@ public sealed class MadnessDiscardFunnelTests : IDisposable
         bus.Subscribe<DiscardedEvent>(captured.Add);
 
         var temper = FieryTemperFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(temper);
-        temper.SetZone(ZoneType.Hand);
+        _game.Place(_alice, temper, ZoneType.Hand);
 
         Fx.DiscardCard(_alice, temper, wasCost: false);
 
@@ -161,8 +142,7 @@ public sealed class MadnessDiscardFunnelTests : IDisposable
         bus.Subscribe<DiscardedEvent>(captured.Add);
 
         var temper = FieryTemperFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(temper);
-        temper.SetZone(ZoneType.Hand);
+        _game.Place(_alice, temper, ZoneType.Hand);
 
         // A discard COST (e.g. Wild Mongrel "discard a card:") routes the same
         // funnel with wasCost: true.
@@ -179,8 +159,7 @@ public sealed class MadnessDiscardFunnelTests : IDisposable
     {
         var (bus, _) = WireGame();
         var temper = FieryTemperFactory.Create(_alice);
-        _alice.Zones.Hand.AddCard(temper);
-        temper.SetZone(ZoneType.Hand);
+        _game.Place(_alice, temper, ZoneType.Hand);
 
         Fx.DiscardCard(_alice, temper, wasCost: false);
         temper.Zone.Should().Be(ZoneType.Exile, "discarded into exile, awaiting the madness cast");

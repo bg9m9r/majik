@@ -18,6 +18,7 @@ namespace Majik.Core.Tests.CardData;
 /// resolver <c>GameFacade</c> wires). The inventory is read from the card data:
 /// every implemented card with the sentence, instant, sorcery or permanent.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class AdditionalCostBindingGuardTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
@@ -47,7 +48,10 @@ public sealed class AdditionalCostBindingGuardTests
         var names = Inventory().Select(r => (string)r[0]).ToList();
         names.Should().HaveCountGreaterThan(30);
         names.Should().Contain(new[] { "Village Rites", "Bone Splinters", "Toxic Deluge", "Thrill of Possibility", "Abhorrent Oculus", "Silvergill Adept" });
-        Optional.Keys.Should().BeSubsetOf(names, "the optional list is shrink-only");
+        // #4156 — a card the engine refuses (not implemented in full) is not
+        // in the implemented inventory; its optional-cost entry stays with its item.
+        Optional.Keys.Where(n => CardImplementation.IsImplementedInFull(n, out _))
+            .Should().BeSubsetOf(names, "the optional list is shrink-only");
     }
 
     [Theory]
@@ -185,6 +189,7 @@ public sealed class AdditionalCostBindingGuardTests
     {
         var withSentence = Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
             .Where(e => AdditionalCostSentence.Find(e.OracleText) is not null)
+            .Where(e => !RefreshedCards.IsRefused(e))
             .GroupBy(e => e.Name, StringComparer.Ordinal).Select(g => g.First())
             .ToList();
         var optional = withSentence.Where(e => AdditionalCostSentence.IsOptional(AdditionalCostSentence.Find(e.OracleText)!)).ToList();
@@ -235,6 +240,7 @@ public sealed class AdditionalCostBindingGuardTests
         var permanents = Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
             .Where(e => e.TypeLine is { } type && !type.Contains("Instant", StringComparison.Ordinal) && !type.Contains("Sorcery", StringComparison.Ordinal))
             .Where(e => AdditionalCostSentence.Find(e.OracleText) is { } clause && !AdditionalCostSentence.IsOptional(clause))
+            .Where(e => !RefreshedCards.IsRefused(e))
             .GroupBy(e => e.Name, StringComparer.Ordinal).Select(g => g.First())
             .ToList();
         permanents.Should().HaveCountGreaterThan(20);

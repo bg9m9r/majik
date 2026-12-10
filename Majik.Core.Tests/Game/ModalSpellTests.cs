@@ -1,14 +1,16 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
-using Majik.Core.Events;
+
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
-using Majik.Core.Services;
+
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 
 /// <summary>
 /// CR 700.2 — modal spells. SpellCastFlow already threads ChooseModeAsync;
@@ -17,27 +19,25 @@ using Xunit;
 /// </summary>
 public class ModalSpellTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public ModalSpellTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _flow = new SpellCastFlow(_stack, new ZoneService(_bus), _bus);
+        _flow = new SpellCastFlow(_stack, _game.Services.Zones, _game.Services.EventBus);
     }
 
     [Fact]
     public async Task Charm_PicksMode1_GainLifeBranch()
     {
-        var charm = new Instant("Charm", "1G") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(charm);
+        var charm = _game.Place(_alice, new Instant("Charm", "1G"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueMode(1); // gain 3 life
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = new SpellDefinition(
             Modes: new[] { "Deal 2 damage to any target", "You gain 3 life", "Draw a card" },
@@ -65,12 +65,11 @@ public class ModalSpellTests
     [Fact]
     public async Task Charm_PicksMode0_DamageBranch()
     {
-        var charm = new Instant("Charm", "1G") { Owner = _alice, Zone = ZoneType.Hand };
-        _alice.Zones.Hand.AddCard(charm);
+        var charm = _game.Place(_alice, new Instant("Charm", "1G"), ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueMode(0);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var def = new SpellDefinition(
             Modes: new[] { "Deal 2 damage to any target", "You gain 3 life", "Draw a card" },

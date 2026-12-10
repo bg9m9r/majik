@@ -17,12 +17,12 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +10/+0"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (P/T modification, CR
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (P/T modification, CR
 ///   613 Layer 7c). The effect reads the source's
 ///   <see cref="Permanent.AttachedTo"/> dynamically, so re-equipping
 ///   transfers the boost without re-registration.
 /// - <b>Static "loses flying"</b> — registered via
-///   <see cref="LoseKeywordEffect"/>("Flying") at Layer 6
+///   <see cref="AbilityEffects.AttachedLoses"/>("Flying") at Layer 6
 ///   (CR 613.1d / 613.6 ability-removing). Narrow single-keyword removal
 ///   scoped to the bearer; printed Flying on the equipped creature stays
 ///   on the underlying card but is stripped from the in-flight
@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 /// on Colossus Hammer being on the battlefield AND attached to a
 /// battlefield permanent, so a Colossus Hammer that has not been equipped
 /// (or that has left the battlefield) silently contributes nothing. This
-/// matches the gating used by <see cref="AttachedBoostEffect"/> for auras
+/// matches the gating used by <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> for auras
 /// and other equipment.
 ///
 /// The single-arg <see cref="Create(Player)"/> overload omits service
@@ -101,11 +101,11 @@ public static class ColossusHammerFactory
         {
             // CR 613 Layer 7c — P/T modification.
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 10, toughness: 0));
+                PtEffects.AttachedBoost(card, power: 10, toughness: 0));
 
             // CR 613.6 — Layer 6 ability-removing, single-keyword scope.
             continuousEffects.Register(
-                new LoseKeywordEffect(card, "Flying"));
+                AbilityEffects.AttachedLoses(card, "Flying"));
         }
 
         // --------------------------------------------------------------
@@ -116,8 +116,7 @@ public static class ColossusHammerFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

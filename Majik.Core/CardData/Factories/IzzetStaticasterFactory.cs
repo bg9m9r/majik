@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -137,7 +138,7 @@ public static class IzzetStaticasterFactory
                     return ValueTask.CompletedTask;
                 }
 
-                if (chosenTargets[0][0] is not Creature targetCreature)
+                if (chosenTargets[0][0] is not Permanent targetCreature || !targetCreature.IsEffectivelyCreature())
                 {
                     return ValueTask.CompletedTask;
                 }
@@ -153,12 +154,11 @@ public static class IzzetStaticasterFactory
                 // CR 707.2 — "same name" reads the EFFECTIVE name so a clone of
                 // the target (copy effect overwrites the Layer-1 name slot) is
                 // counted, not just printed-name twins.
-                var targetName = targetCreature.GetEffectiveName();
                 var allCreatures = allCreaturesResolver();
                 foreach (var other in allCreatures)
                 {
                     if (ReferenceEquals(other, targetCreature)) continue;
-                    if (other.GetEffectiveName() != targetName) continue;
+                    if (!CardNames.Shared(targetCreature, other)) continue;
                     Majik.Core.Primitives.Fx.DealDamage(other, 1);
                 }
 
@@ -173,11 +173,7 @@ public static class IzzetStaticasterFactory
             rebindSafe: true,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             });
 
         card.AddAbility(pingAbility);

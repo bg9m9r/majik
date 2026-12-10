@@ -1,3 +1,4 @@
+using Majik.Core.CardData;
 using FluentAssertions;
 using Majik.Core.Api.Commands;
 using Majik.Core.Cards;
@@ -15,6 +16,7 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 /// The class guard is
 /// <c>LandRouteClassTests.EveryLandThatPrintsEntersTapped_EntersTapped_WhenPlayed</c>.
 /// </summary>
+[Trait("Category", "Guard")]
 public sealed class EntersTappedWithASacrificeUnlessInAGameTests
 {
     private static async Task<(LiveTable T, ICard Land, bool? EnteredTapped)> Play(string land, bool pay, string[] battlefield)
@@ -75,7 +77,7 @@ public sealed class EntersTappedWithASacrificeUnlessInAGameTests
     {
         var d = new TheoryData<string>();
         var repo = new Majik.Core.CardData.EmbeddedCardRepository();
-        foreach (var name in Majik.Core.CardData.Factories.ImplementedCardNames.All.OrderBy(n => n, StringComparer.Ordinal))
+        foreach (var name in Majik.Core.CardData.ImplementedCardNames.All.OrderBy(n => n, StringComparer.Ordinal))
             if ((repo.GetByName(name)?.OracleText ?? "").Split('\n').Contains("If you control two or more other lands, this land enters tapped."))
                 d.Add(name);
         return d;

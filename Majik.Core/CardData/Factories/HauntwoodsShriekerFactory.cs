@@ -6,6 +6,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -123,9 +124,9 @@ public static class HauntwoodsShriekerFactory
         // player.
         // ----------------------------------------------------------------
         var capturedZones = zones;
-        var manifestDreadEffect = new Effect(
+        var manifestDreadEffect = Effect.WithContext(
             $"{CardName}: manifest dread (CR 701.59)",
-            () => ManifestDreadEffect.Resolve(card.Controller ?? owner, capturedZones));
+            rc => ManifestDreadEffect.Resolve(rc.You(card), capturedZones));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -187,11 +188,7 @@ public static class HauntwoodsShriekerFactory
             effects: new IEffect[] { revealEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target face-down permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target face-down permanent")),
             });
 
         card.AddAbility(revealAbility);

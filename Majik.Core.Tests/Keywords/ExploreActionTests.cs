@@ -9,6 +9,7 @@ using Majik.Core.Services;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Keywords;
 
@@ -23,26 +24,21 @@ namespace Majik.Core.Tests.Keywords;
 /// - <see cref="CreatureExploredEvent"/> is published after resolution with
 ///   the correct controller / revealed card / land flag (CR 701.40e).
 /// </summary>
-public class ExploreActionTests : IDisposable
+public class ExploreActionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly TestEventBus _bus = new();
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
 
-    public void Dispose()
-    {
-        AgentRegistry.Clear();
-        EventBusRegistry.Clear();
-        ZoneServiceRegistry.Clear();
-    }
-
-    private static Creature Explorer() => new("Explorer", "{G}", 1, 1);
+    // CR 701.44: only a permanent still on the battlefield gets the counter.
+    private Creature Explorer() => _game.Place(_alice, new Creature("Explorer", "{G}", 1, 1));
 
     private async Task ExploreAsync(Creature explorer, IPlayerAgent? agent = null)
     {
         await ExploreAction.ExploreAsync(
             creature: explorer,
             controller: _alice,
-            agent: agent,
+            decisions: agent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agent),
             game: null,
             replacements: null,
             eventBus: _bus,
@@ -59,8 +55,8 @@ public class ExploreActionTests : IDisposable
     {
         var land = new Land("Forest");
         var below = new Creature("Below", "{G}", 1, 1);
-        _alice.Zones.Library.AddCard(land);  // top
-        _alice.Zones.Library.AddCard(below); // second
+        _game.Place(_alice, land, ZoneType.Library);  // top
+        _game.Place(_alice, below, ZoneType.Library); // second
 
         var explorer = Explorer();
         await ExploreAsync(explorer);
@@ -82,8 +78,8 @@ public class ExploreActionTests : IDisposable
     {
         var spell = new Creature("Spell", "{G}", 2, 2); // non-land
         var below = new Creature("Below", "{G}", 1, 1);
-        _alice.Zones.Library.AddCard(spell);  // top
-        _alice.Zones.Library.AddCard(below);  // second
+        _game.Place(_alice, spell, ZoneType.Library);  // top
+        _game.Place(_alice, below, ZoneType.Library);  // second
 
         var agent = new ScriptedAgent();
         agent.QueueExploreKeepOnTop(true); // keep on top
@@ -107,8 +103,8 @@ public class ExploreActionTests : IDisposable
     {
         var spell = new Creature("Spell", "{G}", 2, 2); // non-land
         var below = new Creature("Below", "{G}", 1, 1);
-        _alice.Zones.Library.AddCard(spell);  // top
-        _alice.Zones.Library.AddCard(below);  // second
+        _game.Place(_alice, spell, ZoneType.Library);  // top
+        _game.Place(_alice, below, ZoneType.Library);  // second
 
         var agent = new ScriptedAgent();
         agent.QueueExploreKeepOnTop(false); // graveyard
@@ -133,7 +129,10 @@ public class ExploreActionTests : IDisposable
     public async Task Explore_NonLandOnTop_NoAgent_KeepsOnTopByDefault()
     {
         var spell = new Creature("Spell", "{G}", 2, 2);
-        _alice.Zones.Library.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Library);
+
+        // A TestGame registers a script for each seat; this test has none.
+        AgentRegistry.Remove(_alice);
 
         var explorer = Explorer();
         await ExploreAsync(explorer, agent: null);
@@ -169,7 +168,7 @@ public class ExploreActionTests : IDisposable
     public async Task Explore_NonLand_PublishesEvent_WithControllerAndCard()
     {
         var spell = new Creature("Spell", "{G}", 2, 2);
-        _alice.Zones.Library.AddCard(spell);
+        _game.Place(_alice, spell, ZoneType.Library);
 
         CreatureExploredEvent? captured = null;
         _bus.Subscribe<CreatureExploredEvent>(e => captured = e);
@@ -191,7 +190,7 @@ public class ExploreActionTests : IDisposable
     public async Task Explore_Land_PublishesEvent_WithLandFlag()
     {
         var land = new Land("Forest");
-        _alice.Zones.Library.AddCard(land);
+        _game.Place(_alice, land, ZoneType.Library);
 
         CreatureExploredEvent? captured = null;
         _bus.Subscribe<CreatureExploredEvent>(e => captured = e);

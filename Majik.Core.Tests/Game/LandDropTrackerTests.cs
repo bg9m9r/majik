@@ -4,26 +4,24 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 public class LandDropTrackerTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     /// <summary>Put a permanent granting <paramref name="grant"/> additional
     /// land plays onto <paramref name="player"/>'s battlefield (CR 720) — the
     /// Azusa / Dryad / Exploration static surface.</summary>
-    private static Permanent AddAdditionalLandSource(Player player, int grant)
+    private Permanent AddAdditionalLandSource(Player player, int grant)
     {
         var p = new Permanent(
             $"Land Static (+{grant})", "", new[] { Majik.Core.Cards.Types.CardType.Enchantment });
-        p.SetOwner(player);
-        p.SetController(player);
         p.AdditionalLandPlaysGranted = grant;
-        p.SetZone(ZoneType.Battlefield);
-        player.Zones.Battlefield.AddCard(p);
-        return p;
+        return _game.Place(player, p);
     }
 
     [Fact]
@@ -124,8 +122,7 @@ public class LandDropTrackerTests
         t.EffectiveMaxLandDropsThisTurn(_alice).Should().Be(3);
 
         // Source leaves the battlefield — grant lifts immediately, live.
-        source.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Battlefield.RemoveCard(source);
+        _game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Graveyard);
 
         t.EffectiveMaxLandDropsThisTurn(_alice).Should().Be(1);
     }

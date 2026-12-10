@@ -289,12 +289,12 @@ public sealed class SearchAgent : IPlayerAgent
         // Permanent). Widening the IBotStrategy / SimMove combat search to
         // Permanent attackers is a follow-up (keeps the Frozen/FB1 snapshot
         // untouched here).
-        var eligibleAttackers = eligibleAttackersAll.OfType<Creature>().ToList();
+        var eligibleAttackers = eligibleAttackersAll.Creatures().ToList();
 
         // Rollout mode short-circuit: script empty + strategy set → delegate to
         // the heuristic strategy with the live context (no pause, no TCS).
         if (_script.Count == 0 && _rolloutStrategy != null)
-            return _rolloutStrategy.PickAttackers(ctx, _seat, eligibleAttackers);
+            return LegalAttacks.Ensure(ctx, _rolloutStrategy.PickAttackers(ctx, _seat, eligibleAttackers));
 
         // Build legal attacker-subset moves. Always include the empty-attack
         // move (pass) first.
@@ -310,9 +310,9 @@ public sealed class SearchAgent : IPlayerAgent
         // clones (GameStateCloner preserves InstanceId).
         var rawPlan = chosen.CombatPlan;
         if (rawPlan == null || rawPlan.Attackers.Count == 0)
-            return CombatPlan.None;
+            return LegalAttacks.Ensure(ctx, CombatPlan.None);
 
-        return RemapCombatPlan(rawPlan, eligibleAttackers, ctx);
+        return LegalAttacks.Ensure(ctx, RemapCombatPlan(rawPlan, eligibleAttackers, ctx));
     }
 
     /// <summary>
@@ -327,7 +327,7 @@ public sealed class SearchAgent : IPlayerAgent
     /// </summary>
     private static CombatPlan RemapCombatPlan(
         CombatPlan foreignPlan,
-        IReadOnlyList<Creature> eligibleAttackers,
+        IReadOnlyList<Permanent> eligibleAttackers,
         GameContext ctx)
     {
         // Build a lookup from InstanceId to current-sandbox creature.
@@ -346,7 +346,8 @@ public sealed class SearchAgent : IPlayerAgent
                 _ => null // planeswalkers not supported in this simplification
             };
             if (defender == null)
-                defender = ctx.AllPlayers.First(p => !ReferenceEquals(p, ctx.Self));
+                defender = LegalAttacks.Focus(ctx, ctx.Self);
+            if (defender == null) continue;
 
             remapped.Add(new AttackerDeclaration(localAttacker, defender));
         }
@@ -377,8 +378,8 @@ public sealed class SearchAgent : IPlayerAgent
     /// </summary>
     internal static BlockPlan RemapBlockPlan(
         BlockPlan foreignPlan,
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligibleBlockers)
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligibleBlockers)
     {
         // Lookups from InstanceId to current-sandbox creatures.
         var attackersById = attackers.ToDictionary(c => c.InstanceId);
@@ -410,12 +411,13 @@ public sealed class SearchAgent : IPlayerAgent
         // real-Creature subset (an animated manland attacker is simply not
         // separately blocked, and a manland is not chosen as a blocker, by the
         // search bot in v1 — the engine handles its combat damage regardless).
-        var attackers = attackersAll.OfType<Creature>().ToList();
-        var eligibleBlockers = eligibleBlockersAll.OfType<Creature>().ToList();
+        var attackers = attackersAll.Creatures().ToList();
+        var eligibleBlockers = eligibleBlockersAll.Creatures().ToList();
 
         // Rollout mode short-circuit.
         if (_script.Count == 0 && _rolloutStrategy != null)
-            return _rolloutStrategy.PickBlockers(ctx, _seat, attackers, eligibleBlockers);
+            return LegalBlocks.Ensure(ctx, LegalBlocks.Ensure(
+                _rolloutStrategy.PickBlockers(ctx, _seat, attackers, eligibleBlockers), attackersAll, eligibleBlockersAll));
 
         var moves = BuildBlockerMoves(ctx, attackers, eligibleBlockers);
         var decision = new SimDecision(SimDecisionKind.DeclareBlockers, moves);
@@ -430,7 +432,8 @@ public sealed class SearchAgent : IPlayerAgent
         if (rawPlan == null || rawPlan.Blockers.Count == 0)
             return BlockPlan.None;
 
-        return RemapBlockPlan(rawPlan, attackers, eligibleBlockers);
+        return LegalBlocks.Ensure(ctx, LegalBlocks.Ensure(
+            RemapBlockPlan(rawPlan, attackers, eligibleBlockers), attackersAll, eligibleBlockersAll));
     }
 
     /// <inheritdoc/>
@@ -529,6 +532,8 @@ public sealed class SearchAgent : IPlayerAgent
         var candidates = req.Candidates ?? Array.Empty<object>();
         if (Heuristic.MdfcFacePolicy.TryPick(ctx, _seat, candidates, out var face))
             return Task.FromResult<IReadOnlyList<object>>(new object[] { face });
+        if (req.Kind == ChoiceKind.YesNo)
+            return Task.FromResult(Heuristic.YesNoPolicy.Answer(_seat, ctx, req));
         return _fallback.ChooseAsync(ctx, req, ct);
     }
 
@@ -540,7 +545,7 @@ public sealed class SearchAgent : IPlayerAgent
         => _fallback.ChooseMulliganAsync(ctx, hand, mulligansTaken, ct);
 
     public Task<bool> ChooseToPayAsync(GameContext? ctx, PaymentOffer offer, CancellationToken ct = default)
-        => _fallback.ChooseToPayAsync(ctx, offer, ct);
+        => Task.FromResult(PaymentOfferPolicy.ShouldPay(offer));
 
     public Task<IReadOnlyList<ICard>> ChooseCardsToBottomAsync(
         GameContext ctx, IReadOnlyList<ICard> hand, int countToBottom,
@@ -584,19 +589,32 @@ public sealed class SearchAgent : IPlayerAgent
         CancellationToken ct = default)
         => _fallback.ChooseModesAsync(ctx, modes, minModes, maxModes, modeIntents, ct);
 
+    public Task<int> ChooseModeAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+        => _fallback.ChooseModeAmongAsync(ctx, modes, unavailableReasons, modeIntents, ct);
+
+    public Task<IReadOnlyList<int>> ChooseModesAmongAsync(
+        GameContext ctx,
+        IReadOnlyList<string> modes,
+        int minModes,
+        int maxModes,
+        IReadOnlyList<string?> unavailableReasons,
+        IReadOnlyList<BotIntent>? modeIntents = null,
+        CancellationToken ct = default)
+        => _fallback.ChooseModesAmongAsync(ctx, modes, minModes, maxModes, unavailableReasons, modeIntents, ct);
+
     public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(
         GameContext ctx, IReadOnlyList<ITriggeredAbility> mine,
         CancellationToken ct = default)
         => _fallback.OrderTriggersAsync(ctx, mine, ct);
 
-    public Task<ManaPayment> ChooseManaSourcesAsync(
-        GameContext ctx, ManaCost cost, CancellationToken ct = default)
-        => _fallback.ChooseManaSourcesAsync(ctx, cost, ct);
-
-    // #4249 — the subject carries the spend context the payment uses.
-    public Task<ManaPayment> ChooseManaSourcesForAsync(
-        GameContext ctx, ManaCost cost, ManaPaymentSubject subject, CancellationToken ct = default)
-        => _fallback.ChooseManaSourcesForAsync(ctx, cost, subject, ct);
+    public Task<Majik.Core.Payments.PaymentAnswer> ChoosePaymentAsync(
+        GameContext ctx, Majik.Core.Payments.PaymentRequest request, CancellationToken ct = default)
+        => _fallback.ChoosePaymentAsync(ctx, request, ct);
 
     public Task<ScryAction.ScryDecision> ChooseScryDecisionAsync(
         GameContext? ctx, IReadOnlyList<ICard> peeked, CancellationToken ct = default)
@@ -660,21 +678,22 @@ public sealed class SearchAgent : IPlayerAgent
 
     private static List<SimMove> BuildAttackerMoves(
         GameContext ctx,
-        IReadOnlyList<Creature> eligibleAttackers)
+        IReadOnlyList<Permanent> eligibleAttackers)
     {
         // Filter to creatures that CAN contribute offensively (power > 0 is the
         // same heuristic CombatSearch uses to avoid pointless 0-power attackers).
         // We still include the empty-attack unconditionally (always legal).
         var usable = eligibleAttackers
-            .Where(c => c.Power > 0)
+            .Where(c => c.GetEffectivePower() > 0)
             .ToList();
 
         if (usable.Count > TopKAttackers)
-            usable = usable.OrderByDescending(c => c.Power).Take(TopKAttackers).ToList();
+            usable = usable.OrderByDescending(c => c.GetEffectivePower()).Take(TopKAttackers).ToList();
 
-        // Determine the defender (first non-self player in the context).
-        var defender = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, ctx.Self))
-                       ?? ctx.AllPlayers[0];
+        // The opponent the moves attack; each declaration is brought to its
+        // attacker's legal defenders by LegalAttacks.Ensure (CR 802.3).
+        var defender = LegalAttacks.Focus(ctx, ctx.Self)
+                       ?? ctx.Self;
 
         var totalEligible = usable.Count;
         var n = usable.Count;
@@ -707,8 +726,8 @@ public sealed class SearchAgent : IPlayerAgent
             var ca = a.CombatPlan?.Attackers.Count ?? 0;
             var cb = b.CombatPlan?.Attackers.Count ?? 0;
             if (ca != cb) return cb.CompareTo(ca); // descending attacker count
-            var pa = a.CombatPlan?.Attackers.Sum(d => d.Attacker.GetEffectivePower()) ?? 0;
-            var pb = b.CombatPlan?.Attackers.Sum(d => d.Attacker.GetEffectivePower()) ?? 0;
+            var pa = a.CombatPlan?.Attackers.Sum(d => d.Attacker.CombatDamagePower()) ?? 0;
+            var pb = b.CombatPlan?.Attackers.Sum(d => d.Attacker.CombatDamagePower()) ?? 0;
             return pb.CompareTo(pa); // descending total power
         });
 
@@ -764,8 +783,8 @@ public sealed class SearchAgent : IPlayerAgent
     /// </summary>
     internal static List<SimMove> BuildBlockerMoves(
         GameContext ctx,
-        IReadOnlyList<Creature> attackers,
-        IReadOnlyList<Creature> eligibleBlockers)
+        IReadOnlyList<Permanent> attackers,
+        IReadOnlyList<Permanent> eligibleBlockers)
     {
         // Start with "no block" (always legal and always first).
         var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -839,4 +858,83 @@ public sealed class SearchAgent : IPlayerAgent
 
         return moves;
     }
+
+    // #4610: IPlayerAgent has no default implementations. SearchAgent answers these
+    // prompts as the interface used to answer for it (BaselineAnswers).
+
+    public void NotifyActionReversed(string reason) { }
+
+    public Task<Player?> ChoosePlayerAsync(GameContext? ctx, IReadOnlyList<Player> candidates, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePlayerAsync(this, ctx, candidates, label, intent, ct);
+
+    public Task<IReadOnlyList<int>> ChooseDamageDivisionAsync(GameContext? ctx, ICard source, int totalDamage, IReadOnlyList<object> targets, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseDamageDivisionAsync(this, ctx, source, totalDamage, targets, ct);
+
+    public Task<IReadOnlyList<int>> ChooseCombatDamageAssignmentAsync(GameContext? ctx, Majik.Core.Combat.CombatDamageChoice choice, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCombatDamageAssignmentAsync(this, ctx, choice, ct);
+
+    public Task<ManaColor> ChooseColorAsync(GameContext? ctx, string sourceLabel, ManaColor fallback = ManaColor.White, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseColorAsync(this, ctx, sourceLabel, fallback, ct);
+
+    public Task<ICard?> ChooseRevealCardFromHandAsync(GameContext? ctx, IReadOnlyList<ICard> matching, string matchLabel, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseRevealCardFromHandAsync(this, ctx, matching, matchLabel, ct);
+
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, CardNameRequest request, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCardNameAsync(this, ctx, request, ct);
+
+    public Task<string> ChooseCardNameAsync(GameContext? ctx, IReadOnlyList<string> suggested, string constraintLabel, string fallback = "", CancellationToken ct = default) =>
+        BaselineAnswers.ChooseCardNameAsync(this, ctx, suggested, constraintLabel, fallback, ct);
+
+    public Task<int> ChooseReplacementOrderAsync(GameContext ctx, IReadOnlyList<string> orders, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseReplacementOrderAsync(this, ctx, orders, ct);
+
+    public Task<bool> ChooseExploreKeepOnTopAsync(GameContext? ctx, ICard exploringCreature, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseExploreKeepOnTopAsync(this, ctx, exploringCreature, revealedCard, ct);
+
+    public Task<bool> ChooseClashTopOrBottomAsync(GameContext? ctx, ICard revealedCard, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseClashTopOrBottomAsync(this, ctx, revealedCard, ct);
+
+    public Task<ICard?> ChooseLibraryPickAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, string kindLabel, bool optional, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseLibraryPickAsync(this, ctx, candidates, kindLabel, optional, ct);
+
+    // #5179 — a yes or no is answered as the seat's bot answers it, so the
+    // search plays the game that will be played.
+    public Task<bool> ChooseYesNoAsync(GameContext? ctx, string question, string? sourceCardName, CancellationToken ct = default) =>
+        Task.FromResult(Heuristic.YesNoPolicy.Accepts(_seat, ctx, question, BotIntent.None, sourceCardName));
+
+    public Task<bool> ChooseYesNoAsync(string question, BotIntent intent, CancellationToken ct = default) =>
+        Task.FromResult(Heuristic.YesNoPolicy.Accepts(_seat, view: null, question, intent, sourceName: null));
+
+    public Task<bool> ChooseOptionalAsync(string question, BotIntent intent, string? sourceCardName, CancellationToken ct = default) =>
+        Task.FromResult(Heuristic.YesNoPolicy.Accepts(_seat, view: null, question, intent, sourceCardName));
+
+    public Task<ICard?> ChooseFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromHandAsync(this, chooser, candidates, optional, intent, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseAndOrderFromHandAsync(Player chooser, IReadOnlyList<ICard> candidates, int count, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseAndOrderFromHandAsync(this, chooser, candidates, count, intent, ct);
+
+    public Task<ICard?> ChooseFromBattlefieldAsync(Player chooser, IReadOnlyList<ICard> candidates, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromBattlefieldAsync(this, chooser, candidates, optional, intent, ct);
+
+    public Task<IReadOnlyList<ICard>> ChooseSubsetToSacrificeAsync(GameContext? ctx, IReadOnlyList<ICard> candidates, int minCount, int maxCount, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseSubsetToSacrificeAsync(this, ctx, candidates, minCount, maxCount, intent, ct);
+
+    public Task<(IReadOnlyList<ICard> PileOne, IReadOnlyList<ICard> PileTwo)> SplitIntoPilesAsync(GameContext? ctx, IReadOnlyList<ICard> objects, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.SplitIntoPilesAsync(this, ctx, objects, intent, ct);
+
+    public Task<int> ChoosePileAsync(GameContext? ctx, IReadOnlyList<ICard> pileOne, IReadOnlyList<ICard> pileTwo, string label, BotIntent intent = BotIntent.None, CancellationToken ct = default) =>
+        BaselineAnswers.ChoosePileAsync(this, ctx, pileOne, pileTwo, label, intent, ct);
+
+    public Task<ICard?> ChooseFromPileAsync(Player chooser, IReadOnlyList<ICard> candidates, string pileLabel, bool optional, BotIntent intent, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromPileAsync(this, chooser, candidates, pileLabel, optional, intent, ct);
+
+    public Task<ICard?> ChooseFromRevealedAsync(GameContext? ctx, IReadOnlyList<ICard> revealed, IReadOnlyList<ICard> eligible, bool optional, string label, CancellationToken ct = default) =>
+        BaselineAnswers.ChooseFromRevealedAsync(this, ctx, revealed, eligible, optional, label, ct);
+
+    public bool WantsSynthesizedTargetCandidates => false;
+
+    public Majik.Core.Decisions.SeatKind Kind => Majik.Core.Decisions.SeatKind.Bot;
+
+    public bool RepromptsAfterReversal => false;
 }

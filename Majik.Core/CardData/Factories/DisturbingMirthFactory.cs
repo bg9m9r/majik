@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
@@ -139,7 +140,7 @@ public static class DisturbingMirthFactory
             $"{CardName}: you may sacrifice another enchantment or creature; if you do, draw two cards",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 109.2 — "another" excludes this card. Filter to
                 // creatures-or-enchantments only.
@@ -155,16 +156,16 @@ public static class DisturbingMirthFactory
                 // (CR 120.2).
                 if (!sacCost.CanPay(controller)) return;
 
-                var agent = ctx.AgentFor(controller);
-                bool sac = agent == null
-                    || await agent.ChooseOptionalAsync(
+                bool sac = !ctx.Decisions.IsSeated(controller)
+                    || await ctx.Decisions.MayAsync(
+                        controller, ctx.Game,
                         "Sacrifice another enchantment or creature to draw two cards?",
                         BotIntent.Draw | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
 
                 if (!sac) return;
 
                 // Pay the optional cost, then draw two (CR 120.2 — "If you do").
-                sacCost.Pay(controller);
+                if (!ResolutionPayment.PayChosen(controller, sacCost)) return;
                 Fx.DrawCards(controller, DrawCount);
             });
 
@@ -192,10 +193,10 @@ public static class DisturbingMirthFactory
         // in its owner's graveyard (CR 701.16a).
         // ----------------------------------------------------------------
         var capturedZones = zones;
-        var manifestDreadEffect = new Effect(
+        var manifestDreadEffect = Effect.WithContext(
             $"{CardName}: manifest dread (CR 701.59)",
-            () => ManifestDreadEffect.Resolve(
-                card.Controller ?? owner,
+            rc => ManifestDreadEffect.Resolve(
+                rc.You(card), // CR 109.5, 603.3a: not the graveyard card's own controller
                 capturedZones));
 
         var selfSacCondition = new EventTriggerCondition<PermanentSacrificedEvent>(

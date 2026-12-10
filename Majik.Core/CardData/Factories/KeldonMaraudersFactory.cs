@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -124,23 +125,20 @@ public static class KeldonMaraudersFactory
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
 
-        // ----------------------------------------------------------------
-        // Vanishing 2 — enters with two time counters (CR 702.63b /
-        // CR 122.1). The on-enter counters are intrinsic to the permanent;
-        // adding them on construction matches the Aether Vial / Chalice ETB
-        // posture and is observationally identical for a card that always
-        // enters from the stack with these counters.
-        // ----------------------------------------------------------------
-        card.Counters.Add(CounterType.Time, VanishingCount);
+        // Vanishing 2 — "This creature enters with two time counters on it" is a
+        // replacement (CR 702.63a, 122.6, 614.1c), registered from the reminder
+        // text by EntersWithCountersBinder: the counters arrive as it enters,
+        // not on the card in its hand or library.
 
         // ----------------------------------------------------------------
         // Vanishing upkeep tick (CR 702.63c): "At the beginning of your
         // upkeep, remove a time counter from it." When the last counter is
         // removed, sacrifice it (CR 702.63d / CR 701.16).
         // ----------------------------------------------------------------
-        var upkeepEffect = new Effect(
+        // CR 603.3a (#4225): "you" is the resolving ability's controller.
+        var upkeepEffect = Effect.WithContext(
             $"{CardName}: Vanishing — remove a time counter; sacrifice when last removed",
-            () => PerformUpkeepTick(card, owner, zones: null));
+            rc => PerformUpkeepTick(card, rc.You(card), zones: null));
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,
@@ -224,7 +222,7 @@ public static class KeldonMaraudersFactory
                 // CR 608.2b — only Player and Planeswalker are legal; no-op
                 // for any other resolved type. Fx.DealDamageAny routes
                 // planeswalker damage as loyalty removal (CR 306.8).
-                if (target is Player || target is Planeswalker)
+                if (target is Player || target is Permanent walker && walker.IsEffectivePlaneswalker())
                 {
                     Fx.DealDamageAny(target, DamageAmount);
                 }
@@ -239,21 +237,10 @@ public static class KeldonMaraudersFactory
             activeZones: activeZones,
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    // CR 115.1 — players and planeswalkers only.
-                    CandidateGatherer: ctx =>
-                    {
-                        var candidates = new List<object>(ctx.AllPlayers);
-                        candidates.AddRange(ctx.AllPlayers
-                            .SelectMany(p => p.Zones.Battlefield.GetCards())
-                            .OfType<Planeswalker>());
-                        return candidates;
-                    }),
+                TargetRequest.For(
+                    TargetSpec.Target("target player or planeswalker"),
+                    BotIntent.Burn,
+                    bringsItsPool: true),
             });
 
         return trigger;
@@ -279,27 +266,14 @@ public static class KeldonMaraudersFactory
         if (card.Counters.Count(CounterType.Time) == 0) return;
 
         // CR 702.63c — remove one time counter.
-        card.Counters.Remove(CounterType.Time, 1);
+        CountersService.Remove(card, CounterType.Time, 1);
 
         // CR 702.63d — when the last is removed, sacrifice it.
         if (card.Counters.Count(CounterType.Time) > 0) return;
 
-        var controller = card.Controller ?? owner;
-        var graveyardOwner = card.Owner ?? owner;
-
-        if (zones != null)
-        {
-            // Full path: replacement bus fires, CardMovedEvent published
-            // (drives the leaves-the-battlefield damage trigger).
-            zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
-        }
-        else
-        {
-            // Inline sacrifice (Gemstone Mine posture — generic sacrifice
-            // path is a no-op stub).
-            controller.Zones.Battlefield.RemoveCard(card);
-            graveyardOwner.Zones.Graveyard.AddCard(card);
-            card.SetZone(ZoneType.Graveyard);
-        }
+        // CR 701.21a — the trigger's controller sacrifices it only if they
+        // still control it, through the zone service to its owner's
+        // graveyard (the leaves-the-battlefield damage trigger sees it).
+        Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, owner);
     }
 }

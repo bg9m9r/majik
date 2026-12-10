@@ -8,6 +8,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -138,18 +139,12 @@ public static class TameshiRealityArchitectFactory
         // X-agnostic and the resolution validates mv ≤ ChosenX, fizzling an
         // over-mv pick per CR 608.2b).
         //
-        // tameshi-resolutioncontext-source-rebindsafe-migration — the gatherer
-        // is a re-homeable ControllerScopedGatherer (TargetRequest.ControllerScoped)
-        // rather than a closure that captures `card`/`owner`: the controller flows
-        // in as the `who` argument (never captured), so RebindTo re-scopes "from
-        // YOUR graveyard" onto a new bearer's controller (Agatha's Soul Cauldron,
-        // CR 707.2 / 613.1f) with no behavioural drift.
-        var targetRequest = TargetRequest.ControllerScoped(
-            description: "target artifact or enchantment card with mana value X or less from your graveyard",
-            minTargets: 1,
-            maxTargets: 1,
-            controller: card.Controller ?? owner,
-            select: (who, _) => GraveyardArtifactsAndEnchantments(who));
+        // "Your" is whoever is choosing (CR 109.5), so a re-homed ability
+        // (Agatha's Soul Cauldron, CR 707.2 / 613.1f) needs nothing rebound.
+        var targetRequest = TargetRequest.For(
+                TargetSpec.Matching(
+                    "target artifact or enchantment card with mana value X or less from your graveyard",
+                    static view => GraveyardArtifactsAndEnchantments(view.Viewer)));
 
         var reanimateEffect = new Effect(
             $"{CardName}: return target artifact/enchantment card with mv ≤ X from your graveyard to the battlefield",
@@ -160,8 +155,8 @@ public static class TameshiRealityArchitectFactory
                 // Controller at resolution, re-homed by RebindTo) rather than the
                 // captured authoring `card`. ctx.Controller is always populated on
                 // the ability resolution path (CR 608) and is re-homed to the new
-                // bearer's controller after RebindTo. This — plus the
-                // ControllerScoped gatherer above and the player-resource
+                // bearer's controller after RebindTo. This — plus the target
+                // spec above and the player-resource
                 // ReturnALandCost (no captured source) — makes EVERY verb re-home,
                 // so the ability is marked RebindSafe = true.
                 var controller = ctx.Controller;
@@ -203,8 +198,8 @@ public static class TameshiRealityArchitectFactory
             sorcerySpeed: true,
             // tameshi-resolutioncontext-source-rebindsafe-migration — every verb
             // of this ability reads its subject off the live ResolutionContext or
-            // re-homeable seams: the effect reads ctx.Controller, the candidate
-            // gatherer is a ControllerScopedGatherer, and ReturnALandCost is a
+            // re-homeable seams: the effect reads ctx.Controller, the target
+            // spec reads whoever is choosing, and ReturnALandCost is a
             // player-resource cost (operates on the paying player, captures no
             // source). So Agatha's Soul Cauldron's group-grant can soundly
             // RebindTo this ability onto a counter-bearing bearer (CR 707.2 /
@@ -249,7 +244,7 @@ public static class TameshiRealityArchitectFactory
         // the first qualifying bounce) and the TurnStartedEvent reset handler.
         var firedThisTurn = false;
 
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
         {
             // CR 603.3 — the ability "triggers only once each turn": once it
             // has fired this turn, further qualifying bounces (including a
@@ -265,15 +260,15 @@ public static class TameshiRealityArchitectFactory
 
             // "noncreature permanents" (CR 110.4) — a creature returned to hand
             // does not satisfy the trigger.
-            if (e.Card.HasType(CardType.Creature)) return false;
+            if (e.LkiHasType(CardType.Creature)) return false;
 
             firedThisTurn = true;
             return true;
         });
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: draw a card (a noncreature permanent was returned to hand this turn)",
-            () => DrawCard(card.Controller ?? owner));
+            rc => DrawCard(rc.You(card)));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -301,9 +296,7 @@ public static class TameshiRealityArchitectFactory
     /// </summary>
     private static void DrawCard(Player player)
     {
-        var top = player.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null) return; // empty library — see helper xmldoc.
-        Fx.CompleteDraw(player, top);
+        Fx.DrawCards(player, 1);
     }
 }
 

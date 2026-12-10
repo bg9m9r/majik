@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -25,15 +26,10 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class PriorityLegalActionsTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public PriorityLegalActionsTests()
-    {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
 
     private GameContext Ctx(Player active, StepStateType phase, bool landPlayAvailable) =>
         new(_alice, new[] { _alice, _bob }, activePlayer: active,
@@ -43,8 +39,7 @@ public class PriorityLegalActionsTests
     {
         card.SetOwner(_alice);
         card.SetController(_alice);
-        _alice.Zones.Hand.AddCard(card);
-        card.SetZone(ZoneType.Hand);
+        _game.Place(_alice, card, ZoneType.Hand);
         return card;
     }
 
@@ -52,8 +47,7 @@ public class PriorityLegalActionsTests
     {
         permanent.SetOwner(_alice);
         permanent.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(permanent);
-        permanent.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, permanent);
         return permanent;
     }
 
@@ -162,32 +156,22 @@ public class PriorityLegalActionsTests
         MultiLand("W");
         var spell = InHand(new Sorcery("Dual Payer", "{1}{W}{U}"));
         var tooBig = InHand(new Sorcery("Too Big", "{9}"));
-        var reports = new List<string>();
-        void Record(Exception ex, string context)
-        {
-            if (ex is PaymentSearchBudgetExceededException) lock (reports) reports.Add(ex.Message);
-        }
-        GameFacade.ContainedFaultReported += Record;
-        try
-        {
-            var ctx = Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false);
-            PriorityLegalActions.Build(ctx).CastableCardIds.Should().Contain(spell.InstanceId);
-            reports.Should().BeEmpty("the normal budget finishes the search");
+        using var faults = Majik.Core.Game.EngineDiagnostics.Collect();
+        string[] OverBudget() => faults.Faults.Select(f => f.Exception)
+            .OfType<PaymentSearchBudgetExceededException>().Select(e => e.Message).ToArray();
+        var ctx = Ctx(_alice, StepStateType.PreCombatMain, landPlayAvailable: false);
+        PriorityLegalActions.Build(ctx).CastableCardIds.Should().Contain(spell.InstanceId);
+        OverBudget().Should().BeEmpty("the normal budget finishes the search");
 
-            using (ManaPaymentResolver.WithSearchBudget(1))
-            {
-                var legal = PriorityLegalActions.Build(ctx);
-                legal.CastableCardIds.Should().Contain(spell.InstanceId, "an unfinished search must not hide a payable card");
-                legal.CastableCardIds.Should().NotContain(tooBig.InstanceId, "the capacity check rules it out without searching");
-                PriorityLegalActions.Build(ctx);
-            }
-
-            reports.Should().ContainSingle("the miss is reported once per card").Which.Should().Contain("Dual Payer");
-        }
-        finally
+        using (ManaPaymentResolver.WithSearchBudget(1))
         {
-            GameFacade.ContainedFaultReported -= Record;
+            var legal = PriorityLegalActions.Build(ctx);
+            legal.CastableCardIds.Should().Contain(spell.InstanceId, "an unfinished search must not hide a payable card");
+            legal.CastableCardIds.Should().NotContain(tooBig.InstanceId, "the capacity check rules it out without searching");
+            PriorityLegalActions.Build(ctx);
         }
+
+        OverBudget().Should().ContainSingle("the miss is reported once per card").Which.Should().Contain("Dual Payer");
     }
 
     private Land MultiLand(string colours)
@@ -309,7 +293,7 @@ public class PriorityLegalActionsTests
         // #3692 — CR 602.2b / 601.2g-h: an activated ability's mana cost is
         // paid from the floating pool and the player's untapped mana sources,
         // as a spell's is; the dispatchers pay it the same way
-        // (ActivationMana.EnsureInPoolAsync).
+        // (Payment.ChooseAsync).
         var shade = ReadyCreature("Shade", summoningSick: false);
         var pump = new ActivatedAbility(shade, _alice, costs: new ICost[] { new ManaCostCost(ManaCost.Parse("{R}")) });
         shade.AddAbility(pump);
@@ -441,21 +425,20 @@ public class PriorityLegalActionsTests
     {
         card.SetOwner(player);
         card.SetController(player);
-        card.SetZone(ZoneType.Hand);
-        player.Zones.Hand.AddCard(card);
+        player.Game!.Place(player, card, ZoneType.Hand);
         return card;
     }
 
-    internal static RemoteAgent AliceAgent(GameFacade facade) =>
-        (RemoteAgent)typeof(GameFacade)
-            .GetField("_aliceAgent", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
-            .GetValue(facade)!;
+    internal static RemoteAgent AliceAgent(GameFacade facade) => facade.AliceAgent();
 
     // ---- CR 601.2c / 602.2b: a cast or activation is offered only when its
     // required targets exist (same pools the cast flow prompts with).
 
     private static Majik.Core.Players.Agents.TargetRequest Needs(string description, Func<IReadOnlyList<object>> pool, int min = 1, int? modeIndex = null) =>
-        new(description, min, Math.Max(1, min), Array.Empty<object>(), CandidateGatherer: _ => pool(), ModeIndex: modeIndex);
+        Majik.Core.Players.Agents.TargetRequest.For(
+            Majik.Core.Targeting.TargetSpec.Matching(
+                description, pool, static (_, offered) => offered(), min, Math.Max(1, min)),
+            modeIndex: modeIndex);
 
     private static SpellDefinition Def(params Majik.Core.Players.Agents.TargetRequest[] requests) =>
         new(Array.Empty<string>(), false, requests, _ => Array.Empty<Majik.Core.Abilities.IEffect>());

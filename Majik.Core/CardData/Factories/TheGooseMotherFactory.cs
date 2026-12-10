@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -191,19 +192,6 @@ public static class TheGooseMotherFactory
         // CombatAbilities.HasFlying so block-legality observes it.
         card.AddAbility(new KeywordAbility(FlyingKeyword, card, owner));
 
-        // Cast-time X for the Food clause. The "enters with X +1/+1 counters"
-        // clause is now owned by the binder (see note above) and reads
-        // PendingCastX without clearing it, so the Food ETB reads the same
-        // stamp here. Snapshot once (so a later non-cast re-entry that re-fires
-        // the trigger doesn't pick up a stale value) and clear the stamp once
-        // consumed.
-        int? xAtEntry = null;
-        int CaptureX()
-        {
-            xAtEntry ??= card.PendingCastX ?? 0;
-            return xAtEntry.Value;
-        }
-
         // ----------------------------------------------------------------
         // ETB Food trigger — CR 603.6a / CR 111.10.
         //   "When The Goose Mother enters, create half X Food tokens,
@@ -217,14 +205,15 @@ public static class TheGooseMotherFactory
             $"{CardName}: create half X Food tokens, rounded up (CR 111.10)",
             rc =>
             {
-                var x = CaptureX();
+                // CR 400.7d / 608.2h — the X of the spell this Goose was.
+                var x = rc.SourceView(card).Cast.PendingCastX ?? 0;
                 var foodCount = (x + 1) / 2; // ceil(X / 2)
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 for (var i = 0; i < foodCount; i++)
                 {
                     TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zones));
                 }
-                card.ClearPendingCastX();
+                if (!rc.SourceHasLeft(card)) card.ClearPendingCastX();
             });
 
         var foodTrigger = new TriggeredAbility(
@@ -250,20 +239,21 @@ public static class TheGooseMotherFactory
             $"{CardName}: you may sacrifice a Food; if you do, draw a card",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 // CR 701.21a — "you may sacrifice a Food": the controller
                 // chooses which Food they control (whoever owns it), or none.
                 // No Food → nothing sacrificed → no draw (CR 608.2c).
                 if (SacrificeChoice.Eligible(controller, p => p.HasSubtype(CardSubtype.Food)).Count == 0) return;
-                var agent = ctx.AgentFor(controller);
-                bool sac = agent == null
-                    || await agent.ChooseOptionalAsync(
+                var decisions = ctx.DecisionsOf(controller);
+                bool sac = decisions == null
+                    || await ctx.Decisions.MayAsync(
+                        controller, ctx.Game,
                         "Sacrifice a Food to draw a card?",
                         BotIntent.Draw | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
                 if (!sac) return;
 
                 var food = await SacrificeChoice.ChooseAsync(ctx, controller, p => p.HasSubtype(CardSubtype.Food),
-                        $"Choose a Food to sacrifice ({CardName})", BotIntent.Draw, agent: agent)
+                        $"Choose a Food to sacrifice ({CardName})", BotIntent.Draw, decisions: decisions)
                     .ConfigureAwait(false);
                 if (food is null) return;
                 Fx.Sacrifice(food);

@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -94,7 +95,7 @@ public static class ArborElfFactory
                 if (!target.HasSubtype(CardSubtype.Forest)) return;
 
                 // CR 701.27 — untap. Idempotent on already-untapped Forest.
-                if (target.IsTapped) target.Untap();
+                Majik.Core.Primitives.Fx.Untap(target);
             });
 
         untapAbility = new ActivatedAbility(
@@ -104,11 +105,7 @@ public static class ArborElfFactory
             effects: new IEffect[] { untapEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target Forest",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("target Forest")),
             });
 
         card.AddAbility(untapAbility);

@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -37,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   turn</b> — an <see cref="ActivatedAbility"/> (CR 602) with cost
 ///   <see cref="ManaCostCost"/>("{B}") + <see cref="AdditionalCost.Tap"/>
 ///   and a single 1..1 "target legendary creature" request. On resolution
-///   it registers a Layer-6 <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   it registers a Layer-6 <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///   for "Fear" (CR 613.1c) against the chosen creature's own
 ///   <see cref="Creature.ActiveEffects"/> service. The grant expires in the
 ///   cleanup step (CR 514.2). Reuses the same primitive the Slayers'
@@ -95,7 +96,7 @@ public static class ShizoDeathsStorehouseFactory
         // CR 602 activated ability; CR 613.1c Layer-6 keyword grant;
         // CR 514.2 cleanup expiry. Same target-creature activated-ability
         // shape as SlayersStrongholdFactory; reuses the
-        // GrantKeywordUntilEndOfTurnEffect primitive.
+        // AbilityEffects.GrantUntilEndOfTurn primitive.
         // ----------------------------------------------------------------
         ActivatedAbility? grantAbility = null;
         var grantEffect = new Effect(
@@ -105,7 +106,7 @@ public static class ShizoDeathsStorehouseFactory
                 if (grantAbility == null) return;
                 if (grantAbility.ChosenTargets.Count == 0) return;
                 if (grantAbility.ChosenTargets[0].Count == 0) return;
-                if (grantAbility.ChosenTargets[0][0] is not Creature creature) return;
+                if (grantAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — illegal target on resolution (left the
                 // battlefield) → no-op. Defence-in-depth zone check.
@@ -117,7 +118,7 @@ public static class ShizoDeathsStorehouseFactory
 
                 // CR 613.1c — Layer-6 keyword grant until end of turn.
                 creature.ActiveEffects.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+                    AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
             });
 
         grantAbility = new ActivatedAbility(
@@ -131,12 +132,7 @@ public static class ShizoDeathsStorehouseFactory
             effects: new IEffect[] { grantEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target legendary creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.CombatTrick),
+                TargetRequest.For(TargetSpec.Target("target legendary creature"), BotIntent.CombatTrick),
             });
 
         land.AddAbility(grantAbility);

@@ -7,8 +7,10 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -26,13 +28,13 @@ namespace Majik.Core.CardData.Factories;
 /// ## Implementation
 ///
 /// - <b>Static "equipped creature gets +2/+2"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c). The
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c). The
 ///   effect reads <see cref="Permanent.AttachedTo"/> dynamically, so
 ///   re-equipping transfers the boost without re-registration. Mirrors
 ///   <see cref="SwordOfFireAndIceFactory"/>.
 /// - <b>"Protection from white and from black"</b> — CR 702.16. With a
 ///   <see cref="ContinuousEffectsService"/> wired, two
-///   <see cref="GrantAbilityEffect"/> instances (CR 613.1f, Layer 6)
+///   <see cref="Majik.Core.Effects.AbilityEffects"/> grant instances (CR 613.1f, Layer 6)
 ///   re-project <see cref="ProtectionAbility"/>("white") /
 ///   <see cref="ProtectionAbility"/>("black") onto the live equipped
 ///   creature. Selectors read <see cref="Permanent.AttachedTo"/> at sync
@@ -130,7 +132,7 @@ public static class SwordOfLightAndShadowFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
         }
 
         // --------------------------------------------------------------
@@ -139,14 +141,8 @@ public static class SwordOfLightAndShadowFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("white")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("black")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("white")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("black")));
         }
         else
         {
@@ -161,14 +157,14 @@ public static class SwordOfLightAndShadowFactory
         //    card from your graveyard to your hand."
         // --------------------------------------------------------------
         TriggeredAbility? combatTrigger = null;
-        var combatEffect = new Effect(
+        var combatEffect = Effect.WithContext(
             $"{CardName}: gain 3 life and may return target creature from graveyard",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // 1) Gain 3 life (CR 119.3). Mandatory half.
-                controller.GainLife(LifeGain);
+                Fx.GainLife(controller, LifeGain);
 
                 // 2) Return up to one target creature card from
                 //    controller's graveyard to hand (CR 608.2b "do as
@@ -205,14 +201,8 @@ public static class SwordOfLightAndShadowFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature card from your graveyard",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: owner.Zones.Graveyard.GetCards()
-                        .Where(c => c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("target creature card from your graveyard", min: 0)),
             });
 
         card.AddAbility(combatTrigger);
@@ -223,8 +213,7 @@ public static class SwordOfLightAndShadowFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

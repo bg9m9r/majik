@@ -1,0 +1,5 @@
+card	line	proved by	text
+Overgrown Battlement	hash	2376b87fddd3f30e	
+Overgrown Battlement	0	-	{1}{G} Creature — Wall 0/4
+Overgrown Battlement	1	family:combat-keyword(defender)	Defender
+Overgrown Battlement	2	-	{T}: Add {G} for each creature you control with defender.

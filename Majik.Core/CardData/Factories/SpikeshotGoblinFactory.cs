@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -135,7 +136,7 @@ public static class SpikeshotGoblinFactory
                 // the live context (the re-homed source) so a granted copy
                 // scales with the bearer; falls back to the authored card on
                 // the context-less sync path.
-                var amount = (ctx.Source as Creature)?.Power ?? card.Power;
+                var amount = ctx.SourceView(ctx.Source as Creature ?? card).Power;
                 if (amount <= 0)
                 {
                     return ValueTask.CompletedTask; // 0 (or floored) power deals no damage.
@@ -157,11 +158,7 @@ public static class SpikeshotGoblinFactory
             effects: new IEffect[] { pingEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             },
             rebindSafe: true);
 

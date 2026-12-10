@@ -54,6 +54,13 @@ public static class ActivatedAbilityPolicy
         Player self,
         ArchetypeWeights weights)
     {
+        // CR 702.49 — ninjutsu swaps an unblocked attacker for the card in
+        // hand; the generic cost/effect split reads neither side of the swap.
+        if (Majik.Core.Keywords.Ninjutsu.IsNinjutsu(ability))
+        {
+            return NinjutsuDelta(ability, self, weights);
+        }
+
         // CR 602 + CR 701.23 — land-fetch shape special case. The generic
         // cost/effect split below mis-scores a fetchland crack: CostDelta
         // charges a FULL -ManaSources for sacrificing the land source, but
@@ -82,9 +89,48 @@ public static class ActivatedAbilityPolicy
             return -(weights.ManaSources + weights.KeyCardInPlay);
         }
 
+        // #4145 — a cost that sacrifices a creature the bot chooses is weighed
+        // by the creature it would give up against what the effect gains
+        // (CreatureSacrificeActivationPolicy, shared with the engine's bot).
+        // A card's worth in points is a card in hand in the eval.
+        if (CreatureSacrificeActivationPolicy.Net(ability, self, ctx.AllPlayers) is { } net)
+        {
+            return net > 0
+                ? weights.HandSize * net / CreatureSacrificeActivationPolicy.PointsPerCard
+                : -(weights.ManaSources + weights.KeyCardInPlay);
+        }
+
         var costDelta = CostDelta(ability, self, weights);
         var effectDelta = EffectDelta(ability, ctx, self, weights);
         return costDelta + effectDelta;
+    }
+
+    /// <summary>
+    /// CR 702.49 — what ninjutsu changes on the board: the card comes in
+    /// tapped and attacking, unblocked, and the attacker it replaces goes back
+    /// to the hand (the one the cost offers first, which is the one the bot
+    /// returns: a card before a token, then the least power). Worth it when
+    /// the card hits harder than what it replaces, or has an ability that its
+    /// combat damage or presence pays off; a returned card costs the tempo of
+    /// casting it again, and a returned token is gone (CR 111.7).
+    /// </summary>
+    private static double NinjutsuDelta(IActivatedAbility ability, Player self, ArchetypeWeights weights)
+    {
+        var returned = ability.Costs.OfType<IChooseCardsCost>()
+            .SelectMany(c => c.EligibleCards(self)).OfType<Permanent>().FirstOrDefault();
+        if (returned is null || ability.Source is not Permanent card) return -weights.Tempo;
+
+        var (inPower, inToughness) = card is Creature c ? (Math.Max(0, c.Power), Math.Max(0, c.Toughness)) : (0, 0);
+        var (outPower, outToughness) = returned is Creature r ? (Math.Max(0, r.Power), Math.Max(0, r.Toughness)) : (0, 0);
+        var delta = weights.BoardPower * (inPower - outPower) + weights.BoardToughness * (inToughness - outToughness);
+        // The hand keeps its size when a card comes back; a token does not.
+        if (returned.IsToken) delta -= weights.HandSize;
+        else delta -= weights.Tempo * 0.5;
+        // A triggered ability (most print "deals combat damage to a player")
+        // or a planeswalker is what the swap is for.
+        if (card.Abilities.OfType<ITriggeredAbility>().Any()) delta += weights.HandSize * 0.5;
+        if (card is Planeswalker) delta += weights.KeyCardInPlay;
+        return delta;
     }
 
     /// <summary>
@@ -235,9 +281,8 @@ public static class ActivatedAbilityPolicy
         var sourceName = (ability.Source.Name ?? string.Empty).ToLowerInvariant();
         var combined = description + " | " + sourceName;
 
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, self));
-        var oppHasBigThreat = opp != null
-            && opp.Zones.Battlefield.GetCards().OfType<Creature>().Any(c => c.Power >= 3);
+        var oppHasBigThreat = OpponentThreat.Others(ctx, self)
+            .Any(o => o.Zones.Battlefield.GetCards().OfType<Creature>().Any(c => c.Power >= 3));
 
         double delta;
 
@@ -262,7 +307,7 @@ public static class ActivatedAbilityPolicy
             // Removal with nothing of the opponent's to remove (or, for "you
             // may sacrifice a creature. When you do, ...", nothing of ours to
             // sacrifice) is worth nothing: only the loyalty spent counts.
-            if (!RemovalHasWork(combined, opp, self)) return delta;
+            if (!RemovalHasWork(combined, OpponentThreat.Others(ctx, self), self)) return delta;
             delta += oppHasBigThreat
                 ? weights.OpponentThreats * -2 + weights.Tempo
                 : weights.OpponentThreats * -1 + weights.Tempo * 0.5;
@@ -288,14 +333,13 @@ public static class ActivatedAbilityPolicy
     }
 
     /// <summary>Whether a removal-shaped loyalty ability has something to do:
-    /// the opponent controls a creature or planeswalker (any nonland
+    /// an opponent controls a creature or planeswalker (any nonland
     /// permanent when the text names neither), and, when its removal is
     /// bought by sacrificing a creature of ours, we control one.</summary>
-    private static bool RemovalHasWork(string text, Player? opp, Player self)
+    private static bool RemovalHasWork(string text, IEnumerable<Player> opponents, Player self)
     {
-        if (opp is null) return false;
         var namesCreatureOrWalker = Mentions(text, "creature", "planeswalker");
-        var oppHasTarget = opp.Zones.Battlefield.GetCards().Any(c => namesCreatureOrWalker
+        var oppHasTarget = opponents.SelectMany(o => o.Zones.Battlefield.GetCards()).Any(c => namesCreatureOrWalker
             ? c.HasType(Majik.Core.Cards.Types.CardType.Creature) || c.HasType(Majik.Core.Cards.Types.CardType.Planeswalker)
             : !c.HasType(Majik.Core.Cards.Types.CardType.Land));
         if (!oppHasTarget) return false;
@@ -397,11 +441,12 @@ public static class ActivatedAbilityPolicy
         var sourceName = SourceName(ability).ToLowerInvariant();
         var combined = description + " | " + sourceName;
 
-        var opp = ctx.AllPlayers.FirstOrDefault(p => !ReferenceEquals(p, self));
-        var oppHasCreature = opp != null
-            && opp.Zones.Battlefield.GetCards().OfType<Creature>().Any();
-        var oppHasBigThreat = opp != null
-            && opp.Zones.Battlefield.GetCards().OfType<Creature>().Any(c => c.Power >= 3);
+        // Removal reaches any opponent, so any opponent's board makes it worth using.
+        var opposingCreatures = OpponentThreat.Others(ctx, self)
+            .SelectMany(o => o.Zones.Battlefield.GetCards().OfType<Creature>())
+            .ToList();
+        var oppHasCreature = opposingCreatures.Count > 0;
+        var oppHasBigThreat = opposingCreatures.Any(c => c.Power >= 3);
         var ourCreatures = self.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
         var ourCreatureCount = ourCreatures.Count;
         var ourLifeLow = self.LifeTotal <= 8;
@@ -429,7 +474,10 @@ public static class ActivatedAbilityPolicy
             return weights.LifeDelta * amount * 0.5 + weights.Tempo * 0.25;
         }
 
-        if (Mentions(combined, "counter target") && !ctx.Stack.IsEmpty)
+        // #4299 / CR 701.5b: nothing to counter when every opposing spell can't be countered.
+        if (Mentions(combined, "counter target") && !ctx.Stack.IsEmpty
+            && ctx.Stack.GetAll().Any(o => !ReferenceEquals(o.Controller, ctx.Self)
+                && Majik.Core.Players.Agents.TargetPoolDefaults.IsCounterable(o)))
         {
             return weights.Tempo * 3 + weights.OpponentThreats * -1;
         }

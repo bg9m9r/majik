@@ -21,18 +21,15 @@ namespace Majik.Core.CardData.Factories;
 ///   "Whenever Reckoner Bankbuster attacks, put a charge counter on it."
 ///   "{T}, Remove a charge counter from Reckoner Bankbuster: Draw a card.
 ///    Then if there are no charge counters on Reckoner Bankbuster, create
-///    a Powerstone token."
+///    a Treasure token."
+/// The printed card differs further (its done record has the text), and it
+/// stays refused until those lines are implemented and proved.
 ///   "Crew 2."
 ///
 /// ## Implemented (v1)
 ///
-/// - Shell: <see cref="Creature"/> with <see cref="CardType.Artifact"/>
-///   additively stamped (CR 301.1 / 302.1 — Artifact Vehicle multi-type
-///   pattern; mirrors <see cref="EsikasChariotFactory"/> /
-///   <see cref="SmugglersCopterFactory"/>). Base P/T is the printed 0/4
-///   (Bankbuster's crewed body) so <see cref="CardData.Vehicles.CrewAction"/>
-///   ships those values through <see cref="Majik.Core.Effects.VehicleCrewEffect"/>
-///   when crewed.
+/// - An artifact — Vehicle, not a creature until crewed (CR 301.7); its
+///   printed 4/4 applies while it is one.
 /// - <b>ETB — three charge counters</b> (CR 121 / CR 122 — counters; the
 ///   "enters with" phrasing is a CR 614.1d-style ETB replacement in
 ///   official rules, but Bankbuster never interacts with the
@@ -48,40 +45,18 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CreatureAttacksEvent"/>; resolution adds one charge
 ///   counter.
 /// - <b>Activated ability — {T}, Remove a charge counter: Draw a card.
-///   Then if there are no charge counters, create a Powerstone token.</b>
+///   Then if there are no charge counters, create a Treasure token.</b>
 ///   (CR 602.1.) Costs are <see cref="AdditionalCost.Tap"/> +
-///   <see cref="RemoveChargeCounterCost"/>. Effect draws one card via
-///   <see cref="Player.DrawCard"/>; then a post-resolution check inspects
-///   the source's <see cref="CounterCollection"/> — if zero
-///   <see cref="CounterType.Charge"/> remain, a Powerstone artifact token
-///   is created via <see cref="TokenFactory.CreatePowerstone"/> under the
-///   activator's control.
-/// - <b>Crew 2</b> (CR 702.122): surfaced as structural data on
-///   <see cref="CrewCost"/>; callers route through
-///   <see cref="CardData.Vehicles.CrewAction.Crew"/> exactly as every
-///   other Vehicle MVP does.
+///   <see cref="RemoveChargeCounterCost"/>.
+/// - <b>Crew 2</b> (CR 702.122): <see cref="CrewCost"/>, paid through the
+///   activated ability <see cref="Majik.Core.Keywords.CrewAndSaddle"/> adds
+///   from the printed keyword line (<c>KeywordBinder</c>).
 ///
 /// ## Deferred (v1 gaps)
 ///
-/// - <b>"Enters with N counters" through ReplacementBus</b>:
-///   <see cref="Majik.Core.Effects.EntersWithCountersReplacement"/>
-///   only covers +1/+1 today. Modelling Bankbuster's three-charge ETB
-///   as a TriggeredAbility is sound (CR 614 — ETB replacements and ETB
-///   triggers both fire at battlefield arrival; the difference is rules-
-///   internal, not observable to a card that doesn't interact with
-///   Doubling Season for non-+1/+1 counters). Doubling Season DOES
-///   double charge counters by CR 614 — that interaction is a separate
-///   slice; Bankbuster ships without it for now.
-/// - <b>Powerstone spend-restriction enforcement</b>: the
-///   <see cref="Mana.SpendRestriction"/> rider is stamped on the
-///   generated mana (see <see cref="TokenFactory.CreatePowerstone"/>)
-///   but the payment-time gate is shared infrastructure pending the
-///   <see cref="Majik.Core.ValueObjects.ManaPool"/> per-slot provenance
-///   work. Until then, Powerstone mana effectively pays anything — same
-///   v1 gap shared with Cavern of Souls / Eldrazi Temple.
-/// - <b>Crew as an activated ability</b>: kept as structural data; tests
-///   call <see cref="CardData.Vehicles.CrewAction.Crew"/> directly, same
-///   shape as the rest of the Vehicle MVP.
+/// - #4050 — the counters it enters with are a replacement (CR 122.6, 614.1c)
+///   that EntersWithCountersBinder registers from the oracle text: it enters
+///   with them, and no player gets priority while it has none.
 /// </summary>
 [CardName("Reckoner Bankbuster")]
 public static class ReckonerBankbusterFactory
@@ -89,7 +64,7 @@ public static class ReckonerBankbusterFactory
     public const string CardName = "Reckoner Bankbuster";
     public const string PrintedManaCost = "{2}";
     public const int CrewCost = 2;
-    public const int VehiclePower = 0;
+    public const int VehiclePower = 4;
     public const int VehicleToughness = 4;
     public const int StartingChargeCounters = 3;
 
@@ -99,7 +74,7 @@ public static class ReckonerBankbusterFactory
     /// the card shape; no <see cref="TriggerManager"/> registration.
     /// Suitable for dispatcher / structural tests.
     /// </summary>
-    public static Creature Create(Player owner) =>
+    public static Artifact Create(Player owner) =>
         Create(owner, zoneService: null, eventBus: null, triggers: null);
 
     /// <summary>
@@ -107,12 +82,12 @@ public static class ReckonerBankbusterFactory
     /// <paramref name="triggers"/> is supplied the ETB + attack triggers
     /// are registered with the bus so the corresponding events queue the
     /// abilities automatically. When <paramref name="zoneService"/> is
-    /// supplied the Powerstone token created by the activated ability's
+    /// supplied the Treasure token created by the activated ability's
     /// "no charge counters left" branch routes through ZoneService so
     /// <see cref="CardMovedEvent"/> fires (downstream ETB listeners see
     /// the token's arrival).
     /// </summary>
-    public static Creature Create(
+    public static Artifact Create(
         Player owner,
         ZoneService? zoneService,
         IEventBus? eventBus,
@@ -120,41 +95,20 @@ public static class ReckonerBankbusterFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
 
-        var card = new Creature(
+        // CR 301.7 — a Vehicle is an artifact, not a creature. Its printed power
+        // and toughness apply while something makes it one (crew, CR 702.122a).
+        var card = new Artifact(
             name: CardName,
             manaCost: PrintedManaCost,
-            power: VehiclePower,
-            toughness: VehicleToughness,
             subtypes: new[] { CardSubtype.Vehicle });
-
-        // CR 301.1 / 302.1 — Bankbuster is an Artifact (Vehicle). Stamp
-        // the Artifact card type on top of the Creature shell so
-        // HasType-based lookups see it (mirrors Esika's Chariot,
-        // Smuggler's Copter).
-        card.AddCardType(CardType.Artifact);
+        card.SetPrintedPowerToughness(VehiclePower, VehicleToughness);
 
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // ----------------------------------------------------------------
-        // ETB — "Reckoner Bankbuster enters with three charge counters on
-        // it." (CR 614 / CR 122.)
-        // Modelled as an ETB TriggeredAbility because
-        // EntersWithCountersReplacement only covers +1/+1 today.
-        // ----------------------------------------------------------------
-        var etbEffect = new Effect(
-            $"{CardName}: enter with {StartingChargeCounters} charge counters",
-            () => card.Counters.Add(CounterType.Charge, StartingChargeCounters));
-
-        var etbTrigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: Triggers.OnEnterBattlefieldSelf(card),
-            effects: new IEffect[] { etbEffect },
-            activeZones: new[] { ZoneType.Battlefield });
-
-        card.AddAbility(etbTrigger);
-        triggers?.RegisterTriggeredAbility(etbTrigger);
+        // #4050 — "Reckoner Bankbuster enters with three charge counters on it." is a replacement (CR 122.6, 614.1c), registered
+        // from the oracle text by EntersWithCountersBinder: it enters with the
+        // counters, no trigger, no window in which it has none.
 
         // ----------------------------------------------------------------
         // Attack trigger — CR 508.1f / CR 603.1.
@@ -166,7 +120,7 @@ public static class ReckonerBankbusterFactory
             () =>
             {
                 if (card.Zone != ZoneType.Battlefield) return;
-                card.Counters.Add(CounterType.Charge, 1);
+                CountersService.Add(card, CounterType.Charge, 1);
             });
 
         var attackTrigger = new TriggeredAbility(
@@ -183,11 +137,11 @@ public static class ReckonerBankbusterFactory
         // Activated ability — CR 602.1.
         //   "{T}, Remove a charge counter from Reckoner Bankbuster: Draw
         //    a card. Then if there are no charge counters on Reckoner
-        //    Bankbuster, create a Powerstone token."
+        //    Bankbuster, create a Treasure token."
         // Cost: tap + remove a charge counter.
         // Effect: controller draws 1; if the source has zero charge
         // counters after the draw (CR 605 — "then if" tail clauses check
-        // game state at resolution), create a Powerstone token under the
+        // game state at resolution), create a Treasure token under the
         // activating controller.
         // ----------------------------------------------------------------
         // RE-SOURCE-SAFE (agatha-bespoke-factory-resolutioncontext-source-
@@ -204,7 +158,7 @@ public static class ReckonerBankbusterFactory
         // the tail-clause counter check read the BEARER, never the exiled
         // Bankbuster.
         var activatedEffect = new Effect(
-            $"{CardName}: draw a card; if no charge counters remain, create a Powerstone",
+            $"{CardName}: draw a card; if no charge counters remain, create a Treasure",
             ctx =>
             {
                 var source = (ctx.Source as Permanent) ?? card;
@@ -212,12 +166,12 @@ public static class ReckonerBankbusterFactory
                 Fx.DrawCards(controller, 1);
 
                 // "Then if there are no charge counters on ~, create a
-                // Powerstone token." (CR 605 conditional tail-clause —
+                // Treasure token." (CR 605 conditional tail-clause —
                 // check game state at resolution, after the cost has
                 // been paid AND the draw has resolved.)
-                if (source.Counters.Count(CounterType.Charge) == 0)
+                if (ctx.SourceView(source).Status.Counters.Count(CounterType.Charge) == 0)
                 {
-                    TokenFactory.CreatePowerstone(controller, ResolvingGame.Zones(ctx, zoneService));
+                    TokenFactory.CreateTreasure(controller, ResolvingGame.Zones(ctx, zoneService));
                 }
 
                 return ValueTask.CompletedTask;

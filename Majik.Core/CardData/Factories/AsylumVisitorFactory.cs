@@ -151,20 +151,20 @@ public static class AsylumVisitorFactory
         bool InterveningIf() =>
             upkeepPlayer != null && !upkeepPlayer.Zones.Hand.GetCards().Any();
 
-        var upkeepEffect = new Effect(
+        var upkeepEffect = Effect.WithContext(
             $"{CardName}: controller draws a card and loses {LifeLoss} life",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 // CR 603.4 — re-check the intervening-if on resolution.
                 if (!InterveningIf()) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 // CR 121.1 — "you draw a card" routes through Fx.DrawCards
                 // (replacement-aware; marks empty-library draw for SBA).
                 Fx.DrawCards(controller, 1);
                 // CR 119.3 — "you lose 1 life" (life loss, not damage).
-                controller.LoseLife(LifeLoss);
+                Fx.LoseLife(controller, LifeLoss);
             });
 
         var upkeepTrigger = new TriggeredAbility(

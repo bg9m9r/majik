@@ -104,7 +104,7 @@ public static class HeartlessSummoningFactory
 
 /// <summary>
 /// CR 613.7c — generic "creatures you control get +P/+T" anthem. Differs
-/// from <see cref="LordStaticEffect"/> in that there is no subtype filter:
+/// from <see cref="Majik.Core.Effects.PtEffects.Lord"/> in that there is no subtype filter:
 /// every creature the source's controller controls (excluding the source
 /// itself if it happens to be a creature) is affected. Used by Heartless
 /// Summoning (-1/-1) and conceptually fits Glorious Anthem / Honor of the
@@ -178,9 +178,13 @@ public sealed class ControllerCreatureAnthemEffect : StaticAbilityEffect
     public override bool IsActive() =>
         _source.Zone == Majik.Core.Zones.ZoneType.Battlefield;
 
-    public override bool AppliesTo(Creature creature)
+    public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+    // #4056: a crewed Vehicle is a creature without being the Creature class.
+    public override bool AppliesTo(Permanent creature)
     {
         if (creature.Zone != Majik.Core.Zones.ZoneType.Battlefield) return false;
+        if (!IsCreatureForLaterLayer(creature)) return false;
         if (!ReferenceEquals(creature.Controller, _source.Controller)) return false;
         if (!_includeSelf && ReferenceEquals(creature, _source)) return false;
         // CR 105 / CR 613.7c — optional colour gate ("White creatures you

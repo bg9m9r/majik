@@ -1,0 +1,4 @@
+card	line	proved by	text
+Open Fire	hash	8a0a215a231b4b54	
+Open Fire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Instant
+Open Fire	1	family:damage-to-any-target(3)	Open Fire deals 3 damage to any target.

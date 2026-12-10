@@ -3,6 +3,7 @@ using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -58,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///   battlefield creatures (CR 608.2), add one
 ///   <see cref="CounterType.PlusOnePlusOne"/> counter to each (CR 122), and
 ///   grant each "Vigilance" until end of turn via
-///   <see cref="GrantKeywordUntilEndOfTurnEffect"/> (CR 702.21 / CR 613.1f
+///   <see cref="AbilityEffects.GrantUntilEndOfTurn"/> (CR 702.21 / CR 613.1f
 ///   Layer 6; CR 514.2 cleanup expiry — read back by
 ///   <see cref="Majik.Core.Combat.CombatAbilities.HasVigilance"/>). The same
 ///   counter + UEOT-keyword-grant primitives used by
@@ -144,7 +145,7 @@ public static class FelidarRetreatFactory
             $"{CardName}: landfall — choose one — create a 2/2 white Cat Beast token; or +1/+1 counter on each creature you control + vigilance UEOT",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 var mode = await PickModeAsync(controller, ctx).ConfigureAwait(false);
                 if (mode == ModeCountersVigilance)
                 {
@@ -205,20 +206,20 @@ public static class FelidarRetreatFactory
 
         var creatures = controller.Zones.Battlefield
             .GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => c.Zone == ZoneType.Battlefield)
             .ToList();
 
         foreach (var creature in creatures)
         {
             // CR 122 — put a +1/+1 counter on each.
-            creature.Counters.Add(CounterType.PlusOnePlusOne, 1);
+            CountersService.Add(creature, CounterType.PlusOnePlusOne, 1);
 
             // CR 702.21 / CR 613.1f Layer 6 — grant vigilance until end of turn
             // (CR 514.2 cleanup expiry). Read back by
             // CombatAbilities.HasVigilance.
             creature.ActiveEffects?.Register(
-                new GrantKeywordUntilEndOfTurnEffect(creature, GrantedKeyword));
+                AbilityEffects.GrantUntilEndOfTurn(creature, GrantedKeyword));
         }
     }
 
@@ -231,16 +232,15 @@ public static class FelidarRetreatFactory
     /// </summary>
     private static async ValueTask<int> PickModeAsync(Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
-        if (agent == null) return ModeToken;
+        if (!ctx.Decisions.IsSeated(controller)) return ModeToken;
 
         int pick;
         try
         {
-            pick = await agent.ChooseModeAsync(
-                    ctx.Game!,
+            pick = await ctx.Decisions.ModeAsync(
+                    controller, ctx.Game,
                     modes: Modes,
-                    modeIntents: ModeIntents)
+                    intents: ModeIntents)
                 .ConfigureAwait(false);
         }
         catch
@@ -250,8 +250,6 @@ public static class FelidarRetreatFactory
             return ModeToken;
         }
 
-        // Clamp out-of-range agent picks to the token default
-        // (defensive — CR 700.2 requires a legal mode).
-        return pick == ModeCountersVigilance ? ModeCountersVigilance : ModeToken;
+        return pick;
     }
 }

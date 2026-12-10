@@ -140,7 +140,7 @@ public static class VojaJawsOfTheConclaveFactory
     {
         ArgumentNullException.ThrowIfNull(controller);
         return controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Count(c => c.HasSubtype(subtype));
     }
 
@@ -158,7 +158,7 @@ public static class VojaJawsOfTheConclaveFactory
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
             // "Whenever Voja attacks" — fires when Voja is among the declared
             // attackers (CR 508.3 — a self-attack trigger).
-            e.Combat.Attackers.Any(a => ReferenceEquals(a.Creature, card)));
+            e.Combat.AttackingCreatures().Any(a => ReferenceEquals(a, card)));
 
         var effect = new Effect(
             $"{CardName}: on attack, +X +1/+1 counters on each creature you control (X = Elves), draw per Wolf",
@@ -193,7 +193,7 @@ public static class VojaJawsOfTheConclaveFactory
         // ResolutionContext.Source (the bearer after a RebindTo; otherwise this
         // Voja), never the captured card.
         var controller = (ctx.Source as Permanent)?.Controller
-            ?? card.Controller ?? owner;
+            ?? ctx.You(card);
 
         // X = number of Elves you control (CR 608.2 — current game state).
         var x = CountSubtypeControlled(controller, CardSubtype.Elf);
@@ -204,7 +204,7 @@ public static class VojaJawsOfTheConclaveFactory
         if (x > 0)
         {
             var creatures = controller.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
+                .Creatures()
                 .ToList();
             foreach (var creature in creatures)
             {

@@ -6,6 +6,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
@@ -52,13 +53,9 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="TokenFactory.CreateOnBattlefield"/> (a legendary blue Ox; the
 ///   Legendary supertype is added with <see cref="Card.AddSupertype"/> since
 ///   <see cref="TokenFactory.TokenSpec"/> carries no supertype field). Beau's
-///   characteristic-defining P/T (CR 604.3 / 613.7a) is wired the same way as
-///   <see cref="KarnScionOfUrzaFactory"/>'s Construct: a
-///   <see cref="CdaPowerToughnessEffect"/> whose power AND toughness evaluators
-///   each count the lands the token's controller controls, registered on the
-///   supplied <see cref="ContinuousEffectsService"/> (the token is wired to
-///   consult the layer system via <see cref="Card.ActiveEffects"/>). "You" in
-///   the token's reminder text is the token's controller (CR 109.5).
+///   characteristic-defining P/T (CR 604.3) is the token's own ability
+///   (<see cref="CharacteristicPowerToughness"/>); "you" is the token's
+///   controller (CR 109.5).
 /// - <b>Attack trigger — CR 508.1 / 109.5</b>: "Whenever you attack, draw a
 ///   card, then you may put a land card from your hand or graveyard onto the
 ///   battlefield." Fires on <see cref="AttackersDeclaredEvent"/> when Bonny
@@ -97,24 +94,10 @@ public static class BonnyPallClearcutterFactory
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
     /// <summary>
-    /// Construct Bonny Pall with correct identity + Reach + both triggers
-    /// attached to the card shape, but NO live <see cref="ContinuousEffectsService"/>,
-    /// <see cref="ZoneService"/>, event-bus, or <see cref="TriggerManager"/>
-    /// wiring. On this path the ETB trigger still mints a Beau token (without the
-    /// dynamic CDA P/T) and the attack trigger still draws + auto-takes a land
-    /// when one is available. This is the overload <see cref="NamedCardFactory"/>
-    /// dispatches to.
-    /// </summary>
-    public static Creature Create(Player owner) =>
-        Create(owner, effects: null, zoneService: null, triggers: null);
-
-    /// <summary>
-    /// Construct a fully-wired Bonny Pall, Clearcutter.
+    /// Build Bonny Pall with Reach and both triggered abilities. The services
+    /// are used when no resolving game supplies them.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
-    /// <param name="effects">Continuous-effects service the Beau token's
-    /// CDA P/T (<see cref="CdaPowerToughnessEffect"/>) registers against. May be
-    /// null — the token is then a vanilla 0/0 shell.</param>
     /// <param name="zoneService">Routes the attack trigger's land move (hand or
     /// graveyard → battlefield) through <see cref="ZoneService.MoveCard"/> so
     /// ETB-on-land triggers fire (CR 603.6a). May be null (raw zone move).</param>
@@ -122,9 +105,8 @@ public static class BonnyPallClearcutterFactory
     /// with so dispatched events land them on the stack. May be null.</param>
     public static Creature Create(
         Player owner,
-        ContinuousEffectsService? effects,
-        ZoneService? zoneService,
-        TriggerManager? triggers)
+        ZoneService? zoneService = null,
+        TriggerManager? triggers = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -145,8 +127,8 @@ public static class BonnyPallClearcutterFactory
             $"{CardName}: ETB — create Beau (legendary blue Ox, P/T = lands you control)",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
-                CreateBeauToken(controller, ResolvingGame.Zones(ctx, zoneService), ResolvingGame.Effects(ctx, effects));
+                var controller = ctx.You(card);
+                CreateBeauToken(controller, ResolvingGame.Zones(ctx, zoneService));
                 return ValueTask.CompletedTask;
             });
 
@@ -169,7 +151,7 @@ public static class BonnyPallClearcutterFactory
             $"{CardName}: on attack, draw a card, then may put a land from hand or graveyard onto the battlefield",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return ResolveAttackTriggerAsync(controller, ResolvingGame.Zones(ctx, zoneService), ctx);
             });
 
@@ -208,40 +190,26 @@ public static class BonnyPallClearcutterFactory
     /// </summary>
     public static Creature CreateBeauToken(
         Player controller,
-        ZoneService? zoneService,
-        ContinuousEffectsService? effects)
+        ZoneService? zoneService)
     {
         ArgumentNullException.ThrowIfNull(controller);
 
-        // CR 111.4 — blue Ox token. Printed P/T is the CDA "*"; seed base 0/0
-        // (CR 208.2c — "*" treated as 0; the Layer 7a CDA overwrites on every
-        // Compute).
+        // CR 111.4 / 604.3 — blue Ox token whose own ability sets its size.
         var spec = new TokenFactory.TokenSpec(
             Name: BeauName,
             Power: 0,
             Toughness: 0,
             Subtypes: new[] { CardSubtype.Ox },
             Keywords: null,
-            Colors: new[] { ManaColor.Blue });
+            Colors: new[] { ManaColor.Blue },
+            DefinedPowerToughness: CharacteristicPowerToughness.Each(
+                ctx => ctx.PermanentsYouControl(CardType.Land).Count()));
 
         var token = TokenFactory.CreateOnBattlefield(spec, controller, zoneService);
 
         // CR 205.4 — Beau is a *legendary* token. TokenSpec carries no supertype
         // field, so add it directly (same assembly; AddSupertype is internal).
         token.AddSupertype(CardSupertype.Legendary);
-
-        // CR 604.3 / 613.7a — characteristic-defining P/T: power AND toughness
-        // each equal the number of lands the token's controller controls
-        // (CR 109.5 — "you" is the token's controller). Same wiring posture as
-        // Karn, Scion of Urza's Construct token.
-        if (effects != null)
-        {
-            token.ActiveEffects = effects;
-            effects.Register(new CdaPowerToughnessEffect(
-                token,
-                _ => CountControllerLands(controller),
-                _ => CountControllerLands(controller)));
-        }
 
         return token;
     }
@@ -275,25 +243,23 @@ public static class BonnyPallClearcutterFactory
 
         if (handLands.Count == 0 && graveyardLands.Count == 0) return;
 
-        var agent = ctx.AgentFor(controller);
-
         ICard? land;
         ZoneType fromZone;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(controller))
         {
             // CR 117.1a — optional "you may", resolved by the agent.
-            var optIn = await agent.ChooseOptionalAsync(
+            var optIn = await ctx.Decisions.MayAsync(
+                    controller, ctx.Game,
                     "Put a land card from your hand or graveyard onto the battlefield?",
                     BotIntent.Ramp, CardName)
                 .ConfigureAwait(false);
             if (!optIn) return;
 
-            // Offer the combined hand+graveyard land pool; default the pick to
-            // the first eligible land if the agent declines to pick a member.
+            // Offer the combined hand+graveyard land pool.
             var pool = handLands.Concat(graveyardLands).ToList();
-            land = await agent.ChooseFromHandAsync(controller, pool, BotIntent.Ramp)
+            land = await ctx.Decisions.MayFromHandAsync(controller, pool, BotIntent.Ramp)
                 .ConfigureAwait(false);
-            if (land == null || !pool.Contains(land)) return; // CR 608.2b re-check
+            if (land == null) return; // "may": none taken.
             fromZone = handLands.Contains(land) ? ZoneType.Hand : ZoneType.Graveyard;
         }
         else
@@ -312,7 +278,7 @@ public static class BonnyPallClearcutterFactory
             }
         }
 
-        PutLandOntoBattlefield(controller, land, fromZone, zoneService);
+        await PutLandOntoBattlefieldAsync(controller, land, fromZone, zoneService, ctx).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -323,16 +289,19 @@ public static class BonnyPallClearcutterFactory
     /// shape/test path) — so ETB-on-land triggers / replacements fire when a
     /// live service is available (CR 603.6a).
     /// </summary>
-    private static void PutLandOntoBattlefield(
+    private static async ValueTask PutLandOntoBattlefieldAsync(
         Player controller,
         ICard land,
         ZoneType fromZone,
-        ZoneService? zoneService)
+        ZoneService? zoneService,
+        ResolutionContext ctx)
     {
         var effectiveZones = zoneService ?? ZoneServiceRegistry.Get(controller);
         if (effectiveZones != null)
         {
-            effectiveZones.MoveCard(land, fromZone, ZoneType.Battlefield, controller);
+            // #4710 — the awaited move, so the land's entry choice is asked.
+            await effectiveZones.MoveCardAsync(land, fromZone, ZoneType.Battlefield, ctx, controller)
+                .ConfigureAwait(false);
         }
         else
         {

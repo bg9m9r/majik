@@ -21,8 +21,8 @@ namespace Majik.Core.CardData.Factories;
 ///   code (UI, bot probes, action validator) can introspect the keyword.
 ///   The actual Delve mechanic (CR 702.66) lives in
 ///   <see cref="Majik.Core.Costs.DelveCost"/> + <see cref="Majik.Core.Game.SpellCastFlow"/>;
-///   callers cast Treasure Cruise via the cast-flow's <c>delveCost</c>
-///   parameter when they want to substitute graveyard exiles for generic
+///   callers cast Treasure Cruise through the cast flow's part-payment prompt (<c>TotalCostPayments</c>)
+///    when they want to substitute graveyard exiles for generic
 ///   mana.
 /// - On-resolve "Draw three cards" effect, exposed via
 ///   <see cref="BuildResolveEffect"/> so tests/integrations can pass it
@@ -72,16 +72,7 @@ public static class TreasureCruiseFactory
                 // CR 121.1 ("Draw a card") repeats; an empty library mid-
                 // draw flags the player for state-based loss (CR 704.5b)
                 // — handled by other systems, not this effect.
-                for (var i = 0; i < 3; i++)
-                {
-                    var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        caster.MarkTriedToDrawFromEmptyLibrary();
-                        return;
-                    }
-                    Fx.CompleteDraw(caster, top);
-                }
+                Fx.DrawCards(caster, 3);
             }),
         };
     }

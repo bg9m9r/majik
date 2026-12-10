@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
@@ -122,19 +123,19 @@ public static class OutcasterTrailblazerFactory
             $"{CardName}: add one mana of any color (enters)",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 105.2 — the five colours; colourless is not a colour, so
                 // it is excluded from "any color".
                 var color = ManaColor.Green;
-                if (ctx.Agent is { } agent)
+                if (ctx.Controller is { } chooser && ctx.Decisions.IsSeated(chooser))
                 {
-                    color = await agent
-                        .ChooseColorAsync(ctx.Game, $"{CardName}: mana colour", fallback: ManaColor.Green, ctx.Ct)
+                    color = await ctx.Decisions
+                        .ManaColorAsync(chooser, ctx.Game, $"{CardName}: mana colour", ManaColor.Green, ctx.Ct)
                         .ConfigureAwait(false);
                 }
 
-                controller.AddManaToPool(ManaCost.Parse(SymbolFor(color)));
+                controller.AddManaToPool(ManaCost.Parse(SymbolFor(color)), ctx.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var manaTrigger = new TriggeredAbility(
@@ -168,11 +169,11 @@ public static class OutcasterTrailblazerFactory
             && e.Card is Creature entering
             && entering.Power >= PowerThreshold);
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"{CardName}: draw a card (another creature you control with power {PowerThreshold}+ entered)",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 Fx.DrawCards(controller, 1);
             });
 

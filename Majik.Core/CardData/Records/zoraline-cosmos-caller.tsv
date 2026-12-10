@@ -1,0 +1,6 @@
+card	line	proved by	text
+Zoraline, Cosmos Caller	hash	b278d1781da26633	
+Zoraline, Cosmos Caller	0	-	{1}{W}{B} Legendary Creature — Bat Cleric 3/3
+Zoraline, Cosmos Caller	1	family:combat-keyword(flying;vigilance)	Flying, vigilance
+Zoraline, Cosmos Caller	2	-	Whenever a Bat you control attacks, you gain 1 life.
+Zoraline, Cosmos Caller	3	-	Whenever Zoraline enters or attacks, you may pay {W}{B} and 2 life. When you do, return target nonland permanent card with mana value 3 or less from your graveyard to the battlefield with a finality counter on it.

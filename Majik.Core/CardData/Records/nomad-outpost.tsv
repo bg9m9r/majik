@@ -1,0 +1,5 @@
+card	line	proved by	text
+Nomad Outpost	hash	f35abe555333ad24	
+Nomad Outpost	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Nomad Outpost	1	family:enters-tapped(this)	This land enters tapped.
+Nomad Outpost	2	family:tap-for-mana(R or W or B)	{T}: Add {R}, {W}, or {B}.

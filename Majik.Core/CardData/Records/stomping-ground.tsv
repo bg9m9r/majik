@@ -1,0 +1,4 @@
+card	line	proved by	text
+Stomping Ground	hash	1fd309f38711bea3	
+Stomping Ground	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Mountain Forest
+Stomping Ground	1	family:pay-life-or-enters-tapped(2)	As this land enters, you may pay 2 life. If you don't, it enters tapped.

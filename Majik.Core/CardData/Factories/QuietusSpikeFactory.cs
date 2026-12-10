@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -115,7 +116,7 @@ public static class QuietusSpikeFactory
                 // documented in the class xmldoc.
                 var amount = (int)Math.Ceiling(target.LifeTotal / 2.0);
                 if (amount <= 0) return;
-                target.LoseLife(amount);
+                Fx.LoseLife(target, amount);
             });
 
         var trigger = new TriggeredAbility(
@@ -143,8 +144,7 @@ public static class QuietusSpikeFactory
         // ----------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

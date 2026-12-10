@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -26,13 +27,14 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   instant speed, single 1..1 target request.
 /// - Candidate gatherer yields only attacking creatures WITHOUT flying
 ///   (CR 506.2; flyers excluded per the oracle's "without flying").
-/// - Resolution registers a -1/-2 <see cref="PumpUntilEndOfTurnEffect"/> on the
+/// - Resolution registers a -1/-2 <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on the
 ///   chosen creature, expiring at end of turn (CR 514.2).
 /// - Illegal-target / no-target / off-battlefield paths are no-ops (CR 608.2b).
 /// </summary>
 [Trait("Color", "C")]
 public class QuicksandFactoryTests
 {
+    private readonly TestGame _game = new();
     private readonly Player _alice = new("Alice", 20);
     private readonly Player _bob = new("Bob", 20);
 
@@ -99,27 +101,21 @@ public class QuicksandFactoryTests
     }
 
     // -----------------------------------------------------------------------
-    // Candidate gatherer — attackers only, flyers excluded
+    // Candidates — attackers only, flyers excluded
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void PumpAbility_CandidateGatherer_ExcludesFlyers_KeepsGroundAttackers()
+    public void PumpAbility_Candidates_ExcludesFlyers_KeepsGroundAttackers()
     {
-        var ground = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        ground.SetOwner(_bob);
-        ground.SetController(_bob);
-
-        var flyer = new Creature("Wind Drake", "{2}{U}", 2, 2);
-        flyer.SetOwner(_bob);
-        flyer.SetController(_bob);
-        flyer.AddAbility(new KeywordAbility("Flying", flyer, _bob));
-
-        var land = QuicksandFactory.Create(
-            _alice,
-            attackerLookup: () => new[] { ground, flyer });
-
+        var land = QuicksandFactory.Create(_game.Alice);
         var pump = land.Abilities.OfType<ActivatedAbility>().Single();
-        var candidates = pump.TargetRequests[0].CandidateGatherer!(null!);
+        var ground = _game.Place(_game.Bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2));
+        var flyer = new Creature("Wind Drake", "{2}{U}", 2, 2);
+        flyer.AddAbility(new KeywordAbility("Flying", flyer, _game.Bob));
+        _game.Place(_game.Bob, flyer);
+        LiveAttack.Declare(_game.Bob, _game.Alice, ground, flyer);
+
+        var candidates = pump.TargetRequests[0].CandidatesIn(_game.Context(_game.Alice), land);
 
         candidates.Should().ContainSingle(
             "only the non-flying attacker is a legal target (oracle: \"without flying\")");
@@ -127,13 +123,30 @@ public class QuicksandFactoryTests
     }
 
     [Fact]
-    public void PumpAbility_CandidateGatherer_NoLookup_ReturnsEmpty()
+    public void PumpAbility_Candidates_OutsideCombat_AreEmpty()
     {
-        // Shape-only / dispatcher path — no live combat wired.
-        var land = QuicksandFactory.Create(_alice);
+        // No creature is attacking.
+        var land = QuicksandFactory.Create(_game.Alice);
         var pump = land.Abilities.OfType<ActivatedAbility>().Single();
 
-        pump.TargetRequests[0].CandidateGatherer!(null!).Should().BeEmpty();
+        pump.TargetRequests[0].CandidatesIn(_game.Context(_game.Alice), land).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void PumpAbility_Candidates_AreTheGamesAttackers()
+    {
+        // In combat (CR 506.2): the attacking creatures of
+        // the game's combat, and no other creature.
+        var land = QuicksandFactory.Create(_game.Alice);
+        var pump = land.Abilities.OfType<ActivatedAbility>().Single();
+        var attacker = _game.Place(_game.Bob, new Creature("Attacker", "{1}{G}", 2, 2));
+        var blocker = _game.Place(_game.Alice, new Creature("Blocker", "{1}{G}", 2, 2));
+        _game.Place(_game.Bob, new Creature("Idle", "{1}{G}", 2, 2));
+        LiveAttack.Declare(_game.Bob, _game.Alice, attacker);
+        LiveAttack.Block(blocker, attacker);
+
+        pump.TargetRequests[0].CandidatesIn(_game.Context(_game.Alice), land)
+            .Should().Equal(attacker);
     }
 
     // -----------------------------------------------------------------------

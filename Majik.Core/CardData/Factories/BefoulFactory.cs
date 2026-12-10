@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -77,22 +78,17 @@ public static class BefoulFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target land or nonblack creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Agent-prompt MVP: gather every land + every nonblack
-                    // creature on any battlefield. Removal intent pushes
-                    // the opponent's most relevant permanent to the top.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c is Land ||
-                                    (c is Creature cr &&
-                                     !CardColors.GetColors(cr).Contains(ManaColor.Black)))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target land or nonblack creature",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c is Land ||
+                                        (c is Creature cr &&
+                                         !CardColors.GetColors(cr).Contains(ManaColor.Black)))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {
@@ -117,7 +113,7 @@ public static class BefoulFactory
                             }
 
                             // Branch 2: target is a nonblack creature on the battlefield.
-                            if (resolved is Creature creature)
+                            if (resolved is Permanent creature && creature.IsEffectivelyCreature())
                             {
                                 if (creature.Zone != ZoneType.Battlefield) return;
                                 // CR 105 — colour from mana cost pips; nonblack = no {B} pip.

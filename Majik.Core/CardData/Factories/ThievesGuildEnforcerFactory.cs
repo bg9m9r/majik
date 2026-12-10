@@ -211,7 +211,7 @@ public static class ThievesGuildEnforcerFactory
             $"{CardName}: each opponent mills 2",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 foreach (var p in ContextOpponents.Of(ctx, controller))
                 {
                     // CR 701.13b — mill 2 per opponent. Empty-library
@@ -292,8 +292,8 @@ public static class ThievesGuildEnforcerFactory
 
 /// <summary>
 /// CR 613.7c — Layer 7c +P/+T applied to a single source creature ONLY
-/// while a predicate holds. Sibling of <see cref="PumpUntilEndOfTurnEffect"/>
-/// without the EOT expiry; sibling of <see cref="LordStaticEffect"/>
+/// while a predicate holds. Sibling of <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
+/// without the EOT expiry; sibling of <see cref="Majik.Core.Effects.PtEffects.Lord"/>
 /// without the multi-target subtype filter. Used by
 /// <see cref="Majik.Core.CardData.Factories.ThievesGuildEnforcerFactory"/>
 /// for the "as long as an opponent has 8+ cards in their graveyard,
@@ -339,7 +339,7 @@ public sealed class ConditionalSelfPumpEffect : StaticAbilityEffect
 /// <summary>
 /// CR 613.1d / 702.2 — Layer 6 keyword grant on a single source creature
 /// ONLY while a predicate holds. Sibling of
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/> without the EOT expiry.
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/> without the EOT expiry.
 /// Used by <see cref="Majik.Core.CardData.Factories.ThievesGuildEnforcerFactory"/>
 /// for the "and has deathtouch" rider on the conditional self-buff.
 /// </summary>

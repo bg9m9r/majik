@@ -25,7 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (<see cref="GainControlEffectDef"/>, <c>targetFilter: "permanent"</c>,
 ///   <c>duration: "end_of_turn"</c>, <c>untap: true</c>, <c>gainsHaste: true</c>).
 ///   At resolution it registers a CR 613.2 / CR 514.2
-///   <see cref="TemporaryControlChangeEffect"/> on the live per-game
+///   <see cref="ControlEffects"/> on the live per-game
 ///   <see cref="ContinuousEffectsService"/> (control reverts to the prior
 ///   controller at the cleanup step), untaps the stolen permanent (CR 701.21),
 ///   and — for a stolen creature — grants it haste until end of turn (CR 302.6)
@@ -73,7 +73,7 @@ public static class ZealousConscriptsFactory
     /// Construct a fully-wired Zealous Conscripts. When
     /// <paramref name="continuousEffects"/> is supplied, the ETB
     /// <c>gain_control</c> effect registers its CR 613
-    /// <see cref="TemporaryControlChangeEffect"/> (+ untap + haste rider)
+    /// <see cref="ControlEffects"/> (+ untap + haste rider)
     /// against that service at resolution, so a stolen permanent actually
     /// changes control until end of turn. This is the overload the
     /// SourceGen-emitted effects-aware dispatcher routes to in production

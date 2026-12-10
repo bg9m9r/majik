@@ -1,0 +1,5 @@
+card	line	proved by	text
+Talisman of Unity	hash	ea59cbbc8b5f8b85	
+Talisman of Unity	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Talisman of Unity	1	family:tap-for-mana(C)	{T}: Add {C}.
+Talisman of Unity	2	family:tap-for-mana-and-damage(G or W;1)	{T}: Add {G} or {W}. This artifact deals 1 damage to you.

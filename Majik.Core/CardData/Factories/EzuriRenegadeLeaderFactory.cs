@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -49,8 +50,8 @@ namespace Majik.Core.CardData.Factories;
 /// ### "{2}{G}{G}{G}: Elf creatures you control get +3/+3 and gain trample until end of turn." (CR 602 / 613)
 /// An <see cref="ActivatedAbility"/> costing {2}{G}{G}{G}. On resolution it
 /// snapshots the Elves the controller controls and, for each, registers a
-/// <see cref="PumpUntilEndOfTurnEffect"/>(+3/+3, Layer 7c per CR 613.1c) and a
-/// <see cref="GrantKeywordUntilEndOfTurnEffect"/>("Trample", Layer 6 per CR
+/// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3/+3, Layer 7c per CR 613.1c) and a
+/// <see cref="AbilityEffects.GrantUntilEndOfTurn"/>("Trample", Layer 6 per CR
 /// 613.1c / 702.19). Both expire at cleanup (CR 514.2). Same temporary-team-pump
 /// shape as <see cref="ElvishWarmasterFactory.ApplyOverrun"/> /
 /// <see cref="CraterhoofBehemothFactory.ApplyTrampleAndPump"/>, scoped to Elves
@@ -105,7 +106,7 @@ public static class EzuriRenegadeLeaderFactory
                 if (regenerateAbility.ChosenTargets[0].Count == 0) return;
 
                 var raw = regenerateAbility.ChosenTargets[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
                 // CR 608.2b — resolve-time legality recheck:
                 //   * still on the battlefield,
@@ -127,11 +128,7 @@ public static class EzuriRenegadeLeaderFactory
             effects: new IEffect[] { regenerateEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "another target Elf",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("another target Elf")),
             });
 
         card.AddAbility(regenerateAbility);
@@ -172,7 +169,7 @@ public static class EzuriRenegadeLeaderFactory
         // Snapshot to a list so same-step side effects don't disturb the
         // enumeration (mirrors ElvishWarmasterFactory.ApplyOverrun).
         var elves = controller.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
+            .Creatures()
             .Where(c => c.HasSubtype(CardSubtype.Elf))
             .ToList();
 
@@ -184,11 +181,11 @@ public static class EzuriRenegadeLeaderFactory
 
             // CR 613.1c Layer 7c — +3/+3 pump (until end of turn).
             elf.ActiveEffects.Register(
-                new PumpUntilEndOfTurnEffect(elf, PumpPower, PumpToughness));
+                PtEffects.PumpUntilEndOfTurn(elf, PumpPower, PumpToughness));
 
             // CR 613.1c Layer 6 — Trample grant (CR 702.19, until end of turn).
             elf.ActiveEffects.Register(
-                new GrantKeywordUntilEndOfTurnEffect(elf, GrantedTrample));
+                AbilityEffects.GrantUntilEndOfTurn(elf, GrantedTrample));
         }
     }
 }

@@ -3,6 +3,8 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 
@@ -35,14 +37,14 @@ namespace Majik.Core.CardData.Factories;
 ///           <see cref="CardType.Creature"/> + sets subtype to
 ///           <see cref="CardSubtype.Elk"/> (printed subtypes within the
 ///           creature-subtype category are dropped per CR 613.1d, mirroring
-///           <see cref="SetSubtypesEffect"/> on creature subtypes).</item>
-///     <item>A Layer 6 <see cref="LoseAllAbilitiesEffect"/> scoped to the
+///           <see cref="TypeEffects.SetLandTypes"/> on creature subtypes).</item>
+///     <item>A Layer 6 <see cref="AbilityEffects.LoseAll"/> scoped to the
 ///           target — strips all keyword abilities (CR 613.6). Non-keyword
 ///           abilities on the underlying card are NOT removed in v1; the
 ///           engine's only in-characteristics ability surface is
 ///           <c>chars.Keywords</c>. The structural strip is registered for
 ///           layer-correctness regardless.</item>
-///     <item>A Layer 7b <see cref="BecomesPTEffect"/> (or the
+///     <item>A Layer 7b <see cref="Majik.Core.Effects.PtEffects.BecomesPt"/> (or the
 ///           <see cref="KarnAnimatedShimPTEffect"/> shim when the target is
 ///           not a <see cref="Creature"/> C# instance) carrying 3/3.</item>
 ///   </list>
@@ -50,35 +52,20 @@ namespace Majik.Core.CardData.Factories;
 ///   battlefield" (no duration printed). The effects' <c>IsActive()</c>
 ///   gating on the target's battlefield zone naturally lifts the rider when
 ///   the affected permanent leaves.
-/// - <b>-5</b>: exchange-control mechanic (CR 611 / CR 110.2). The player set
-///   is read from the live resolution context (<c>rc.Game.AllPlayers</c>) at
-///   resolution rather than a factory-captured resolver that is null on the
-///   production routed build, so the exchange fires in real games.
-///   Deterministic auto-pick per the current oracle: first artifact-or-creature
-///   Oko's controller controls (excluding Oko himself), and the first creature
-///   an opponent controls with power 3 or less.
-///   Swaps <see cref="Permanent.Controller"/> on both and moves them between
-///   the two players' battlefield zones so zone-snapshots see the new
-///   controller. Counter-removal half is wired but no-ops because the v1
-///   engine has no counter-tracking surface on <see cref="Permanent"/>; the
-///   intent is documented for future expansion.
+/// - <b>-5</b>: exchange control (CR 701.12) of the two targets chosen as the
+///   ability is activated: an artifact or creature Oko's controller controls,
+///   and a creature with power 3 or less of any opponent (CR 602.2b). The two
+///   control effects end like any other (CR 800.4a).
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Colour-set to green</b>: no <c>SetColorsEffect</c> exists in the
+/// - <b>Colour-set to green</b>: no <c>ColorEffects.SetColors</c> exists in the
 ///   engine yet — Layer 5 colour-changing is absent. The +1 stamps Elk +
 ///   Creature + 3/3 but the target's printed colours pass through
 ///   unchanged. Documented gap; same shape as the
-///   <see cref="KarnAnimateArtifactEffect"/> "stamp Creature without
+///   <see cref="TypeEffects.AddType"/> "stamp Creature without
 ///   colour" v1 simplification.
-/// - <b>Targeting prompts</b>: <see cref="LoyaltyAbility"/> does not yet
-///   declare <see cref="Majik.Core.Targeting.TargetRequest"/>s. +1 and -5
-///   auto-pick targets deterministically rather than via the agent.
-/// - <b>Counter removal on -5</b>: CR 611 counter-tracking is not modelled
-///   on <see cref="Permanent"/>; the -5 documents the intent in its
-///   effect description but no runtime state changes.
-/// - <b>"Up to" / "may" softening on the +1's target</b>: the printed +1
-///   requires a target. The single-arg dispatcher path passes no resolver
-///   so the +1 no-ops cleanly (legal for tests / shape).
+/// - <b>+1 target</b>: the +1 declares no target (#4797), so the card is
+///   refused (<see cref="UnimplementedCards"/>).
 /// </summary>
 [CardName("Oko, Thief of Crowns")]
 public static class OkoThiefOfCrownsFactory
@@ -152,19 +139,13 @@ public static class OkoThiefOfCrownsFactory
             // Layer 4 — add Creature type + set creature subtype to Elk.
             effectsInPlay.Register(new OkoBecomesElkTypeEffect(source: oko, target: target));
 
-            // Layer 6 — strip all abilities (CR 613.6). Scoped to the
-            // single target. Pool is supplied as a single-element list
-            // for predicate matching; the underlying effect filters by
-            // battlefield zone + predicate.
+            // Layer 6 — strip all abilities (CR 613.1f) from the single target.
             if (target is Creature targetCreature)
             {
-                effectsInPlay.Register(new LoseAllAbilitiesEffect(
-                    source: oko,
-                    pool: new[] { targetCreature },
-                    predicate: c => ReferenceEquals(c, targetCreature)));
+                effectsInPlay.Register(AbilityEffects.LoseAll(targetCreature));
 
                 // Layer 7b — set base P/T to 3/3.
-                effectsInPlay.Register(new BecomesPTEffect(targetCreature, 3, 3));
+                effectsInPlay.Register(PtEffects.BecomesPt(targetCreature, 3, 3));
             }
             else
             {
@@ -178,86 +159,45 @@ public static class OkoThiefOfCrownsFactory
             }
         }));
 
-        // -- -5: Exchange control of target opponent-permanent and target
-        //        creature you control. -----------------------------------
-        // The player set is read from the LIVE resolution context
-        // (rc.Game.AllPlayers, CR 102.1 / 800.4a) at resolution, not from a
-        // factory-captured resolver that is null on the production routed
-        // build — so the exchange actually fires in real games. v1 still
-        // auto-picks the exchanged permanents deterministically (the per-
-        // target choice stays on the loyalty TargetRequest queue, same posture
-        // as Karn's -3).
+        // -- -5: Exchange control of target artifact or creature you control
+        //        and target creature an opponent controls with power 3 or
+        //        less. ---------------------------------------------------
+        // CR 602.2b / 115.1 — both targets are chosen as the ability is
+        // activated, the second from every opponent's creatures, and
+        // rechecked as it resolves (CR 608.2b).
         oko.AddAbility(new LoyaltyAbility(oko, -5, new[]
         {
             new Effect(
-                $"{CardName}: -5 — exchange control of an opponent's artifact-or-creature and a creature you control.",
+                $"{CardName}: -5 — exchange control of target artifact or creature you control and target creature an opponent controls.",
                 rc =>
                 {
-                    var players = rc.Game?.AllPlayers;
-                    if (players == null) return ValueTask.CompletedTask; // shape-only — no live game
+                    // CR 701.12a — with either target gone or illegal, no part
+                    // of the exchange happens.
+                    var mine = Chosen(rc, 0);
+                    var theirs = Chosen(rc, 1);
+                    if (mine?.Controller is not { } myController || theirs?.Controller is not { } theirController)
+                        return ValueTask.CompletedTask;
 
-                    // Current Scryfall oracle: exchange control of target
-                    // artifact-or-creature YOU control and target creature an
-                    // OPPONENT controls with power 3 or less. ("you don't
-                    // control" / "creature you control" is the older Eldraine
-                    // wording; the card was erratated.)
-                    Creature? theirs = null;
-                    Permanent? mine = null;
+                    // CR 701.12b — two control effects with no duration, which
+                    // end like any other (CR 800.4a).
+                    var effectsInPlay = ResolvingGame.Effects(rc, effects);
+                    if (effectsInPlay == null) return ValueTask.CompletedTask; // shape-only path
 
-                    var myController = oko.Controller ?? owner;
-
-                    // Mine: first artifact-or-creature Oko's controller controls
-                    // (CR 109.1 — "artifact or creature"), excluding Oko himself.
-                    foreach (var card in myController.Zones.Battlefield.GetCards())
-                    {
-                        if (card is Permanent perm && !ReferenceEquals(perm, oko)
-                            && (perm.HasType(CardType.Artifact) || perm.HasType(CardType.Creature)))
-                        {
-                            mine = perm;
-                            break;
-                        }
-                    }
-                    if (mine == null) return ValueTask.CompletedTask;
-
-                    // Theirs: first CREATURE with power 3 or less an opponent
-                    // controls (current oracle restriction).
-                    foreach (var p in players)
-                    {
-                        if (ReferenceEquals(p, myController)) continue;
-                        foreach (var card in p.Zones.Battlefield.GetCards())
-                        {
-                            if (card is Creature c && c.Power <= 3)
-                            {
-                                theirs = c;
-                                break;
-                            }
-                        }
-                        if (theirs != null) break;
-                    }
-                    if (theirs == null) return ValueTask.CompletedTask;
-
-                    // Exchange control — move each permanent between the two
-                    // players' battlefield zones and swap their Controller refs.
-                    var theirController = theirs.Controller ?? throw new InvalidOperationException(
-                        "Exchange target is missing a controller — the picked permanent is off-battlefield.");
-
-                    myController.Zones.Battlefield.RemoveCard(mine);
-                    theirController.Zones.Battlefield.RemoveCard(theirs);
-
-                    theirController.Zones.Battlefield.AddCard(mine);
-                    myController.Zones.Battlefield.AddCard(theirs);
-
-                    mine.SetController(theirController);
-                    theirs.SetController(myController);
-
-                    // Counter removal half — documented intent. CR 611 counter-
-                    // tracking isn't modelled on Permanent in v1, so this is a
-                    // structural no-op. Once counters land, scan each swapped
-                    // permanent's counter list and remove every counter.
-
+                    effectsInPlay.Register(ControlEffects.Gain(mine, theirController));
+                    effectsInPlay.Register(ControlEffects.Gain(theirs, myController));
                     return ValueTask.CompletedTask;
                 }),
+        },
+        targetRequests: new[]
+        {
+            TargetRequest.For(TargetSpec.Target("target artifact or creature you control")),
+            TargetRequest.For(TargetSpec.Target("target creature an opponent controls with power 3 or less")),
         }));
+
+        static Permanent? Chosen(ResolutionContext rc, int slot) =>
+            rc.ChosenTargets.Count > slot && rc.ChosenTargets[slot].Count > 0
+                ? rc.ChosenTargets[slot][0] as Permanent
+                : null;
 
         return oko;
     }
@@ -292,7 +232,7 @@ public static class OkoThiefOfCrownsFactory
 /// subtype set to <c>{ Elk }</c>. Operates at the
 /// <see cref="PermanentCharacteristics"/> level so non-Creature artifact
 /// targets also see the type-add (mirroring
-/// <see cref="KarnAnimateArtifactEffect"/>); when the target is a Creature
+/// <see cref="TypeEffects.AddType"/>); when the target is a Creature
 /// the same effect overrides subtypes on the
 /// <see cref="CreatureCharacteristics"/> row.
 ///
@@ -365,35 +305,6 @@ public sealed class OkoBecomesElkTypeEffect : ContinuousEffect
         chars.Subtypes.Add(CardSubtype.Elk);
     }
 
-    // Predicate identifying creature-subtype enum members. The enum has
-    // no category metadata, so we hard-code the known creature-subtype
-    // values. Land / Artifact / Enchantment / Planeswalker subtypes are
-    // left untouched. Conservative: when in doubt we treat a subtype as
-    // non-creature, so this predicate intentionally accepts the
-    // well-known creature tribes (Elf / Goblin / Bear / etc.) and any
-    // other CardSubtype value above the explicit non-creature ranges.
-    private static bool IsCreatureSubtype(CardSubtype st) => st switch
-    {
-        // Land subtypes
-        CardSubtype.Forest or CardSubtype.Island or CardSubtype.Mountain
-            or CardSubtype.Plains or CardSubtype.Swamp or CardSubtype.Wastes
-            or CardSubtype.Desert or CardSubtype.Gate or CardSubtype.Lair
-            or CardSubtype.Locus or CardSubtype.Mine or CardSubtype.PowerPlant
-            or CardSubtype.Tower or CardSubtype.Urzas => false,
-        // Enchantment subtypes
-        CardSubtype.Aura or CardSubtype.Saga or CardSubtype.Shrine => false,
-        // Artifact subtypes
-        CardSubtype.Equipment or CardSubtype.Vehicle or CardSubtype.Food
-            or CardSubtype.Treasure or CardSubtype.Clue
-            or CardSubtype.Construct or CardSubtype.Blood
-            or CardSubtype.Powerstone => false,
-        // Planeswalker subtypes
-        CardSubtype.Ajani or CardSubtype.Ashiok or CardSubtype.Chandra
-            or CardSubtype.Grist or CardSubtype.Jace or CardSubtype.Liliana
-            or CardSubtype.Garruk or CardSubtype.Nissa or CardSubtype.Teferi
-            or CardSubtype.Karn or CardSubtype.Ugin or CardSubtype.Bolas
-            or CardSubtype.Wrenn or CardSubtype.Oko => false,
-        // Everything else is treated as creature subtype.
-        _ => true,
-    };
+    // Creature types only; the category comes from CreatureTypes, the one classification.
+    private static bool IsCreatureSubtype(CardSubtype st) => CreatureTypes.IsCreatureType(st);
 }

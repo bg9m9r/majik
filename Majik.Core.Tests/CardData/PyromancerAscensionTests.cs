@@ -7,6 +7,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
+using Majik.Core.Services;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
@@ -202,7 +203,7 @@ public class PyromancerAscensionTests
         var p = PyromancerAscensionFactory.Create(_alice);
         p.SetZone(ZoneType.Battlefield);
         // One quest counter — below threshold.
-        Majik.Core.Primitives.Fx.PlaceCounter(p, CounterType.Quest, 1);
+        CountersService.Add(p, CounterType.Quest, 1);
 
         var castBolt = new Instant("Lightning Bolt", "{R}");
         castBolt.SetOwner(_alice);
@@ -220,7 +221,7 @@ public class PyromancerAscensionTests
     {
         var p = PyromancerAscensionFactory.Create(_alice);
         p.SetZone(ZoneType.Battlefield);
-        Majik.Core.Primitives.Fx.PlaceCounter(p, CounterType.Quest, 2);
+        CountersService.Add(p, CounterType.Quest, 2);
 
         var castBolt = new Instant("Lightning Bolt", "{R}");
         castBolt.SetOwner(_alice);
@@ -238,7 +239,7 @@ public class PyromancerAscensionTests
     {
         var p = PyromancerAscensionFactory.Create(_alice);
         p.SetZone(ZoneType.Battlefield);
-        Majik.Core.Primitives.Fx.PlaceCounter(p, CounterType.Quest, 2);
+        CountersService.Add(p, CounterType.Quest, 2);
 
         var bobBolt = new Instant("Lightning Bolt", "{R}");
         bobBolt.SetOwner(_bob);
@@ -260,7 +261,7 @@ public class PyromancerAscensionTests
             triggers: null,
             stack: stack);
         p.SetZone(ZoneType.Battlefield);
-        Majik.Core.Primitives.Fx.PlaceCounter(p, CounterType.Quest, 2);
+        CountersService.Add(p, CounterType.Quest, 2);
 
         // Cast a synthetic spell whose effect ticks a counter — verifying
         // the copy re-runs the spell's effect list.

@@ -1,9 +1,11 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -89,14 +91,14 @@ public static class MindRotFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target player", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Player()),
             },
             EffectFactory: chosen =>
             {
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Mind Rot: target player discards two cards", () =>
+                    new Effect("Mind Rot: target player discards two cards", async _ =>
                     {
                         // CR 608.2b — illegal-target check.
                         if (raw is not Player victim) return;
@@ -111,19 +113,11 @@ public static class MindRotFactory
                             var hand = victim.Zones.Hand.GetCards().ToList();
                             if (hand.Count == 0) break; // CR 701.7c
 
-                            ICard? pick;
-                            if (targetAgent != null)
-                            {
-                                pick = targetAgent
-                                    .ChooseFromHandAsync(victim, hand, BotIntent.Discard)
-                                    .GetAwaiter().GetResult();
-                                if (pick == null || pick.Zone != ZoneType.Hand)
-                                    pick = hand[0];
-                            }
-                            else
-                            {
-                                pick = hand[0];
-                            }
+                            var pick = targetAgent != null
+                                ? await AgentDecisions.Of(targetAgent)
+                                    .FromHandAsync(victim, hand, BotIntent.Discard)
+                                    .ConfigureAwait(false)
+                                : hand[0];
 
                             victim.Zones.Hand.RemoveCard(pick);
                             victim.Zones.Graveyard.AddCard(pick);

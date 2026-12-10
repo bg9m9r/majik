@@ -1,0 +1,6 @@
+card	line	proved by	text
+Eldrazi Skyspawner	hash	a339c7868baee80c	
+Eldrazi Skyspawner	0	-	{2}{U} Creature — Eldrazi Drone 2/1
+Eldrazi Skyspawner	1	-	Devoid
+Eldrazi Skyspawner	2	family:combat-keyword(flying)	Flying
+Eldrazi Skyspawner	3	-	When this creature enters, create a 1/1 colorless Eldrazi Scion creature token. It has "Sacrifice this token: Add {C}."

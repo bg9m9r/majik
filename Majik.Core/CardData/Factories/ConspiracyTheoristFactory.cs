@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -154,9 +155,9 @@ public static class ConspiracyTheoristFactory
         Func<bool>? payAndDiscard,
         TriggerManager? triggers)
     {
-        var lootEffect = Effect.WithContext(
+        var lootEffect = new Effect(
             $"{CardName}: on attack, you may pay {{1}} and discard a card; if you do, draw a card",
-            rc => ResolveAttackLoot(card, owner, ResolvingGame.EventBus(rc, eventBus), payAndDiscard));
+            rc => ResolveAttackLoot(rc, card, owner, ResolvingGame.EventBus(rc, eventBus), payAndDiscard));
 
         var attackTrigger = new TriggeredAbility(
             source: card,
@@ -172,13 +173,14 @@ public static class ConspiracyTheoristFactory
         triggers?.RegisterTriggeredAbility(attackTrigger);
     }
 
-    private static void ResolveAttackLoot(
+    private static async ValueTask ResolveAttackLoot(
+        ResolutionContext rc,
         Creature card,
         Player owner,
         IEventBus? eventBus,
         Func<bool>? payAndDiscard)
     {
-        var controller = card.Controller ?? owner;
+        var controller = rc.You(card);
 
         // "You may pay {1} and discard a card." CR 603.6c — optional. Default:
         // pay + discard whenever the controller has a card in hand to discard
@@ -189,14 +191,12 @@ public static class ConspiracyTheoristFactory
             ?? controller.Zones.Hand.GetCards().Any();
         if (!wants) return;
 
-        var toDiscard = controller.Zones.Hand.GetCards().FirstOrDefault();
-        if (toDiscard == null) return; // can't pay the optional cost — no card.
-
-        // Route through the central discard chokepoint (CR 701.8) so a
-        // DiscardedEvent publishes and the discard-payoff trigger below (and
-        // any other "whenever you discard" payoff) observes it. wasCost: true
-        // — the discard is paid as part of the trigger's cost.
-        Fx.DiscardCard(controller, toDiscard, wasCost: true, eventBus);
+        // CR 701.9a — the controller chooses the card. wasCost: true — the
+        // discard is paid as part of the trigger's cost, so "whenever you
+        // discard" payoffs (below) observe it.
+        var discarded = await DiscardChoice.DiscardAsync(
+            rc, controller, new DiscardRule(1) { AsCost = true }, eventBus).ConfigureAwait(false);
+        if (discarded.Count == 0) return; // can't pay the optional cost — no card.
 
         // "If you do, draw a card." CR 121.3.
         Fx.DrawCards(controller, 1);
@@ -229,6 +229,7 @@ public static class ConspiracyTheoristFactory
             // land and does NOT fire the trigger (artifact lands etc.).
             if (e.Card.HasType(CardType.Land)) return false;
             capturedDiscard = e.Card;
+            if (e.Card is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
@@ -236,7 +237,10 @@ public static class ConspiracyTheoristFactory
             $"{CardName}: may exile a discarded nonland card from your graveyard; if you do, you may cast it this turn",
             async ctx =>
             {
-                var discarded = capturedDiscard;
+                // CR 400.7 — "that card" is the card as it was discarded.
+                var discarded = ctx.TriggeringObject is { Card: var named }
+                    ? ctx.TriggeringCardIsStillThatCard(named, ZoneType.Graveyard) ? named : null
+                    : capturedDiscard;
                 capturedDiscard = null;
                 await ResolveDiscardPayoffAsync(discarded, card, owner, ResolvingGame.EventBus(ctx, eventBus), ctx)
                     .ConfigureAwait(false);
@@ -262,7 +266,7 @@ public static class ConspiracyTheoristFactory
     {
         if (discarded == null) return;
 
-        var controller = card.Controller ?? owner;
+        var controller = ctx.You(card);
         if (!await ShouldExileAsync(discarded, controller, ctx).ConfigureAwait(false)) return;
 
         if (!MoveDiscardToExile(discarded)) return;
@@ -278,11 +282,11 @@ public static class ConspiracyTheoristFactory
     private static async ValueTask<bool> ShouldExileAsync(
         ICard discarded, Player controller, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(controller);
         // CR 603.1 may-clause. Default auto-accept (BotIntent.CardAdvantage) so
         // tests with no agent registered take the upside branch.
-        if (agent == null) return true;
-        return await agent.ChooseOptionalAsync(
+        if (!ctx.Decisions.IsSeated(controller)) return true;
+        return await ctx.Decisions.MayAsync(
+            controller, ctx.Game,
             $"Exile {discarded.Name} from {controller.Name}'s graveyard to cast it this turn?",
             BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
     }

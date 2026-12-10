@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -26,9 +27,9 @@ namespace Majik.Core.CardData.Factories;
 /// Shares the manland animate shape used by <see cref="RagingRavineFactory"/>:
 /// unconditional ETB-tapped (CR 614.1c), two mana abilities (one per colour,
 /// CR 605.1), and a {2}{W}{B} animate-until-EOT <see cref="ActivatedAbility"/>
-/// whose resolution registers a <see cref="ManlandCycleAnimateEffect"/>
+/// whose resolution registers a <see cref="TypeEffects.Animation"/>
 /// (Layer 4 — add Creature + Nightmare subtype) and a
-/// <see cref="ManlandCycleBecomesPTEffect"/> (Layer 7b — set base P/T 1/4),
+/// <see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/> (Layer 7b — set base P/T 1/4),
 /// both flagged <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/> so
 /// <see cref="ContinuousEffectsService.ExpireEndOfTurn"/> (CR 514.2 cleanup
 /// step) lifts the animation.
@@ -53,15 +54,6 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="PermanentCharacteristics"/> row for a Land runtime instance,
 ///   so the 1/4 is recorded for inspection but doesn't surface for combat
 ///   resolution yet.
-/// - <b>Attack-trigger reachability</b> — <see cref="CreatureAttacksEvent.Attacker"/>
-///   is typed <see cref="Creature"/>, but a Restless Fortress runtime
-///   instance is always a <see cref="Land"/>; production never passes the
-///   land as the event's Attacker, so the printed trigger is observationally
-///   equivalent to one that exists only while animated (a land can't attack
-///   once the animation expires — CR 508.1a). The drain effect is wired and
-///   correct; only the production fire-path is the shared cycle gap. The
-///   defender capture runs whenever the condition is evaluated so the effect
-///   is fully testable.
 /// </summary>
 [CardName("Restless Fortress")]
 public static class RestlessFortressFactory
@@ -143,14 +135,12 @@ public static class RestlessFortressFactory
                 // Layer 4 — add Creature type + Nightmare subtype. Printed
                 // Land type stays ("it's still a land", CR 613.1c). No
                 // printed keywords on the animated body.
-                effectsInPlay.Register(new ManlandCycleAnimateEffect(
+                effectsInPlay.Register(TypeEffects.Animation(
                     land,
-                    keywords: Array.Empty<string>(),
-                    subtypes: new[] { CardSubtype.Nightmare },
-                    extraTypes: null));
+                    subtypes: new[] { CardSubtype.Nightmare }));
 
                 // Layer 7b — set base P/T 1/4.
-                effectsInPlay.Register(new ManlandCycleBecomesPTEffect(
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(
                     land, AnimatedPower, AnimatedToughness));
             });
 
@@ -165,49 +155,31 @@ public static class RestlessFortressFactory
         //   "Whenever this land attacks, defending player loses 2 life and
         //    you gain 2 life."
         // Attached to the land unconditionally (printed, not granted on
-        // animate). The defender is captured off the live
-        // CreatureAttacksEvent (same closure pattern as GoblinGuideFactory).
+        // animate). "Defending player" is the firing's (CR 508.5, 802.2a).
         // CR 119.3 — life loss / gain are independent events.
         // ----------------------------------------------------------------
-        Player? capturedDefender = null;
-
-        var drainEffect = new Effect(
+        var drainEffect = Effect.WithContext(
             $"{CardName}: defending player loses {DrainAmount} life; you gain {DrainAmount} life",
-            () =>
+            rc =>
             {
-                var victim = capturedDefender;
+                var victim = rc.DefendingPlayer;
                 // CR 506.2 / 508.4d — "defending player" is the attacked player
                 // OR the CONTROLLER of the attacked planeswalker (real OR an
                 // effective planeswalker — a flipped creature-front DFC, CR 711).
-                // The defender capture (below) resolves the planeswalker's
-                // controller, so the drain hits the right player even when the
-                // animated land attacks a planeswalker. CR 119.3 — the
+                // The firing's defending player is that controller, so the drain
+                // hits the right player when the land attacks a planeswalker. CR 119.3 — the
                 // controller's gain applies regardless.
-                victim?.LoseLife(DrainAmount);
+                if (victim is not null) Fx.LoseLife(victim, DrainAmount);
 
-                var controller = land.Controller ?? owner;
-                controller.GainLife(DrainAmount);
+                var controller = rc.You(land);
+                Fx.GainLife(controller, DrainAmount);
             });
 
         var attackTrigger = new TriggeredAbility(
             source: land,
             controller: owner,
-            condition: new EventTriggerCondition<CreatureAttacksEvent>(
-                (e, _) =>
-                {
-                    // CR 506.2 / 508.4d — capture the defending player for the
-                    // resolved effect: the attacked player OR the controller of
-                    // the attacked planeswalker (DefendingPlayer consults
-                    // IsEffectivePlaneswalker(), so an effective-planeswalker
-                    // defender resolves to its controller rather than null).
-                    capturedDefender = e.DefendingPlayer;
-                    // CR 508.1f — fires when THIS land is the attacker. The
-                    // event's Attacker is typed Creature and a Restless
-                    // Fortress instance is always a Land, so this is the
-                    // shared manland-cycle reachability gap (see class
-                    // xmldoc) — true only when the land itself is supplied.
-                    return ReferenceEquals(e.Attacker, land);
-                }),
+            // CR 508.1m — fires when THIS land is the attacker.
+            condition: Triggers.OnAttackSelf(land),
             effects: new IEffect[] { drainEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

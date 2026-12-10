@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -110,11 +111,13 @@ public static class WarpingWailFactory
         var targetRequests = new[]
         {
             // Mode 0 — exile target creature with power or toughness 1 or less.
-            new TargetRequest("target creature with power or toughness 1 or less", 0, 1, Array.Empty<object>(), BotIntent.Removal),
+            TargetRequest.For(
+                TargetSpec.Target("target creature with power or toughness 1 or less", min: 0, max: 1),
+                BotIntent.Removal),
             // Mode 1 — counter target sorcery spell.
-            new TargetRequest("target sorcery spell", 0, 1, Array.Empty<object>(), BotIntent.Counter),
+            TargetRequest.For(TargetSpec.Target("target sorcery spell", min: 0, max: 1), BotIntent.Counter),
             // Mode 2 — create a Scion token (no target).
-            new TargetRequest("no target", 0, 0, Array.Empty<object>(), BotIntent.Token),
+            TargetRequest.For(TargetSpec.Target("no target", min: 0, max: 0), BotIntent.Token),
         };
 
         return new SpellDefinition(
@@ -175,13 +178,12 @@ public static class WarpingWailFactory
                 if (p.Targets.Count <= ModeExileCreature) return;
                 var slot = p.Targets[ModeExileCreature];
                 if (slot.Count == 0) return;
-                if (resolver(slot[0]) is not Creature creature) return;
+                if (resolver(slot[0]) is not Permanent creature || !creature.IsEffectivelyCreature()) return;
 
-                // CR 608.2b — resolution-time legality check.
+                // CR 608.2b — a target that left the battlefield or no longer
+                // has power or toughness 1 or less is illegal: the spell's
+                // resolution recheck judges the request's rider (#4403).
                 if (creature.Zone != ZoneType.Battlefield) return;
-                // "power or toughness 1 or less" — current characteristics
-                // (CR 613) at resolution; a single matching stat qualifies.
-                if (creature.Power > 1 && creature.Toughness > 1) return;
 
                 // CR 701.20 — exile (not "destroy"); Indestructible does not
                 // protect against exile.
@@ -203,10 +205,9 @@ public static class WarpingWailFactory
                 if (slot.Count == 0) return;
                 if (resolver(slot[0]) is not ISpell spell) return;
 
-                // CR 608.2b — sorcery-spell gate enforced at resolution (the
-                // agent-side target filter does not yet check the spell's
-                // type during targeting).
-                if (!spell.Card.HasType(CardType.Sorcery)) return;
+                // CR 608.2b — "sorcery spell" is the request's rider: the
+                // pool offers only sorcery spells (#4369) and the resolution
+                // recheck judges it again (#4403).
 
                 // CR 701.5 — remove from stack and send the card to its
                 // owner's graveyard (Fx.Counter honours uncounterable spells).

@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Counters;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -68,7 +69,7 @@ namespace Majik.Core.CardData.Factories;
 ///       <item>If that creature's mana value is 3 or less (CR 202.3 — the
 ///         printed mana value; X = 0 off the stack per CR 202.3b), it
 ///         enters with three additional +1/+1 counters (CR 122 —
-///         <see cref="Fx.PlaceCounter"/>). "Enters with" counters are
+///         <see cref="Majik.Core.Services.CountersService.Add"/>). "Enters with" counters are
 ///         applied as the permanent enters here at resolution.</item>
 ///       <item>Bottoms the rest in a random order
 ///         (<see cref="GameRandom.Shuffle"/> from
@@ -176,8 +177,8 @@ public static class TurntimberSymbiosisFactory
     /// <param name="zoneService">Optional zone service for routing the
     /// Library → Battlefield move so ETB triggers fire.</param>
     /// <param name="agent">Optional explicit agent that owns the "you may
-    /// put a creature card" decision. When null, falls back to
-    /// <see cref="AgentRegistry.Get"/>; when no agent is registered either,
+    /// put a creature card" decision. When null, asks through the
+    /// resolution's decisions (<c>ResolutionContext.Decisions</c>); when nobody answers either,
     /// picks the first eligible creature (deterministic pre-agent posture,
     /// matching <see cref="CollectedCompanyFactory"/>).</param>
     public static async ValueTask ResolveAsync(
@@ -204,18 +205,13 @@ public static class TurntimberSymbiosisFactory
         ICard? pick = null;
         if (candidates.Count > 0)
         {
-            agent = ctx.AgentFor(caster) ?? agent;
-            pick = agent != null
-                ? await agent.ChooseLibraryPickAsync(
-                    ctx.Game,
-                    candidates: candidates,
-                    kindLabel: "creature card")
+            var decisions = agent is null || ctx.Decisions.IsSeated(caster) ? ctx.Decisions : AgentDecisions.Of(agent);
+            pick = decisions.IsSeated(caster)
+                ? await decisions.FromLookedAtAsync(
+                    caster, ctx.Game, peeked, candidates,
+                    "creature card", ctx.Ct)
                     .ConfigureAwait(false)
                 : candidates[0];
-
-            // CR 117.x — "you may" lets the agent decline (null).
-            // Defensive: the agent must pick from the offered candidates.
-            if (pick != null && !candidates.Contains(pick)) pick = null;
         }
 
         // 4. Move the picked creature Library → Battlefield, then apply the
@@ -241,7 +237,7 @@ public static class TurntimberSymbiosisFactory
             var mv = ManaCost.Parse(pick.ManaCost ?? string.Empty).TotalValue;
             if (mv <= CounterThresholdManaValue && pick is Permanent permanent)
             {
-                Fx.PlaceCounter(permanent, CounterType.PlusOnePlusOne, AdditionalCounters);
+                CountersService.Add(permanent, CounterType.PlusOnePlusOne, AdditionalCounters);
             }
         }
 
@@ -261,7 +257,6 @@ public static class TurntimberSymbiosisFactory
             foreach (var c in remainder)
             {
                 library.AddCard(c);
-                c.SetZone(ZoneType.Library);
             }
         }
     }

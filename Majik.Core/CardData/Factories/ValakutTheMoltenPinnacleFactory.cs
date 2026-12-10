@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 
@@ -66,7 +67,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="OracleTriggeredAbilityBinder"/> (the only prod path — lands
 /// never route through this [CardName] factory). That bound trigger carries
 /// the "any target" <see cref="Majik.Core.Players.Agents.TargetRequest"/>
-/// with a live <c>CandidateGatherer</c> (every player / creature /
+/// with a live target filter (every player / creature /
 /// planeswalker) and <c>MinTargets: 0</c> modelling the "you may"
 /// optionality. The live priority loop drains that trigger on the
 /// agent-aware async path
@@ -176,11 +177,7 @@ public static class ValakutTheMoltenPinnacleFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             });
 
         card.AddAbility(trigger);
@@ -195,6 +192,6 @@ public static class ValakutTheMoltenPinnacleFactory
     /// land — "other Mountains" per CR rules text).
     /// </summary>
     private static int CountOtherMountains(Player controller, ICard self) =>
-        controller.Zones.Battlefield.GetCards()
+        BattlefieldGroupGatherer.ControlledBy(controller)
             .Count(c => !ReferenceEquals(c, self) && c.HasSubtype(CardSubtype.Mountain));
 }

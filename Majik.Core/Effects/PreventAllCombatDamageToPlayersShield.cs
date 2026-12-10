@@ -21,7 +21,9 @@ public sealed class PreventAllCombatDamageToPlayersShield
 
     public bool Applies(DamageIntent intent, IReadOnlyList<object> history) =>
         intent.Amount > 0
-        && intent.Source is Creature
+        // CR 510.2 / 615.1 — combat damage only, whatever dealt it (a creature
+        // card or an attacking land animated into one, #4352).
+        && intent.IsCombatDamage
         && intent.TargetPlayer is not null;
 
     public DamageIntent? Replace(DamageIntent intent, IReadOnlyList<object> history) => null;

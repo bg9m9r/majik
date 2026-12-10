@@ -1,0 +1,4 @@
+card	line	proved by	text
+Elvish Visionary	hash	91fc26398a0bede2	
+Elvish Visionary	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Elf Shaman 1/1
+Elvish Visionary	1	family:enters-draw(1)	When this creature enters, draw a card.

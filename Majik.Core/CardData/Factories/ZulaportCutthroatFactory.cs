@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -45,10 +46,8 @@ namespace Majik.Core.CardData.Factories;
 ///   leaving the battlefield; trigger resolves from the graveyard).
 ///   v1 keeps activeZones at Battlefield + Graveyard so the self-death
 ///   case still drains correctly.
-/// - <b>Each-opponent semantics</b>: CR 102.4 — each opponent of the
-///   Cutthroat's controller. In a 2-player game this is 1 player; in
-///   multiplayer it scales. The resolver supplies the list (typically
-///   all <c>Game.Players</c> minus controller).
+/// - <b>Each-opponent semantics</b>: CR 102.2, 806 — each opponent of the
+///   Cutthroat's controller loses the life.
 /// - <b>Discrete life events</b>: CR 119.3 — lifegain and lifeloss are
 ///   separate events; matters for lifegain-payoff / life-loss-matters
 ///   triggers downstream.
@@ -113,17 +112,20 @@ public static class ZulaportCutthroatFactory
         // creature you control" because Cutthroat is itself a creature
         // it controls.
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!e.Card.HasType(CardType.Creature)) return false;
+            if (!e.LkiHasType(CardType.Creature)) return false;
             // CR 603.10 — read the dying creature's controller from last-known
             // information at the instant of death (e.LkiController), NOT off the
             // moved card. The engine resets Controller back to the owner on a
             // battlefield exit (CR 110.2), so the live read is stale for a
             // creature controlled via a control-change effect.
-            return ReferenceEquals(e.LkiController, owner);
+            // "you control": the controller of this ability (CR 109.5), not the card's owner.
+            // The card itself, dying, was controlled by whoever controlled it as it died.
+            if (ReferenceEquals(e.DepartedCard, card)) return true;
+            return ReferenceEquals(e.LkiController, Triggers.You(ability, owner));
         });
 
         // "Each opponent" is read from the LIVE resolution context
@@ -135,12 +137,13 @@ public static class ZulaportCutthroatFactory
             $"{CardName}: each opponent loses 1 life + controller gains 1 life",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — the controller the card had as it died.
+                var controller = ctx.You(card);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(DrainAmount);
+                    Fx.LoseLife(opp, DrainAmount);
                 }
-                controller.GainLife(GainAmount);
+                Fx.GainLife(controller, GainAmount);
                 return ValueTask.CompletedTask;
             });
 

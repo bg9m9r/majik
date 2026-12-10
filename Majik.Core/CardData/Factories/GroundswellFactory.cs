@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -23,7 +24,7 @@ namespace Majik.Core.CardData.Factories;
 ///   - <b>Single-target +X/+X pump</b> — exactly Giant Growth's body
 ///     (<see cref="GiantGrowthFactory"/>): a 1..1 "target creature"
 ///     <see cref="TargetRequest"/> whose resolve registers a
-///     <see cref="PumpUntilEndOfTurnEffect"/> on the target's
+///     <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> on the target's
 ///     <see cref="Creature.ActiveEffects"/> (Layer 7c CR 613.1g; expires in
 ///     the cleanup step, CR 514.2).
 ///   - <b>Landfall resolution-time gate</b> — exactly Searing Blaze's
@@ -77,7 +78,7 @@ public static class GroundswellFactory
     /// Build the <see cref="SpellDefinition"/> used when Groundswell is cast.
     /// Single 1..1 "target creature" request, no X. On resolution: sample the
     /// controller's per-turn landfall tally (CR 702.142) and register a single
-    /// <see cref="PumpUntilEndOfTurnEffect"/> of the appropriate magnitude on
+    /// <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of the appropriate magnitude on
     /// the target's <see cref="Creature.ActiveEffects"/> (CR 514.2 — expires in
     /// cleanup).
     /// </summary>
@@ -103,8 +104,7 @@ public static class GroundswellFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", MinTargets: 1, MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Creature()),
             },
             EffectFactory: chosen =>
             {
@@ -139,7 +139,7 @@ public static class GroundswellFactory
     private static void Resolve(object raw, Player controller, Func<TurnState?> turnStateResolver)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
@@ -147,6 +147,6 @@ public static class GroundswellFactory
         // active this turn, otherwise the base +2/+2.
         var pump = IsLandfallActive(controller, turnStateResolver) ? LandfallPump : BasePump;
 
-        target.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(target, pump, pump));
+        target.ActiveEffects.Register(PtEffects.PumpUntilEndOfTurn(target, pump, pump));
     }
 }

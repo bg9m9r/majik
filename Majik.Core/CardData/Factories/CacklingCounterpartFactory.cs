@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 
@@ -104,8 +105,7 @@ public static class CacklingCounterpartFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature you control", 1, 1, Array.Empty<object>(),
-                    Intent: BotIntent.Token),
+                TargetRequest.For(TargetSpec.CreatureYouControl(), BotIntent.Token),
             },
             EffectFactory: chosen =>
             {
@@ -131,6 +131,8 @@ public static class CacklingCounterpartFactory
 
                         var spec = new TokenFactory.TokenSpec(
                             Name: src.Name,
+                            DefinedPowerToughness: src.CharacteristicPowerToughness,
+                            OwnModifier: src.PowerToughnessModifier,
                             Power: src.BasePower,
                             Toughness: src.BaseToughness,
                             Subtypes: src.Subtypes.ToArray(),

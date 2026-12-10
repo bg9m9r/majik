@@ -6,8 +6,10 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -57,7 +59,7 @@ public static class PhlageFactory
     /// CR 702.138 — Phlage's printed Escape alt-cost ({2}{R}{W}, exile
     /// three OTHER graveyard cards). The cast pipeline picks this up
     /// from <see cref="EscapeAltCostProbe"/> / direct
-    /// <c>SpellCaster</c> calls; ETB resolution is unchanged.
+    /// <c>CastPipeline</c> calls; ETB resolution is unchanged.
     /// </summary>
     public static EscapeAlternativeCost BuildAlternativeCost() =>
         new(ValueObjects.ManaCost.Parse(EscapeManaCost), EscapeExileCount);
@@ -97,15 +99,15 @@ public static class PhlageFactory
         var condition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var effect = new Effect(
+        var effect = Effect.WithContext(
             $"{CardName}: 3 damage to any target + 3 life",
-            () =>
+            rc =>
             {
                 // CR 119.3 — controller gains 3 life unconditionally as
                 // part of this resolution. Snapshot the controller at
                 // resolution time (the source's current controller, which
                 // is the trigger's controller).
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 608.2b — illegal target at resolution: damage clause
                 // does nothing; the lifegain clause IS part of the same
@@ -126,7 +128,7 @@ public static class PhlageFactory
                 SearingBlazeFactory.DealDamageWithPlaneswalker(target, DamageAmount);
 
                 // CR 119.3 — lifegain after damage in printed order.
-                controller.GainLife(LifeGainAmount);
+                Fx.GainLife(controller, LifeGainAmount);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -138,33 +140,26 @@ public static class PhlageFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any target",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Burn,
-                    // Live gatherer (agent-prompt MVP). "Any target" =
-                    // players + creatures + planeswalkers (CR 115.4). Bot
-                    // ranks opponent first (lethal-face when low), then
-                    // biggest opposing creature.
-                    CandidateGatherer: ctx =>
-                    {
-                        var pool = new List<object>();
-                        foreach (var p in ctx.AllPlayers)
-                        {
-                            pool.Add(p);
-                            foreach (var c in p.Zones.Battlefield.GetCards())
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "any target",
+                        static view => {
+                            var pool = new List<object>();
+                            foreach (var p in view.Game.AllPlayers)
                             {
-                                if (c.HasType(CardType.Creature)
-                                    || c.HasType(CardType.Planeswalker))
+                                pool.Add(p);
+                                foreach (var c in p.Zones.Battlefield.GetCards())
                                 {
-                                    pool.Add(c);
+                                    if (c.HasType(CardType.Creature)
+                                        || c.HasType(CardType.Planeswalker))
+                                    {
+                                        pool.Add(c);
+                                    }
                                 }
                             }
-                        }
-                        return pool;
-                    }),
+                            return pool;
+                        }),
+                    BotIntent.Burn),
             });
 
         card.AddAbility(etbTrigger);

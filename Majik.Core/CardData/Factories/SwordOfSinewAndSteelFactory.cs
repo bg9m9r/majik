@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -26,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Same shape as <see cref="SwordOfFireAndIceFactory"/> /
 /// <see cref="SwordOfFeastAndFamineFactory"/>: AttachedBoostEffect at
-/// Layer 7c for +2/+2, GrantAbilityEffect re-projecting
+/// Layer 7c for +2/+2, layer 6 grant re-projecting
 /// <see cref="ProtectionAbility"/>("black") /
 /// ProtectionAbility("red") onto the equipped creature at Layer 6, and a
 /// <see cref="CombatDamageDealtEvent"/>-keyed
@@ -107,7 +108,7 @@ public static class SwordOfSinewAndSteelFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
         }
 
         // --------------------------------------------------------------
@@ -116,14 +117,8 @@ public static class SwordOfSinewAndSteelFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("black")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("red")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("black")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("red")));
         }
         else
         {
@@ -181,16 +176,8 @@ public static class SwordOfSinewAndSteelFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "up to one target planeswalker",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
-                new TargetRequest(
-                    Description: "up to one target artifact",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("up to one target planeswalker", min: 0, max: 1)),
+                TargetRequest.For(TargetSpec.Target("up to one target artifact", min: 0, max: 1)),
             });
 
         card.AddAbility(combatTrigger);
@@ -201,8 +188,7 @@ public static class SwordOfSinewAndSteelFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Stoneforge Masterwork	hash	7a7f8a1d5333d802	
+Stoneforge Masterwork	0	-	{1} Artifact — Equipment
+Stoneforge Masterwork	1	-	Equipped creature gets +1/+1 for each other creature you control that shares a creature type with it.
+Stoneforge Masterwork	2	family:equip({2})	Equip {2}

@@ -99,12 +99,12 @@ public static class SanguineSyphonerFactory
             $"{CardName}: each opponent loses {LifeLossPerOpponent} life and you gain {LifeGain} life",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
-                    opp.LoseLife(LifeLossPerOpponent);
+                    Fx.LoseLife(opp, LifeLossPerOpponent);
                 }
-                controller.GainLife(LifeGain);
+                Fx.GainLife(controller, LifeGain);
                 return ValueTask.CompletedTask;
             });
 

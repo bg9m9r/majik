@@ -243,7 +243,7 @@ public static class BedlamRevelerFactory
             rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 // CR 603.6e — re-check the intervening-if at resolve
                 // time. Defensive: TriggeredAbility.CanBePutOnStack
@@ -251,7 +251,7 @@ public static class BedlamRevelerFactory
                 // the rule re-checks at resolution and a stale stamp
                 // (cleared by an unrelated battlefield exit / re-cast
                 // race) should short-circuit cleanly here too.
-                if (!card.WasCastFromHand) return;
+                if (!rc.SourceView(card).Cast.WasCastFromHand) return;
 
                 // CR 701.16 — "discard your hand". Snapshot the hand list
                 // before mutation to avoid the collection-modified-during-
@@ -278,16 +278,7 @@ public static class BedlamRevelerFactory
                 // (CR 704.5b) via MarkTriedToDrawFromEmptyLibrary and
                 // short-circuits the remaining draws — same handling as
                 // Faithless Looting / Wrenn's Resolve / Brainstorm.
-                for (var i = 0; i < DrawCount; i++)
-                {
-                    var top = controller.Zones.Library.GetCards().FirstOrDefault();
-                    if (top == null)
-                    {
-                        controller.MarkTriedToDrawFromEmptyLibrary();
-                        break;
-                    }
-                    Fx.CompleteDraw(controller, top);
-                }
+                Fx.DrawCards(controller, DrawCount);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -298,7 +289,7 @@ public static class BedlamRevelerFactory
             // CR 603.6e — intervening-if checks at both queue time
             // (CanBePutOnStack) and resolve time (the inline guard above).
             // Queue-time check uses the live Card.WasCastFromHand stamp.
-            interveningIf: () => card.WasCastFromHand,
+            interveningIfFor: firing => firing.SourceView(card).Cast.WasCastFromHand,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(etbTrigger);

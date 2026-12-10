@@ -8,6 +8,7 @@ using AttackerDeclaration = Majik.Core.Players.Agents.AttackerDeclaration;
 using BlockerDeclaration = Majik.Core.Players.Agents.BlockerDeclaration;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Combat;
 
@@ -21,14 +22,14 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class CombatDeclarationRulesPropertyTests
 {
+    private readonly TestGame _game = new();
     private const int Boards = 400;
 
-    private static Creature Make(Player p, string name, System.Random rng, (string Keyword, int Percent)[] options)
+    private static Creature Make(TestGame game, Player p, string name, System.Random rng, (string Keyword, int Percent)[] options)
     {
         var c = new Creature(name, "{1}", 2, 2);
         c.SetOwner(p);
         c.SetController(p);
-        c.SetZone(ZoneType.Battlefield);
         c.ClearSummoningSickness();
         foreach (var (k, pct) in options)
         {
@@ -37,7 +38,7 @@ public class CombatDeclarationRulesPropertyTests
                 ? new KeywordAbility(k, c, p, arg: 3)
                 : new KeywordAbility(k, c, p));
         }
-        p.Zones.Battlefield.AddCard(c);
+        game.Place(p, c);
         return c;
     }
 
@@ -97,12 +98,13 @@ public class CombatDeclarationRulesPropertyTests
         var boardsWithRequirements = 0;
         for (var board = 0; board < Boards; board++)
         {
-            var alice = new Player("Alice", 20);
-            var bob = new Player("Bob", 20);
+            using var game = new TestGame();
+            var alice = game.Alice;
+            var bob = game.Bob;
             var attackers = Enumerable.Range(0, rng.Next(1, 4))
-                .Select(i => (Permanent)Make(alice, $"A{i}", rng, AttackerKeywords)).ToList();
+                .Select(i => (Permanent)Make(game, alice, $"A{i}", rng, AttackerKeywords)).ToList();
             var blockers = Enumerable.Range(0, rng.Next(1, 6))
-                .Select(i => (Permanent)Make(bob, $"B{i}", rng, BlockerKeywords)).ToList();
+                .Select(i => (Permanent)Make(game, bob, $"B{i}", rng, BlockerKeywords)).ToList();
 
             var plans = AllBlockPlans(attackers, blockers).ToList();
             var legalByRestriction = plans.Where(p => BruteRestrictionsOk(p, attackers)).ToList();
@@ -138,12 +140,13 @@ public class CombatDeclarationRulesPropertyTests
         var rng = new System.Random(3727);
         for (var board = 0; board < 40; board++)
         {
-            var alice = new Player("Alice", 20);
-            var bob = new Player("Bob", 20);
+            using var game = new TestGame();
+            var alice = game.Alice;
+            var bob = game.Bob;
             var attackers = Enumerable.Range(0, rng.Next(3, 5))
-                .Select(i => (Permanent)Make(alice, $"A{i}", rng, AttackerKeywords)).ToList();
+                .Select(i => (Permanent)Make(game, alice, $"A{i}", rng, AttackerKeywords)).ToList();
             var blockers = Enumerable.Range(0, rng.Next(4, 7))
-                .Select(i => (Permanent)Make(bob, $"B{i}", rng, BlockerKeywords)).ToList();
+                .Select(i => (Permanent)Make(game, bob, $"B{i}", rng, BlockerKeywords)).ToList();
 
             var plans = AllBlockPlans(attackers, blockers).ToList();
             var max = plans.Where(p => BruteRestrictionsOk(p, attackers)).Max(BruteObeyed);
@@ -159,47 +162,60 @@ public class CombatDeclarationRulesPropertyTests
         }
     }
 
-    private static (List<Permanent> Attackers, List<Permanent> Blockers) ManyLures(int lures, int menaceLures, int blockers)
+    private (List<Permanent> Attackers, List<Permanent> Blockers) ManyLures(int lures, int menaceLures, int blockers)
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var none = Array.Empty<(string, int)>();
         var attackers = new List<Permanent>();
         for (var i = 0; i < lures; i++)
         {
-            var a = Make(alice, $"A{i}", new System.Random(i), none);
+            var a = Make(_game, alice, $"A{i}", new System.Random(i), none);
             a.AddAbility(new KeywordAbility("MustBeBlockedByAllAble", a, alice));
             if (i < menaceLures) a.AddAbility(new KeywordAbility("Menace", a, alice));
             attackers.Add(a);
         }
-        var bs = Enumerable.Range(0, blockers).Select(i => (Permanent)Make(bob, $"B{i}", new System.Random(i), none)).ToList();
+        var bs = Enumerable.Range(0, blockers).Select(i => (Permanent)Make(_game, bob, $"B{i}", new System.Random(i), none)).ToList();
         return (attackers, bs);
     }
 
-    /// <summary>#3727 — 20 Lure-style attackers against 20 blockers: the
-    /// maximum, the check and the repair together take under 50 ms (the
-    /// subset search took over a minute), and every blocker must block.</summary>
+    /// <summary>#3794 — the same board, and one where all 20 need two blockers:
+    /// the search for the maximum stays polynomial. Counted in work, not time:
+    /// a search of every subset of the attackers matches over a million sets.</summary>
+    [Theory]
+    [InlineData(3)]
+    [InlineData(20)]
+    public void Blocks_TwentyLureAttackers_TheSearchStaysPolynomial(int menaceLures)
+    {
+        const int Lures = 20, Blockers = 20;
+        var (attackers, blockers) = ManyLures(Lures, menaceLures, Blockers);
+        var work = new CombatDeclarationRules.BlockSearchWork();
+
+        CombatDeclarationRules.CountedMaxBlockRequirements(attackers, blockers, work).Should().Be(Blockers);
+
+        work.Matchings.Should().BeInRange(1, Lures * Lures, "the sets of attackers tried grow with their square at most");
+        work.Steps.Should().BeInRange(1, Lures * Lures * Blockers * Blockers, "each matching is itself polynomial");
+    }
+
+    /// <summary>#3727 — 20 Lure-style attackers against 20 blockers: every
+    /// blocker must block. The maximum, the check and the repair together are
+    /// polynomial (the subset search took over a minute); their time is held
+    /// only as a benchmark (#3794).</summary>
     [Fact]
-    public void Blocks_TwentyLureAttackersAgainstTwentyBlockers_AreFast()
+    [Trait("Category", "Benchmark")]
+    public void Blocks_TwentyLureAttackersAgainstTwentyBlockers_EveryBlockerBlocks()
     {
         var (attackers, blockers) = ManyLures(20, menaceLures: 3, blockers: 20);
         var none = new BlockPlan(Array.Empty<BlockerDeclaration>());
-        long best = long.MaxValue;
-        for (var run = 0; run < 3; run++)
+        Majik.TestSupport.Benchmark.Within(TimeSpan.FromMilliseconds(500), () =>
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
             var max = CombatDeclarationRules.MaxBlockRequirements(attackers, blockers, null);
             var reason = CombatDeclarationRules.ValidateBlocks(none, attackers, blockers, null);
             var repaired = CombatDeclarationRules.RepairBlocks(none, attackers, blockers, null);
-            sw.Stop();
-            best = Math.Min(best, sw.ElapsedMilliseconds);
             max.Should().Be(20, "each of the 20 blockers can block a Lure-style attacker");
             reason.Should().NotBeNull("blocking nothing obeys none of the 20 requirements");
             CombatDeclarationRules.ValidateBlocks(repaired, attackers, blockers, null).Should().BeNull();
-        }
-        // 500 ms, not 50: a loaded CI runner took 59 ms, while the subset
-        // enumeration this guards against takes seconds.
-        best.Should().BeLessThan(500, "the search no longer enumerates every subset of the attackers");
+        });
     }
 
     /// <summary>#3727 — more than 20 Lure-style attackers: none is ignored.
@@ -225,14 +241,13 @@ public class CombatDeclarationRulesPropertyTests
     [Fact]
     public void MinBlockers_OfACreatureThatLostItsAbilities_IsOne()
     {
-        var alice = new Player("Alice", 20);
-        var svc = new Majik.Core.Effects.ContinuousEffectsService();
-        var troll = new Creature("Troll", "{5}{B}{B}", 6, 5) { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield, ActiveEffects = svc };
+        var alice = _game.Alice;
+        var svc = _game.Services.Effects;
+        var troll = _game.Place(alice, new Creature("Troll", "{5}{B}{B}", 6, 5) { Owner = alice, Controller = alice, ActiveEffects = svc });
         troll.AddAbility(new KeywordAbility("CantBeBlockedExceptByMinBlockers", troll, alice, arg: 3));
         CombatDeclarationRules.MinBlockers(troll).Should().Be(3);
 
-        var humility = new Enchantment("Humility", "{2}{W}{W}") { Owner = alice, Controller = alice, Zone = ZoneType.Battlefield };
-        svc.Register(new Majik.Core.Effects.LoseAllAbilitiesEffect(humility, new[] { troll }));
+        svc.Register(Majik.Core.Effects.AbilityEffects.LoseAll(troll));
         CombatDeclarationRules.MinBlockers(troll).Should().Be(1, "it lost \"can't be blocked except by three or more creatures\"");
     }
 
@@ -249,11 +264,12 @@ public class CombatDeclarationRulesPropertyTests
         var rng = new System.Random(5081);
         for (var board = 0; board < Boards; board++)
         {
-            var alice = new Player("Alice", 20);
-            var bob = new Player("Bob", 20);
+            using var game = new TestGame();
+            var alice = game.Alice;
+            var bob = game.Bob;
             var players = new[] { alice, bob };
             var eligible = Enumerable.Range(0, rng.Next(1, 6))
-                .Select(i => (Permanent)Make(alice, $"C{i}", rng, AttackKeywords)).ToList();
+                .Select(i => (Permanent)Make(game, alice, $"C{i}", rng, AttackKeywords)).ToList();
 
             bool RestrictionsOk(CombatPlan p) =>
                 !(p.Attackers.Count == 1 && p.Attackers[0].Attacker.Abilities.OfType<KeywordAbility>().Any(k => k.Keyword == "CantAttackAlone"));
@@ -269,10 +285,10 @@ public class CombatDeclarationRulesPropertyTests
             foreach (var plan in plans)
             {
                 var expected = RestrictionsOk(plan) && Obeyed(plan) == max;
-                var reason = CombatDeclarationRules.ValidateAttacks(plan, eligible, alice, bob, players, null, null);
+                var reason = CombatDeclarationRules.ValidateAttacks(plan, eligible, alice, players, null, null);
                 (reason is null).Should().Be(expected, $"board {board}: {reason}");
-                var repaired = CombatDeclarationRules.RepairAttacks(plan, eligible, alice, bob, players, null, null);
-                CombatDeclarationRules.ValidateAttacks(repaired, eligible, alice, bob, players, null, null)
+                var repaired = CombatDeclarationRules.RepairAttacks(plan, eligible, alice, players, null, null);
+                CombatDeclarationRules.ValidateAttacks(repaired, eligible, alice, players, null, null)
                     .Should().BeNull($"board {board}: the repair must be legal");
             }
         }
@@ -284,23 +300,27 @@ public class CombatDeclarationRulesPropertyTests
         // CR 508.1d — a requirement never obliges paying a cost: when the only
         // possible companion could attack only through a tax, the lone
         // must-attack creature that can't attack alone may stay home.
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
+        var alice = _game.Alice;
+        var bob = _game.Bob;
         var rng = new System.Random(1);
-        var flunkies = Make(alice, "Flunkies", rng, Array.Empty<(string, int)>());
+        var flunkies = Make(_game, alice, "Flunkies", rng, Array.Empty<(string, int)>());
         flunkies.AddAbility(new KeywordAbility("AttacksEachCombat", flunkies, alice));
         flunkies.AddAbility(new KeywordAbility("CantAttackAlone", flunkies, alice));
-        var bears = Make(alice, "Bears", rng, Array.Empty<(string, int)>());
+        var bears = Make(_game, alice, "Bears", rng, Array.Empty<(string, int)>());
         var registry = new AttackRestrictionRegistry();
-        var tax = PayPerAttackerRestriction.FlatMana(bob, Majik.Core.ValueObjects.ManaCost.Parse("{2}"));
-        registry.Register(tax);
-        tax.MarkPaid(flunkies); // Flunkies may attack for free; Bears only through the tax.
+        registry.Register(new TaxOn(bears)); // Flunkies may attack for free; Bears only through the tax.
         var eligible = new Permanent[] { flunkies, bears };
         var players = new[] { alice, bob };
 
         CombatDeclarationRules.MustAttack(eligible, alice, players, null, registry).Should().Equal(flunkies);
         CombatDeclarationRules.MaxAttackRequirements(eligible, alice, players, null, registry).Should().Be(0);
-        CombatDeclarationRules.ValidateAttacks(CombatPlan.None, eligible, alice, bob, players, null, registry).Should().BeNull();
+        CombatDeclarationRules.ValidateAttacks(CombatPlan.None, eligible, alice, players, null, registry).Should().BeNull();
+    }
+
+    private sealed class TaxOn(Permanent taxed) : AttackRestriction
+    {
+        public override bool Protects(object defender) => true;
+        public override int CostToAttack(Permanent attacker, object defender) => ReferenceEquals(attacker, taxed) ? 2 : 0;
     }
 
     private static string Describe(BlockPlan p) =>

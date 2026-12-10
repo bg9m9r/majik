@@ -19,7 +19,7 @@ namespace Majik.Core.Tests.CardData;
 ///   Creature — Serpent 5/5.
 ///   This spell costs {1} less to cast for each instant and sorcery card in
 ///   your graveyard.
-///   Ward {3}.
+///   Ward {2}.
 ///
 /// Covers:
 ///   - Card identity (Serpent 5/5, {6}{U}{U}, owner / controller).
@@ -27,9 +27,9 @@ namespace Majik.Core.Tests.CardData;
 ///   - Cost reduction at 0 / 4 / 6 / 10 instants+sorceries in the caster's
 ///     graveyard (floor at the two blue pips per CR 117.7c).
 ///   - Non-instant/sorcery cards in graveyard do not reduce.
-///   - Ward {3} keyword marker attached + <see cref="TolarianTerrorFactory.BuildWardEffect"/>
+///   - Ward {2} keyword marker attached + <see cref="TolarianTerrorFactory.BuildWardEffect"/>
 ///     exposes a bound <see cref="Majik.Core.Keywords.WardEffect"/> with
-///     the printed {3} cost.
+///     the printed {2} cost.
 /// </summary>
 public class TolarianTerrorTests
 {
@@ -147,18 +147,18 @@ public class TolarianTerrorTests
     }
 
     // -----------------------------------------------------------------------
-    // Ward {3}
+    // Ward {2}
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void TolarianTerror_BuildWardEffect_ExposesPrinted3Cost()
+    public void TolarianTerror_BuildWardEffect_ExposesPrinted2Cost()
     {
         var terror = TolarianTerrorFactory.Create(_alice);
         var ward = TolarianTerrorFactory.BuildWardEffect(terror);
 
         ward.Source.Should().BeSameAs(terror);
-        ward.Cost.Generic.Should().Be(3,
-            "Ward {3} — 3 generic");
+        ward.Cost.Generic.Should().Be(2,
+            "Ward {2} — 2 generic");
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

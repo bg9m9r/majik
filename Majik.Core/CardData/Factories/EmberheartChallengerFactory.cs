@@ -51,8 +51,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Majik.Core.Stack.IStackObject.Controller"/> on the event's
 ///   stack object (the casting spell or activated/triggered ability) —
 ///   <see cref="TargetsChosenEvent"/> is published by both
-///   <see cref="Majik.Core.Services.SpellCaster"/> and
-///   <see cref="Majik.Core.Services.AbilityActivator"/>, so "spell or
+///   <c>CastPipeline</c> and
+///   <see cref="Majik.Core.Game.Activating.ActivationPipeline"/>, so "spell or
 ///   ability" is covered automatically (same attachment point as
 ///   <see cref="NaduWingedWisdomFactory"/>). The once-per-turn cap mirrors
 ///   Nadu's per-turn counter reset by a <see cref="TurnStartedEvent"/>
@@ -166,7 +166,7 @@ public static class EmberheartChallengerFactory
 
             // "you control" — the spell or ability must be controlled by
             // Emberheart's controller (CR 109.5 / 603.6c). TargetsChosenEvent
-            // is published by both SpellCaster and AbilityActivator, so this
+            // is published by both CastPipeline and ActivationPipeline, so this
             // covers "a spell or ability you control" uniformly.
             if (!ReferenceEquals(e.StackObject.Controller, card.Controller)) return false;
 
@@ -192,7 +192,7 @@ public static class EmberheartChallengerFactory
             "Valiant — exile the top card of your library; until end of turn you may play that card",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 var top = controller.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return; // empty library — exile finds nothing (CR 701.20)

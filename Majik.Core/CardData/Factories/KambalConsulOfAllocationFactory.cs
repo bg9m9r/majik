@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -103,9 +104,7 @@ public static class KambalConsulOfAllocationFactory
         // single-element array so the resolve body can route the
         // life-loss to the correct player (Eidolon-style closure).
         // ----------------------------------------------------------------
-        var pendingCaster = new Player?[] { null };
-
-        var condition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
+        var condition = new EventTriggerCondition<SpellCastEvent>((e, ability) =>
         {
             var caster = e.Spell.Controller;
             if (caster is null) return false;
@@ -119,23 +118,22 @@ public static class KambalConsulOfAllocationFactory
             // Monastery Mentor noncreature triggers).
             if (e.Spell.Card.HasType(CardType.Creature)) return false;
 
-            pendingCaster[0] = caster;
+            (ability as TriggeredAbility)?.SetTriggeringPlayer(caster);
             return true;
         });
 
-        var drainEffect = new Effect(
+        var drainEffect = Effect.WithContext(
             $"{CardName}: opponent loses 2, you gain 2",
-            () =>
+            rc =>
             {
-                var caster = pendingCaster[0];
-                pendingCaster[0] = null;
+                var caster = rc.TriggeringPlayer; // this firing's "that player" (CR 603.2c)
                 if (caster is null) return;
 
                 // CR 119.3 — life loss. Routes through Player.LoseLife
                 // so LifeLostThisTurn ticks (spectacle / revolt observe
                 // the loss). Symmetric gain via Player.GainLife.
-                caster.LoseLife(2);
-                owner.GainLife(2);
+                Fx.LoseLife(caster, 2);
+                Fx.GainLife(owner, 2);
             });
 
         var trigger = new TriggeredAbility(

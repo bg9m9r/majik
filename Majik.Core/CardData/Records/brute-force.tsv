@@ -1,0 +1,4 @@
+card	line	proved by	text
+Brute Force	hash	93a9dee409d7bf1b	
+Brute Force	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{R} Instant
+Brute Force	1	family:target-creature-gets(+3/+3)	Target creature gets +3/+3 until end of turn.

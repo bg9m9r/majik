@@ -26,17 +26,17 @@ public class ManaCostBraceTests
     public void RemainingAfter_TheColouredPipsTakeTheirColour_AndTheRestPaysGeneric()
     {
         var cost = ManaCost.Parse("{2}{R}{G}");
-        cost.RemainingAfter(ManaPool.Empty).Should().Be("{2}{R}{G}");
-        cost.RemainingAfter(ManaPool.Empty.AddColored(red: 1)).Should().Be("{2}{G}");
-        cost.RemainingAfter(ManaPool.Empty.AddColored(red: 2)).Should().Be("{1}{G}", "the second R pays generic");
-        cost.RemainingAfter(ManaPool.Empty.AddColored(red: 1, green: 1, generic: 2)).Should().Be("{0}");
+        cost.RemainingAfter(ManaCounts.None).Should().Be("{2}{R}{G}");
+        cost.RemainingAfter(ManaCounts.None.AddColored(red: 1)).Should().Be("{2}{G}");
+        cost.RemainingAfter(ManaCounts.None.AddColored(red: 2)).Should().Be("{1}{G}", "the second R pays generic");
+        cost.RemainingAfter(ManaCounts.None.AddColored(red: 1, green: 1, colorless: 2)).Should().Be("{0}");
     }
 
     [Fact]
     public void RemainingAfter_AColorlessPip_NeedsColorlessMana()
     {
         var cost = ManaCost.Parse("{1}{C}");
-        cost.RemainingAfter(ManaPool.Empty.AddColored(red: 2)).Should().Be("{C}");
-        cost.RemainingAfter(ManaPool.Empty.AddColored(colorless: 1)).Should().Be("{1}");
+        cost.RemainingAfter(ManaCounts.None.AddColored(red: 2)).Should().Be("{C}");
+        cost.RemainingAfter(ManaCounts.None.AddColored(colorless: 1)).Should().Be("{1}");
     }
 }

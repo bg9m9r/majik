@@ -10,7 +10,9 @@ using Majik.Core.Events;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Services;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -53,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   from <paramref name="attackTargetResolver"/> (default: the first
 ///   attacker controlled by Inti's controller). The +1/+1 counter buffs P/T
 ///   through layer 7c (<see cref="ContinuousEffectsService"/>, CR 613.4),
-///   and the Trample grant is a <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+///   and the Trample grant is a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 ///   on the target's <see cref="Creature.ActiveEffects"/>.
 ///
 ///   The discard itself is a real Hand → Graveyard move, so it ALSO fires
@@ -149,7 +151,7 @@ public static class IntiSeneschalOfTheSunFactory
         IEventBus? eventBus,
         TriggerManager? triggers,
         ContinuousEffectsService? effects,
-        Func<Majik.Core.Combat.Combat, Creature?>? attackTargetResolver = null,
+        Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver = null,
         Func<bool>? mayDiscard = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -175,14 +177,14 @@ public static class IntiSeneschalOfTheSunFactory
         Creature card,
         Player owner,
         ContinuousEffectsService? effects,
-        Func<Majik.Core.Combat.Combat, Creature?>? attackTargetResolver,
+        Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver,
         Func<bool>? mayDiscard,
         TriggerManager? triggers)
     {
         // Capture the combat from the triggering event so the resolve body
         // can read the declared attackers (CR 603.2 — a triggered ability is
         // associated with the specific event that triggered it).
-        Majik.Core.Combat.Combat? capturedCombat = null;
+        Majik.Core.Combat.CombatState? capturedCombat = null;
 
         var condition = new EventTriggerCondition<AttackersDeclaredEvent>((e, _) =>
         {
@@ -211,7 +213,8 @@ public static class IntiSeneschalOfTheSunFactory
             effects: new IEffect[] { attackEffect },
             // CR 113.6 — Inti's attack trigger functions only from the
             // battlefield.
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Inti, Seneschal of the Sun: discard a card?", BotIntent.None));
 
         card.AddAbility(attackTrigger);
         triggers?.RegisterTriggeredAbility(attackTrigger);
@@ -219,15 +222,15 @@ public static class IntiSeneschalOfTheSunFactory
 
     private static async ValueTask ResolveAttackTriggerAsync(
         ResolutionContext rc,
-        Majik.Core.Combat.Combat? combat,
+        Majik.Core.Combat.CombatState? combat,
         Creature card,
         Player owner,
         ContinuousEffectsService? effects,
-        Func<Majik.Core.Combat.Combat, Creature?>? attackTargetResolver,
+        Func<Majik.Core.Combat.CombatState, Creature?>? attackTargetResolver,
         Func<bool>? mayDiscard)
     {
         if (combat == null) return;
-        var controller = card.Controller ?? owner;
+        var controller = rc.You(card);
         if (!controller.Zones.Hand.GetCards().Any()) return; // nothing to discard.
 
         // "You may discard a card." CR 701.9a. A supplied chooser is the
@@ -273,42 +276,39 @@ public static class IntiSeneschalOfTheSunFactory
 
                         // CR 122.1 — put a +1/+1 counter. Buffs P/T through
                         // layer 7c when the target has a layers service bound.
-                        target.Counters.Add(CounterType.PlusOnePlusOne);
+                        CountersService.Add(target, CounterType.PlusOnePlusOne);
 
                         // CR 702.19 / 514.2 — gains trample until end of turn.
                         var layers = target.ActiveEffects ?? effects;
-                        layers?.Register(new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+                        layers?.Register(AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
                     }),
                 },
-                new[] { AttackingCreatureRequest(combat) })).ConfigureAwait(false);
+                new[] { AttackingCreatureRequest() })).ConfigureAwait(false);
     }
 
     /// <summary>CR 115.1 / 506.4 — "target attacking creature": a creature
     /// still attacking in this combat.</summary>
-    private static TargetRequest AttackingCreatureRequest(Majik.Core.Combat.Combat combat) => new(
-        Description: "Put a +1/+1 counter on target attacking creature",
-        MinTargets: 1,
-        MaxTargets: 1,
-        LegalCandidates: Array.Empty<object>(),
-        Intent: BotIntent.Buff,
-        CandidateGatherer: _ => combat.Attackers
-            .Select(a => a?.Creature)
-            .OfType<Creature>()
-            .Where(c => c.Zone == ZoneType.Battlefield)
-            .Cast<object>()
-            .ToList());
+    private static TargetRequest AttackingCreatureRequest() => TargetRequest.For(
+        TargetSpec.Matching(
+            "Put a +1/+1 counter on target attacking creature",
+            static view => Majik.Core.Combat.CombatStatus.AttackingCreatures(view.Viewer)
+                .OfType<Creature>()
+                .Where(c => c.Zone == ZoneType.Battlefield)
+                .Cast<object>()
+                .ToList()),
+        BotIntent.Buff);
 
-    private static Creature? DefaultAttackTarget(Majik.Core.Combat.Combat combat, Player controller)
+    private static Creature? DefaultAttackTarget(Majik.Core.Combat.CombatState combat, Player controller)
     {
         // v1 fallback "target attacking creature" — first declared attacker
         // the controller controls (same closure-injection posture as
         // Soaring Thought-Thief's mill target).
-        foreach (var atk in combat.Attackers)
+        foreach (var atk in combat.AttackingCreatures())
         {
             // CR 508 — Attacker.Creature is now Permanent-typed (animated
             // manlands may attack); this v1 fallback targets a real attacking
             // CREATURE card, so an animated land attacker is skipped here.
-            if (atk?.Creature is not Creature creature) continue;
+            if (atk is not Creature creature) continue;
             if (ReferenceEquals(creature.Controller, controller)) return creature;
         }
         return null;
@@ -325,7 +325,7 @@ public static class IntiSeneschalOfTheSunFactory
         IEventBus? eventBus,
         TriggerManager? triggers)
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
         {
             // Discards funnel through Hand → Graveyard CardMovedEvents (see
             // Containment Construct / Necropotence). "You discard" — gate to
@@ -333,7 +333,7 @@ public static class IntiSeneschalOfTheSunFactory
             // is the discarder.
             if (e.FromZone != ZoneType.Hand) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;
-            if (!ReferenceEquals(e.Card.Owner, card.Controller ?? owner)) return false;
+            if (!ReferenceEquals(e.ArrivedCard.Owner, card.Controller ?? owner)) return false;
             return true;
         });
 

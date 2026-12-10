@@ -15,6 +15,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -37,22 +38,10 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   {3} less (the deferral being paid down).
 /// </summary>
 [Trait("Color", "R")]
-public class FerventChampionFactoryTests : IDisposable
+public class FerventChampionFactoryTests
 {
     private readonly Player _alice = new("Alice", 20);
     private readonly Player _bob = new("Bob", 20);
-
-    public FerventChampionFactoryTests()
-    {
-        EquipCostReductionEffect.ResetForTests();
-        ZeroEquipCostEffect.ResetForTests();
-    }
-
-    public void Dispose()
-    {
-        EquipCostReductionEffect.ResetForTests();
-        ZeroEquipCostEffect.ResetForTests();
-    }
 
     // -----------------------------------------------------------------------
     // Identity
@@ -104,49 +93,29 @@ public class FerventChampionFactoryTests : IDisposable
     [Fact]
     public void OnAttack_PumpsChosenAttackingKnight_NotItself()
     {
-        var eventBus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(eventBus);
-        var triggers = new TriggerManager(stack, eventBus);
-        var combat = new CombatManager(eventBus);
-        var effects = new ContinuousEffectsService();
+        var game = new TestGame();
+        var champ = game.Place(game.Alice, FerventChampionFactory.Create(game.Alice));
+        var allyKnight = game.Place(game.Alice, new Creature("Knight Ally", "{1}{W}", 2, 2,
+            subtypes: new[] { CardSubtype.Knight }));
+        var idleKnight = game.Place(game.Alice, new Creature("Knight Idle", "{1}{W}", 2, 2,
+            subtypes: new[] { CardSubtype.Knight }));
+        LiveAttack.Declare(game.Alice, game.Bob, champ, allyKnight);
 
-        var champ = FerventChampionFactory.Create(
-            _alice,
-            eventBus: eventBus,
-            triggers: triggers,
-            attackingCreaturesSource: () => combat.CurrentCombat?.Attackers
-                .Select(a => a.Creature).OfType<Creature>().ToList() ?? new List<Creature>());
-        champ.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(champ);
-        champ.SetZone(ZoneType.Battlefield);
-        champ.ClearSummoningSickness();
-
-        // Another attacking Knight you control — a legal pump target.
-        var allyKnight = new Creature("Knight Ally", "{1}{W}", 2, 2,
-            subtypes: new[] { CardSubtype.Knight });
-        allyKnight.SetOwner(_alice);
-        allyKnight.SetController(_alice);
-        allyKnight.ActiveEffects = effects;
-        _alice.Zones.Battlefield.AddCard(allyKnight);
-        allyKnight.SetZone(ZoneType.Battlefield);
-        allyKnight.ClearSummoningSickness();
-
-        combat.StartCombat(_alice);
-        combat.DeclareAttackers(_alice, new[]
-        {
-            new AttackerDeclaration(champ, targetPlayer: _bob),
-            new AttackerDeclaration(allyKnight, targetPlayer: _bob),
-        });
-
-        // The trigger is targeted — choose the ally Knight.
         var attackTrigger = champ.Abilities.OfType<TriggeredAbility>().Single();
+        attackTrigger.TargetRequests[0].CandidatesIn(game.Context(game.Alice), champ)
+            .Should().Equal(new object[] { allyKnight },
+                "another attacking Knight you control: not itself, not a Knight that stayed home");
         attackTrigger.SetChosenTargets(new[] { new object[] { allyKnight } });
 
-        foreach (var eff in attackTrigger.Effects) eff.Execute();
+        using (game.Game.EnterScope())
+        {
+            foreach (var eff in attackTrigger.Effects) eff.Execute();
+        }
 
         allyKnight.GetPower().Should().Be(3, "the chosen attacking Knight gets +1/+0");
         allyKnight.GetToughness().Should().Be(2, "the pump is +1/+0 — toughness unchanged");
         champ.GetPower().Should().Be(1, "Fervent Champion is not pumped by its own 'another target' trigger");
+        idleKnight.GetPower().Should().Be(2);
     }
 
     // -----------------------------------------------------------------------
@@ -166,32 +135,24 @@ public class FerventChampionFactoryTests : IDisposable
         _alice.Zones.Battlefield.AddCard(hammer);
 
         var equip = hammer.Abilities.OfType<EquipActivatedAbility>().Single();
-        equip.SetChosenTargets(new[] { new object[] { champ } });
-
         var mana = equip.Costs.OfType<ManaCostCost>().Single();
-
-        _alice.AddManaToPool(ManaCost.Parse("{4}"));
-        mana.CanPay(_alice).Should().BeFalse("{4} < reduced {5}");
-        _alice.AddManaToPool(ManaCost.Parse("{1}"));
-        mana.CanPay(_alice).Should().BeTrue("Equip {8} reduced by {3} = {5}");
+        mana.CostTargeting(_alice, [[champ]]).ToBraceString().Should().Be("{5}",
+            "Equip {8} reduced by {3} = {5}");
     }
 
     [Fact]
     public void EquipTargetingFerventChampion_OnlyAppliesWhileOnBattlefield()
     {
-        var eventBus = new EventBus();
-        var champ = FerventChampionFactory.Create(_alice, eventBus, triggers: null,
-            attackingCreaturesSource: null);
+        var champ = FerventChampionFactory.Create(_alice);
 
-        // Not on the battlefield yet → reducer inactive.
-        EquipCostReductionEffect.ReductionForTarget(champ).Should().Be(0,
-            "the equip-cost reducer is gated on Fervent Champion being on the battlefield");
+        // Not on the battlefield yet.
+        EquipCostReductionAbility.For(champ, _alice).Should().Be(0,
+            "the static ability works only while Fervent Champion is on the battlefield");
 
-        // Move it onto the battlefield via the zone pipeline so the lifecycle
-        // binder registers.
         champ.Zone = ZoneType.Battlefield;
-        eventBus.Publish(new CardMovedEvent(champ, ZoneType.Hand, ZoneType.Battlefield));
-        EquipCostReductionEffect.ReductionForTarget(champ).Should().Be(3,
-            "on the battlefield the {3}-less reduction is active for Fervent Champion as the equip target");
+        _alice.Zones.Battlefield.AddCard(champ);
+        EquipCostReductionAbility.For(champ, _alice).Should().Be(3);
+        EquipCostReductionAbility.For(champ, _bob).Should().Be(0,
+            "\"equip abilities you activate\": only its controller's (CR 109.5)");
     }
 }

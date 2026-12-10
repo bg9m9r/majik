@@ -113,34 +113,28 @@ public static class NarcomoebaFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(ctx, zoneService);
                 // CR 608.2b — re-check the zone at resolution. If the
                 // card has already left the graveyard, the effect no-ops.
-                if (card.Zone != ZoneType.Graveyard) return;
-                if (!owner.Zones.Graveyard.GetCards().Contains(card)) return;
+                if (!ctx.SourceIsStillThatCard(card, ZoneType.Graveyard)) return;
+                if (!card.Owner!.Zones.Graveyard.GetCards().Contains(card)) return;
 
-                // "You may" — consult agent when wired; else auto-accept.
-                if (agent != null)
-                {
-                    var yes = (await agent.ChooseOptionalAsync(
-                        "Put Narcomoeba onto the battlefield?",
-                        BotIntent.Reanimate, CardName).ConfigureAwait(false));
-                    if (!yes) return;
-                }
+                // CR 603.5 — "you may" is asked by the trigger itself as it resolves
+                // (OptionalTriggerBinder, #4141); a no never reaches this body.
 
                 if (zoneServiceInPlay != null)
                 {
                     // CR 603.6a — ETB triggers + replacements fire.
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, owner);
+                    zoneServiceInPlay.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, card.Owner!);
                 }
                 else
                 {
-                    owner.Zones.Graveyard.RemoveCard(card);
-                    owner.Zones.Battlefield.AddCard(card);
+                    card.Owner!.Zones.Graveyard.RemoveCard(card);
+                    card.Owner!.Zones.Battlefield.AddCard(card);
                     card.SetZone(ZoneType.Battlefield);
-                    card.SetController(owner);
+                    card.SetController(card.Owner!);
                 }
             });
 
         var millCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
-            ReferenceEquals(e.Card, card)
+            ReferenceEquals(e.ArrivedCard, card)
             && e.FromZone == ZoneType.Library
             && e.ToZone == ZoneType.Graveyard);
 

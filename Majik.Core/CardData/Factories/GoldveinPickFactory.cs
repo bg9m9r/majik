@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 /// Goldvein Pick is the <see cref="SwordOfFireAndIceFactory"/> shape with a
 /// smaller boost and a different combat payoff:
 /// - <b>Static "equipped creature gets +1/+1"</b> — registered via
-///   <see cref="AttachedBoostEffect"/> at Layer 7c (CR 613 Layer 7c). The
+///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> at Layer 7c (CR 613 Layer 7c). The
 ///   effect reads <see cref="Permanent.AttachedTo"/> dynamically, so
 ///   re-equipping transfers the boost without re-registration. Same shape
 ///   as Sword of Fire and Ice's +2/+2.
@@ -133,7 +133,7 @@ public static class GoldveinPickFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: PowerBoost, toughness: ToughnessBoost));
+                PtEffects.AttachedBoost(card, power: PowerBoost, toughness: ToughnessBoost));
         }
 
         // --------------------------------------------------------------
@@ -176,8 +176,7 @@ public static class GoldveinPickFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

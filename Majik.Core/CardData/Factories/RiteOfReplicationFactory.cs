@@ -6,6 +6,7 @@ using Majik.Core.Costs;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 
@@ -111,8 +112,7 @@ public static class RiteOfReplicationFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("target creature", 1, 1, Array.Empty<object>(),
-                    Intent: BotIntent.Token),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Token),
             },
             EffectFactory: chosen =>
             {
@@ -143,6 +143,8 @@ public static class RiteOfReplicationFactory
 
                         var spec = new TokenFactory.TokenSpec(
                             Name: src.Name,
+                            DefinedPowerToughness: src.CharacteristicPowerToughness,
+                            OwnModifier: src.PowerToughnessModifier,
                             Power: src.BasePower,
                             Toughness: src.BaseToughness,
                             Subtypes: src.Subtypes.ToArray(),

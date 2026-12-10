@@ -167,7 +167,7 @@ public static class WickTheWhorledMindFactory
             $"{CardName}: create a Snail token, or +1/+1 a Snail you control",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 var snail = FirstControlledSnail(controller);
                 if (snail is null)
@@ -216,8 +216,9 @@ public static class WickTheWhorledMindFactory
 
                 // CR 608.2g — the sacrificed Snail's power, captured when the
                 // cost was paid. Null Target / no game context → nothing to do.
-                int power = sacrificeCost.Target is Creature sacrificed
-                    ? sacrificed.Power
+                var paid = rc.CostSacrifice ?? sacrificeCost.Record;
+                int power = paid is not null ? paid.View.Power
+                    : sacrificeCost.Target is { } named ? ObjectViews.Of(named, null).Power
                     : 0;
 
                 if (power > 0 && rc.Game is not null)

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Moaning Wall	hash	a2bab7d306bb1085	
+Moaning Wall	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Zombie Wall 0/5
+Moaning Wall	1	family:combat-keyword(defender)	Defender
+Moaning Wall	2	family:cycling({2})	Cycling {2}

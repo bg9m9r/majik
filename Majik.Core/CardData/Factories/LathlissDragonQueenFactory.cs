@@ -71,7 +71,7 @@ namespace Majik.Core.CardData.Factories;
 ///   snapshots the controller's battlefield creatures at resolution time
 ///   (CR 608.2), filters to the <see cref="CardSubtype.Dragon"/> subtype
 ///   (printed-subtype scope), and registers a
-///   <see cref="PumpUntilEndOfTurnEffect"/>(+1, +0) on each — Layer 7c,
+///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+1, +0) on each — Layer 7c,
 ///   end-of-turn cleanup per CR 514.2. Same primitive as
 ///   <see cref="CastleEmberethFactory"/>'s team pump, restricted to Dragons.
 ///   The pump includes Lathliss herself (she is a Dragon — the printed
@@ -191,7 +191,7 @@ public static class LathlissDragonQueenFactory
             $"{CardName}: create a {TokenPower}/{TokenToughness} red Dragon creature token with flying (CR 111)",
             rc =>
             {
-                var bfController = card.Controller ?? controller;
+                var bfController = rc.You(card);
 
                 // CR 111 / CR 111.4 — 5/5 red flying Dragon token.
                 var spec = new TokenFactory.TokenSpec(
@@ -235,7 +235,7 @@ public static class LathlissDragonQueenFactory
                 // "Dragons you control" includes Lathliss herself (the
                 // wording is not "OTHER Dragons").
                 var dragons = controller.Zones.Battlefield.GetCards()
-                    .OfType<Creature>()
+                    .Creatures()
                     .Where(c => c.HasSubtype(CardSubtype.Dragon))
                     .ToList();
 
@@ -247,7 +247,7 @@ public static class LathlissDragonQueenFactory
 
                     // CR 613.1c Layer 7c — +1/+0 until end of turn.
                     dragon.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(dragon, PumpPower, PumpToughness));
+                        PtEffects.PumpUntilEndOfTurn(dragon, PumpPower, PumpToughness));
                 }
             });
 

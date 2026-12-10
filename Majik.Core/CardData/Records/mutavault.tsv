@@ -1,0 +1,5 @@
+card	line	proved by	text
+Mutavault	hash	1d6e4859162ed08a	
+Mutavault	0	-	(no mana cost) Land
+Mutavault	1	family:tap-for-mana(C)	{T}: Add {C}.
+Mutavault	2	-	{1}: This land becomes a 2/2 creature with all creature types until end of turn. It's still a land.

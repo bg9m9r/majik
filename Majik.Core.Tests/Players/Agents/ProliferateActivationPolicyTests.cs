@@ -1,3 +1,4 @@
+using Majik.Core.Zones;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
@@ -7,6 +8,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Players.Agents;
 
@@ -19,15 +21,16 @@ namespace Majik.Core.Tests.Players.Agents;
 /// </summary>
 public sealed class ProliferateActivationPolicyTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private Player[] Players => new[] { _alice, _bob };
 
     private ActivatedAbility YawgmothsProliferate()
     {
         var yawg = YawgmothFactory.Create(_alice);
         yawg.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(yawg);
+        _game.Place(_alice, yawg);
         return yawg.Abilities.OfType<ActivatedAbility>().Single(a => a.Costs.Any(c => c is DiscardACardCost));
     }
 
@@ -36,19 +39,19 @@ public sealed class ProliferateActivationPolicyTests
         var c = new Creature(name, "1G", 3, 3);
         c.SetOwner(controller);
         c.SetController(controller);
-        controller.Zones.Battlefield.AddCard(c);
+        _game.Place(controller, c);
         if (kind != null) c.Counters.Add(kind, 1);
         return c;
     }
 
     private void Hand(params ICard[] cards)
     {
-        foreach (var c in cards) _alice.Zones.Hand.AddCard(c);
+        foreach (var c in cards) _game.Place(_alice, c, ZoneType.Hand);
     }
 
     private void LandsInPlay(int n)
     {
-        for (var i = 0; i < n; i++) _alice.Zones.Battlefield.AddCard(new Land("Swamp"));
+        for (var i = 0; i < n; i++) _game.Place(_alice, new Land("Swamp"));
     }
 
     [Fact]
@@ -111,7 +114,7 @@ public sealed class ProliferateActivationPolicyTests
     public void WithoutACardCost_AnyChoiceIsWorthIt()
     {
         var bastion = KarnsBastionFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(bastion);
+        _game.Place(_alice, bastion);
         var ability = bastion.Abilities.OfType<ActivatedAbility>().Single(ProliferateActivationPolicy.OnlyProliferates);
         Creature(_alice, "Grown", CounterType.PlusOnePlusOne);
 

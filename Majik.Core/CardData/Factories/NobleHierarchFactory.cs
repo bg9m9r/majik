@@ -31,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///   battlefield. At trigger-resolution time the factory reads the live
 ///   attackers via the injected <c>attackingCreaturesSource</c> closure.
 ///   If exactly one attacker whose controller is Noble Hierarch's controller
-///   is found, a <see cref="PumpUntilEndOfTurnEffect"/> +1/+1 EOT is
+///   is found, a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> +1/+1 EOT is
 ///   registered on that attacker's <see cref="Creature.ActiveEffects"/>.
 ///   If there are two or more attackers the trigger no-ops (CR 702.90b —
 ///   "attacks alone" means no other attackers from the controller's side).
@@ -94,12 +94,12 @@ public static class NobleHierarchFactory
     public static Creature Create(
         Player owner,
         TriggerManager? triggers,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         var card = new Creature(
             name: CardName,

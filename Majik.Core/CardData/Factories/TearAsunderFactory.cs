@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -43,7 +44,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Unkicked: exile target artifact or enchantment</b> — single 1..1 target
 ///   request, exactly the type filter of <see cref="DisenchantFactory"/>. The
-///   <c>CandidateGatherer</c> walks every player's battlefield for cards with
+///   target filter walks every player's battlefield for cards with
 ///   <see cref="CardType.Artifact"/> or <see cref="CardType.Enchantment"/>
 ///   (CR 700.4 — a permanent may have multiple card types).
 ///
@@ -109,22 +110,19 @@ public static class TearAsunderFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    Description: description,
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    // Live gather candidates from every battlefield. Removal
-                    // intent pushes opponent permanents up in bot ranking.
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => wasKicked
-                            ? !c.HasType(CardType.Land)
-                            : c.HasType(CardType.Artifact)
-                                || c.HasType(CardType.Enchantment))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        description,
+                        wasKicked,
+                        static (view, kicked) => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => kicked
+                                ? !c.HasType(CardType.Land)
+                                : c.HasType(CardType.Artifact)
+                                  || c.HasType(CardType.Enchantment))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: p =>
             {

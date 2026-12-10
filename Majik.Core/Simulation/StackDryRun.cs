@@ -55,7 +55,12 @@ public static class StackDryRun
 
             var copyPlayers = livePlayers.Select(p => sandbox.State.PlayerFor(p)).ToList();
             var before = copyPlayers.SelectMany(p => p.Zones.Graveyard.GetCards()).ToList();
-            copy.Resolve();
+            var agent = new DeterministicBotAgent();
+            var ctx = new Majik.Core.Game.GameContext(copy.Controller, copyPlayers, copy.Controller, 1, null, sandbox.Game.Services.Stack);
+            // A resolution that waits on a choice is not judged (no blocking on a task):
+            // the deterministic agent answers at once, so a threat object completes here.
+            var resolution = copy.ResolveAsync(agent, ctx);
+            if (!resolution.IsCompletedSuccessfully) return false;
             var after = copyPlayers.SelectMany(p => p.Zones.Graveyard.GetCards()).ToHashSet(ReferenceEqualityComparer.Instance);
             return before.Any(c => !after.Contains(c) && c.Zone != ZoneType.Exile);
         }

@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
@@ -97,14 +98,13 @@ public static class ReadTheBonesFactory
                     // when registered; pre-agent default sends both to the
                     // bottom (matches SerumVisionsFactory / PreordainFactory).
                     var peeked = ScryAction.Peek(caster, ScryAmount);
-                    if (peeked.Count > 0)
+                    if (!ScryAction.NothingToSee(caster, ScryAmount, peeked))
                     {
-                        var agent = ctx.AgentFor(caster);
                         ScryAction.ScryDecision decision;
-                        if (agent != null)
+                        if (ctx.Decisions.IsSeated(caster))
                         {
                             // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                            decision = (await agent.ChooseScryDecisionAsync( ctx.Game, peeked).ConfigureAwait(false));
+                            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked).ConfigureAwait(false);
                         }
                         else
                         {
@@ -112,7 +112,7 @@ public static class ReadTheBonesFactory
                                 ToBottom: peeked.ToList(),
                                 TopOrder: Array.Empty<ICard>());
                         }
-                        ScryAction.Apply(caster, peeked.Count, decision);
+                        ScryAction.Apply(caster, ScryAmount, decision);
                     }
 
                     // CR 121.1 — draw 2. Replacement bus per-draw; empty

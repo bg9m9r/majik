@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
+using Majik.Core.Decisions;
 using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -34,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/> as an async ctx-effect. At
 ///   resolution the controller's agent is asked a Yes/No (CR 601.2b — an
 ///   optional "may" action) via
-///   <see cref="IPlayerAgent.ChooseYesNoAsync(Majik.Core.Game.GameContext?, string, string?, System.Threading.CancellationToken)"/>;
+///   <c>ResolutionContext.Decisions</c>;
 ///   on "yes" the controller mills two from their own library (CR 701.13b) via
 ///   <see cref="MillAction.Apply"/>. Self-mill, so the controller is read off the
 ///   source card at resolution (CR 608.2 — resolve under current game state),
@@ -90,13 +91,12 @@ public static class DeathcapMarionetteFactory
             async ctx =>
             {
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
-                var agent = ctx.AgentFor(controller);
-                if (agent == null) return; // no decision-maker → "you may" declines.
+                if (!ctx.Decisions.IsSeated(controller)) return; // no decision-maker → "you may" declines.
 
-                var wantsTo = await agent
-                    .ChooseYesNoAsync(ctx.Game, $"Mill {MillCount} cards?", CardName, ctx.Ct)
+                var wantsTo = await ctx.Decisions
+                    .MayAsync(controller, ctx.Game, $"Mill {MillCount} cards?", BotIntent.Mill, CardName, ctx.Ct)
                     .ConfigureAwait(false);
                 if (!wantsTo) return;
 

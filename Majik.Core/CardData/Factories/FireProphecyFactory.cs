@@ -6,6 +6,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -113,17 +114,7 @@ public static class FireProphecyFactory
                 // CR 115.4 — "target creature": every creature on every
                 // battlefield (CR 301). Bot ranks opponent creatures highest
                 // via the Removal intent.
-                new TargetRequest(
-                    "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(TargetSpec.Creature(), BotIntent.Removal, bringsItsPool: true),
             },
             EffectFactory: chosen =>
             {
@@ -134,7 +125,7 @@ public static class FireProphecyFactory
                     {
                         // CR 608.2b — resolution-time legality re-check: the
                         // target must still be a creature on the battlefield.
-                        if (target is not Creature creature) return;
+                        if (target is not Permanent creature || !creature.IsEffectivelyCreature()) return;
                         if (creature.Zone != ZoneType.Battlefield) return;
                         Fx.DealDamage(creature, Damage);
                     }),
@@ -167,17 +158,10 @@ public static class FireProphecyFactory
         // Bottom of library = append (mirrors AetherGustFactory's bottom path).
         controller.Zones.Hand.RemoveCard(pick);
         controller.Zones.Library.AddCard(pick);
-        pick.SetZone(ZoneType.Library);
 
         // "If you do, draw a card." A single top-of-library draw; an empty
         // library flags the player for SBA loss (CR 704.5b), mirroring
         // IzzetCharmFactory's loot draw.
-        var top = controller.Zones.Library.GetCards().FirstOrDefault();
-        if (top == null)
-        {
-            controller.MarkTriedToDrawFromEmptyLibrary();
-            return;
-        }
-        Fx.CompleteDraw(controller, top);
+        Fx.DrawCards(controller, 1);
     }
 }

@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Api.Tests;
@@ -17,10 +18,11 @@ namespace Majik.Core.Api.Tests;
 /// </summary>
 public class ChoiceCommandRejectionTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private GameContext Ctx() => new(_alice, new[] { _alice }, _alice, 1,
-        Majik.Core.StateMachine.StepStateType.PreCombatMain, new Majik.Core.Stack.Stack());
+        Majik.Core.StateMachine.StepStateType.PreCombatMain, _game.Services.Stack);
 
     private Creature Bear(string name) => new(name, "{1}{G}", 2, 2) { Owner = _alice };
 
@@ -52,10 +54,10 @@ public class ChoiceCommandRejectionTests
         foreach (var bad in new[] { Pick(ChoiceKind.PickN, a.InstanceId), Pick(ChoiceKind.PickN, a.InstanceId, b.InstanceId, c.InstanceId) })
         {
             FluentActions.Invoking(() => agent.Submit(bad))
-                .Should().Throw<InvalidOperationException>().WithMessage("*between 2 and 2*");
+                .Should().Throw<InvalidOperationException>().WithMessage("*chosen, 2 needed*");
         }
         FluentActions.Invoking(() => agent.Submit(Pick(ChoiceKind.PickN, a.InstanceId, a.InstanceId)))
-            .Should().Throw<InvalidOperationException>().WithMessage("*more than once*");
+            .Should().Throw<InvalidOperationException>().WithMessage("*the same option twice*");
         agent.HasPending.Should().BeTrue();
 
         agent.Submit(Pick(ChoiceKind.PickN, c.InstanceId, a.InstanceId));

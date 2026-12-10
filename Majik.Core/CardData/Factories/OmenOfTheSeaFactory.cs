@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Keywords;
@@ -55,7 +56,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps — identical posture to the cited analogues)
 /// - Stack/priority for the ETB trigger and the activated ability is handled by
-///   the engine's TriggerManager / AbilityActivationFlow integration; the
+///   the engine's TriggerManager / ActivationPipeline integration; the
 ///   single-arg dispatcher path attaches abilities structurally and exposes the
 ///   effect bodies for direct execution in unit tests.
 /// - AdditionalCost.Pay for the sacrifice is a no-op stub; the effect closure
@@ -133,13 +134,7 @@ public static class OmenOfTheSeaFactory
 
                 // "Then draw a card." Top-of-library draw; an empty library
                 // flags the SBA-driven loss (CR 104.3c / CR 704.5b).
-                var top = owner.Zones.Library.GetCards().FirstOrDefault();
-                if (top == null)
-                {
-                    owner.MarkTriedToDrawFromEmptyLibrary();
-                    return;
-                }
-                Fx.CompleteDraw(owner, top);
+                await Fx.DrawCardsAsync(owner, 1, ctx).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -178,7 +173,7 @@ public static class OmenOfTheSeaFactory
                 new ManaCostCost(ActivatedManaCost),
                 // CR 701.16a — bus on the SAC COST so the live activation path
                 // (CostPayment -> cost.Pay) publishes PermanentSacrificedEvent.
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { scryEffect });
 
@@ -196,14 +191,13 @@ public static class OmenOfTheSeaFactory
     private static async ValueTask Scry2Async(Player player, ResolutionContext ctx)
     {
         var peeked = ScryAction.Peek(player, ScryAmount);
-        if (peeked.Count == 0) return;
+        if (ScryAction.NothingToSee(player, ScryAmount, peeked)) return;
 
-        var agent = ctx.AgentFor(player);
         ScryAction.ScryDecision decision;
-        if (agent != null)
+        if (ctx.Decisions.IsSeated(player))
         {
             // TODO: drop sync-over-async once IEffect.Execute becomes async.
-            decision = await agent.ChooseScryDecisionAsync(ctx.Game, peeked)
+            decision = await ctx.Decisions.ScryAsync(player, ctx.Game, peeked)
                 .ConfigureAwait(false);
         }
         else
@@ -212,7 +206,7 @@ public static class OmenOfTheSeaFactory
                 ToBottom: peeked.ToList(),
                 TopOrder: Array.Empty<ICard>());
         }
-        ScryAction.Apply(player, peeked.Count, decision);
+        ScryAction.Apply(player, ScryAmount, decision);
     }
 
     /// <summary>
@@ -229,7 +223,7 @@ public static class OmenOfTheSeaFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

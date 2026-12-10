@@ -30,8 +30,40 @@ public sealed record GameStateDto(
     // A prompt addressed to a seat is authoritative regardless of this field:
     // a client must answer a pending prompt for its seat even when this names
     // the other player or is null.
-    Guid? PriorityPlayerId = null);
+    Guid? PriorityPlayerId = null,
+    // #4771 — the format the game is played in, by its GameFormat name
+    // ("Modern", "Commander", ...). The same in every viewer's snapshot. Null
+    // only from constructions predating this field.
+    string? Format = null,
+    // #4771 — CR 903.10a / 704.6c: the combat damage from one commander that
+    // makes a player lose (21). Null in a game without commanders, where no
+    // such rule applies. Compare it with CommanderDamageDto.Damage.
+    int? LethalCommanderDamage = null,
+    // CR 104.2a, 800.4 — the result of the game as it stands: every player's
+    // place, who has left, how and on which turn, and the winner once there is
+    // one. The same in every viewer's snapshot. Null only from a construction
+    // that predates it.
+    StandingDto? Standing = null);
 
+/// <summary>
+/// CR 104.2a, 800.4 — the standing of a game of two to five players. While the
+/// game is played, the players still in it share place 1 and
+/// <see cref="WinnerId"/> is null; once one player is left that player is the
+/// winner. Null with nobody left is a draw (CR 104.4a).
+/// </summary>
+/// <param name="Rows">Every seated player, best place first; within a place, in seat order.</param>
+public sealed record StandingDto(IReadOnlyList<StandingRowDto> Rows, Guid? WinnerId);
+
+/// <summary>One player's row of a <see cref="StandingDto"/>.</summary>
+/// <param name="Place">1 for the best place; players who left at the same time share one.</param>
+/// <param name="Left">How the player left the game: <c>Lost</c> (CR 104.3),
+/// <c>Conceded</c> (CR 104.3a) or <c>Draw</c> (CR 104.4); null while they are in it.</param>
+/// <param name="LeftOnTurn">The turn they left on; null while they are in the game.</param>
+public sealed record StandingRowDto(Guid PlayerId, int Place, string? Left, int? LeftOnTurn);
+
+/// <summary>One player of the game. Every per-player value is here, in the
+/// <see cref="GameStateDto.Players"/> entry with that player's
+/// <see cref="Id"/>, and has the same shape for two players and for five.</summary>
 public sealed record PlayerDto(
     Guid Id,
     string Name,
@@ -42,7 +74,66 @@ public sealed record PlayerDto(
     ZoneDto Battlefield,
     ZoneDto Graveyard,
     ZoneDto Library,
-    ZoneDto Exile);
+    ZoneDto Exile,
+    // #4771 — CR 408.1: the player's command zone. Public (CR 400.2): every
+    // viewer gets the same cards. In a Commander game it holds the player's
+    // commanders while they are there (CR 903.6); a client draws it beside the
+    // player's other zones. Empty in most other games; null only from
+    // constructions predating this field.
+    ZoneDto? Command = null,
+    // #4771 — CR 903.3: the commanders this player began the game with, one,
+    // or two with a partner ability (CR 702.124), in the order the deck named
+    // them. Empty in a game without commanders; null only from constructions
+    // predating this field.
+    IReadOnlyList<CommanderDto>? Commanders = null,
+    // #4771 — CR 903.10a: the combat damage each commander of the game has
+    // dealt to THIS player, one entry per commander (every player's, this
+    // player's own included: a commander can deal it to its owner), in the
+    // order of GameStateDto.Players and of each player's Commanders. An entry
+    // with no damage has Damage 0. A player who has taken
+    // GameStateDto.LethalCommanderDamage or more from one commander loses
+    // (CR 704.6c), whatever their life total. Empty in a game without
+    // commanders; null only from constructions predating this field.
+    IReadOnlyList<CommanderDamageDto>? CommanderDamage = null);
+
+/// <summary>
+/// #4771 — CR 903.3: one commander, on its owner's
+/// <see cref="PlayerDto.Commanders"/>. Being a commander belongs to the card,
+/// so the entry stays the same wherever the card is.
+/// </summary>
+/// <param name="CardId">The commander card's id: the
+/// <see cref="CardSnapshotDto.InstanceId"/> its snapshot has in every zone the
+/// viewer can see it in, and the key of <see cref="CommanderDamageDto.CommanderId"/>.</param>
+/// <param name="Name">The card's name as the game began (public: it started
+/// face up in the command zone, CR 903.6), so a client can name the commander
+/// while the card is in a hidden zone.</param>
+/// <param name="ColorIdentity">CR 903.4 — its colour identity, fixed as the
+/// game began (CR 903.4a): "White", "Blue", "Black", "Red", "Green" in that
+/// order; empty for a colourless identity.</param>
+/// <param name="CastsFromCommandZone">CR 903.8 — how often its owner has cast
+/// it from the command zone this game.</param>
+/// <param name="CommandZoneCastTax">CR 903.8 — the additional cost its owner's
+/// next cast of it from the command zone has, in brace form: <c>"{0}"</c>
+/// before the first such cast, then <c>"{2}"</c>, <c>"{4}"</c>, ... It is
+/// part of that cast's total cost, which the cast option carries
+/// (<see cref="CastOptionDto.ManaCost"/>); shown here so the tax is readable
+/// when no cast is offered.</param>
+public sealed record CommanderDto(
+    Guid CardId,
+    string Name,
+    IReadOnlyList<string> ColorIdentity,
+    int CastsFromCommandZone,
+    string CommandZoneCastTax);
+
+/// <summary>
+/// #4771 — CR 903.10a: the combat damage one commander has dealt to the player
+/// whose <see cref="PlayerDto.CommanderDamage"/> lists it, over the whole game.
+/// The total belongs to the card: it carries across zone changes and control
+/// changes.
+/// </summary>
+/// <param name="CommanderId">The commander: <see cref="CommanderDto.CardId"/>.</param>
+/// <param name="Damage">The total so far; 0 when it has dealt none.</param>
+public sealed record CommanderDamageDto(Guid CommanderId, int Damage);
 
 /// <summary>
 /// CR 115 — a PLAYER offered as a legal target on a targets prompt (Lightning
@@ -154,9 +245,117 @@ public sealed record CardSnapshotDto(
     // ("Elf", "Assembly-Worker"), for a permanent that chooses one (Plague
     // Engineer). Public: the choice is announced. Null when the permanent
     // chooses none, or off the battlefield.
-    string? ChosenCreatureType = null);
+    string? ChosenCreatureType = null,
+    // #4156 — false when the engine does not implement the card, so it can't
+    // be cast or played (a client greys it out). True for every other card.
+    bool IsPlayable = true,
+    // #4156 — why the card is refused ("Faithless Looting is not implemented
+    // in full: ..."). Set only when IsPlayable is false; null otherwise.
+    string? NotPlayableReason = null,
+    // #3983 — the card name chosen as this permanent entered (Pithing Needle,
+    // Meddling Mage, CR 614.12). Public: the choice is announced. Null when the
+    // permanent chooses none, or off the battlefield.
+    string? ChosenCardName = null,
+    // zone fan (#4397) — CR 400.2: the zone a card is in (the ZoneType name:
+    // "Library", "Hand", "Battlefield", "Graveyard", "Exile", "Stack",
+    // "Command", "Sideboard") and its owner's player id. Both are public even
+    // when the card itself is hidden, so a client can open the right pile.
+    // Null only from constructions predating these fields (and OwnerId for a
+    // card with no owner).
+    string? Zone = null,
+    Guid? OwnerId = null,
+    // majik.client#52 — what the refused card is missing, in plain words for
+    // a player, as one sentence that names neither the card nor an item
+    // ("Dash is not supported yet."). A client shows it beside the card;
+    // NotPlayableReason stays the full reason. Set only when IsPlayable is
+    // false; null otherwise.
+    string? NotPlayableSummary = null,
+    // #4771 — CR 903.3: true when the card is a commander, in every zone the
+    // viewer can see it in (command zone, battlefield, stack, graveyard,
+    // exile, a hand the viewer may see). The designation belongs to the card,
+    // so it follows it through zone changes and control changes; a copy of a
+    // commander is not one. A face-down permanent or a card exiled face down
+    // (and its FaceDownCard) is marked only for a player who may look at it
+    // (CR 708.2, 406.3). False for a card the viewer may not look at, the
+    // "(hidden)" placeholder included, and in a game without commanders.
+    bool IsCommander = false,
+    // #5351 — every keyword of Keywords and UnprovenKeywords once more, with where
+    // it comes from: native (printed, or copied by a copy effect, CR 707.2) or
+    // added by an effect (CR 613.1f). Same names, Keywords first, then
+    // UnprovenKeywords. Additive: Keywords and UnprovenKeywords are unchanged
+    // for older clients. Null only from constructions predating this field.
+    IReadOnlyList<KeywordDto>? KeywordDetails = null);
 
-public sealed record AbilityDto(string Kind, string Description, Guid? Id = null);
+/// <summary>
+/// #5351 — one keyword of a card and where it comes from (CR 613.1f, 707.2).
+/// A keyword is native when it is one of the object's copiable values: printed
+/// on the card, or copied by a copy effect. Anything else is added: a layer 6
+/// effect (equipment, an aura, an anthem, "gains flying until end of turn", a
+/// granting permanent such as Agatha's Soul Cauldron), a keyword counter (added
+/// by the permanent that has it), or an exception of a copy effect (CR 707.9b).
+/// A keyword that is printed and also granted is native.
+/// </summary>
+/// <param name="Name">The name as <see cref="CardSnapshotDto.Keywords"/> lists it
+/// ("Flying", "Ward 2", "Protection from red").</param>
+/// <param name="Added">True when an effect added it; false when it is native.</param>
+/// <param name="AddedByCardId">The instance id of the object whose effect added
+/// it: the permanent with the static ability (equipment, aura, anthem), the card
+/// whose spell or ability created the effect, the permanent itself for a keyword
+/// counter. Null when it is native, when no object is known for the effect, or
+/// when the object is hidden from the viewer.</param>
+/// <param name="AddedByCardName">That object's name; null in the same cases.</param>
+/// <param name="Unproven">True for a keyword of <see cref="CardSnapshotDto.UnprovenKeywords"/>.</param>
+public sealed record KeywordDto(
+    string Name,
+    bool Added = false,
+    Guid? AddedByCardId = null,
+    string? AddedByCardName = null,
+    bool Unproven = false);
+
+/// <summary>One ability of a card.</summary>
+/// <param name="Kind">"Activated", "Loyalty", "Triggered", "Static", ….</param>
+/// <param name="Description">A label. For an activated ability the object has
+/// because another card's abilities are granted to it (#4350: Agatha's Soul
+/// Cauldron, CR 613.1f / 607.2a) it is readable: "<see cref="Text"/> (from
+/// <see cref="GrantedFromCardName"/>)". Otherwise unchanged (an activated
+/// ability's type name, a loyalty ability's signed cost).</param>
+/// <param name="Id">The ability id to echo back in
+/// <c>ActivateAbilityCommand.AbilityId</c> / <c>ActivateLoyaltyAbilityCommand</c>.</param>
+/// <param name="Text">#4350 — a granted ability's rules text as this object has
+/// it: the printed line of the card it came from, with that card's name read as
+/// this object's (CR 201.5): "Remove a +1/+1 counter from Badgermole Cub: It
+/// deals 1 damage to any target." Null for an object's own abilities.</param>
+/// <param name="Cost">#4350 — a granted ability's cost, the text before the
+/// colon ("{4}", "Remove a +1/+1 counter from Badgermole Cub"). Null for an
+/// object's own abilities.</param>
+/// <param name="GrantedFromCardName">#4350 — the card a granted ability came
+/// from ("Walking Ballista"). Null for an object's own abilities.</param>
+/// <param name="GrantedFromCardId">#4350 — that card's instance id (an exiled
+/// card, listed in the granting permanent's <c>ImprintedCards</c>).</param>
+/// <param name="GrantedByCardId">#4350 — the instance id of the permanent whose
+/// effect grants the ability (the Cauldron).</param>
+/// <param name="Added">#5351 — true when an effect added the ability to the
+/// object (CR 613.1f): an aura or equipment, an anthem, a granting permanent such
+/// as Agatha's Soul Cauldron, "gains ... until end of turn", a granted keyword's
+/// ward trigger. False when it is native: one of the object's copiable values,
+/// printed or copied by a copy effect (CR 707.2). Holds for every kind of ability.</param>
+/// <param name="AddedByCardId">#5351 — the instance id of the object whose effect
+/// added the ability (the permanent with the static ability, the card whose spell
+/// or ability created the effect). Null when it is native, when no object is known
+/// for the effect, or when the object is hidden from the viewer.</param>
+/// <param name="AddedByCardName">#5351 — that object's name; null in the same cases.</param>
+public sealed record AbilityDto(
+    string Kind,
+    string Description,
+    Guid? Id = null,
+    string? Text = null,
+    string? Cost = null,
+    string? GrantedFromCardName = null,
+    Guid? GrantedFromCardId = null,
+    Guid? GrantedByCardId = null,
+    bool Added = false,
+    Guid? AddedByCardId = null,
+    string? AddedByCardName = null);
 
 /// <summary>One object on the stack. <see cref="GameStateDto.Stack"/> lists
 /// them BOTTOM to TOP: the last element is the top of the stack, the object
@@ -277,13 +476,13 @@ public sealed record EventEnvelope(
 /// (opponents already know the searcher is thinking).
 /// </para>
 /// <para>
-/// <see cref="LibraryView"/> is the full snapshot of the searching player's
-/// library (top-to-bottom order) at the time the search prompt fires
-/// (CR 701.19a — while searching, a player may look at their own library).
-/// Non-null only on library-search prompts; null on every other prompt kind.
-/// <c>Candidates.Select(c =&gt; c.InstanceId)</c> is the engine-filtered
-/// eligible subset — the portal highlights those cards and mutes the rest
-/// so it renders like flipping through the deck.
+/// <see cref="LibraryView"/> is the cards the player looks at for a library
+/// pick, top to bottom: the library searched (CR 701.23a;
+/// <see cref="SearchedLibraryOf"/> says whose), or only the cards an effect
+/// shows them (CR 701.20e). Never more than that: a library is hidden (CR
+/// 401.2). Non-null only on library-pick prompts.
+/// <c>Candidates.Select(c =&gt; c.InstanceId)</c> is the subset that may be
+/// taken; the client mutes the rest.
 /// Serialized as <c>libraryView</c> (camelCase) on the wire via
 /// System.Text.Json default policy.
 /// </para>
@@ -500,9 +699,10 @@ public sealed record PromptDto(
     /// (2) breaks no restriction: a creature with
     /// <see cref="AttackOptionDto.CantAttackAlone"/> is never the only
     /// attacker (CR 506.5);
-    /// (3) obeys exactly <see cref="RequirementsToObey"/> requirements, where
-    /// each creature with <see cref="AttackOptionDto.MustAttack"/> that
-    /// attacks obeys one (CR 508.1d). <see cref="RequirementsToObey"/> is the
+    /// (3) obeys at least <see cref="RequirementsToObey"/> requirements, where
+    /// each attacker obeys the number
+    /// <see cref="AttackOptionDto.RequirementsByDefender"/> gives for what it
+    /// attacks (CR 508.1d). <see cref="RequirementsToObey"/> is the
     /// most any restriction-respecting declaration can obey, so it may be less
     /// than the number of <c>MustAttack</c> creatures (a lone must-attack
     /// creature that can't attack alone, with nothing able to attack beside it
@@ -562,23 +762,93 @@ public sealed record PromptDto(
     /// obeys, counted as described on <see cref="AttackOptions"/> (attacks)
     /// and <see cref="BlockOptions"/> (blocks). 0 when no requirement applies.
     /// </summary>
-    int? RequirementsToObey = null);
+    int? RequirementsToObey = null,
+    /// <summary>
+    /// CR 115.1b / 601.2c / 602.2b — targets prompts only (<c>ExpectedKinds</c>
+    /// contains <c>ChooseTargetsCommand</c>; null on every other prompt kind):
+    /// how many targets this requirement takes and which of the spell's or
+    /// ability's requirements it is. A <c>ChooseTargetsCommand</c> names
+    /// between <see cref="TargetsViewDto.MinTargets"/> and
+    /// <see cref="TargetsViewDto.MaxTargets"/> different candidates; "up to
+    /// one target" has a minimum of 0, so answering with no target is legal.
+    /// </summary>
+    TargetsViewDto? TargetsView = null,
+    /// <summary>
+    /// #3983 — "choose a card name" prompts only (<c>ExpectedKinds</c> contains
+    /// <c>ChooseCardNameCommand</c>; null on every other prompt kind): CR 201.3,
+    /// the player may name any card. Answered with <c>ChooseCardNameCommand</c>;
+    /// <see cref="Majik.Core.Api.GameFacade.SearchCardNames"/> searches the names.
+    /// </summary>
+    CardNameViewDto? CardNameView = null,
+    /// <summary>
+    /// Library-pick prompts only. Set when the pick is a search (CR 701.23a):
+    /// the player whose library <see cref="LibraryView"/> shows, which under
+    /// player control (CR 720.1) is not <see cref="PlayerId"/>. Null when the
+    /// player only looks at the cards in <see cref="LibraryView"/> (CR
+    /// 701.20e): a client must not word that as a search.
+    /// </summary>
+    Guid? SearchedLibraryOf = null);
+
+/// <summary>
+/// #3983 — body of <see cref="PromptDto.CardNameView"/>: a "choose a card name"
+/// question (Pithing Needle, Cabal Therapist, The Stone Brain, CR 201.3).
+/// </summary>
+/// <param name="Label">What is asked ("Pithing Needle: choose a card name").</param>
+/// <param name="Suggested">Names the player has seen (an opponent's revealed hand,
+/// permanents, graveyard and exile), most likely first: shown above the search.</param>
+/// <param name="NonlandOnly">"a nonland card name": a land's name is refused.</param>
+/// <param name="SourceCardName">The card asking.</param>
+public sealed record CardNameViewDto(
+    string Label,
+    IReadOnlyList<string> Suggested,
+    bool NonlandOnly,
+    string? SourceCardName);
+
+/// <summary>
+/// Body of <see cref="PromptDto.TargetsView"/> (#4349). The engine asks for a
+/// spell's or ability's targets one requirement at a time, in printed order
+/// (CR 601.2c, 602.2b); each targets prompt is one requirement.
+/// </summary>
+/// <param name="MinTargets">Fewest targets a legal answer names: 0 for "up to
+/// N" and "any number of" (CR 115.1b), else the printed number. An answer with
+/// fewer makes a cast or activation illegal, and the engine reverses it (CR
+/// 601.2c, 602.2b, 732.1).</param>
+/// <param name="MaxTargets">Most targets a legal answer names; an answer with
+/// more is refused and the prompt stays open. It may exceed the candidates
+/// offered ("any number of" carries a large number): a client caps it at the
+/// candidates.</param>
+/// <param name="RequirementIndex">0-based position of this requirement among
+/// the spell's or ability's target requirements.</param>
+/// <param name="RequirementCount">How many target requirements the spell or
+/// ability has (1 for a single one). A requirement with no legal choice may be
+/// passed over without a prompt, so not every position is always asked. The
+/// requirement's text stays on the prompt's <c>Label</c>.</param>
+public sealed record TargetsViewDto(
+    int MinTargets,
+    int MaxTargets,
+    int RequirementIndex,
+    int RequirementCount);
 
 /// <summary>Body of <see cref="PromptDto.AttackOptions"/>.</summary>
 /// <param name="AttackerId">The creature.</param>
 /// <param name="DefenderIds">The players and planeswalkers this creature may
-/// attack (CR 508.1b): a <c>PlayerDto.Id</c> or a planeswalker's
-/// <c>InstanceId</c>. Given per attacker; today every attacker gets the same
-/// list.</param>
-/// <param name="MustAttack">"Attacks each combat if able" applies to it and it
-/// can attack something without paying a cost (CR 508.1d): attacking with it
-/// obeys one requirement.</param>
+/// attack (CR 508.1b, 802.3a): a <c>PlayerDto.Id</c> or a planeswalker's
+/// <c>InstanceId</c>. Each attacker is declared against one of its own; with
+/// several players they may differ between attackers (CR 802.3).</param>
+/// <param name="MustAttack">It has an attack requirement it can obey without
+/// paying a cost (CR 508.1d): "attacks each combat if able", or one about whom
+/// it attacks. How many it obeys is in
+/// <paramref name="RequirementsByDefender"/>.</param>
 /// <param name="CantAttackAlone">It can't be the only attacker (CR 506.5).</param>
+/// <param name="RequirementsByDefender">One number per
+/// <paramref name="DefenderIds"/>, in the same order: how many requirements
+/// this creature obeys by attacking that one (CR 508.1d, 802.3a).</param>
 public sealed record AttackOptionDto(
     Guid AttackerId,
     IReadOnlyList<Guid> DefenderIds,
     bool MustAttack,
-    bool CantAttackAlone);
+    bool CantAttackAlone,
+    IReadOnlyList<int>? RequirementsByDefender = null);
 
 /// <summary>Body of <see cref="PromptDto.BlockOptions"/>.</summary>
 /// <param name="BlockerId">The creature.</param>
@@ -657,6 +927,11 @@ public sealed record AttackerBlockRuleDto(
 /// alternative to paying a cost is not to pay (Sunbaked Canyon when nothing
 /// else makes {R}), auto-pay is available and announces the cost here first.
 /// When both apply, unavailable wins: this list is then null.</para></param>
+/// <param name="Proposal">The plan the engine would pay with; a
+/// <c>ChooseManaCommand</c> that returns it (or names no source) pays so.
+/// Null when the engine has none.</param>
+/// <param name="Units">The kinds of mana unit a plan can spend.</param>
+/// <param name="Abilities">The mana abilities a plan can activate.</param>
 public sealed record ManaPaymentViewDto(
     Guid? StackEntryId,
     Guid SourceCardId,
@@ -668,7 +943,63 @@ public sealed record ManaPaymentViewDto(
     ManaPaymentProblemDto? AutoPayUnavailableReason = null,
     IReadOnlyList<string>? PhyrexianPips = null,
     int? LifeTotal = null,
-    IReadOnlyList<string>? AutoPayCosts = null);
+    IReadOnlyList<string>? AutoPayCosts = null,
+    PaymentPlanDto? Proposal = null,
+    IReadOnlyList<ManaUnitDto>? Units = null,
+    IReadOnlyList<ManaAbilityOptionDto>? Abilities = null);
+
+/// <summary>
+/// CR 601.2g-h — how a cost is paid, on the wire.
+/// </summary>
+/// <param name="Activations">The mana abilities activated, in order.</param>
+/// <param name="Assignments">Each unit of mana spent and the symbol it pays.
+/// Null: the engine chooses the units for the abilities named.</param>
+/// <param name="PhyrexianLifePips">Zero-based indexes into the prompt's
+/// <c>ManaPaymentViewDto.PhyrexianPips</c> of the pips paid with 2 life each
+/// (CR 107.4f); null or empty: none.</param>
+public sealed record PaymentPlanDto(
+    IReadOnlyList<ManaAbilityUseDto> Activations,
+    IReadOnlyList<UnitAssignmentDto>? Assignments = null,
+    IReadOnlyList<int>? PhyrexianLifePips = null);
+
+/// <summary>One mana ability of a plan.</summary>
+/// <param name="PermanentId">Its source.</param>
+/// <param name="Ability">Which of the source's mana abilities
+/// (<c>ManaAbilityOptionDto.Ability</c>).</param>
+public sealed record ManaAbilityUseDto(Guid PermanentId, int Ability);
+
+/// <summary>One unit of mana of a plan and the symbol it pays.</summary>
+/// <param name="Unit">The unit's key on the prompt (<c>ManaUnitDto.Key</c>);
+/// named once for each such unit spent.</param>
+/// <param name="Pays">The symbol: <c>{W}</c>, <c>{U}</c>, <c>{B}</c>,
+/// <c>{R}</c>, <c>{G}</c>, <c>{C}</c>, or <c>{1}</c> for one generic mana.</param>
+public sealed record UnitAssignmentDto(string Unit, string Pays);
+
+
+/// <summary>A kind of mana unit a payment prompt's plan can spend (CR 106.6):
+/// floating in the pool, or made by one of the prompt's
+/// <see cref="ManaPaymentViewDto.Abilities"/>.</summary>
+/// <param name="Key">What a <c>UnitAssignmentDto</c> names. Valid for this
+/// prompt only.</param>
+/// <param name="Mana">Its type, brace form (<c>{R}</c>, <c>{C}</c>).</param>
+/// <param name="SourceId">The object that made it; null when unknown.</param>
+/// <param name="Floating">How many such units are in the pool now.</param>
+/// <param name="Restriction">What it may be spent on, when restricted
+/// (CR 106.6); null: anything.</param>
+/// <param name="Rider">What happens when it is spent, when something does
+/// ("that spell can't be countered"); null: nothing.</param>
+public sealed record ManaUnitDto(string Key, string Mana, Guid? SourceId, int Floating, string? Restriction, string? Rider);
+
+/// <summary>A mana ability the player could activate for a payment prompt's
+/// cost (CR 605.3a): a plan names it by permanent and number.</summary>
+/// <param name="PermanentId">Its source.</param>
+/// <param name="Ability">Its number among the source's mana abilities.</param>
+/// <param name="Produces">What it says it makes, brace form.</param>
+/// <param name="UnitKeys">The <see cref="ManaUnitDto.Key"/> of each unit it
+/// says it makes.</param>
+/// <param name="SpendsPermanent">Activating it sacrifices or discards.</param>
+public sealed record ManaAbilityOptionDto(
+    Guid PermanentId, int Ability, string Produces, IReadOnlyList<string> UnitKeys, bool SpendsPermanent);
 
 
 /// <summary>#3916 — a permanent a mana prompt accepts as a source
@@ -756,11 +1087,38 @@ public sealed record TriggerOptionDto(Guid TriggerId, Guid? SourceInstanceId, st
 /// each castable card now (zone and cost): the printed cost, flashback, a pitch
 /// cost, a cast from exile, and so on. A client shows the labels and echoes
 /// the chosen <see cref="CastOptionDto.Id"/> in <c>CastSpellCommand.CastOptionId</c>.</param>
+/// <param name="UnavailableAbilities">Majik-Gaming-LLC/majik.client#114 — the activated and
+/// loyalty abilities of permanents the player controls that are NOT in
+/// <paramref name="ActivatableAbilities"/> now, each with a short reason, so a
+/// client can show them greyed out. Mana abilities are left out. Display only:
+/// <paramref name="ActivatableAbilities"/> stays the one list of what may be
+/// activated. Null from constructions predating this field.</param>
 public sealed record LegalActionsDto(
     IReadOnlyList<Guid> PlayableLandIds,
     IReadOnlyList<Guid> CastableCardIds,
     IReadOnlyList<AbilityRefDto> ActivatableAbilities,
-    IReadOnlyList<CastOptionDto>? CastOptions = null);
+    IReadOnlyList<CastOptionDto>? CastOptions = null,
+    IReadOnlyList<UnavailableAbilityDto>? UnavailableAbilities = null);
+
+/// <summary>
+/// Majik-Gaming-LLC/majik.client#114 — one ability of a permanent the player controls
+/// that can't be activated now, on <see cref="LegalActionsDto.UnavailableAbilities"/>.
+/// </summary>
+/// <param name="PermanentInstanceId">The permanent that has the ability.</param>
+/// <param name="AbilityId">The ability's id (<see cref="AbilityDto.Id"/> on the
+/// permanent's snapshot).</param>
+/// <param name="Kind"><c>"Activated"</c> (CR 602) or <c>"Loyalty"</c> (CR 606).</param>
+/// <param name="Reason">Why, in a few words: "Not enough mana", "Can't pay the
+/// cost", "Tapped", "Summoning sick" (CR 302.6), "Only as a sorcery" (CR 307.5,
+/// 606.3), "Loyalty ability already used this turn" (CR 606.3), "Not enough
+/// loyalty" (CR 606.5), "No legal targets" (CR 602.2b), "Its condition isn't
+/// met" (CR 602.5b), "Its abilities can't be activated" (CR 602.5c), else
+/// "Can't activate now". More may be added; show the text.</param>
+public sealed record UnavailableAbilityDto(
+    Guid PermanentInstanceId,
+    Guid AbilityId,
+    string Kind,
+    string Reason);
 
 /// <summary>
 /// One way to cast one card, on <see cref="LegalActionsDto.CastOptions"/>
@@ -769,8 +1127,10 @@ public sealed record LegalActionsDto(
 /// <param name="Id">Opaque id; echo it in <c>CastSpellCommand.CastOptionId</c>
 /// together with <paramref name="CardInstanceId"/>.</param>
 /// <param name="CardInstanceId">The card to cast.</param>
-/// <param name="Zone">Where the card is cast from: <c>"Hand"</c>,
-/// <c>"Graveyard"</c> or <c>"Exile"</c>.</param>
+/// <param name="Zone">Where the card is cast from, by its zone's name:
+/// <c>"Hand"</c>, <c>"Graveyard"</c>, <c>"Exile"</c> or <c>"Library"</c> (its
+/// top card), or <c>"Command"</c> (the player's commander, CR 903.8: the
+/// commander tax is inside <paramref name="ManaCost"/>).</param>
 /// <param name="Kind"><c>"Normal"</c> (printed cost), <c>"Flashback"</c>
 /// (CR 702.34), <c>"Pitch"</c> (an alternative cost that exiles a card from
 /// hand, CR 118.9), <c>"FromExile"</c> (a permission to cast it from exile),

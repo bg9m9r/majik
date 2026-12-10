@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
@@ -182,13 +183,11 @@ public static class OpenTheArmoryFactory
             }
             else
             {
-                var agent = ctx.AgentFor(controller);
-                if (agent != null)
+                if (ctx.Decisions.IsSeated(controller))
                 {
-                    pick = await agent.ChooseLibraryPickAsync(
-                        ctx.Game,
-                        candidates: eligible,
-                        kindLabel: "Aura or Equipment card")
+                    pick = await ctx.Decisions.SearchLibraryAsync(
+                        controller, ctx.Game, eligible,
+                        "Aura or Equipment card", ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else

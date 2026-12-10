@@ -11,18 +11,21 @@ using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 public class TokenFactoryTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
+    private Player _alice => _game.Alice;
 
-    public TokenFactoryTests()
+    /// <summary>Pays {T} and the sacrifice; the mana and any discard are
+    /// left out.</summary>
+    private static void PayTapAndSacrifice(ActivatedAbility ability, Player you)
     {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
+        foreach (var cost in ability.Costs.OfType<Majik.Core.Costs.AdditionalCost>()) cost.Pay(you);
     }
 
     [Fact]
@@ -59,8 +62,7 @@ public class TokenFactoryTests
     public void NonToken_NotAffectedBySBAToken()
     {
         var bear = new Creature("Bear", "1G", 2, 2) { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bear);
+        _game.Place(_alice, bear, ZoneType.Graveyard);
 
         _sba.CheckStateBasedActions(new[] { _alice }, new ICard[] { bear });
 
@@ -84,7 +86,7 @@ public class TokenFactoryTests
     [Fact]
     public void CreateClue_HasSacForDrawAbility()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Bob;
         var clue = TokenFactory.CreateClue(alice);
 
         clue.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
@@ -96,16 +98,15 @@ public class TokenFactoryTests
     [Fact]
     public void CreateClue_DrawAbility_ResolvesDrawsACard()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Bob;
         var topCard = new Card("Top Card", "");
-        alice.Zones.Library.AddCard(topCard);
-        topCard.SetZone(ZoneType.Library);
+        _game.Place(alice, topCard, ZoneType.Library);
 
         var clue = TokenFactory.CreateClue(alice);
         var ability = clue.Abilities.OfType<ActivatedAbility>().Single();
 
-        // Execute effects only — skip cost payment to keep the test pure.
-        foreach (var e in ability.Effects) e.Execute();
+        // Resolve only — skip cost payment to keep the test pure.
+        ability.Resolve();
 
         alice.Zones.Hand.GetCards().Should().Contain(topCard);
         alice.Zones.Library.GetCards().Should().NotContain(topCard);
@@ -116,7 +117,7 @@ public class TokenFactoryTests
     [Fact]
     public void CreateFood_HasTapManaSacForLifeAbility()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Bob;
         var food = TokenFactory.CreateFood(alice);
 
         food.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1);
@@ -128,11 +129,11 @@ public class TokenFactoryTests
     [Fact]
     public void CreateFood_GainLifeAbility_GainsThreeLifeOnResolution()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Bob;
         var food = TokenFactory.CreateFood(alice);
 
         var ability = food.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in ability.Effects) e.Execute();
+        ability.Resolve();
 
         alice.LifeTotal.Should().Be(23);
     }
@@ -140,7 +141,7 @@ public class TokenFactoryTests
     // ── Blood token (CR 111.10 — Innistrad: Crimson Vow) ─────────────────────
 
     [Fact]
-    public void CreateBlood_PutsRedArtifactTokenOnBattlefield_WithBloodSubtype()
+    public void CreateBlood_PutsColorlessArtifactTokenOnBattlefield_WithBloodSubtype()
     {
         var blood = TokenFactory.CreateBlood(_alice, _zones);
 
@@ -149,15 +150,14 @@ public class TokenFactoryTests
         blood.Subtypes.Should().Contain(CardSubtype.Blood);
         blood.Zone.Should().Be(ZoneType.Battlefield);
         _alice.Zones.Battlefield.GetCards().Should().Contain(blood);
-        // CR 111.10 — Blood tokens are red artifacts.
-        Majik.Core.Cards.CardColors.GetColors(blood)
-            .Should().Contain(Majik.Core.ValueObjects.ManaColor.Red);
+        // CR 111.10g — a Blood token is colorless.
+        Majik.Core.Cards.CardColors.GetColors(blood).Should().BeEmpty();
     }
 
     [Fact]
     public void CreateBlood_HasManaTapDiscardSacForDrawAbility()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Bob;
         var blood = TokenFactory.CreateBlood(alice);
 
         var abilities = blood.Abilities.OfType<ActivatedAbility>().ToList();
@@ -171,16 +171,16 @@ public class TokenFactoryTests
     [Fact]
     public void CreateBlood_DrawAbility_ResolvesDrawsACard_AndSacrificesSelf()
     {
-        var alice = new Player("Alice", 20);
+        var alice = _game.Bob;
         var blood = TokenFactory.CreateBlood(alice);
 
         // Library top.
         var top = new Card("Top", "");
-        alice.Zones.Library.AddCard(top);
-        top.SetZone(ZoneType.Library);
+        _game.Place(alice, top, ZoneType.Library);
 
         var ability = blood.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in ability.Effects) e.Execute();
+        PayTapAndSacrifice(ability, alice);
+        ability.Resolve();
 
         // Draw happened.
         alice.Zones.Hand.GetCards().Should().Contain(top);
@@ -233,16 +233,15 @@ public class TokenFactoryTests
         {
             // Non-land on top → +1/+1 counter on the explorer (CR 701.40c).
             var spell = new Creature("Big", "{G}", 3, 3);
-            _alice.Zones.Library.AddCard(spell);
-            spell.SetZone(ZoneType.Library);
+            _game.Place(_alice, spell, ZoneType.Library);
 
-            var target = new Creature("Scout", "{G}", 1, 1) { Owner = _alice, Controller = _alice };
-            _zones.MoveCardTo(target, ZoneType.Battlefield, _alice);
+            var target = _game.Place(_alice, new Creature("Scout", "{G}", 1, 1));
 
             var map = TokenFactory.CreateMap(_alice, _zones);
             var ability = map.Abilities.OfType<ActivatedAbility>().Single();
             ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
 
+            PayTapAndSacrifice(ability, _alice);
             ability.Resolve();
 
             target.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne).Should()
@@ -265,16 +264,15 @@ public class TokenFactoryTests
         try
         {
             var land = new Land("Forest") { Owner = _alice };
-            _alice.Zones.Library.AddCard(land);
-            land.SetZone(ZoneType.Library);
+            _game.Place(_alice, land, ZoneType.Library);
 
-            var target = new Creature("Scout", "{G}", 1, 1) { Owner = _alice, Controller = _alice };
-            _zones.MoveCardTo(target, ZoneType.Battlefield, _alice);
+            var target = _game.Place(_alice, new Creature("Scout", "{G}", 1, 1));
 
             var map = TokenFactory.CreateMap(_alice, _zones);
             var ability = map.Abilities.OfType<ActivatedAbility>().Single();
             ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
 
+            PayTapAndSacrifice(ability, _alice);
             ability.Resolve();
 
             _alice.Zones.Hand.GetCards().Should().Contain(land,
@@ -499,12 +497,12 @@ public class TokenFactoryTests
         {
             // Stock the library so the draw tail does not flag empty-library SBA.
             var top = new Creature("Topdeck", "{G}", 1, 1) { Owner = _alice };
-            _alice.Zones.Library.AddCard(top);
-            top.SetZone(ZoneType.Library);
+            _game.Place(_alice, top, ZoneType.Library);
 
             var blood = TokenFactory.CreateBlood(_alice, _zones);
             var ability = blood.Abilities.OfType<ActivatedAbility>().Single();
 
+            PayTapAndSacrifice(ability, _alice);
             ability.Resolve();
 
             blood.Zone.Should().Be(ZoneType.Graveyard);
@@ -527,16 +525,15 @@ public class TokenFactoryTests
         try
         {
             var spell = new Creature("Big", "{G}", 3, 3);
-            _alice.Zones.Library.AddCard(spell);
-            spell.SetZone(ZoneType.Library);
+            _game.Place(_alice, spell, ZoneType.Library);
 
-            var target = new Creature("Scout", "{G}", 1, 1) { Owner = _alice, Controller = _alice };
-            _zones.MoveCardTo(target, ZoneType.Battlefield, _alice);
+            var target = _game.Place(_alice, new Creature("Scout", "{G}", 1, 1));
 
             var map = TokenFactory.CreateMap(_alice, _zones);
             var ability = map.Abilities.OfType<ActivatedAbility>().Single();
             ability.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
 
+            PayTapAndSacrifice(ability, _alice);
             ability.Resolve();
 
             map.Zone.Should().Be(ZoneType.Graveyard);

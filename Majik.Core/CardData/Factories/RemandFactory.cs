@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Spells;
 using Majik.Core.Zones;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -68,7 +69,7 @@ public static class RemandFactory
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
             HasVariableX: false,
-            TargetRequests: new[] { new TargetRequest("target spell", 1, 1, Array.Empty<object>()) },
+            TargetRequests: new[] { TargetRequest.For(TargetSpec.Spell()) },
             EffectFactory: p =>
             {
                 var raw = p.Targets[0][0];
@@ -89,16 +90,7 @@ public static class RemandFactory
                         OracleSpellBinder.CounterSpell(stack, spell, ZoneType.Hand);
 
                         // Draw a card for the Remand caster.
-                        var top = caster.Zones.Library.GetCards().FirstOrDefault();
-                        if (top != null)
-                        {
-                            Fx.CompleteDraw(caster, top);
-                        }
-                        else
-                        {
-                            // CR 704.5b — tried to draw from empty library.
-                            caster.MarkTriedToDrawFromEmptyLibrary();
-                        }
+                        Fx.DrawCards(caster, 1);
                     }),
                 };
             });

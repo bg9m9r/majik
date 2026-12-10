@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Same shape as <see cref="SwordOfFireAndIceFactory"/> /
 /// <see cref="SwordOfFeastAndFamineFactory"/>: AttachedBoostEffect at
-/// Layer 7c for +2/+2, GrantAbilityEffect re-projecting
+/// Layer 7c for +2/+2, layer 6 grant re-projecting
 /// <see cref="ProtectionAbility"/>("white") / ProtectionAbility("blue")
 /// onto the equipped creature at Layer 6, and a
 /// <see cref="CombatDamageDealtEvent"/>-keyed
@@ -116,7 +116,7 @@ public static class SwordOfTruthAndJusticeFactory
         if (continuousEffects != null)
         {
             continuousEffects.Register(
-                new AttachedBoostEffect(card, power: 2, toughness: 2));
+                PtEffects.AttachedBoost(card, power: 2, toughness: 2));
         }
 
         // --------------------------------------------------------------
@@ -125,14 +125,8 @@ public static class SwordOfTruthAndJusticeFactory
         // --------------------------------------------------------------
         if (continuousEffects != null)
         {
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("white")));
-            continuousEffects.Register(new GrantAbilityEffect(
-                source: card,
-                targetSelector: () => card.AttachedTo,
-                abilityFactory: _ => new ProtectionAbility("blue")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("white")));
+            continuousEffects.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Protection("blue")));
         }
         else
         {
@@ -153,15 +147,15 @@ public static class SwordOfTruthAndJusticeFactory
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
                 // 1) +1/+1 counter on equipped creature (CR 121.2).
-                var equipped = card.AttachedTo;
+                var equipped = ctx.SourceView(card).Status.AttachedTo;
                 if (equipped is { Zone: ZoneType.Battlefield })
                 {
-                    equipped.Counters.Add(CounterType.PlusOnePlusOne, 1);
+                    CountersService.Add(equipped, CounterType.PlusOnePlusOne, 1);
                 }
 
                 // 2) "You may proliferate." (CR 701.34): choosing nothing is
                 //    the "may".
-                await Majik.Core.Primitives.Proliferate.RunAsync(ctx, card.Controller ?? owner);
+                await Majik.Core.Primitives.Proliferate.RunAsync(ctx, ctx.You(card));
             });
 
         var combatTrigger = new TriggeredAbility(
@@ -185,8 +179,7 @@ public static class SwordOfTruthAndJusticeFactory
         // --------------------------------------------------------------
         var equipAbility = new EquipActivatedAbility(
             source: card,
-            cost: EquipCost,
-            costProvider: PuresteelPaladinFactory.ZeroEquipCostProvider);
+            cost: EquipCost);
 
         card.AddAbility(equipAbility);
 

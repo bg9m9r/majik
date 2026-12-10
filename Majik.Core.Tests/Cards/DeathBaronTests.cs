@@ -8,6 +8,7 @@ using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Cards;
 
@@ -21,7 +22,7 @@ namespace Majik.Core.Tests.Cards;
 /// Modelled on <see cref="LordOfAtlantisFactory"/> / Elvish Archdruid: a
 /// tribal lord that grants +1/+1 and a keyword. Unlike a single-tribe
 /// lord, Death Baron buffs TWO subtypes (Skeleton AND Zombie), wired as
-/// two controller-scoped <see cref="LordStaticEffect"/>s. The "other"
+/// two controller-scoped <see cref="Majik.Core.Effects.PtEffects.Lord"/>s. The "other"
 /// qualifier applies only to the Zombie clause; since Death Baron is a
 /// Zombie (not a Skeleton), it never buffs itself under either clause.
 ///
@@ -38,8 +39,9 @@ namespace Majik.Core.Tests.Cards;
 /// </summary>
 public class DeathBaronTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ─── Identity ────────────────────────────────────────────────────────────
 
@@ -74,11 +76,11 @@ public class DeathBaronTests
     [Fact]
     public void DeathBaron_BuffsOwnSkeleton_Plus1Plus1AndDeathtouch()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var skeleton = MakeCreature("Drudge Skeletons", _alice, 1, 1, CardSubtype.Skeleton, svc);
         var baron = DeathBaronFactory.Create(_alice, svc);
-        baron.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, baron);
         baron.ActiveEffects = svc;
 
         skeleton.GetPower().Should().Be(2, "Death Baron gives Skeletons you control +1/+1.");
@@ -91,11 +93,11 @@ public class DeathBaronTests
     [Fact]
     public void DeathBaron_BuffsOwnOtherZombie_Plus1Plus1AndDeathtouch()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var zombie = MakeCreature("Diregraf Ghoul", _alice, 2, 2, CardSubtype.Zombie, svc);
         var baron = DeathBaronFactory.Create(_alice, svc);
-        baron.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, baron);
         baron.ActiveEffects = svc;
 
         zombie.GetPower().Should().Be(3, "Death Baron gives other Zombies you control +1/+1.");
@@ -108,10 +110,10 @@ public class DeathBaronTests
     [Fact]
     public void DeathBaron_DoesNotSelfBuff()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var baron = DeathBaronFactory.Create(_alice, svc);
-        baron.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, baron);
         baron.ActiveEffects = svc;
 
         // "other Zombies" — Death Baron is a Zombie but excluded by "other";
@@ -127,11 +129,11 @@ public class DeathBaronTests
     public void DeathBaron_DoesNotBuff_OpponentZombie()
     {
         // "Zombies you control" — controller-scoped. Opponent's Zombies unaffected.
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var bobZombie = MakeCreature("Diregraf Ghoul", _bob, 2, 2, CardSubtype.Zombie, svc);
         var baron = DeathBaronFactory.Create(_alice, svc);
-        baron.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, baron);
         baron.ActiveEffects = svc;
 
         bobZombie.GetPower().Should().Be(2, "Death Baron only buffs Zombies you control.");
@@ -142,11 +144,11 @@ public class DeathBaronTests
     [Fact]
     public void DeathBaron_DoesNotBuff_NonZombieNonSkeleton()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var bear = MakeCreature("Grizzly Bears", _alice, 2, 2, CardSubtype.Bear, svc);
         var baron = DeathBaronFactory.Create(_alice, svc);
-        baron.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, baron);
         baron.ActiveEffects = svc;
 
         bear.GetPower().Should().Be(2, "Death Baron only buffs Skeletons and Zombies.");
@@ -159,16 +161,16 @@ public class DeathBaronTests
     [Fact]
     public void DeathBaron_LTB_LiftsBonus()
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         var zombie = MakeCreature("Diregraf Ghoul", _alice, 2, 2, CardSubtype.Zombie, svc);
         var baron = DeathBaronFactory.Create(_alice, svc);
-        baron.Zone = ZoneType.Battlefield;
+        _game.Place(_alice, baron);
         baron.ActiveEffects = svc;
 
         zombie.GetPower().Should().Be(3);
 
-        baron.SetZone(ZoneType.Graveyard);
+        _game.Services.Zones.MoveCard(baron, ZoneType.Battlefield, ZoneType.Graveyard);
 
         zombie.GetPower().Should().Be(2, "bonus lifts when Death Baron leaves the battlefield.");
         zombie.GetToughness().Should().Be(2);
@@ -178,7 +180,7 @@ public class DeathBaronTests
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
-    private static Creature MakeCreature(
+    private Creature MakeCreature(
         string name,
         Player controller,
         int power,
@@ -186,13 +188,12 @@ public class DeathBaronTests
         CardSubtype subtype,
         ContinuousEffectsService svc)
     {
-        var c = new Creature(name, "B", power, toughness, subtypes: new[] { subtype })
+        var c = _game.Place(controller, new Creature(name, "B", power, toughness, subtypes: new[] { subtype })
         {
             Owner = controller,
             Controller = controller,
-            Zone = ZoneType.Battlefield,
             ActiveEffects = svc,
-        };
+        });
         return c;
     }
 

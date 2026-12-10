@@ -11,7 +11,9 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
+using Majik.Core.Payments;
 using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Tests.Game;
@@ -28,44 +30,35 @@ public class SpellRedirectTests
 {
     private static readonly EmbeddedCardRepository Repo = new();
 
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
-    private readonly ZoneService _zones;
+    private readonly TestGame _game = new();
     private readonly SpellCastFlow _flow;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
     private readonly Creature _bear;
     private readonly Creature _elk;
 
     public SpellRedirectTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
         _bear = OnBattlefield(new Creature("Grizzly Bears", "{1}{G}", 2, 2), _bob);
         _elk = OnBattlefield(new Creature("Elk", "{1}{G}", 3, 3), _bob);
     }
 
-    private static T OnBattlefield<T>(T card, Player owner) where T : Card
-    {
-        card.SetOwner(owner); card.SetController(owner);
-        owner.Zones.Battlefield.AddCard(card); card.SetZone(ZoneType.Battlefield);
-        return card;
-    }
+    private T OnBattlefield<T>(T card, Player owner) where T : Card => _game.Place(owner, card);
 
     private GameContext Ctx(Player self) => new(self, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
 
     private async Task<Spell> Cast(Player caster, string name, params object[][] targets)
     {
-        var card = NamedCardFactory.Create(name, caster);
-        card.SetZone(ZoneType.Hand);
-        caster.Zones.Hand.AddCard(card);
+        var card = _game.Place(caster, name, ZoneType.Hand);
         var def = SpellDefinitionResolverFactory.Create(Repo, eventBus: _bus, zones: _zones)!(card, caster, _stack)!;
         var agent = new ScriptedAgent();
         foreach (var t in targets) agent.QueueTargets(t);
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
         return (Spell)await _flow.CastAsync(caster, card, def, agent, Ctx(caster));
     }
 
@@ -121,7 +114,7 @@ public class SpellRedirectTests
     }
 
     [Fact]
-    public async Task Deflection_OffersOnlyLegalNewTargets_AndLeavesTheTargetWhenTheChoiceIsIllegal()
+    public async Task Deflection_OffersOnlyLegalNewTargets_AndRefusesAnIllegalChoice()
     {
         var bolt = await Cast(_alice, "Lightning Bolt", new object[] { _bear });
         _elk.AddAbility(new KeywordAbility("Hexproof", _elk, _bob));
@@ -133,7 +126,10 @@ public class SpellRedirectTests
 
         bobAgent.TargetRequestsSeen.Should().ContainSingle().Which.LegalCandidates
             .Should().NotContain(_elk).And.NotContain(_bear).And.NotContain(bolt);
-        bolt.ChosenTargets.Should().ContainSingle().Which.Should().Be(_bear, "an illegal new target leaves the target unchanged (CR 115.7)");
+        // The decision refuses the choice (#5173). "Change the target" is not
+        // optional while there is a legal one (CR 115.7a): the first offered.
+        bolt.ChosenTargets.Should().ContainSingle().Which.Should().Be(
+            bobAgent.TargetRequestsSeen.Single().LegalCandidates[0]).And.NotBe(_elk);
     }
 
     [Fact]

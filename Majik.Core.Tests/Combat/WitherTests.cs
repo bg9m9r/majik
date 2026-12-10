@@ -13,6 +13,7 @@ using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.Combat;
@@ -28,17 +29,12 @@ namespace Majik.Core.Tests.Combat;
 /// </summary>
 public class WitherTests
 {
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-    private readonly StateBasedActions _sba;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public WitherTests()
-    {
-        _zones = new ZoneService(_bus);
-        _sba = new StateBasedActions(_bus, _zones);
-    }
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private ZoneService _zones => _game.Services.Zones;
+    private StateBasedActions _sba => _game.Services.StateBasedActions;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     [Fact]
     public async Task Wither_CombatDamageToBiggerCreature_AppliesMinusCountersAndSurvives()
@@ -75,18 +71,18 @@ public class WitherTests
     {
         // CR 702.90b — wither applies to ALL damage to creatures, including a
         // wither creature's fight (noncombat) damage.
-        var svc = new ContinuousEffectsService();
-        var witherFighter = new Creature("Ram-Gang", "RGG", 3, 3)
+        var svc = _game.Services.Effects;
+        var witherFighter = _game.Place(_alice, new Creature("Ram-Gang", "RGG", 3, 3)
         {
-            Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield,
+            Owner = _alice, Controller = _alice, 
             ActiveEffects = svc,
-        };
+        });
         witherFighter.AddAbility(new KeywordAbility("Wither", witherFighter, _alice));
-        var foe = new Creature("Bear", "1G", 4, 4)
+        var foe = _game.Place(_bob, new Creature("Bear", "1G", 4, 4)
         {
-            Owner = _bob, Controller = _bob, Zone = ZoneType.Battlefield,
+            Owner = _bob, Controller = _bob, 
             ActiveEffects = svc,
-        };
+        });
 
         Fx.Fight(witherFighter, foe);
 
@@ -121,7 +117,7 @@ public class WitherTests
 
         await RunCombat(attacker, blocker);
 
-        blocker.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
+        blocker.AsItLeft()!.Counters.Count(CounterType.MinusOneMinusOne).Should().Be(1);
         blocker.Zone.Should().Be(ZoneType.Graveyard, "deathtouch marks any nonzero damage as lethal (CR 702.2b)");
     }
 
@@ -129,23 +125,21 @@ public class WitherTests
 
     private async Task RunCombat(Creature attacker, Creature? blocker)
     {
-        var svc = new ContinuousEffectsService();
+        var svc = _game.Services.Effects;
 
         attacker.ActiveEffects = svc;
         attacker.SetOwner(_alice); attacker.SetController(_alice);
-        attacker.SetZone(ZoneType.Battlefield);
         attacker.HasSummoningSickness = false;
-        _alice.Zones.Battlefield.AddCard(attacker);
+        _game.Place(_alice, attacker);
 
         if (blocker != null)
         {
             blocker.ActiveEffects = svc;
             blocker.SetOwner(_bob); blocker.SetController(_bob);
-            blocker.SetZone(ZoneType.Battlefield);
-            _bob.Zones.Battlefield.AddCard(blocker);
+            _game.Place(_bob, blocker);
         }
 
-        var flow = new CombatFlow(_bus, _sba);
+        var flow = _game.Services.Combat;
         var atkAgent = new ScriptedAgent();
         atkAgent.QueueAttackers(new CombatPlan(new[]
         {
@@ -160,12 +154,11 @@ public class WitherTests
             }));
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice,
-            1, StepStateType.DeclareAttackers, new Majik.Core.Stack.Stack());
+            1, StepStateType.DeclareAttackers, _game.Services.Stack);
 
         await flow.RunCombatAsync(
             _alice, _bob, atkAgent, blkAgent,
             new[] { attacker },
-            blocker == null ? Array.Empty<Creature>() : new[] { blocker },
             ctx);
     }
 

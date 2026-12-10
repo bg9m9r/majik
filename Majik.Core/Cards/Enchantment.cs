@@ -13,7 +13,7 @@ public class Enchantment : Permanent
     /// <summary>
     /// Whether this is an Aura enchantment.
     /// </summary>
-    public bool IsAura => HasSubtype(CardSubtype.Aura);
+    public bool IsAura => CurrentTypes.HasSubtype(this, CardSubtype.Aura);
 
     public Enchantment(string name, string manaCost, IEnumerable<CardSupertype>? supertypes = null, IEnumerable<CardSubtype>? subtypes = null)
         : base(name, manaCost, new[] { CardType.Enchantment }, supertypes, subtypes)

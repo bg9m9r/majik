@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.Costs;
 
@@ -19,7 +20,8 @@ namespace Majik.Core.Tests.Costs;
 /// </summary>
 public class AutoPayAgreesWithPaymentTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Land Source(string name, params (string Mana, bool CanActivate)[] abilities)
     {
@@ -31,7 +33,7 @@ public class AutoPayAgreesWithPaymentTests
             land.AddAbility(new ManaAbility(land, _alice, ManaCost.Parse(mana),
                 () => ok && !land.IsTapped));
         }
-        _alice.Zones.Battlefield.AddCard(land); land.SetZone(ZoneType.Battlefield);
+        _game.Place(_alice, land); 
         return land;
     }
 
@@ -46,7 +48,7 @@ public class AutoPayAgreesWithPaymentTests
 
         resolver.TryAutoSelectSources(_alice, cost, out var payment).Should().BeTrue();
         payment.Sources.Should().Contain(wastes);
-        resolver.Pay(_alice, cost, payment).Should().BeTrue();
+        resolver.Pay(_alice, cost, payment.Sources).Should().BeTrue();
     }
 
     [Fact]
@@ -64,7 +66,7 @@ public class AutoPayAgreesWithPaymentTests
         var land = Source("Odd Land", ("{R}", false), ("{R}", true));
         var resolver = new ManaPaymentResolver();
 
-        var act = () => resolver.Pay(_alice, ManaCost.Parse("{R}"), new ManaPayment(new ICard[] { land }));
+        var act = () => resolver.Pay(_alice, ManaCost.Parse("{R}"), new ICard[] { land });
 
         act.Should().NotThrow();
         land.IsTapped.Should().BeTrue();

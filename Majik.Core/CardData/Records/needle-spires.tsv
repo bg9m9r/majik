@@ -1,0 +1,6 @@
+card	line	proved by	text
+Needle Spires	hash	5a2c96c753bbc791	
+Needle Spires	0	-	(no mana cost) Land
+Needle Spires	1	family:enters-tapped(this)	This land enters tapped.
+Needle Spires	2	family:tap-for-mana(R or W)	{T}: Add {R} or {W}.
+Needle Spires	3	-	{2}{R}{W}: Until end of turn, this land becomes a 2/1 red and white Elemental creature with double strike. It's still a land.

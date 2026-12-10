@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -41,8 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "any number of target creatures") is attached; the controller's agent
 ///   populates <see cref="TriggeredAbility.ChosenTargets"/> before resolution.
 ///   On resolution each chosen player still in the game discards one card of
-///   their own choice (CR 701.8 — routed through <see cref="Fx.Discard"/>,
-///   v1 deterministic first-card pick; empty hand is a clean no-op,
+///   their own choice (CR 701.8 — routed through <see cref="EachPlayer.DiscardAsync"/>; empty hand is a clean no-op,
 ///   CR 701.8d "can't discard what you don't have").
 /// - <b>Legendary-creature-enters trigger</b> (CR 603.1, fires off a
 ///   <see cref="CardMovedEvent"/> to the battlefield filtered to a creature
@@ -68,9 +68,6 @@ namespace Majik.Core.CardData.Factories;
 ///   matching <see cref="CardMovedEvent"/> queues the ability on the stack.
 ///
 /// ## Deferred (v1 gaps)
-/// - <b>Agent-driven discard pick</b>: each target player's discard uses the
-///   deterministic first-card-in-hand pick inside <see cref="Fx.Discard"/>
-///   (same gap as Mind Rot's no-agent fallback / Liliana of the Veil +1).
 /// </summary>
 [CardName("Tinybones Joins Up")]
 public static class TinybonesJoinsUpFactory
@@ -121,14 +118,14 @@ public static class TinybonesJoinsUpFactory
         TriggeredAbility? etbTrigger = null;
         var etbEffect = new Effect(
             $"{CardName}: each chosen target player discards a card",
-            () =>
+            async rc =>
             {
                 if (etbTrigger == null || etbTrigger.ChosenTargets.Count == 0) return;
-                foreach (var raw in etbTrigger.ChosenTargets[0])
-                {
-                    if (raw is not Player victim) continue; // CR 608.2b illegal-target filter
-                    Fx.Discard(victim, 1);                  // CR 701.8 (empty hand → no-op)
-                }
+                // CR 608.2b illegal-target filter. CR 701.8, 101.4 — each
+                // chooses their own card in APNAP order, then the cards are
+                // discarded together; an empty hand discards nothing.
+                await EachPlayer.DiscardAsync(rc, etbTrigger.ChosenTargets[0].OfType<Player>().ToList())
+                    .ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -141,11 +138,7 @@ public static class TinybonesJoinsUpFactory
             // gated by activeZones on the post-move (battlefield) state.
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any number of target players",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("any number of target players", min: 0, max: int.MaxValue)),
             });
 
         card.AddAbility(etbTrigger);
@@ -187,11 +180,7 @@ public static class TinybonesJoinsUpFactory
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "any number of target players",
-                    MinTargets: 0,
-                    MaxTargets: int.MaxValue,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.Target("any number of target players", min: 0, max: int.MaxValue)),
             });
 
         card.AddAbility(legendTrigger);

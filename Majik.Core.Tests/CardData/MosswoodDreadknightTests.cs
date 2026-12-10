@@ -23,7 +23,7 @@ namespace Majik.Core.Tests.CardData;
 /// - Dies trigger gates on Battlefield → Graveyard for this card only.
 /// - Dies-resolution returns the card to its owner's hand (raw zone path).
 /// - Adventure spec: Dread Whispers, Sorcery, {1}{B}.
-/// - Adventure resolve: top → hand, second → graveyard (deterministic).
+/// - Adventure resolve: you draw a card and you lose 1 life.
 /// </summary>
 public class MosswoodDreadknightTests
 {
@@ -83,64 +83,48 @@ public class MosswoodDreadknightTests
         c.AdventureSpec.ManaCost.HybridPips.Should().BeEmpty();
     }
 
-    [Fact]
-    public void DreadWhispers_Resolve_PutsTopIntoHand_SecondIntoGraveyard()
+    private void ResolveDreadWhispers()
     {
-        var c = MosswoodDreadknightFactory.Create(_alice);
-
-        // Seed three library cards so we can verify only the top two are
-        // touched.
-        var top = new Creature("Top", "1G", 1, 1) { Owner = _alice };
-        var second = new Creature("Second", "1G", 1, 1) { Owner = _alice };
-        var third = new Creature("Third", "1G", 1, 1) { Owner = _alice };
-        _alice.Zones.Library.AddCard(top);
-        _alice.Zones.Library.AddCard(second);
-        _alice.Zones.Library.AddCard(third);
-        top.SetZone(ZoneType.Library);
-        second.SetZone(ZoneType.Library);
-        third.SetZone(ZoneType.Library);
-
         var def = MosswoodDreadknightFactory.BuildAdventureSpell(_alice, raw => raw);
         var effects = def.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: Array.Empty<IReadOnlyList<object>>(),
             Mana: default!));
-
         foreach (var eff in effects) eff.Execute();
-
-        _alice.Zones.Hand.GetCards().Should().Contain(top,
-            "top library card routes to hand (v1 deterministic)");
-        _alice.Zones.Graveyard.GetCards().Should().Contain(second,
-            "second library card routes to graveyard (v1 deterministic)");
-        _alice.Zones.Library.GetCards().Should().Contain(third,
-            "third card remains on top of the library");
     }
 
     [Fact]
-    public void DreadWhispers_Resolve_LibraryWithOneCard_PutsItIntoHand_NoThrow()
+    public void DreadWhispers_Resolve_DrawsTheTopCard_AndLosesOneLife()
     {
-        // CR 608.2b — do as much as possible. With only one card in the
-        // library, Dread Whispers puts the top into the hand and the
-        // second move silently no-ops.
-        var c = MosswoodDreadknightFactory.Create(_alice);
+        // "You draw a card and you lose 1 life." (CR 121.1, 119.3)
+        var top = new Creature("Top", "1G", 1, 1) { Owner = _alice };
+        var second = new Creature("Second", "1G", 1, 1) { Owner = _alice };
+        _alice.Zones.Library.AddCard(top);
+        _alice.Zones.Library.AddCard(second);
+        top.SetZone(ZoneType.Library);
+        second.SetZone(ZoneType.Library);
+        var life = _alice.LifeTotal;
 
-        var only = new Creature("Only", "1G", 1, 1) { Owner = _alice };
-        _alice.Zones.Library.AddCard(only);
-        only.SetZone(ZoneType.Library);
+        ResolveDreadWhispers();
 
-        var def = MosswoodDreadknightFactory.BuildAdventureSpell(_alice, raw => raw);
-        var effects = def.EffectFactory(new Majik.Core.Game.ChosenSpellParams(
-            ModeIndex: null, X: null,
-            Targets: Array.Empty<IReadOnlyList<object>>(),
-            Mana: default!));
+        _alice.Zones.Hand.GetCards().Should().Equal(new[] { top }, "one card is drawn");
+        _alice.Zones.Library.GetCards().Should().Equal(new[] { second }, "nothing else leaves the library");
+        _alice.Zones.Graveyard.GetCards().Should().BeEmpty("nothing is milled");
+        _alice.LifeTotal.Should().Be(life - 1, "you lose 1 life");
+        _alice.TriedToDrawFromEmptyLibrary.Should().BeFalse();
+    }
 
-        Action act = () => { foreach (var eff in effects) eff.Execute(); };
-        act.Should().NotThrow();
+    [Fact]
+    public void DreadWhispers_Resolve_OnAnEmptyLibrary_FlagsTheLoss_AndStillLosesOneLife()
+    {
+        // CR 704.5b — a draw from an empty library; the life loss is its own
+        // instruction (CR 608.2c).
+        var life = _alice.LifeTotal;
 
-        _alice.Zones.Hand.GetCards().Should().Contain(only,
-            "the only library card routes to hand");
-        _alice.Zones.Graveyard.GetCards().Should().BeEmpty(
-            "nothing to route to graveyard");
+        ResolveDreadWhispers();
+
+        _alice.TriedToDrawFromEmptyLibrary.Should().BeTrue("Dread Whispers draws, so an empty library loses the game");
+        _alice.LifeTotal.Should().Be(life - 1);
     }
 
     // -----------------------------------------------------------------------

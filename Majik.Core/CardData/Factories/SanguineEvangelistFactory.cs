@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Battle cry (CR 702.92 / 702.92a)</b> — a <see cref="KeywordAbility"/>
 ///   "Battle cry" marker (the printed keyword line) plus an
 ///   <see cref="Triggers.OnAttackSelf"/> <see cref="TriggeredAbility"/> that,
-///   on resolution, registers a <see cref="PumpUntilEndOfTurnEffect"/> of
+///   on resolution, registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of
 ///   +1/+0 (CR 514.2 cleanup expiry) on every OTHER attacking creature. The
 ///   "each other attacking creature" set is read from the supplied
 ///   <paramref name="attackingCreaturesSource"/> closure (same source-closure
@@ -131,12 +131,12 @@ public static class SanguineEvangelistFactory
         Player owner,
         TriggerManager? triggers,
         ZoneService? zoneService,
-        Func<IReadOnlyList<Creature>>? attackingCreaturesSource)
+        Func<IReadOnlyList<Permanent>>? attackingCreaturesSource)
     {
         // #4218 — attackers are read from the game's combat as the trigger
         // resolves (CR 508.1); the dispatcher builds the card with no source.
-        attackingCreaturesSource ??= Majik.Core.Combat.LiveCombat.AttackingCreatures;
         ArgumentNullException.ThrowIfNull(owner);
+        attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
         card.SetOwner(owner);
@@ -165,7 +165,7 @@ public static class SanguineEvangelistFactory
                     // HonoredCropCaptainFactory's pump).
                     if (atk.ActiveEffects == null) continue;
                     atk.ActiveEffects.Register(
-                        new PumpUntilEndOfTurnEffect(atk, PumpPower, PumpToughness));
+                        PtEffects.PumpUntilEndOfTurn(atk, PumpPower, PumpToughness));
                 }
             });
 
@@ -189,7 +189,8 @@ public static class SanguineEvangelistFactory
             $"{CardName} ({when}): create 1/1 black Bat token with flying",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                // CR 109.5, 603.3a, 603.10a — "you" is the controller of the ability as it resolves.
+                var controller = rc.You(card);
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Bat",
                     Power: TokenPower,

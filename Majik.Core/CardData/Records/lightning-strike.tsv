@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lightning Strike	hash	824f65d5a9a5d7a0	
+Lightning Strike	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Instant
+Lightning Strike	1	family:damage-to-any-target(3)	Lightning Strike deals 3 damage to any target.

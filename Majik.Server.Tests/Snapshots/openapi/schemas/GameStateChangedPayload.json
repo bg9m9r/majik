@@ -1,0 +1,18 @@
+{
+  "properties": {
+    "from": {
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "to": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "from",
+    "to"
+  ],
+  "type": "object"
+}

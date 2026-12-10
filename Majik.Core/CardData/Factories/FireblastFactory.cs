@@ -7,6 +7,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -67,10 +68,10 @@ public static class FireblastFactory
 
     /// <summary>
     /// Build the "sacrifice two Mountains rather than pay this spell's mana
-    /// cost" alternative cost (CR 118.9). The caller pre-picks the two
-    /// Mountains the caster controls; the spell-cast flow validates via
-    /// <see cref="SacrificeTwoLandsAlternativeCost.CanCastFor"/> and applies
-    /// the sacrifice in <c>OnResolved</c>.
+    /// cost" alternative cost (CR 118.9) with the two Mountains already
+    /// chosen (a bot's probe). Built without them, the cast flow asks the
+    /// player which two (CR 601.2h); either way they are sacrificed as the
+    /// spell is cast.
     /// </summary>
     public static SacrificeTwoLandsAlternativeCost BuildSacrificeMountainsCost(IReadOnlyList<ICard> mountains)
     {
@@ -95,7 +96,7 @@ public static class FireblastFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest("any target", 1, 1, Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.AnyTarget()),
             },
             EffectFactory: chosen =>
             {

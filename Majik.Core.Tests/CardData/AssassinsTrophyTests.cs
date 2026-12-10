@@ -13,6 +13,8 @@ using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -38,17 +40,16 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class AssassinsTrophyTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private Majik.Core.Events.IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob   = new("Bob",   20);
+    private Majik.Core.Services.ZoneService _zones => _game.Services.Zones;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public AssassinsTrophyTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow  = new SpellCastFlow(_stack, _zones, _bus);
     }
 
@@ -59,7 +60,7 @@ public class AssassinsTrophyTests
     [Fact]
     public void AssassinsTrophy_IsInstant_AtCostBG()
     {
-        var card = AssassinsTrophyFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Assassin's Trophy");
 
         card.Name.Should().Be("Assassin's Trophy");
         card.ManaCost.Should().Be("{B}{G}");
@@ -89,9 +90,9 @@ public class AssassinsTrophyTests
         var bears = MakeCreature("Grizzly Bears", "{1}{G}", 2, 2, _bob);
 
         // Bob has a Mountain in his library.
-        var mountain = NamedCardFactory.Create("Mountain", _bob);
-        mountain.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(mountain);
+        var mountain = _game.Game.CreateCard(_bob, "Mountain");
+        _game.Place(_bob, mountain, ZoneType.Library);
+        _game.Script(_bob).QueueYesNo(true); // the "may search" (#4705)
 
         // Alice casts Assassin's Trophy targeting Bob's bears.
         await CastAndResolve_AssassinsTrophy(bears);
@@ -135,7 +136,7 @@ public class AssassinsTrophyTests
     [Fact]
     public void BeastWithin_IsInstant_AtCost2G()
     {
-        var card = BeastWithinFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Beast Within");
 
         card.Name.Should().Be("Beast Within");
         card.ManaCost.Should().Be("{2}{G}");
@@ -207,25 +208,21 @@ public class AssassinsTrophyTests
     // Helpers
     // -----------------------------------------------------------------------
 
-    private static Creature MakeCreature(string name, string cost, int power, int toughness, Player controller)
+    private Creature MakeCreature(string name, string cost, int power, int toughness, Player controller)
     {
         var c = new Creature(name, cost, power, toughness);
-        c.SetOwner(controller);
-        c.SetController(controller);
-        c.SetZone(ZoneType.Battlefield);
-        controller.Zones.Battlefield.AddCard(c);
+        _game.Place(controller, c);
         return c;
     }
 
     private async Task CastAndResolve_AssassinsTrophy(object target)
     {
-        var card = AssassinsTrophyFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Assassin's Trophy");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);
@@ -241,13 +238,12 @@ public class AssassinsTrophyTests
 
     private async Task CastAndResolve_BeastWithin(object target)
     {
-        var card = BeastWithinFactory.Create(_alice);
-        card.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(card);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Beast Within");
+        _game.Place(_alice, card, ZoneType.Hand);
 
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         var ctx = new GameContext(_alice, new[] { _alice, _bob },
             _alice, 1, StepStateType.PreCombatMain, _stack);

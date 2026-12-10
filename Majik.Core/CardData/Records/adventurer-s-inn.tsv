@@ -1,0 +1,5 @@
+card	line	proved by	text
+Adventurer's Inn	hash	825ec4f145811e1a	
+Adventurer's Inn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land — Town
+Adventurer's Inn	1	family:land-enters-gain-life(2)	When this land enters, you gain 2 life.
+Adventurer's Inn	2	family:tap-for-mana(C)	{T}: Add {C}.

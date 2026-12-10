@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.CardData;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Events;
 using Majik.Core.Zones;
@@ -133,6 +134,7 @@ public partial class FactorySpellsInAGameTests
 /// pays 2 life per Phyrexian pip (CR 107.4f, 601.2h). A card the setup cannot
 /// cast is listed with its reason (shrink-only).
 /// </summary>
+[Trait("Category", "Guard")]
 public class PhyrexianPipsGuardTests(ITestOutputHelper output)
 {
     /// <summary>Implemented Phyrexian-pip cards this setup does not cast, with why.</summary>

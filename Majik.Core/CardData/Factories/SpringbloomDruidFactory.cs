@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Primitives;
 using Majik.Core.Players.Agents;
@@ -106,7 +107,7 @@ public static class SpringbloomDruidFactory
             $"{CardName}: may sac a land -> tutor up to two basics to battlefield tapped",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return MaybeSacLandThenTutorAsync(controller, ctx);
             });
 
@@ -134,7 +135,7 @@ public static class SpringbloomDruidFactory
     /// </summary>
     private static async ValueTask MaybeSacLandThenTutorAsync(Player player, ResolutionContext ctx)
     {
-        var agent = ctx.AgentFor(player);
+        var decisions = ctx.DecisionsOf(player);
 
         // CR 701.21a — every land the controller controls, whoever owns it.
         // No land => the "may" can't be paid, so the search never happens.
@@ -143,8 +144,9 @@ public static class SpringbloomDruidFactory
         // "you may sacrifice a land" — optional. Net +1 land is an upside so
         // the default bot accepts (BotIntent.Ramp). A remote agent overrides
         // ChooseYesNoAsync to prompt the UI.
-        bool wantsToSac = agent != null
-            ? await agent.ChooseOptionalAsync(
+        bool wantsToSac = ctx.Decisions.IsSeated(player)
+            ? await ctx.Decisions.MayAsync(
+                    player, ctx.Game,
                     "Sacrifice a land to search for up to two basic lands?",
                     BotIntent.Ramp, CardName)
                 .ConfigureAwait(false)
@@ -153,7 +155,7 @@ public static class SpringbloomDruidFactory
 
         // Which land (CR 701.21a — the controller's choice, the shared prompt).
         var sac = await SacrificeChoice.ChooseAsync(ctx, player, c => c.HasType(CardType.Land),
-                "Choose a land to sacrifice (search for up to two basic lands)", BotIntent.Ramp, agent: agent)
+                "Choose a land to sacrifice (search for up to two basic lands)", BotIntent.Ramp, decisions: decisions)
             .ConfigureAwait(false);
         if (sac == null) return;
 
@@ -179,7 +181,6 @@ public static class SpringbloomDruidFactory
         bool IsBasicLand(ICard c) =>
             c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
 
-        var agent = ctx.AgentFor(player);
         var picks = new List<ICard>(capacity: 2);
 
         // First pick.
@@ -187,9 +188,10 @@ public static class SpringbloomDruidFactory
             .Where(IsBasicLand).ToList();
         if (firstCandidates.Count > 0)
         {
-            ICard? first = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, firstCandidates,
-                        "basic land card to put onto the battlefield tapped")
+            ICard? first = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, firstCandidates,
+                    "basic land card to put onto the battlefield tapped", ctx.Ct)
                     .ConfigureAwait(false)
                 : firstCandidates[0];
             if (first != null) picks.Add(first);
@@ -201,9 +203,10 @@ public static class SpringbloomDruidFactory
             .ToList();
         if (secondCandidates.Count > 0)
         {
-            ICard? second = agent != null
-                ? await agent.ChooseLibraryPickAsync(ctx.Game, secondCandidates,
-                        "basic land card to put onto the battlefield tapped")
+            ICard? second = ctx.Decisions.IsSeated(player)
+                ? await ctx.Decisions.SearchLibraryAsync(
+                    player, ctx.Game, secondCandidates,
+                    "basic land card to put onto the battlefield tapped", ctx.Ct)
                     .ConfigureAwait(false)
                 : secondCandidates[0];
             if (second != null) picks.Add(second);
@@ -212,22 +215,7 @@ public static class SpringbloomDruidFactory
         var zones = ZoneServiceRegistry.Get(player);
         foreach (var pick in picks)
         {
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, player);
-                if (pick is Permanent permTapped && !permTapped.IsTapped)
-                {
-                    permTapped.Tap();
-                }
-            }
-            else
-            {
-                player.Zones.Library.RemoveCard(pick);
-                player.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(player);
-                if (pick is Permanent { IsTapped: false } perm) perm.Tap();
-            }
+            ZoneService.PutOntoBattlefieldTapped(pick, player, zones);
         }
 
         // CR 701.20a — shuffle once after the search, even when zero cards

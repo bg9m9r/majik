@@ -7,6 +7,7 @@ using Majik.Core.Keywords;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.StateMachine;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -133,7 +134,7 @@ public static class FlickerwispFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 ExecuteExileAndDelayedReturn(etbTrigger, card, controller, ResolvingGame.Triggers(rc, triggers));
             });
@@ -149,18 +150,10 @@ public static class FlickerwispFactory
             {
                 // "another target permanent" — all permanents on the
                 // battlefield except Flickerwisp itself (CR 115.5b).
-                new TargetRequest(
-                    Description: "another target permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .OfType<Permanent>()
-                        .Where(p => !ReferenceEquals(p, card))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Target("another target permanent"),
+                    BotIntent.Removal,
+                    bringsItsPool: true),
             });
 
         card.AddAbility(etbTrigger);
@@ -210,7 +203,7 @@ public static class FlickerwispFactory
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
         var returnEffect = new Effect(
             $"{CardName}: return exiled permanent to owner's battlefield at next end step (CR 603.7)",
-            () =>
+            async rc =>
             {
                 // CR 111.8 — tokens cease to exist when they leave the
                 // battlefield; guard defensively so a token blink no-ops
@@ -221,15 +214,17 @@ public static class FlickerwispFactory
                 // owner's zones. This correctly handles permanents whose
                 // controller was different from the owner at exile time (e.g.
                 // Act of Treason targets go back to their true owner).
-                targetOwner.Zones.Exile.RemoveCard(target);
-                targetOwner.Zones.Battlefield.AddCard(target);
-                target.SetZone(ZoneType.Battlefield);
-                target.SetController(targetOwner);   // owner's control, not thief's
+                // #4710 — the awaited move: a choice made as it enters (CR 614.1c "you
+                // may pay life / reveal a card, or it enters tapped", CR 614.12 "as this
+                // enters, choose") is asked.
+                // Its owner controls it, so its owner is asked.
+                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(target, targetOwner, rc).ConfigureAwait(false);
             });
 
         var delayed = new DelayedTriggeredAbility(
             source: source,
             controller: controller,
+            about: About.Objects(target),
             condition: new EventTriggerCondition<StepStartedEvent>(
                 (e, _) => e.StepType == StepStateType.End
                           && e.Timestamp > resolvedAt),

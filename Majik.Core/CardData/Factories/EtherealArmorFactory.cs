@@ -3,7 +3,9 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Effects;
 using Majik.Core.Game;
+using Majik.Core.Layers;
 using Majik.Core.Players;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -29,7 +31,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionFactory.Build"/>, matching the JSON-driven aura
 ///   posture of <see cref="UtopiaSprawlFactory"/>.
 /// - <b>Static "+N/+N for each enchantment you control" + first strike</b> —
-///   a single dynamic-N <see cref="AttachedBoostEffect"/> (CR 613 Layer 7c for
+///   a single dynamic-N <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> (CR 613 Layer 7c for
 ///   P/T, Layer 6 for the granted keyword). The closure samples the
 ///   controller's live enchantment count at each layer pass via
 ///   <see cref="CountEnchantments"/>. The effect reads the source's
@@ -98,10 +100,10 @@ public static class EtherealArmorFactory
             // CR 613 — a single dynamic-N AttachedBoostEffect carries both the
             // Layer 7c +N/+N pump (N = controller's enchantment count, sampled
             // at each layer pass) and the Layer 6 First Strike grant.
-            continuousEffects.Register(new AttachedBoostEffect(
+            continuousEffects.Register(PtEffects.AttachedBoost(
                 source: card,
-                powerFn: () => CountEnchantments(card),
-                toughnessFn: () => CountEnchantments(card),
+                power: EnchantmentsYouControl,
+                toughness: EnchantmentsYouControl,
                 grantedKeywords: GrantedKeywords));
         }
 
@@ -128,20 +130,10 @@ public static class EtherealArmorFactory
             predicate: p => p.HasType(CardType.Creature));
     }
 
-    /// <summary>
-    /// Live count of enchantment permanents on the Armor's CURRENT
-    /// controller's battlefield (CR 613 Layer 7c input). Reads the controller
-    /// dynamically (not at factory-construction time) so a control-change
-    /// effect re-targets the count correctly. Defaults to 0 when the Armor has
-    /// no live controller (off-battlefield / orphaned) so the boost gates
-    /// cleanly via <see cref="AttachedBoostEffect.IsActive"/>. The Armor counts
-    /// itself — the printed "enchantment you control" has no "other" carve-out.
-    /// </summary>
-    public static int CountEnchantments(Permanent armor)
-    {
-        var ctrl = armor.Controller ?? armor.Owner;
-        if (ctrl == null) return 0;
-        return ctrl.Zones.Battlefield.GetCards()
-            .Count(c => c.HasType(CardType.Enchantment));
-    }
+    /// <summary>The count the effect applies, as it stands for <paramref name="armor"/>.</summary>
+    public static int CountEnchantments(Permanent armor) => EnchantmentsYouControl.In(armor);
+
+    /// <summary>"For each enchantment you control".</summary>
+    private static Quantity EnchantmentsYouControl =>
+        Quantity.Count(Selector.Permanents((ObjectFilter.Is(CardType.Enchantment)) & ObjectFilter.YouControl));
 }

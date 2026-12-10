@@ -7,6 +7,7 @@ using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Spells;
 using Majik.Core.Targeting;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -47,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="BuildDefinition"/> exposes a SINGLE 0..1 "any target"
 ///   request whose live candidate pool is empty in base mode and the full
 ///   any-target pool when the gift was promised — gated by a
-///   <see cref="TargetRequest.CandidateGatherer"/> that reads
+///   target filter that reads
 ///   <see cref="Card.HasGiftPromised"/> off the source card. The gift
 ///   prompt is resolved by SpellCastFlow BEFORE target collection
 ///   (CR 701.59), so <see cref="Card.HasGiftPromised"/> is already stamped
@@ -137,7 +138,7 @@ public static class WildfireHowlFactory
     ///         (CR 601.2c).</item>
     /// </list>
     /// The flip is implemented by a
-    /// <see cref="TargetRequest.CandidateGatherer"/> closure that reads
+    /// target filter closure that reads
     /// <see cref="Card.HasGiftPromised"/> off the supplied
     /// <paramref name="card"/> at prompt time (which SpellCastFlow stamps
     /// before target collection, CR 701.59).
@@ -174,15 +175,17 @@ public static class WildfireHowlFactory
                 // Wildfire Howl a target. Keeping the description un-classifiable
                 // (TargetCategory.None) hands the gatherer full control of the
                 // pool — empty in base mode, full any-target pool in gift mode.
-                new TargetRequest(
-                    "gift damage recipient",
-                    MinTargets: 0,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
+                TargetRequest.For(
+                    card == null
+                        ? TargetSpec.Target("gift damage recipient", min: 0)
+                        : TargetSpec.Matching(
+                            "gift damage recipient",
+                            static view => view.SourceCard is Card spell
+                                ? GatherTargets(view.AsViewer, spell)
+                                : Array.Empty<object>(),
+                            min: 0),
                     BotIntent.Burn,
-                    CandidateGatherer: card == null ? null : ctx =>
-                        GatherTargets(ctx, card),
-                    PrintedMinTargets: 1),
+                    printedMinTargets: 1),
             },
             EffectFactory: p =>
             {
@@ -261,10 +264,10 @@ public static class WildfireHowlFactory
                 // same-step zone-move side effects don't disturb the
                 // enumeration; SBAs run on the next priority pass and move
                 // lethal-damaged creatures to graveyards.
-                var seen = new HashSet<Creature>();
-                foreach (var pl in players)
+                var seen = new HashSet<Permanent>();
+                foreach (var pl in ApnapOrdering.PlayersThisTurn(players))
                 {
-                    foreach (var c in pl.Zones.Battlefield.GetCards().OfType<Creature>().ToList())
+                    foreach (var c in pl.Zones.Battlefield.GetCards().Creatures().ToList())
                     {
                         if (seen.Add(c)) Majik.Core.Primitives.Fx.DealDamage(c, SweepDamage);
                     }

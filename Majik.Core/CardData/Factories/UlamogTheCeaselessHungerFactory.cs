@@ -6,6 +6,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -171,12 +172,9 @@ public static class UlamogTheCeaselessHungerFactory
             activeZones: new[] { ZoneType.Stack },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "two target permanents",
-                    MinTargets: CastTriggerTargetCount,
-                    MaxTargets: CastTriggerTargetCount,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(
+                    TargetSpec.Target("two target permanents", min: CastTriggerTargetCount, max: CastTriggerTargetCount),
+                    BotIntent.Removal),
             });
 
         card.AddAbility(castTrigger);
@@ -186,18 +184,14 @@ public static class UlamogTheCeaselessHungerFactory
         // Attack trigger — CR 508.1f / CR 603.1.
         //   "Whenever Ulamog attacks, defending player exiles the top
         //    twenty cards of their library."
-        // Single attack-self trigger; defending-player is captured off
-        // the live CreatureAttacksEvent (matches RagavanNimblePilferer's
-        // captured-victim closure pattern).
+        // "Defending player" is the firing's (CR 508.5, 802.2a).
         // ----------------------------------------------------------------
-        Player? capturedDefender = null;
-
         var attackEffect = Effect.WithContext(
             $"{CardName}: defending player exiles top {AttackTriggerExileCount} cards of their library",
             ctx =>
             {
                 var zonesInPlay = ResolvingGame.Zones(ctx, zones);
-                var victim = capturedDefender;
+                var victim = ctx.DefendingPlayer;
                 if (victim == null) return;
 
                 for (var i = 0; i < AttackTriggerExileCount; i++)
@@ -223,17 +217,7 @@ public static class UlamogTheCeaselessHungerFactory
         var attackTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CreatureAttacksEvent>(
-                (e, _) =>
-                {
-                    if (!ReferenceEquals(e.Attacker, card)) return false;
-                    // Capture defender — CR 506.2 — for the resolved effect.
-                    // Player or Planeswalker; only Player here triggers the
-                    // exile (a planeswalker defender doesn't have a library
-                    // to exile from, so no-op).
-                    capturedDefender = e.DefendingPlayerOrPlaneswalker as Player;
-                    return true;
-                }),
+            condition: Triggers.OnAttackSelf(card),
             effects: new IEffect[] { attackEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

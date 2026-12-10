@@ -8,6 +8,7 @@ using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Tests.Helpers;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -68,8 +69,8 @@ public class SphereOfTheSunsTests
         card!.Name.Should().Be("Sphere of the Suns");
         card.HasType(CardType.Artifact).Should().BeTrue();
         card.ManaCost.Should().Be("{2}");
-        card.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "the ETB \"enters with three charge counters\" trigger surfaced for shape");
+        card.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "#4050: the counters it enters with are a replacement, not an enters trigger (CR 122.6, 614.1c)");
         card.Abilities.OfType<ManaAbility>().Should().HaveCount(5,
             "one mana ability per WUBRG colour");
     }
@@ -79,26 +80,18 @@ public class SphereOfTheSunsTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void SphereOfTheSuns_HasExactlyOneEtbTrigger()
+    public void SphereOfTheSuns_HasNoEtbTrigger_TheCountersAreAReplacement()
     {
         var sphere = SphereOfTheSunsFactory.Create(_alice);
 
-        sphere.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
-            "the ETB \"enters with three charge counters\" trigger");
+        sphere.Abilities.OfType<TriggeredAbility>().Should().BeEmpty(
+            "#4050: the counters it enters with are a replacement, not an enters trigger (CR 122.6, 614.1c)");
     }
 
     [Fact]
     public void SphereOfTheSuns_Etb_PlacesThreeChargeCounters()
     {
-        var sphere = SphereOfTheSunsFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(sphere);
-        sphere.SetZone(ZoneType.Battlefield);
-
-        sphere.Counters.Count(CounterType.Charge).Should().Be(0,
-            "no charge counters before the ETB resolves");
-
-        var etb = sphere.Abilities.OfType<TriggeredAbility>().Single();
-        foreach (var e in etb.Effects) e.Execute();
+        var sphere = EntersWithCountersHarness.Enter(SphereOfTheSunsFactory.Create(_alice));
 
         sphere.Counters.Count(CounterType.Charge).Should().Be(3,
             "enters with three charge counters on it (CR 122 / CR 614.1d)");

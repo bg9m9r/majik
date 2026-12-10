@@ -13,6 +13,8 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData.Adventures;
 
@@ -40,20 +42,18 @@ namespace Majik.Core.Tests.CardData.Adventures;
 /// </summary>
 public class AdventureCastPipelineTests
 {
-    private readonly EventBus _bus = new();
-    private readonly Majik.Core.Stack.Stack _stack;
+    private readonly TestGame _game = new();
+    private IEventBus _bus => _game.Services.EventBus;
+    private Majik.Core.Stack.Stack _stack => _game.Services.Stack;
     private readonly SpellCastFlow _flow;
-    private readonly ZoneService _zones;
-    private readonly StackResolver _resolver;
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private ZoneService _zones => _game.Services.Zones;
+    private StackResolver _resolver => _game.Services.Resolver;
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     public AdventureCastPipelineTests()
     {
-        _stack = new Majik.Core.Stack.Stack(_bus);
-        _zones = new ZoneService(_bus);
         _flow = new SpellCastFlow(_stack, _zones, _bus);
-        _resolver = new StackResolver(_bus, _zones);
     }
 
     // -----------------------------------------------------------------------
@@ -63,7 +63,7 @@ public class AdventureCastPipelineTests
     [Fact]
     public void EmberethShieldbreaker_AttachesBattleDisplayAdventureSpec()
     {
-        var card = EmberethShieldbreakerFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Embereth Shieldbreaker");
 
         card.AdventureSpec.Should().NotBeNull();
         card.AdventureSpec!.Name.Should().Be("Battle Display");
@@ -75,7 +75,7 @@ public class AdventureCastPipelineTests
     [Fact]
     public void BonecrusherGiant_AttachesStompAdventureSpec()
     {
-        var card = BonecrusherGiantFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
 
         card.AdventureSpec.Should().NotBeNull();
         card.AdventureSpec!.Name.Should().Be("Stomp");
@@ -87,7 +87,7 @@ public class AdventureCastPipelineTests
     [Fact]
     public void MurderousRider_AttachesSwiftEndAdventureSpec()
     {
-        var card = MurderousRiderFactory.Create(_alice);
+        var card = (Creature)_game.Game.CreateCard(_alice, "Murderous Rider");
 
         card.AdventureSpec.Should().NotBeNull();
         card.AdventureSpec!.Name.Should().Be("Swift End");
@@ -104,9 +104,8 @@ public class AdventureCastPipelineTests
     public async Task BonecrusherGiant_CastStompFromHand_ResolvesToExile_NotGraveyard()
     {
         // ── Arrange ─────────────────────────────────────────────────────────
-        var bcg = BonecrusherGiantFactory.Create(_alice);
-        bcg.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bcg);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
+        _game.Place(_alice, bcg, ZoneType.Hand);
 
         var bobStartLife = _bob.LifeTotal;
         var advSpec = bcg.AdventureSpec!;
@@ -129,16 +128,12 @@ public class AdventureCastPipelineTests
     public async Task MurderousRider_CastSwiftEndFromHand_ResolvesToExile_DestroysCreature_AliceLoses2Life()
     {
         // ── Arrange ─────────────────────────────────────────────────────────
-        var mr = MurderousRiderFactory.Create(_alice);
-        mr.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(mr);
+        var mr = (Creature)_game.Game.CreateCard(_alice, "Murderous Rider");
+        _game.Place(_alice, mr, ZoneType.Hand);
 
         // Bob controls a Bear that Swift End will kill.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(_bob);
-        bear.SetController(_bob);
-        _bob.Zones.Library.AddCard(bear); // on the battlefield for real, so it can be targeted
-        _zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, _bob);
+        _game.Enter(_bob, bear); // on the battlefield for real, so it can be targeted
 
         var aliceStartLife = _alice.LifeTotal;
         var advSpec = mr.AdventureSpec!;
@@ -165,9 +160,8 @@ public class AdventureCastPipelineTests
     public async Task BonecrusherGiant_AfterStompResolves_CanCastCreatureFaceFromExile_LandsOnBattlefield()
     {
         // ── Arrange — cast Stomp first so BCG sits in adventure-exile.
-        var bcg = BonecrusherGiantFactory.Create(_alice);
-        bcg.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bcg);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
+        _game.Place(_alice, bcg, ZoneType.Hand);
 
         var advSpec = bcg.AdventureSpec!;
         var stompAlt = new AdventureAlternativeCost(advSpec.ManaCost, advSpec.IsSorcery);
@@ -186,8 +180,8 @@ public class AdventureCastPipelineTests
 
         var def = SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+        agent.QueueMana(PaymentAnswer.Proposed);
+        var ctx = _game.Context(_alice);
 
         await _flow.CastAsync(_alice, bcg, def, agent, ctx, alternativeCost: exileCast);
 
@@ -204,16 +198,12 @@ public class AdventureCastPipelineTests
     [Fact]
     public async Task MurderousRider_AfterSwiftEndResolves_CanCastCreatureFaceFromExile()
     {
-        var mr = MurderousRiderFactory.Create(_alice);
-        mr.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(mr);
+        var mr = (Creature)_game.Game.CreateCard(_alice, "Murderous Rider");
+        _game.Place(_alice, mr, ZoneType.Hand);
 
         // Give Swift End a target so it has something to destroy.
         var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        bear.SetOwner(_bob);
-        bear.SetController(_bob);
-        _bob.Zones.Library.AddCard(bear); // on the battlefield for real, so it can be targeted
-        _zones.MoveCard(bear, ZoneType.Library, ZoneType.Battlefield, _bob);
+        _game.Enter(_bob, bear); // on the battlefield for real, so it can be targeted
 
         var advSpec = mr.AdventureSpec!;
         var swiftEndAlt = new AdventureAlternativeCost(advSpec.ManaCost, advSpec.IsSorcery);
@@ -228,8 +218,8 @@ public class AdventureCastPipelineTests
         var exileCast = new ExileCastAlternativeCost("Adventure exile-cast", mr.RuntimeExileCastCost);
         var def = SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+        agent.QueueMana(PaymentAnswer.Proposed);
+        var ctx = _game.Context(_alice);
 
         await _flow.CastAsync(_alice, mr, def, agent, ctx, alternativeCost: exileCast);
         _resolver.ResolveTop(_stack);
@@ -245,9 +235,8 @@ public class AdventureCastPipelineTests
     [Fact]
     public async Task AfterMainFaceLeavesExile_ExileCastPermissionNoLongerApplies()
     {
-        var bcg = BonecrusherGiantFactory.Create(_alice);
-        bcg.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bcg);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
+        _game.Place(_alice, bcg, ZoneType.Hand);
 
         var advSpec = bcg.AdventureSpec!;
         var stompAlt = new AdventureAlternativeCost(advSpec.ManaCost, advSpec.IsSorcery);
@@ -257,8 +246,8 @@ public class AdventureCastPipelineTests
         var exileCast = new ExileCastAlternativeCost("Adventure exile-cast", bcg.RuntimeExileCastCost!);
         var def = SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+        agent.QueueMana(PaymentAnswer.Proposed);
+        var ctx = _game.Context(_alice);
 
         await _flow.CastAsync(_alice, bcg, def, agent, ctx, alternativeCost: exileCast);
         _resolver.ResolveTop(_stack);
@@ -285,15 +274,14 @@ public class AdventureCastPipelineTests
     [Fact]
     public async Task CastingCreatureFaceFromHand_WorksNormally_Unchanged()
     {
-        var bcg = BonecrusherGiantFactory.Create(_alice);
-        bcg.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(bcg);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
+        _game.Place(_alice, bcg, ZoneType.Hand);
 
         // No alt-cost — printed cast path.
         var def = SpellDefinition.Vanilla(_ => Array.Empty<Majik.Core.Abilities.IEffect>());
         var agent = new ScriptedAgent();
-        agent.QueueMana(ManaPayment.Empty);
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+        agent.QueueMana(PaymentAnswer.Proposed);
+        var ctx = _game.Context(_alice);
 
         await _flow.CastAsync(_alice, bcg, def, agent, ctx, alternativeCost: null);
 
@@ -313,8 +301,7 @@ public class AdventureCastPipelineTests
     public void AdventureAlternativeCost_CannotCastFor_NonAdventurerCard()
     {
         var bolt = new Instant("Lightning Bolt", "R");
-        bolt.SetOwner(_alice);
-        bolt.SetZone(ZoneType.Hand);
+        _game.Place(_alice, bolt, ZoneType.Hand);
 
         var alt = new AdventureAlternativeCost(ManaCost.Parse("R"), isSorcerySpeed: false);
 
@@ -323,17 +310,17 @@ public class AdventureCastPipelineTests
     }
 
     [Fact]
-    public void AdventureAlternativeCost_CannotCastFor_CardOutsideHand()
+    public void AdventureAlternativeCost_AsksNothingOfTheZone()
     {
-        var bcg = BonecrusherGiantFactory.Create(_alice);
-        bcg.SetZone(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.AddCard(bcg);
+        var bcg = (Creature)_game.Game.CreateCard(_alice, "Bonecrusher Giant");
+        _game.Place(_alice, bcg, ZoneType.Graveyard);
 
         var advSpec = bcg.AdventureSpec!;
         var alt = new AdventureAlternativeCost(advSpec.ManaCost, advSpec.IsSorcery);
 
-        alt.CanCastFor(bcg, _alice).Should().BeFalse(
-            because: "CR 715.3 — Adventure is cast from hand (this MVP surface; other zones via specific effects later)");
+        // CR 715.3 / 601.3 — where the card may be cast from is CastFrom's question
+        // (#5284): a graveyard card is refused there unless a permission covers it.
+        alt.CanCastFor(bcg, _alice).Should().BeTrue();
     }
 
     [Fact]
@@ -348,9 +335,8 @@ public class AdventureCastPipelineTests
     {
         // Heart's Desire (Lovestruck Beast) is a sorcery adventure; Swift End
         // is an instant.
-        var mr = LovestruckBeastFactory.Create(_alice);
-        mr.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(mr);
+        var mr = (Creature)_game.Game.CreateCard(_alice, "Lovestruck Beast");
+        _game.Place(_alice, mr, ZoneType.Hand);
 
         var advSpec = mr.AdventureSpec!;
         var alt = new AdventureAlternativeCost(advSpec.ManaCost, advSpec.IsSorcery);
@@ -358,10 +344,11 @@ public class AdventureCastPipelineTests
         var def = advSpec.BuildDefinition(_alice, raw => raw);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new object[] { new Creature("Dummy", "G", 1, 1) });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
         // Wrong phase — Upkeep rather than Main.
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.Upkeep, _stack);
+        _game.SetTurn(_alice, StepStateType.Upkeep);
+        var ctx = _game.Context(_alice);
 
         Func<Task> act = async () => await _flow.CastAsync(
             _alice, mr, def, agent, ctx, alternativeCost: alt);
@@ -383,10 +370,9 @@ public class AdventureCastPipelineTests
         var def = advSpec.BuildDefinition(_alice, raw => raw);
         var agent = new ScriptedAgent();
         agent.QueueTargets(new[] { target });
-        agent.QueueMana(ManaPayment.Empty);
+        agent.QueueMana(PaymentAnswer.Proposed);
 
-        var ctx = new GameContext(
-            _alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+        var ctx = _game.Context(_alice);
 
         await _flow.CastAsync(_alice, adventurerCard, def, agent, ctx, alternativeCost: altCost);
 

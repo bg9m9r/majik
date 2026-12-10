@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rakdos Signet	hash	d19946202cdccbd3	
+Rakdos Signet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact
+Rakdos Signet	1	family:pay-and-tap-for-mana(1;BR)	{1}, {T}: Add {B}{R}.

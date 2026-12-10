@@ -15,6 +15,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData;
 
@@ -44,12 +45,17 @@ namespace Majik.Core.CardData;
 ///   <item><b>Firebreathing / self-pump</b> —
 ///     <c>"{cost}: This creature gets ±X/±Y until end of turn."</c> Rebuilt as a
 ///     no-target <see cref="ActivatedAbility"/> whose resolution registers a
-///     <see cref="PumpUntilEndOfTurnEffect"/>(±X, ±Y) against the BEARER's own
+///     <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(±X, ±Y) against the BEARER's own
 ///     <see cref="Creature.ActiveEffects"/> (CR 613.1f Layer 7c; CR 514.2
 ///     expiry) — the all-positive form is exactly the primitive Fiery Hellhound
 ///     uses; a signed delta (a negative power/toughness leg, as on Aetherling /
 ///     Canyon Crab / Darklit Gargoyle / the Flowstone cycle) is equally sound to
-///     re-home because the effect adds the raw signed ints to the bearer.</item>
+///     re-home because the effect adds the raw signed ints to the bearer.
+///     Also read (#5154): "… and gains &lt;keyword&gt;", "+X/+X …, where X is …"
+///     (its power or toughness, your life total, cards in your hand, creature
+///     cards in your graveyard, permanents you control of a noun, the sacrificed
+///     creature's power; read as the ability resolves, CR 608.2h) and
+///     "Activate only as a sorcery".</item>
 ///   <item><b>Mass-pump-other (anthem-grant)</b> —
 ///     <c>"{cost}: Other creatures you control get ±X/±Y until end of turn."</c>
 ///     The controller-scoped, board-wide sibling of the targeted pump-other
@@ -58,7 +64,7 @@ namespace Majik.Core.CardData;
 ///     <see cref="ActivatedAbility"/> whose resolution reads the BEARER's
 ///     CONTROLLER (CR 109.5 / 400.7 — "you" = the ability's controller),
 ///     snapshots every OTHER creature that controller controls (CR 608.2), and
-///     registers a <see cref="PumpUntilEndOfTurnEffect"/>(±X, ±Y) against each
+///     registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(±X, ±Y) against each
 ///     affected creature's own <see cref="Creature.ActiveEffects"/> (CR 613.1f
 ///     Layer 7c; CR 514.2 expiry). Sound to re-home because the scope is
 ///     "creatures YOU control" read off the BEARER's controller at resolution —
@@ -127,7 +133,7 @@ namespace Majik.Core.CardData;
 ///     <c>"{cost}: Tap target creature."</c> /
 ///     <c>"{cost}: Untap target creature."</c> Rebuilt with a 1..1
 ///     <see cref="TargetRequest"/> and resolution through
-///     <see cref="Fx.Tap(Permanent, Player?)"/> /
+///     <see cref="Fx.Tap(Permanent, Player, bool)"/> /
 ///     <see cref="Fx.Untap(Permanent)"/> (CR 701.21a / 701.27a) — exactly Master
 ///     Decoy / Goldmeadow Harrier. Sound to re-home: the BEARER is only the
 ///     source / cost-payer (its own {T} cost taps it); the effect (un)taps the
@@ -153,12 +159,12 @@ namespace Majik.Core.CardData;
 ///     <c>"{cost}: This creature gains &lt;keyword&gt; until end of turn."</c>
 ///     (the keyword sibling of firebreathing). Rebuilt as a no-target
 ///     <see cref="ActivatedAbility"/> whose resolution registers a
-///     <see cref="GrantKeywordUntilEndOfTurnEffect"/> for the named keyword
+///     <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for the named keyword
 ///     against the BEARER's own <see cref="Creature.ActiveEffects"/> (CR 613.1f
 ///     Layer 6; CR 514.2 expiry). ONLY the closed set of simple,
 ///     parameter-free combat/evasion keywords is reconstructed (flying, first
 ///     strike, double strike, deathtouch, trample, lifelink, vigilance, haste,
-///     reach, menace, indestructible, hexproof) — a parameterised or unknown
+///     reach, menace, indestructible, hexproof, fear, swampwalk) — a parameterised or unknown
 ///     keyword is skipped as unsound. Sound to re-home: the effect targets the
 ///     bearer, never the exiled card.</item>
 ///   <item><b>Targeted keyword grant</b> —
@@ -166,7 +172,7 @@ namespace Majik.Core.CardData;
 ///     turn."</c> (the grant-OTHER sibling of the self-keyword grant — Heliod,
 ///     Sun-Crowned's "{1}{W}: Another target creature gains lifelink until end of
 ///     turn."). Rebuilt with a 1..1 <see cref="TargetRequest"/> whose resolution
-///     registers a <see cref="GrantKeywordUntilEndOfTurnEffect"/> for the named
+///     registers a <see cref="AbilityEffects.GrantUntilEndOfTurn"/> for the named
 ///     keyword against the CHOSEN TARGET creature's own
 ///     <see cref="Creature.ActiveEffects"/> (CR 613.1f Layer 6; CR 514.2 expiry).
 ///     The optional printed "Another" (CR 601.2c) is re-checked at resolve to
@@ -413,41 +419,36 @@ public static class OracleActivatedAbilityBinder
     // A cost token is one of:
     //   * {T} — the tap symbol;
     //   * a RUN of one-or-more concatenated mana pips we can model exactly —
-    //     generic digits and/or W/U/B/R/G/C — written the way oracle text spells
-    //     a multi-symbol cost ("{R}", "{2}", "{1}{U}", "{2}{R}");
+    //     generic digits, W/U/B/R/G/C and hybrid (CR 107.4e) — written the way
+    //     oracle text spells a multi-symbol cost ("{R}", "{1}{U}", "{R/W}");
     //   * a "Remove N +1/+1 counters from this creature" counter-removal token
     //     (CR 118.3) — a re-source-safe additional cost (rides
     //     AdditionalCost.RemoveCounters, which rebinds onto the bearer via
     //     RebindSource, exactly like the bespoke Etched Oracle). N is a/one ⇒ 1,
     //     a small spelled-out word, or a bare digit.
-    // Anything else ({X}, {E}, {S}, Phyrexian {R/P}, "Pay N life", "Discard a
-    // card", a counter type other than +1/+1, …) is intentionally NOT matched so
+    // Anything else ({X}, {E}, {S}, Phyrexian {R/P}, a counter type other than
+    // +1/+1, …; "Pay N life" and "Discard a card" outside the self-pump shape,
+    // see SelfPumpCostToken) is intentionally NOT matched so
     // the clause is skipped as unsound. The cost is a ", "-separated list of
     // these (TryBuildCostList re-validates each token before folding). The
     // counter-removal token contains no comma, so the ", " split is safe.
     private const string RemoveCountersToken =
         @"Remove (?:a|one|two|three|four|five|\d+) \+1/\+1 counters? from this creature";
 
-    // A typed-sacrifice cost token (CR 701.16) — "Sacrifice a/an <subtype>
-    // [or <subtype>]". A re-source-safe additional cost: it sacrifices ONE
-    // permanent of the named subtype(s) the BEARER's CONTROLLER controls, with
-    // NO dependence on the source card's identity, so re-homing onto a new
-    // bearer is sound (it scans the new controller's battlefield). Rides the
-    // typed-non-self SacrificeFilteredCost primitive — the same rail
-    // Phyrexia's Core / Ramunap Ruins / Scavenger Grounds use (#2831). The
-    // canonical case is Knight of the Reliquary's "Sacrifice a Forest or
-    // Plains". The subtype word(s) are validated against CardSubtype in
-    // TryBuildCostList; an unrecognised subtype makes the token unsound and the
-    // clause is skipped. The token contains no comma, so the ", " cost-list
-    // split is safe. Only the single- and two-subtype OR forms are matched (a
-    // type/"another"-qualified sacrifice — "Sacrifice an artifact",
-    // "Sacrifice another creature" — is NOT this token and is handled, or
-    // skipped, elsewhere).
+    // A sacrifice cost token (CR 701.21) — "Sacrifice a/an/another <noun>
+    // [or <noun>]", the noun a card type or subtype, or a subtype and
+    // "creature" ("an Atog creature"; PermanentNoun reads it).
+    // Re-source-safe: it sacrifices ONE matching permanent the BEARER's
+    // CONTROLLER controls (SacrificeFilteredCost, #2831), and "another" excludes
+    // the bearer. An unrecognised noun makes the token unsound and the clause is
+    // skipped. The token contains no comma, so the ", " cost-list split is safe.
     private const string SacrificeTypedToken =
-        @"Sacrifice an? [A-Za-z]+(?: or [A-Za-z]+)?";
+        @"Sacrifice (?:an?|another) [A-Za-z]+(?: creature)?(?: or [A-Za-z]+)?";
+
+    private const string ManaRunToken = @"(?:\{(?:\d+|[WUBRGC]|[WUBRG2]/[WUBRG])\})+";
 
     private const string CostToken =
-        @"(?:\{T\}|(?:\{(?:\d+|[WUBRGC])\})+|" + RemoveCountersToken
+        @"(?:\{T\}|" + ManaRunToken + "|" + RemoveCountersToken
         + @"|" + SacrificeTypedToken + @")";
     private const string CostList = CostToken + @"(?:\s*,\s*" + CostToken + @")*";
 
@@ -456,12 +457,9 @@ public static class OracleActivatedAbilityBinder
         @"^Remove (a|one|two|three|four|five|\d+) \+1/\+1 counters? from this creature$",
         RegexOptions.IgnoreCase);
 
-    // Matches a single typed-sacrifice cost token and captures its subtype
-    // word(s). Group 1 = first subtype, group 2 = optional second subtype
-    // (empty when the cost names a single subtype). Both words are validated
-    // against CardSubtype in TryBuildCostList before the cost is folded.
+    // Matches a single sacrifice cost token: the article and the noun.
     private static readonly Regex SacrificeTypedTokenRegex = new(
-        @"^Sacrifice an? ([A-Za-z]+)(?: or ([A-Za-z]+))?$",
+        @"^Sacrifice (?<article>an?|another) (?<noun>[A-Za-z]+(?: creature)?(?: or [A-Za-z]+)?)$",
         RegexOptions.IgnoreCase);
 
     // Spelled-out small counts that appear on real "Remove N +1/+1 counters"
@@ -478,17 +476,31 @@ public static class OracleActivatedAbilityBinder
             ["five"] = 5,
         };
 
-    // "{cost}: This creature gets ±X/±Y until end of turn."
-    // Each delta carries its OWN sign so signed-pump shapes — a negative
-    // toughness/power leg as on Aetherling ({1}: +1/-1), Canyon Crab
-    // ({1}{U}: +2/-2), Darklit Gargoyle ({B}: +2/-1) and the Flowstone cycle
-    // ({R}: +1/-1) — are reconstructed too, not just the all-positive
-    // firebreathing form. A negative delta is sound to re-home: the rebuilt
-    // PumpUntilEndOfTurnEffect adds the signed ints to the BEARER's
-    // characteristics (CR 613.1f Layer 7c).
+    // "{cost}: This creature gets ±N/±N[ and gains <keyword>] until end of
+    // turn[, where X is …].[ Activate only once each turn.| Activate no more
+    // than twice each turn.][ Activate only as a sorcery.]" — the one reading of
+    // the self-pump line, for a card's own printed ability (BindPrinted) and for
+    // a granted one (RebuildActivatedAbilities). Each delta carries its own sign
+    // (Aetherling's +1/-1, CR 613.4c) and may be X. The subject is "this
+    // creature" or the card's own name (CR 201.5), checked in TryBuildSelfPump.
+    // The keyword is one of GrantableKeywords and X one of ReadSelfPumpX's
+    // phrases. Any other rider ("for each …", a second sentence) is not this
+    // shape.
+    private const string SelfPumpCostToken =
+        @"(?:" + CostToken + @"|Discard a card|Pay \d+ life)";
+
     private static readonly Regex SelfPumpRegex = new(
-        @"^(" + CostList + @")\s*:\s*This creature gets ([+-]\d+)/([+-]\d+) until end of turn\.$",
+        @"^(?<cost>" + SelfPumpCostToken + @"(?:\s*,\s*" + SelfPumpCostToken + @")*)\s*:\s*"
+        + @"(?<subject>[^.:""]+?) gets (?<p>[+-](?:\d+|X))/(?<t>[+-](?:\d+|X))"
+        + @"(?: and gains (?<keyword>[a-z]+(?: [a-z]+)?))? until end of turn"
+        + @"(?:, where X is (?<x>[^.]+))?\."
+        + @"(?<limit> Activate only once each turn\.| Activate no more than twice each turn\.)?"
+        + @"(?<sorcery> Activate only as a sorcery\.)?$",
         RegexOptions.IgnoreCase);
+
+    // "the number of artifacts you control" — the noun is PermanentNoun's.
+    private static readonly Regex ControlledCountRegex = new(
+        @"^the number of (?<noun>.+) you control$", RegexOptions.IgnoreCase);
 
     // "{cost}: Target creature gets ±X/±Y until end of turn."
     // A TARGETED pump (pump-OTHER) — the activated sibling of firebreathing where
@@ -683,7 +695,7 @@ public static class OracleActivatedAbilityBinder
     // A self-source on-demand protection grant is a classic activated payoff on
     // real creature cards. Sound to re-home: the BEARER is ONLY the source /
     // cost-payer (its own {T} cost taps it); the ProtectionAbility lands on the
-    // CHOSEN target creature via a self-sourced GrantAbilityEffect against the
+    // CHOSEN target creature via a self-sourced layer 6 grant against the
     // target's OWN ActiveEffects (CR 613.1f Layer 6) — never the exiled imprinted
     // card and never the bearer itself. The "you control" candidate filter scopes
     // to the bearer's controller-side creatures (a RESTRICTED filter, but a sound
@@ -789,7 +801,7 @@ public static class OracleActivatedAbilityBinder
     // is the canonical case, but the bare "Target creature gains <keyword> …"
     // form is the same shape (a self-source on-demand keyword payoff is a common
     // activated ability on real creature cards). Sound to re-home: the BEARER is
-    // only the source / cost-payer; the GrantKeywordUntilEndOfTurnEffect
+    // only the source / cost-payer; the AbilityEffects.GrantUntilEndOfTurn
     // (CR 613.1f Layer 6; CR 514.2 expiry) registers against the CHOSEN TARGET
     // creature's own ActiveEffects, never the exiled imprinted card and never the
     // bearer. The optional printed "Another" (CR 601.2c "another" = "different
@@ -825,6 +837,8 @@ public static class OracleActivatedAbilityBinder
             ["menace"] = "Menace",
             ["indestructible"] = "Indestructible",
             ["hexproof"] = "Hexproof",
+            ["fear"] = "Fear",
+            ["swampwalk"] = "Swampwalk",
         };
 
     // "{cost}: Put a/N +1/+1 counter(s) on this creature."
@@ -1115,8 +1129,17 @@ public static class OracleActivatedAbilityBinder
         + @" put (?:it|that card|them) onto the battlefield, then shuffle\.$",
         RegexOptions.IgnoreCase);
 
+    private static readonly Regex ManaRunRegex = new("^" + ManaRunToken + "$", RegexOptions.IgnoreCase);
+
+    private static readonly Regex PayLifeTokenRegex = new(@"^Pay (\d+) life$", RegexOptions.IgnoreCase);
+
     // A single tap symbol inside a cost list.
     private static readonly Regex TapTokenRegex = new(@"^\{T\}$", RegexOptions.IgnoreCase);
+
+    // "{2}{G}: Adapt 2." / "{2}{G}{W}: Populate." / "{1}{G}{W}, {T}: Populate."
+    private static readonly Regex KeywordActionAbilityRegex = new(
+        @"^(?<cost>(?:\{[0-9WUBRGC]+\})+(?:, \{T\})?): (?:Adapt (?<n>[1-9]\d?)|Populate)\.$",
+        RegexOptions.CultureInvariant);
 
     // Trailing parenthetical reminder text on an oracle line, e.g.
     // "(The next time this creature would be destroyed this turn, …)". Reminder
@@ -1143,10 +1166,13 @@ public static class OracleActivatedAbilityBinder
     /// Layer-7c effect); damage abilities re-home onto any permanent.</param>
     /// <param name="controller">The bearer's controller (the ability's
     /// controller + the player who pays its costs).</param>
+    /// <param name="selfName">The name of the card the text is printed on,
+    /// which the text may use for "this creature" (CR 201.5).</param>
     public static IReadOnlyList<ActivatedAbility> RebuildActivatedAbilities(
         string? oracleText,
         Permanent bearer,
-        Player controller)
+        Player controller,
+        string? selfName = null)
     {
         ArgumentNullException.ThrowIfNull(bearer);
         ArgumentNullException.ThrowIfNull(controller);
@@ -1162,11 +1188,17 @@ public static class OracleActivatedAbilityBinder
             var line = TrailingReminderRegex.Replace(rawLine.Trim(), string.Empty).Trim();
             if (line.Length == 0) continue;
 
-            var pump = SelfPumpRegex.Match(line);
-            if (pump.Success)
+            // CR 701.46a, 701.36 — "{cost}: Adapt N." and "{cost}: Populate.":
+            // the whole effect is one keyword action of a family.
+            if (TryBuildKeywordActionAbility(line, bearer, controller) is { } keywordAction)
             {
-                var ability = TryBuildSelfPump(pump, bearer, controller);
-                if (ability != null) result.Add(ability);
+                result.Add(keywordAction);
+                continue;
+            }
+
+            if (TryBuildSelfPump(line, selfName, bearer, controller) is { } selfPump)
+            {
+                result.Add(selfPump);
                 continue;
             }
 
@@ -1446,44 +1478,150 @@ public static class OracleActivatedAbilityBinder
     }
 
     /// <summary>
-    /// Build the firebreathing / self-pump ability. Pump is a creature-only
-    /// Layer-7c effect (CR 613.1f) registered against the bearer's
-    /// <see cref="Creature.ActiveEffects"/>, so a non-creature bearer can't
-    /// carry it soundly — returns null in that case (skip, don't emit broken).
+    /// "{cost}: Adapt N." (CR 701.46a) or "{cost}: Populate." (CR 701.36) as
+    /// the whole of <paramref name="line"/> (reminder text left out): the
+    /// ability whose one effect is the family's (<see cref="Majik.Core.Keywords.AdaptEffect"/>,
+    /// <see cref="Majik.Core.Keywords.PopulateEffect"/>). Null for any other line.
+    /// </summary>
+    internal static ActivatedAbility? TryBuildKeywordActionAbility(string line, Permanent bearer, Player controller)
+    {
+        var m = KeywordActionAbilityRegex.Match(line);
+        if (!m.Success) return null;
+        var costs = TryBuildCostList(m.Groups["cost"].Value, bearer, controller);
+        if (costs == null) return null; // unsound cost token
+        IEffect effect = m.Groups["n"].Success
+            ? new Majik.Core.Keywords.AdaptEffect(int.Parse(m.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture))
+            : new Majik.Core.Keywords.PopulateEffect();
+        return new ActivatedAbility(
+            source: bearer, controller: controller, costs: costs, effects: new[] { effect },
+            rebindSafe: true);
+    }
+
+    /// <summary>
+    /// CR 602.1 / 113.3b — the activated abilities a card with no definition
+    /// prints about itself that this binder reads: the self-pump (#5140).
+    /// Both text build paths call it; a card with a factory builds its own.
+    /// </summary>
+    internal static void BindPrinted(ICard card, CardEntity entity, Player controller)
+    {
+        if (card is not Permanent permanent || string.IsNullOrWhiteSpace(entity.OracleText)) return;
+        foreach (var rawLine in entity.OracleText.Split('\n'))
+        {
+            var line = TrailingReminderRegex.Replace(rawLine.Trim(), string.Empty).Trim();
+            // CR 711.2 — what is printed under a level symbol is had only at
+            // those levels, so nothing from the first one on is read here.
+            if (line.StartsWith("LEVEL ", StringComparison.Ordinal)) return;
+            if (TryBuildSelfPump(line, entity.Name, permanent, controller) is { } ability)
+            {
+                permanent.AddAbility(ability);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The self-pump ability of <paramref name="line"/>, or null when the line
+    /// is not that shape. Its effect is the card definitions' "pump_self"
+    /// (a layer 7c <c>DefinedEffect</c> on the resolving ability's source).
+    /// Not marked rebind-safe, so a grant of a text-built card's abilities keeps
+    /// reading every line of its text (<see cref="GrantedActivatedAbilities"/>).
     /// </summary>
     private static ActivatedAbility? TryBuildSelfPump(
-        Match pump, Permanent bearer, Player controller)
+        string line, string? selfName, Permanent bearer, Player controller)
     {
-        if (bearer is not Creature creatureBearer) return null;
+        var pump = SelfPumpRegex.Match(line);
+        if (!pump.Success || !RefersToItself(pump.Groups["subject"].Value, selfName)) return null;
+        if (!CurrentTypes.HasType(bearer, CardType.Creature)) return null;
 
-        var costs = TryBuildCostList(pump.Groups[1].Value, bearer, controller);
+        var costs = TryBuildCostList(pump.Groups["cost"].Value, bearer, controller);
         if (costs == null) return null; // unsound cost token — skip
 
-        var p = int.Parse(pump.Groups[2].Value);
-        var t = int.Parse(pump.Groups[3].Value);
+        string? keyword = null;
+        if (pump.Groups["keyword"].Success
+            && !GrantableKeywords.TryGetValue(pump.Groups["keyword"].Value, out keyword))
+        {
+            return null; // a keyword this binder does not grant
+        }
 
-        var pumpEffect = new Effect(
-            $"Granted: this creature gets +{p}/+{t} until end of turn",
-            () =>
-            {
-                // CR 613.1f Layer 7c — register against the BEARER's own
-                // effects service. null ActiveEffects (shape-only path) → the
-                // pump silently no-ops, same posture as Fiery Hellhound.
-                creatureBearer.ActiveEffects?.Register(
-                    new PumpUntilEndOfTurnEffect(creatureBearer, p, t));
-            });
+        var (power, powerPerX) = ReadPumpLeg(pump.Groups["p"].Value);
+        var (toughness, toughnessPerX) = ReadPumpLeg(pump.Groups["t"].Value);
+        var hasX = powerPerX != 0 || toughnessPerX != 0;
+        var where = pump.Groups["x"];
+        if (hasX != where.Success) return null;
+        var rider = new Definitions.PumpSelfRider
+        {
+            Keyword = keyword,
+            PowerPerX = powerPerX,
+            ToughnessPerX = toughnessPerX,
+        };
+        if (hasX)
+        {
+            if (ReadSelfPumpX(where.Value, costs) is not { } x) return null;
+            rider = rider with { X = x.Kind, Counted = x.Counted };
+        }
 
+        var effect = Definitions.CardDefRuntime.BuildPumpSelfEffect(
+            new Definitions.PumpSelfEffectDef { Power = power, Toughness = toughness },
+            bearer,
+            rider);
+
+        // CR 602.5b — "Activate only once each turn" and "no more than twice";
+        // CR 602.5d — "Activate only as a sorcery".
+        var limit = pump.Groups["limit"];
         return new ActivatedAbility(
             source: bearer,
             controller: controller,
             costs: costs,
-            effects: new IEffect[] { pumpEffect });
+            effects: new[] { effect },
+            sorcerySpeed: pump.Groups["sorcery"].Success)
+        {
+            OnceEachTurn = limit.Success,
+            TimesEachTurn = limit.Value.Contains("twice", StringComparison.OrdinalIgnoreCase)
+                ? static _ => 2
+                : null,
+        };
     }
+
+    // "+2" is the number 2; "-X" is no number and one negative X.
+    private static (int Number, int PerX) ReadPumpLeg(string leg) =>
+        leg.EndsWith("X", StringComparison.OrdinalIgnoreCase)
+            ? (0, leg[0] == '-' ? -1 : 1)
+            : (int.Parse(leg, System.Globalization.CultureInfo.InvariantCulture), 0);
+
+    // The phrases of "where X is …", or null for one not read here.
+    private static (Definitions.PumpSelfX Kind, PermanentNoun? Counted)? ReadSelfPumpX(
+        string phrase, List<ICost> costs)
+    {
+        Definitions.PumpSelfX? kind = phrase.ToLowerInvariant() switch
+        {
+            "its power" => Definitions.PumpSelfX.ItsPower,
+            "its toughness" => Definitions.PumpSelfX.ItsToughness,
+            "your life total" => Definitions.PumpSelfX.YourLife,
+            "the number of cards in your hand" => Definitions.PumpSelfX.CardsInYourHand,
+            "the number of creature cards in your graveyard" => Definitions.PumpSelfX.CreatureCardsInYourGraveyard,
+            "the sacrificed creature's power" when costs.OfType<IRecordsSacrifice>().Any() =>
+                Definitions.PumpSelfX.SacrificedCreaturesPower,
+            _ => null,
+        };
+        if (kind is { } known) return (known, null);
+
+        var controlled = ControlledCountRegex.Match(phrase);
+        return controlled.Success && PermanentNoun.Parse(controlled.Groups["noun"].Value) is { } noun
+            ? (Definitions.PumpSelfX.PermanentsYouControl, noun)
+            : null;
+    }
+
+    // CR 201.5 / 201.5c — "this creature", the card's name, or the part before
+    // the comma that a legendary card's text calls itself by.
+    private static bool RefersToItself(string subject, string? selfName) =>
+        subject.Equals("This creature", StringComparison.OrdinalIgnoreCase)
+        || (selfName != null
+            && (subject.Equals(selfName, StringComparison.Ordinal)
+                || selfName.StartsWith(subject + ",", StringComparison.Ordinal)));
 
     /// <summary>
     /// Build a targeted pump: "{cost}: Target creature gets ±X/±Y until end of
     /// turn." (the pump-OTHER sibling of firebreathing). Re-homed so the BEARER is
-    /// only the source / cost-payer; the <see cref="PumpUntilEndOfTurnEffect"/>
+    /// only the source / cost-payer; the <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
     /// (CR 613.1f Layer 7c) registers against the CHOSEN target creature's own
     /// <see cref="Creature.ActiveEffects"/> — never the exiled imprinted card. The
     /// bearer need NOT be a creature (a non-creature bearer can still tap/pay to
@@ -1514,10 +1652,10 @@ public static class OracleActivatedAbilityBinder
                 // or one with no ActiveEffects (shape-only path), silently
                 // no-ops — same posture as the self-pump rebuild. The bearer is
                 // untouched; only the chosen creature is pumped.
-                if (ability.ChosenTargets[0][0] is Creature chosen)
+                if (ability.ChosenTargets[0][0] is Permanent chosen && chosen.IsEffectivelyCreature())
                 {
                     chosen.ActiveEffects?.Register(
-                        new PumpUntilEndOfTurnEffect(chosen, p, t));
+                        PtEffects.PumpUntilEndOfTurn(chosen, p, t));
                 }
             });
 
@@ -1528,12 +1666,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { pumpEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff | BotIntent.CombatTrick),
+                TargetRequest.For(TargetSpec.Target("target creature"), BotIntent.Buff | BotIntent.CombatTrick),
             });
 
         return ability;
@@ -1546,7 +1679,7 @@ public static class OracleActivatedAbilityBinder
     /// BEARER is only the source / cost-payer; on resolution the effect reads the
     /// BEARER's CONTROLLER (CR 109.5 / 400.7 — "you" = the ability's controller),
     /// snapshots every OTHER creature that controller controls (CR 608.2), and
-    /// registers a <see cref="PumpUntilEndOfTurnEffect"/> (CR 613.1f Layer 7c;
+    /// registers a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> (CR 613.1f Layer 7c;
     /// CR 514.2 expiry) against each affected creature's OWN
     /// <see cref="Creature.ActiveEffects"/> — never the exiled imprinted card and
     /// never the bearer itself ("OTHER", CR 601.2c, excludes the re-homed source).
@@ -1585,10 +1718,10 @@ public static class OracleActivatedAbilityBinder
                 // CONTROL (CR 110.2 — a creature you control can sit in an
                 // opponent's zone); else fall back to the controller's own
                 // battlefield zone (shape-only / granted-ability test path).
-                IEnumerable<Creature> battlefield = rc.Game is { } game
+                IEnumerable<Permanent> battlefield = rc.Game is { } game
                     ? game.AllPlayers.SelectMany(pl => pl.Zones.Battlefield.GetCards())
-                        .OfType<Creature>()
-                    : you.Zones.Battlefield.GetCards().OfType<Creature>();
+                        .Creatures()
+                    : you.Zones.Battlefield.GetCards().Creatures();
 
                 var affected = battlefield
                     .Where(c => ReferenceEquals(c.Controller, you))   // "you control"
@@ -1601,7 +1734,7 @@ public static class OracleActivatedAbilityBinder
                     // creature's OWN effects service. A creature with no
                     // ActiveEffects (shape-only path) silently no-ops.
                     creature.ActiveEffects?.Register(
-                        new PumpUntilEndOfTurnEffect(creature, p, t));
+                        PtEffects.PumpUntilEndOfTurn(creature, p, t));
                 }
 
                 return ValueTask.CompletedTask;
@@ -1627,7 +1760,8 @@ public static class OracleActivatedAbilityBinder
     private static ActivatedAbility? TryBuildSelfKeywordGrant(
         Match match, Permanent bearer, Player controller)
     {
-        if (bearer is not Creature creatureBearer) return null;
+        if (!CurrentTypes.HasType(bearer, CardType.Creature)) return null;
+        var creatureBearer = bearer;
 
         var rawKeyword = match.Groups[2].Value.Trim();
         if (!GrantableKeywords.TryGetValue(rawKeyword, out var keyword)) return null;
@@ -1643,7 +1777,7 @@ public static class OracleActivatedAbilityBinder
                 // service. null ActiveEffects (shape-only path) → the grant
                 // silently no-ops, same posture as the self-pump rebuild.
                 creatureBearer.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(creatureBearer, keyword));
+                    AbilityEffects.GrantUntilEndOfTurn(creatureBearer, keyword));
             });
 
         return new ActivatedAbility(
@@ -1658,7 +1792,7 @@ public static class OracleActivatedAbilityBinder
     /// &lt;keyword&gt; until end of turn." (the grant-OTHER sibling of the
     /// self-keyword grant — Heliod, Sun-Crowned's "{1}{W}: Another target creature
     /// gains lifelink until end of turn."). Re-homed so the BEARER is only the
-    /// source / cost-payer; the <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+    /// source / cost-payer; the <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
     /// (CR 613.1f Layer 6; CR 514.2 expiry) registers against the CHOSEN target
     /// creature's own <see cref="Creature.ActiveEffects"/> — never the exiled
     /// imprinted card and never the bearer. The bearer need NOT be a creature (a
@@ -1691,7 +1825,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
 
-                if (ability.ChosenTargets[0][0] is not Creature chosen) return;
+                if (ability.ChosenTargets[0][0] is not Permanent chosen || !chosen.IsEffectivelyCreature()) return;
                 // CR 608.2b — target must still be a battlefield creature.
                 if (chosen.Zone != ZoneType.Battlefield) return;
                 // CR 601.2c — printed "Another" excludes the source at resolve.
@@ -1703,7 +1837,7 @@ public static class OracleActivatedAbilityBinder
                 // as the self-keyword-grant rebuild. The bearer is untouched;
                 // only the chosen creature gains the keyword.
                 chosen.ActiveEffects?.Register(
-                    new GrantKeywordUntilEndOfTurnEffect(chosen, keyword));
+                    AbilityEffects.GrantUntilEndOfTurn(chosen, keyword));
             });
 
         ability = new ActivatedAbility(
@@ -1713,12 +1847,9 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { grantEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: another ? "another target creature" : "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(
+                    TargetSpec.Target(another ? "another target creature" : "target creature"),
+                    BotIntent.Buff),
             });
 
         return ability;
@@ -1737,7 +1868,8 @@ public static class OracleActivatedAbilityBinder
     private static ActivatedAbility? TryBuildSelfCounter(
         Match match, Permanent bearer, Player controller)
     {
-        if (bearer is not Creature creatureBearer) return null;
+        if (!CurrentTypes.HasType(bearer, CardType.Creature)) return null;
+        var creatureBearer = bearer;
 
         var costs = TryBuildCostList(match.Groups[1].Value, bearer, controller);
         if (costs == null) return null; // unsound cost token — skip
@@ -1754,7 +1886,7 @@ public static class OracleActivatedAbilityBinder
                 // own counter collection. No effects-service dependency: a +1/+1
                 // counter is a persistent characteristic-defining object on the
                 // permanent, not an until-end-of-turn registration.
-                creatureBearer.Counters.Add(
+                CountersService.Add(creatureBearer,
                     Counters.CounterType.PlusOnePlusOne, count);
             });
 
@@ -1797,14 +1929,14 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
 
-                if (ability.ChosenTargets[0][0] is not Creature chosen) return;
+                if (ability.ChosenTargets[0][0] is not Permanent chosen || !chosen.IsEffectivelyCreature()) return;
                 // CR 608.2b — target must still be a battlefield creature.
                 if (chosen.Zone != ZoneType.Battlefield) return;
 
                 // CR 122.1 / 613.1f — place the counter(s) directly on the CHOSEN
                 // target creature's OWN counter collection. The bearer is
                 // untouched; only the chosen creature is grown.
-                chosen.Counters.Add(Counters.CounterType.PlusOnePlusOne, count);
+                CountersService.Add(chosen, Counters.CounterType.PlusOnePlusOne, count);
             });
 
         ability = new ActivatedAbility(
@@ -1814,12 +1946,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { counterEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                TargetRequest.For(TargetSpec.Target("target creature"), BotIntent.Buff),
             });
 
         return ability;
@@ -1883,11 +2010,11 @@ public static class OracleActivatedAbilityBinder
         }
         if (count <= 0) return null;
 
-        var drawEffect = new Effect(
+        var drawEffect = Effect.WithContext(
             $"Granted: draw {count} card(s)",
-            // CR 121.1 / 613.1f — the BEARER's controller draws from their own
-            // library. No source-card reference, so re-homing is trivially sound.
-            () => Fx.DrawCards(controller, count));
+            // CR 121.1 / 613.1f — the controller of the ability as it resolves
+            // draws from their own library (CR 109.5, 603.3a).
+            rc => Fx.DrawCards(rc.YouOf(controller), count));
 
         return new ActivatedAbility(
             source: bearer,
@@ -1951,12 +2078,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { drawEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Draw),
+                TargetRequest.For(TargetSpec.Target("target player"), BotIntent.Draw),
             });
 
         return ability;
@@ -1988,11 +2110,11 @@ public static class OracleActivatedAbilityBinder
         }
         if (amount <= 0) return null;
 
-        var gainEffect = new Effect(
+        var gainEffect = Effect.WithContext(
             $"Granted: you gain {amount} life",
-            // CR 119.3 / 613.1f — the BEARER's controller gains life. No
-            // source-card reference, so re-homing is trivially sound.
-            () => Fx.GainLife(controller, amount));
+            // CR 119.3 / 613.1f — the controller of the ability as it resolves
+            // gains life (CR 109.5, 603.3a).
+            rc => Fx.GainLife(rc.YouOf(controller), amount));
 
         return new ActivatedAbility(
             source: bearer,
@@ -2050,7 +2172,7 @@ public static class OracleActivatedAbilityBinder
                 // control change carries the ability), exactly the way the
                 // declarative lose_life_each_opponent verb enumerates it. Each
                 // drain routes through the shared Fx.LoseLife primitive.
-                foreach (var player in rc.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
                 {
                     if (ReferenceEquals(player, you)) continue;
                     Fx.LoseLife(player, amount);
@@ -2101,20 +2223,20 @@ public static class OracleActivatedAbilityBinder
             $"Granted: scry {count}",
             async ctx =>
             {
-                // CR 701.20 / 613.1f — peek the BEARER's controller's own top N.
-                // No source-card reference, so re-homing is trivially sound.
-                var peeked = Majik.Core.Keywords.ScryAction.Peek(controller, count);
-                if (peeked.Count == 0) return;
+                // CR 701.20 / 613.1f — peek the top N of the library of the
+                // controller of the ability as it resolves (CR 109.5, 603.3a).
+                var you = ctx.YouOf(controller);
+                var peeked = Majik.Core.Keywords.ScryAction.Peek(you, count);
+                if (Majik.Core.Keywords.ScryAction.NothingToSee(you, count, peeked)) return;
 
                 // Prompt the live agent off the resolution context; fall back to
                 // the registry, then to the deterministic all-to-bottom default
                 // (the SAME posture as the declarative scry_self verb).
-                var agent = ctx.AgentFor(controller);
+                var decisions = ctx.DecisionsOf(you);
                 Majik.Core.Keywords.ScryAction.ScryDecision decision;
-                if (agent != null)
+                if (decisions != null)
                 {
-                    decision = await agent
-                        .ChooseScryDecisionAsync(ctx.Game, peeked, ctx.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, you, ctx.Game, peeked, ctx.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -2123,7 +2245,7 @@ public static class OracleActivatedAbilityBinder
                         ToBottom: peeked.ToList(),
                         TopOrder: Array.Empty<ICard>());
                 }
-                Fx.Scry(controller, peeked.Count, decision);
+                Fx.Scry(you, count, decision);
             });
 
         return new ActivatedAbility(
@@ -2168,17 +2290,16 @@ public static class OracleActivatedAbilityBinder
                 var surveiller = rc.Controller ?? controller;
 
                 var peeked = Keywords.SurveilAction.Peek(surveiller, amount);
-                if (peeked.Count == 0) return;
+                if (Keywords.SurveilAction.NothingToSee(surveiller, amount, peeked)) return;
 
                 // Prompt the live agent off the resolution context; fall back to
                 // the registry, then the all-to-graveyard default — the SAME
                 // posture as CardDefRuntime.BuildSurveilSelfEffect.
-                var agent = rc.AgentFor(surveiller);
+                var decisions = rc.DecisionsOf(surveiller);
                 Keywords.SurveilAction.SurveilDecision decision;
-                if (agent != null)
+                if (decisions != null)
                 {
-                    decision = await agent
-                        .ChooseSurveilDecisionAsync(rc.Game, peeked, rc.Ct)
+                    decision = await Majik.Core.Decisions.EffectQuestions.SurveilAsync(decisions, surveiller, rc.Game, peeked, rc.Ct)
                         .ConfigureAwait(false);
                 }
                 else
@@ -2280,13 +2401,13 @@ public static class OracleActivatedAbilityBinder
         var cardForm = match.Groups[2].Value.Trim().ToLowerInvariant();
         Func<ICard, bool> predicate = cardForm switch
         {
-            "equipment" => c => c.HasSubtype(CardSubtype.Equipment),
+            "equipment" => c => CurrentTypes.HasSubtype(c, CardSubtype.Equipment),
             // CR 305 land + CR 205.4 Basic supertype — a "basic land card" is a
             // land that ALSO carries the Basic supertype (a nonbasic land such
             // as a shock/fetch is excluded). An unambiguous, source-independent
             // predicate, so the candidate filter reconstructs soundly.
-            "basic land" => c => c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic),
-            "land" => c => c.HasType(CardType.Land),
+            "basic land" => c => CurrentTypes.HasType(c, CardType.Land) && c.HasSupertype(CardSupertype.Basic),
+            "land" => c => CurrentTypes.HasType(c, CardType.Land),
             _ => null!,
         };
         if (predicate == null) return null; // unrecognised form — skip as unsound
@@ -2310,10 +2431,10 @@ public static class OracleActivatedAbilityBinder
                 ICard? pick = null;
                 if (candidates.Count > 0)
                 {
-                    var agent = rc.AgentFor(searcher);
-                    pick = agent != null
-                        ? await agent.ChooseLibraryPickAsync(
-                                rc.Game, candidates,
+                    var decisions = rc.DecisionsOf(searcher);
+                    pick = decisions != null
+                        ? await Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(
+                                decisions, searcher, rc.Game, candidates,
                                 cardForm + " card to put onto the battlefield", rc.Ct)
                             .ConfigureAwait(false)
                         : candidates[0];
@@ -2403,12 +2524,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { millEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target player",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.None),
+                TargetRequest.For(TargetSpec.Target("target player"), BotIntent.None),
             });
 
         return ability;
@@ -2481,7 +2597,7 @@ public static class OracleActivatedAbilityBinder
                 var target = ability.ChosenTargets[0][0];
                 // CR 119 / 306.7 — Player / Creature / Planeswalker funnel.
                 // The bearer is the damage source (it dealt the damage).
-                Fx.DealDamageAny(target, amount, bearer as Creature);
+                Fx.DealDamageAny(target, amount, bearer);
             });
 
         var (description, intent) = targetForm.ToLowerInvariant() switch
@@ -2498,12 +2614,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: description,
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: intent),
+                TargetRequest.For(TargetSpec.Target(description), intent),
             });
 
         return ability;
@@ -2541,12 +2652,12 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return ValueTask.CompletedTask;
                 if (ability.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask;
 
-                if (ability.ChosenTargets[0][0] is not Creature target)
+                if (ability.ChosenTargets[0][0] is not Permanent target || !target.IsEffectivelyCreature())
                     return ValueTask.CompletedTask;
 
                 // CR 113.7 — the damage source is the re-homed bearer
                 // (rc.Source on the live ability path, else the captured bearer).
-                var source = (rc.Source ?? bearer) as Creature;
+                var source = rc.Source ?? bearer;
 
                 // Primary target takes the ping (CR 119 / 306.7).
                 Fx.DealDamageAny(target, amount, source);
@@ -2557,14 +2668,13 @@ public static class OracleActivatedAbilityBinder
                 // No live game (shape-only path) → only the primary target is hit.
                 if (rc.Game is null) return ValueTask.CompletedTask;
 
-                var targetName = target.GetEffectiveName();
-                foreach (var player in rc.Game.AllPlayers)
+                foreach (var player in ApnapOrdering.PlayersThisTurn(rc.Game.AllPlayers))
                 {
                     foreach (var card in player.Zones.Battlefield.GetCards())
                     {
-                        if (card is not Creature other) continue;
+                        if (card is not Permanent other || !other.IsEffectivelyCreature()) continue;
                         if (ReferenceEquals(other, target)) continue;
-                        if (other.GetEffectiveName() != targetName) continue;
+                        if (!Majik.Core.Cards.CardNames.Shared(target, other)) continue;
                         Fx.DealDamageAny(other, amount, source);
                     }
                 }
@@ -2579,12 +2689,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target creature"), BotIntent.Removal),
             });
 
         return ability;
@@ -2613,9 +2718,9 @@ public static class OracleActivatedAbilityBinder
         Player controller)
     {
         ActivatedAbility? ability = null;
-        var damageEffect = new Effect(
+        var damageEffect = Effect.WithContext(
             $"Granted: this creature deals damage equal to its power to {targetForm}",
-            () =>
+            rc =>
             {
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
@@ -2624,13 +2729,13 @@ public static class OracleActivatedAbilityBinder
                 // CR 608.2h — read the BEARER's power AT RESOLUTION (the
                 // re-homed source), never the exiled imprinted card's. 0 (or
                 // floored) power deals no damage.
-                var amount = bearer.GetEffectivePower();
+                var amount = rc.SourceView(bearer).Power;
                 if (amount <= 0) return;
 
                 var target = ability.ChosenTargets[0][0];
                 // CR 119 / 306.7 — Player / Creature / Planeswalker funnel.
                 // The bearer is the damage source (it dealt the damage).
-                Fx.DealDamageAny(target, amount, bearer as Creature);
+                Fx.DealDamageAny(target, amount, bearer);
             });
 
         var (description, intent) = targetForm.ToLowerInvariant() switch
@@ -2647,12 +2752,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: description,
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: intent),
+                TargetRequest.For(TargetSpec.Target(description), intent),
             });
 
         return ability;
@@ -2673,7 +2773,8 @@ public static class OracleActivatedAbilityBinder
         Permanent bearer,
         Player controller)
     {
-        if (bearer is not Creature creatureBearer) return null;
+        if (!CurrentTypes.HasType(bearer, CardType.Creature)) return null;
+        var creatureBearer = bearer;
 
         ActivatedAbility? ability = null;
         var fightEffect = new Effect(
@@ -2686,7 +2787,7 @@ public static class OracleActivatedAbilityBinder
 
                 // CR 701.12 — the BEARER is the fight source (it both deals and
                 // takes the fight damage). A non-creature chosen target no-ops.
-                var target = ability.ChosenTargets[0][0] as Creature;
+                var target = ability.ChosenTargets[0][0] is Permanent chosen && chosen.IsEffectivelyCreature() ? chosen : null;
                 Fx.Fight(creatureBearer, target);
             });
 
@@ -2697,12 +2798,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { fightEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target creature"), BotIntent.Removal),
             });
 
         return ability;
@@ -2758,7 +2854,7 @@ public static class OracleActivatedAbilityBinder
                     : (ability?.ChosenTargets
                         ?? (IReadOnlyList<IReadOnlyList<object>>)Array.Empty<IReadOnlyList<object>>());
                 if (chosen.Count == 0 || chosen[0].Count == 0) return ValueTask.CompletedTask;
-                if (chosen[0][0] is not Creature original) return ValueTask.CompletedTask;
+                if (chosen[0][0] is not Permanent original || !original.IsEffectivelyCreature()) return ValueTask.CompletedTask;
 
                 // The live source after an Agatha RebindTo (= the bearer); the
                 // captured bearer/controller are the ctx-less Execute() fallback.
@@ -2784,9 +2880,11 @@ public static class OracleActivatedAbilityBinder
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: original.Name,
-                    Power: original.BasePower,
-                    Toughness: original.BaseToughness,
-                    Subtypes: original.Subtypes.ToList(),
+                    DefinedPowerToughness: original.CharacteristicPowerToughness,
+                    OwnModifier: original.PowerToughnessModifier,
+                    Power: original.PrintedPowerToughness?.Power ?? 0,
+                    Toughness: original.PrintedPowerToughness?.Toughness ?? 0,
+                    Subtypes: original.PrintedSubtypes.ToList(),
                     Keywords: keywords,
                     Colors: colours);
 
@@ -2814,16 +2912,16 @@ public static class OracleActivatedAbilityBinder
                             // CR 603.7 / 701.16 — only act on the token if it is
                             // still a battlefield permanent its controller controls.
                             if (token.Zone != ZoneType.Battlefield) return;
-                            var owner = token.Controller ?? liveController;
-                            if (!owner.Zones.Battlefield.GetCards().Contains(token)) return;
-                            var sacZones = ZoneServiceRegistry.Get(owner);
+                            var holder = token.Controller ?? liveController;
+                            if (!holder.Zones.Battlefield.GetCards().Contains(token)) return;
+                            var sacZones = ZoneServiceRegistry.Get(holder);
                             if (sacZones != null)
                             {
-                                sacZones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard, owner);
+                                sacZones.MoveCard(token, ZoneType.Battlefield, ZoneType.Graveyard, holder);
                             }
                             else
                             {
-                                owner.Zones.Battlefield.RemoveCard(token);
+                                holder.Zones.Battlefield.RemoveCard(token);
                                 token.SetZone(ZoneType.Graveyard);
                             }
                         });
@@ -2831,6 +2929,7 @@ public static class OracleActivatedAbilityBinder
                     var delayed = new DelayedTriggeredAbility(
                         source: self,
                         controller: liveController,
+                        about: About.Objects(token),
                         condition: new EventTriggerCondition<StepStartedEvent>(
                             (e, _) => e.StepType == StepStateType.End
                                       && e.Timestamp > resolvedAt),
@@ -2849,14 +2948,11 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { copyEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: requireAnother
+                TargetRequest.For(
+                    TargetSpec.Target(requireAnother
                         ? "another target nonlegendary creature you control"
-                        : "target nonlegendary creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Buff),
+                        : "target nonlegendary creature you control"),
+                    BotIntent.Buff),
             });
 
         return ability;
@@ -2866,7 +2962,7 @@ public static class OracleActivatedAbilityBinder
     /// Build a tap-target ability: "{cost}: Tap target creature." (or the untap
     /// sibling, when <paramref name="untap"/> is true). Re-homed so the BEARER is
     /// ONLY the source / cost-payer; the effect taps/untaps the CHOSEN target
-    /// creature via <see cref="Fx.Tap(Permanent, Player?)"/> /
+    /// creature via <see cref="Fx.Tap(Permanent, Player, bool)"/> /
     /// <see cref="Fx.Untap(Permanent)"/> (CR 701.21a / 701.27a) — never the exiled
     /// imprinted card, and never the bearer itself (the bearer is only tapped by
     /// its own {T} cost, not by the effect). The bearer need NOT be a creature (a
@@ -2882,9 +2978,9 @@ public static class OracleActivatedAbilityBinder
     {
         ActivatedAbility? ability = null;
         var verb = untap ? "untap" : "tap";
-        var tapEffect = new Effect(
+        var tapEffect = Effect.WithContext(
             $"Granted: {verb} target creature",
-            () =>
+            rc =>
             {
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
@@ -2896,7 +2992,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets[0][0] is Permanent chosen)
                 {
                     if (untap) Fx.Untap(chosen);
-                    else Fx.Tap(chosen, controller);
+                    else Fx.Tap(chosen, rc.YouOf(controller));
                 }
             });
 
@@ -2907,14 +3003,7 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { tapEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: "target creature",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // Tapping a creature denies a blocker/attacker (a removal-like
-                    // tempo play); untapping is a utility move with no clean intent.
-                    Intent: untap ? BotIntent.None : BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("target creature"), untap ? BotIntent.None : BotIntent.Removal),
             });
 
         return ability;
@@ -2961,7 +3050,7 @@ public static class OracleActivatedAbilityBinder
                 // printed filter ("creature" ⇒ still a creature), else fizzle.
                 if (ability.ChosenTargets[0][0] is not Permanent chosen) return;
                 if (chosen.Zone != ZoneType.Battlefield) return;
-                if (creatureOnly && !chosen.HasType(CardType.Creature)) return;
+                if (creatureOnly && !CurrentTypes.HasType(chosen, CardType.Creature)) return;
 
                 // The bounce lands in the TARGET's OWNER's hand, never the
                 // bearer's controller's — Fx.BounceToHand reads chosen.Owner.
@@ -2975,13 +3064,9 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { bounceEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: creatureOnly ? "target creature" : "target permanent",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // Bouncing a permanent is a tempo / removal-like play.
-                    Intent: BotIntent.Removal),
+                TargetRequest.For(
+                    TargetSpec.Target(creatureOnly ? "target creature" : "target permanent"),
+                    BotIntent.Removal),
             });
 
         return ability;
@@ -3021,9 +3106,9 @@ public static class OracleActivatedAbilityBinder
             : "target " + cardTypeForm.ToLowerInvariant() + " card in your graveyard";
 
         ActivatedAbility? ability = null;
-        var returnEffect = new Effect(
+        var returnEffect = Effect.WithContext(
             $"Granted: return {description} to your hand",
-            () =>
+            rc =>
             {
                 if (ability == null) return;
                 if (ability.ChosenTargets.Count == 0) return;
@@ -3036,7 +3121,7 @@ public static class OracleActivatedAbilityBinder
                 // filter, else fizzle (shape-only / illegal chosen target no-ops).
                 if (ability.ChosenTargets[0][0] is not ICard chosen) return;
                 if (chosen.Zone != ZoneType.Graveyard) return;
-                if (!ReferenceEquals(chosen.Owner, controller)) return;
+                if (!ReferenceEquals(chosen.Owner, rc.YouOf(controller))) return;
                 if (!predicate(chosen)) return;
 
                 // Fx.ReturnFromGraveyardToHand reads chosen.Owner — which is the
@@ -3052,21 +3137,15 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { returnEffect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: description,
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // Recurring a card from the graveyard is card advantage.
-                    Intent: BotIntent.Draw,
-                    // CR 602.1c / 109.5 — "your graveyard": the candidates are
-                    // exactly the BEARER's controller's graveyard cards matching
-                    // the printed type (re-sourced to the controller, never the
-                    // exiled imprinted card's graveyard).
-                    CandidateGatherer: _ => controller.Zones.Graveyard.GetCards()
-                        .Where(predicate)
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        description,
+                        predicate,
+                        static (view, named) => view.Viewer.Zones.Graveyard.GetCards()
+                            .Where(named)
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Draw),
             });
 
         return ability;
@@ -3175,22 +3254,22 @@ public static class OracleActivatedAbilityBinder
         => cardTypeForm.ToLowerInvariant() switch
         {
             "" => _ => true,
-            "creature" => c => c.HasType(CardType.Creature),
-            "artifact" => c => c.HasType(CardType.Artifact),
-            "enchantment" => c => c.HasType(CardType.Enchantment),
-            "land" => c => c.HasType(CardType.Land),
-            "planeswalker" => c => c.HasType(CardType.Planeswalker),
-            "instant" => c => c.HasType(CardType.Instant),
-            "sorcery" => c => c.HasType(CardType.Sorcery),
-            "permanent" => c => c.HasType(CardType.Creature) || c.HasType(CardType.Artifact)
-                || c.HasType(CardType.Enchantment) || c.HasType(CardType.Land)
-                || c.HasType(CardType.Planeswalker),
+            "creature" => c => CurrentTypes.HasType(c, CardType.Creature),
+            "artifact" => c => CurrentTypes.HasType(c, CardType.Artifact),
+            "enchantment" => c => CurrentTypes.HasType(c, CardType.Enchantment),
+            "land" => c => CurrentTypes.HasType(c, CardType.Land),
+            "planeswalker" => c => CurrentTypes.HasType(c, CardType.Planeswalker),
+            "instant" => c => CurrentTypes.HasType(c, CardType.Instant),
+            "sorcery" => c => CurrentTypes.HasType(c, CardType.Sorcery),
+            "permanent" => c => CurrentTypes.HasType(c, CardType.Creature) || CurrentTypes.HasType(c, CardType.Artifact)
+                || CurrentTypes.HasType(c, CardType.Enchantment) || CurrentTypes.HasType(c, CardType.Land)
+                || CurrentTypes.HasType(c, CardType.Planeswalker),
             "creature or planeswalker" =>
-                c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker),
+                c => CurrentTypes.HasType(c, CardType.Creature) || CurrentTypes.HasType(c, CardType.Planeswalker),
             "artifact or enchantment" =>
-                c => c.HasType(CardType.Artifact) || c.HasType(CardType.Enchantment),
+                c => CurrentTypes.HasType(c, CardType.Artifact) || CurrentTypes.HasType(c, CardType.Enchantment),
             "instant or sorcery" =>
-                c => c.HasType(CardType.Instant) || c.HasType(CardType.Sorcery),
+                c => CurrentTypes.HasType(c, CardType.Instant) || CurrentTypes.HasType(c, CardType.Sorcery),
             _ => _ => true,
         };
 
@@ -3237,7 +3316,7 @@ public static class OracleActivatedAbilityBinder
                 return GraveyardCardFormPredicate(f);
             case "basic land":
                 // CR 305 land + CR 205.4 Basic supertype — only basic lands match.
-                return c => c.HasType(CardType.Land) && c.HasSupertype(CardSupertype.Basic);
+                return c => CurrentTypes.HasType(c, CardType.Land) && c.HasSupertype(CardSupertype.Basic);
         }
 
         // A single subtype word — "Equipment" (CR 301.5d) or a kindred / land
@@ -3249,7 +3328,7 @@ public static class OracleActivatedAbilityBinder
         if (!f.Contains(' '))
         {
             var sub = ParseSubtype(form.Trim());
-            if (sub is { } s) return c => c.HasSubtype(s);
+            if (sub is { } s) return c => CurrentTypes.HasSubtype(c, s);
         }
 
         return null; // unrecognised typed sub-filter — skip the clause as unsound
@@ -3266,17 +3345,17 @@ public static class OracleActivatedAbilityBinder
     private static Func<ICard, bool>? PermanentFormPredicate(string targetForm)
         => targetForm.ToLowerInvariant() switch
         {
-            "creature" => c => c.HasType(CardType.Creature),
-            "artifact" => c => c.HasType(CardType.Artifact),
-            "enchantment" => c => c.HasType(CardType.Enchantment),
-            "land" => c => c.HasType(CardType.Land),
-            "planeswalker" => c => c.HasType(CardType.Planeswalker),
+            "creature" => c => CurrentTypes.HasType(c, CardType.Creature),
+            "artifact" => c => CurrentTypes.HasType(c, CardType.Artifact),
+            "enchantment" => c => CurrentTypes.HasType(c, CardType.Enchantment),
+            "land" => c => CurrentTypes.HasType(c, CardType.Land),
+            "planeswalker" => c => CurrentTypes.HasType(c, CardType.Planeswalker),
             "permanent" => _ => true,
-            "nonland permanent" => c => !c.HasType(CardType.Land),
+            "nonland permanent" => c => !CurrentTypes.HasType(c, CardType.Land),
             "creature or planeswalker" =>
-                c => c.HasType(CardType.Creature) || c.HasType(CardType.Planeswalker),
+                c => CurrentTypes.HasType(c, CardType.Creature) || CurrentTypes.HasType(c, CardType.Planeswalker),
             "artifact or enchantment" =>
-                c => c.HasType(CardType.Artifact) || c.HasType(CardType.Enchantment),
+                c => CurrentTypes.HasType(c, CardType.Artifact) || CurrentTypes.HasType(c, CardType.Enchantment),
             _ => null,
         };
 
@@ -3343,19 +3422,12 @@ public static class OracleActivatedAbilityBinder
             effects: new IEffect[] { effect },
             targetRequests: new[]
             {
-                new TargetRequest(
-                    Description: description,
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    // Destroy / exile of a chosen permanent is removal.
-                    Intent: BotIntent.Removal,
-                    // CR 602.1c — the open type form's candidates are every
-                    // battlefield permanent of the matching type on ANY player's
-                    // battlefield (re-sourced to the live game's roster), never
-                    // the exiled card. The gatherer reads every player's
-                    // battlefield off the live context.
-                    CandidateGatherer: ctx => GatherPermanents(ctx, controller, predicate)),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        description,
+                        predicate,
+                        static (view, named) => GatherPermanents(view.AsViewer, view.Viewer, named)),
+                    BotIntent.Removal),
             });
 
         return ability;
@@ -3395,7 +3467,7 @@ public static class OracleActivatedAbilityBinder
     /// (Mother of Runes / Giver of Runes shape, CR 702.16 / 601.2c.) Re-homed so
     /// the BEARER is ONLY the source / cost-payer; the
     /// <see cref="ProtectionAbility"/> lands on the CHOSEN target creature via a
-    /// self-sourced <see cref="GrantAbilityEffect"/> (CR 613.1f Layer 6, EOT
+    /// self-sourced <see cref="Majik.Core.Effects.AbilityEffects"/> grant (CR 613.1f Layer 6, EOT
     /// expiry per CR 514.2) registered against the TARGET's own
     /// <see cref="Creature.ActiveEffects"/> — never the exiled imprinted card and
     /// never the bearer. The bearer need NOT be a creature (a non-creature bearer
@@ -3422,7 +3494,7 @@ public static class OracleActivatedAbilityBinder
                 if (ability.ChosenTargets.Count == 0) return;
                 if (ability.ChosenTargets[0].Count == 0) return;
 
-                if (ability.ChosenTargets[0][0] is not Creature chosen) return;
+                if (ability.ChosenTargets[0][0] is not Permanent chosen || !chosen.IsEffectivelyCreature()) return;
                 // CR 608.2b — target must still be a battlefield creature.
                 if (chosen.Zone != ZoneType.Battlefield) return;
 
@@ -3434,11 +3506,8 @@ public static class OracleActivatedAbilityBinder
                     // through the continuous-effects layer. Source = the target
                     // itself (the grant lives while the target is on the
                     // battlefield), never the exiled imprinted card.
-                    var grant = new GrantAbilityEffect(
-                        source: chosen,
-                        target: chosen,
-                        ability: protection,
-                        expiresAtEndOfTurn: true);
+                    var grant = AbilityEffects.Gains(
+                        chosen, GrantedAbility.Of(protection, "protection from the chosen color"));
                     chosen.ActiveEffects.Register(grant);
                     // Sync immediately so target legality reads the grant on the
                     // same priority window (CR 117.5 / CR 700.2a).
@@ -3470,16 +3539,14 @@ public static class OracleActivatedAbilityBinder
                 // The `select` projection takes the controller as its argument and
                 // captures nothing, so the same projection re-reads the rebound
                 // controller's creatures with no behavioural drift.
-                TargetRequest.ControllerScoped(
-                    description: "target creature you control",
-                    minTargets: 1,
-                    maxTargets: 1,
-                    controller: controller,
-                    select: (you, _) => you.Zones.Battlefield.GetCards()
-                        .Where(c => c.HasType(CardType.Creature))
-                        .Cast<object>()
-                        .ToList(),
-                    intent: BotIntent.Protection),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature you control",
+                        static view => view.Viewer.Zones.Battlefield.GetCards()
+                            .Where(c => CurrentTypes.HasType(c, CardType.Creature))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Protection),
             },
             // RebindSafe — every part of this ability re-homes soundly under
             // ActivatedAbility.RebindTo: the COST taps the bearer (re-homed via
@@ -3552,42 +3619,41 @@ public static class OracleActivatedAbilityBinder
             var sacTyped = SacrificeTypedTokenRegex.Match(token);
             if (sacTyped.Success)
             {
-                // CR 701.16 — a typed-sacrifice cost ("Sacrifice a Forest or
-                // Plains"). Validate the subtype word(s) against CardSubtype;
-                // an unrecognised subtype makes the cost unmodellable, so skip
-                // the whole clause as unsound. Re-source-safe: the
-                // SacrificeFilteredCost scans the BEARER's CONTROLLER's
-                // battlefield (CR 109.5 / 400.7 — the cost is paid by the
-                // ability's controller), with no source-card dependence.
-                var first = ParseSubtype(sacTyped.Groups[1].Value);
-                if (first is null) return null;
-
-                CardSubtype? second = null;
-                if (sacTyped.Groups[2].Success && sacTyped.Groups[2].Value.Length > 0)
+                // CR 701.21 — scans the BEARER's CONTROLLER's battlefield
+                // (CR 109.5 — "you" is the ability's controller).
+                var noun = sacTyped.Groups["noun"].Value;
+                if (PermanentNoun.Parse(noun) is not { } wanted) return null;
+                var article = sacTyped.Groups["article"].Value.ToLowerInvariant();
+                costs.Add(new SacrificeFilteredCost(
+                    wanted.Matches,
+                    $"sacrifice {article} {noun}",
+                    excludeSelf: article == "another" ? bearer : null)
                 {
-                    second = ParseSubtype(sacTyped.Groups[2].Value);
-                    if (second is null) return null;
-                }
+                    Source = bearer,
+                });
+                continue;
+            }
 
-                var a = first.Value;
-                var description = second is { } b
-                    ? $"sacrifice a {a} or {b}"
-                    : $"sacrifice a {a}";
-                Func<Permanent, bool> filter = second is { } sub
-                    ? p => p.HasSubtype(a) || p.HasSubtype(sub)
-                    : p => p.HasSubtype(a);
+            if (token.Equals("Discard a card", StringComparison.OrdinalIgnoreCase))
+            {
+                costs.Add(new DiscardACardCost()); // CR 701.9
+                continue;
+            }
 
-                costs.Add(new SacrificeFilteredCost(filter, description));
+            var payLife = PayLifeTokenRegex.Match(token);
+            if (payLife.Success)
+            {
+                costs.Add(new PayLifeCost(int.Parse(payLife.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))); // CR 119.4
                 continue;
             }
 
             // A run of one or more mana pips we can model exactly, written
             // CONCATENATED the way real oracle text spells a multi-symbol cost:
-            // {N} generic and/or W/U/B/R/G/C coloured pips (e.g. "{1}{U}",
-            // "{2}{R}", "{B}"). The whole token must be nothing BUT such pips —
-            // a stray {E}/{S}/{R/P}/{X} makes the run unmodellable and the clause
-            // is skipped below.
-            if (Regex.IsMatch(token, @"^(?:\{(?:\d+|[WUBRGC])\})+$", RegexOptions.IgnoreCase))
+            // generic, coloured and hybrid pips (e.g. "{1}{U}", "{B}", "{R/W}").
+            // The whole token must be nothing BUT such pips — a stray
+            // {E}/{S}/{R/P}/{X} makes the run unmodellable and the clause is
+            // skipped below.
+            if (ManaRunRegex.IsMatch(token))
             {
                 manaSymbols.Append(token);
                 continue;
@@ -3604,7 +3670,10 @@ public static class OracleActivatedAbilityBinder
 
         if (tapped)
         {
-            costs.Add(AdditionalCost.Tap(bearer));
+            // CR 601.2h — first: the bearer may be what another part of the
+            // cost sacrifices ("{T}, Sacrifice a creature"), and a card that
+            // left the battlefield can't be tapped.
+            costs.Insert(0, AdditionalCost.Tap(bearer));
         }
 
         // A pinger / pump must have SOME cost; an empty cost list would mean we
@@ -3614,11 +3683,7 @@ public static class OracleActivatedAbilityBinder
 
     /// <summary>
     /// Map an oracle subtype word ("Forest", "Plains", "Desert", …) to its
-    /// <see cref="CardSubtype"/>, or null when the word is not a known subtype
-    /// (which makes a typed-sacrifice cost unmodellable, so the clause is
-    /// skipped as unsound). Same posture as
-    /// <c>SubtypeEntersTappedBinder.ParseSubtype</c> /
-    /// <c>ConditionalEntersTappedBinder.ParseSubtype</c>.
+    /// <see cref="CardSubtype"/>, or null when the word is not a known subtype.
     /// </summary>
     private static CardSubtype? ParseSubtype(string raw) =>
         Enum.TryParse<CardSubtype>(raw, ignoreCase: true, out var s) ? s : null;

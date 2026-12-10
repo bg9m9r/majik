@@ -1,0 +1,5 @@
+card	line	proved by	text
+Sunscorched Desert	hash	addc2003096cd87e	
+Sunscorched Desert	0	-	(no mana cost) Land — Desert
+Sunscorched Desert	1	-	When this land enters, it deals 1 damage to target player or planeswalker.
+Sunscorched Desert	2	family:tap-for-mana(C)	{T}: Add {C}.

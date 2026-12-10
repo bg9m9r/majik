@@ -7,6 +7,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.Factories;
 
@@ -108,19 +109,9 @@ public static class TakeOutTheTrashFactory
     /// for a Raccoon and the hand/library the rider loots.</param>
     /// <param name="resolver">Target resolver supplied by the caller's
     /// <see cref="GameContext"/> (chosen target → live game object).</param>
-    /// <param name="mayDiscard">Controller's "you may" decision: return true to
-    /// discard a card and (if a card is discarded) draw. Null = decline (v1
-    /// default — only the guaranteed damage happens). Only consulted when the
-    /// controller controls a Raccoon.</param>
-    /// <param name="cardChooser">Picks which hand card to discard when
-    /// <paramref name="mayDiscard"/> returns true; receives the current hand.
-    /// Null = first card in hand. Returning null / an empty hand means nothing
-    /// is discarded, so the "if you do" draw clause never fires.</param>
     public static SpellDefinition BuildSpellDefinition(
         Player controller,
-        Func<object, object> resolver,
-        Func<bool>? mayDiscard = null,
-        Func<IReadOnlyList<ICard>, ICard?>? cardChooser = null)
+        Func<object, object> resolver)
     {
         ArgumentNullException.ThrowIfNull(controller);
         ArgumentNullException.ThrowIfNull(resolver);
@@ -133,18 +124,16 @@ public static class TakeOutTheTrashFactory
                 // CR 115.4 — "target creature or planeswalker": every creature +
                 // planeswalker on every battlefield (CR 302 / CR 306). Bot ranks
                 // opponent permanents highest via the Removal intent.
-                new TargetRequest(
-                    "target creature or planeswalker",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>(),
-                    Intent: BotIntent.Removal,
-                    CandidateGatherer: ctx => ctx.AllPlayers
-                        .SelectMany(p => p.Zones.Battlefield.GetCards())
-                        .Where(c => c.HasType(CardType.Creature)
-                                 || c.HasType(CardType.Planeswalker))
-                        .Cast<object>()
-                        .ToList()),
+                TargetRequest.For(
+                    TargetSpec.Matching(
+                        "target creature or planeswalker",
+                        static view => view.Game.AllPlayers
+                            .SelectMany(p => p.Zones.Battlefield.GetCards())
+                            .Where(c => c.HasType(CardType.Creature)
+                                     || c.HasType(CardType.Planeswalker))
+                            .Cast<object>()
+                            .ToList()),
+                    BotIntent.Removal),
             },
             EffectFactory: chosen =>
             {
@@ -160,8 +149,8 @@ public static class TakeOutTheTrashFactory
                         // loses that much loyalty via Fx.DealDamageAny.
                         Fx.DealDamageAny(target, Damage);
                     }),
-                    Fx.Inline("Take Out the Trash: if you control a Raccoon, may discard then draw", () =>
-                        ResolveRaccoonLoot(controller, mayDiscard, cardChooser)),
+                    new Effect("Take Out the Trash: if you control a Raccoon, may discard then draw", rc =>
+                        ResolveRaccoonLoot(rc, rc.YouOf(controller))),
                 };
             });
     }
@@ -169,28 +158,17 @@ public static class TakeOutTheTrashFactory
     /// <summary>
     /// "If you control a Raccoon, you may discard a card. If you do, draw a
     /// card." (CR 608.2 — sequential; the discard is gated on controlling a
-    /// Raccoon, and the draw is gated on a card actually being discarded.)
+    /// Raccoon, and the draw is gated on a card actually being discarded.) The
+    /// controller chooses a card of their hand or none (CR 701.9a).
     /// </summary>
-    private static void ResolveRaccoonLoot(
-        Player controller,
-        Func<bool>? mayDiscard,
-        Func<IReadOnlyList<ICard>, ICard?>? cardChooser)
+    private static async ValueTask ResolveRaccoonLoot(ResolutionContext rc, Player controller)
     {
         // "If you control a Raccoon" — the whole rider is skipped otherwise.
         if (!ControlsRaccoon(controller)) return;
 
-        // "You may discard a card" — decline by default (v1 conservative).
-        if (mayDiscard == null || !mayDiscard()) return;
-
-        var hand = controller.Zones.Hand.GetCards().ToList();
-        if (hand.Count == 0) return; // nothing to discard → "if you do" never fires.
-
-        var pick = cardChooser != null ? cardChooser(hand) : hand[0];
-        if (pick == null) return;    // declined to choose → no discard, no draw.
-        if (!controller.Zones.Hand.ContainsCard(pick)) return;
-
-        // CR 701.8 — discard the chosen card (effect discard, not a cost).
-        Fx.DiscardCard(controller, pick, wasCost: false);
+        var discarded = await DiscardChoice.DiscardAsync(
+            rc, controller, new DiscardRule(1) { UpTo = true }).ConfigureAwait(false);
+        if (discarded.Count == 0) return; // declined, or nothing to discard: "if you do" never fires.
 
         // "If you do, draw a card." A single top-of-library draw; an empty
         // library flags the player for SBA loss (CR 704.5b). Routed through

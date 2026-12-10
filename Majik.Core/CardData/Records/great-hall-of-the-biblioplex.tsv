@@ -1,0 +1,6 @@
+card	line	proved by	text
+Great Hall of the Biblioplex	hash	6d6ab65b8de9d6af	
+Great Hall of the Biblioplex	0	-	(no mana cost) Land
+Great Hall of the Biblioplex	1	family:tap-for-mana(C)	{T}: Add {C}.
+Great Hall of the Biblioplex	2	-	{T}, Pay 1 life: Add one mana of any color. Spend this mana only to cast an instant or sorcery spell.
+Great Hall of the Biblioplex	3	-	{5}: If this land isn't a creature, it becomes a 2/4 Wizard creature with "Whenever you cast an instant or sorcery spell, this creature gets +1/+0 until end of turn." It's still a land.

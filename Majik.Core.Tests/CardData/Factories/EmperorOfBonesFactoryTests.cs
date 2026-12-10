@@ -106,13 +106,19 @@ public class EmperorOfBonesFactoryTests
             .Should().Contain("Adapt 2");
     }
 
-    [Fact]
-    public void Ability1_BeginCombatTrigger_ExilesGraveyardCard_AndTracksIt()
+    /// <summary>
+    /// The chosen card is exiled and tracked. #4921 — "up to one target card"
+    /// answered with no target exiles nothing (CR 115.1b, 601.2c): no
+    /// graveyard card is auto-picked.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Ability1_BeginCombatTrigger_ExilesOnlyTheChosenCard_AndTracksIt(bool chooseIt)
     {
         var rig = MakeEmperor();
 
-        // Pre-seed Alice's graveyard with a creature card (v1 auto-pick
-        // looks at controller's graveyard first).
+        // Alice's graveyard holds a creature card.
         var zombie = new Creature("Test Zombie", "{B}", 2, 2)
         { Owner = _alice, Controller = _alice };
         zombie.SetZone(ZoneType.Graveyard);
@@ -126,14 +132,21 @@ public class EmperorOfBonesFactoryTests
             "begin-of-combat trigger should queue on Alice's combat step");
 
         rig.Triggers.PutPendingTriggersOnStack(_alice);
+        ((TriggeredAbility)rig.Stack.Top!).SetChosenTargets(
+            new[] { chooseIt ? new object[] { zombie } : Array.Empty<object>() });
         while (!rig.Stack.IsEmpty) rig.Stack.Pop()!.Resolve();
 
-        zombie.Zone.Should().Be(ZoneType.Exile);
-        _alice.Zones.Exile.GetCards().Should().Contain(zombie);
-
-        var state = EmperorOfBonesFactory.GetState(rig.Emperor);
-        state.Should().NotBeNull();
-        state!.ExiledWith.Should().Contain(zombie);
+        if (chooseIt)
+        {
+            zombie.Zone.Should().Be(ZoneType.Exile);
+            _alice.Zones.Exile.GetCards().Should().Contain(zombie);
+            rig.Emperor.CardsExiledWithThis.Should().Contain(zombie);
+        }
+        else
+        {
+            zombie.Zone.Should().Be(ZoneType.Graveyard, "no target was chosen");
+            rig.Emperor.CardsExiledWithThis.Should().BeEmpty();
+        }
     }
 
     [Fact]
@@ -153,8 +166,7 @@ public class EmperorOfBonesFactoryTests
 
         rig.Stack.IsEmpty.Should().BeTrue();
         zombie.Zone.Should().Be(ZoneType.Graveyard);
-        EmperorOfBonesFactory.GetState(rig.Emperor)!.ExiledWith
-            .Should().BeEmpty();
+        rig.Emperor.CardsExiledWithThis.Should().BeEmpty();
     }
 
     [Fact]
@@ -212,7 +224,7 @@ public class EmperorOfBonesFactoryTests
         { Owner = _alice, Controller = _alice };
         zombie.SetZone(ZoneType.Exile);
         _alice.Zones.Exile.AddCard(zombie);
-        EmperorOfBonesFactory.GetState(rig.Emperor)!.AddExiledWith(zombie);
+        rig.Emperor.RecordExiledBy(rig.Emperor.Ref, zombie);
 
         // Adapt 2 — fires CountersService.Add → CounterAddedEvent →
         // ability 3 trigger.
@@ -228,9 +240,8 @@ public class EmperorOfBonesFactoryTests
             .Should().Be(1, because: "the return rider says 'with a finality counter on it'");
         zombie.HasSummoningSickness.Should().BeFalse(because: "haste");
 
-        // Ledger consumed.
-        EmperorOfBonesFactory.GetState(rig.Emperor)!.ExiledWith
-            .Should().NotContain(zombie);
+        // No longer exiled with the Emperor.
+        rig.Emperor.CardsExiledWithThis.Should().NotContain(zombie);
     }
 
     [Fact]
@@ -242,7 +253,7 @@ public class EmperorOfBonesFactoryTests
         { Owner = _alice, Controller = _alice };
         zombie.SetZone(ZoneType.Exile);
         _alice.Zones.Exile.AddCard(zombie);
-        EmperorOfBonesFactory.GetState(rig.Emperor)!.AddExiledWith(zombie);
+        rig.Emperor.RecordExiledBy(rig.Emperor.Ref, zombie);
 
         // Adapt 2 → ability 3 → zombie returns with finality counter.
         var adapt = rig.Emperor.Abilities.OfType<ActivatedAbility>().Single();

@@ -1,8 +1,11 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Combat;
+using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
+using Majik.Core.Game;
+using Majik.Core.Players;
 using Majik.Core.Rules;
 using Majik.Core.Services;
 
@@ -17,13 +20,10 @@ namespace Majik.Core.Simulation;
 /// the same kind is the one meant. Registrations, zone moves and events made
 /// in the copy stay in the copy.
 /// </summary>
-internal sealed class SimServices(GameServices services, StateBasedActions stateBasedActions)
+internal sealed class SimServices(GameServices services)
 {
     /// <summary>The copy's services, as a set a card is built with.</summary>
     public GameServices Services { get; } = services;
-
-    /// <summary>The copy's state-based actions.</summary>
-    public StateBasedActions StateBasedActions { get; } = stateBasedActions;
 
     /// <summary>The kinds of service a copy maps to its own.</summary>
     private static readonly Type[] Mapped =
@@ -37,6 +37,15 @@ internal sealed class SimServices(GameServices services, StateBasedActions state
         typeof(GameServices),
         typeof(AttackRestrictionRegistry),
         typeof(StateBasedActions),
+        typeof(StackResolver),
+        typeof(CombatFlow),
+        typeof(PriorityManager),
+        typeof(LandDropTracker),
+        typeof(ControlPlayerRegistry),
+        typeof(ExtraTurnQueue),
+        typeof(GameRegistries),
+        typeof(TurnState),
+        typeof(DecisionChannel),
     ];
 
     /// <summary>Whether <paramref name="t"/> is a service a copy maps to its own.</summary>
@@ -58,7 +67,16 @@ internal sealed class SimServices(GameServices services, StateBasedActions state
         Majik.Core.Stack.Stack _ => Services.Stack,
         GameServices => Services,
         AttackRestrictionRegistry => Services.AttackRestrictions,
-        Majik.Core.Rules.StateBasedActions _ => StateBasedActions,
+        StateBasedActions => Services.StateBasedActions,
+        StackResolver => Services.Resolver,
+        CombatFlow => Services.Combat,
+        PriorityManager => Services.Priority,
+        LandDropTracker => Services.LandDrops,
+        ControlPlayerRegistry => Services.ControlPlayers,
+        ExtraTurnQueue => Services.ExtraTurns,
+        GameRegistries => Services.Registries,
+        TurnState => Services.TurnState,
+        DecisionChannel => Services.Decisions,
         _ => throw new InvalidOperationException($"{service.GetType().Name} is not a service a copy maps"),
     };
 
@@ -66,6 +84,9 @@ internal sealed class SimServices(GameServices services, StateBasedActions state
     internal IEnumerable<object> All() =>
     [
         Services.EventBus, Services.Replacements, Services.Effects, Services.Triggers, Services.Zones,
-        Services.Stack, Services, Services.AttackRestrictions, StateBasedActions,
+        Services.Stack, Services, Services.AttackRestrictions, Services.StateBasedActions,
+        Services.Resolver, Services.Combat, Services.Priority, Services.LandDrops,
+        Services.ControlPlayers, Services.ExtraTurns, Services.Registries, Services.TurnState,
+        Services.Decisions,
     ];
 }

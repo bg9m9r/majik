@@ -8,6 +8,8 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -29,8 +31,9 @@ namespace Majik.Core.Tests.CardData;
 [Trait("Color", "B")]
 public class DarkWitheringTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // -----------------------------------------------------------------------
     // Card identity
@@ -39,7 +42,7 @@ public class DarkWitheringTests
     [Fact]
     public void DarkWithering_IsInstant_AtCost4BB()
     {
-        var card = DarkWitheringFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Dark Withering");
 
         card.Name.Should().Be("Dark Withering");
         card.ManaCost.Should().Be("{4}{B}{B}");
@@ -119,8 +122,7 @@ public class DarkWitheringTests
 
         // Simulate the target leaving the battlefield before resolution.
         _bob.Zones.Battlefield.RemoveCard(creature);
-        creature.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(creature);
+        _game.Place(_bob, creature, ZoneType.Graveyard);
 
         ResolveRaw(creature);
 
@@ -142,7 +144,7 @@ public class DarkWitheringTests
             ModeIndex: null,
             X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { targetToken } },
-            Mana: ManaPayment.Empty);
+            Mana: PaymentPlan.Empty);
 
         foreach (var fx in def.EffectFactory(chosen))
         {
@@ -150,13 +152,12 @@ public class DarkWitheringTests
         }
     }
 
-    private static Creature NewControlledCreature(Player owner, string name, string cost)
+    private Creature NewControlledCreature(Player owner, string name, string cost)
     {
         var c = new Creature(name, cost, 1, 1);
         c.SetOwner(owner);
         c.SetController(owner);
-        c.SetZone(ZoneType.Battlefield);
-        owner.Zones.Battlefield.AddCard(c);
+        _game.Place(owner, c);
         return c;
     }
 }

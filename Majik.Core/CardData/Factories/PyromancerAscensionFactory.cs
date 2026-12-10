@@ -1,4 +1,5 @@
 using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -26,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///   over <see cref="SpellCastEvent"/> fires whenever the controller casts
 ///   an instant/sorcery whose name matches a card in their graveyard. On
 ///   resolve we place one <see cref="CounterType.Quest"/> counter on the
-///   source via <see cref="Majik.Core.Primitives.Fx.PlaceCounter"/>. The
+///   source via <see cref="Majik.Core.Services.CountersService.Add"/>. The
 ///   printed "you may" is taken automatically (no opt-out prompt) — same
 ///   posture as other "you may" tutor / counter-accumulation v1
 ///   implementations (see <see cref="GoblinEngineerFactory"/>'s ETB tutor).
@@ -132,7 +133,7 @@ public static class PyromancerAscensionFactory
             {
                 // The counter goes on this enchantment: none once it has left.
                 if (card.Zone != ZoneType.Battlefield) return;
-                Majik.Core.Primitives.Fx.PlaceCounter(card, CounterType.Quest, 1);
+                Majik.Core.Services.CountersService.Add(card, CounterType.Quest, 1);
             });
 
         var questTrigger = new TriggeredAbility(
@@ -140,7 +141,8 @@ public static class PyromancerAscensionFactory
             controller: owner,
             condition: questCondition,
             effects: new IEffect[] { questEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Pyromancer Ascension: put a quest counter on it?", BotIntent.None));
 
         card.AddAbility(questTrigger);
         triggers?.RegisterTriggeredAbility(questTrigger);
@@ -166,14 +168,15 @@ public static class PyromancerAscensionFactory
             return matched;
         });
 
-        var copyEffect = Effect.WithContext(
+        // CR 707.10c — "You may choose new targets for the copy."
+        var copyEffect = new Effect(
             $"{CardName}: copy the just-cast instant or sorcery (CR 707.10)",
-            rc =>
+            async rc =>
             {
                 var stackInPlay = ResolvingGame.Stack(rc, stack);
                 if (capturedSpell is null) return;
                 if (stackInPlay is null) return;
-                SpellCopier.PushCopyOfTopSpell(stackInPlay, capturedSpell);
+                await SpellCopier.PushCopyAsync(rc, stackInPlay, capturedSpell).ConfigureAwait(false);
             });
 
         var copyTrigger = new TriggeredAbility(
@@ -181,7 +184,8 @@ public static class PyromancerAscensionFactory
             controller: owner,
             condition: copyCondition,
             effects: new IEffect[] { copyEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+            activeZones: new[] { ZoneType.Battlefield },
+            optionalPrompt: new OptionalTriggerPrompt("Pyromancer Ascension: copy that spell?", BotIntent.None));
 
         card.AddAbility(copyTrigger);
         triggers?.RegisterTriggeredAbility(copyTrigger);

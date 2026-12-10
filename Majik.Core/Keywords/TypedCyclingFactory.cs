@@ -145,17 +145,39 @@ public static class TypedCyclingFactory
                 nameof(source));
         }
 
-        var owner = source.Owner;
-        var label = string.IsNullOrWhiteSpace(kindLabel)
-            ? InferKindLabel(typedKeyword)
-            : kindLabel!;
-
         // CR 702.32d — typecycling is a Cycling variant. Surface BOTH
         // the typed name and the generic "Cycling" marker so consumers
         // that key on either keyword presence (oracle audits, bot
         // decision layer, CR 702.32d subscribers) see both.
-        source.AddAbility(new KeywordAbility(typedKeyword, source, owner));
-        source.AddAbility(new KeywordAbility("Cycling", source, owner));
+        source.AddAbility(new KeywordAbility(typedKeyword, source, source.Owner));
+        source.AddAbility(new KeywordAbility("Cycling", source, source.Owner));
+        return AddAbility(source, cycleCost, predicate, typedKeyword, kindLabel, label: null, eventBus);
+    }
+
+    /// <summary>
+    /// The typecycling ability alone, with no keyword marker: what
+    /// <c>KeywordBinder</c> gives every card that prints "[Type]cycling
+    /// [cost]" (<see cref="ZoneKeywords"/>), and what <see cref="Build"/>
+    /// adds after its markers. <paramref name="label"/> is the keyword as
+    /// printed ("Swampcycling {2}").
+    /// </summary>
+    public static ActivatedAbility AddAbility(
+        ICard source,
+        ICost cycleCost,
+        Func<ICard, bool> predicate,
+        string typedKeyword,
+        string? kindLabel = null,
+        string? label = null,
+        IEventBus? eventBus = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(cycleCost);
+        ArgumentNullException.ThrowIfNull(predicate);
+        var owner = source.Owner
+            ?? throw new ArgumentException("A typecycling ability searches its owner's library: set the owner first.", nameof(source));
+        var kind = string.IsNullOrWhiteSpace(kindLabel)
+            ? InferKindLabel(typedKeyword)
+            : kindLabel!;
 
         // CR 702.32d — "[Cost], Discard this card: Search your library
         // for a [type] card, reveal it, put it into your hand, then
@@ -163,14 +185,14 @@ public static class TypedCyclingFactory
         // DiscardSelfCost. The DiscardSelfCost provides the
         // activated-from-hand zone gate (CR 702.32a).
         var tutorEffect = new Effect(
-            $"{source.Name}: {typedKeyword} — tutor a {label} -> hand + shuffle",
+            $"{source.Name}: {typedKeyword} — tutor a {kind} -> hand + shuffle",
             async ctx =>
             {
                 // PLAN 01 (Slice D) — genuinely prompt the controller off
                 // the live ResolutionContext rather than auto-picking the
                 // first match.
                 await TutorTypedCardAsync(
-                        ctx, owner, predicate, label, source.Name,
+                        ctx, ctx.YouOf(owner), predicate, kind, source.Name,
                         // CR 702.32d — typecycling prints "reveal it".
                         revealReason: source.Name)
                     .ConfigureAwait(false);
@@ -186,55 +208,14 @@ public static class TypedCyclingFactory
                 // (CardCycledEvent on activation; see CyclingFactory).
                 new DiscardSelfCost(source, cycling: true, cyclingBus: eventBus),
             },
-            effects: new IEffect[] { tutorEffect });
+            effects: new IEffect[] { tutorEffect })
+        {
+            Label = label,
+            KeywordName = typedKeyword,
+        };
 
         source.AddAbility(ability);
         return ability;
-    }
-
-    /// <summary>
-    /// Helper: execute the typed-tutor body against
-    /// <paramref name="owner"/>'s library. Filters the library by
-    /// <paramref name="predicate"/>, consults the registered agent
-    /// (deterministic first-match fallback), moves the pick Library →
-    /// Hand, and shuffles via <see cref="LibraryShuffle.ShuffleLibrary"/>.
-    ///
-    /// <para>
-    /// Exposed for cards whose printed text isn't a typed-cycling
-    /// activated ability but uses the same tutor primitive — e.g.
-    /// Krosan Tusker's "When you cycle this card, you may search your
-    /// library for a basic land card …" on-cycle trigger. The CR
-    /// 701.19a / CR 701.20a shape is identical, so the tutor body
-    /// factors cleanly.
-    /// </para>
-    /// </summary>
-    /// <param name="owner">The player whose library is searched.</param>
-    /// <param name="predicate">Tutor candidate filter.</param>
-    /// <param name="kindLabel">Human-readable target description for
-    /// agent prompt UIs.</param>
-    /// <param name="shuffleReason">Short identifier passed to
-    /// <see cref="LibraryShuffle.ShuffleLibrary"/> for diagnostics
-    /// (e.g. "forestcycling", "krosan-tusker-cycle").</param>
-    /// <returns>The tutored card, or null when nothing was found
-    /// (empty candidate pool or agent declined).</returns>
-    public static ICard? TutorTypedCard(
-        Player owner,
-        Func<ICard, bool> predicate,
-        string kindLabel,
-        string shuffleReason)
-    {
-        ArgumentNullException.ThrowIfNull(owner);
-
-        // Legacy sync entry point (direct-call tests + any not-yet-migrated
-        // caller). Routes through the async path on a registry-derived
-        // context so the agent is still genuinely prompted. The typed-cycling
-        // resolve closure now calls TutorTypedCardAsync with the live
-        // ResolutionContext — see PLAN 01 Slice D.
-        return TutorTypedCardAsync(
-                ResolutionContext.For(
-                    owner, AgentRegistry.Get(owner), game: null, chosenTargets: null),
-                owner, predicate, kindLabel, shuffleReason)
-            .GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -277,13 +258,9 @@ public static class TypedCyclingFactory
             return null;
         }
 
-        var agent = ctx.AgentFor(owner);
-        ICard? pick = agent != null
-            ? await agent.ChooseLibraryPickAsync(
-                    ctx: ctx.Game,
-                    candidates: candidates,
-                    kindLabel: kindLabel,
-                    ct: ctx.Ct)
+        var decisions = ctx.DecisionsOf(owner);
+        ICard? pick = decisions != null
+            ? await Majik.Core.Decisions.EffectQuestions.SearchLibraryAsync(decisions, owner, ctx.Game, candidates, kindLabel, ctx.Ct)
                 .ConfigureAwait(false)
             : candidates[0];
 

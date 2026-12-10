@@ -5,6 +5,7 @@ using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -27,10 +28,10 @@ namespace Majik.Core.CardData.Factories;
 /// - <see cref="BuildDefinition"/> wires the resolve effect: a 1..1
 ///   "target creature you control" <see cref="TargetRequest"/>. On resolve
 ///   (CR 608.2b illegal-target guard first):
-///   1. Register a <see cref="PumpUntilEndOfTurnEffect"/>(+3, +3) on the
+///   1. Register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+3, +3) on the
 ///      target's <see cref="Creature.ActiveEffects"/> (CR 613.1g Layer 7c,
 ///      CR 514.2 EOT expiry).
-///   2. Register three <see cref="GrantKeywordUntilEndOfTurnEffect"/> grants:
+///   2. Register three <see cref="AbilityEffects.GrantUntilEndOfTurn"/> grants:
 ///      Trample (CR 702.19), Hexproof (CR 702.11b), and Indestructible
 ///      (CR 702.12b). Each is a Layer-6 keyword grant with EOT expiry
 ///      (CR 514.2). The engine honours all three: Trample in combat damage
@@ -39,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// Strictly an extension of <see cref="BlossomingDefenseFactory"/> (+X/+X +
 /// keyword grants until end of turn): larger pump and a wider keyword set, all
-/// of which the analogue's <see cref="GrantKeywordUntilEndOfTurnEffect"/>
+/// of which the analogue's <see cref="AbilityEffects.GrantUntilEndOfTurn"/>
 /// already supports — no new engine mechanic.
 ///
 /// ## Deferred (v1 gaps)
@@ -84,7 +85,7 @@ public static class OverprotectFactory
     /// <list type="bullet">
     /// <item>If the target is no longer a <see cref="Creature"/> on the
     ///   battlefield, the whole effect no-ops (CR 608.2b).</item>
-    /// <item>Otherwise register a <see cref="PumpUntilEndOfTurnEffect"/>
+    /// <item>Otherwise register a <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>
     ///   (+3, +3) (CR 613.1g) plus Trample, Hexproof, and Indestructible
     ///   keyword grants, all expiring at cleanup (CR 514.2).</item>
     /// </list>
@@ -95,11 +96,7 @@ public static class OverprotectFactory
             HasVariableX: false,
             TargetRequests: new[]
             {
-                new TargetRequest(
-                    "target creature you control",
-                    MinTargets: 1,
-                    MaxTargets: 1,
-                    LegalCandidates: Array.Empty<object>()),
+                TargetRequest.For(TargetSpec.CreatureYouControl()),
             },
             EffectFactory: chosen =>
             {
@@ -115,21 +112,21 @@ public static class OverprotectFactory
     private static void Resolve(object raw)
     {
         // CR 608.2b — target must still be a creature on the battlefield.
-        if (raw is not Creature target) return;
+        if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
         if (target.ActiveEffects == null) return;
 
         // CR 613.1g — Layer 7c +3/+3 with EOT expiry (CR 514.2).
         target.ActiveEffects.Register(
-            new PumpUntilEndOfTurnEffect(target, PumpAmount, PumpAmount));
+            PtEffects.PumpUntilEndOfTurn(target, PumpAmount, PumpAmount));
 
         // Layer-6 keyword grants with EOT expiry (CR 514.2).
         // CR 702.19 Trample, CR 702.11b Hexproof, CR 702.12b Indestructible.
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedTrample));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedTrample));
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedHexproof));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedHexproof));
         target.ActiveEffects.Register(
-            new GrantKeywordUntilEndOfTurnEffect(target, GrantedIndestructible));
+            AbilityEffects.GrantUntilEndOfTurn(target, GrantedIndestructible));
     }
 }

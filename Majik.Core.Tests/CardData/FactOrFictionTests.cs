@@ -11,6 +11,8 @@ using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -36,13 +38,9 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class FactOrFictionTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
-
-    public FactOrFictionTests()
-    {
-        AgentRegistry.Clear();
-    }
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     private void SeedLibrary(int count)
     {
@@ -50,8 +48,7 @@ public class FactOrFictionTests
         {
             var c = new Sorcery($"Card{i}", "{1}");
             c.SetOwner(_alice);
-            _alice.Zones.Library.AddCard(c);
-            c.SetZone(ZoneType.Library);
+            _game.Place(_alice, c, ZoneType.Library);
         }
     }
 
@@ -62,7 +59,7 @@ public class FactOrFictionTests
     [Fact]
     public void Create_HasInstantShape_BlueFourMana()
     {
-        var card = FactOrFictionFactory.Create(_alice);
+        var card = (Instant)_game.Game.CreateCard(_alice, "Fact or Fiction");
 
         card.Name.Should().Be("Fact or Fiction");
         card.HasType(CardType.Instant).Should().BeTrue();
@@ -110,14 +107,14 @@ public class FactOrFictionTests
     {
         SeedLibrary(5);
 
-        AgentRegistry.Set(_alice, new DeterministicBotAgent());
-        AgentRegistry.Set(_bob, new DeterministicBotAgent());
+        _game.SetAgent(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_bob, new DeterministicBotAgent());
 
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => raw);
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -141,14 +138,14 @@ public class FactOrFictionTests
         SeedLibrary(5);
 
         // Bob declines the very first pile-A prompt → pile A empty, pile B = 5.
-        AgentRegistry.Set(_alice, new TakePileAAgent());
-        AgentRegistry.Set(_bob, new DeclineSplitAgent());
+        _game.SetAgent(_alice, new TakePileAAgent());
+        _game.SetAgent(_bob, new DeclineSplitAgent());
 
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => raw);
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -169,14 +166,14 @@ public class FactOrFictionTests
         SeedLibrary(5);
 
         // Bob puts exactly one card in pile A; pile B = 4.
-        AgentRegistry.Set(_alice, new DeclinePileAAgent());
-        AgentRegistry.Set(_bob, new OnePileAAgent());
+        _game.SetAgent(_alice, new DeclinePileAAgent());
+        _game.SetAgent(_bob, new OnePileAAgent());
 
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => raw);
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -196,14 +193,14 @@ public class FactOrFictionTests
     {
         SeedLibrary(3);
 
-        AgentRegistry.Set(_alice, new DeterministicBotAgent());
-        AgentRegistry.Set(_bob, new DeterministicBotAgent());
+        _game.SetAgent(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_bob, new DeterministicBotAgent());
 
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => raw);
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -218,8 +215,8 @@ public class FactOrFictionTests
     [Fact]
     public void Resolve_EmptyLibrary_NoCrashNoMutation()
     {
-        AgentRegistry.Set(_alice, new DeterministicBotAgent());
-        AgentRegistry.Set(_bob, new DeterministicBotAgent());
+        _game.SetAgent(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_bob, new DeterministicBotAgent());
 
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => raw);
         var act = () =>
@@ -227,7 +224,7 @@ public class FactOrFictionTests
             var effects = def.EffectFactory(new ChosenSpellParams(
                 ModeIndex: null, X: null,
                 Targets: new IReadOnlyList<object>[] { new object[] { _bob } },
-                Mana: ManaPayment.Empty));
+                Mana: PaymentPlan.Empty));
             foreach (var e in effects) e.Execute();
         };
 
@@ -245,14 +242,14 @@ public class FactOrFictionTests
     {
         SeedLibrary(5);
 
-        AgentRegistry.Set(_alice, new DeterministicBotAgent());
+        _game.SetAgent(_alice, new DeterministicBotAgent());
 
         // Resolver returns a non-Player object → CR 608.2b illegal target.
         var def = FactOrFictionFactory.BuildDefinition(_alice, raw => "not a player");
         var effects = def.EffectFactory(new ChosenSpellParams(
             ModeIndex: null, X: null,
             Targets: new IReadOnlyList<object>[] { new object[] { new object() } },
-            Mana: ManaPayment.Empty));
+            Mana: PaymentPlan.Empty));
 
         foreach (var e in effects) e.Execute();
 
@@ -284,7 +281,7 @@ public class FactOrFictionTests
     {
         public override Task<ICard?> ChooseFromPileAsync(
             Player chooser, IReadOnlyList<ICard> candidates, string pileLabel,
-            BotIntent intent, CancellationToken ct = default)
+            bool optional, BotIntent intent, CancellationToken ct = default)
             => Task.FromResult<ICard?>(null);
     }
 
@@ -295,7 +292,7 @@ public class FactOrFictionTests
 
         public override Task<ICard?> ChooseFromPileAsync(
             Player chooser, IReadOnlyList<ICard> candidates, string pileLabel,
-            BotIntent intent, CancellationToken ct = default)
+            bool optional, BotIntent intent, CancellationToken ct = default)
         {
             if (!_picked && candidates.Count > 0)
             {
@@ -310,13 +307,13 @@ public class FactOrFictionTests
     /// Minimal <see cref="IPlayerAgent"/> base — every decision throws unless a
     /// subclass overrides it. The interface's default methods cover the rest.
     /// </summary>
-    private abstract class StubAgentBase : IPlayerAgent
+    private abstract class StubAgentBase : Majik.TestSupport.StubAgent, IPlayerAgent
     {
         public virtual Task<bool> ChooseYesNoAsync(string question, BotIntent intent, CancellationToken ct = default)
             => Task.FromResult(true);
         public virtual Task<ICard?> ChooseFromPileAsync(
             Player chooser, IReadOnlyList<ICard> candidates, string pileLabel,
-            BotIntent intent, CancellationToken ct = default)
+            bool optional, BotIntent intent, CancellationToken ct = default)
             => Task.FromResult<ICard?>(candidates.Count > 0 ? candidates[0] : null);
 
         public Task<PriorityAction> ChoosePriorityActionAsync(GameContext ctx, CancellationToken ct = default)
@@ -333,7 +330,7 @@ public class FactOrFictionTests
             => throw new NotSupportedException();
         public Task<IReadOnlyList<ITriggeredAbility>> OrderTriggersAsync(GameContext ctx, IReadOnlyList<ITriggeredAbility> mine, CancellationToken ct = default)
             => throw new NotSupportedException();
-        public Task<ManaPayment> ChooseManaSourcesAsync(GameContext ctx, ManaCost cost, CancellationToken ct = default)
+        public Task<PaymentAnswer> ChoosePaymentAsync(GameContext ctx, PaymentRequest request, CancellationToken ct = default)
             => throw new NotSupportedException();
         public Task<CombatPlan> DeclareAttackersAsync(GameContext ctx, IReadOnlyList<Permanent> e, CancellationToken ct = default)
             => throw new NotSupportedException();

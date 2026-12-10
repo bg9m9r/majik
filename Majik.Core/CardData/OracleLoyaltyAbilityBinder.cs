@@ -43,7 +43,7 @@ public static class OracleLoyaltyAbilityBinder
     public static void Bind(ICard card, CardEntity entity, Player controller,
         IReadOnlyList<Player>? allPlayers = null)
     {
-        if (card is not Planeswalker pw) return;
+        if (BuiltCard.AsPlaneswalker(card) is not { } pw) return;
         if (entity?.OracleText is not string text) return;
 
         BindOracleText(pw, text, controller, allPlayers);
@@ -74,7 +74,7 @@ public static class OracleLoyaltyAbilityBinder
     /// parsed from <paramref name="oracleText"/>, each bound to
     /// <paramref name="permanent"/>'s Permanent-typed loyalty surface (4A). The
     /// caller is responsible for granting them (e.g. through
-    /// <see cref="Majik.Core.Effects.GrantAbilityEffect"/> so the grant carries a
+    /// <see cref="Majik.Core.Effects.AbilityEffects"/> grant so the grant carries a
     /// continuous-effect lifetime). This is the copy-of-effective-planeswalker
     /// entry point (Spark Double / Phyrexian Metamorph copying a creature-front
     /// DFC flipped to its planeswalker back): the copy gets the back face's
@@ -192,7 +192,7 @@ public static class OracleLoyaltyAbilityBinder
         if (mLife.Success)
         {
             var n = WordToInt(mLife.Groups["n"].Value);
-            return () => controller.GainLife(n);
+            return () => Fx.GainLife(controller, n);
         }
 
         // "Each opponent mills N cards." (Ashiok, Dream Render −1, 2019 print simplified)
@@ -221,7 +221,7 @@ public static class OracleLoyaltyAbilityBinder
             return () =>
             {
                 var pick = controller.Zones.Graveyard.GetCards()
-                    .OfType<Creature>().FirstOrDefault();
+                    .OfType<Permanent>().FirstOrDefault(c => CurrentTypes.HasType(c, CardType.Creature));
                 if (pick == null) return;
                 controller.Zones.Graveyard.RemoveCard(pick);
                 controller.Zones.Battlefield.AddCard(pick);
@@ -247,14 +247,6 @@ public static class OracleLoyaltyAbilityBinder
         return () => { };
     }
 
-    private static void DrawCards_(Player player, int n)
-    {
-        for (var i = 0; i < n; i++)
-        {
-            var top = player.Zones.Library.GetCards().FirstOrDefault();
-            if (top == null) return;
-            Fx.CompleteDraw(player, top);
-        }
-    }
+    private static void DrawCards_(Player player, int n) => Fx.DrawCards(player, n);
 
 }

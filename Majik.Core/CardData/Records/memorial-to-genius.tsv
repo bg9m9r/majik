@@ -1,0 +1,6 @@
+card	line	proved by	text
+Memorial to Genius	hash	673e5ab215bcb5ad	
+Memorial to Genius	0	-	(no mana cost) Land
+Memorial to Genius	1	family:enters-tapped(this)	This land enters tapped.
+Memorial to Genius	2	family:tap-for-mana(U)	{T}: Add {U}.
+Memorial to Genius	3	-	{4}{U}, {T}, Sacrifice this land: Draw two cards.

@@ -1,0 +1,6 @@
+card	line	proved by	text
+Dalkovan Encampment	hash	bb1d6e0575b48ca4	
+Dalkovan Encampment	0	-	(no mana cost) Land
+Dalkovan Encampment	1	family:enters-tapped-unless-you-control(Swamp or Mountain)	This land enters tapped unless you control a Swamp or a Mountain.
+Dalkovan Encampment	2	family:tap-for-mana(W)	{T}: Add {W}.
+Dalkovan Encampment	3	-	{2}{W}, {T}: Whenever you attack this turn, create two 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.

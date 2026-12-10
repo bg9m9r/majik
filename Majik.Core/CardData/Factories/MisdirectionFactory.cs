@@ -5,6 +5,7 @@ using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -82,8 +83,7 @@ public static class MisdirectionFactory
             // resolve time (see SpellRedirector remarks).
             TargetRequests: new[]
             {
-                new TargetRequest("new target", 1, 1, Array.Empty<object>(),
-                    BotIntent.Protection | BotIntent.Removal),
+                TargetRequest.For(TargetSpec.Target("new target"), BotIntent.Protection | BotIntent.Removal),
             },
             EffectFactory: p =>
             {

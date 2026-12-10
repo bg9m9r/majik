@@ -1,0 +1,5 @@
+card	line	proved by	text
+Seachrome Coast	hash	3fd0c09c16a43611	
+Seachrome Coast	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Seachrome Coast	1	family:enters-tapped-unless-fewer-other-lands(2)	This land enters tapped unless you control two or fewer other lands.
+Seachrome Coast	2	family:tap-for-mana(W or U)	{T}: Add {W} or {U}.

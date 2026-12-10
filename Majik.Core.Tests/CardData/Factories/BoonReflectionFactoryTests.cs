@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -29,15 +30,16 @@ namespace Majik.Core.Tests.CardData.Factories;
 [Trait("Color", "W")]
 public class BoonReflectionFactoryTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly Player _bob = new("Bob", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
+    private Player _bob => _game.Bob;
 
     // ── Identity + dispatch ─────────────────────────────────────────────
 
     [Fact]
     public void BoonReflection_Identity()
     {
-        var c = BoonReflectionFactory.Create(_alice);
+        var c = (Enchantment)_game.Game.CreateCard(_alice, "Boon Reflection");
 
         c.Name.Should().Be("Boon Reflection");
         c.ManaCost.Should().Be("{4}{W}");
@@ -48,7 +50,7 @@ public class BoonReflectionFactoryTests
     [Fact]
     public void BoonReflection_SingleArgPath_DoesNotRegisterReplacement()
     {
-        var bus = new ReplacementBus();
+        var bus = _game.Services.Replacements;
         _ = BoonReflectionFactory.Create(_alice);
 
         var intent = new LifeGainIntent(_alice, 3);
@@ -61,9 +63,9 @@ public class BoonReflectionFactoryTests
     [Fact]
     public void BoonReflection_DoublesControllersLifeGain_OnBattlefield()
     {
-        var bus = new ReplacementBus();
-        var card = BoonReflectionFactory.Create(_alice, bus);
-        card.SetZone(ZoneType.Battlefield);
+        var bus = _game.Services.Replacements;
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Boon Reflection");
+        _game.Place(_alice, card);
 
         var intent = new LifeGainIntent(_alice, 3);
         var replaced = bus.Apply(intent);
@@ -74,9 +76,9 @@ public class BoonReflectionFactoryTests
     [Fact]
     public void BoonReflection_DoesNotDoubleOpponentsLifeGain()
     {
-        var bus = new ReplacementBus();
-        var card = BoonReflectionFactory.Create(_alice, bus);
-        card.SetZone(ZoneType.Battlefield);
+        var bus = _game.Services.Replacements;
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Boon Reflection");
+        _game.Place(_alice, card);
 
         var intent = new LifeGainIntent(_bob, 3);
         var replaced = bus.Apply(intent);
@@ -90,9 +92,9 @@ public class BoonReflectionFactoryTests
     {
         // Card defaults to ZoneType.Library (or whatever the Card ctor sets).
         // It's not on the battlefield, so the predicate refuses.
-        var bus = new ReplacementBus();
-        var card = BoonReflectionFactory.Create(_alice, bus);
-        card.SetZone(ZoneType.Graveyard);
+        var bus = _game.Services.Replacements;
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Boon Reflection");
+        _game.Place(_alice, card, ZoneType.Graveyard);
 
         var intent = new LifeGainIntent(_alice, 3);
         var replaced = bus.Apply(intent);
@@ -109,9 +111,9 @@ public class BoonReflectionFactoryTests
         // world relevance: Roiling Vortex stacked above the doubling
         // returns Amount=0 first; downstream doublers must not turn that
         // back into a nonzero gain.
-        var bus = new ReplacementBus();
-        var card = BoonReflectionFactory.Create(_alice, bus);
-        card.SetZone(ZoneType.Battlefield);
+        var bus = _game.Services.Replacements;
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Boon Reflection");
+        _game.Place(_alice, card);
 
         var intent = new LifeGainIntent(_alice, 0);
         var replaced = bus.Apply(intent);
@@ -125,11 +127,11 @@ public class BoonReflectionFactoryTests
         // Two Boon Reflections on the battlefield → 3 → 6 → 12 (per-effect
         // dedup tag is the card instance; each card fires once per intent
         // via the standard apply-each-eligible-replacement loop).
-        var bus = new ReplacementBus();
-        var first = BoonReflectionFactory.Create(_alice, bus);
-        first.SetZone(ZoneType.Battlefield);
-        var second = BoonReflectionFactory.Create(_alice, bus);
-        second.SetZone(ZoneType.Battlefield);
+        var bus = _game.Services.Replacements;
+        var first = (Enchantment)_game.Game.CreateCard(_alice, "Boon Reflection");
+        _game.Place(_alice, first);
+        var second = (Enchantment)_game.Game.CreateCard(_alice, "Boon Reflection");
+        _game.Place(_alice, second);
 
         var intent = new LifeGainIntent(_alice, 3);
         var replaced = bus.Apply(intent);
@@ -144,10 +146,9 @@ public class BoonReflectionFactoryTests
         // committed to the life total. Confirms the wiring at the Player
         // boundary (Player.AttachReplacementBus + Replacements!.Apply call
         // in Player.GainLife) actually picks up the registered effect.
-        var bus = new ReplacementBus();
-        _alice.AttachReplacementBus(bus);
-        var card = BoonReflectionFactory.Create(_alice, bus);
-        card.SetZone(ZoneType.Battlefield);
+        var bus = _game.Services.Replacements;
+        var card = (Enchantment)_game.Game.CreateCard(_alice, "Boon Reflection");
+        _game.Place(_alice, card);
 
         var before = _alice.LifeTotal;
         _alice.GainLife(3);

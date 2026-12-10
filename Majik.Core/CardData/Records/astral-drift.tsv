@@ -1,0 +1,5 @@
+card	line	proved by	text
+Astral Drift	hash	c8049a6b461a59e2	
+Astral Drift	0	-	{2}{W} Enchantment
+Astral Drift	1	-	Whenever you cycle this card or cycle another card while this enchantment is on the battlefield, you may exile target creature. If you do, return that card to the battlefield under its owner's control at the beginning of the next end step.
+Astral Drift	2	family:cycling({2}{W})	Cycling {2}{W}

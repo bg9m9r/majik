@@ -1,0 +1,7 @@
+card	line	proved by	text
+Writhing Chrysalis	hash	53e1ba92c2899844	
+Writhing Chrysalis	0	-	{2}{R}{G} Creature — Eldrazi Drone 2/3
+Writhing Chrysalis	1	-	Devoid
+Writhing Chrysalis	2	-	When you cast this spell, create two 0/1 colorless Eldrazi Spawn creature tokens with "Sacrifice this token: Add {C}."
+Writhing Chrysalis	3	family:combat-keyword(reach)	Reach
+Writhing Chrysalis	4	-	Whenever you sacrifice another Eldrazi, put a +1/+1 counter on this creature.
