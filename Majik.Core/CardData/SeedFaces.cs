@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Definitions;
@@ -29,7 +28,7 @@ internal static class SeedFaces
 
     internal static CardEntityFace RowFace(CardEntity row) =>
         new(row.Name, row.ManaCost, row.TypeLine, row.OracleText, row.Power, row.Toughness, row.Loyalty,
-            string.IsNullOrEmpty(row.PrintedColorsJson) ? null : JsonSerializer.Deserialize<string[]>(row.PrintedColorsJson),
+            CardColors.ReadScryfallColorLetters(row.PrintedColorsJson),
             row.ColorIndicator, row.Defense);
 
     internal static PrintedFace Printed(CardEntityFace face)
