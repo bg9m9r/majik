@@ -5,8 +5,9 @@ namespace Majik.Core.CardData;
 
 /// <summary>One printed line of a <see cref="CardRecord"/>.</summary>
 /// <param name="Line">The line's number: 0 is the card's characteristics
-/// (mana cost, types, power and toughness, loyalty), then each paragraph of
-/// its rules text from 1, reminder text ignored.</param>
+/// (mana cost, types, power and toughness, loyalty), then each line of its
+/// rules text from 1, reminder text ignored; a modal paragraph, the header and
+/// its bullets, is one line (<see cref="Majik.Core.CardText.PrintedLines"/>).</param>
 /// <param name="ProvedBy">What proves the line in a real game: the names of
 /// tests (<c>Class.Method</c>), or the proof of a family the line is made of
 /// (<see cref="CardRecords.FamilyProofPrefix"/>). Empty when nothing does yet.</param>

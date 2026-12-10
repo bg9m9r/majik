@@ -206,7 +206,6 @@ public sealed class BoardWipesInAGameTests
 
     [Fact]
     [Validates("Brotherhood's End", 1)]
-    [Validates("Brotherhood's End", 2)]
     public async Task Burn_BrotherhoodsEnd_FirstMode_DealsThreeToEachCreatureAndPlaneswalker_AndDestroysNoArtifact()
     {
         var board = new[] { "Karn, the Great Creator", "Jace, the Mind Sculptor", "Mind Stone", "Hill Giant", "Wurmcoil Engine" };
@@ -239,7 +238,6 @@ public sealed class BoardWipesInAGameTests
 
     [Fact]
     [Validates("Brotherhood's End", 1)]
-    [Validates("Brotherhood's End", 3)]
     public async Task Burn_BrotherhoodsEnd_SecondMode_DestroysOnlyArtifactsWithManaValueThreeOrLess_OnBothSides()
     {
         var board = new[] { "Wurmcoil Engine", "Mind Stone", "Ornithopter", "Spellskite", "Grizzly Bears" };

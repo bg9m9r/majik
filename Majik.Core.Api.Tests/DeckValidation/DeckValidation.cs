@@ -1,10 +1,8 @@
 using System.Reflection;
 using Majik.Bot.Decks;
 using Majik.Bot.Decks.Commander;
-using Majik.Core.Api.Tests.DeckCoverage;
 using Majik.Core.CardData;
-using Majik.Core.CardData.Parsing;
-using Majik.Core.Cards.Types;
+using Majik.Core.CardText;
 
 namespace Majik.Core.Api.Tests.DeckValidation;
 
@@ -22,19 +20,6 @@ public static class DeckValidation
     /// (<see cref="BotCommanderDeckCatalog"/>, majik.project#124).</summary>
     public static readonly string[] Decks = { "Burn", "Yawg", "EldraziTron", "AureliaAggro", "TasigurValue" };
 
-    /// <summary>The printed lines of cards whose card data has no Oracle text
-    /// (783 of the 784 multi-faced cards in the seed, #3537), one entry per line,
-    /// from the printed card.</summary>
-    public static readonly IReadOnlyDictionary<string, string[]> PrintedFaces = new Dictionary<string, string[]>(StringComparer.Ordinal)
-    {
-        ["Wear // Tear"] = new[]
-        {
-            "Wear: Destroy target artifact.",
-            "Tear: Destroy target enchantment.",
-            "Fuse",
-        },
-    };
-
     public sealed record Row(string Deck, string Card, int Line, string Text, IReadOnlyList<string> Tests);
 
     private static readonly EmbeddedCardRepository Repo = new();
@@ -49,49 +34,15 @@ public static class DeckValidation
                 .Concat(BotDeckCatalog.GetSideboard(deck).Distinct().OrderBy(c => c, StringComparer.Ordinal))
                 .Distinct().ToList();
 
-    /// <summary>A card's printed lines: 0 for its characteristics, then each
-    /// Oracle paragraph (a keyword line is one line however many keywords it lists).</summary>
+    /// <summary>A card's printed lines as the one splitter gives them (<see cref="PrintedLines"/>): 0 for its
+    /// characteristics, then each Oracle paragraph, a modal one with its header and modes as one line.</summary>
     public static IReadOnlyList<(int Line, string Text)> Lines(string card) =>
-        Lines(Repo.GetByName(card) ?? throw new InvalidOperationException($"{card} is not in the card data."), card);
+        Lines(Repo.GetByName(card) ?? throw new InvalidOperationException($"{card} is not in the card data."));
 
     /// <summary>The printed lines of a row of the card data (#4886: the
     /// lines of a card's done record).</summary>
-    public static IReadOnlyList<(int Line, string Text)> Lines(CardEntity entity) => Lines(entity, entity.Name);
-
-    private static IReadOnlyList<(int Line, string Text)> Lines(CardEntity entity, string card)
-    {
-        var head = string.Join(" ", new[]
-        {
-            string.IsNullOrEmpty(entity.ManaCost) ? "(no mana cost)" : entity.ManaCost,
-            entity.TypeLine,
-            entity.Power is null ? null : $"{entity.Power}/{entity.Toughness}",
-            entity.Loyalty is null ? null : $"loyalty {entity.Loyalty}",
-        }.Where(s => s is not null));
-        var lines = new List<(int, string)> { (0, head) };
-        if (PrintedFaces.TryGetValue(card, out var faces) || PrintedFaces.TryGetValue(entity.Name, out faces))
-        {
-            lines.AddRange(faces.Select((t, i) => (i + 1, t)));
-            return lines;
-        }
-        if (string.IsNullOrWhiteSpace(entity.OracleText) && entity.Faces.Count > 0)
-        {
-            // A multi-faced card whose row has no text of its own: the lines
-            // of each face in turn, each named by its face.
-            foreach (var face in entity.Faces)
-            {
-                var faceTypes = TypeLineParser.Parse(face.TypeLine ?? "").Types;
-                var faceSpell = faceTypes.Contains(CardType.Instant) || faceTypes.Contains(CardType.Sorcery);
-                foreach (var text in OracleLines.Classify(face.OracleText, faceSpell).GroupBy(l => l.Number).Select(g => g.First().Text))
-                    lines.Add((lines.Count, $"{face.Name}: {text}"));
-            }
-            return lines;
-        }
-        var types = TypeLineParser.Parse(entity.TypeLine).Types;
-        var spell = types.Contains(CardType.Instant) || types.Contains(CardType.Sorcery);
-        lines.AddRange(OracleLines.Classify(entity.OracleText, spell)
-            .GroupBy(l => l.Number).Select(g => (g.Key, g.First().Text)));
-        return lines;
-    }
+    public static IReadOnlyList<(int Line, string Text)> Lines(CardEntity entity) =>
+        [.. PrintedLines.Of(entity).Select(l => (l.Number, l.RecordText))];
 
     /// <summary>Every <see cref="ValidatesAttribute"/> in this assembly, (card,
     /// line) to "Class.Method", and line 0 of every deck card that

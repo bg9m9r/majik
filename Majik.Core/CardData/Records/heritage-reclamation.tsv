@@ -1,7 +1,4 @@
 card	line	proved by	text
 Heritage Reclamation	hash	5b4e48111fa3e7c6	
 Heritage Reclamation	0	-	{1}{G} Instant
-Heritage Reclamation	1	-	Choose one —
-Heritage Reclamation	2	-	• Destroy target artifact.
-Heritage Reclamation	3	-	• Destroy target enchantment.
-Heritage Reclamation	4	-	• Exile up to one target card from a graveyard. Draw a card.
+Heritage Reclamation	1	-	Choose one — • Destroy target artifact. • Destroy target enchantment. • Exile up to one target card from a graveyard. Draw a card.

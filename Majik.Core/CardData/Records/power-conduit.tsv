@@ -1,6 +1,4 @@
 card	line	proved by	text
 Power Conduit	hash	4102e0ce92873963	
 Power Conduit	0	-	{2} Artifact
-Power Conduit	1	-	{T}, Remove a counter from a permanent you control: Choose one —
-Power Conduit	2	-	• Put a charge counter on target artifact.
-Power Conduit	3	-	• Put a +1/+1 counter on target creature.
+Power Conduit	1	-	{T}, Remove a counter from a permanent you control: Choose one — • Put a charge counter on target artifact. • Put a +1/+1 counter on target creature.

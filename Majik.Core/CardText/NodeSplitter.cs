@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Majik.Core.Api.Tests.Catalog;
+namespace Majik.Core.CardText;
 
 /// <summary>
 /// #5375 (step L3 of the line-shape proof design, 2.4 and 9.1) — the crude typed split of a catalog row into
@@ -53,7 +53,7 @@ public static class NodeSplitter
     private static readonly Regex SentenceRx = new(@"(?<=\.) ", Opts);
     private static readonly Regex ClauseRx = new(@", then |\. Then ", Opts);
 
-    /// <summary>The nodes of one row (a normalised ability) of the given kind (<see cref="AbilityCatalog.KindOf"/>).
+    /// <summary>The nodes of one row (a normalised ability) of the given kind (<c>AbilityCatalog.KindOf</c>).
     /// Never empty: a row that cannot be cut is one <see cref="Line"/> node.</summary>
     public static IReadOnlyList<(string Kind, string Reading)> Split(string row, string rowKind)
     {

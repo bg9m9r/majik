@@ -1,6 +1,4 @@
 card	line	proved by	text
 Drown in the Loch	hash	119aa2ac0119198e	
 Drown in the Loch	0	-	{U}{B} Instant
-Drown in the Loch	1	-	Choose one —
-Drown in the Loch	2	-	• Counter target spell with mana value less than or equal to the number of cards in its controller's graveyard.
-Drown in the Loch	3	-	• Destroy target creature with mana value less than or equal to the number of cards in its controller's graveyard.
+Drown in the Loch	1	-	Choose one — • Counter target spell with mana value less than or equal to the number of cards in its controller's graveyard. • Destroy target creature with mana value less than or equal to the number of cards in its controller's graveyard.

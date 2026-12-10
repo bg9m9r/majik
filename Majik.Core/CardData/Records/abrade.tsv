@@ -1,6 +1,4 @@
 card	line	proved by	text
 Abrade	hash	258646b08ea255e7	
 Abrade	0	-	{1}{R} Instant
-Abrade	1	-	Choose one —
-Abrade	2	-	• Abrade deals 3 damage to target creature.
-Abrade	3	-	• Destroy target artifact.
+Abrade	1	-	Choose one — • Abrade deals 3 damage to target creature. • Destroy target artifact.
