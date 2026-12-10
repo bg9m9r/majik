@@ -35,6 +35,10 @@
     <Using Include="Majik.TestSupport.StartingMana" Static="true" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Fixtures/legacy-delver-save.json" />
+  </ItemGroup>
+
   <Import Project="..\Majik.Core.Analyzers\BannedApi.Tests.props" />
 
 </Project>

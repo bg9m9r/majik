@@ -1027,8 +1027,7 @@ public sealed partial class GameFacade : IDisposable
         // sees a registered prompt instead of "Agent has no pending prompt".
         var settled = _nextPromptSignal.Task;
 
-        agent.Submit(command);
-        _log.Append(command);
+        agent.Submit(command, () => _log.Append(command, BindOperands(command, agent)));
 
         var loop = _run?.Ended;
         await WaitForPromptOrLoopAsync(settled, loop, ct).ConfigureAwait(false);
@@ -1065,12 +1064,21 @@ public sealed partial class GameFacade : IDisposable
     /// (RNG seed, seat ids, instance-id → card-name map). Pair with
     /// <see cref="FromSnapshot"/> to fast-forward a fresh facade to this state.
     /// </summary>
-    public GameSnapshot SaveSnapshot() => new(
-        State: GetState(),
-        Log: _log.Actions.Select(a => new LoggedCommand(a.At, a.Command)).ToList(),
-        Seed: _gameSeed ?? 0,
-        SeatIds: Seats.Select(p => p.Id).ToList(),
-        InstanceNames: BuildInstanceNameMap());
+    public GameSnapshot SaveSnapshot()
+    {
+        RecoveryBoundary boundary;
+        lock (_liveReadLock)
+            boundary = _engineRunning ? Volatile.Read(ref _recovery)! : CaptureBoundary(BuildState(null));
+        return new(boundary.State, _log.Through(boundary.Accepted), _gameSeed ?? 0,
+            Seats.Select(p => p.Id).ToArray(), boundary.Names, boundary.Keys);
+    }
+
+    private sealed record RecoveryBoundary(GameStateDto State, int Accepted, IReadOnlyDictionary<Guid, string> Names,
+        IReadOnlyDictionary<Guid, ReplayInstanceKey> Keys);
+
+    private RecoveryBoundary? _recovery;
+    private RecoveryBoundary CaptureBoundary(GameStateDto state) =>
+        new(state, _log.Count, BuildInstanceNameMap(), _game.ReplayInstances.Snapshot());
 
     /// <summary>
     /// Map every live card instance id → its name, so <see cref="FromSnapshot"/>
@@ -1143,6 +1151,7 @@ public sealed partial class GameFacade : IDisposable
             seed: snapshot.Seed,
             originalSeatIds: snapshot.OriginalSeatIds,
             instanceNames: snapshot.InstanceNames,
+            instanceKeys: snapshot.InstanceKeys,
             log: snapshot.Log,
             onFacadeCreated: onFacadeCreated,
             ct: ct).ConfigureAwait(false);
@@ -1200,6 +1209,7 @@ public sealed partial class GameFacade : IDisposable
             seed: seed,
             originalSeatIds: [],
             instanceNames: null,
+            instanceKeys: null,
             log: commandsSinceCheckpoint,
             onFacadeCreated: onFacadeCreated,
             ct: ct).ConfigureAwait(false);
@@ -1217,6 +1227,7 @@ public sealed partial class GameFacade : IDisposable
         int seed,
         IReadOnlyList<Guid> originalSeatIds,
         IReadOnlyDictionary<Guid, string>? instanceNames,
+        IReadOnlyDictionary<Guid, ReplayInstanceKey>? instanceKeys,
         IReadOnlyList<LoggedCommand> log,
         Action<GameFacade>? onFacadeCreated,
         CancellationToken ct)
@@ -1257,6 +1268,7 @@ public sealed partial class GameFacade : IDisposable
 
             var game = facade._fullGameTask!;
             var pending = new Queue<LoggedCommand>(log);
+            var legacyBindings = new Dictionary<Guid, Guid>();
 
             // Prompt-driven replay: the rebuilt game raises prompts in the
             // SAME order as the original (same seed). The original command log
@@ -1289,21 +1301,18 @@ public sealed partial class GameFacade : IDisposable
                 if (!facade.IsHumanSeat(prompt.PlayerId)) continue;
 
                 var logged = pending.Dequeue();
-                var rebound = RebindForReplay(
-                    facade, logged.Command, prompt, seatById, names);
-
                 try
                 {
+                    var rebound = facade.RebindForReplay(logged, prompt, seatById, names, instanceKeys, legacyBindings);
                     await facade.SubmitAsync(rebound, ct).ConfigureAwait(false);
                 }
-                catch (InvalidOperationException)
+                catch (InvalidOperationException ex)
                 {
-                    // A closed/bot seat or already-finished game — stop
-                    // replaying; the state fold has already advanced as far as
-                    // the engine accepted.
-                    break;
+                    throw new InvalidOperationException($"Recovery failed at command {log.Count - pending.Count} ({logged.Command.GetType().Name}): {ex.Message}", ex);
                 }
             }
+            if (pending.TryPeek(out var next))
+                throw new InvalidOperationException($"Game ended before command {log.Count - pending.Count + 1} ({next.Command.GetType().Name}).");
         }
         finally
         {
@@ -1311,133 +1320,6 @@ public sealed partial class GameFacade : IDisposable
         }
 
         return facade;
-    }
-
-    /// <summary>
-    /// Rebind a logged command onto the rebuilt facade's live objects: its
-    /// <see cref="GameCommand.PlayerId"/> is set to the seat the current prompt
-    /// targets (authoritative — the engine is asking THAT seat), and every
-    /// card instance id it carries is translated old-id → name (via
-    /// <paramref name="instanceNames"/>) → the rebuilt facade's matching live
-    /// card. Defender/player ids in combat declarations rebind through the
-    /// seat map. Ids that don't resolve are passed through unchanged (the
-    /// engine validates and the worst case is a skipped action — structural
-    /// equivalence is the bar, not verbatim ids).
-    /// </summary>
-    private static GameCommand RebindForReplay(
-        GameFacade facade,
-        GameCommand command,
-        PromptDto prompt,
-        IReadOnlyDictionary<Guid, Player> seatById,
-        IReadOnlyDictionary<Guid, string> instanceNames)
-    {
-        // PlayerId: trust the prompt — the engine is asking this exact seat.
-        var withSeat = command with { PlayerId = prompt.PlayerId };
-
-        Guid Card(Guid oldId)
-        {
-            if (oldId == default) return oldId;
-            if (!instanceNames.TryGetValue(oldId, out var name)) return oldId;
-            return facade.ResolveLiveCardByName(name, oldId, instanceNames) ?? oldId;
-        }
-
-        Guid PlayerId(Guid oldId) =>
-            seatById.TryGetValue(oldId, out var p) ? p.Id : oldId;
-
-        IReadOnlyList<Guid> Cards(IReadOnlyList<Guid> ids) =>
-            ids.Select(Card).ToList();
-
-        string? RemapExiledCardOption(string? optionId, string prefix) =>
-            optionId is not null
-            && optionId.StartsWith(prefix, StringComparison.Ordinal)
-            && Guid.TryParse(optionId[prefix.Length..], out var exiled)
-                ? prefix + Card(exiled)
-                : null;
-
-        return withSeat switch
-        {
-            PlayLandCommand c => c with { LandInstanceId = Card(c.LandInstanceId) },
-            CastSpellCommand c => c with
-            {
-                CardInstanceId = Card(c.CardInstanceId),
-                TargetInstanceIds = Cards(c.TargetInstanceIds),
-                // A pitch or evoke option names the card to exile by instance id.
-                CastOptionId = RemapExiledCardOption(c.CastOptionId, CastOptions.PitchIdPrefix)
-                    ?? RemapExiledCardOption(c.CastOptionId, CastOptions.EvokeIdPrefix)
-                    ?? c.CastOptionId,
-            },
-            ChooseTargetsCommand c => c with { TargetInstanceIds = Cards(c.TargetInstanceIds) },
-            ChooseManaCommand c => c with { SourceInstanceIds = Cards(c.SourceInstanceIds) },
-            ActivateManaAbilityCommand c => c with { PermanentInstanceId = Card(c.PermanentInstanceId) },
-            ActivateAbilityCommand c => c with { PermanentInstanceId = Card(c.PermanentInstanceId) },
-            ChooseCardsToBottomCommand c => c with { CardInstanceIds = Cards(c.CardInstanceIds) },
-            ChooseLibraryPickCommand c => c with
-            {
-                SelectedInstanceId = c.SelectedInstanceId is { } id ? Card(id) : null,
-            },
-            ChooseSurveilCommand c => c with
-            {
-                ToGraveyardInstanceIds = Cards(c.ToGraveyardInstanceIds),
-                TopOrderInstanceIds = Cards(c.TopOrderInstanceIds),
-            },
-            ChooseScryCommand c => c with
-            {
-                ToBottomInstanceIds = Cards(c.ToBottomInstanceIds),
-                TopOrderInstanceIds = Cards(c.TopOrderInstanceIds),
-            },
-            ChooseFromRevealedCommand c => c with
-            {
-                InstanceId = c.InstanceId is { } id ? Card(id) : null,
-            },
-            ChoiceCommand c => c with { SelectedInstanceIds = Cards(c.SelectedInstanceIds) },
-            DeclareAttackersCommand c => c with
-            {
-                Attackers = c.Attackers
-                    .Select(a => new AttackerDeclarationDto(Card(a.AttackerInstanceId), PlayerId(a.DefenderId)))
-                    .ToList(),
-            },
-            DeclareBlockersCommand c => c with
-            {
-                Blockers = c.Blockers
-                    .Select(b => new BlockerDeclarationDto(Card(b.BlockerInstanceId), Card(b.AttackerInstanceId)))
-                    .ToList(),
-            },
-            // OrderTriggersCommand carries stack-object ids (not card ids) that
-            // are freshly minted per run; an empty list ("as presented") is the
-            // determinism-safe replay choice and is what the scripted driver
-            // emits. Pass through; the engine tolerates unknown ids.
-            _ => withSeat,
-        };
-    }
-
-    /// <summary>
-    /// Resolve a live card by name on the rebuilt facade, biased to the seat
-    /// that owned the original id when known. Returns the live InstanceId, or
-    /// null if no live card of that name exists. Used by replay rebinding —
-    /// best-effort, since duplicate-named cards (a legendary pair) are
-    /// interchangeable for the structural bar.
-    /// </summary>
-    private Guid? ResolveLiveCardByName(
-        string name, Guid originalId, IReadOnlyDictionary<Guid, string> instanceNames)
-    {
-        foreach (var player in Seats)
-        {
-            foreach (var zoneType in new[]
-                     {
-                         ZoneType.Battlefield, ZoneType.Hand, ZoneType.Graveyard,
-                         ZoneType.Library, ZoneType.Exile, ZoneType.Stack,
-                     })
-            {
-                foreach (var card in player.Zones.GetZone(zoneType).GetCards())
-                {
-                    if (string.Equals(card.Name, name, StringComparison.Ordinal))
-                    {
-                        return card.InstanceId;
-                    }
-                }
-            }
-        }
-        return null;
     }
 
     /// <summary>Full-information snapshot (spectator view). Use
@@ -1607,6 +1489,7 @@ public sealed partial class GameFacade : IDisposable
                 (mask & SpectatorView) != 0 ? BuildState(null) : previous?.Spectator,
                 Array.ConvertAll(_seats, seat =>
                     (mask & ViewOf(seat)) != 0 ? BuildState(seat.Player) : previous?.BySeat[seat.Index]));
+            if (allViews) Volatile.Write(ref _recovery, CaptureBoundary(next.Spectator!));
             Volatile.Write(ref _published, next);
         }
         catch (Exception) when (!allViews)

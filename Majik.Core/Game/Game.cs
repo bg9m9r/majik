@@ -88,6 +88,8 @@ public sealed partial class Game
     /// <summary>CR 607.2a — which cards each object of this game has exiled.</summary>
     internal ExileLinks ExileLinks { get; } = new();
 
+    internal ReplayInstances ReplayInstances { get; } = new();
+
     private IDeterministicIdSource? _idSource;
     private bool _hasStartingPosition;
 
@@ -195,6 +197,7 @@ public sealed partial class Game
         // registering them is the run's (RegisterSeatServices).
         using var seats = GameRegistries.InstallSeatLookups();
         RegisterSeatServices(Players, Services.EventBus, Services.Zones, Services.Effects, Services.Triggers);
+        ReplayInstances.Setup(this, player, card, zone.ToString());
         Services.Zones.CommitStartingPosition((Card)card, (Zone)player.Zones.GetZone(zone));
         // CR 903.9a — a commander that starts in a graveyard or in exile got
         // there on an earlier turn, when its owner left it there.

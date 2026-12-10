@@ -249,6 +249,7 @@ public partial class ZoneService
     internal static void StandInFace(Card card, Card face)
     {
         face.BackFaceOf = card;
+        card.Owner?.Game?.ReplayInstances.Share(card, face);
         var zone = card.HeldBy as Zone ?? (Zone)(card.Owner ?? face.Owner)!.Zones.Hand;
         var index = zone.CardsView.TakeWhile(c => !ReferenceEquals(c, card)).Count();
         card.SetAside();
@@ -587,6 +588,7 @@ public partial class ZoneService
         // CR 800.4b — no token is created under the control of a player who
         // has left the game, and no object is put onto the battlefield there.
         if (controller.HasLost) return;
+        controller.Game?.ReplayInstances.Created(obj);
         obj.StartAsNewObjectIn(from);
         // CR 122.6 — "create a token with N +1/+1 counters on it": the counters it enters with.
         var intent = BuildIntent(obj, from, ZoneType.Battlefield, controller) with
@@ -627,6 +629,7 @@ public partial class ZoneService
         }
         if (plusOneCounters > 0) throw new InvalidOperationException("An object enters with counters only in a game.");
         if (controller.HasLost) return; // CR 800.4b
+        controller.Game?.ReplayInstances.Created(obj);
         obj.StartAsNewObjectIn(from);
         obj.SetController(controller);
         if (entersTapped && obj is Permanent permanent) permanent.EnterTapped();
