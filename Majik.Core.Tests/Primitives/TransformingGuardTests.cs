@@ -50,6 +50,9 @@ public sealed class TransformingGuardTests
     [InlineData(nameof(DirectAbility))]
     [InlineData(nameof(EntryThroughHelper))]
     [InlineData(nameof(EntryThroughTwoHelpers))]
+    [InlineData(nameof(CapturedAbility))]
+    [InlineData(nameof(AbilityMethodReference))]
+    [InlineData(nameof(DirectTrigger))]
     public void GuardFollowsUnscopedRegistrations(string mutation) =>
         RegistrationBypass(GetType().GetMethod(mutation, Declared)!).Should().NotBeNull();
 
@@ -61,6 +64,15 @@ public sealed class TransformingGuardTests
 
     private static void EntryThroughHelper(FrameBuildContext context, IReplacementEffect<ZoneMoveIntent> effect) =>
         RegisterEntry(context.Build.Services.Replacements, effect);
+
+    private static Action CapturedAbility(FrameBuildContext context, IAbility ability) =>
+        () => context.Card.AddAbility(ability);
+
+    private static Action<IAbility> AbilityMethodReference(FrameBuildContext context) =>
+        context.Card.AddAbility;
+
+    private static void DirectTrigger(FrameBuildContext context, ITriggeredAbility ability) =>
+        context.Build.Services.Triggers.RegisterTriggeredAbility(ability);
 
     private static void RegisterEntry(ReplacementBus bus, IReplacementEffect<ZoneMoveIntent> effect) =>
         bus.Register(effect);
@@ -93,6 +105,7 @@ public sealed class TransformingGuardTests
         target.DeclaringType == typeof(Card) && target.Name.StartsWith("Add", StringComparison.Ordinal)
         || target.DeclaringType == typeof(ICard) && target.Name == nameof(ICard.AddAbility)
         || target.DeclaringType == typeof(CardBuildContext) && !target.IsSpecialName
+        || target.DeclaringType == typeof(TriggerManager) && target.Name == nameof(TriggerManager.RegisterTriggeredAbility)
         || target.DeclaringType == typeof(ReplacementBus) && target.Name.StartsWith("Register", StringComparison.Ordinal)
         || target.DeclaringType == typeof(ContinuousEffectsService) && target.Name == nameof(ContinuousEffectsService.Register)
         || target.DeclaringType == typeof(ZonePlayPermissions) && target.Name is "Add" or "WhileOnBattlefield";
