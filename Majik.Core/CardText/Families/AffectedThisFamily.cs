@@ -1,0 +1,26 @@
+using Majik.Core.Definitions;
+
+namespace Majik.Core.CardText.Families;
+
+/// <summary>The card itself as the object an effect acts on: "this creature" (read as <see cref="SelfReference.Mark"/>), only
+/// while it is the same object on the battlefield (CR 400.7, 611.2c).</summary>
+public sealed class AffectedThisFamily : INodeFamily<Affected.ThisObject>
+{
+    public string Id => "affected.this";
+
+    public NodeKind Kind => NodeKind.Filter;
+
+    public Type NodeType => typeof(Affected.ThisObject);
+
+    public FamilyInfo Info { get; } = new()
+    {
+        Rules = ["CR 400.7", "CR 611.2c", "CR 201.5"],
+        Item = SliceInfo.Item,
+        Form = ProofForm.PerCardGames,
+    };
+
+    public Affected.ThisObject? Read(Phrase phrase, IGrammar grammar) =>
+        phrase.Text == SelfReference.Mark ? new Affected.ThisObject() : null;
+
+    public string Render(Affected.ThisObject node, IRenderer renderer) => SelfReference.Mark;
+}

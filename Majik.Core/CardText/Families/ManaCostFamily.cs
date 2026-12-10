@@ -1,0 +1,30 @@
+using System.Text.RegularExpressions;
+using Majik.Core.Definitions;
+
+namespace Majik.Core.CardText.Families;
+
+/// <summary>A mana cost, as the cost of an activated ability: "{2}{R}", "{X}", "{W/U}", "{0}" (CR 107.4, 118.1, 602.2b).
+/// Snow ({S}) and Phyrexian mana are not read: the engine pays {S} as generic mana and a Phyrexian symbol takes a choice.</summary>
+public sealed partial class ManaCostFamily : INodeFamily<CostDef.Mana>
+{
+    [GeneratedRegex(@"^(?:\{(?:\d+|[WUBRGCX]|[WUBRG]/[WUBRG]|2/[WUBRG])\})+$")]
+    private static partial Regex Symbols();
+
+    public string Id => "cost.mana";
+
+    public NodeKind Kind => NodeKind.Cost;
+
+    public Type NodeType => typeof(CostDef.Mana);
+
+    public FamilyInfo Info { get; } = new()
+    {
+        Rules = ["CR 107.4", "CR 118.1", "CR 602.2b"],
+        Item = SliceInfo.Item,
+        Form = ProofForm.PerCardGames,
+    };
+
+    public CostDef.Mana? Read(Phrase phrase, IGrammar grammar) =>
+        Symbols().IsMatch(phrase.Text) ? new CostDef.Mana(phrase.Text) : null;
+
+    public string Render(CostDef.Mana node, IRenderer renderer) => node.Cost;
+}
