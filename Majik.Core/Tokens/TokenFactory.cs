@@ -95,6 +95,13 @@ public static class TokenFactory
     private static Creature Mint(
         TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped = false)
     {
+        var token = BuildToken(spec, controller);
+        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
+        return token;
+    }
+
+    private static Creature BuildToken(TokenSpec spec, Player controller)
+    {
         var token = new Creature(
             spec.Name, manaCost: "",
             power: spec.Power, toughness: spec.Toughness,
@@ -129,9 +136,6 @@ public static class TokenFactory
         // CR 707.2 — what a copy of this token copies: the characteristics
         // the effect that created it gave it.
         token.TokenDefinition = spec;
-
-        // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
-        ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
 
         return token;
     }
@@ -223,42 +227,44 @@ public static class TokenFactory
         var minted = new List<Permanent>(intent.Count);
         for (var i = 0; i < intent.Count; i++)
         {
-            var donor = BuildDonor(copied.Origin, controller);
-            minted.Add(donor is null
-                ? Mint(intent.Spec, intent.Controller, zones, entersTapped)
-                : MintCopy(donor, copied, source, intent.Controller, zones, entersTapped, needsValues: except is not null || CopyEffects.IsCopy(source)));
+            minted.Add(MintCopy(copied, intent.Spec, intent.Controller, zones, entersTapped));
         }
         return minted;
     }
 
     /// <summary>The card named <paramref name="origin"/>, built for <paramref name="controller"/>; null when the
     /// pool has no such card or the game has no card data to build it from.</summary>
-    private static Card? BuildDonor(string? origin, Player controller)
+    private static Permanent? BuildDonor(string? origin, Player controller)
     {
         if (string.IsNullOrEmpty(origin) || controller.Game is not { } game) return null;
-        if (game.Services.Cards?.GetByName(origin) is not null) return game.CreateCard(controller, origin) as Card;
+        if (game.Services.Cards?.GetByName(origin) is not null) return (Permanent)game.CreateCard(controller, origin);
         return Majik.Core.CardData.NamedCardFactory.DefinitionOf(origin) is { } definition
-            ? Majik.Core.Definitions.DefinitionBuild.Build(definition, controller) as Card
+            ? (Permanent)Majik.Core.Definitions.DefinitionBuild.Build(definition, controller)
             : null;
     }
 
     private static Permanent MintCopy(
-        Card donor, CopySpec copied, Permanent source, Player controller, ZoneService? zones, bool entersTapped, bool needsValues)
+        CopySpec copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped)
     {
-        var token = (Permanent)donor;
+        if (controller.Game is not { } game) return Mint(spec, controller, zones, entersTapped);
+
+        var build = new CopiedRegistrations(game.Services);
+        var donor = BuildDonor(copied.Origin, controller);
+        var token = donor ?? BuildToken(spec, controller);
         token.IsToken = true;
         token.HasSummoningSickness = true;
-        token.CopiedCardName = copied.Origin;
-        token.SetOwner(controller);
-        token.SetController(controller);
-        token.TokenDefinition = null;
+        if (donor is not null) token.CopiedCardName = copied.Origin;
+        else copied = CopyEffects.CopiableValuesOf(token);
 
+        // Rules 111.4, 613.2a, 707.2: the token's initial copiable values own the build itself.
+        // Its replacements and abilities must already be available during entry (Rule 614.12).
+        var gifts = new CopyGifts(token, ObjectTracking.NextBattlefieldObject);
+        build.Collect(token, game, gifts);
+        gifts.OwnTokenBuild();
+        // CR 707.9b — a subsequent copy also takes the exceptions in this snapshot.
+        var copy = CopyEffects.RegisterValues(game.Services.Effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts);
         ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, entersTapped: entersTapped);
-
-        // CR 707.9b — the exceptions and the source's own copy effect are copiable values of the token;
-        // its abilities are the ones it was built with.
-        if (needsValues && controller.Game?.Services.Effects is { } effects && token.Zone == ZoneType.Battlefield)
-            CopyEffects.RegisterValues(effects, token, copied, expiresAtEndOfTurn: false, ObjectTracking.ThisObject);
+        if (token.Zone != ZoneType.Battlefield) game.Services.Effects.Unregister(copy);
         return token;
     }
 

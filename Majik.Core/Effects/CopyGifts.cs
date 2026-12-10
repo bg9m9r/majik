@@ -1,5 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Layers;
 
 namespace Majik.Core.Effects;
 
@@ -8,18 +9,52 @@ namespace Majik.Core.Effects;
 /// Covering the snapshot withdraws its registrations. Uncovering it registers the same objects,
 /// including their timestamps, ability identities and linked choices.
 /// </summary>
-internal sealed class CopyGifts(Permanent target, ObjectTracking tracking, IReadOnlyList<IAbility>? builtAbilities = null)
+internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
 {
     private readonly List<(Action Give, Action Take)> _registrations = [];
     private readonly List<ContinuousEffect> _effects = [];
-    private readonly List<IAbility> _abilities = builtAbilities is null ? [] : [.. builtAbilities];
+    private readonly List<IAbility> _abilities = [];
     private bool _active;
 
     internal IReadOnlyList<IAbility> Abilities => _abilities;
     internal IReadOnlyList<ContinuousEffect> Effects => _effects;
+    internal Timestamp Since { get; private set; }
 
     internal void Add(Action give, Action take) => _registrations.Add((give, take));
     internal void Add(ContinuousEffect effect) => _effects.Add(effect);
+
+    internal void OwnBattlefieldEntry(Cards.BattlefieldRegistrations.Entry entry)
+    {
+        entry.FromCopy = this;
+        Add(() => target.InstallBattlefieldRegistration(entry), () => target.RemoveBattlefieldRegistration(entry));
+    }
+
+    // Rule 111.4, 707.2: the token was built with these abilities already on it. Its normal
+    // entry sees them, including its own enters triggers. Cover and restore those same objects.
+    internal void OwnTokenBuild()
+    {
+        _active = true;
+        _abilities.AddRange(target.Abilities);
+        if (_abilities.Count == 0) return;
+        var triggers = (target.Controller ?? target.Owner)?.Game?.Services.Triggers;
+        Add(() => AbilityGrant.Attach(target, _abilities, triggers),
+            () => AbilityGrant.Detach(target, _abilities, triggers));
+    }
+
+    internal void Stamp(Timestamp since)
+    {
+        Since = since;
+        foreach (var effect in _effects) StampStaticAbility(effect);
+    }
+
+    internal void StampStaticAbility(ContinuousEffect effect)
+    {
+        if (effect is StaticAbilityEffect own && ReferenceEquals(own.StaticSource, target))
+            own.GainedAt = Since;
+    }
+
+    internal Action RegisterOnBattlefield(Func<Action> register) =>
+        target.ActiveEffects!.RegisterFromCopy(this, register);
 
     internal void Add(IAbility ability)
     {

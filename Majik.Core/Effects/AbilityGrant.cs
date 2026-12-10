@@ -180,6 +180,11 @@ internal sealed class AbilityGrant
                 throw new InvalidOperationException(
                     $"An ability granted to {bearer.Name} must have it as its source: {Ability.Def}");
         }
+        _bearers[bearer] = new Held(abilities, Attach(bearer, abilities, Triggers));
+    }
+
+    internal static TriggerManager? Attach(Permanent bearer, IReadOnlyList<IAbility> abilities, TriggerManager? manager)
+    {
         TriggerManager? registeredWith = null;
         foreach (var ability in abilities)
         {
@@ -189,26 +194,31 @@ internal sealed class AbilityGrant
             // binding by zone never sees it (#4942).
             if (ability is ITriggeredAbility triggered
                 && triggered.ActiveZones.Contains(bearer.Zone)
-                && (Triggers ?? (bearer.Controller ?? bearer.Owner)?.Game?.Services.Triggers ?? TriggerManagerRegistry.Get())
+                && (manager ?? (bearer.Controller ?? bearer.Owner)?.Game?.Services.Triggers ?? TriggerManagerRegistry.Get())
                     is { } triggers)
             {
                 triggers.RegisterTriggeredAbility(triggered);
                 registeredWith = triggers;
             }
         }
-        _bearers[bearer] = new Held(abilities, registeredWith);
+        return registeredWith;
     }
 
     private void RevokeFrom(Permanent bearer)
     {
         if (!_bearers.Remove(bearer, out var held)) return;
-        foreach (var ability in held.Abilities)
+        Detach(bearer, held.Abilities, held.RegisteredWith);
+    }
+
+    internal static void Detach(Permanent bearer, IReadOnlyList<IAbility> abilities, TriggerManager? manager)
+    {
+        foreach (var ability in abilities)
         {
             bearer.RemoveAbility(ability);
             // CR 113.7a, 603.10a — what has triggered stays: the ability stops
             // being registered, and the permanent's last known information still
             // holds it for the move that is being announced.
-            if (ability is ITriggeredAbility triggered) held.RegisteredWith?.RetireTriggeredAbility(triggered);
+            if (ability is ITriggeredAbility triggered) manager?.RetireTriggeredAbility(triggered);
         }
     }
 }

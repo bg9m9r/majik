@@ -1,9 +1,13 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Definitions;
 using Majik.Core.Effects;
+using Majik.Core.Events;
+using Majik.Core.Layers.Legacy;
 using Majik.Core.Simulation;
+using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
@@ -13,6 +17,153 @@ namespace Majik.Core.Tests.Effects;
 [Trait("Category", "Guard")]
 public sealed class OverlappingCopiesGuardTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ATokenCopiesGoblinKingUntilCoveredAndPumpsAgainAtCleanup(bool oneOne)
+    {
+        using var game = new TestGame();
+        var guide = (Creature)game.Place(game.Alice, "Goblin Guide");
+        var king = (Permanent)game.Game.CreateCard(game.Alice, "Goblin King");
+        var bears = (Permanent)game.Game.CreateCard(game.Alice, "Grizzly Bears");
+        var token = TokenFactory.CreateCopies(king, game.Alice,
+            except: oneOne ? new CopyExceptions(PowerToughness: (1, 1)) : null).Single();
+
+        (guide.Power, guide.Toughness).Should().Be((3, 3));
+        CopyEffects.RegisterCopy(game.Services.Effects, token, bears, expiresAtEndOfTurn: true);
+        token.GetEffectiveName().Should().Be("Grizzly Bears");
+        (guide.Power, guide.Toughness).Should().Be((2, 2));
+        game.Services.Effects.ExpireEndOfTurn();
+        token.GetEffectiveName().Should().Be("Goblin King");
+        (guide.Power, guide.Toughness).Should().Be((3, 3));
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public void AResumedHarbingerKeepsItsPlaceInTimestampOrder(bool moonFirst, bool tokenCopy)
+    {
+        using var game = new TestGame();
+        var land = (Permanent)game.Place(game.Alice, "Mutavault");
+        var older = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var harbinger = (Permanent)game.Game.CreateCard(game.Alice, "Harbinger of the Seas");
+        var bear = (Permanent)game.Game.CreateCard(game.Alice, "Runeclaw Bear");
+        var effects = game.Services.Effects;
+        void CheckLand(Permanent permanent, CardSubtype expected)
+        {
+            var current = permanent.Owner!.Game!;
+            current.Services.Effects.EffectiveSubtypes(permanent).Should().Equal(expected);
+            LegacyBoard.Capture(current).Compute()[permanent.Ref].Subtypes.Should().Equal(expected);
+        }
+        if (moonFirst)
+        {
+            game.Place(game.Bob, "Blood Moon");
+            CheckLand(land, CardSubtype.Mountain);
+        }
+        var host = tokenCopy ? TokenFactory.CreateCopies(harbinger, game.Alice).Single() : older;
+        if (!tokenCopy) CopyEffects.RegisterCopy(effects, host, harbinger);
+        CheckLand(land, CardSubtype.Island);
+        if (!moonFirst) game.Place(game.Bob, "Blood Moon");
+        CheckLand(land, moonFirst ? CardSubtype.Island : CardSubtype.Mountain);
+        var activeSimulation = GameStateCloner.Clone(game.Players);
+        var activeLand = (Permanent)activeSimulation.CardMap[land.InstanceId];
+        using (activeLand.Owner!.Game!.EnterScope())
+            CheckLand(activeLand, moonFirst ? CardSubtype.Island : CardSubtype.Mountain);
+        CopyEffects.RegisterCopy(effects, host, bear, expiresAtEndOfTurn: true);
+        CheckLand(land, CardSubtype.Mountain);
+
+        var simulated = GameStateCloner.Clone(game.Players);
+        var simLand = (Permanent)simulated.CardMap[land.InstanceId];
+        using (simLand.Owner!.Game!.EnterScope())
+        {
+            simulated.Effects!.ExpireEndOfTurn();
+            CheckLand(simLand, moonFirst ? CardSubtype.Island : CardSubtype.Mountain);
+        }
+        CheckLand(land, CardSubtype.Mountain);
+        effects.ExpireEndOfTurn();
+        CheckLand(land, moonFirst ? CardSubtype.Island : CardSubtype.Mountain);
+    }
+
+    [Theory]
+    [InlineData("Dauntless Bodyguard")]
+    [InlineData("Shivan Dragon")]
+    [InlineData("Mishra's Self-Replicator")]
+    [InlineData("Bird")]
+    public void CoveringATokenWithdrawsItsBuiltAbilitiesAndRestoresTheirIdentities(string name)
+    {
+        using var game = new TestGame();
+        var donor = name == "Bird"
+            ? TokenFactory.CreateOnBattlefield(new TokenFactory.TokenSpec("Bird", 1, 1, [CardSubtype.Bird], ["Flying"]),
+                game.Alice, game.Services.Zones)
+            : (Permanent)game.Game.CreateCard(game.Alice, name);
+        var bear = (Permanent)game.Game.CreateCard(game.Alice, "Runeclaw Bear");
+        var before = game.Services.Replacements.Count;
+        var token = TokenFactory.CreateCopies(donor, game.Alice).Single();
+        var abilities = token.Abilities.ToArray();
+        abilities.Should().NotBeEmpty();
+        var trigger = abilities.OfType<ITriggeredAbility>().SingleOrDefault();
+        var withToken = game.Services.Replacements.Count;
+        if (name == "Dauntless Bodyguard") withToken.Should().Be(before + 1);
+
+        CopyEffects.RegisterCopy(game.Services.Effects, token, bear, expiresAtEndOfTurn: true);
+        token.Abilities.Should().BeEmpty();
+        if (trigger is not null) game.Services.Triggers.IsRegistered(trigger).Should().BeFalse();
+        game.Services.Replacements.Count.Should().Be(before);
+        game.Services.Effects.ExpireEndOfTurn();
+        token.Abilities.Should().Equal(abilities);
+        if (trigger is not null) game.Services.Triggers.IsRegistered(trigger).Should().BeTrue();
+        game.Services.Replacements.Count.Should().Be(withToken);
+    }
+
+    [Fact]
+    public void AnExpiredMiddleCopyCannotUncoverATokensSubscriptionsWhileTheTopCopyIsLive()
+    {
+        using var game = new TestGame();
+        var effects = game.Services.Effects;
+        var bus = (EventBus)game.Services.EventBus;
+        var phoenix = (Permanent)game.Game.CreateCard(game.Alice, "Arclight Phoenix");
+        var dragon = (Permanent)game.Game.CreateCard(game.Alice, "Shivan Dragon");
+        var bears = (Permanent)game.Game.CreateCard(game.Alice, "Runeclaw Bear");
+        var before = bus.TypedHandlers().Select(h => h.Handler).ToArray();
+        var token = TokenFactory.CreateCopies(phoenix, game.Alice).Single();
+        var subscribed = bus.TypedHandlers().Select(h => h.Handler).Except(before).ToArray();
+        subscribed.Should().HaveCount(2);
+
+        for (var i = 0; i < 2; i++)
+        {
+            CopyEffects.RegisterCopy(effects, token, dragon, expiresAtEndOfTurn: true);
+            var top = CopyEffects.RegisterCopy(effects, token, bears);
+            effects.ExpireEndOfTurn();
+            token.GetEffectiveName().Should().Be("Runeclaw Bear");
+            bus.TypedHandlers().Select(h => h.Handler).Should().BeEquivalentTo(before);
+            effects.Unregister(top);
+            token.GetEffectiveName().Should().Be("Arclight Phoenix");
+            token.Abilities.OfType<ActivatedAbility>().Should().BeEmpty();
+            bus.TypedHandlers().Select(h => h.Handler).Should().BeEquivalentTo(before.Concat(subscribed));
+        }
+        game.Services.Zones.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile);
+        bus.TypedHandlers().Select(h => h.Handler).Should().BeEquivalentTo(before);
+    }
+
+    [Fact]
+    public void TheCopiedAnthemUsesTheGrantingCopyTimestampBeforeAndAfterAnOverlay()
+    {
+        using var game = new TestGame();
+        var effects = game.Services.Effects;
+        var host = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var king = (Permanent)game.Game.CreateCard(game.Alice, "Goblin King");
+        var bear = (Permanent)game.Game.CreateCard(game.Alice, "Runeclaw Bear");
+        var copy = CopyEffects.RegisterCopy(effects, host, king);
+        var anthem = effects.RegisteredEffects.Single(e => ReferenceEquals(e.StaticAbilityOf, host));
+        anthem.Timestamp.Should().Be(copy.Timestamp);
+        CopyEffects.RegisterCopy(effects, host, bear, expiresAtEndOfTurn: true);
+        effects.ExpireEndOfTurn();
+        effects.RegisteredEffects.Should().Contain(anthem);
+        anthem.Timestamp.Should().Be(copy.Timestamp);
+    }
+
     // Rule 613.2a, 707.2: a definition supplies an activated frame and a replacement, a factory
     // supplies an anthem, and a printed ability is rebound. Exercise each as both the older and newer copy.
     [Theory]

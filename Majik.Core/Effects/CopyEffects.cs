@@ -167,7 +167,7 @@ public static class CopyEffects
     /// <summary>The layer 1 effect that gives <paramref name="target"/> the copiable values <paramref name="copied"/>.</summary>
     internal static DefinedEffect RegisterValues(
         ContinuousEffectsService effects, Permanent target, CopySpec copied, bool expiresAtEndOfTurn, ObjectTracking tracking,
-        CopyGifts? gifts = null)
+        CopyGifts gifts)
     {
         var def = new ContinuousEffectDef(
             Selector.Source,
@@ -175,17 +175,13 @@ public static class CopyEffects
             expiresAtEndOfTurn ? DurationDef.UntilEndOfTurn : DurationDef.Indefinite);
         var copy = new DefinedEffect(def, Layer.Copy, target, tracking: tracking)
         {
-            // A token built as the copied card already has its abilities (Rule 707.2).
-            Copy = gifts ?? new CopyGifts(target, tracking, target.Abilities),
+            Copy = gifts,
         };
+        gifts.Stamp(copy.Timestamp);
         target.ActiveEffects ??= effects;
         effects.Register(copy);
         return copy;
     }
-
-    /// <summary>Whether <paramref name="source"/> is itself a copy now (CR 707.3): a copy effect on it is live.</summary>
-    internal static bool IsCopy(Permanent source) =>
-        source.ActiveEffects is { } service && CopyGifts.Latest(service, source) is not null;
 
     /// <summary>
     /// CR 707.2, 707.3 — the copiable values of <paramref name="source"/> now:

@@ -27,8 +27,7 @@ internal sealed class BattlefieldRegistrations
     internal int Count => _entries.Count;
 
     /// <summary>What was registered, as it was handed in: a copy effect makes the same registrations for the permanent that is the copy (CR 707.2).</summary>
-    internal IReadOnlyList<(Func<Action> Register, bool RestrictsCasting)> Made =>
-        _entries.Select(e => (e.Register, e.RestrictsCasting)).ToList();
+    internal IReadOnlyList<Entry> Made => _entries;
 
     internal void Remove(Entry entry) => _entries.Remove(entry);
 
@@ -79,7 +78,9 @@ internal sealed class BattlefieldRegistrations
 
         public bool IsActive => _undo is not null;
 
-        public void Activate() => _undo ??= Register();
+        internal Effects.CopyGifts? FromCopy { get; set; }
+
+        public void Activate() => _undo ??= FromCopy is { } copy ? copy.RegisterOnBattlefield(Register) : Register();
 
         public void Deactivate()
         {

@@ -20,8 +20,12 @@ namespace Majik.Core.Effects;
 /// A definition card materializes its frames onto the copy (<see cref="Majik.Core.Definitions.CopiedFace"/>), the same call that
 /// builds the card; a token that is a copy is built as the card (<see cref="Majik.Core.Tokens.TokenFactory.CreateCopies"/>).
 /// </summary>
-internal static class CopiedRegistrations
+internal sealed class CopiedRegistrations(GameServices services)
 {
+    private readonly IReadOnlyList<object> _replacementsBefore = services.Replacements.All;
+    private readonly List<ContinuousEffect> _effectsBefore = [.. services.Effects.RegisteredEffects];
+    private readonly IReadOnlyList<(Type Event, Delegate Handler)> _handlersBefore = Handlers(services);
+
     /// <summary>
     /// Give <paramref name="target"/> what the build of the card named <paramref name="origin"/> registers.
     /// </summary>
@@ -37,10 +41,7 @@ internal static class CopiedRegistrations
             return new Outcome(0, 0, []);
 
         var (template, seat) = GameBuilder.BuildTemplate(cards, "template");
-        var scratch = template.Services;
-        var replacementsBefore = scratch.Replacements.All;
-        var effectsBefore = scratch.Effects.RegisteredEffects.ToList();
-        var handlersBefore = Handlers(scratch);
+        var build = new CopiedRegistrations(template.Services);
 
         Card made;
         // The template has its own clock and registries; its ids must not use the live game's sequence.
@@ -56,19 +57,27 @@ internal static class CopiedRegistrations
             new Dictionary<object, object>(ReferenceEqualityComparer.Instance) { [template] = game },
             keepsOtherCards: true);
 
+        return build.Collect(made, game, gifts, rebinder);
+    }
+
+    /// <summary>The registrations made by one card build. A token owns the originals. A permanent
+    /// copying another card gets the same inventory rebound from the template game.</summary>
+    internal Outcome Collect(Card made, Game.Game destination, CopyGifts gifts, SimRebinder? rebinder = null)
+    {
         // Everything is rebound first and registered only when all of it could be: the rebinder shares one
         // copy of what several registrations hold (a factory's captured locals), and a rebind that fails part
         // way leaves that copy with the template's card in it, which a later registration would then reach.
         var notCarried = new List<string>();
-        var registrations = new List<(Action Register, Action Undo)>();
-        var reboundEffects = new List<ContinuousEffect>();
+        var registrations = new List<(Action Give, Action Take)>();
+        var effects = new List<ContinuousEffect>();
+        var entries = new List<Cards.BattlefieldRegistrations.Entry>();
         var found = 0;
         bool Rebound<T>(string what, object? made, out T again)
         {
             found++;
             try
             {
-                again = (T)rebinder.Rebind(made)!;
+                again = rebinder is null ? (T)made! : (T)rebinder.Rebind(made)!;
                 return true;
             }
             catch (InvalidCastException cast)
@@ -80,42 +89,41 @@ internal static class CopiedRegistrations
             }
         }
 
-        var replacements = game.Services.Replacements;
-        foreach (var replacement in scratch.Replacements.All.Except(replacementsBefore, ReferenceEqualityComparer.Instance))
+        var replacements = destination.Services.Replacements;
+        foreach (var replacement in services.Replacements.All.Except(_replacementsBefore, ReferenceEqualityComparer.Instance))
         {
             if (!Rebound($"replacement {replacement.GetType().Name}", replacement, out object again)) continue;
             registrations.Add((() => replacements.RegisterAny(again), () => replacements.UnregisterAny(again)));
         }
 
-        foreach (var effect in scratch.Effects.RegisteredEffects.Except(effectsBefore))
+        foreach (var effect in services.Effects.RegisteredEffects.Except(_effectsBefore))
         {
             if (!Rebound($"continuous effect {effect?.GetType().Name}", effect, out ContinuousEffect again)) continue;
-            reboundEffects.Add(again);
+            effects.Add(again);
         }
 
-        if (game.Services.EventBus is EventBus bus)
+        if (destination.Services.EventBus is EventBus bus)
         {
-            foreach (var (eventType, handler) in Handlers(scratch).Where(h => !handlersBefore.Any(b => ReferenceEquals(b.Handler, h.Handler))))
+            foreach (var (eventType, handler) in Handlers(services).Where(h => !_handlersBefore.Any(b => ReferenceEquals(b.Handler, h.Handler))))
             {
                 if (!Rebound($"handler for {eventType.Name}", handler, out Delegate again)) continue;
                 registrations.Add((() => bus.SubscribeTyped(eventType, again), () => bus.UnsubscribeTyped(eventType, again)));
             }
         }
 
-        foreach (var (register, restrictsCasting) in made.BattlefieldRegistrationsMade)
+        foreach (var entry in made.BattlefieldRegistrationsMade)
         {
-            if (!Rebound("registration while on the battlefield", register, out Func<Action> again)) continue;
-            var entry = new Cards.BattlefieldRegistrations.Entry(again, restrictsCasting);
-            registrations.Add((() => target.InstallBattlefieldRegistration(entry), () => target.RemoveBattlefieldRegistration(entry)));
+            if (!Rebound("registration while on the battlefield", entry, out Cards.BattlefieldRegistrations.Entry again)) continue;
+            entries.Add(again);
         }
 
         if (notCarried.Count > 0) return new Outcome(found, 0, notCarried);
 
         foreach (var (give, take) in registrations) gifts.Add(give, take);
-        foreach (var effect in reboundEffects)
+        foreach (var entry in entries) gifts.OwnBattlefieldEntry(entry);
+        foreach (var effect in effects)
         {
-            // Rule 613.7b: created once, even if this copy later resumes.
-            effect.RenewCreationTime(game.Timestamps);
+            if (rebinder is not null) effect.RenewCreationTime(destination.Timestamps);
             gifts.Add(effect);
         }
 
