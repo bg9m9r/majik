@@ -180,6 +180,19 @@ public sealed class AuraEntryInAGameTests
     }
 
     [Fact]
+    public void AGraveyardCardsProtectionBeginsWhenItEntersTheBattlefield()
+    {
+        using var game = new TestGame();
+        var host = (Permanent)game.Place(game.Bob, "White Knight", ZoneType.Graveyard);
+        var aura = (Permanent)game.Enter(game.Alice, "Animate Dead");
+        aura.Enchanted.Should().BeSameAs(host);
+        game.CheckStateBasedActions();
+        aura.Zone.Should().Be(ZoneType.Battlefield);
+        game.Services.Zones.MoveCardTo(host, ZoneType.Battlefield);
+        Majik.Core.Rules.Protection.IsProtectedFrom(host, aura).Should().BeTrue();
+    }
+
+    [Fact]
     public void GraveyardAuraLosesTheHostWhenThatCardBecomesANewObject()
     {
         using var game = new TestGame();

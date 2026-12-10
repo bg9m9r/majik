@@ -137,14 +137,15 @@ public static class AuraEnchant
 
     internal static bool Allows(Permanent aura, TargetSpec? spec, object host, Player you, object source, bool entering)
     {
-        if (spec is null || ReferenceEquals(host, aura) || Protection.IsProtectedFrom(host, source)) return false;
+        if (spec is null || ReferenceEquals(host, aura)) return false;
         var phrase = spec.Description;
+        // Rule 113.6. A creature card's protection functions on the battlefield.
+        if (TargetCandidateService.Classify(phrase) == TargetCategory.GraveyardCard)
+            return host is Card card && TargetCandidateService.MatchesGraveyardCard(card, phrase);
+        if (Protection.IsProtectedFrom(host, source)) return false;
         if (host is Player seat)
             return !seat.HasLost && (phrase == "target player" || (phrase == "target opponent" && seat != you));
-        if (host is not Card card) return false;
-        if (TargetCandidateService.Classify(phrase) == TargetCategory.GraveyardCard)
-            return TargetCandidateService.MatchesGraveyardCard(card, phrase);
-        if (card is not Permanent { Zone: ZoneType.Battlefield } permanent) return false;
+        if (host is not Permanent { Zone: ZoneType.Battlefield } permanent) return false;
         if (permanent.ActiveEffects?.ForbidsEnchanting(permanent, entering) == true) return false;
         if (phrase.Contains("with another Aura attached to it", StringComparison.OrdinalIgnoreCase)
             && !permanent.Attachments.Any(other => other != aura && CurrentTypes.HasSubtype(other, CardSubtype.Aura))) return false;
