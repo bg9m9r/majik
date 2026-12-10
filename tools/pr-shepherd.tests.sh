@@ -104,12 +104,11 @@ world() { printf '%s' "$1" | "$PY" "$T/world.py" "$NOW" >"$FAKE_GH/graphql.json"
 
 # fresh — nothing recorded, nothing answered
 fresh() { rm -rf "$FAKE_GH" "$T/state"; mkdir -p "$FAKE_GH/seq"; }
-# shep <args> — one run of the script; OUT, ERR_OUT and CODE
+# shep <args> — one run of the script; OUT and CODE
 shep() {
     OUT=$(SHEPHERD_NOW=$NOW bash "$here/pr-shepherd.sh" "$@" 2>"$T/stderr")
     CODE=$?
     OUT=${OUT//$'\r'/}
-    ERR_OUT=$(cat "$T/stderr")
 }
 now_is() { NOW=$1; }
 
@@ -123,6 +122,7 @@ SIDE_ONLY='[["submit-nuget","COMPLETED","SUCCESS"],["auto-merge","COMPLETED","SK
 # ---- the script keeps up with the workflows ---------------------------------------
 
 jobs_known() (
+    # shellcheck disable=SC1091  # the script under test is checked as a file of its own
     source "$here/pr-shepherd.sh"
     # every job of ci.yml but the one that only runs for an allow-list change
     # starts as a check the script reads as "CI started"
@@ -422,7 +422,14 @@ check "so is an unknown option" test "$CODE" == 2
 # relies on.
 check "no CR in the script" test "$(tr -cd '\r' <"$here/pr-shepherd.sh" | wc -c)" -eq 0
 if command -v shellcheck >/dev/null; then
-    check "shellcheck is clean" shellcheck "$here/pr-shepherd.sh" "$here/pr-shepherd.tests.sh"
+    # A failure prints what shellcheck found, so a red CI run says what is wrong.
+    if findings=$(shellcheck "$here/pr-shepherd.sh" "$here/pr-shepherd.tests.sh" 2>&1); then
+        echo "ok   shellcheck is clean"
+    else
+        echo "FAIL shellcheck is clean"
+        echo "$findings"
+        failures=$((failures + 1))
+    fi
 fi
 
 if ((failures)); then

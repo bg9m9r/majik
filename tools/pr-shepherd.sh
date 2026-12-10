@@ -432,6 +432,7 @@ refresh_pr() {
 pass() {
     WOKEN=()
     local owner=${REPO%/*} name=${REPO#*/}
+    # shellcheck disable=SC2016  # $owner and $name are GraphQL variables, not shell ones
     gh api graphql -F owner="$owner" -F name="$name" -f query='
         query($owner: String!, $name: String!) {
           repository(owner: $owner, name: $name) {
@@ -504,12 +505,15 @@ main() {
             --loop) MODE=loop ;;
             --dry-run) DRY_RUN=1 ;;
             --interval)
-                (($#)) && [[ $1 =~ ^[0-9]+$ ]] && (($1 >= MIN_INTERVAL)) || { echo "pr-shepherd: --interval wants a number of seconds, $MIN_INTERVAL or more" >&2; exit 2; }
+                if ! (($#)) || ! [[ $1 =~ ^[0-9]+$ ]] || (($1 < MIN_INTERVAL)); then
+                    echo "pr-shepherd: --interval wants a number of seconds, $MIN_INTERVAL or more" >&2
+                    exit 2
+                fi
                 interval=$1
                 shift
                 ;;
             --repo)
-                (($#)) && [[ $1 =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || usage
+                if ! (($#)) || ! [[ $1 =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then usage; fi
                 REPO=$1
                 shift
                 ;;
