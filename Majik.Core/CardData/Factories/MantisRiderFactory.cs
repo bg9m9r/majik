@@ -7,7 +7,7 @@ namespace Majik.Core.CardData.Factories;
 
 /// <summary>
 /// Named-card factory for Mantis Rider (Khans of Tarkir,
-/// Creature — Human Monk {W}{U}{R} 3/3).
+/// Creature — Human Monk {U}{R}{W} 3/3).
 ///
 /// Oracle text:
 ///   "Flying
@@ -15,7 +15,7 @@ namespace Majik.Core.CardData.Factories;
 ///    Haste"
 ///
 /// ## Implemented (v1)
-/// - 3/3 Creature — Human Monk, mana cost {W}{U}{R}, owner/controller wired.
+/// - 3/3 Creature — Human Monk, mana cost {U}{R}{W}, owner/controller wired.
 /// - <b>Flying</b> (CR 702.9) — wired as a <see cref="KeywordAbility"/> marker;
 ///   read by CombatAbilities.HasFlying and the evasion enforcement path.
 /// - <b>Vigilance</b> (CR 702.20) — wired as a <see cref="KeywordAbility"/>
@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 public static class MantisRiderFactory
 {
     public const string CardName = "Mantis Rider";
-    public const string PrintedManaCost = "{W}{U}{R}";
+    public const string PrintedManaCost = "{U}{R}{W}";
     public const int Power = 3;
     public const int Toughness = 3;
 

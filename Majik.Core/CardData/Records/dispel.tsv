@@ -1,4 +1,4 @@
 card	line	proved by	text
 Dispel	hash	0c5e035fb1a07be7	
-Dispel	0	-	{U} Instant
+Dispel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Instant
 Dispel	1	family:counter-target-spell(instant)	Counter target instant spell.

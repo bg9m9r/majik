@@ -1,5 +1,5 @@
 card	line	proved by	text
 Crush Dissent	hash	c74ab0f1fb0f267b	
-Crush Dissent	0	-	{3}{U} Instant
+Crush Dissent	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Instant
 Crush Dissent	1	LinesBesideArmyTokenAndExertInAGameTests.TheCounterspell_CountersTargetSpell_UnlessItsControllerPays	Counter target spell unless its controller pays {2}.
 Crush Dissent	2	family:amass(you;2 Zombies)	Amass Zombies 2.

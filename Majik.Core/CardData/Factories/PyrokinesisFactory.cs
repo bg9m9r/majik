@@ -12,16 +12,16 @@ using Majik.Core.Zones;
 namespace Majik.Core.CardData.Factories;
 
 /// <summary>
-/// Named-card factory for Pyrokinesis (Alliances, {4}{R}).
+/// Named-card factory for Pyrokinesis (Alliances, {4}{R}{R}).
 ///
-/// Sorcery. Oracle text:
+/// Instant. Oracle text:
 ///   "You may exile a red card from your hand rather than pay this spell's
 ///    mana cost.
 ///    Pyrokinesis deals 4 damage divided as you choose among any number of
 ///    target creatures."
 ///
 /// ## Implemented (v1)
-/// - Sorcery card shape ({4}{R}, Red) — built via the fluent
+/// - Instant card shape ({4}{R}{R}, Red) — built via the fluent
 ///   <see cref="CardDef"/> DSL.
 /// - Pitch alternative cost via
 ///   <see cref="Majik.Core.Costs.ExileColoredCardAlternativeCost"/>
@@ -61,7 +61,7 @@ namespace Majik.Core.CardData.Factories;
 public static class PyrokinesisFactory
 {
     public const string CardName = "Pyrokinesis";
-    public const string PrintedManaCost = "{4}{R}";
+    public const string PrintedManaCost = "{4}{R}{R}";
 
     /// <summary>CR 119.x — Pyrokinesis deals 4 damage divided as you choose.</summary>
     public const int Damage = 4;
@@ -71,10 +71,10 @@ public static class PyrokinesisFactory
     /// same cap the shared divided-damage family uses for "any number".</summary>
     public const int MaxTargets = 4;
 
-    public static CardDef Define() => CardDef.Sorcery(CardName, PrintedManaCost);
+    public static CardDef Define() => CardDef.Instant(CardName, PrintedManaCost);
 
-    public static Sorcery Create(Player owner) =>
-        (Sorcery)CardDefRuntime.Build(Define(), owner);
+    public static Instant Create(Player owner) =>
+        (Instant)CardDefRuntime.Build(Define(), owner);
 
     /// <summary>
     /// Build the "deals 4 damage divided among any number of target

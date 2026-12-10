@@ -88,6 +88,13 @@ public static class DeckCardShellBuilder
             {
                 concrete.SetColorIndicator(colors);
             }
+            else if (CardColors.GetColors(card).Count > 0)
+            {
+                // CR 702.114 — a card the data calls colourless though its cost has coloured
+                // pips is devoid (the same rule PrintedCharacteristics.Apply applies to a
+                // factory's card): colourless, whichever route builds it (#5378).
+                concrete.SetDevoid(true);
+            }
         }
 
         return card;
