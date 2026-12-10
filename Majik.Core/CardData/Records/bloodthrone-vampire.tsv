@@ -1,0 +1,4 @@
+card	line	proved by	text
+Bloodthrone Vampire	hash	2c53abae941dc165	
+Bloodthrone Vampire	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Creature — Vampire 1/1
+Bloodthrone Vampire	1	PilotDefinitionCardsInAGameTests.SacrificeACreature_MayBeTheCardItself_AndThenTheAbilityDoesNothing, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	Sacrifice a creature: This creature gets +2/+2 until end of turn.

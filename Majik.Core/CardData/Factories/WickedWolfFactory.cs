@@ -133,7 +133,7 @@ public static class WickedWolfFactory
             $"{CardName}: fight up to one target creature you don't control",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // CR 701.12c — both fighters must be on the battlefield;
                 // if Wicked Wolf already left, the fight does nothing.

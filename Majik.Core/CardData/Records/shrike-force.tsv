@@ -1,0 +1,4 @@
+card	line	proved by	text
+Shrike Force	hash	95bf9e079514dfdb	
+Shrike Force	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Bird Knight 1/3
+Shrike Force	1	family:combat-keyword(flying;double strike;vigilance)	Flying, double strike, vigilance

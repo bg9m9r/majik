@@ -561,7 +561,13 @@ public sealed class UncalledOverloadAbilityGrantCardsInAGameTests
         await LevelTo(game, talent, 3);
         game.Script(game.Alice).QueueTargets([hero]);
         await game.RunTurnAsync(game.Alice);
-        Counters(hero, CounterType.PlusOnePlusOne).Should().Be(3, "the begin-combat counter puts two: 1 + 2");
+        // The trigger targets Heartfire Hero as it goes on the stack, so its valiant
+        // ("becomes the target of a spell or ability you control for the first
+        // time each turn", CR 603.2e, 601.2c) triggers on this new turn and puts
+        // a counter too. Both counters are put by Alice, so each is doubled (CR 614.1a):
+        // 1 + 2 (valiant) + 2 (the begin-combat counter) (#5300).
+        Counters(hero, CounterType.PlusOnePlusOne).Should().Be(5,
+            "valiant puts two and the begin-combat counter puts two: 1 + 2 + 2");
 
         var entering = (Permanent)game.Enter(game.Alice, "Star Pupil");
         Counters(entering, CounterType.PlusOnePlusOne).Should().Be(2, "it enters with twice as many (CR 122.6)");

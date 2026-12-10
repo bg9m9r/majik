@@ -232,7 +232,6 @@ public static partial class PartialTemplateBinds
         @"Brood Birthing",
         @"Brush Off",
         @"Brutal Expulsion",
-        @"Buccaneer's Bravado",
         @"Built to Last",
         @"Bull's Strength",
         @"Bumi Bash",

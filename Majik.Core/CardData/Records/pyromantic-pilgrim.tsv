@@ -1,0 +1,4 @@
+card	line	proved by	text
+Pyromantic Pilgrim	hash	d8f271c6f3778252	
+Pyromantic Pilgrim	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Human Wizard 3/1
+Pyromantic Pilgrim	1	family:combat-keyword(haste)	Haste

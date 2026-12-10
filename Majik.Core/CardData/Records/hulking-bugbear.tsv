@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hulking Bugbear	hash	905cd04b6431dd84	
+Hulking Bugbear	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{R} Creature — Goblin 3/3
+Hulking Bugbear	1	family:combat-keyword(haste)	Haste

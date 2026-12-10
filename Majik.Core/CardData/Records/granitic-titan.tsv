@@ -1,5 +1,5 @@
 card	line	proved by	text
 Granitic Titan	hash	7f2f8de5eb375bbf	
-Granitic Titan	0	-	{4}{R}{R} Creature — Elemental 5/4
-Granitic Titan	1	-	Menace
+Granitic Titan	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{R} Creature — Elemental 5/4
+Granitic Titan	1	family:combat-keyword(menace)	Menace
 Granitic Titan	2	family:cycling({2})	Cycling {2}

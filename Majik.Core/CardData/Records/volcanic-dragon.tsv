@@ -1,0 +1,4 @@
+card	line	proved by	text
+Volcanic Dragon	hash	c6c721b402460c10	
+Volcanic Dragon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{R}{R} Creature — Dragon 4/4
+Volcanic Dragon	1	family:combat-keyword(flying;haste)	Flying, haste

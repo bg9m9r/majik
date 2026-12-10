@@ -1,3 +1,3 @@
 card	line	proved by	text
 Fugitive Wizard	hash	16cf6e539ba057e0	
-Fugitive Wizard	0	-	{U} Creature — Human Wizard 1/1
+Fugitive Wizard	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{U} Creature — Human Wizard 1/1

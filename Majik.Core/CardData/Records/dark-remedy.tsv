@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dark Remedy	hash	8e3cbdcff2415461	
+Dark Remedy	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Instant
+Dark Remedy	1	family:target-creature-gets(+1/+3)	Target creature gets +1/+3 until end of turn.

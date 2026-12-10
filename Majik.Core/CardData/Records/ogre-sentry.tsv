@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ogre Sentry	hash	1db650a76469d761	
+Ogre Sentry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Creature — Ogre Warrior 3/3
+Ogre Sentry	1	family:combat-keyword(defender)	Defender

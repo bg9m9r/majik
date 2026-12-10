@@ -37,6 +37,7 @@ in card behaviour (structural step 9, umbrella
 | `MJKB07` (`DestinationCardAnalyzer`) | `CardMovedEvent.Card` read by code that tests `ToZone` against anything but the battlefield: use `ArrivedCard` or `DepartedCard` (CR 708.9, 712.8a, #4458). No baseline | the analyzer |
 | `MJKB08` (`OnePlayerPickAnalyzer`) | one player taken from several without saying which: `First`/`Single`/`Find` and the like over players without an identity test, a fixed index (`opponents[0]`), a loop that leaves with the first player. At three or more seats it is nobody's choice (CR 102.2, 102.3, #4782): use `ContextOpponents.Of` (each), the chosen target, or `ContextOpponents.ChooseAsync` (an opponent) | the analyzer |
 | `MJKB09` (`CardLambdaAnalyzer`) | in card code, a non-`static` lambda or bound method group that an ability, effect or definition keeps (#4624) | the analyzer |
+| `MJKB11` (`DefinitionSwitchAnalyzer`) | a `switch` statement or expression over `EffectDef`, `CostDef`, `Affected`, `QuantityDef`, `LinkDef` or `FrameDef` (L5, #4623, R14): the behaviour is a member of the record, so a new kind is one leaf file. `Layers.AbilityDef` is not listed. Runs in `Majik.Core`, `Majik.Core.Api`, `Majik.Bot`. No baseline | the analyzer |
 | `MJKB10` (`CardFactoryReferenceAnalyzer`) | a type of `Majik.Core.CardData.Factories`, or a `using` of that namespace, in a file outside it (#4619). No baseline: the count is zero | the analyzer |
 
 A seat is asked only through the game's decisions channel, which judges every answer (#4610):
@@ -61,8 +62,9 @@ spends, `ManaPool.Remove`, `Pay` on a cost object (through an interface or its o
 it is paid (`CastPaymentGuardTests`): one with no `CastPayment` charges no mana.
 
 **The stack (CR 601.2i, 602.2b).** A spell or ability gets onto the stack as the last stage of its proposal.
-`Stack.Push` is open to `BecomeCast`, `BecomeActivated`, the trigger drain (CR 603.3) and `SpellCopier`
-(CR 707.10), and to nothing else: no use is baselined (#4608).
+`Stack.Push` is open only to `OntoTheStack.Put`, which `BecomeCast`, `BecomeActivated`, the trigger drain
+(CR 603.3) and `SpellCopier` (CR 707.10) call, and which announces the object's targets as it goes on
+(CR 601.2c, #5300): no use is baselined (#4608).
 
 **Card factories.** The engine does not name a card. It builds one by name (`NamedCardFactory`, and for a spell's
 definition `NamedSpellDefinitions`: a factory opts in with `Create(CardBuildContext)` or `Definition(SpellBindContext)`),

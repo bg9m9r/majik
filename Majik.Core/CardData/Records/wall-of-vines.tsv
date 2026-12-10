@@ -1,0 +1,5 @@
+card	line	proved by	text
+Wall of Vines	hash	dbd8af0dd1dbd405	
+Wall of Vines	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Creature — Plant Wall 0/3
+Wall of Vines	1	family:combat-keyword(defender)	Defender
+Wall of Vines	2	family:combat-keyword(reach)	Reach

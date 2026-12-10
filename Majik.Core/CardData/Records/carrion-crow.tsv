@@ -1,0 +1,5 @@
+card	line	proved by	text
+Carrion Crow	hash	90327227e64655cc	
+Carrion Crow	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B} Creature — Zombie Bird 2/2
+Carrion Crow	1	family:combat-keyword(flying)	Flying
+Carrion Crow	2	family:enters-tapped(this)	This creature enters tapped.

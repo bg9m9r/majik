@@ -503,7 +503,7 @@ public static class LandActivatedAbilityBinder
             // bus-aware overload publishes PermanentSacrificedEvent crediting the
             // cost-payer on the PRODUCTION binder path (utility lands route via the
             // binder chain, not their [CardName] factory). Null = legacy posture.
-            costs.Add(AdditionalCost.Sacrifice(land, eventBus));
+            costs.Add(AdditionalCost.Sacrifice(land));
         }
         // NON-self typed sacrifice (CR 701.16): "Sacrifice a Desert" (Ramunap
         // Ruins / Scavenger Grounds), "Sacrifice an artifact" (Phyrexia's Core),

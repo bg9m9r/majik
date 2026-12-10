@@ -120,7 +120,7 @@ public static class AetherSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{U}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { bounceEffect },
             targetRequests: new[]
@@ -148,7 +148,7 @@ public static class AetherSpellbombFactory
             costs: new ICost[]
             {
                 new ManaCostCost("{1}"),
-                AdditionalCost.Sacrifice(spellbomb, eventBus),
+                AdditionalCost.Sacrifice(spellbomb),
             },
             effects: new IEffect[] { drawEffect });
 

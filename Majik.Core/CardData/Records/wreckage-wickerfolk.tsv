@@ -1,0 +1,5 @@
+card	line	proved by	text
+Wreckage Wickerfolk	hash	f39605ae95026469	
+Wreckage Wickerfolk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{B} Artifact Creature — Scarecrow 1/3
+Wreckage Wickerfolk	1	family:combat-keyword(flying)	Flying
+Wreckage Wickerfolk	2	family:surveil(you;2;this enters)	When this creature enters, surveil 2.

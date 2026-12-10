@@ -25,12 +25,19 @@ internal static class ModalTargetLayout
         {
             if (r.ModeIndex is int m && m >= 0 && m < modeCount) counts[m]++;
         }
-        var offsets = new int[modeCount];
+        return Offsets(counts, out slotCount);
+    }
+
+    /// <summary>The same layout from the number of requests each mode has
+    /// (a definition's modes hold their own target specs).</summary>
+    public static int[] Offsets(IReadOnlyList<int> requestsPerMode, out int slotCount)
+    {
+        var offsets = new int[requestsPerMode.Count];
         var next = 0;
-        for (var m = 0; m < modeCount; m++)
+        for (var m = 0; m < requestsPerMode.Count; m++)
         {
             offsets[m] = next;
-            next += Math.Max(1, counts[m]);
+            next += Math.Max(1, requestsPerMode[m]);
         }
         slotCount = next;
         return offsets;

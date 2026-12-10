@@ -90,7 +90,7 @@ public static class DiabolicEdictFactory
     /// Annihilator / Bone Splinters test-fixture parity.</param>
     /// <param name="eventBus">Optional event bus. When supplied, the forced
     /// sacrifice routes through the bus-aware
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/> overload so a
+    /// <see cref="Fx.Sacrifice(ICard)"/> overload so a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) fires crediting the
     /// target player as the sacrificer — the surface "whenever an opponent
     /// sacrifices …" aristocrat payoffs (It That Betrays, Mayhem Devil,
@@ -155,7 +155,7 @@ public static class DiabolicEdictFactory
                         // overload preserves legacy posture.
                         if (eventBus != null)
                         {
-                            Fx.Sacrifice(pick, victim, eventBus);
+                            Fx.Sacrifice(pick);
                         }
                         else
                         {

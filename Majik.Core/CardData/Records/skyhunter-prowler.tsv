@@ -1,0 +1,4 @@
+card	line	proved by	text
+Skyhunter Prowler	hash	820647454187dcce	
+Skyhunter Prowler	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Cat Knight 1/3
+Skyhunter Prowler	1	family:combat-keyword(flying;vigilance)	Flying, vigilance

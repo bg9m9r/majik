@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -265,28 +266,20 @@ public class PhyrexianObliteratorFactoryTests
     [Fact]
     public void PhyrexianObliterator_Takes2Damage_PublishesTwoPermanentSacrificedEvents_WithSourceControllerAsSacrificer()
     {
-        var bus = new EventBus();
-        var stack = new Majik.Core.Stack.Stack(bus);
-        var triggers = new TriggerManager(stack, bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var bus = game.Services.EventBus;
+        var triggers = game.Services.Triggers;
+        var stack = game.Services.Stack;
 
-        var ob = PhyrexianObliteratorFactory.Create(_alice, bus, triggers);
-        _alice.Zones.Battlefield.AddCard(ob);
-        ob.SetZone(ZoneType.Battlefield);
+        var ob = game.Place(alice, "Phyrexian Obliterator");
 
-        var blaster = new Creature("Blaster", "{2}{R}", 3, 3) { Owner = _bob, Controller = _bob };
-        _bob.Zones.Battlefield.AddCard(blaster);
-        blaster.SetZone(ZoneType.Battlefield);
+        // Bob controls exactly the two permanents he must sacrifice: nothing is left to choose.
+        var blaster = game.Place(bob, "Hill Giant");
+        game.Place(bob, "Grizzly Bears");
 
-        var p1 = new Creature("Grizzly Bears", "{1}{G}", 2, 2) { Owner = _bob, Controller = _bob };
-        var p2 = new Creature("Llanowar Elves", "{G}", 1, 1) { Owner = _bob, Controller = _bob };
-        foreach (var p in new[] { p1, p2 })
-        {
-            _bob.Zones.Battlefield.AddCard(p);
-            p.SetZone(ZoneType.Battlefield);
-        }
-
-        var sacrificed = new List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
+        var sacrificed = game.Record<PermanentSacrificedEvent>();
 
         bus.Publish(new DamageDealtEvent(
             sourceCard: blaster,
@@ -296,7 +289,7 @@ public class PhyrexianObliteratorFactoryTests
             amount: 2,
             damageType: DamageType.Combat));
 
-        triggers.PutPendingTriggersOnStack(_alice);
+        triggers.PutPendingTriggersOnStack(alice);
         var queued = stack.Pop();
         queued.Should().NotBeNull();
         queued!.Resolve();
@@ -305,7 +298,7 @@ public class PhyrexianObliteratorFactoryTests
         // source's controller) as the sacrificing player (CR 701.16a).
         sacrificed.Should().HaveCount(2,
             "each of the 2 forced sacrifices routes through the bus-aware Fx.Sacrifice overload");
-        sacrificed.Should().OnlyContain(ev => ev.SacrificingPlayer == _bob,
+        sacrificed.Should().OnlyContain(ev => ev.SacrificingPlayer == bob,
             "CR 701.16a — the source's controller is the sacrificing player");
         sacrificed.Should().OnlyContain(ev => ev.WasToken == false,
             "the sacrificed permanents are not tokens");

@@ -129,7 +129,7 @@ public static class SelflessSpiritFactory
             // aristocrat payoffs (Festival-Crasher / Spellbomb seam).
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, continuousEffects?.EventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { sacEffect });
 
@@ -150,7 +150,7 @@ public static class SelflessSpiritFactory
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Primitives.Fx.Sacrifice(card, controller, eventBus);
+        if (eventBus != null) Primitives.Fx.Sacrifice(card);
         else Primitives.Fx.Sacrifice(card);
     }
 }

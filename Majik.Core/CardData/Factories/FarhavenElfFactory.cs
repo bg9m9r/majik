@@ -88,7 +88,7 @@ public static class FarhavenElfFactory
             $"{CardName}: search a basic land -> battlefield tapped, then shuffle",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await TutorOneBasicToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 

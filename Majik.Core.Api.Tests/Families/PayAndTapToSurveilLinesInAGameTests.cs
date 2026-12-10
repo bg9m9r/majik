@@ -36,6 +36,8 @@ public sealed class PayAndTapToSurveilLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["Kishla Village"] = "#5392 a game builds it with no \"{3}{G}, {T}: Surveil 2.\" ability",
+        ["Tocasia's Dig Site"] = "#5392 a game builds it with no \"{3}, {T}: Surveil 1.\" ability",
     };
 
     public static readonly LineFamily Family = new("pay-and-tap-to-surveil", Read, NotYet);

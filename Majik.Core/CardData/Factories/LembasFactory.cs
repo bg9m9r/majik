@@ -123,7 +123,7 @@ public static class LembasFactory
             $"{CardName}: scry {ScryAmount}, then draw {DrawAmount} (when this artifact enters)",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return ExecuteScryThenDrawAsync(controller, ctx);
             });
 

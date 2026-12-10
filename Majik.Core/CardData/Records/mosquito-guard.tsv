@@ -1,5 +1,5 @@
 card	line	proved by	text
 Mosquito Guard	hash	d81aa02a74146acf	
-Mosquito Guard	0	-	{W} Creature — Kithkin Soldier 1/1
-Mosquito Guard	1	-	First strike
+Mosquito Guard	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Kithkin Soldier 1/1
+Mosquito Guard	1	family:combat-keyword(first strike)	First strike
 Mosquito Guard	2	family:reinforce(1;{1}{W})	Reinforce 1—{1}{W}

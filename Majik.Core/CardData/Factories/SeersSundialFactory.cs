@@ -103,7 +103,7 @@ public static class SeersSundialFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 // "You may pay {2}" — consult the controller's agent.
                 // Agent-less fallback: auto-pay if able (Mentor of the Meek

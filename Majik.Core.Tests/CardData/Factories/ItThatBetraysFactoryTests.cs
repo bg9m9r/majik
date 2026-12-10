@@ -156,20 +156,13 @@ public class ItThatBetraysFactoryTests
         // End-to-end: It That Betrays' OWN Annihilator 2 sacrifices publish
         // a PermanentSacrificedEvent through the bus carrying the defender as
         // the sacrificing player — the surface its steal trigger feeds on.
-        var bus = new EventBus();
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
 
-        var itb = ItThatBetraysFactory.Create(_alice, triggers: null, eventBus: bus, agentSelector: null);
-        _alice.Zones.Battlefield.AddCard(itb);
-        itb.SetZone(ZoneType.Battlefield);
-
-        var sacrificed = new List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
-
-        var defenderPerm = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        defenderPerm.SetOwner(_bob);
-        defenderPerm.SetController(_bob);
-        _bob.Zones.Battlefield.AddCard(defenderPerm);
-        defenderPerm.SetZone(ZoneType.Battlefield);
+        var itb = (Creature)game.Place(alice, "It That Betrays");
+        var sacrificed = game.Record<PermanentSacrificedEvent>();
+        var defenderPerm = game.Place(bob, "Grizzly Bears");
 
         var annihilator = itb.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Condition is EventTriggerCondition<
@@ -177,14 +170,14 @@ public class ItThatBetraysFactoryTests
 
         // Capture the defender (Bob) via the condition, then run the effect
         // — mirrors AnnihilatorTests' drive pattern.
-        var attackEvent = new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(itb, _bob);
+        var attackEvent = new Majik.Core.Domain.DomainEvents.CreatureAttacksEvent(itb, bob);
         annihilator.IsTriggered(attackEvent).Should().BeTrue();
         annihilator.Resolve();
 
         sacrificed.Should().ContainSingle()
             .Which.SacrificedCard.Should().BeSameAs(defenderPerm,
             "Annihilator 2 routes through the bus-aware Fx.Sacrifice");
-        sacrificed[0].SacrificingPlayer.Should().BeSameAs(_bob,
+        sacrificed[0].SacrificingPlayer.Should().BeSameAs(bob,
             "the defending player is the sacrificing player (CR 701.16a)");
     }
 }

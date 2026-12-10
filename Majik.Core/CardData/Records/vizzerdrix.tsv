@@ -1,3 +1,3 @@
 card	line	proved by	text
 Vizzerdrix	hash	94e4b6872e6ae9cc	
-Vizzerdrix	0	-	{6}{U} Creature — Rabbit Beast 6/6
+Vizzerdrix	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{6}{U} Creature — Rabbit Beast 6/6

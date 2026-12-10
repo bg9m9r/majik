@@ -1,0 +1,4 @@
+card	line	proved by	text
+Brazen Scourge	hash	bebdab20808883d7	
+Brazen Scourge	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R}{R} Creature — Gremlin 3/3
+Brazen Scourge	1	family:combat-keyword(haste)	Haste

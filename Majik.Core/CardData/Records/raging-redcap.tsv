@@ -1,0 +1,4 @@
+card	line	proved by	text
+Raging Redcap	hash	30ba1dbf28cc2aed	
+Raging Redcap	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{R} Creature — Goblin Knight 1/2
+Raging Redcap	1	family:combat-keyword(double strike)	Double strike

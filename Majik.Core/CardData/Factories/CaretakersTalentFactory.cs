@@ -228,7 +228,7 @@ public static class CaretakersTalentFactory
 
         var copyEffect = Effect.WithContext(
             $"{CardName}: create a token that's a copy of target token you control",
-            rc => CreateCopyOfTargetToken(card.Controller ?? owner, copyTrigger, ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateCopyOfTargetToken(rc.You(card), copyTrigger, ResolvingGame.Zones(rc, zoneService)));
 
         copyTrigger = new TriggeredAbility(
             source: card,

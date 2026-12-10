@@ -160,7 +160,7 @@ public static class SolitaryConfinementFactory
 
     private static void Sacrifice(Enchantment card, Player controller, IEventBus? eventBus)
     {
-        if (eventBus != null) Fx.Sacrifice(card, controller, eventBus);
+        if (eventBus != null) Fx.Sacrifice(card);
         else Fx.Sacrifice(card);
     }
 }

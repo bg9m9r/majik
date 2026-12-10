@@ -140,7 +140,7 @@ public static class SandstormSalvagerFactory
             $"{CardName}: create a 3/3 colourless Golem artifact creature token",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 CreateGolemToken(controller, ResolvingGame.Zones(rc, zones));
             });
 

@@ -209,6 +209,8 @@ public sealed class SimRebinderTests
             if (SimRebinder.Classify(t) != SimRebinder.Kind.Leaf) continue;
             if (SimRebinder.Fields(t).Length == 0) continue;
             if (typeof(ICardRepository).IsAssignableFrom(t)) continue;
+            // A card definition is checked by DefinitionDataTests: init-only, and no game object in it.
+            if (typeof(Majik.Core.Definitions.IDefinitionData).IsAssignableFrom(t)) continue;
             // A Regex is immutable and thread-safe by contract (the Regex class
             // documentation): its fields are not readonly only because the
             // constructor of a derived class assigns them, which is what the

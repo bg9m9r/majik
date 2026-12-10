@@ -39,6 +39,12 @@ public sealed record ZoneMoveIntent(
     int PlusOneCountersOnEnter = 0,
     bool WasCast = false) : IReplaceableEvent
 {
+    /// <summary>CR 701.21a — the move is a sacrifice (<see cref="ZoneService.Sacrifice"/>).
+    /// A replacement that sends the permanent elsewhere leaves it sacrificed; the
+    /// zone service announces it (<see cref="Events.PermanentSacrificedEvent"/>) when
+    /// the move is made, so no caller has to (#5315).</summary>
+    internal bool Sacrificed { get; init; }
+
     /// <summary>CR 607.2a — set by a replacement that exiles the card with its
     /// own object <c>As</c>. The link is made once the move is.</summary>
     internal (Card Source, ObjectRef As)? ExiledWith { get; init; }

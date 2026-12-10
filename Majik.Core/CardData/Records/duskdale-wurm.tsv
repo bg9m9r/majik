@@ -1,0 +1,4 @@
+card	line	proved by	text
+Duskdale Wurm	hash	4279be1a119cd862	
+Duskdale Wurm	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{5}{G}{G} Creature — Wurm 7/7
+Duskdale Wurm	1	family:combat-keyword(trample)	Trample

@@ -92,7 +92,7 @@ public static class KhalniGemFactory
             $"{CardName}: return two lands you control to their owner's hand",
             async ctx =>
             {
-                var controller = gem.Controller ?? owner;
+                var controller = ctx.You(gem);
                 var zones = ZoneServiceRegistry.Get(controller);
 
                 // Return two lands, choosing one at a time so the second pick

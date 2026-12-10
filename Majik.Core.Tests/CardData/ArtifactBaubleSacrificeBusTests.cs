@@ -36,8 +36,7 @@ namespace Majik.Core.Tests.CardData;
 /// <para>The fix mirrors the Festival-Crasher / Expedition Map seam: an
 /// effects-aware <c>Create(Player, ContinuousEffectsService?)</c> overload the
 /// source generator dispatches in the production routed build threads
-/// <c>effects.EventBus</c> into <see cref="AdditionalCost.Sacrifice(Permanent,
-/// IEventBus?)"/> so the self-sacrifice cost publishes a
+/// <c>effects.EventBus</c> into <see cref="AdditionalCost.Sacrifice(Permanent)"/> so the self-sacrifice cost publishes a
 /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a) crediting the
 /// cost-payer. The single-arg overload stays bus-less (publish-nothing legacy
 /// posture) for shape / dispatcher tests.</para>

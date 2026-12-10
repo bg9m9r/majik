@@ -20,7 +20,6 @@ CodexShredderFactory.cs	1	sacrifices, exiles or moves itself
 ConjurersBaubleFactory.cs	1	sacrifices, exiles or moves itself
 CryptcallerChariotFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 DarksteelReactorFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-DauntlessBodyguardFactory.cs	1	sacrifices, exiles or moves itself
 DelverOfSecretsFactory.cs	1	transforms itself
 EldraziMimicFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 EmperorOfBonesFactory.cs	1	returns a card exiled with it (linked to the permanent)

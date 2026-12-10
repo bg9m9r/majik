@@ -164,7 +164,7 @@ public static class MirrorpoolFactory
             {
                 new ManaCostCost(CopySpellManaCost),
                 AdditionalCost.Tap(land),
-                AdditionalCost.Sacrifice(land, eventBus),
+                AdditionalCost.Sacrifice(land),
             },
             effects: new IEffect[] { BuildCopySpellEffect(land, owner) },
             targetRequests: new[]
@@ -196,7 +196,7 @@ public static class MirrorpoolFactory
             {
                 new ManaCostCost(CopyCreatureManaCost),
                 AdditionalCost.Tap(land),
-                AdditionalCost.Sacrifice(land, eventBus),
+                AdditionalCost.Sacrifice(land),
             },
             effects: new IEffect[] { copyCreatureEffect },
             targetRequests: new[]

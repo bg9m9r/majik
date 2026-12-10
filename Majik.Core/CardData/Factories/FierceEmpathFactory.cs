@@ -95,7 +95,7 @@ public static class FierceEmpathFactory
             $"{CardName}: search a creature (mana value >= {MinManaValue}) -> hand, then shuffle",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 return TutorOneBigCreatureToHandAsync(controller, ctx);
             });
 

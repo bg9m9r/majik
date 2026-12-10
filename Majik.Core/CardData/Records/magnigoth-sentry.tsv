@@ -1,0 +1,4 @@
+card	line	proved by	text
+Magnigoth Sentry	hash	e67aa86d5d0fc4fb	
+Magnigoth Sentry	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Creature — Treefolk 4/4
+Magnigoth Sentry	1	family:combat-keyword(reach)	Reach

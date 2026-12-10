@@ -1,0 +1,4 @@
+card	line	proved by	text
+Silverclaw Griffin	hash	fa4afa225f571832	
+Silverclaw Griffin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{W}{W} Creature — Griffin 3/2
+Silverclaw Griffin	1	family:combat-keyword(flying;first strike)	Flying, first strike

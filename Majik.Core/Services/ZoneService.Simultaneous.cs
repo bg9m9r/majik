@@ -50,12 +50,14 @@ public partial class ZoneService
         List<CardType>? Types,
         List<CardSubtype>? Subtypes,
         bool LeftFaceDownExile,
-        FaceDownDeparture? LeftFaceDown);
+        FaceDownDeparture? LeftFaceDown,
+        bool WasToken);
 
     /// <summary>A move made and not yet announced.</summary>
     private readonly record struct Announcement(
         CardMovedEvent Moved,
-        IReadOnlyList<(CounterType Type, int Amount)> EntryCounters);
+        IReadOnlyList<(CounterType Type, int Amount)> EntryCounters,
+        PermanentSacrificedEvent? Sacrifice = null);
 
     private readonly record struct PendingMove(
         ICard Card,
@@ -167,8 +169,18 @@ public partial class ZoneService
             types,
             subtypes,
             card is Card { IsExiledFaceDown: true },
-            FaceDownBeforeTheMove(card));
+            FaceDownBeforeTheMove(card),
+            card is Permanent { IsToken: true });
     }
+
+    /// <summary>CR 701.21a, 111.7 — the sacrifice a move is, read from what the
+    /// game knew before it: the sacrificing player is the permanent's controller
+    /// (CR 701.21a) and a token is one though it is gone from the graveyard
+    /// as soon as it lands. Null for a move that is no sacrifice.</summary>
+    private static PermanentSacrificedEvent? SacrificeOf(ZoneMoveIntent intent, ZoneType from, ICard moved, MoveLki lki) =>
+        intent.Sacrificed && from == ZoneType.Battlefield && (lki.Controller ?? moved.Owner) is { } sacrificing
+            ? new PermanentSacrificedEvent(moved, sacrificing, lki.WasToken)
+            : null;
 
     /// <summary>CR 603.6, 603.10a — announce moves made at the same time: each
     /// move, all marked as one event, then the batch itself. One move is
@@ -176,7 +188,10 @@ public partial class ZoneService
     private void AnnounceTogether(IReadOnlyList<Announcement> announcements)
     {
         if (announcements.Count == 0) return;
-        if (announcements.Count == 1)
+        // A sacrifice is announced inside the event of its move, so what it
+        // looks back at is that event's game before the move (CR 603.10a):
+        // alone it is an event of one.
+        if (announcements.Count == 1 && announcements[0].Sacrifice is null)
         {
             Announce(announcements[0]);
             return;
@@ -187,6 +202,16 @@ public partial class ZoneService
         var batch = new SimultaneousMoves(moved);
         foreach (var e in moved) e.Simultaneous = batch;
         foreach (var announcement in announcements) Announce(announcement);
+        // CR 701.21a — each sacrifice, after every move of the event has been
+        // announced and before the event is closed, so the abilities of the
+        // permanents that left (a Mayhem Devil sacrificed with the rest) still
+        // look back at it.
+        foreach (var announcement in announcements)
+        {
+            if (announcement.Sacrifice is not { } sacrifice) continue;
+            sacrifice.Move = announcement.Moved;
+            _eventBus?.Publish(sacrifice);
+        }
         _eventBus?.Publish(new CardsMovedTogetherEvent(batch));
     }
 

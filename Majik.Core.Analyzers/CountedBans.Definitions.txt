@@ -1,0 +1,19 @@
+// L5 (#4623, R8, R11) — the old ways to say what a card does, now that a card is a CardDefinition
+// (Majik.Core/Definitions). Read by CountedBanAnalyzer (MJKB05). Format:
+// <documentation id>;<what to use instead>. Applies to Majik.Core and Majik.Core.Api.
+// Existing uses are counted in BannedApiBaseline.tsv and only fall as cards move to definitions
+// (L15, L16); the leaf files under Majik.Core/Definitions are the only users that may grow
+// (BannedApiFunnels.tsv). A new copy fails the build.
+
+// --- The two pumps the definition nodes now build once (ModifyPt, GrantKeywords) ------------
+M:Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn(Majik.Core.Cards.Permanent,System.Int32,System.Int32);Say it as an EffectDef.ModifyPt on the card's CardDefinition: the one node builds the effect (CR 611.2c, 613.4c)
+M:Majik.Core.Effects.AbilityEffects.GrantUntilEndOfTurn(Majik.Core.Cards.Permanent,System.String,Majik.Core.Effects.ObjectTracking);Say it as an EffectDef.GrantKeywords on the card's CardDefinition: the one node builds the effect (CR 611.2c, 613.1f)
+
+// --- The closure builder CardDefinition replaces (frozen: its entry points are counted) ------
+M:Majik.Core.CardData.Definitions.CardDef.Instant(System.String,System.String);Start from CardDefinition.Instant (Majik.Core/Definitions): CardDef holds closures and cannot be the shared immutable model
+M:Majik.Core.CardData.Definitions.CardDef.Sorcery(System.String,System.String);Start from CardDefinition.Sorcery (Majik.Core/Definitions): CardDef holds closures and cannot be the shared immutable model
+M:Majik.Core.CardData.Definitions.CardDef.Creature(System.String,System.String,System.Int32,System.Int32);Start from CardDefinition.Creature (Majik.Core/Definitions): CardDef holds closures and cannot be the shared immutable model
+M:Majik.Core.CardData.Definitions.CardDef.Enchantment(System.String,System.String);Start from CardDefinition.Enchantment (Majik.Core/Definitions): CardDef holds closures and cannot be the shared immutable model
+M:Majik.Core.CardData.Definitions.CardDef.Artifact(System.String,System.String);Start from CardDefinition.Artifact (Majik.Core/Definitions): CardDef holds closures and cannot be the shared immutable model
+M:Majik.Core.CardData.Definitions.CardDef.Land(System.String);Start from CardDefinition.Land (Majik.Core/Definitions): CardDef holds closures and cannot be the shared immutable model
+M:Majik.Core.CardData.Definitions.CardDef.Planeswalker(System.String,System.String,System.Int32);Start from CardDefinition.Planeswalker (Majik.Core/Definitions): CardDef holds closures and cannot be the shared immutable model

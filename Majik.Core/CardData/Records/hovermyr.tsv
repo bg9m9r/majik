@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hovermyr	hash	861b5ba7f014d3e4	
+Hovermyr	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Myr 1/2
+Hovermyr	1	family:combat-keyword(flying;vigilance)	Flying, vigilance

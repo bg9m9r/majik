@@ -196,7 +196,7 @@ public static class HollowMarauderFactory
         IReadOnlyList<IReadOnlyList<object>> chosenTargets,
         IPlayerAgent? opponentAgent)
     {
-        var controller = card.Controller ?? owner;
+        var controller = rc.You(card);
 
         if (chosenTargets.Count == 0) return;
         var opponents = chosenTargets[0]

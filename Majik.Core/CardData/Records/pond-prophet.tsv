@@ -1,0 +1,4 @@
+card	line	proved by	text
+Pond Prophet	hash	6f973114df896b76	
+Pond Prophet	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G/U}{G/U} Creature — Frog Advisor 1/1
+Pond Prophet	1	family:enters-draw(1)	When this creature enters, draw a card.

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Aven Reedstalker	hash	0022a00614d25ca1	
+Aven Reedstalker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Bird Warrior 2/3
+Aven Reedstalker	1	family:flash(this)	Flash
+Aven Reedstalker	2	family:combat-keyword(flying)	Flying

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Aerial Responder	hash	5d5787789db14586	
+Aerial Responder	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W}{W} Creature — Dwarf Soldier 2/3
+Aerial Responder	1	family:combat-keyword(flying;vigilance;lifelink)	Flying, vigilance, lifelink

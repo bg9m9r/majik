@@ -173,7 +173,7 @@ public static class DiamondPickAxeFactory
                 // CR 111.10 — Treasure token: colourless artifact with
                 // "{T}, Sacrifice this token: Add one mana of any color."
                 // TokenFactory.CreateTreasure handles the full spec.
-                TokenFactory.CreateTreasure(card.Controller ?? owner, ResolvingGame.Zones(rc, zones));
+                TokenFactory.CreateTreasure(rc.You(card), ResolvingGame.Zones(rc, zones));
             });
 
         var attackTrigger = new TriggeredAbility(

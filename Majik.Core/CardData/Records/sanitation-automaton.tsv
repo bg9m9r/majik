@@ -1,0 +1,4 @@
+card	line	proved by	text
+Sanitation Automaton	hash	4fa00aa012f0e602	
+Sanitation Automaton	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2} Artifact Creature — Construct 2/1
+Sanitation Automaton	1	family:surveil(you;1;this enters)	When this creature enters, surveil 1.

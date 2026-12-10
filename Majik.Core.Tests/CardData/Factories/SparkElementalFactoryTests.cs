@@ -12,6 +12,7 @@ using Majik.Core.StateMachine;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 using Creature = Majik.Core.Cards.Creature;
 
 namespace Majik.Core.Tests.CardData.Factories;
@@ -137,17 +138,11 @@ public class SparkElementalFactoryTests
         // effects.EventBus into the end-step self-sac closure so the
         // CR 701.16 sacrifice publishes a PermanentSacrificedEvent (CR
         // 701.16a). Drives the card EXACTLY as prod does.
-        var bus = new EventBus();
-        var effects = new Majik.Core.Effects.ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<PermanentSacrificedEvent>();
 
-        var captured = new System.Collections.Generic.List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(captured.Add);
-
-        var built = NamedCardFactory.Create("Spark Elemental", _alice, effects);
-        built.Should().BeOfType<Creature>();
-        var card = (Creature)built;
-        _alice.Zones.Battlefield.AddCard(card);
-        card.SetZone(ZoneType.Battlefield);
+        var card = (Creature)game.Place(alice, "Spark Elemental");
 
         var trigger = card.Abilities.OfType<TriggeredAbility>().Single();
         foreach (var e in trigger.Effects) e.Execute();
@@ -155,8 +150,8 @@ public class SparkElementalFactoryTests
         captured.Should().ContainSingle(
             "the prod effects-aware dispatch threads the bus so the self-sacrifice "
             + "publishes PermanentSacrificedEvent (CR 701.16a)")
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
         card.Zone.Should().Be(ZoneType.Graveyard);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(card);
+        alice.Zones.Graveyard.GetCards().Should().Contain(card);
     }
 }

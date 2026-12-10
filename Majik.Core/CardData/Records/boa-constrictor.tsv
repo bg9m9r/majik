@@ -1,0 +1,4 @@
+card	line	proved by	text
+Boa Constrictor	hash	aef23bde6c754122	
+Boa Constrictor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G} Creature — Snake 3/3
+Boa Constrictor	1	PilotDefinitionCardsInAGameTests.ATapAbility_IsRefusedTheSecondTime_ForTheCardIsTapped, PilotDefinitionCardsInAGameTests.TheAbility_PaysItsCost_DoesWhatItSays_UntilEndOfTurn	{T}: This creature gets +3/+3 until end of turn.

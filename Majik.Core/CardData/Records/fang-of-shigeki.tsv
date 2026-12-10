@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fang of Shigeki	hash	b5854e589fe7ad6c	
+Fang of Shigeki	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G} Enchantment Creature — Snake Ninja 1/1
+Fang of Shigeki	1	family:combat-keyword(deathtouch)	Deathtouch

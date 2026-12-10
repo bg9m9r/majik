@@ -1,0 +1,4 @@
+card	line	proved by	text
+Golden Hind	hash	c788f4f08c9bbaab	
+Golden Hind	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Elk 2/1
+Golden Hind	1	family:tap-for-mana(G)	{T}: Add {G}.

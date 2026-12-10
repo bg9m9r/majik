@@ -1,5 +1,5 @@
 card	line	proved by	text
 Kathari Screecher	hash	e853c7af3cb8523d	
-Kathari Screecher	0	-	{2}{U} Creature — Bird Soldier 2/2
-Kathari Screecher	1	-	Flying
+Kathari Screecher	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Bird Soldier 2/2
+Kathari Screecher	1	family:combat-keyword(flying)	Flying
 Kathari Screecher	2	family:unearth({2}{U})	Unearth {2}{U}

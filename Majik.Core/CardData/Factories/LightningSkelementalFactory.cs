@@ -134,7 +134,7 @@ public static class LightningSkelementalFactory
     /// <param name="eventBus">Bus the end-step self-sacrifice publishes
     /// <see cref="PermanentSacrificedEvent"/> on (CR 701.16a). When supplied the
     /// resolve-time sac routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>; null falls back to
+    /// <see cref="Fx.Sacrifice(ICard)"/>; null falls back to
     /// the publish-nothing path (zone-service move / bare <see cref="Fx.Sacrifice"/>).</param>
     public static Creature Create(
         Player owner,
@@ -233,12 +233,12 @@ public static class LightningSkelementalFactory
                 // payoffs read.
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card, card.Controller ?? owner, eventBusInPlay);
+                    Fx.Sacrifice(card);
                 }
                 else if (zoneServiceInPlay != null)
                 {
                     zoneServiceInPlay.MoveCard(
-                        card, ZoneType.Battlefield, ZoneType.Graveyard, card.Controller ?? owner);
+                        card, ZoneType.Battlefield, ZoneType.Graveyard, rc.You(card));
                 }
                 else
                 {

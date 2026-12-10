@@ -61,7 +61,7 @@ public sealed class SacrificePermanentsAdditionalCost : IAdditionalCost, ISacrif
         _chosen = null;
         foreach (var p in picks)
         {
-            SacrificeCostHelper.Sacrifice(caster, p, _eventBus);
+            SacrificeCostHelper.Sacrifice(caster, p);
             _sacrificed.Add(p);
         }
         return true;

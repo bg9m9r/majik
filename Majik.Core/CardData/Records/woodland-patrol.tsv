@@ -1,0 +1,4 @@
+card	line	proved by	text
+Woodland Patrol	hash	4a34d30fe05f90c8	
+Woodland Patrol	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Human Scout 3/2
+Woodland Patrol	1	family:combat-keyword(vigilance)	Vigilance

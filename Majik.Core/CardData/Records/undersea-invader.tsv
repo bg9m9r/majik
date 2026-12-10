@@ -1,0 +1,5 @@
+card	line	proved by	text
+Undersea Invader	hash	43341b2f78a881b9	
+Undersea Invader	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{U}{U} Creature — Giant Rogue 5/6
+Undersea Invader	1	family:flash(this)	Flash
+Undersea Invader	2	family:enters-tapped(this)	This creature enters tapped.

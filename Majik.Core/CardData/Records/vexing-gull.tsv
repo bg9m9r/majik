@@ -1,0 +1,5 @@
+card	line	proved by	text
+Vexing Gull	hash	c54cca4d4ea77de7	
+Vexing Gull	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Creature — Bird 2/2
+Vexing Gull	1	family:flash(this)	Flash
+Vexing Gull	2	family:combat-keyword(flying)	Flying

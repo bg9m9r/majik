@@ -106,7 +106,9 @@ public static class DeckCardBuilder
         var built = BuildFromShell(shell, owner, services.Cards, services.Replacements, services.Effects,
             game.Options.RouteThroughNamedFactories, services.Triggers, services.Zones, services.EventBus,
             services, game.Options.LandsBuiltFromText);
-        PrintedCastOptions.Record(built, shell.Name, services.Cards);
+        // A definition card's casting options are data: nothing is recorded from its text.
+        if (built is not Majik.Core.Cards.Card { Definition: not null })
+            PrintedCastOptions.Record(built, shell.Name, services.Cards);
         return built;
     }
 
@@ -123,6 +125,16 @@ public static class DeckCardBuilder
         GameServices? services,
         IReadOnlySet<string> landsBuiltFromText)
     {
+        // A definition card has one route (Definitions.DefinitionBuild): nothing else runs.
+        // No binder, no keyword pass, no printed-text overlay, no template.
+        if (Majik.Core.CardData.NamedCardFactory.DefinitionOf(shell.Name) is { } definition)
+        {
+            return Majik.Core.Definitions.DefinitionBuild.Build(
+                definition,
+                new CardBuildContext(owner, cardRepo?.GetByName(shell.Name),
+                    services ?? Majik.Core.Game.GameBuilder.BuildDetached().Services));
+        }
+
         var built = BuildFromShellCore(shell, owner, cardRepo, replacements, effects,
             routeThroughNamedFactories, triggers, zones, eventBus, services, landsBuiltFromText);
         AddNoMaximumHandSize(built, cardRepo);
@@ -507,6 +519,7 @@ public static class DeckCardBuilder
         ZoneService? zones = null,
         IEventBus? eventBus = null)
     {
+        Majik.Core.Definitions.DefinitionRoute.Refuse(card, nameof(BindCardAbilities));
         // Every creature consults the game's CES for current P/T and keywords
         // (CR 613). Hook it up regardless of repo presence so vanilla creatures
         // still get layer-system computation when other effects target them.

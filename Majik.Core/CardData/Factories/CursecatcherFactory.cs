@@ -139,7 +139,7 @@ public static class CursecatcherFactory
                 if (card.Zone == ZoneType.Battlefield)
                 {
                     var controller = card.Controller ?? owner;
-                    if (eventBusInPlay != null) Majik.Core.Primitives.Fx.Sacrifice(card, controller, eventBusInPlay);
+                    if (eventBusInPlay != null) Majik.Core.Primitives.Fx.Sacrifice(card);
                     else Majik.Core.Primitives.Fx.Sacrifice(card);
                 }
 
@@ -171,7 +171,7 @@ public static class CursecatcherFactory
             controller: owner,
             costs: new ICost[]
             {
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { counterEffect },
             targetRequests: new[]

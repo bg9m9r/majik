@@ -1,0 +1,22 @@
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Players;
+
+namespace Fixture;
+
+public static class Factory
+{
+    // `_` names no context: it gets a name.
+    public static TriggeredAbility Named(Creature card, Player owner) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            Effect.WithContext("discard parameter", rc => (rc.You(card)).LoseLife(1)),
+        });
+
+    // The body uses `_` itself: a person decides.
+    public static TriggeredAbility Used(Creature card, Player owner) =>
+        new TriggeredAbility(card, owner, effects: new IEffect[]
+        {
+            Effect.WithContext("discard used", _ => { _ = owner; (card.Controller ?? owner).LoseLife(1); }),
+        });
+}

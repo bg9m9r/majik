@@ -1,0 +1,4 @@
+card	line	proved by	text
+Swooping Lookout	hash	18c779bfcde5c3c5	
+Swooping Lookout	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Artifact Creature — Phyrexian Construct 1/2
+Swooping Lookout	1	family:combat-keyword(flying;vigilance)	Flying, vigilance

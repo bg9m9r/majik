@@ -113,11 +113,11 @@ public static class CourserOfKruphixFactory
         // life." Same landfall predicate as Lotus Cobra / Steppe Lynx
         // (Triggers.OnLandEntersUnderControl, CR 603.6a).
         // ----------------------------------------------------------------
-        var landfallEffect = new Effect(
+        var landfallEffect = Effect.WithContext(
             $"{CardName}: landfall — gain {LifeGainPerLandfall} life",
-            () =>
+            rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 if (!controller.HasLost) Fx.GainLife(controller, LifeGainPerLandfall);
             });
 

@@ -15,3 +15,4 @@ MJKB07 | ApiDesign | Warning  | Move event's Card read where the destination zon
 MJKB08 | ApiDesign | Warning  | One player picked from several
 MJKB09 | ApiDesign | Warning  | Card behaviour captured in a non-static lambda
 MJKB10 | ApiDesign | Warning  | Engine code names a card factory
+MJKB11 | ApiDesign | Warning  | Switch over a definition kind

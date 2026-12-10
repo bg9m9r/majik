@@ -67,9 +67,9 @@ public static class SpiritedCompanionFactory
         // ----------------------------------------------------------------
         // ETB — "When this creature enters, draw a card." CR 603.6a.
         // ----------------------------------------------------------------
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: ETB — draw a card",
-            () => Fx.DrawCards(card.Controller ?? owner, 1));
+            rc => Fx.DrawCards(rc.You(card), 1));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

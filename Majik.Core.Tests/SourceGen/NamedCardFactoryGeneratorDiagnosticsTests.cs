@@ -72,7 +72,62 @@ public sealed class NamedCardFactoryGeneratorDiagnosticsTests
         diagnostics.Should().NotContain(d => d.Id == "MJK005");
     }
 
-    private static ImmutableArray<Diagnostic> Run(string source)
+    [Fact]
+    public void DefinitionCard_EmitsArms_DefinitionOf_AndAPartialCreate()
+    {
+        var (diagnostics, sources) = RunWithSources(Usings + """
+
+            using Majik.Core.Definitions;
+            [CardName("Zz Def One")]
+            public static partial class ZzDefOneFactory
+            {
+                public static CardDefinition Definition { get; } = CardDefinition.Creature("Zz Def One", "{1}", 1, 1).Build();
+            }
+            """);
+
+        diagnostics.Should().NotContain(d => d.Id == "MJK006" || d.Id == "MJK007");
+        var all = string.Join("\n", sources);
+        all.Should().Contain("DefinitionOf").And.Contain("GeneratedDefinitionNames")
+            .And.Contain("\"Zz Def One\"").And.Contain("DefinitionBuild.Build");
+        sources.Should().Contain(s => s.Contains("public static global::Majik.Core.Cards.Creature Create(global::Majik.Core.Players.Player owner)"));
+    }
+
+    [Fact]
+    public void DefinitionCard_WithItsOwnCreate_ReportsMjk006()
+    {
+        var diagnostics = Run(Usings + """
+
+            using Majik.Core.Definitions;
+            [CardName("Zz Def Two")]
+            public static partial class ZzDefTwoFactory
+            {
+                public static CardDefinition Definition { get; } = CardDefinition.Creature("Zz Def Two", "{1}", 1, 1).Build();
+                public static Creature Create(Player owner) => null!;
+            }
+            """);
+
+        diagnostics.Should().ContainSingle(d => d.Id == "MJK006").Which.GetMessage().Should().Contain("ZzDefTwoFactory");
+    }
+
+    [Fact]
+    public void DefinitionCard_NotPartial_ReportsMjk007()
+    {
+        var diagnostics = Run(Usings + """
+
+            using Majik.Core.Definitions;
+            [CardName("Zz Def Three")]
+            public static class ZzDefThreeFactory
+            {
+                public static CardDefinition Definition { get; } = CardDefinition.Creature("Zz Def Three", "{1}", 1, 1).Build();
+            }
+            """);
+
+        diagnostics.Should().ContainSingle(d => d.Id == "MJK007").Which.GetMessage().Should().Contain("ZzDefThreeFactory");
+    }
+
+    private static ImmutableArray<Diagnostic> Run(string source) => RunWithSources(source).Diagnostics;
+
+    private static (ImmutableArray<Diagnostic> Diagnostics, List<string> Sources) RunWithSources(string source)
     {
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
@@ -85,7 +140,7 @@ public sealed class NamedCardFactoryGeneratorDiagnosticsTests
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
         CSharpGeneratorDriver.Create(new NamedCardFactoryGenerator())
-            .RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
-        return diagnostics;
+            .RunGeneratorsAndUpdateCompilation(compilation, out var updated, out var diagnostics);
+        return (diagnostics, updated.SyntaxTrees.Select(t => t.ToString()).ToList());
     }
 }

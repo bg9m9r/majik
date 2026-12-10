@@ -1,5 +1,5 @@
 card	line	proved by	text
 Sluiceway Scorpion	hash	05df19e5e86f7e2d	
-Sluiceway Scorpion	0	-	{2}{B}{G} Creature — Scorpion 2/2
-Sluiceway Scorpion	1	-	Deathtouch
+Sluiceway Scorpion	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{B}{G} Creature — Scorpion 2/2
+Sluiceway Scorpion	1	family:combat-keyword(deathtouch)	Deathtouch
 Sluiceway Scorpion	2	family:scavenge({1}{B}{G})	Scavenge {1}{B}{G}

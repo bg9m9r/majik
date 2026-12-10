@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///        picks one of the controller's nonland permanents (CR 109.5 — "you
 ///        control"; the land filter is CR 305.1 — a Land card is not a legal
 ///        sacrifice here) via <see cref="IPlayerAgent.ChooseFromBattlefieldAsync"/>
-///        and sacrifices it through <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>
+///        and sacrifices it through <see cref="Fx.Sacrifice(ICard)"/>
 ///        (publishes the CR 701.16 <see cref="PermanentSacrificedEvent"/> so
 ///        aristocrat payoffs observe it). A decline OR no nonland permanents to
 ///        sacrifice skips the reflexive clause entirely (CR 603.2.2).
@@ -182,7 +182,7 @@ public static class FelotharDawnOfTheAbzanFactory
         {
             var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
             // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
-            var controller = card.Controller ?? owner;
+            var controller = ctx.You(card);
 
             if (!ctx.Decisions.IsSeated(controller)) return; // no decision-maker → "you may" defaults to declining.
 
@@ -213,7 +213,7 @@ public static class FelotharDawnOfTheAbzanFactory
                     // CR 701.21 — sacrifice the chosen permanent. The
                     // event-publishing overload when a bus is present so the
                     // PermanentSacrificedEvent fires (aristocrat payoffs observe it).
-                    if (eventBusInPlay != null) Fx.Sacrifice(sacrificed, controller, eventBusInPlay);
+                    if (eventBusInPlay != null) Fx.Sacrifice(sacrificed);
                     else Fx.Sacrifice(sacrificed);
                     return true;
                 },

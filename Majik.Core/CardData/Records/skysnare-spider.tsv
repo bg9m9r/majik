@@ -1,0 +1,5 @@
+card	line	proved by	text
+Skysnare Spider	hash	82e44cb769438115	
+Skysnare Spider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Spider 6/6
+Skysnare Spider	1	family:combat-keyword(vigilance)	Vigilance
+Skysnare Spider	2	family:combat-keyword(reach)	Reach

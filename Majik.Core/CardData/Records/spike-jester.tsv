@@ -1,0 +1,4 @@
+card	line	proved by	text
+Spike Jester	hash	e908d7efcc69e401	
+Spike Jester	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B}{R} Creature — Goblin Warrior 3/1
+Spike Jester	1	family:combat-keyword(haste)	Haste

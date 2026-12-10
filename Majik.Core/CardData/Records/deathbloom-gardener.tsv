@@ -1,0 +1,5 @@
+card	line	proved by	text
+Deathbloom Gardener	hash	ee752a95165aec67	
+Deathbloom Gardener	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Elf Druid 1/1
+Deathbloom Gardener	1	family:combat-keyword(deathtouch)	Deathtouch
+Deathbloom Gardener	2	family:tap-for-mana(any color)	{T}: Add one mana of any color.

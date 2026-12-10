@@ -1,0 +1,5 @@
+card	line	proved by	text
+Galewind Moose	hash	255beffaf09f380a	
+Galewind Moose	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Elemental Elk 6/6
+Galewind Moose	1	family:flash(this)	Flash
+Galewind Moose	2	family:combat-keyword(reach;vigilance;trample)	Reach, vigilance, trample

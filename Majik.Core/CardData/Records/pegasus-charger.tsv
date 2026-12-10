@@ -1,0 +1,5 @@
+card	line	proved by	text
+Pegasus Charger	hash	9799d452d48e5cf5	
+Pegasus Charger	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Pegasus 2/1
+Pegasus Charger	1	family:combat-keyword(flying)	Flying
+Pegasus Charger	2	family:combat-keyword(first strike)	First strike

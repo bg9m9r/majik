@@ -1,0 +1,4 @@
+card	line	proved by	text
+Affa Protector	hash	f77cab704fb53850	
+Affa Protector	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{W} Creature — Human Soldier Ally 1/4
+Affa Protector	1	family:combat-keyword(vigilance)	Vigilance

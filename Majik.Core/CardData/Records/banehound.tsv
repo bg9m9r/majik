@@ -1,0 +1,4 @@
+card	line	proved by	text
+Banehound	hash	4cf5f3f5ee4a7443	
+Banehound	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{B} Creature — Nightmare Dog 1/1
+Banehound	1	family:combat-keyword(lifelink;haste)	Lifelink, haste

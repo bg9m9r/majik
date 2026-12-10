@@ -1,0 +1,4 @@
+card	line	proved by	text
+Brushstrider	hash	65695f670993c94d	
+Brushstrider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Beast 3/1
+Brushstrider	1	family:combat-keyword(vigilance)	Vigilance

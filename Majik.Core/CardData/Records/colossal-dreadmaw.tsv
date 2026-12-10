@@ -1,0 +1,4 @@
+card	line	proved by	text
+Colossal Dreadmaw	hash	cbef8e82c388aafb	
+Colossal Dreadmaw	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Creature — Dinosaur 6/6
+Colossal Dreadmaw	1	family:combat-keyword(trample)	Trample

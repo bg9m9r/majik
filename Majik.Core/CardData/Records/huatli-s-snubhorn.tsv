@@ -1,0 +1,4 @@
+card	line	proved by	text
+Huatli's Snubhorn	hash	dcba7712bc627d58	
+Huatli's Snubhorn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Dinosaur 2/2
+Huatli's Snubhorn	1	family:combat-keyword(vigilance)	Vigilance

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Ashcoat Bear	hash	ebd7c21c52d05d2f	
+Ashcoat Bear	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Bear 2/2
+Ashcoat Bear	1	family:flash(this)	Flash

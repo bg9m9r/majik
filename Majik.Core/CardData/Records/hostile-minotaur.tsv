@@ -1,0 +1,4 @@
+card	line	proved by	text
+Hostile Minotaur	hash	13a2aca562d8495b	
+Hostile Minotaur	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R} Creature — Minotaur 3/3
+Hostile Minotaur	1	family:combat-keyword(haste)	Haste

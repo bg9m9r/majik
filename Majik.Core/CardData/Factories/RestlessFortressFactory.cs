@@ -171,7 +171,7 @@ public static class RestlessFortressFactory
                 // controller's gain applies regardless.
                 if (victim is not null) Fx.LoseLife(victim, DrainAmount);
 
-                var controller = land.Controller ?? owner;
+                var controller = rc.You(land);
                 Fx.GainLife(controller, DrainAmount);
             });
 

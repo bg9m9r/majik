@@ -1,0 +1,4 @@
+card	line	proved by	text
+Steadfast Paladin	hash	c3ac17f21af427d2	
+Steadfast Paladin	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Creature — Dwarf Knight 2/2
+Steadfast Paladin	1	family:combat-keyword(lifelink)	Lifelink

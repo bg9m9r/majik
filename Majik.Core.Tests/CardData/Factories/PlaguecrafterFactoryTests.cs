@@ -9,6 +9,7 @@ using Majik.Core.Players;
 using Majik.Core.Tests.Helpers;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -226,42 +227,26 @@ public class PlaguecrafterFactoryTests
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Plaguecrafter_Etb_WithEventBus_PublishesPermanentSacrificedEvent_PerSacrificingPlayer()
+    public async Task Plaguecrafter_Etb_WithEventBus_PublishesPermanentSacrificedEvent_PerSacrificingPlayer()
     {
-        var alice = new Player("Alice", 20);
-        var bob = new Player("Bob", 20);
-        var bus = new EventBus();
+        var game = new TestGame();
+        var alice = game.Alice;
+        var bob = game.Bob;
+        var aliceBear = game.Place(alice, "Grizzly Bears");
+        var bobBear = game.Place(bob, "Runeclaw Bear");
+        var sacrificed = game.Record<PermanentSacrificedEvent>();
 
-        var aliceBear = new Creature("Grizzly Bears", "1G", 2, 2);
-        aliceBear.SetOwner(alice);
-        aliceBear.SetController(alice);
-        alice.Zones.Battlefield.AddCard(aliceBear);
-        aliceBear.SetZone(ZoneType.Battlefield);
-
-        var bobBear = new Creature("Forest Bear", "1G", 2, 2);
-        bobBear.SetOwner(bob);
-        bobBear.SetController(bob);
-        bob.Zones.Battlefield.AddCard(bobBear);
-        bobBear.SetZone(ZoneType.Battlefield);
-
-        var sacrificed = new List<PermanentSacrificedEvent>();
-        bus.Subscribe<PermanentSacrificedEvent>(ev => sacrificed.Add(ev));
-
-        var pc = PlaguecrafterFactory.Create(
-            alice,
-            triggers: null,
-            agent: null,
-            eventBus: bus);
+        var pc = (Creature)game.Place(alice, "Plaguecrafter", ZoneType.Hand);
 
         var etb = SelectEtbTrigger(pc);
-        // Resolve through a live GameContext so the ETB reads ctx.Game.AllPlayers
+        // Resolve through the game's context so the ETB reads ctx.Game.AllPlayers
         // (the production path) — each player sacrifices / discards.
-        ContextResolve.Resolve(etb, alice, alice, bob);
+        await etb.ResolveAsync(agent: null, game: game.Context(alice));
 
         // Two players each sacrificed a creature → two events, each crediting
-        // the controlling player (CR 701.16a).
+        // the controlling player (CR 701.16a), announced by the game.
         sacrificed.Should().HaveCount(2,
-            "each forced sacrifice routes through the bus-aware Fx.Sacrifice overload");
+            "each forced sacrifice is announced by the zone service");
         sacrificed.Should().Contain(ev => ev.SacrificedCard == aliceBear && ev.SacrificingPlayer == alice);
         sacrificed.Should().Contain(ev => ev.SacrificedCard == bobBear && ev.SacrificingPlayer == bob);
     }

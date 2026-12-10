@@ -14,8 +14,8 @@ namespace Majik.Core.CardData.Factories;
 /// Creature — Serpent 5/5. Oracle text (Scryfall, verified):
 ///   "This spell costs {1} less to cast for each instant and sorcery card in
 ///    your graveyard.
-///    Ward {3} (Whenever this creature becomes the target of a spell or
-///    ability an opponent controls, counter it unless that player pays {3}.)"
+///    Ward {2} (Whenever this creature becomes the target of a spell or
+///    ability an opponent controls, counter it unless that player pays {2}.)"
 ///
 /// ## Implemented (v1)
 ///
@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///     - 6 in graveyard → pays {U}{U}
 ///     - 10 in graveyard → still pays {U}{U} (floor at the two blue pips)
 ///   Mirrors <see cref="DemilichFactory"/>'s graveyard-count reducer.
-/// - <b>Ward {3} (CR 702.21)</b>: wired as a
+/// - <b>Ward {2} (CR 702.21)</b>: wired as a
 ///   <see cref="KeywordAbility"/> marker plus a <see cref="WardEffect"/>
 ///   builder (<see cref="BuildWardEffect"/>) bound to the live card. Same
 ///   posture as <see cref="KappaCannoneerFactory"/> — the marker keeps the
@@ -53,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 ///
-/// - <b>Ward {3} trigger wiring</b>: <see cref="WardEffect"/> is a stand-
+/// - <b>Ward {2} trigger wiring</b>: <see cref="WardEffect"/> is a stand-
 ///   alone check helper, not yet plumbed onto a battlefield-attached
 ///   triggered ability. v1 ships the marker + <see cref="BuildWardEffect"/>
 ///   builder; the spell-resolution path gains the Ward consultation in a
@@ -68,11 +68,11 @@ public static class TolarianTerrorFactory
     public const int Power = 5;
     public const int Toughness = 5;
 
-    /// <summary>CR 702.21 — printed Ward cost: {3}.</summary>
-    public const string WardCost = "{3}";
+    /// <summary>CR 702.21 — printed Ward cost: {2}.</summary>
+    public const string WardCost = "{2}";
 
     /// <summary>
-    /// CR 702.21 — Tolarian Terror's printed Ward {3} effect, bound to the
+    /// CR 702.21 — Tolarian Terror's printed Ward {2} effect, bound to the
     /// supplied <paramref name="card"/>. v1 exposes this as a builder so
     /// the spell-resolution path can opt-in once the Ward trigger
     /// primitive lands (see class xmldoc for the deferred wiring gap).
@@ -84,7 +84,7 @@ public static class TolarianTerrorFactory
     /// <summary>
     /// Construct Tolarian Terror owned and controlled by
     /// <paramref name="owner"/>. The graveyard-count cost reducer and the
-    /// Ward {3} keyword marker are attached.
+    /// Ward {2} keyword marker are attached.
     /// </summary>
     public static Creature Create(Player owner)
     {
@@ -129,10 +129,10 @@ public static class TolarianTerrorFactory
                 "sorcery card in your graveyard."));
 
         // ----------------------------------------------------------------
-        // Ward {3} (CR 702.21) — marker keyword PLUS the real battlefield-
+        // Ward {2} (CR 702.21) — marker keyword PLUS the real battlefield-
         // attached triggered ability ("Whenever this creature becomes the
         // target of a spell or ability an opponent controls, counter it
-        // unless its controller pays {3}"), wired off the shared
+        // unless its controller pays {2}"), wired off the shared
         // WardTriggerWiring helper from the bound WardEffect. The trigger is
         // attached to the card shape; TriggerManager auto-registers it when
         // the card crosses onto the battlefield (CR 603.6a), so the ward

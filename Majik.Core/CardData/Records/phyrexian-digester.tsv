@@ -1,0 +1,4 @@
+card	line	proved by	text
+Phyrexian Digester	hash	2b5da7545b79d7eb	
+Phyrexian Digester	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3} Artifact Creature — Phyrexian Construct 2/1
+Phyrexian Digester	1	family:infect(this)	Infect

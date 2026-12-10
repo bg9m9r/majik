@@ -1,0 +1,4 @@
+card	line	proved by	text
+Lightning Angel	hash	5d15e8cf1f947108	
+Lightning Angel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{U}{R}{W} Creature — Angel 3/4
+Lightning Angel	1	family:combat-keyword(flying;vigilance;haste)	Flying, vigilance, haste

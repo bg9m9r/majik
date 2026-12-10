@@ -1,0 +1,4 @@
+card	line	proved by	text
+Vassal Soul	hash	383977db4957d1dd	
+Vassal Soul	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W/U}{W/U} Creature — Spirit 2/2
+Vassal Soul	1	family:combat-keyword(flying)	Flying

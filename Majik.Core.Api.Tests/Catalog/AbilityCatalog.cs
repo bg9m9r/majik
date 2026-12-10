@@ -48,6 +48,10 @@ public static class AbilityCatalog
         "row id\trow\tfamily\tkind\trules\tcards\tlines\trecord cards\tproved cards\texamples\tstatus\towner\tdepends on";
     public const string FamiliesHeader = "family\trows\trows done\tcards\tlines\tstatus\towner";
     public const string SummaryHeader = "metric\tdone\ttotal";
+    public const string NodesHeader = "node id\tkind\treading\tfamily\tsource\tcards\trecord cards\tcompletes\texamples\tstatus";
+
+    /// <summary>The source of every node reading until the grammar reads a phrase (section 9.1).</summary>
+    public const string CrudeSplit = "crude split";
 
     public sealed record Row(string Id, string Text, string Family, string Kind, int Cards, int Lines,
         int RecordCards, int ProvedCards, string Examples, string Status, string Owner)
@@ -57,8 +61,19 @@ public static class AbilityCatalog
 
     public sealed record FamilyRow(string Id, int Rows, int RowsDone, int Cards, int Lines, string Status, string Owner);
 
+    /// <summary>One node reading (section 9.1, L3). <c>Completes</c> is the number of cards wholly covered by nodes on
+    /// <see cref="CompletesAt"/> or more cards that hold this reading: what proving the reading is worth to them.</summary>
+    public sealed record NodeRow(string Id, string Kind, string Reading, string Family, string Source, int Cards,
+        int RecordCards, int Completes, string Examples, string Status);
+
     public sealed record Result(IReadOnlyList<Row> Rows, IReadOnlyList<FamilyRow> Families,
-        IReadOnlyList<(string Metric, int Done, int Total)> Summary);
+        IReadOnlyList<(string Metric, int Done, int Total)> Summary, IReadOnlyList<NodeRow> Nodes);
+
+    /// <summary>The card count a unit needs to be shared, for the <c>completes</c> column of nodes.tsv.</summary>
+    public const int CompletesAt = 3;
+
+    /// <summary>Cards wholly covered by units on at least these many cards (2.3, 2.4).</summary>
+    public static readonly int[] Thresholds = [2, 3, 5, 10];
 
     // ---- normalising --------------------------------------------------------
 
@@ -125,6 +140,10 @@ public static class AbilityCatalog
         var pool = Pool();
         var cardsDone = 0;
         var lineRows = new List<List<string>>(); // the row texts of each printed line
+        var cardRows = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal); // row texts of each card with rules text
+        var nodeSplits = new Dictionary<(string Text, string Kind), IReadOnlyList<(string Kind, string Reading)>>();
+        var cardNodes = new Dictionary<string, HashSet<(string Kind, string Reading)>>(StringComparer.Ordinal);
+        var nodeAcc = new Dictionary<(string Kind, string Reading), (HashSet<string> Cards, HashSet<string> RecordCards)>();
         foreach (var card in pool)
         {
             var record = records.GetValueOrDefault(card.Name);
@@ -139,8 +158,19 @@ public static class AbilityCatalog
                 var kind = KindOf(line, spell);
                 var texts = Abilities(line).Select(a => Normalise(a, names)).Distinct(StringComparer.Ordinal).ToList();
                 lineRows.Add(texts);
+                if (!cardRows.TryGetValue(card.Name, out var rowSet)) cardRows[card.Name] = rowSet = new HashSet<string>(StringComparer.Ordinal);
+                if (!cardNodes.TryGetValue(card.Name, out var nodeSet)) cardNodes[card.Name] = nodeSet = [];
                 foreach (var text in texts)
                 {
+                    rowSet.Add(text);
+                    if (!nodeSplits.TryGetValue((text, kind), out var split)) nodeSplits[(text, kind)] = split = NodeSplitter.Split(text, kind);
+                    foreach (var node in split)
+                    {
+                        nodeSet.Add(node);
+                        if (!nodeAcc.TryGetValue(node, out var who)) nodeAcc[node] = who = (new HashSet<string>(StringComparer.Ordinal), new HashSet<string>(StringComparer.Ordinal));
+                        who.Cards.Add(card.Name);
+                        if (record is not null) who.RecordCards.Add(card.Name);
+                    }
                     if (!rows.TryGetValue(text, out var acc)) rows[text] = acc = new Acc(text);
                     acc.Lines++;
                     acc.Cards.Add(card.Name);
@@ -213,7 +243,46 @@ public static class AbilityCatalog
         // "proved / cited" of those, however much of the pool no family covers yet.
         var realFamilies = families.Where(f => f.Id is not ("candidate" or Unique)).ToList();
         summary.Add((FamiliesMetric, realFamilies.Count(f => f.Status == "family proved"), realFamilies.Count));
-        return new Result(built, families, summary);
+
+        // L3: the same measure one level down. A card is wholly covered by units on k or more cards when every row
+        // (or every node) it holds is on k or more cards; a card without rules text holds none and is not counted.
+        var rowCards = built.ToDictionary(r => r.Text, r => r.Cards, StringComparer.Ordinal);
+        var nodes = BuildNodes(nodeAcc, cardNodes, pool.Count, summary, cardRows, rowCards);
+        return new Result(built, families, summary, nodes);
+    }
+
+    private static List<NodeRow> BuildNodes(
+        Dictionary<(string Kind, string Reading), (HashSet<string> Cards, HashSet<string> RecordCards)> acc,
+        Dictionary<string, HashSet<(string Kind, string Reading)>> cardNodes, int poolSize,
+        List<(string, int, int)> summary, Dictionary<string, HashSet<string>> cardRows, Dictionary<string, int> rowCards)
+    {
+        foreach (var k in Thresholds)
+        {
+            summary.Add(($"cards wholly covered by rows on {k} or more cards", cardRows.Values.Count(rs => rs.All(r => rowCards[r] >= k)), poolSize));
+            summary.Add(($"cards wholly covered by node readings on {k} or more cards", cardNodes.Values.Count(ns => ns.All(n => acc[n].Cards.Count >= k)), poolSize));
+        }
+        foreach (var k in Thresholds)
+            summary.Add(($"node readings on {k} or more cards", acc.Count(a => a.Value.Cards.Count >= k), acc.Count));
+        summary.Add(("node readings on one card", acc.Count(a => a.Value.Cards.Count == 1), acc.Count));
+        summary.Add(("cards holding a node reading on one card only", cardNodes.Values.Count(ns => ns.Any(n => acc[n].Cards.Count == 1)), poolSize));
+
+        var completes = new Dictionary<(string Kind, string Reading), int>();
+        foreach (var held in cardNodes.Values.Where(ns => ns.All(n => acc[n].Cards.Count >= CompletesAt)))
+            foreach (var n in held) completes[n] = completes.GetValueOrDefault(n) + 1;
+
+        var list = new List<NodeRow>(acc.Count);
+        foreach (var ((kind, reading), who) in acc)
+        {
+            var id = RowId(kind + "\t" + reading);
+            var family = who.Cards.Count >= 2 ? $"candidate:{id}" : Unique;
+            var examples = string.Join(" | ", who.Cards.OrderBy(c => c, StringComparer.Ordinal).Take(3));
+            // No node reader exists yet: a reading is at most implemented, when a card with a record prints it.
+            var status = who.RecordCards.Count > 0 ? Implemented : NotStarted;
+            list.Add(new NodeRow(id, kind, reading, family, CrudeSplit, who.Cards.Count, who.RecordCards.Count,
+                completes.GetValueOrDefault((kind, reading)), examples, status));
+        }
+        list.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+        return list;
     }
 
     /// <summary>
@@ -277,6 +346,12 @@ public static class AbilityCatalog
         FamiliesHeader + "\n" + string.Concat(r.Families.Select(x => string.Join('\t',
             x.Id, x.Rows.ToString(CultureInfo.InvariantCulture), x.RowsDone.ToString(CultureInfo.InvariantCulture),
             x.Cards.ToString(CultureInfo.InvariantCulture), x.Lines.ToString(CultureInfo.InvariantCulture), x.Status, x.Owner) + "\n"));
+
+    public static string FormatNodes(Result r) =>
+        NodesHeader + "\n" + string.Concat(r.Nodes.Select(x => string.Join('\t',
+            x.Id, x.Kind, x.Reading, x.Family, x.Source, x.Cards.ToString(CultureInfo.InvariantCulture),
+            x.RecordCards.ToString(CultureInfo.InvariantCulture), x.Completes.ToString(CultureInfo.InvariantCulture),
+            x.Examples, x.Status) + "\n"));
 
     public static string FormatSummary(Result r) =>
         SummaryHeader + "\n" + string.Concat(r.Summary.Select(x => string.Join('\t', x.Metric,

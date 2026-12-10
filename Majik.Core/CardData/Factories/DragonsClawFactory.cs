@@ -118,12 +118,12 @@ public static class DragonsClawFactory
         // optional gain (see class xmldoc). Read the live controller off
         // the card so a control-change effect points "you" at the current
         // controller.
-        var gainEffect = new Effect(
+        var gainEffect = Effect.WithContext(
             $"{CardName}: gain {LifeGainAmount} life (controller)",
-            () =>
+            rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var you = card.Controller ?? owner;
+                var you = rc.You(card);
                 if (you.HasLost) return;
 
                 // CR 119.3 — life gain through Player.GainLife so

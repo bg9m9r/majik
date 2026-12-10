@@ -139,9 +139,9 @@ public static class PinnacleMonkFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = new Effect(
+        var etbEffect = Effect.WithContext(
             $"{CardName}: return target instant or sorcery card from your graveyard to your hand (ETB)",
-            () =>
+            rc =>
             {
                 if (etb == null) return;
                 var chosen = etb.ChosenTargets;
@@ -154,7 +154,7 @@ public static class PinnacleMonkFactory
                 // still be (a) in the controller's graveyard and (b) an
                 // instant or sorcery card.
                 if (target.Zone != ZoneType.Graveyard) return;
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
                 if (!ReferenceEquals(target.Owner, controller)) return;
                 if (!target.HasType(CardType.Instant) && !target.HasType(CardType.Sorcery)) return;
 

@@ -11,6 +11,7 @@ using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData.Factories;
 
@@ -162,24 +163,18 @@ public class TwitchingDollFactoryTests
         // the source-gen routes on the prod GameFacade build threads
         // effects.EventBus so the sac ability publishes
         // PermanentSacrificedEvent (CR 701.16a).
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<Majik.Core.Events.PermanentSacrificedEvent>();
 
-        var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
-        bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
-
-        var built = NamedCardFactory.Create("Twitching Doll", _alice, effects);
-        built.Should().BeAssignableTo<Creature>();
-        var doll = (Creature)built;
-        _alice.Zones.Battlefield.AddCard(doll);
-        doll.SetZone(ZoneType.Battlefield);
+        var doll = (Creature)game.Place(alice, "Twitching Doll");
 
         var sac = SacAbility(doll);
         sac.Resolve();
 
         captured.Should().ContainSingle()
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(doll);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
+        alice.Zones.Graveyard.GetCards().Should().Contain(doll);
     }
 
     private static ActivatedAbility SacAbility(Creature doll) =>

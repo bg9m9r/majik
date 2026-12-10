@@ -116,7 +116,7 @@ public static class WayfarersBaubleFactory
                 // (CostPayment → cost.Pay) publishes PermanentSacrificedEvent;
                 // the closure's SacrificeSelf is the bus-aware fallback for the
                 // resolve-only dispatcher/test path.
-                AdditionalCost.Sacrifice(bauble, eventBus),
+                AdditionalCost.Sacrifice(bauble),
             },
             effects: new IEffect[] { tutorEffect });
 
@@ -129,7 +129,7 @@ public static class WayfarersBaubleFactory
     /// CR 701.16 — move <paramref name="bauble"/> from the battlefield to
     /// its owner's graveyard. Idempotent. When <paramref name="eventBus"/> is
     /// supplied (prod effects-aware build) the move routes through
-    /// <see cref="Fx.Sacrifice(ICard, Player, IEventBus)"/>, publishing a
+    /// <see cref="Fx.Sacrifice(ICard)"/>, publishing a
     /// <see cref="PermanentSacrificedEvent"/> (CR 701.16a). Null bus = bare
     /// owner-routed move. In the live activation path the cost already moved
     /// the bauble, so this closure no-ops (single publish either way).
@@ -140,7 +140,7 @@ public static class WayfarersBaubleFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(bauble, bauble.Controller ?? owner, eventBus);
+            Fx.Sacrifice(bauble);
             return;
         }
 

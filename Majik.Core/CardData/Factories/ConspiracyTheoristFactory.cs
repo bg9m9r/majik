@@ -266,7 +266,7 @@ public static class ConspiracyTheoristFactory
     {
         if (discarded == null) return;
 
-        var controller = card.Controller ?? owner;
+        var controller = ctx.You(card);
         if (!await ShouldExileAsync(discarded, controller, ctx).ConfigureAwait(false)) return;
 
         if (!MoveDiscardToExile(discarded)) return;

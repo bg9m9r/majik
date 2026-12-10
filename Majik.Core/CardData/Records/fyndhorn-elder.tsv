@@ -1,0 +1,4 @@
+card	line	proved by	text
+Fyndhorn Elder	hash	45757b9470c619d8	
+Fyndhorn Elder	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Elf Druid 1/1
+Fyndhorn Elder	1	family:tap-for-mana(GG)	{T}: Add {G}{G}.

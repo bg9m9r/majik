@@ -1,0 +1,5 @@
+card	line	proved by	text
+Anvilwrought Raptor	hash	085aa8da3c67b4ff	
+Anvilwrought Raptor	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4} Artifact Creature — Bird 2/1
+Anvilwrought Raptor	1	family:combat-keyword(flying)	Flying
+Anvilwrought Raptor	2	family:combat-keyword(first strike)	First strike

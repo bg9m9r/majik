@@ -1,0 +1,4 @@
+card	line	proved by	text
+Tajuru Snarecaster	hash	281ed462bb9ea500	
+Tajuru Snarecaster	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Elf Rogue 1/4
+Tajuru Snarecaster	1	family:combat-keyword(reach)	Reach

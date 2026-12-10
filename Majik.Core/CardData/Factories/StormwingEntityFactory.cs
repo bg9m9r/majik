@@ -237,7 +237,7 @@ public static class StormwingEntityFactory
             $"{CardName}: when this creature enters, scry {ScryAmount} (CR 701.20)",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
 
                 var peeked = ScryAction.Peek(controller, ScryAmount);
                 if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;

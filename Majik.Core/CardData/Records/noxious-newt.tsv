@@ -1,0 +1,5 @@
+card	line	proved by	text
+Noxious Newt	hash	2cc9b393db8800f6	
+Noxious Newt	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{G} Creature — Salamander 1/2
+Noxious Newt	1	family:combat-keyword(deathtouch)	Deathtouch
+Noxious Newt	2	family:tap-for-mana(G)	{T}: Add {G}.

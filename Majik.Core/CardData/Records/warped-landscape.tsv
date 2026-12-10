@@ -1,0 +1,5 @@
+card	line	proved by	text
+Warped Landscape	hash	3f23ab636e3466c1	
+Warped Landscape	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	(no mana cost) Land
+Warped Landscape	1	family:tap-for-mana(C)	{T}: Add {C}.
+Warped Landscape	2	family:sacrifice-for-a-basic-land(2;tapped)	{2}, {T}, Sacrifice this land: Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.

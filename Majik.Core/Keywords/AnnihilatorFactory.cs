@@ -138,7 +138,7 @@ public static class AnnihilatorFactory
                     // bare (publish-nothing) overload — legacy posture.
                     if (ResolvingGame.EventBus(ctx, eventBus) is { } busInPlay)
                     {
-                        Fx.Sacrifice(pick, victim, busInPlay);
+                        Fx.Sacrifice(pick);
                     }
                     else
                     {

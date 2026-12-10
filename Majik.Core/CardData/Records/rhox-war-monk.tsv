@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rhox War Monk	hash	21d088cbfc628ffe	
+Rhox War Monk	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{G}{W}{U} Creature — Rhino Monk 3/4
+Rhox War Monk	1	family:combat-keyword(lifelink)	Lifelink

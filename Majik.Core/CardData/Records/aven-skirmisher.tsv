@@ -1,0 +1,4 @@
+card	line	proved by	text
+Aven Skirmisher	hash	accf4950015b5d93	
+Aven Skirmisher	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Bird Warrior 1/1
+Aven Skirmisher	1	family:combat-keyword(flying)	Flying

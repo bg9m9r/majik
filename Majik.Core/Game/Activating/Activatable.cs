@@ -56,14 +56,9 @@ internal abstract class Activatable
     /// it may be activated only once in one.</summary>
     public virtual void CountUse(GameContext game) { }
 
-    /// <summary>CR 601.2i — what is announced once it is on the stack.</summary>
-    public virtual void Activated(ActivationProposal proposal, ActivatedAbility onStack, IEventBus events)
-    {
-        events.Publish(new AbilityActivatedEvent(onStack));
-        // CR 115.1b, 702.21a — its targets become targeted.
-        var targets = ActivationProposal.Wrapped(proposal.Targets);
-        if (targets.Count > 0) events.Publish(new TargetsChosenEvent(onStack, targets));
-    }
+    /// <summary>CR 601.2i — what else is announced once it is on the stack,
+    /// activated and its targets announced (<see cref="Majik.Core.Stack.OntoTheStack"/>).</summary>
+    public virtual void Activated(ActivationProposal proposal, ActivatedAbility onStack, IEventBus events) { }
 
     private sealed class Printed(IActivatedAbility ability) : Activatable
     {

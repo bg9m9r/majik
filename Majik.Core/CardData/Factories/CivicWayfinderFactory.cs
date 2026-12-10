@@ -114,7 +114,7 @@ public static class CivicWayfinderFactory
             $"{CardName}: search library for a basic land card, put it into hand, then shuffle",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = ctx.You(card);
                 await TypedCyclingFactory.TutorTypedCardAsync(
                     ctx: ctx,
                     owner: controller,

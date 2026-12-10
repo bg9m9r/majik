@@ -1,0 +1,4 @@
+card	line	proved by	text
+Goblin Striker	hash	20a5fb1bdaa593e6	
+Goblin Striker	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{R} Creature — Goblin Berserker 1/1
+Goblin Striker	1	family:combat-keyword(first strike;haste)	First strike, haste

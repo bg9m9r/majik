@@ -8,6 +8,7 @@ using Majik.Core.Costs;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
+using Majik.TestSupport;
 
 namespace Majik.Core.Tests.CardData;
 
@@ -33,17 +34,11 @@ public class GoblinCratermakerTests
         // routes on the prod GameFacade build threads effects.EventBus so a
         // modal {1},Sac ability publishes PermanentSacrificedEvent
         // (CR 701.16a) — the sacrifice fires regardless of target legality.
-        var bus = new global::Majik.Core.Events.EventBus();
-        var effects = new global::Majik.Core.Effects.ContinuousEffectsService(bus);
+        var game = new TestGame();
+        var alice = game.Alice;
+        var captured = game.Record<Majik.Core.Events.PermanentSacrificedEvent>();
 
-        var captured = new List<global::Majik.Core.Events.PermanentSacrificedEvent>();
-        bus.Subscribe<global::Majik.Core.Events.PermanentSacrificedEvent>(captured.Add);
-
-        var built = NamedCardFactory.Create("Goblin Cratermaker", _alice, effects);
-        built.Should().BeOfType<Creature>();
-        var cm = (Creature)built;
-        _alice.Zones.Battlefield.AddCard(cm);
-        cm.SetZone(ZoneType.Battlefield);
+        var cm = (Creature)game.Place(alice, "Goblin Cratermaker");
 
         // Both modes carry a sacrifice cost; resolving either publishes once.
         var sac = cm.Abilities.OfType<ActivatedAbility>()
@@ -52,8 +47,8 @@ public class GoblinCratermakerTests
         sac.Resolve();
 
         captured.Should().ContainSingle()
-            .Which.SacrificingPlayer.Should().BeSameAs(_alice);
-        _alice.Zones.Graveyard.GetCards().Should().Contain(cm);
+            .Which.SacrificingPlayer.Should().BeSameAs(alice);
+        alice.Zones.Graveyard.GetCards().Should().Contain(cm);
     }
 
     // -----------------------------------------------------------------------

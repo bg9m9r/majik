@@ -163,7 +163,7 @@ public static class CatharCommandoFactory
             costs: new ICost[]
             {
                 new ManaCostCost(ActivationManaCost),
-                AdditionalCost.Sacrifice(card, eventBus),
+                AdditionalCost.Sacrifice(card),
             },
             effects: new IEffect[] { sacEffect },
             targetRequests: new[]
@@ -189,7 +189,7 @@ public static class CatharCommandoFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card, card.Controller ?? owner, eventBus);
+            Fx.Sacrifice(card);
             return;
         }
 

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Adult Gold Dragon	hash	c92b0acf8847c29f	
+Adult Gold Dragon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{R}{W} Creature — Dragon 4/3
+Adult Gold Dragon	1	family:combat-keyword(flying;lifelink;haste)	Flying, lifelink, haste

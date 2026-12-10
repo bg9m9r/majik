@@ -1,0 +1,4 @@
+card	line	proved by	text
+Dancing Scimitar	hash	d88ac74b5bca3fe4	
+Dancing Scimitar	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4} Artifact Creature — Spirit 1/5
+Dancing Scimitar	1	family:combat-keyword(flying)	Flying

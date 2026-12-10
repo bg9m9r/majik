@@ -192,7 +192,7 @@ public static class EmberheartChallengerFactory
             "Valiant — exile the top card of your library; until end of turn you may play that card",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = rc.You(card);
 
                 var top = controller.Zones.Library.GetCards().FirstOrDefault();
                 if (top == null) return; // empty library — exile finds nothing (CR 701.20)

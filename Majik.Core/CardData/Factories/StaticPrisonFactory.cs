@@ -95,7 +95,7 @@ public static class StaticPrisonFactory
     private static void Sacrifice(Enchantment card, Player controller, IEventBus? bus)
     {
         // CR 701.21a — only if the controller still controls it (#4225).
-        Fx.SacrificeIfYouControl(card, controller, bus);
+        Fx.SacrificeIfYouControl(card, controller);
     }
 
     private static async ValueTask<bool> PaysToKeep(ResolutionContext ctx, Player controller)

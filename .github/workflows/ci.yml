@@ -118,6 +118,13 @@ jobs:
         # still knows every job of this workflow.
         run: tools/pr-shepherd.tests.sh
 
+      - name: Codemod harness self-test
+        if: matrix.shard == 'engine'
+        # #5367: scripts/codemod, every rewrite over its fixtures (before, after,
+        # skips, CRLF and byte order mark, a second run that changes nothing) and
+        # the runner's own tests. Builds its own small project; no engine build.
+        run: dotnet run --project scripts/codemod --configuration Release -- --self-test
+
       - name: Test shard layout
         # #5261 — scripts/ci-shards.json against the test sources and this file.
         if: matrix.shard == 'engine'

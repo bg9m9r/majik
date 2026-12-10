@@ -1,0 +1,60 @@
+using Majik.Core.Abilities;
+using Majik.Core.Players.Agents;
+using Majik.Core.Targeting;
+
+namespace Majik.Core.Definitions;
+
+/// <summary>
+/// CR 602 — "[cost]: [effect]". The costs are the comma-separated parts in printed order,
+/// the targets are chosen as the ability is put on the stack (CR 602.2b) and the effect is
+/// done as it resolves. The runtime <see cref="ActivatedAbility"/> it makes holds this
+/// record and its card, is <see cref="ActivatedAbility.RebindSafe"/> and so goes through
+/// the existing re-sourcing (CR 707.2); the game clone remaps its card like any other.
+/// A mana ability (CR 605.1a) is such an ability that meets the rule, a computed property;
+/// a loyalty ability (CR 606) is one with a loyalty cost leaf.
+/// </summary>
+public sealed record ActivatedAbilityDef : FrameDef
+{
+    public ActivatedAbilityDef(Seq<CostDef> costs, Seq<TargetSpec> targets, EffectDef effect, TimingDef timing)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        ArgumentNullException.ThrowIfNull(timing);
+        DefinitionTargets.RefuseRuntimeBound(targets);
+        Costs = costs;
+        Targets = targets;
+        Effect = effect;
+        Timing = timing;
+    }
+
+    public Seq<CostDef> Costs { get; }
+
+    public Seq<TargetSpec> Targets { get; }
+
+    public EffectDef Effect { get; }
+
+    public TimingDef Timing { get; }
+
+    internal override IEnumerable<LinkDef> Reads => Effect.Links;
+
+    internal override void Materialize(FrameBuildContext context)
+    {
+        var card = context.Card;
+        var owner = context.Owner;
+        var cost = new CostContext(card, owner);
+        var effect = Effect;
+        var ability = new ActivatedAbility(
+            source: card,
+            controller: owner,
+            costs: Costs.Select(part => part.Bind(cost)).ToList(),
+            effects: [new Effect(
+                $"{card.Name}: ability",
+                resolution => effect.Resolve(new EffectContext(resolution, card)))],
+            targetRequests: Targets.Select(spec => TargetRequest.For(spec, effect.Intent)).ToList(),
+            sorcerySpeed: Timing.SorcerySpeed,
+            rebindSafe: true)
+        {
+            Definition = this,
+        };
+        card.AddAbility(ability);
+    }
+}

@@ -1,0 +1,4 @@
+card	line	proved by	text
+Moon Heron	hash	0299dfbdde7bf38b	
+Moon Heron	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{U} Creature — Spirit Bird 3/2
+Moon Heron	1	family:combat-keyword(flying)	Flying

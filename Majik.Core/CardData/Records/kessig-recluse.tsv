@@ -1,0 +1,5 @@
+card	line	proved by	text
+Kessig Recluse	hash	9ac99eb9643f49f3	
+Kessig Recluse	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G}{G} Creature — Spider 2/3
+Kessig Recluse	1	family:combat-keyword(reach)	Reach
+Kessig Recluse	2	family:combat-keyword(deathtouch)	Deathtouch

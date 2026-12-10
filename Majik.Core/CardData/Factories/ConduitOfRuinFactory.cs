@@ -168,7 +168,7 @@ public static class ConduitOfRuinFactory
             $"{CardName}: tutor colorless creature mv >= {TutorManaValueThreshold} -> top of library",
             async ctx =>
             {
-                var caster = capturedCaster ?? card.Controller ?? owner;
+                var caster = capturedCaster ?? ctx.You(card);
                 if (caster == null) return;
 
                 var candidates = caster.Zones.Library.GetCards()

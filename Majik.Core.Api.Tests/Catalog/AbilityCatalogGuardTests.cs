@@ -20,6 +20,7 @@ public sealed class AbilityCatalogGuardTests
         {
             ("rows.tsv", AbilityCatalog.FormatRows(result)),
             ("families.tsv", AbilityCatalog.FormatFamilies(result)),
+            ("nodes.tsv", AbilityCatalog.FormatNodes(result)),
             ("summary.tsv", AbilityCatalog.FormatSummary(result)),
         };
         var folder = AbilityCatalog.Folder();
@@ -64,5 +65,34 @@ public sealed class AbilityCatalogGuardTests
         AbilityCatalog.Abilities("Flying, first strike, ward {2}").Should().Equal("Flying", "First strike", "Ward {2}");
         AbilityCatalog.Abilities("Protection from red, from blue").Should().Equal("Protection from red, from blue");
         AbilityCatalog.Abilities("Draw a card, then discard a card.").Should().Equal("Draw a card, then discard a card.");
+    }
+
+    [Fact]
+    public void ARow_SplitsIntoTypedNodes_AndAnUncuttableRowIsOneLineNode()
+    {
+        static string[] Of(string row, string kind) =>
+            [.. NodeSplitter.Split(row, kind).Select(n => n.Kind + " " + n.Reading).OrderBy(x => x, StringComparer.Ordinal)];
+        Of("Flying", "keyword").Should().Equal("keyword Flying");
+        Of("When ~ enters, draw a card.", "triggered").Should().Equal("effect Draw a <F>", "filter card", "trigger When ~ enters");
+        Of("{T}, Sacrifice ~: Destroy target artifact.", "activated").Should()
+            .Equal("cost Sacrifice ~", "cost {T}", "effect Destroy target <F>", "filter artifact");
+        Of("Target creature gets +N/+N until end of turn.", "spell").Should()
+            .Equal("duration until end of turn", "effect <F> gets +N/+N <DUR>", "filter target creature");
+        Of("Creatures you control gain flying and haste.", "static").Should()
+            .Contain("granted keyword flying").And.Contain("granted keyword haste");
+        Of("Choose one —", "spell").Should().Equal("modal Choose one —");
+        NodeSplitter.Split("", "static").Should().Equal([(NodeSplitter.Line, "")]);
+        NodeSplitter.Split(".", "static").Should().Equal([(NodeSplitter.Line, ".")]);
+    }
+
+    [Fact]
+    public void EveryNodeReading_IsOnACardAndEveryLineHasANode()
+    {
+        var result = AbilityCatalog.Build();
+        result.Nodes.Should().OnlyContain(n => n.Cards >= 1 && n.Reading.Length > 0 || n.Kind == NodeSplitter.Line);
+        result.Nodes.Select(n => n.Id).Should().OnlyHaveUniqueItems();
+        // The two measures are of the same pool: the summary's rows at k cards never cover more than all cards with text.
+        result.Summary.Where(m => m.Metric.StartsWith("cards wholly covered", StringComparison.Ordinal))
+            .Should().OnlyContain(m => m.Done <= m.Total);
     }
 }

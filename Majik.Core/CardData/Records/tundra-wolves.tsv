@@ -1,0 +1,4 @@
+card	line	proved by	text
+Tundra Wolves	hash	4c7f0992925aab39	
+Tundra Wolves	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Wolf 1/1
+Tundra Wolves	1	family:combat-keyword(first strike)	First strike

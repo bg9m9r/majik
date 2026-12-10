@@ -1,0 +1,4 @@
+card	line	proved by	text
+Rustwing Falcon	hash	56271458efda33ff	
+Rustwing Falcon	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{W} Creature — Bird 1/2
+Rustwing Falcon	1	family:combat-keyword(flying)	Flying
