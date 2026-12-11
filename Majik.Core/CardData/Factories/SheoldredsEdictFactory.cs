@@ -218,7 +218,7 @@ public static class SheoldredsEdictFactory
             // owner's graveyard. Bypasses Indestructible / regen. With a bus,
             // publish a PermanentSacrificedEvent crediting the affected
             // opponent (CR 701.16a) so aristocrat payoffs fire.
-            EachPlayer.Sacrifice(rc, chosen, eventBusInPlay);
+            await EachPlayer.SacrificeAsync(rc, chosen).ConfigureAwait(false);
         });
     }
 }

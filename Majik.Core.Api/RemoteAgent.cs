@@ -2486,11 +2486,22 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     private readonly AsyncLocal<Majik.Core.Decisions.DecisionContext?> _entryPrompt = new();
 
     async Task<T> Majik.Core.Decisions.IEntryPromptScreen.PresentEntryAsync<T>(
-        Majik.Core.Decisions.DecisionContext context, Func<Task<T>> ask)
+        Majik.Core.Decisions.Decision<T> decision, Func<Task<T>> ask)
     {
         var previous = _entryPrompt.Value;
-        _entryPrompt.Value = context;
-        try { return await ask().ConfigureAwait(false); }
+        _entryPrompt.Value = decision.Context;
+        try
+        {
+            var answer = decision.Read(await ask().ConfigureAwait(false));
+            // A seat that closes while it is asked answers as the question itself
+            // defaults, which is always legal: an optional payment is declined, a
+            // mandatory choice takes its first legal option (CR 104.3a, 614.12).
+            return !IsClosed || decision.Check(answer).IsLegal ? answer : decision.Fallback;
+        }
+        catch (Exception unanswered) when (IsClosed && unanswered is not OperationCanceledException)
+        {
+            return decision.Fallback;
+        }
         finally { _entryPrompt.Value = previous; }
     }
 

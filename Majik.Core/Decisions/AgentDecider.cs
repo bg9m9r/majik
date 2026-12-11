@@ -95,7 +95,7 @@ public interface IEntryDecisionAgent
 
 internal interface IEntryPromptScreen
 {
-    Task<T> PresentEntryAsync<T>(DecisionContext context, Func<Task<T>> ask);
+    Task<T> PresentEntryAsync<T>(Decision<T> decision, Func<Task<T>> ask);
 }
 
 /// <summary>
@@ -120,7 +120,7 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
         if (decision.Context.Entering is not null && Agent is IEntryDecisionAgent entry)
             return entry.DecideEntryAsync(decision, ct);
         return decision.Context.Entering is not null && Agent is IEntryPromptScreen screen
-            ? screen.PresentEntryAsync(decision.Context, () => Route(decision, ct))
+            ? screen.PresentEntryAsync(decision, () => Route(decision, ct))
             : Route(decision, ct);
     }
 

@@ -124,11 +124,8 @@ public static class ThingInTheIceFactory
                     .OfType<Permanent>()
                     .Where(permanent => permanent.IsEffectivelyCreature() && !CurrentTypes.HasSubtype(permanent, CardSubtype.Horror))
                     .ToList();
-                using (zones.Simultaneously())
-                {
-                    foreach (var permanent in toBounce)
-                        await zones.MoveCardToAsync(permanent, ZoneType.Hand, rc).ConfigureAwait(false);
-                }
+                await zones.MoveCardsToAsync(
+                    toBounce.Select(permanent => new ZoneMove(permanent, ZoneType.Hand)).ToArray(), rc).ConfigureAwait(false);
             })], activeZones: [ZoneType.Battlefield]);
         card.AddBackFaceAbility(bounce);
         triggers?.RegisterTriggeredAbility(bounce);

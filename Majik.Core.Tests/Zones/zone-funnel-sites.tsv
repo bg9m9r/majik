@@ -324,7 +324,6 @@ set-after-add	CardData/Factories/LifesparkSpellbombFactory.cs	1
 set-after-add	CardData/Factories/LightUpTheStageFactory.cs	1
 set-after-add	CardData/Factories/LightningSkelementalFactory.cs	1
 set-after-add	CardData/Factories/LilianasTriumphFactory.cs	1
-set-after-add	CardData/Factories/LivingEndFactory.cs	3
 set-after-add	CardData/Factories/LongRoadHomeFactory.cs	2
 set-after-add	CardData/Factories/LootExuberantExplorerFactory.cs	1
 set-after-add	CardData/Factories/LordSkitterSewerKingFactory.cs	1

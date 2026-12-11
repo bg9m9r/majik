@@ -1387,9 +1387,7 @@ public sealed class TurnDriver
             // Ballista cast with X=0) or a creature reduced to 0 toughness by a
             // noncombat effect lingered on the battlefield until the next turn
             // boundary instead of dying immediately.
-            checkStateBasedActions: () => _sba.CheckStateBasedActionsAsync(
-                _players,
-                _players.SelectMany(p => p.Zones.Battlefield.GetCards()), ct),
+            checkStateBasedActions: () => _sba.CheckStateBasedActionsAsync(_players, ct),
             spellDefinitions: _spellDefResolver == null ? null : SpellDefinitionFor,
             // LoopSafetyNet trips are published here; GameFacade reports them.
             eventBus: _eventBus,
@@ -1521,9 +1519,7 @@ public sealed class TurnDriver
             Cleanup(activePlayer);
             if (GameIsOver()) return;
 
-            var performed = await _sba.CheckStateBasedActionsAsync(
-                _players,
-                _players.SelectMany(p => p.Zones.Battlefield.GetCards()), ct).ConfigureAwait(false);
+            var performed = await _sba.CheckStateBasedActionsAsync(_players, ct).ConfigureAwait(false);
             if (GameIsOver()) return;
             if (!performed && _triggerManager.PendingCount == 0) return;
 

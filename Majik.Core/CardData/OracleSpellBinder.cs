@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardData.SpellTemplates;
 using Majik.Core.Cards;
@@ -340,6 +341,59 @@ public static class OracleSpellBinder
         card.SetZone(ZoneType.Exile);
     }
 
+    /// <summary>CR 701.13a, 610.3 - exile <paramref name="cards"/> as one event, with the
+    /// returns it causes.</summary>
+    internal static async ValueTask MoveToExileAsync(IReadOnlyList<ICard> cards, ResolutionContext ctx)
+    {
+        if (GameZones(cards, ctx) is { } zones)
+        {
+            await zones.MoveCardsToAsync(cards.Select(card => new Services.ZoneMove(card, ZoneType.Exile)).ToArray(), ctx)
+                .ConfigureAwait(false);
+            return;
+        }
+        foreach (var card in cards) MoveToExile(card);
+    }
+
+    /// <summary>The same for one card.</summary>
+    internal static ValueTask MoveToExileAsync(ICard card, ResolutionContext ctx) => MoveToExileAsync([card], ctx);
+
+    // The zone service of the game the cards are in; null for cards made outside one.
+    private static Services.ZoneService? GameZones(IReadOnlyList<ICard> cards, ResolutionContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(cards);
+        ArgumentNullException.ThrowIfNull(ctx);
+        return cards.Select(card => Services.ZoneServiceRegistry.Get(card.Owner)).FirstOrDefault(zones => zones is not null);
+    }
+
+    /// <summary>
+    /// CR 701.8, 701.21, 610.3 - put <paramref name="cards"/> from the battlefield into their
+    /// owners' graveyards for <paramref name="reason"/> as one event, and make the returns it
+    /// causes before the next instruction. Destroying passes the gates
+    /// <see cref="MoveToGraveyard(ICard, ZoneMoveReason)"/> has.
+    /// </summary>
+    internal static async ValueTask MoveToGraveyardAsync(
+        IReadOnlyList<ICard> cards, ZoneMoveReason reason, ResolutionContext ctx)
+    {
+        if (GameZones(cards, ctx) is { } zones)
+        {
+            var sacrificed = reason == ZoneMoveReason.Sacrifice;
+            await zones.MoveCardsToAsync(
+                cards.Where(card => card.Zone == ZoneType.Battlefield && !SurvivesDestruction(card, reason))
+                    .Select(card => new Services.ZoneMove(card, ZoneType.Graveyard) { Sacrificed = sacrificed })
+                    .ToArray(), ctx).ConfigureAwait(false);
+            return;
+        }
+        foreach (var card in cards) MoveToGraveyard(card, reason);
+    }
+
+    /// <summary>The same for one permanent.</summary>
+    internal static ValueTask MoveToGraveyardAsync(ICard card, ZoneMoveReason reason, ResolutionContext ctx) =>
+        MoveToGraveyardAsync([card], reason, ctx);
+
+    /// <summary>CR 701.8 - destroy <paramref name="card"/>.</summary>
+    internal static ValueTask MoveToGraveyardAsync(ICard card, ResolutionContext ctx) =>
+        MoveToGraveyardAsync([card], ZoneMoveReason.Destroy, ctx);
+
     internal static void DealDamage(object target, int n)
         => DealDamage(target, n, source: null);
 
@@ -403,26 +457,7 @@ public static class OracleSpellBinder
     internal static void MoveToGraveyard(ICard card, ZoneMoveReason reason)
     {
         ArgumentNullException.ThrowIfNull(card);
-
-        var isDestroy = reason == ZoneMoveReason.Destroy
-            || reason == ZoneMoveReason.DestroyNoRegeneration;
-        if (isDestroy && card is Permanent permanent)
-        {
-            // CR 702.12b — indestructible permanents can't be destroyed.
-            // Applies even to "can't be regenerated" wording — the
-            // no-regen rider only suppresses CR 701.15, not indestructible.
-            if (HasIndestructible(permanent)) return;
-
-            // CR 701.15c — consume one regeneration shield (tap + clear
-            // damage) in place of the destroy. Skipped when the destroy
-            // effect explicitly says "can't be regenerated"
-            // (e.g. Wrath of God, Damnation, Terminate).
-            if (reason == ZoneMoveReason.Destroy
-                && permanent.ConsumeRegenerationShield())
-            {
-                return;
-            }
-        }
+        if (SurvivesDestruction(card, reason)) return;
 
         var owner = card.Owner;
 
@@ -448,6 +483,22 @@ public static class OracleSpellBinder
             owner.Zones.Graveyard.AddCard(card);
         }
         card.SetZone(ZoneType.Graveyard);
+    }
+
+    private static bool SurvivesDestruction(ICard card, ZoneMoveReason reason)
+    {
+        if (reason is not (ZoneMoveReason.Destroy or ZoneMoveReason.DestroyNoRegeneration) || card is not Permanent permanent)
+            return false;
+        // CR 702.12b — indestructible permanents can't be destroyed.
+        // Applies even to "can't be regenerated" wording — the
+        // no-regen rider only suppresses CR 701.15, not indestructible.
+        if (HasIndestructible(permanent)) return true;
+
+        // CR 701.15c — consume one regeneration shield (tap + clear
+        // damage) in place of the destroy. Skipped when the destroy
+        // effect explicitly says "can't be regenerated"
+        // (e.g. Wrath of God, Damnation, Terminate).
+        return reason == ZoneMoveReason.Destroy && permanent.ConsumeRegenerationShield();
     }
 
     private static bool HasIndestructible(Permanent permanent)

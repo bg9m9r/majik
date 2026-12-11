@@ -111,9 +111,11 @@ public sealed class ResolutionPaymentRoutingGuardTests
     {
         var code = StripComments(source);
         // The question as a decision. The channel's own files declare the
-        // reason and route it (#4609); they ask nothing.
+        // reason and route it (#4609); they ask nothing. An entry batch reads
+        // the reason to show the answer to the event's later choosers (CR 101.4b).
         if (file is not ("Majik.Core/Decisions/Decision.cs" or "Majik.Core/Decisions/ChannelAgent.cs"
-                or "Majik.Core/Decisions/AgentDecider.cs" or "Majik.Core/Decisions/ChoiceDecisions.cs")
+                or "Majik.Core/Decisions/AgentDecider.cs" or "Majik.Core/Decisions/ChoiceDecisions.cs"
+                or "Majik.Core/Services/EntryBatch.cs")
             && Regex.IsMatch(code, @"DecisionReason\.PayCost\b"))
         {
             return true;

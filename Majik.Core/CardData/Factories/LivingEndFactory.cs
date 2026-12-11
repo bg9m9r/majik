@@ -115,113 +115,31 @@ public static class LivingEndFactory
         TargetRequests: Array.Empty<TargetRequest>(),
         EffectFactory: p => new IEffect[]
         {
-            new Effect("Living End: mass-exile-grave + sac-creatures + mass-reanimate", () =>
+            new Effect("Living End: mass-exile-grave + sac-creatures + mass-reanimate", async rc =>
             {
                 if (p.AllPlayers == null) return;
+                var players = ApnapOrdering.PlayersThisTurn(p.AllPlayers).ToList();
+                var game = zones ?? ZoneServiceRegistry.Get(p.Caster) ?? GameBuilder.BuildDetached().Services.Zones;
 
-                // ---------------------------------------------------------
-                // Step 1: each player exiles all creature cards from their
-                // graveyard. We snapshot the moved cards per player so step 3
-                // can return EXACTLY those — anything dumped into a graveyard
-                // by step 2 (the sacrifices) is excluded by construction.
-                // ---------------------------------------------------------
-                var exiledByPlayer = new Dictionary<Player, List<ICard>>(p.AllPlayers.Count);
-                // #5293 — each step's cards move at the same time (CR 603.10a).
-                using (zones?.Simultaneously())
-                {
-                    foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
-                    {
-                        var creatureCards = player.Zones.Graveyard.GetCards()
-                            .Where(c => c.HasType(CardType.Creature))
-                            .ToList();
+                // Each step's cards move at the same time (CR 603.10a, #5293), and what a
+                // step's departures return is back before the next one (CR 610.3).
 
-                        var moved = new List<ICard>(creatureCards.Count);
-                        foreach (var card in creatureCards)
-                        {
-                            if (zones != null)
-                            {
-                                zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Exile);
-                            }
-                            else
-                            {
-                                player.Zones.Graveyard.RemoveCard(card);
-                                player.Zones.Exile.AddCard(card);
-                                card.SetZone(ZoneType.Exile);
-                            }
-                            moved.Add(card);
-                        }
-                        exiledByPlayer[player] = moved;
-                    }
-                }
+                // Step 1: each player exiles all creature cards from their graveyard. Step 3
+                // returns EXACTLY those: a creature step 2 sacrifices is not among them.
+                var exiled = players.Select(player => (Player: player, Cards: player.Zones.Graveyard.GetCards()
+                    .Where(c => c.HasType(CardType.Creature)).ToList())).ToList();
+                await game.MoveCardsToAsync(
+                    exiled.SelectMany(e => e.Cards).Select(card => new ZoneMove(card, ZoneType.Exile)).ToList(), rc).ConfigureAwait(false);
 
-                // ---------------------------------------------------------
-                // Step 2: each player sacrifices all creatures they control.
-                // Snapshot first — sacrificing during iteration would mutate
-                // the collection. Each sacrificed creature goes to its
-                // owner's graveyard (CR 701.16b). These are NOT picked up
-                // by step 3 because step 1's snapshot was already taken.
-                // ---------------------------------------------------------
-                using (zones?.Simultaneously())
-                {
-                    foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
-                    {
-                        var creatures = player.Zones.Battlefield.GetCards()
-                            .Where(c => c.HasType(CardType.Creature)
-                                     && ReferenceEquals(c.Controller, player))
-                            .ToList();
+                // Step 2: each player sacrifices all creatures they control (CR 701.21a).
+                await game.SacrificeAsync(players.SelectMany(player => player.Zones.Battlefield.GetCards()
+                    .Where(c => c.HasType(CardType.Creature) && ReferenceEquals(c.Controller, player))).ToList(), rc).ConfigureAwait(false);
 
-                        foreach (var creature in creatures)
-                        {
-                            var owner = creature.Owner ?? player;
-                            if (zones != null)
-                            {
-                                // CR 701.21a — a sacrifice, announced as one
-                                // (#5344): sacrifice triggers see each creature.
-                                zones.Sacrifice(creature);
-                            }
-                            else
-                            {
-                                player.Zones.Battlefield.RemoveCard(creature);
-                                owner.Zones.Graveyard.AddCard(creature);
-                                creature.SetZone(ZoneType.Graveyard);
-                            }
-                        }
-                    }
-                }
-
-                // ---------------------------------------------------------
-                // Step 3: each player puts the cards they exiled in step 1
-                // onto the battlefield. Reanimated permanent enters under
-                // the player who exiled it (CR 110.2 — "their battlefield").
-                // ZoneService routing here is what makes ETB triggers fire
-                // (mirrors PR #165 / #174 wiring).
-                // CR 613.7m — they all enter at once, so their timestamps are
-                // in APNAP order whatever order this loop puts them in.
-                // ---------------------------------------------------------
-                using var atOnce = Majik.Core.Game.TimestampAuthority.Of(p.Caster).Together();
-                using var returning = zones?.Simultaneously();
-                foreach (var player in ApnapOrdering.PlayersThisTurn(p.AllPlayers))
-                {
-                    if (!exiledByPlayer.TryGetValue(player, out var cards)) continue;
-                    foreach (var card in cards)
-                    {
-                        // A replacement effect or earlier movement could have
-                        // displaced the card; only re-enter from Exile.
-                        if (card.Zone != ZoneType.Exile) continue;
-
-                        if (zones != null)
-                        {
-                            zones.MoveCard(card, ZoneType.Exile, ZoneType.Battlefield, player);
-                        }
-                        else
-                        {
-                            player.Zones.Exile.RemoveCard(card);
-                            player.Zones.Battlefield.AddCard(card);
-                            card.SetZone(ZoneType.Battlefield);
-                            card.SetController(player);
-                        }
-                    }
-                }
+                // Step 3: each player puts the cards they exiled onto the battlefield under
+                // their own control (CR 110.2). They enter at once, with timestamps in APNAP
+                // order (CR 613.7m). A card moved elsewhere since stays there.
+                await game.MoveCardsToAsync(exiled.SelectMany(e => e.Cards.Where(card => card.Zone == ZoneType.Exile)
+                    .Select(card => new ZoneMove(card, ZoneType.Battlefield, e.Player))).ToList(), rc).ConfigureAwait(false);
             }),
         })
     {

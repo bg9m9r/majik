@@ -354,8 +354,6 @@ public sealed class CombatFlow
     private async Task CleanupAfterDamageAsync(Majik.Core.Game.Game game)
     {
         await game.Services.Triggers.DrainReturnsAsync().ConfigureAwait(false);
-        await _sba.CheckStateBasedActionsAsync(
-            game.Players,
-            game.Players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()).ConfigureAwait(false);
+        await _sba.CheckStateBasedActionsAsync(game.Players).ConfigureAwait(false);
     }
 }

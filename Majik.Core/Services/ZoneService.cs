@@ -76,6 +76,18 @@ public partial class ZoneService
         MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard, controller: null, entersTapped: false, sacrificed: true);
     }
 
+    /// <summary>CR 701.21a, 610.3 - sacrifice <paramref name="cards"/> as one event and make the
+    /// returns it causes. A card that is not on the battlefield is not sacrificed.</summary>
+    internal ValueTask SacrificeAsync(ICard card, ResolutionContext ctx) => SacrificeAsync([card], ctx);
+
+    /// <summary><inheritdoc cref="SacrificeAsync(ICard, ResolutionContext)"/></summary>
+    internal ValueTask SacrificeAsync(IReadOnlyList<ICard> cards, ResolutionContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(cards);
+        return MoveCardsToAsync(cards.Where(card => card.Zone == ZoneType.Battlefield)
+            .Select(card => new ZoneMove(card, ZoneType.Graveyard) { Sacrificed = true }).ToArray(), ctx);
+    }
+
     private void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller, bool entersTapped, bool sacrificed, AuraEntry? auraEntry = null)
     {
         card = Revealed(card);
@@ -153,7 +165,7 @@ public partial class ZoneService
             AuraEntry = auraEntry,
             EntersFlipped = entersFlipped,
         }, fromZone);
-        return intent is null ? ValueTask.CompletedTask : ReplaceAndCommitAsync(intent, ctx);
+        return intent is null ? ValueTask.CompletedTask : MoveTogetherAsync([new(intent)], ctx);
     }
 
     private ZoneMoveIntent? IntentFor(ZoneMove move, ZoneType from)
@@ -165,41 +177,14 @@ public partial class ZoneService
             EntersTapped = move.EntersTapped,
             EntersFlipped = move.EntersFlipped,
             AuraEntry = move.AuraEntry,
+            Sacrificed = move.Sacrificed,
         };
         return move.EntersWith is { } counters ? intent.WithExtraCounter(counters.Type, counters.Amount) : intent;
-    }
-
-    private async ValueTask ReplaceAndCommitAsync(ZoneMoveIntent intent,
-        ResolutionContext ctx, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null, bool drain = true)
-    {
-        if (await PrepareMoveAsync(intent, ctx, direct, onEntered).ConfigureAwait(false) is not { } prepared) return;
-        if (_simultaneous is { } together) together.Add(prepared);
-        else
-        {
-            AnnounceTogether([Commit(prepared)]);
-            if (drain) await ctx.AwaitReturnsAsync().ConfigureAwait(false);
-        }
     }
 
     private ICard? _askingForEntry;
 
     private async ValueTask<PreparedMove?> PrepareMoveAsync(ZoneMoveIntent original, ResolutionContext ctx,
-        (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
-    {
-        var expected = (original.Card as Card)?.Ref;
-        while (true)
-        {
-            try { return await PrepareCurrentMoveAsync(original, ctx, direct, onEntered).ConfigureAwait(false); }
-            catch (EntryBoardChanged)
-            {
-                if (original.Card.Zone != original.FromZone || (original.Card as Card)?.Ref != expected
-                    || RefusedForALeaver(original.Card, original.ToZone, original.Controller))
-                    return null;
-            }
-        }
-    }
-
-    private async ValueTask<PreparedMove?> PrepareCurrentMoveAsync(ZoneMoveIntent original, ResolutionContext ctx,
         (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
     {
         var card = original.Card;
@@ -691,8 +676,21 @@ public partial class ZoneService
     internal ValueTask PutNewObjectOntoBattlefieldAsync(Card obj, Player controller, ResolutionContext ctx,
         ZoneType from, bool entersTapped, AuraEntry? auraEntry, Action<Permanent> onEntered) =>
         NewObjectEntry(obj, controller, from, entersTapped, 0, auraEntry) is { } intent
-            ? ReplaceAndCommitAsync(intent, ctx, ((Zone)controller.Zones.Battlefield, null), onEntered)
+            ? MoveTogetherAsync([new(intent, ((Zone)controller.Zones.Battlefield, null), onEntered)], ctx)
             : ValueTask.CompletedTask;
+
+    /// <summary>Rule 111.1. New objects created by one instruction enter as one event.</summary>
+    internal ValueTask PutNewObjectsOntoBattlefieldAsync(IReadOnlyList<NewEntry> entries, ResolutionContext ctx, bool entersTapped,
+        AuraEntry? auraEntry, Action<Permanent> onEntered)
+    {
+        var planned = new List<PlannedMove>(entries.Count);
+        foreach (var (obj, controller) in entries)
+            if (NewObjectEntry(obj, controller, ZoneType.None, entersTapped, 0, auraEntry) is { } intent)
+                planned.Add(new(intent, ((Zone)controller.Zones.Battlefield, null), onEntered));
+        return MoveTogetherAsync(planned, ctx);
+    }
+
+    internal readonly record struct NewEntry(Card Object, Player Controller);
 
     private ZoneMoveIntent? NewObjectEntry(Card obj, Player controller, ZoneType from, bool entersTapped, int plusOneCounters, AuraEntry? auraEntry)
     {
@@ -805,6 +803,17 @@ public partial class ZoneService
         }
 
         await zones.MoveCardAsync(card, card.Zone, ZoneType.Battlefield, ctx, controller, tapped).ConfigureAwait(false);
+    }
+
+    /// <summary>The same for several cards, which enter at the same time (CR 101.4, 613.7m).
+    /// Each names its controller.</summary>
+    public static ValueTask PutOntoBattlefieldAsync(
+        IReadOnlyList<ZoneMove> entries, ResolutionContext ctx, ZoneService? zones = null)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        if (entries.Count == 0) return ValueTask.CompletedTask;
+        zones ??= ZoneServiceRegistry.Get(entries[0].Controller) ?? Game.GameBuilder.BuildDetached().Services.Zones;
+        return zones.MoveCardsToAsync(entries, ctx);
     }
 
     /// <summary>Diagnostics (#3929): a replacement that needs a choice met a

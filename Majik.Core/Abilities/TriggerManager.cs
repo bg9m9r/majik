@@ -290,7 +290,33 @@ public class TriggerManager
             departed.ReturnsOnDeparture = null;
             (returns ??= []).AddRange(release);
         }
-        if (returns is not null) _returns.Enqueue(returns);
+        if (returns is null) return;
+        _returns.Enqueue(returns);
+        if (ActionBeforeReturn is not null) _owedBy = new System.Diagnostics.StackTrace();
+    }
+
+    private int _returning;
+    private System.Diagnostics.StackTrace? _owedBy;
+
+    /// <summary>
+    /// CR 610.3 - a game action started while the immediate return of an earlier departure
+    /// was still owed: what began, and where the departure was made. The awaited move makes
+    /// its returns itself, so this can only come from a synchronous departure with a later
+    /// instruction. The test harness fails a game on it.
+    /// </summary>
+    internal event Action<string, System.Diagnostics.StackTrace?>? ActionBeforeReturn;
+
+    private void NoteActionBeforeReturn(string action)
+    {
+        if (_returns.Count != 0 && _returning == 0) ActionBeforeReturn?.Invoke(action, _owedBy);
+    }
+
+    /// <summary>A checkpoint of the game (a pass of state-based actions, triggers going onto
+    /// the stack) begins: whatever is still owed comes first.</summary>
+    internal ValueTask SettleReturnsAsync(string checkpoint, CancellationToken ct)
+    {
+        NoteActionBeforeReturn(checkpoint);
+        return DrainReturnsAsync(ct: ct);
     }
 
     /// <summary>CR 610.3d. The producer awaits the consequences after publishing the complete event.</summary>
@@ -302,9 +328,15 @@ public class TriggerManager
             if (pending.Length == 0) continue;
             var owner = pending[0].Owner;
             var zones = ZoneServiceRegistry.Get(owner) ?? Game.GameBuilder.BuildDetached().Services.Zones;
-            var context = ctx ?? ResolutionContext.For(owner, null, ReturnView?.Invoke(owner), chosenTargets: null, ct);
+            var context = ctx is { Controller: not null } ? ctx
+                : ResolutionContext.For(owner, null, ReturnView?.Invoke(owner), chosenTargets: null, ctx?.Ct ?? ct);
             context.Ct.ThrowIfCancellationRequested();
-            await zones.CommitReturnsAsync(pending.Select(hold => hold.Move).ToArray(), context).ConfigureAwait(false);
+            _returning++;
+            try
+            {
+                await zones.CommitReturnsAsync(pending.Select(hold => hold.Move).ToArray(), context).ConfigureAwait(false);
+            }
+            finally { _returning--; }
         }
     }
 
@@ -684,10 +716,7 @@ public class TriggerManager
         if (activePlayer == null) throw new ArgumentNullException(nameof(activePlayer));
         if (agents == null) throw new ArgumentNullException(nameof(agents));
 
-#if DEBUG
-        if (_returns.Count != 0)
-            throw new InvalidOperationException("A departure has pending returns at the trigger checkpoint.");
-#endif
+        NoteActionBeforeReturn("triggered abilities go onto the stack");
 
         if (_pending.Count == 0)
         {
@@ -943,6 +972,10 @@ public class TriggerManager
             if (_onAnotherTriggering > 0) EvaluateTriggers(e);
             return;
         }
+
+        if (_returns.Count != 0 && e is CardMovedEvent or CardDrawnEvent or LifeChangedEvent
+                or Majik.Core.Domain.DomainEvents.DamageDealtEvent)
+            NoteActionBeforeReturn(e is CardMovedEvent m ? $"{m.Card.Name} moves {m.FromZone} -> {m.ToZone}" : e.GetType().Name);
 
         // CR 610.3: a resolved exile ends when its source object leaves, independently
         // of the abilities it had when the move was announced.

@@ -73,25 +73,13 @@ public static class DayOfJudgmentFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName}: destroy all creatures.", () =>
-            {
+            new Effect($"{CardName}: destroy all creatures.", rc =>
                 // CR 701.7, 603.10a — they are destroyed at the same time (#5293).
-                using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(allPlayers);
-                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
-                {
-                    var creatures = pl.Zones.Battlefield.GetCards()
-                        .Creatures()
-                        .ToList();
-                    foreach (var c in creatures)
-                    {
-                        // Day of Judgment: plain "Destroy all creatures" —
-                        // CR 701.7 destroy effect with NO "can't be
-                        // regenerated" rider. Regen shields apply
-                        // (ZoneMoveReason.Destroy honours them).
-                        OracleSpellBinder.MoveToGraveyard(c, Majik.Core.Zones.ZoneMoveReason.Destroy);
-                    }
-                }
-            }),
+                // Plain "Destroy all creatures": no "can't be regenerated" rider.
+                OracleSpellBinder.MoveToGraveyardAsync(
+                    ApnapOrdering.PlayersThisTurn(allPlayers)
+                        .SelectMany(pl => pl.Zones.Battlefield.GetCards().Creatures()).ToList(),
+                    Majik.Core.Zones.ZoneMoveReason.Destroy, rc)),
         };
     }
 }

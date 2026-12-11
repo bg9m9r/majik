@@ -6,11 +6,14 @@ using Majik.Core.Zones;
 namespace Majik.Core.Services;
 
 /// <summary>Choices and payments prepared for one simultaneous move (CR 101.4, 614.12b).</summary>
-internal sealed class EntryBatch
+/// <param name="given">The answers of this event's choosers, kept while the board it enters changes.</param>
+internal sealed class EntryBatch(EntryAnswers given)
 {
     private readonly List<(Player Chooser, string Label)> _publicAnswers = [];
     private readonly Dictionary<Player, int> _reservedLife = [];
     private readonly List<(Player Player, Action Commit)> _payments = [];
+
+    private EntryAnswers Given => given;
 
     public static IDecisions ForDecision(EntryBatch? batch, IDecisions decisions, ICard entrant) =>
         new DuringPreparation(batch, decisions, entrant);
@@ -61,9 +64,14 @@ internal sealed class EntryBatch
                 {
                     Request = declared.Request with { Description = offered.Context.Prompt },
                 });
-            var response = await AskUntilConcessionAsync(offered, ct).ConfigureAwait(false);
-            if (batch is not null && IsPublic(entrant) && PublicAnswer(decision, response) is { } label)
-                batch._publicAnswers.Add((chooser, $"{chooser.Name} chose {label} for {entrant.Name}"));
+            // A choice already made for this event stands while it is still legal.
+            if (batch is null || !batch.Given.TryKeep(decision, entrant, out var response))
+            {
+                response = await AskUntilConcessionAsync(offered, ct).ConfigureAwait(false);
+                batch?.Given.Note(decision, entrant, response);
+            }
+            if (batch is not null && PublicAnswer(decision, response) is { } label)
+                batch._publicAnswers.Add((chooser, $"{chooser.Name} {label}"));
             return response;
         }
 
@@ -90,12 +98,35 @@ internal sealed class EntryBatch
             throw new EntryBoardChanged();
         }
 
-        private static string? PublicAnswer(Decision decision, object? response) => (decision, response) switch
+        // Rule 101.4b. A later chooser knows every public choice made before: what was
+        // chosen for a public object, and an action everybody sees (life paid, a card
+        // revealed) also for an object whose identity is still hidden (101.4a).
+        private string? PublicAnswer(Decision decision, object? response)
+        {
+            if (PublicAction(decision, response) is { } action)
+                return $"chose {action} for {(IsPublic(entrant) ? entrant.Name : "a hidden card")}";
+            if (!IsPublic(entrant)) return null;
+            return Chosen(decision, response) is { } label ? $"chose {label} for {entrant.Name}" : null;
+        }
+
+        private string Public(string prompt) => IsPublic(entrant) ? prompt : prompt.Replace(entrant.Name, "it");
+
+        private string? PublicAction(Decision decision, object? response) => (decision, response) switch
+        {
+            (YesNo { Offer: not null } or YesNo { Context.Reason: DecisionReason.AsEnters or DecisionReason.PayCost }, bool yes) =>
+                $"{(yes ? "yes" : "no")} to \"{Public(decision.Context.Prompt)}\"",
+            (ChooseOne<ICard> { Context.Reason: DecisionReason.RevealFromHand }, ICard card) => $"to reveal {card.Name}",
+            (ChooseOne<ICard> { Context.Reason: DecisionReason.RevealFromHand }, null) => "not to reveal a card",
+            _ => null,
+        };
+
+        private static string? Chosen(Decision decision, object? response) => (decision, response) switch
         {
             (ChooseOne<ICard> pick, ICard card)
                 when pick.Context.Reason == DecisionReason.FromPile && IsPublic(card) => card.Name,
             (ChooseOne<ICard> pick, null) when pick.Context.Reason == DecisionReason.FromPile
                 && pick.Options.All(IsPublic) => "no card",
+            (YesNo, bool yes) => $"{(yes ? "yes" : "no")} to \"{decision.Context.Prompt}\"",
             (ChooseOne<Player>, Player player) => player.Name,
             (ChooseOption options, IReadOnlyList<int> indexes) => string.Join(", ", indexes.Select(index => options.Options[index])),
             (ChooseNumber, int number) => number.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -109,6 +140,52 @@ internal sealed class EntryBatch
         private static bool IsPublic(ICard card) =>
             (card.Zone is ZoneType.Battlefield or ZoneType.Graveyard or ZoneType.Stack or ZoneType.Command or ZoneType.Exile)
             && card is not Card { IsExiledFaceDown: true } and not Permanent { IsFaceDown: true };
+    }
+}
+
+/// <summary>
+/// The answers given while one event is being prepared. Nothing prepared is final
+/// until the event commits: when a player leaves during a question, every entry of the
+/// event is prepared again against the new board, an answer that is still legal there is
+/// taken again and only the others are asked (CR 614.12, 800.4).
+/// </summary>
+internal sealed class EntryAnswers
+{
+    private sealed record Given(Player Chooser, ICard Entrant, Type Kind, DecisionReason Reason, string? Source,
+        object? Answer, IReadOnlyList<string>? Options);
+
+    private List<Given> _earlier = [];
+    private List<Given> _given = [];
+
+    /// <summary>The event is prepared again: its answers so far are offered first.</summary>
+    public void PrepareAgain()
+    {
+        _given.AddRange(_earlier);
+        _earlier = _given;
+        _given = [];
+    }
+
+    public void Note(Decision decision, ICard entrant, object? answer) =>
+        _given.Add(new(decision.For, entrant, decision.GetType(), decision.Context.Reason, decision.Context.SourceName,
+            answer, (decision as ChooseOption)?.Options));
+
+    public bool TryKeep<T>(Decision<T> decision, ICard entrant, out T answer)
+    {
+        answer = default!;
+        var index = _earlier.FindIndex(given => ReferenceEquals(given.Chooser, decision.For)
+            && ReferenceEquals(given.Entrant, entrant) && given.Kind == decision.GetType()
+            && given.Reason == decision.Context.Reason && given.Source == decision.Context.SourceName);
+        if (index < 0) return false;
+        var kept = _earlier[index];
+        _earlier.RemoveAt(index);
+        // An option is the thing it names, not its place in a list that may have changed.
+        var value = kept.Options is { } before && (Decision)decision is ChooseOption now
+            ? ((IReadOnlyList<int>)kept.Answer!).Select(i => now.Options.ToList().IndexOf(before[i])).ToList()
+            : kept.Answer;
+        if (value is not T && value is not null || !decision.Check((T)value!).IsLegal) return false;
+        answer = (T)value!;
+        _given.Add(kept with { Answer = value, Options = (decision as ChooseOption)?.Options });
+        return true;
     }
 }
 
