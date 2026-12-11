@@ -1,3 +1,5 @@
+using Majik.Core.Abilities;
+
 namespace Majik.Core.Events;
 
 /// <summary>
@@ -8,6 +10,12 @@ namespace Majik.Core.Events;
 /// </summary>
 public sealed class SimultaneousMoves
 {
+    private HashSet<ITriggeredAbility>? _fired;
+
+    // CR 603.2c. Each one-or-more ability fires once for this event.
+    internal bool FirstOccurrenceOf(ITriggeredAbility ability) =>
+        (_fired ??= new(ReferenceEqualityComparer.Instance)).Add(ability);
+
     internal SimultaneousMoves(IReadOnlyList<CardMovedEvent> moves) => Moves = moves;
 
     /// <summary>Every move of the event, in the order they are announced.</summary>

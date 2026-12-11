@@ -14,12 +14,8 @@ public interface IBatchedTriggerCondition : ITriggerCondition
 /// <summary>
 /// "Whenever one or more [objects] [leave / enter / are put into a zone]"
 /// (CR 603.2c). Wraps the per-object condition; the engine publishes one
-/// event per moved object, so the <see cref="TriggerManager"/> folds every
-/// match that arrives while an earlier firing of the same ability is still
-/// waiting to go on the stack (nothing has had priority in between, so it is
-/// one event: a graveyard exiled, a hand discarded, a mill) into that firing.
-/// Matches made after the earlier firing went on the stack are separate events
-/// and trigger again.
+/// occurrence per moved object. Occurrences carrying the same simultaneous-move
+/// marker give the ability one firing, even if other events intervene during publication.
 /// </summary>
 public sealed class BatchedTriggerCondition : IBatchedTriggerCondition
 {

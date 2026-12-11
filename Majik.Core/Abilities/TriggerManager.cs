@@ -626,11 +626,19 @@ public class TriggerManager
     private void PublishMatch(TriggerMatch match, bool zoneMatch = false)
     {
         var ability = match.Ability;
+        if (ability.Condition is IBatchedTriggerCondition)
+        {
+            var batch = match.Event switch
+            {
+                CardMovedEvent move => move.Simultaneous,
+                PermanentSacrificedEvent sacrifice => sacrifice.Move?.Simultaneous,
+                _ => null,
+            };
+            if (batch is not null && !batch.FirstOccurrenceOf(ability)) return;
+        }
         ITriggeredAbility firing = ability;
         if (ability is TriggeredAbility registered)
         {
-            if (registered.Condition is IBatchedTriggerCondition
-                && _pending.Any(p => p is TriggeredAbility pending && pending.IsFiringOf(registered))) return;
             var trigger = IsUnresolved(registered) ? registered.NewFiring() : registered;
             trigger.RestoreFiring(match.Values);
             trigger.RestoreSourceObject(match.Source.Object);
