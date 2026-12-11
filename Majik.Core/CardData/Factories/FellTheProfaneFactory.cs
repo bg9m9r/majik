@@ -120,7 +120,7 @@ public static class FellTheProfaneFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature or planeswalker",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target) return;
@@ -130,9 +130,9 @@ public static class FellTheProfaneFactory
 
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // cancels; regeneration shields (CR 701.15) consumed.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.Destroy);
+                                Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             });

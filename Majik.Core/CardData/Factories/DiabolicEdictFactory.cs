@@ -155,11 +155,11 @@ public static class DiabolicEdictFactory
                         // overload preserves legacy posture.
                         if (eventBus != null)
                         {
-                            Fx.Sacrifice(pick);
+                            await Fx.SacrificeAsync(pick, _).ConfigureAwait(false);
                         }
                         else
                         {
-                            Fx.Sacrifice(pick);
+                            await Fx.SacrificeAsync(pick, _).ConfigureAwait(false);
                         }
                     }),
                 };

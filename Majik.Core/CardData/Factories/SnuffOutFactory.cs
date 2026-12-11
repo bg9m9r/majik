@@ -117,7 +117,7 @@ public static class SnuffOutFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target nonblack creature (can't be regenerated)",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
@@ -130,9 +130,9 @@ public static class SnuffOutFactory
                             // regenerated". Indestructible (CR 702.12b) still
                             // cancels the destroy; any regeneration shield is
                             // bypassed (DestroyNoRegeneration).
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration);
+                                Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                         }),
                 };
             });

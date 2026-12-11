@@ -140,7 +140,7 @@ public static class HardEvidenceFactory
                 {
                     new Effect(
                         $"{CardName}: bounce target creature",
-                        () => ResolveBounce(raw, zoneService)),
+                        async rc => await ResolveBounceAsync(raw, zoneService, rc).ConfigureAwait(false)),
                     new Effect(
                         $"{CardName}: investigate (create a Clue)",
                         () => Majik.Core.Primitives.Fx.Investigate(caster)),
@@ -155,7 +155,7 @@ public static class HardEvidenceFactory
     /// Resolution-time guard (CR 608.2b) ensures the target is still a
     /// creature on the battlefield.
     /// </summary>
-    private static void ResolveBounce(object raw, ZoneService? zoneService)
+    private static async ValueTask ResolveBounceAsync(object raw, ZoneService? zoneService, ResolutionContext rc)
     {
         if (raw is not Card target) return;
         if (target.Zone != ZoneType.Battlefield) return;
@@ -171,7 +171,7 @@ public static class HardEvidenceFactory
 
         if (zoneService != null)
         {
-            zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+            await zoneService.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
         }
         else
         {

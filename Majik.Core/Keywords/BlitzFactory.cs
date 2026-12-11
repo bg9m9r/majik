@@ -113,9 +113,9 @@ public static class BlitzFactory
         // ---- Rider 3: sacrifice at the beginning of the next end step. ----
         // CR 603.7 — one-shot delayed triggered ability.
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"Blitz — sacrifice {creature.Name} at the beginning of the next end step (CR 702.152b)",
-            ctx =>
+            async ctx =>
             {
                 if (creature.Zone != ZoneType.Battlefield) return;
                 var battlefield = creature.Controller?.Zones.Battlefield;
@@ -129,8 +129,8 @@ public static class BlitzFactory
                 var graveyardOwner = creature.Owner ?? bfPlayer;
                 if (ResolvingGame.Zones(ctx, zoneService) is { } zonesInPlay)
                 {
-                    zonesInPlay.MoveCard(
-                        creature, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
+                    await zonesInPlay.MoveCardAsync(
+                        creature, ZoneType.Battlefield, ZoneType.Graveyard, ctx, bfPlayer).ConfigureAwait(false);
                 }
                 else
                 {

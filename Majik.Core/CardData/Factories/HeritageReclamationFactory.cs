@@ -181,7 +181,7 @@ public static class HeritageReclamationFactory
         Func<object, object> resolver,
         int modeSlot,
         CardType requiredType) =>
-        new Effect($"Heritage Reclamation — destroy target {requiredType.ToString().ToLowerInvariant()}", () =>
+        new Effect($"Heritage Reclamation — destroy target {requiredType.ToString().ToLowerInvariant()}", async rc =>
         {
             if (p.Targets.Count <= modeSlot) return;
             var slot = p.Targets[modeSlot];
@@ -196,14 +196,14 @@ public static class HeritageReclamationFactory
             if (!card.HasType(requiredType)) return;
 
             // CR 701.7 — Destroy through the indestructible/regeneration gate.
-            Fx.MoveToGraveyard(card, ZoneMoveReason.Destroy);
+            await Fx.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 
     private static IEffect BuildExileDrawEffect(
         Player caster,
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect("Heritage Reclamation — exile up to one target graveyard card; draw a card", () =>
+        new Effect("Heritage Reclamation — exile up to one target graveyard card; draw a card", async rc =>
         {
             // CR 115.1b — "up to one target": exile the chosen card if one was
             // picked and is still legal (CR 608.2b — still in a graveyard).
@@ -216,7 +216,7 @@ public static class HeritageReclamationFactory
                     if (resolved is ICard card && card.Zone == ZoneType.Graveyard)
                     {
                         // CR 701.21 — exile (bypasses Indestructible / regen).
-                        Fx.MoveToExile(card);
+                        await Fx.MoveToExileAsync(card, rc).ConfigureAwait(false);
                     }
                 }
             }

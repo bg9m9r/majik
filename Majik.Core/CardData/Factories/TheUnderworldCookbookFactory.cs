@@ -178,16 +178,16 @@ public static class TheUnderworldCookbookFactory
     {
         ActivatedAbility? ability = null;
 
-        var returnEffect = Effect.WithContext(
+        var returnEffect = new Effect(
             $"{CardName}: sacrifice ~ and return target creature card from your graveyard to your hand",
-            rc =>
+            async rc =>
             {
                 var controller = card.Controller ?? owner;
                 // CR 701.16 — pay the sacrifice as part of the effect body so
                 // behaviour is observable even when the generic
                 // AdditionalCost.Sacrifice payment is a no-op stub (same
                 // posture as RenegadeMapFactory / ExpeditionMapFactory).
-                SacrificeSelf(card, owner, controller, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(card, owner, controller, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
                 ResolveGraveyardReturn(controller, ability);
             });
 
@@ -217,7 +217,7 @@ public static class TheUnderworldCookbookFactory
     /// owner's graveyard. Idempotent. Mirrors the closure used by
     /// <see cref="RenegadeMapFactory"/>.
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, Player controller, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, Player controller, IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 
@@ -227,7 +227,7 @@ public static class TheUnderworldCookbookFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(card);
+            await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
             return;
         }
 

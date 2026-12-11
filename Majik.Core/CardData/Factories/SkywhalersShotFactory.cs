@@ -108,7 +108,7 @@ public static class SkywhalersShotFactory
                                 // regenerated" rider on Skywhaler's Shot). Active
                                 // regeneration shields (CR 701.15) are consumed as
                                 // normal; indestructible (CR 702.12) still cancels.
-                                OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                                await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
                             }
 
                             // CR 608.2e step 2 / CR 701.22 — Scry 1 for the caster.

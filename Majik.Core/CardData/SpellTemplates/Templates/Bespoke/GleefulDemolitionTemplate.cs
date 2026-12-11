@@ -116,7 +116,7 @@ public sealed class GleefulDemolitionTemplate : ISpellTemplate
             TargetRequests: new[] { targetRequest },
             EffectFactory: p => new IEffect[]
             {
-                Effect.WithContext("Gleeful Demolition: destroy target artifact (+ own-artifact Goblins)", rc =>
+                new Effect("Gleeful Demolition: destroy target artifact (+ own-artifact Goblins)", async rc =>
                 {
                     var youPlayer = rc.YouOf(caster);
                     if (p.Targets.Count == 0 || p.Targets[0].Count == 0) return;
@@ -136,7 +136,7 @@ public sealed class GleefulDemolitionTemplate : ISpellTemplate
                     // CR 701.7 — Destroy. Indestructible (CR 702.12) /
                     // regeneration (CR 701.15) honoured by the Destroy-reason
                     // gate in MoveToGraveyard.
-                    OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                    await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
 
                     if (controlledByCaster)
                     {

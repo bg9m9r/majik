@@ -211,7 +211,7 @@ public static class DecreeOfPainFactory
         {
             new Effect(
                 $"{CardName}: destroy all creatures (no regen) + each controller discards 1 per kill",
-                () =>
+                async rc =>
                 {
                     // Snapshot every battlefield up front + capture each
                     // creature's controller (CR 112.7a — controller is
@@ -232,9 +232,9 @@ public static class DecreeOfPainFactory
                     // still cancels per CR 702.12b; regen shield is bypassed).
                     foreach (var (creature, _) in pairs)
                     {
-                        OracleSpellBinder.MoveToGraveyard(
+                        await OracleSpellBinder.MoveToGraveyardAsync(
                             creature,
-                            Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration);
+                            Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                     }
 
                     // Per-kill discard. Only count creatures that

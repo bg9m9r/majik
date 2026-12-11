@@ -116,7 +116,7 @@ public static class MoltenRainFactory
                 return new IEffect[]
                 {
                     Fx.Inline($"{CardName}: destroy target land; if nonbasic deal {Damage} to its controller",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // Target must still be a land on the battlefield.
@@ -137,9 +137,9 @@ public static class MoltenRainFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12) and
                             // regeneration (CR 701.15) handled via the
                             // Destroy-reason gate in MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.Destroy);
+                                ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
 
                             // CR 119 — "If that land was nonbasic, Molten Rain
                             // deals 2 damage to the land's controller." Both

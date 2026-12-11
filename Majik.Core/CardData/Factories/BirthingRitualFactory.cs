@@ -242,7 +242,7 @@ public static class BirthingRitualFactory
 
             // CR 701.16 — sacrifice. Bypasses Indestructible per CR 702.12b.
             // Same routing as Ajani Nacatl Pariah / All Is Dust.
-            OracleSpellBinder.MoveToGraveyard(sacrificed, ZoneMoveReason.Sacrifice);
+            await OracleSpellBinder.MoveToGraveyardAsync(sacrificed, ZoneMoveReason.Sacrifice, ctx).ConfigureAwait(false);
         }
 
         // 4. If a sacrifice happened, prompt for the "may put a creature

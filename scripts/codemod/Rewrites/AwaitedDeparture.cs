@@ -54,8 +54,8 @@ public sealed class AwaitedDeparture : Rewrite
                     file.Skipped(call, "outside a method");
                     continue;
                 }
-                if (function is MethodDeclarationSyntax own && Departures.ContainsKey(own.Identifier.Text)
-                    && file.Model.GetDeclaredSymbol(own) is { } self && IsHelper(self)) continue; // the helper itself
+                if (function is MethodDeclarationSyntax own
+                    && file.Model.GetDeclaredSymbol(own) is { } self && IsHelper(self)) continue; // the helper itself, or its awaited form outside a game
                 if (call.Ancestors().TakeWhile(a => a != function).Any(InOneEvent))
                 {
                     file.Skipped(call, "in a simultaneous scope: name every card in one awaited move");
@@ -92,11 +92,11 @@ public sealed class AwaitedDeparture : Rewrite
                 .Any(s => s.UsingKeyword != default && s.ToString().Contains("Simultaneously"));
 
         private static bool IsHelper(IMethodSymbol method) =>
-            Departures.TryGetValue(method.Name, out var known) && known.Types.Contains(method.ContainingType.ToDisplayString());
+            Departures.TryGetValue(method.Name.EndsWith("Async", StringComparison.Ordinal) ? method.Name[..^5] : method.Name, out var known) && known.Types.Contains(method.ContainingType.ToDisplayString());
 
         private static bool IsDeparture(IMethodSymbol method, InvocationExpressionSyntax call)
         {
-            if (!IsHelper(method)) return false;
+            if (!Departures.ContainsKey(method.Name) || !IsHelper(method)) return false;
             if (method.Name is not ("MoveCard" or "MoveCardTo")) return true;
             return Zone(method, call, "toZone") != "Battlefield" && Zone(method, call, "fromZone") is null or "Battlefield";
         }
@@ -372,7 +372,8 @@ public sealed class AwaitedDeparture : Rewrite
                 var callee = used.Parent is MemberAccessExpressionSyntax member && member.Name == used ? (ExpressionSyntax)member : used;
                 if (callee.Parent is not InvocationExpressionSyntax call || call.Expression != callee) return Refuse("used as a method group");
                 if (Enclosing(call) is not { } caller) return Refuse("called outside a method");
-                var outer = Convert(caller);
+                // A method that was awaited already only needs the resolution from its caller.
+                var outer = wasAsync && ContextOf(caller) is { } given ? new Conversion(given, []) : Convert(caller);
                 if (outer.Refused is { } why) return Refuse("called in " + why.Replace("called in ", ""));
                 edits.AddRange(outer.Edits);
                 if (wasAsync)

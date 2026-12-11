@@ -97,7 +97,7 @@ public static class RepelCalamityFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature with power or toughness 4 or greater",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Creature target) return;
@@ -109,9 +109,9 @@ public static class RepelCalamityFactory
                             // shields are consumed, not bypassed — Repel
                             // Calamity has no "can't be regenerated" rider).
                             // Indestructible (CR 702.12) still cancels.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.Destroy);
+                                ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             });

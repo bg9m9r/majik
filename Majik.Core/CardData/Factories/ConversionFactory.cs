@@ -118,7 +118,7 @@ public static class ConversionFactory
             ManaCost.Parse("{W}{W}"),
             // CR 603.3a, 701.21a (#4225) — the ability's controller sacrifices
             // it, only if they still control it, through the zone service.
-            consequence: (rc, you) => Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, abilitySource, you),
+            consequence: async (rc, you) => await Majik.Core.Primitives.Fx.SacrificeIfYouControlAsync(rc, abilitySource, you).ConfigureAwait(false),
             promptText: "Pay {W}{W} to keep Conversion?",
             guard: () => abilitySource.Zone == ZoneType.Battlefield,
             ifUnpaid: Majik.Core.Players.Agents.UnpaidConsequence.SacrificePermanent,

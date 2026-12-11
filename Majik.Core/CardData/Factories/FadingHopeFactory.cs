@@ -112,7 +112,7 @@ public static class FadingHopeFactory
         // CR 701.10 — return to owner's hand.
         if (zoneService != null)
         {
-            zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+            await zoneService.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, ctx).ConfigureAwait(false);
         }
         else
         {

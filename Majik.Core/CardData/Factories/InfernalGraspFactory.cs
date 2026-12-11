@@ -95,7 +95,7 @@ public static class InfernalGraspFactory
                 var resolved = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    Fx.Inline($"{CardName}: destroy target creature, you lose {LifeLoss} life", () =>
+                    Fx.Inline($"{CardName}: destroy target creature, you lose {LifeLoss} life", async rc =>
                     {
                         // CR 608.2e step 1 — Destroy target creature.
                         // CR 608.2b — resolution-time legality re-check; an
@@ -105,7 +105,7 @@ public static class InfernalGraspFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) honoured via the
                             // Destroy-reason gate in MoveToGraveyard.
-                            Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                            await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }
 
                         // CR 608.2e step 2 / CR 119.3 — "You lose 2 life."

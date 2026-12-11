@@ -138,9 +138,9 @@ public static class MoggFanaticFactory
         // Spellbomb).
         // ----------------------------------------------------------------
         ActivatedAbility? pingAbility = null;
-        var pingEffect = Effect.WithContext(
+        var pingEffect = new Effect(
             $"{CardName}: 1 damage to any target + sac self",
-            rc =>
+            async rc =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Sacrifice payment — battlefield → owner's graveyard.
@@ -156,8 +156,8 @@ public static class MoggFanaticFactory
                     // overload when a bus is wired so PermanentSacrificedEvent
                     // fires crediting the controller; bus-less = move only.
                     var controller = abilitySource.Controller ?? owner;
-                    if (eventBusInPlay != null) Fx.Sacrifice(abilitySource);
-                    else Fx.Sacrifice(abilitySource);
+                    if (eventBusInPlay != null) await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
+                    else await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 if (pingAbility != null

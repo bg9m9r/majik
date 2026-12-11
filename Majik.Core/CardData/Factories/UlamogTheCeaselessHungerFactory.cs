@@ -127,38 +127,18 @@ public static class UlamogTheCeaselessHungerFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) => ReferenceEquals(e.Spell.Card, abilitySource));
 
-        var castEffect = Effect.WithContext(
+        var castEffect = new Effect(
             $"{CardName}: exile two target permanents (cast trigger)",
-            rc =>
+            async rc =>
             {
-                var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 if (castTrigger == null) return;
                 var chosen = castTrigger.ChosenTargets;
                 if (chosen.Count == 0) return;
 
-                foreach (var raw in chosen[0])
-                {
-                    if (raw is not Card permCard) continue;
-                    // CR 608.2b — illegal-on-resolution check: target must
-                    // still be on the battlefield.
-                    if (permCard.Zone != ZoneType.Battlefield) continue;
-
-                    // CR 701.21 — exile is NOT a destroy effect (CR 702.12b
-                    // — indestructible doesn't gate exile). Route through
-                    // ZoneService when supplied so CardMovedEvent fires.
-                    if (zonesInPlay != null)
-                    {
-                        zonesInPlay.MoveCard(permCard, ZoneType.Battlefield, ZoneType.Exile);
-                    }
-                    else
-                    {
-                        var permController = permCard.Controller ?? permCard.Owner;
-                        permController?.Zones.Battlefield.RemoveCard(permCard);
-                        var exileOwner = permCard.Owner ?? owner;
-                        exileOwner.Zones.Exile.AddCard(permCard);
-                        permCard.SetZone(ZoneType.Exile);
-                    }
-                }
+                // CR 608.2b — a target no longer on the battlefield is not exiled.
+                // CR 701.13 — exile is not a destroy effect (CR 702.12b); both go together.
+                await Primitives.Fx.MoveToExileAsync(
+                    chosen[0].OfType<ICard>().Where(card => card.Zone == ZoneType.Battlefield).ToList(), rc).ConfigureAwait(false);
             });
 
         castTrigger = new TriggeredAbility(

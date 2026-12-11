@@ -235,7 +235,7 @@ public static class CrimePunishmentFactory
         {
             new Effect(
                 $"{CardName} (Punishment): destroy each artifact, creature, and enchantment with mana value {x}.",
-                () =>
+                async rc =>
                 {
                     // Snapshot every battlefield up front — MoveToGraveyard
                     // mutates the source zone in place. HashSet dedupe so a
@@ -256,13 +256,15 @@ public static class CrimePunishmentFactory
                         }
                     }
 
+                    var leaving = new List<ICard>();
                     foreach (var v in victims)
                     {
                         // CR 701.7 — destroy. Indestructible (CR 702.12) /
                         // regeneration (CR 701.15) honoured via the
                         // Destroy-reason gate.
-                        OracleSpellBinder.MoveToGraveyard(v, ZoneMoveReason.Destroy);
+                        leaving.Add(v);
                     }
+                    await OracleSpellBinder.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }),
         };
     }

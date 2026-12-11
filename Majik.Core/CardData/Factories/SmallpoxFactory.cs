@@ -203,7 +203,7 @@ public static class SmallpoxFactory
         foreach (var (_, pick) in chosen)
         {
             // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
-            if (pick is not null && pick.Zone == ZoneType.Battlefield) Fx.Sacrifice(pick);
+            if (pick is not null && pick.Zone == ZoneType.Battlefield) await Fx.SacrificeAsync(pick, rc).ConfigureAwait(false);
         }
     }
 }

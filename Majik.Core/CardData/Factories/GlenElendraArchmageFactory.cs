@@ -122,9 +122,9 @@ public static class GlenElendraArchmageFactory
         // ----------------------------------------------------------------
         ActivatedAbility? ability = null;
 
-        var counterEffect = Effect.WithContext(
+        var counterEffect = new Effect(
             $"{CardName} — sacrifice self, then counter target noncreature spell",
-            rc =>
+            async rc =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 var stackInPlay = ResolvingGame.Stack(rc, stack);
@@ -135,8 +135,8 @@ public static class GlenElendraArchmageFactory
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     var controller = abilitySource.Controller ?? owner;
-                    if (eventBusInPlay != null) Fx.Sacrifice(abilitySource);
-                    else Fx.Sacrifice(abilitySource);
+                    if (eventBusInPlay != null) await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
+                    else await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // ---- Counter target noncreature spell ----

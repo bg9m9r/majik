@@ -165,15 +165,15 @@ public static class EchoingTruthFactory
                     new Effect(
                         $"{CardName}: return target nonland permanent and all "
                         + "other permanents with the same name to their owners' hands",
-                        () => Resolve(resolved, players, zoneService)),
+                        async rc => await ResolveAsync(resolved, players, zoneService, rc).ConfigureAwait(false)),
                 };
             });
     }
 
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         object resolved,
         IReadOnlyList<Player> allPlayers,
-        ZoneService? zoneService)
+        ZoneService? zoneService, ResolutionContext rc)
     {
         // CR 608.2b — resolution-time legality re-check. The chosen target
         // must still be a nonland permanent on the battlefield, else the
@@ -202,7 +202,7 @@ public static class EchoingTruthFactory
             // this permanent off the battlefield.
             if (perm.Zone != ZoneType.Battlefield) continue;
 
-            ReturnToOwnersHand(perm, zoneService);
+            await ReturnToOwnersHandAsync(perm, zoneService, rc).ConfigureAwait(false);
         }
     }
 
@@ -212,7 +212,7 @@ public static class EchoingTruthFactory
     /// replacement effects / zone-change events fire; otherwise raw zone
     /// manipulation is used (same posture as <see cref="BoomerangFactory"/>).
     /// </summary>
-    private static void ReturnToOwnersHand(Permanent perm, ZoneService? zoneService)
+    private static async ValueTask ReturnToOwnersHandAsync(Permanent perm, ZoneService? zoneService, ResolutionContext rc)
     {
         var owner = perm.Owner;
         if (owner == null) return;
@@ -221,7 +221,7 @@ public static class EchoingTruthFactory
 
         if (zoneService != null)
         {
-            zoneService.MoveCard(perm, ZoneType.Battlefield, ZoneType.Hand);
+            await zoneService.MoveCardAsync(perm, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
         }
         else
         {

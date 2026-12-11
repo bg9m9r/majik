@@ -196,9 +196,9 @@ public static class ShrineOfBurningRageFactory
         // chosen "any target" (CR 119.3 / CR 306.7).
         // ----------------------------------------------------------------
         ActivatedAbility? burnAbility = null;
-        var burnEffect = Effect.WithContext(
+        var burnEffect = new Effect(
             $"{CardName}: deal damage = charge counters to any target",
-            rc =>
+            async rc =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Snapshot BEFORE the sacrifice — once the Shrine is in the
@@ -222,7 +222,7 @@ public static class ShrineOfBurningRageFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(abilitySource);
+                        await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                     }
                     else
                     {

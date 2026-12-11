@@ -30,7 +30,7 @@ public sealed partial class BannedApiAnalyzerTests
         }
         namespace Majik.Core.Zones
         {
-            public enum ZoneType { Hand, Battlefield, Graveyard, Exile }
+            public enum ZoneType { Hand, Battlefield, Graveyard, Exile, Stack }
         }
         namespace Majik.Core.Events
         {
@@ -603,7 +603,7 @@ public sealed partial class BannedApiAnalyzerTests
                     new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BlockingCallAnalyzer(),
                     new DestinationCardAnalyzer(), new OnePlayerPickAnalyzer(), new CardLambdaAnalyzer(),
                     new CardFactoryReferenceAnalyzer(), new DefinitionSwitchAnalyzer(), new CardTextReferenceAnalyzer(),
-                    new AwaitedEntryAnalyzer(), new BannedApiBaselineSuppressor()),
+                    new AwaitedEntryAnalyzer(), new AwaitedDepartureAnalyzer(), new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();
 

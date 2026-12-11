@@ -313,9 +313,9 @@ public static class NahiriTheHarbingerFactory
         ZoneService? zoneService)
     {
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var returnEffect = Majik.Core.Abilities.Effect.WithContext(
+        var returnEffect = new Effect(
             $"{CardName} — return {permanent.Name} to its owner's hand at next end step (CR 603.7)",
-            rc =>
+            async rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // CR 111.8 — guard: only return if it's still the same
@@ -325,7 +325,7 @@ public static class NahiriTheHarbingerFactory
 
                 if (zoneServiceInPlay != null)
                 {
-                    zoneServiceInPlay.MoveCard(permanent, ZoneType.Battlefield, ZoneType.Hand, returnOwner);
+                    await zoneServiceInPlay.MoveCardAsync(permanent, ZoneType.Battlefield, ZoneType.Hand, rc, returnOwner).ConfigureAwait(false);
                 }
                 else
                 {

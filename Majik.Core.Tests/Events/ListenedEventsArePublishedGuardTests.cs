@@ -49,7 +49,7 @@ public sealed class ListenedEventsArePublishedGuardTests
             .OrderBy(l => l, StringComparer.Ordinal)
             .ToList();
 
-        listened.Should().ContainKeys("AttackersDeclaredEvent", "BlockersDeclaredEvent", "CombatEndedEvent");
+        listened.Should().ContainKeys("AttackersDeclaredEvent", "BlockersDeclaredEvent", "CreatureBlocksEvent");
         neverPublished.Should().BeEmpty(
             "an event nothing in the engine constructs is never published in a game, so what listens for it never happens: " +
             "publish it from the flow that performs the action, or listen for an event that is published");

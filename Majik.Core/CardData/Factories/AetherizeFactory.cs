@@ -129,9 +129,9 @@ public static class AetherizeFactory
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: _ => new IEffect[]
             {
-                Effect.WithContext(
+                new Effect(
                     $"{CardName}: return all attacking creatures to their owner's hand.",
-                    rc =>
+                    async rc =>
                     {
                         // CR 506.2 — snapshot the attacking creatures BEFORE
                         // any move so same-step zone changes don't disturb
@@ -147,7 +147,7 @@ public static class AetherizeFactory
                         foreach (var creature in attackers)
                         {
                             // CR 701.20 — return to OWNER's hand.
-                            ReturnToOwnersHand(creature, zoneService);
+                            await ReturnToOwnersHandAsync(creature, zoneService, rc).ConfigureAwait(false);
                         }
                     }),
             });
@@ -166,7 +166,7 @@ public static class AetherizeFactory
     /// replacement effects / zone-change events fire; otherwise raw zone
     /// manipulation is used (same posture as <see cref="CyclonicRiftFactory"/>).
     /// </summary>
-    private static void ReturnToOwnersHand(Creature creature, ZoneService? zoneService)
+    private static async ValueTask ReturnToOwnersHandAsync(Creature creature, ZoneService? zoneService, ResolutionContext rc)
     {
         var owner = creature.Owner;
         if (owner == null) return;
@@ -175,7 +175,7 @@ public static class AetherizeFactory
 
         if (zoneService != null)
         {
-            zoneService.MoveCard(creature, ZoneType.Battlefield, ZoneType.Hand);
+            await zoneService.MoveCardAsync(creature, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
         }
         else
         {

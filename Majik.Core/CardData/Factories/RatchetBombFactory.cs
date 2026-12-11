@@ -145,7 +145,7 @@ public static class RatchetBombFactory
         // ----------------------------------------------------------------
         var sweepEffect = new Effect(
             $"{CardName}: destroy each nonland permanent with mv = charge counters",
-            ctx =>
+            async ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Snapshot before the sacrifice — once Ratchet Bomb is in
@@ -164,7 +164,7 @@ public static class RatchetBombFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(abilitySource);
+                        await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
                     }
                     else
                     {
@@ -202,8 +202,6 @@ public static class RatchetBombFactory
                         v.SetZone(ZoneType.Graveyard);
                     }
                 }
-
-                return ValueTask.CompletedTask;
             });
 
         bomb.AddAbility(new ActivatedAbility(

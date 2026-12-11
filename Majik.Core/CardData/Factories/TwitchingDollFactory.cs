@@ -153,9 +153,9 @@ public static class TwitchingDollFactory
         // through Fx.Sacrifice when a bus is wired so the resolve-only path
         // publishes PermanentSacrificedEvent (CR 701.16a) exactly once.
         // ----------------------------------------------------------------
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName}: create a 2/2 green Spider token with reach for each counter",
-            rc =>
+            async rc =>
             {
                 var controller = abilitySource.Controller ?? owner;
 
@@ -166,7 +166,7 @@ public static class TwitchingDollFactory
                 {
                     if (eventBus != null)
                     {
-                        Fx.Sacrifice(abilitySource);
+                        await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                     }
                     else
                     {

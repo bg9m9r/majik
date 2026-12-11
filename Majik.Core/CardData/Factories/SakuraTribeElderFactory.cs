@@ -136,7 +136,7 @@ public static class SakuraTribeElderFactory
                 // on the context-less legacy sync path.
                 var self = (ctx.Source as Creature) ?? abilitySource;
                 var controller = self.Controller ?? owner;
-                SacrificeSelf(self, owner, controller, eventBus);
+                await SacrificeSelfAsync(self, owner, controller, eventBus, ctx).ConfigureAwait(false);
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx)
                     .ConfigureAwait(false);
             });
@@ -172,7 +172,7 @@ public static class SakuraTribeElderFactory
     /// the bare owner-routed zone move (publish-nothing, dispatcher / shape
     /// test path).
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, Player controller, Events.IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, Player controller, Events.IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 
@@ -182,7 +182,7 @@ public static class SakuraTribeElderFactory
             // controller; Fx.Sacrifice snapshots token-ness, routes the move
             // (Sacrifice reason — bypasses Indestructible / regeneration), and
             // publishes PermanentSacrificedEvent after the move.
-            Primitives.Fx.Sacrifice(card);
+            await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
             return;
         }
 

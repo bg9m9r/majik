@@ -156,12 +156,12 @@ public static class SolitaryConfinementFactory
         var offer = PaymentOffer.SacrificeUnless(controller, Majik.Core.ValueObjects.ManaCost.Zero, card, card,
             otherCosts: new Majik.Core.Costs.ICost[] { new Majik.Core.Costs.DiscardACardCost() });
         if (await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
-        if (ctx.SourceIsStillThatPermanent(card)) Sacrifice(card, controller, eventBus);
+        if (ctx.SourceIsStillThatPermanent(card)) await SacrificeAsync(card, controller, eventBus, ctx).ConfigureAwait(false);
     }
 
-    private static void Sacrifice(Permanent card, Player controller, IEventBus? eventBus)
+    private static async ValueTask SacrificeAsync(Permanent card, Player controller, IEventBus? eventBus, ResolutionContext rc)
     {
-        if (eventBus != null) Fx.Sacrifice(card);
-        else Fx.Sacrifice(card);
+        if (eventBus != null) await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
+        else await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

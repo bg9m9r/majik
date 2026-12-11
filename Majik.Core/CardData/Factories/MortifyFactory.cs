@@ -125,7 +125,7 @@ public static class MortifyFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature or enchantment",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target) return;
@@ -136,9 +136,9 @@ public static class MortifyFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) handled via the
                             // Destroy-reason gate in MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.Destroy);
+                                Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             });

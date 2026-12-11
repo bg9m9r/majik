@@ -100,7 +100,7 @@ public static class SmashToSmithereensFactory
                 return new IEffect[]
                 {
                     Fx.Inline($"{CardName}: destroy target artifact and deal {Damage} to its controller",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // Target must still be on the battlefield as an artifact.
@@ -119,9 +119,9 @@ public static class SmashToSmithereensFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12) and
                             // regeneration (CR 701.15) handled via the Destroy-reason
                             // gate in MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.Destroy);
+                                ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
 
                             // CR 119 — deal 3 damage to the artifact's controller.
                             // Both clauses key on the same legal-target check (CR 608.2b),

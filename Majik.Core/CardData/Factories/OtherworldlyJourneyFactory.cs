@@ -148,23 +148,23 @@ public static class OtherworldlyJourneyFactory
                 {
                     new Effect(
                         $"{CardName}: exile target creature; return at next end step with +1/+1 counter",
-                        () => ResolveCast(target, caster, triggers, zones, replacements)),
+                        async rc => await ResolveCastAsync(target, caster, triggers, zones, replacements, rc).ConfigureAwait(false)),
                 };
             });
     }
 
     // --- Resolve: exile + register delayed return (CR 701.21 / 603.7) ----
-    private static void ResolveCast(
+    private static async ValueTask ResolveCastAsync(
         Creature target,
         Player caster,
         TriggerManager? triggers,
         ZoneService? zones,
-        ReplacementBus? replacements)
+        ReplacementBus? replacements, ResolutionContext rc)
     {
         // CR 608.2b — resolution-time legality re-check.
         if (target.Zone != ZoneType.Battlefield) return;
 
-        ExileTarget(target, caster, zones);
+        await ExileTargetAsync(target, caster, zones, rc).ConfigureAwait(false);
 
         // CR 603.7 — delayed end-step return. Only register when a
         // TriggerManager is supplied (shape-only fallback per Touch the
@@ -174,12 +174,12 @@ public static class OtherworldlyJourneyFactory
         RegisterDelayedReturn(target, caster, triggers, zones, replacements);
     }
 
-    private static void ExileTarget(Creature target, Player caster, ZoneService? zones)
+    private static async ValueTask ExileTargetAsync(Creature target, Player caster, ZoneService? zones, ResolutionContext rc)
     {
         // CR 701.21 — prefer ZoneService so CardMovedEvent fires.
         if (zones != null)
         {
-            zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+            await zones.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
             return;
         }
         var fromOwner = target.Owner ?? caster;

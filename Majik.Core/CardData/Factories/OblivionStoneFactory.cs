@@ -177,7 +177,7 @@ public static class OblivionStoneFactory
         // ----------------------------------------------------------------
         var sweepEffect = new Effect(
             $"{CardName}: destroy each nonland permanent without a fate counter; remove all fate counters",
-            ctx =>
+            async ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Self-sac stub — perform the zone move so visible state
@@ -191,7 +191,7 @@ public static class OblivionStoneFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(abilitySource);
+                        await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
                     }
                     else
                     {
@@ -239,8 +239,6 @@ public static class OblivionStoneFactory
                         }
                     }
                 }
-
-                return ValueTask.CompletedTask;
             });
 
         stone.AddAbility(new ActivatedAbility(

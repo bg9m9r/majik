@@ -244,8 +244,9 @@ public static class PullFactory
         var returned = About.Objects(reanimated);
         var sacrificeEffect = new Effect(
             $"{CardName}: sacrifice reanimated creatures at next end step",
-            () =>
+            async rc =>
             {
+                var leaving = new List<ICard>();
                 foreach (var creature in reanimated)
                 {
                     // Zone-check at fire time so a creature that already left
@@ -255,8 +256,9 @@ public static class PullFactory
 
                     // CR 701.16 — sacrifice: owner's battlefield → owner's
                     // graveyard. Bypasses indestructible (CR 702.12b).
-                    Fx.MoveToGraveyard(creature, ZoneMoveReason.Sacrifice);
+                    leaving.Add(creature);
                 }
+                await Fx.MoveToGraveyardAsync(leaving, ZoneMoveReason.Sacrifice, rc).ConfigureAwait(false);
             });
 
         var delayed = new DelayedTriggeredAbility(

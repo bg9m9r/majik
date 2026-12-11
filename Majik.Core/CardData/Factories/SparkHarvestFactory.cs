@@ -127,7 +127,7 @@ public static class SparkHarvestFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature or planeswalker",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // If the chosen target was the same creature the
@@ -142,9 +142,9 @@ public static class SparkHarvestFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) handled via the
                             // Destroy-reason gate in MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.Destroy);
+                                ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             },

@@ -196,9 +196,9 @@ public static class KikiJikiMirrorBreakerFactory
                 if (triggersInPlay != null)
                 {
                     var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-                    var exileEffect = Effect.WithContext(
+                    var exileEffect = new Effect(
                         $"{CardName}: exile token at next end step",
-                        rc =>
+                        async rc =>
                         {
                             var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                             if (token.Zone != ZoneType.Battlefield) return;
@@ -206,7 +206,7 @@ public static class KikiJikiMirrorBreakerFactory
 
                             if (zoneServiceInPlay != null)
                             {
-                                zoneServiceInPlay.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
+                                await zoneServiceInPlay.MoveCardAsync(token, ZoneType.Battlefield, ZoneType.Exile, rc, controller).ConfigureAwait(false);
                             }
                             else
                             {

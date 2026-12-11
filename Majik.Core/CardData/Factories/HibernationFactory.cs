@@ -93,27 +93,15 @@ public static class HibernationFactory
 
         return new IEffect[]
         {
-            Effect.WithContext($"{CardName}: return all green creatures to their owners' hands.", rc =>
+            new Effect($"{CardName}: return all green creatures to their owners' hands.", async rc =>
             {
-                // Snapshot every battlefield up front — BounceToHand mutates
-                // the source zone in place, and we want a deterministic
-                // "all currently-green creatures" set per CR 608.2 (effects
-                // observe game state at resolution, then act on that snapshot).
-                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
-                {
-                    var greens = pl.Zones.Battlefield.GetCards()
-                        .Creatures()
+                // CR 608.2c — every green creature returns at the same time.
+                await Fx.BounceToHandAsync(
+                    ApnapOrdering.PlayersThisTurn(allPlayers)
+                        .SelectMany(pl => pl.Zones.Battlefield.GetCards().Creatures())
                         .Where(c => CardColors.GetColors(c).Contains(ManaColor.Green))
-                        .ToList();
-                    foreach (var creature in greens)
-                    {
-                        // CR 701.20 — return to owner's hand. Fx routes
-                        // through ZoneService when supplied so the move
-                        // fires LTB / zone-change events and replacement
-                        // effects can rewrite it.
-                        Fx.BounceToHand(creature, ResolvingGame.Zones(rc, zoneService));
-                    }
-                }
+                        .ToList<ICard>(),
+                    rc, ResolvingGame.Zones(rc, zoneService)).ConfigureAwait(false);
             }),
         };
     }

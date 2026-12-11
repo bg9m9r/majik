@@ -128,7 +128,7 @@ public static class ArchonOfCrueltyFactory
         IEffect BuildEffect(Func<TriggeredAbility?> getTrigger, string label) =>
             new Effect(
                 $"{CardName}: {label} — target opponent sacs creature/planeswalker, discards, loses {LifeSwing}; you draw, gain {LifeSwing}",
-                rc => ResolveTriggerBodyAsync(getTrigger(), rc.You(abilitySource), targetAgent, ResolvingGame.EventBus(rc, eventBus)));
+                rc => ResolveTriggerBodyAsync(getTrigger(), rc.You(abilitySource), targetAgent, ResolvingGame.EventBus(rc, eventBus), rc));
 
         // ----------------------------------------------------------------
         // ETB trigger — "Whenever this creature enters, …"
@@ -173,13 +173,13 @@ public static class ArchonOfCrueltyFactory
         TriggeredAbility? trigger,
         Player controller,
         IPlayerAgent? targetAgent,
-        IEventBus? eventBus)
+        IEventBus? eventBus, ResolutionContext rc)
     {
         var opponent = ResolveTargetOpponent(trigger);
         if (opponent is null) return; // no target chosen → no-op
 
         // Step 1: opponent sacrifices a creature or planeswalker (CR 701.16).
-        await SacrificeCreatureOrPlaneswalkerAsync(opponent, targetAgent, eventBus).ConfigureAwait(false);
+        await SacrificeCreatureOrPlaneswalkerAsync(opponent, targetAgent, eventBus, rc).ConfigureAwait(false);
 
         // Step 2: opponent discards a card (CR 701.8).
         await OpponentDiscardsAsync(opponent, targetAgent).ConfigureAwait(false);
@@ -208,7 +208,7 @@ public static class ArchonOfCrueltyFactory
     private static async ValueTask SacrificeCreatureOrPlaneswalkerAsync(
         Player opponent,
         IPlayerAgent? targetAgent,
-        IEventBus? eventBus)
+        IEventBus? eventBus, ResolutionContext rc)
     {
         // CR 101.1 / 305.1 — "creature or planeswalker" = battlefield permanents
         // with CardType.Creature OR CardType.Planeswalker controlled by opponent.
@@ -228,11 +228,11 @@ public static class ArchonOfCrueltyFactory
         // fall back to the bare publish-nothing overload (legacy posture).
         if (eventBus != null)
         {
-            Fx.Sacrifice(sacPick);
+            await Fx.SacrificeAsync(sacPick, rc).ConfigureAwait(false);
         }
         else
         {
-            Fx.Sacrifice(sacPick);
+            await Fx.SacrificeAsync(sacPick, rc).ConfigureAwait(false);
         }
     }
 

@@ -153,15 +153,15 @@ public static class HurkylsRecallFactory
                 {
                     new Effect(
                         $"{CardName}: return all artifacts target player owns to their hand",
-                        () => Resolve(resolved, players, zoneService)),
+                        async rc => await ResolveAsync(resolved, players, zoneService, rc).ConfigureAwait(false)),
                 };
             });
     }
 
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         object resolved,
         IReadOnlyList<Player> allPlayers,
-        ZoneService? zoneService)
+        ZoneService? zoneService, ResolutionContext rc)
     {
         // CR 608.2b — resolution-time legality re-check. The chosen target must
         // still resolve to a player, else the spell does nothing.
@@ -184,7 +184,7 @@ public static class HurkylsRecallFactory
             // this permanent off the battlefield.
             if (perm.Zone != ZoneType.Battlefield) continue;
 
-            ReturnToOwnersHand(perm, zoneService);
+            await ReturnToOwnersHandAsync(perm, zoneService, rc).ConfigureAwait(false);
         }
     }
 
@@ -197,7 +197,7 @@ public static class HurkylsRecallFactory
     /// "to their hand" is satisfied; the artifact is removed from whichever
     /// battlefield it currently sits on (owner's or an opponent's).
     /// </summary>
-    private static void ReturnToOwnersHand(Permanent perm, ZoneService? zoneService)
+    private static async ValueTask ReturnToOwnersHandAsync(Permanent perm, ZoneService? zoneService, ResolutionContext rc)
     {
         var owner = perm.Owner;
         if (owner == null) return;
@@ -206,7 +206,7 @@ public static class HurkylsRecallFactory
 
         if (zoneService != null)
         {
-            zoneService.MoveCard(perm, ZoneType.Battlefield, ZoneType.Hand);
+            await zoneService.MoveCardAsync(perm, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
         }
         else
         {

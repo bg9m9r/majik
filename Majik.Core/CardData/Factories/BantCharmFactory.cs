@@ -188,7 +188,7 @@ public static class BantCharmFactory
     private static IEffect BuildDestroyArtifactEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — destroy target artifact", () =>
+        new Effect($"{CardName} — destroy target artifact", async rc =>
         {
             if (p.Targets.Count <= ModeDestroyArtifact) return;
             var slot = p.Targets[ModeDestroyArtifact];
@@ -202,7 +202,7 @@ public static class BantCharmFactory
 
             // CR 701.7 — Destroy. Indestructible (CR 702.12) / regeneration
             // (CR 701.15) handled via the Destroy-reason gate.
-            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 
     private static IEffect BuildBottomCreatureEffect(

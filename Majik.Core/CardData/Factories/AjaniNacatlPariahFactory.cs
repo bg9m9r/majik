@@ -207,8 +207,8 @@ public static class AjaniNacatlPariahFactory
                 var bus = ResolvingGame.EventBus(rc, null);
                 foreach (var (permanent, by) in sacrificed)
                 {
-                    if (bus is null) Fx.Sacrifice(permanent);
-                    else Fx.Sacrifice(permanent);
+                    if (bus is null) await Fx.SacrificeAsync(permanent, rc).ConfigureAwait(false);
+                    else await Fx.SacrificeAsync(permanent, rc).ConfigureAwait(false);
                 }
             }),
         });

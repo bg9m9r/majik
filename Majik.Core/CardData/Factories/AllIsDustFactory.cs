@@ -56,9 +56,9 @@ public static class AllIsDustFactory
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: chosen => new IEffect[]
             {
-                Effect.WithContext(
+                new Effect(
                     $"{CardName}: each player sacrifices all permanents they control that are one or more colors",
-                    rc => Resolve(rc, ctx, chosen)),
+                    async rc => await ResolveAsync(rc, ctx, chosen).ConfigureAwait(false)),
             })
         {
             // #4318 — nothing coloured is on the battlefield.
@@ -66,7 +66,7 @@ public static class AllIsDustFactory
         };
     }
 
-    private static void Resolve(ResolutionContext rc, SpellBindContext ctx, ChosenSpellParams chosen)
+    private static async ValueTask ResolveAsync(ResolutionContext rc, SpellBindContext ctx, ChosenSpellParams chosen)
     {
         var players = rc.Game?.AllPlayers ?? EveryBattlefield.Players(ctx.Caster, chosen);
         var active = rc.Game?.ActivePlayer ?? ctx.Caster;
@@ -81,8 +81,8 @@ public static class AllIsDustFactory
         foreach (var (player, permanent) in sacrifices)
         {
             if (permanent.Zone != ZoneType.Battlefield) continue;
-            if (bus is null) Fx.Sacrifice(permanent);
-            else Fx.Sacrifice(permanent);
+            if (bus is null) await Fx.SacrificeAsync(permanent, rc).ConfigureAwait(false);
+            else await Fx.SacrificeAsync(permanent, rc).ConfigureAwait(false);
         }
     }
 

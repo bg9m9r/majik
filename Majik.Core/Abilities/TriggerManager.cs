@@ -306,7 +306,7 @@ public class TriggerManager
     /// </summary>
     internal event Action<string, System.Diagnostics.StackTrace?>? ActionBeforeReturn;
 
-    private void NoteActionBeforeReturn(string action)
+    internal void NoteActionBeforeReturn(string action)
     {
         if (_returns.Count != 0 && _returning == 0) ActionBeforeReturn?.Invoke(action, _owedBy);
     }

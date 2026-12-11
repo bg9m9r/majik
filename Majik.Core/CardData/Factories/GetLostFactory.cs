@@ -107,7 +107,7 @@ public static class GetLostFactory
                     new Effect(
                         "Get Lost — destroy target creature, enchantment, or " +
                         "planeswalker; its controller creates two Map tokens.",
-                        () =>
+                        async rc =>
                     {
                         // CR 608.2b — re-check the SAME printed filter at
                         // resolution; an illegal target fizzles the whole effect.
@@ -120,7 +120,7 @@ public static class GetLostFactory
                         var controller = target.Controller;
 
                         // CR 701.7 — destroy (Indestructible / regeneration gate).
-                        Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                        await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
 
                         // CR 111.10 — the destroyed permanent's controller makes
                         // two Map tokens.

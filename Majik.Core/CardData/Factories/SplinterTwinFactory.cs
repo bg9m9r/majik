@@ -219,15 +219,15 @@ public static class SplinterTwinFactory
                 if (triggersInPlay != null && eventBusInPlay != null)
                 {
                     var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-                    var exileEffect = Effect.WithContext(
+                    var exileEffect = new Effect(
                         $"{CardName}: exile token at next end step",
-                        ctx =>
+                        async ctx =>
                         {
                             // "Exile that token", whoever controls it now.
                             if (token.Zone != ZoneType.Battlefield) return;
                             // The zone service's move, from the list of the player who controls it.
-                            if (ResolvingGame.Zones(ctx, zones) is { } zonesInPlay) zonesInPlay.MoveCardTo(token, ZoneType.Exile);
-                            else Majik.Core.Primitives.Fx.MoveToExile(token);
+                            if (ResolvingGame.Zones(ctx, zones) is { } zonesInPlay) await zonesInPlay.MoveCardToAsync(token, ZoneType.Exile, ctx).ConfigureAwait(false);
+                            else await Majik.Core.Primitives.Fx.MoveToExileAsync(token, ctx).ConfigureAwait(false);
                         });
 
                     var delayed = new DelayedTriggeredAbility(

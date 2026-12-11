@@ -153,12 +153,12 @@ public static class FestivalOfEmbersFactory
         // (CR 701.16a). The sacrifice is the EFFECT here (not a cost), so it is
         // performed in the resolution closure.
         // ----------------------------------------------------------------
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName}: sacrifice this enchantment",
-            rc =>
+            async rc =>
             {
                 if (rc.SourceIsStillThatPermanent(abilitySource))
-                    SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
+                    await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
             });
 
         card.AddAbility(new ActivatedAbility(
@@ -190,13 +190,13 @@ public static class FestivalOfEmbersFactory
     /// so a <see cref="PermanentSacrificedEvent"/> is published. Idempotent —
     /// no-op if Festival is already off the battlefield.
     /// </summary>
-    private static void SacrificeSelf(Permanent festival, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent festival, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (festival.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(festival);
+            await Fx.SacrificeAsync(festival, rc).ConfigureAwait(false);
             return;
         }
 

@@ -191,7 +191,7 @@ public static class SinkIntoStuporFactory
                 {
                     new Effect(
                         $"{CardName} — return target spell or nonland permanent an opponent controls to its owner's hand",
-                        () => Resolve(resolved, caster, stack, zoneService)),
+                        async rc => await ResolveAsync(resolved, caster, stack, zoneService, rc).ConfigureAwait(false)),
                 };
             });
     }
@@ -205,11 +205,11 @@ public static class SinkIntoStuporFactory
     ///   * Permanent target: it's a Land, it's not on the battlefield, or
     ///     its controller is the caster.
     /// </summary>
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         object resolved,
         Player caster,
         Majik.Core.Stack.Stack? stack,
-        ZoneService? zoneService)
+        ZoneService? zoneService, ResolutionContext rc)
     {
         switch (resolved)
         {
@@ -217,7 +217,7 @@ public static class SinkIntoStuporFactory
                 ResolveSpellTarget(spell, caster, stack);
                 break;
             case Permanent perm:
-                ResolvePermanentTarget(perm, caster, zoneService);
+                await ResolvePermanentTargetAsync(perm, caster, zoneService, rc).ConfigureAwait(false);
                 break;
             default:
                 // CR 608.2b — target is no longer a spell or permanent;
@@ -258,10 +258,10 @@ public static class SinkIntoStuporFactory
     /// permanent to its owner's hand. Mirrors
     /// <see cref="BoomerangFactory"/> / <see cref="RegressFactory"/>.
     /// </summary>
-    private static void ResolvePermanentTarget(
+    private static async ValueTask ResolvePermanentTargetAsync(
         Permanent target,
         Player caster,
-        ZoneService? zoneService)
+        ZoneService? zoneService, ResolutionContext rc)
     {
         // CR 608.2b illegal-target re-check.
         if (target.Zone != ZoneType.Battlefield) return;
@@ -275,7 +275,7 @@ public static class SinkIntoStuporFactory
 
         if (zoneService != null)
         {
-            zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+            await zoneService.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
         }
         else
         {

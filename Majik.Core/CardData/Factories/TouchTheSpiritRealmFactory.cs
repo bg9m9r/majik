@@ -148,9 +148,9 @@ public static class TouchTheSpiritRealmFactory
     {
         ActivatedAbility? channel = null;
 
-        var channelEffect = Effect.WithContext(
+        var channelEffect = new Effect(
             $"{CardName} (Channel): exile target artifact/creature; return at next end step",
-            rc =>
+            async rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
@@ -165,7 +165,7 @@ public static class TouchTheSpiritRealmFactory
                 // CR 701.21 — exile. Prefer ZoneService so LTB events fire.
                 if (zonesInPlay != null)
                 {
-                    zonesInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+                    await zonesInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
                 }
                 else
                 {

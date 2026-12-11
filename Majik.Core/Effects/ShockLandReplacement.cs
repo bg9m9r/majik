@@ -140,9 +140,7 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
             batch.ReserveLife(controller, 2);
             return intent;
         }
-        var result = ApplyDecision(intent, controller, wantsToPay);
-        if (wantsToPay) await ctx.AwaitReturnsAsync().ConfigureAwait(false);
-        return result;
+        return ApplyDecision(intent, controller, wantsToPay);
     }
 
     private string PromptText => $"Pay 2 life for {_land.Name} to enter untapped?";

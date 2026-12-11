@@ -273,7 +273,7 @@ public static class MausoleumWandererFactory
         int x = subject is Creature creature ? ctx.SourceView(creature).Power : 0;
 
         // CR 400.7 — a Wanderer that came back is not the one sacrificed.
-        if (!ctx.SourceHasLeft(subject)) SacrificeSelf(subject, owner, eventBus);
+        if (!ctx.SourceHasLeft(subject)) await SacrificeSelfAsync(subject, owner, eventBus, ctx).ConfigureAwait(false);
 
         // Game-global stack: prefer the live context's stack, fall back to the
         // captured stack on the legacy sync path.
@@ -292,15 +292,15 @@ public static class MausoleumWandererFactory
         OracleSpellBinder.CounterSpell(liveStack, spell);
     }
 
-    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         // CR 701.16a — route the resolve-closure sacrifice through the bus-aware
         // Fx.Sacrifice overload when a bus is wired so PermanentSacrificedEvent
         // fires crediting the controller; bus-less = move only.
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Majik.Core.Primitives.Fx.Sacrifice(card);
-        else Majik.Core.Primitives.Fx.Sacrifice(card);
+        if (eventBus != null) await Majik.Core.Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
+        else await Majik.Core.Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 
     private static ISpell? ResolveTargetSpell(ResolutionContext ctx)

@@ -284,14 +284,13 @@ public static class TeferiHeroOfDominariaFactory
             {
                 var exileEffect = Fx.Inline(
                     $"{CardName} emblem: exile target permanent an opponent controls",
-                    rc =>
+                    async rc =>
                     {
                         if (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                             && rc.ChosenTargets[0][0] is Permanent { Zone: ZoneType.Battlefield } target)
                         {
-                            Fx.MoveToExile(target);
+                            await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                         }
-                        return default;
                     });
 
                 // The emblem works from the command zone for the rest of the

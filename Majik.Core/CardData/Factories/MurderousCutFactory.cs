@@ -81,7 +81,7 @@ public static class MurderousCutFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Murderous Cut: destroy target creature", () =>
+                    new Effect("Murderous Cut: destroy target creature", async rc =>
                     {
                         if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
                         // CR 608.2b — illegal-target check at resolution.
@@ -91,7 +91,7 @@ public static class MurderousCutFactory
                         // Destroy-reason gate in MoveToGraveyard. Murderous
                         // Cut's printed text has no "can't be regenerated"
                         // rider so the shield is honoured normally.
-                        OracleSpellBinder.MoveToGraveyard(target, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                        await OracleSpellBinder.MoveToGraveyardAsync(target, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                     }),
                 };
             });

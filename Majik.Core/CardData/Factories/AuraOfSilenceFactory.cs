@@ -146,11 +146,11 @@ public static class AuraOfSilenceFactory
         // CR 701.7 — destroy via MoveToGraveyard(Destroy).
         // ----------------------------------------------------------------
         ActivatedAbility? sacAbility = null;
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName}: sacrifice self + destroy target artifact/enchantment",
-            rc =>
+            async rc =>
             {
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
 
                 if (sacAbility == null
                     || sacAbility.ChosenTargets.Count == 0
@@ -171,7 +171,7 @@ public static class AuraOfSilenceFactory
 
                 // CR 701.7 — destroy. Indestructible (CR 702.12) cancels;
                 // active regeneration shield (CR 701.15) is consumed.
-                OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             });
 
         sacAbility = new ActivatedAbility(
@@ -209,13 +209,13 @@ public static class AuraOfSilenceFactory
     /// cost-payer even when the resolve closure (not the cost) performs the
     /// move. Mirrors <see cref="SealOfCleansingFactory"/>.</para>
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card);
+            await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
             return;
         }
 

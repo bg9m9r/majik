@@ -23,10 +23,10 @@ internal static class DestroySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("destroy creature", () =>
+            return new IEffect[] { new Effect("destroy creature", async rc =>
             {
                 // CR 205.1b / 613.1d — a creature by current type (#4348).
-                if (CurrentTypes.IsCreature(target)) OracleSpellBinder.MoveToGraveyard((Permanent)target, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                if (CurrentTypes.IsCreature(target)) await OracleSpellBinder.MoveToGraveyardAsync((Permanent)target, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             }) };
         });
 
@@ -52,7 +52,7 @@ internal static class DestroySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("destroy tapped creature", () =>
+            return new IEffect[] { new Effect("destroy tapped creature", async rc =>
             {
                 // CR 608.2b — resolution-time legality re-check via the SAME
                 // declarative filter the gatherer used (still a tapped creature
@@ -60,7 +60,7 @@ internal static class DestroySpellFactory
                 if (Majik.Core.CardData.Definitions.TargetFilters.Matches("tapped_creature", target)
                     && target is ICard card)
                 {
-                    OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                    await OracleSpellBinder.MoveToGraveyardAsync(card, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }
             }) };
         });
@@ -76,12 +76,12 @@ internal static class DestroySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect($"destroy if cmc<={maxCmc}", () =>
+            return new IEffect[] { new Effect($"destroy if cmc<={maxCmc}", async rc =>
             {
                 if (target is Permanent crt && crt.IsEffectivelyCreature()) // CR 205.1b / 613.1d (#4348)
                 {
                     var cmc = crt.ManaCostValue.TotalValue;
-                    if (cmc <= maxCmc) OracleSpellBinder.MoveToGraveyard(crt, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                    if (cmc <= maxCmc) await OracleSpellBinder.MoveToGraveyardAsync(crt, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }
             }) };
         });
@@ -109,10 +109,10 @@ internal static class DestroySpellFactory
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect($"destroy {label[7..]}", () =>
+                return new IEffect[] { new Effect($"destroy {label[7..]}", async rc =>
                 {
                     if (target is ICard card && Fits(card))
-                        OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                        await OracleSpellBinder.MoveToGraveyardAsync(card, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }) };
             });
     }
@@ -222,9 +222,9 @@ internal static class DestroySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("destroy target", () =>
+            return new IEffect[] { new Effect("destroy target", async rc =>
             {
-                if (target is ICard card && filter(card)) OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                if (target is ICard card && filter(card)) await OracleSpellBinder.MoveToGraveyardAsync(card, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             }) };
         });
 }

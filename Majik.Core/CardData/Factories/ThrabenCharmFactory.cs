@@ -194,7 +194,7 @@ public static class ThrabenCharmFactory
     private static IEffect BuildDestroyEnchantmentEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect("Thraben Charm — destroy target enchantment", () =>
+        new Effect("Thraben Charm — destroy target enchantment", async rc =>
         {
             if (p.Targets.Count <= ModeDestroyEnchantment) return;
             var slot = p.Targets[ModeDestroyEnchantment];
@@ -208,7 +208,7 @@ public static class ThrabenCharmFactory
 
             // CR 701.7 — destroy. Indestructible (CR 702.12b) and regeneration
             // (CR 701.15) gates are handled by MoveToGraveyard(Destroy).
-            OracleSpellBinder.MoveToGraveyard(card, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 
     // -----------------------------------------------------------------------

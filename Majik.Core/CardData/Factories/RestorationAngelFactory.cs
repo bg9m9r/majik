@@ -142,9 +142,9 @@ public static class RestorationAngelFactory
             BotIntent.Protection,
             bringsItsPool: true);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName} — exile another target non-Angel creature you control, then return it",
-            rc => ResolveFlickerTrigger(etbTrigger, abilitySource, rc.You(abilitySource), ResolvingGame.Zones(rc, zones)));
+            async rc => await ResolveFlickerTriggerAsync(etbTrigger, abilitySource, rc.You(abilitySource), ResolvingGame.Zones(rc, zones), rc).ConfigureAwait(false));
 
         etbTrigger = new TriggeredAbility(
             source: card,
@@ -162,18 +162,18 @@ public static class RestorationAngelFactory
 
     // --- Flicker resolve (CR 608.2b / 701.21 / 614 / 111.8) ---------------
 
-    private static void ResolveFlickerTrigger(
+    private static async ValueTask ResolveFlickerTriggerAsync(
         TriggeredAbility? etbTrigger,
         Permanent card,
         Player owner,
-        ZoneService? zones)
+        ZoneService? zones, ResolutionContext rc)
     {
         var target = ResolveLegalFlickerTarget(etbTrigger, card, owner);
         if (target == null) return;
 
         // CR 701.21 — Exile. Prefer ZoneService when supplied so
         // CardMovedEvent fires (TouchTheSpiritRealm / Yorion posture).
-        ExileTarget(target, owner, zones);
+        await ExileTargetAsync(target, owner, zones, rc).ConfigureAwait(false);
 
         // CR 614 — "return that card to the battlefield under your
         // control". CR 111.8 token guard: a token in exile has already
@@ -202,11 +202,11 @@ public static class RestorationAngelFactory
         return target;
     }
 
-    private static void ExileTarget(Creature target, Player owner, ZoneService? zones)
+    private static async ValueTask ExileTargetAsync(Creature target, Player owner, ZoneService? zones, ResolutionContext rc)
     {
         if (zones != null)
         {
-            zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+            await zones.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
             return;
         }
         var fromOwner = target.Owner ?? owner;

@@ -216,13 +216,13 @@ public static class ChannelLandCycleFactory
 
         var effect = new Effect(
             $"{land.Name} (Channel): return target nonland permanent to owner's hand",
-            () =>
+            async rc =>
             {
                 var ability = abilityAccessor();
                 if (ability.ChosenTargets.Count == 0 || ability.ChosenTargets[0].Count == 0) return;
                 if (ability.ChosenTargets[0][0] is not ICard target) return;
                 if (target.HasType(CardType.Land)) return; // nonland gate (CR 608.2b — illegal target → no effect)
-                Primitives.Fx.BounceToHand(target);
+                await Primitives.Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
             });
 
         return (effect, requests);
@@ -248,7 +248,7 @@ public static class ChannelLandCycleFactory
 
         var effect = new Effect(
             $"{land.Name} (Channel): destroy target attacking or blocking creature",
-            () =>
+            async rc =>
             {
                 var ability = abilityAccessor();
                 if (ability.ChosenTargets.Count == 0 || ability.ChosenTargets[0].Count == 0) return;
@@ -256,7 +256,7 @@ public static class ChannelLandCycleFactory
                 // CR 608.2b — re-check that the target is still attacking or
                 // blocking at resolution; otherwise the target is illegal.
                 if (!Majik.Core.Combat.CombatStatus.IsAttackingOrBlocking(creature)) return;
-                Primitives.Fx.MoveToGraveyard(creature, ZoneMoveReason.Destroy);
+                await Primitives.Fx.MoveToGraveyardAsync(creature, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             });
 
         return (effect, requests);

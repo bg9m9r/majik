@@ -97,7 +97,7 @@ public static class TerrorFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target nonartifact nonblack creature",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
@@ -112,9 +112,9 @@ public static class TerrorFactory
                             // CR 701.7 + CR 701.15c — Destroy with "can't be regenerated".
                             // Indestructible (CR 702.12b) still cancels the destroy;
                             // any regeneration shield is bypassed (DestroyNoRegeneration).
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration);
+                                Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                         }),
                 };
             });

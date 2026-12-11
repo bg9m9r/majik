@@ -168,7 +168,7 @@ public static class FearOfIsolationFactory
                     {
                         // Full path: replacement bus fires, CardMovedEvent
                         // published for downstream triggers.
-                        zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                        await zoneServiceInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, ctx).ConfigureAwait(false);
                     }
                     else
                     {

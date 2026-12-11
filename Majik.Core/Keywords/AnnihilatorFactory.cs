@@ -89,15 +89,12 @@ public static class AnnihilatorFactory
                 if (victim == null) return;
                 if (n <= 0) return;
 
-                var sacrificed = 0;
-                while (sacrificed < n)
+                var leaving = new List<ICard>();
+                while (leaving.Count < n)
                 {
-                    // Re-read the battlefield each iteration — the
-                    // previous sacrifice may have removed multiple
-                    // permanents (LTB triggers, etc.) so a snapshot
-                    // taken once would race.
                     var candidates = victim.Zones.Battlefield
                         .GetCards()
+                        .Where(c => !leaving.Contains(c))
                         .ToList();
                     if (candidates.Count == 0) break;
 
@@ -118,27 +115,15 @@ public static class AnnihilatorFactory
                     else
                     {
                         pick = await Primitives.SacrificeChoice.ChooseAsync(
-                                ctx, victim, static _ => true, "Choose a permanent to sacrifice (annihilator)")
+                                ctx, victim, p => !leaving.Contains(p), "Choose a permanent to sacrifice (annihilator)")
                             .ConfigureAwait(false);
                         if (pick == null) break;
                     }
 
-                    // CR 701.16 / 702.12b / 701.15c — sacrifice
-                    // bypasses Indestructible + regeneration. CR 110.7
-                    // — token in graveyard ceases to exist next SBA
-                    // pass. Fx.Sacrifice routes through the binder's
-                    // reason-gated MoveToGraveyard.
-                    //
-                    // CR 701.16a — the defending player IS the sacrificing
-                    // player. When an event bus is supplied, publish a
-                    // PermanentSacrificedEvent so "whenever an opponent
-                    // sacrifices …" payoffs (It That Betrays) observe the
-                    // sacrifice with the correct sacrificing-player /
-                    // nontoken context. Without a bus, fall back to the
-                    // bare (publish-nothing) overload — legacy posture.
-                    Fx.Sacrifice(pick);
-                    sacrificed++;
+                    leaving.Add(pick);
                 }
+                // CR 701.21a, 702.86a — all of them are sacrificed together.
+                await Fx.SacrificeAsync(leaving, ctx).ConfigureAwait(false);
             });
 
         return new TriggeredAbility(

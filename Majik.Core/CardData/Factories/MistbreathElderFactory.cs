@@ -90,7 +90,7 @@ public static class MistbreathElderFactory
         var upkeepEffect = new Effect(
             $"{CardName}: return another creature you control (+1/+1 counter) "
             + "or you may return this creature",
-            rc => ResolveUpkeepAsync(abilitySource, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveUpkeepAsync(abilitySource, ResolvingGame.Zones(rc, zoneService), rc));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -109,7 +109,7 @@ public static class MistbreathElderFactory
     /// CR 603.1 — resolve the upkeep trigger. Exposed for tests / bots. See the
     /// class remarks for the full "if you do / otherwise" branch (CR 603.6e).
     /// </summary>
-    public static async ValueTask ResolveUpkeepAsync(Permanent card, ZoneService? zoneService)
+    public static async ValueTask ResolveUpkeepAsync(Permanent card, ZoneService? zoneService, ResolutionContext ctx)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller;
@@ -133,7 +133,7 @@ public static class MistbreathElderFactory
                     .ConfigureAwait(false)
                 : others[0];
 
-            Fx.BounceToHand(chosen, zoneService);
+            await Fx.BounceToHandAsync(chosen, ctx, zoneService).ConfigureAwait(false);
 
             // "If you do, put a +1/+1 counter on this creature." (CR 122.1c)
             if (card.Zone == ZoneType.Battlefield)
@@ -154,6 +154,6 @@ public static class MistbreathElderFactory
                 .ConfigureAwait(false);
         }
 
-        if (bounceSelf) Fx.BounceToHand(card, zoneService);
+        if (bounceSelf) await Fx.BounceToHandAsync(card, ctx, zoneService).ConfigureAwait(false);
     }
 }

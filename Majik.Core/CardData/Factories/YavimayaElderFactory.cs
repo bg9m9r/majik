@@ -160,11 +160,11 @@ public static class YavimayaElderFactory
         // {2}, Sacrifice this creature: Draw a card.
         // CR 602 — activated ability with mana + sac costs, NO {T} pip.
         // ----------------------------------------------------------------
-        var drawEffect = Effect.WithContext(
+        var drawEffect = new Effect(
             $"{CardName}: sac self + draw a card",
-            rc =>
+            async rc =>
             {
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
                 Fx.DrawCards(owner, 1);
             });
 
@@ -193,12 +193,12 @@ public static class YavimayaElderFactory
     /// CardMovedEvent the move publishes); when null the bare overload moves it
     /// without publishing. Idempotent.
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, Events.IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, Events.IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Fx.Sacrifice(card);
-        else Fx.Sacrifice(card);
+        if (eventBus != null) await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
+        else await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 
     /// <summary>

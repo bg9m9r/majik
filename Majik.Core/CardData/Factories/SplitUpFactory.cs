@@ -179,9 +179,10 @@ public static class SplitUpFactory
         {
             new Effect(
                 $"{CardName}: destroy all {label} creatures.",
-                () =>
+                async rc =>
                 {
                     var seen = new HashSet<Creature>();
+                    var leaving = new List<ICard>();
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards()
@@ -193,9 +194,10 @@ public static class SplitUpFactory
                         {
                             if (!seen.Add(c)) continue;
                             // CR 701.7 — Destroy.
-                            OracleSpellBinder.MoveToGraveyard(c, ZoneMoveReason.Destroy);
+                            leaving.Add(c);
                         }
                     }
+                    await OracleSpellBinder.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }),
         };
     }

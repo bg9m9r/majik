@@ -242,7 +242,7 @@ public static class KolaghansCommandFactory
     private static IEffect BuildDestroyArtifactEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect("Kolaghan's Command — destroy target artifact", () =>
+        new Effect("Kolaghan's Command — destroy target artifact", async rc =>
         {
             if (p.Targets.Count <= ModeDestroyArtifact) return;
             var slot = p.Targets[ModeDestroyArtifact];
@@ -252,6 +252,6 @@ public static class KolaghansCommandFactory
             // CR 701.7 — "destroy". Indestructible (CR 702.12) /
             // regeneration (CR 701.15) handled by MoveToGraveyard's
             // Destroy-reason gate.
-            OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(card, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 }

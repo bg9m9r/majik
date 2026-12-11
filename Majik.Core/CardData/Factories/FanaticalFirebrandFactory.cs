@@ -164,7 +164,7 @@ public static class FanaticalFirebrandFactory
         // chosen target. Mirrors the migrated Skithiryx / Mortivore batch.
         var pingEffect = new Effect(
             $"{CardName}: 1 damage to any target + sac self",
-            ctx =>
+            async ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 var subject = (ctx.Source as Permanent) ?? abilitySource;
@@ -182,8 +182,8 @@ public static class FanaticalFirebrandFactory
                     // the bus-aware Fx.Sacrifice overload when a bus is wired so
                     // PermanentSacrificedEvent fires; bus-less = move only.
                     var controller = subject.Controller ?? owner;
-                    if (eventBusInPlay != null) Fx.Sacrifice(subject);
-                    else Fx.Sacrifice(subject);
+                    if (eventBusInPlay != null) await Fx.SacrificeAsync(subject, ctx).ConfigureAwait(false);
+                    else await Fx.SacrificeAsync(subject, ctx).ConfigureAwait(false);
                 }
 
                 if (ctx.ChosenTargets.Count > 0
@@ -195,8 +195,6 @@ public static class FanaticalFirebrandFactory
                     // correctly after a rebind.
                     Fx.DealDamageAny(target, PingDamage, subject as Creature);
                 }
-
-                return ValueTask.CompletedTask;
             });
 
         var pingAbility = new ActivatedAbility(

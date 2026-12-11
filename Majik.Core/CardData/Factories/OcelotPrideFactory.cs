@@ -167,14 +167,14 @@ public static class OcelotPrideFactory
             eventBus.Subscribe<TurnStartedEvent>(_ => damagedAPlayerThisTurn[0] = false);
         }
 
-        var flickerEffect = Effect.WithContext(
+        var flickerEffect = new Effect(
             $"{CardName}: end-step exile-and-return if a creature you controlled dealt combat damage to a player",
-            ctx =>
+            async ctx =>
             {
                 if (abilitySource.Zone != ZoneType.Battlefield) return;
                 if (!damagedAPlayerThisTurn[0]) return;
 
-                FlickerToOwner(abilitySource, ResolvingGame.Zones(ctx, zoneService));
+                await FlickerToOwnerAsync(abilitySource, ResolvingGame.Zones(ctx, zoneService), ctx).ConfigureAwait(false);
             });
 
         var flickerTrigger = new TriggeredAbility(
@@ -220,15 +220,15 @@ public static class OcelotPrideFactory
     /// <see cref="Card"/> instance (preserves abilities + Lifelink marker)
     /// — no new-object semantics (CR 701.20a) yet.
     /// </summary>
-    private static void FlickerToOwner(Permanent card, ZoneService? zones)
+    private static async ValueTask FlickerToOwnerAsync(Permanent card, ZoneService? zones, ResolutionContext rc)
     {
         var owner = card.Owner ?? card.Controller;
         if (owner == null) return;
 
         if (zones != null)
         {
-            zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Exile, owner);
-            zones.MoveCard(card, ZoneType.Exile, ZoneType.Battlefield, owner);
+            await zones.MoveCardAsync(card, ZoneType.Battlefield, ZoneType.Exile, rc, owner).ConfigureAwait(false);
+            await zones.MoveCardAsync(card, ZoneType.Exile, ZoneType.Battlefield, rc, owner).ConfigureAwait(false);
         }
         else
         {

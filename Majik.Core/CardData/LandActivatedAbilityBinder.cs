@@ -695,7 +695,7 @@ public static class LandActivatedAbilityBinder
                     if (searchRider != null)
                         await searchRider.DestroyThenSearchAsync(ctx, target, land.Name).ConfigureAwait(false);
                     else
-                        Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                        await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
                 });
             targets = new[]
             {
@@ -712,11 +712,11 @@ public static class LandActivatedAbilityBinder
         {
             effect = new Effect(
                 $"{land.Name} (Channel): return target artifact, creature, enchantment, or planeswalker to its owner's hand",
-                () =>
+                async rc =>
                 {
                     if (FirstChosen(ability) is not ICard target) return;
                     if (target.Zone != ZoneType.Battlefield) return;
-                    Fx.BounceToHand(target, ZoneServiceRegistry.Get(land.Controller ?? controller));
+                    await Fx.BounceToHandAsync(target, rc, ZoneServiceRegistry.Get(land.Controller ?? controller)).ConfigureAwait(false);
                 });
             targets = new[]
             {
@@ -1477,14 +1477,14 @@ public static class LandActivatedAbilityBinder
         ActivatedAbility? ability = null;
         var effect = new Effect(
             $"{land.Name}: return target {subtype} you control to its owner's hand",
-            () =>
+            async rc =>
             {
                 if (FirstChosen(ability) is not Permanent perm) return;
                 if (perm.Zone != ZoneType.Battlefield) return;
                 if (!CurrentTypes.HasSubtype(perm, subtype)) return;
                 var you = land.Controller ?? controller;
                 if (!ReferenceEquals(perm.Controller, you)) return;
-                Fx.BounceToHand(perm, ZoneServiceRegistry.Get(you));
+                await Fx.BounceToHandAsync(perm, rc, ZoneServiceRegistry.Get(you)).ConfigureAwait(false);
             });
 
         ability = new ActivatedAbility(
@@ -1854,7 +1854,7 @@ public static class LandActivatedAbilityBinder
                 if (rider.Controller != null)
                     await rider.Controller.DestroyThenSearchAsync(ctx, target, land.Name).ConfigureAwait(false);
                 else
-                    Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                    await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
 
                 if (rider.ActivatorSearches)
                     await LandSearchRider.BasicLandCard.SearchAsync(ctx, you, land.Name).ConfigureAwait(false);

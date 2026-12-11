@@ -111,10 +111,11 @@ public static class DoomskarFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName}: destroy all creatures.", () =>
+            new Effect($"{CardName}: destroy all creatures.", async rc =>
             {
                 // Snapshot every battlefield up front — MoveToGraveyard
                 // mutates the source zone in place.
+                var leaving = new List<ICard>();
                 foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var creatures = pl.Zones.Battlefield.GetCards()
@@ -124,10 +125,10 @@ public static class DoomskarFactory
                     {
                         // CR 701.7 — destroy. Default Destroy reason;
                         // regen shields apply (no rider on Doomskar).
-                        OracleSpellBinder.MoveToGraveyard(
-                            c, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                        leaving.Add(c);
                     }
                 }
+                await OracleSpellBinder.MoveToGraveyardAsync(leaving, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             }),
         };
     }

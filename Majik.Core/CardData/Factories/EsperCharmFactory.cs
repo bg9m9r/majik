@@ -190,7 +190,7 @@ public static class EsperCharmFactory
     private static IEffect BuildDestroyEnchantmentEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — destroy target enchantment", () =>
+        new Effect($"{CardName} — destroy target enchantment", async rc =>
         {
             if (p.Targets.Count <= ModeDestroyEnchantment) return;
             var slot = p.Targets[ModeDestroyEnchantment];
@@ -204,7 +204,7 @@ public static class EsperCharmFactory
 
             // CR 701.7 — Destroy. Indestructible (CR 702.12) / regeneration
             // (CR 701.15) handled via the Destroy-reason gate.
-            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 
     private static IEffect BuildDrawTwoEffect(Player caster) =>

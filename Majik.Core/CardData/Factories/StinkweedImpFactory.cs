@@ -112,7 +112,7 @@ public static class StinkweedImpFactory
 
         var destroyEffect = new Effect(
             $"{CardName}: destroy creature that took combat damage",
-            () =>
+            async rc =>
             {
                 var victim = capturedVictim;
                 if (victim == null) return;
@@ -126,7 +126,7 @@ public static class StinkweedImpFactory
                 // CR 701.7 + CR 702.12 + CR 701.15 — Destroy routes
                 // through ZoneMoveReason.Destroy so Indestructible and
                 // Regeneration shields gate.
-                Fx.MoveToGraveyard(victim, ZoneMoveReason.Destroy);
+                await Fx.MoveToGraveyardAsync(victim, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             });
 
         var combatTrigger = new TriggeredAbility(

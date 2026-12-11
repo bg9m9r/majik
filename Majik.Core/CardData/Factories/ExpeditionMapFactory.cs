@@ -102,7 +102,7 @@ public static class ExpeditionMapFactory
             "Expedition Map: tutor a land -> hand + sac self",
             async ctx =>
             {
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
 
                 var candidates = owner.Zones.Library.GetCards()
                     .Where(c => c.HasType(CardType.Land))
@@ -154,13 +154,13 @@ public static class ExpeditionMapFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the map, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Permanent map, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent map, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (map.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(map);
+            await Fx.SacrificeAsync(map, rc).ConfigureAwait(false);
             return;
         }
 

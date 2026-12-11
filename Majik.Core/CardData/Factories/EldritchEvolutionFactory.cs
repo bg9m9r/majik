@@ -183,7 +183,7 @@ public static class EldritchEvolutionFactory
                         // whether or not a card was found.
                         Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "eldritch-evolution");
                     }),
-                    new Effect("Eldritch Evolution: exile self", () =>
+                    new Effect("Eldritch Evolution: exile self", async rc =>
                     {
                         // CR 608.2 — printed "Exile Eldritch Evolution"
                         // overrides the default sorcery-to-graveyard
@@ -194,7 +194,7 @@ public static class EldritchEvolutionFactory
                         var fromZone = card.Zone;
                         if (zoneService != null)
                         {
-                            zoneService.MoveCard(card, fromZone, ZoneType.Exile);
+                            await zoneService.MoveCardAsync(card, fromZone, ZoneType.Exile, rc).ConfigureAwait(false);
                         }
                         else
                         {

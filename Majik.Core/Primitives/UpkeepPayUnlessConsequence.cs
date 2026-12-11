@@ -87,7 +87,7 @@ public static class UpkeepPayUnlessConsequence
         object? atStake = null)
     {
         ArgumentNullException.ThrowIfNull(consequence);
-        return Build(description, controller, cost, (_, _) => consequence(), promptText, intent, guard, source, ifUnpaid, atStake);
+        return Build(description, controller, cost, (_, _) => { consequence(); return ValueTask.CompletedTask; }, promptText, intent, guard, source, ifUnpaid, atStake);
     }
 
     /// <summary>
@@ -101,7 +101,7 @@ public static class UpkeepPayUnlessConsequence
         string description,
         Player controller,
         ManaCost cost,
-        Action<ResolutionContext, Player> consequence,
+        Func<ResolutionContext, Player, ValueTask> consequence,
         string? promptText = null,
         BotIntent intent = BotIntent.CostToDecline,
         Func<bool>? guard = null,
@@ -126,7 +126,7 @@ public static class UpkeepPayUnlessConsequence
         string description,
         ICard permanent,
         ManaCost cost,
-        Action<ResolutionContext, Player> consequence,
+        Func<ResolutionContext, Player, ValueTask> consequence,
         string? promptText = null,
         BotIntent intent = BotIntent.CostToDecline,
         Func<bool>? guard = null,
@@ -143,7 +143,7 @@ public static class UpkeepPayUnlessConsequence
         string description,
         Func<ResolutionContext, Player> you,
         ManaCost cost,
-        Action<ResolutionContext, Player> consequence,
+        Func<ResolutionContext, Player, ValueTask> consequence,
         string? promptText,
         BotIntent intent,
         Func<bool>? guard,
@@ -184,7 +184,7 @@ public static class UpkeepPayUnlessConsequence
 
             // Declined / can't afford / no decision surface with no mana —
             // run the "if you don't" tail (lose / sacrifice / damage).
-            consequence(ctx, payer);
+            await consequence(ctx, payer).ConfigureAwait(false);
         });
     }
 }

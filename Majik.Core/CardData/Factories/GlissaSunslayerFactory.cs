@@ -169,7 +169,7 @@ public static class GlissaSunslayerFactory
                         ExecuteDrawLose(controller);
                         break;
                     case ModeDestroyEnchantment:
-                        ExecuteDestroyEnchantment(trigger);
+                        await ExecuteDestroyEnchantmentAsync(trigger, ctx).ConfigureAwait(false);
                         break;
                     case ModeRemoveCounters:
                         ExecuteRemoveCounters(trigger);
@@ -262,7 +262,7 @@ public static class GlissaSunslayerFactory
     /// Mode 1 — "Destroy target enchantment" (CR 701.7). Mirrors
     /// <see cref="ThrabenCharmFactory"/>'s destroy-enchantment arm.
     /// </summary>
-    private static void ExecuteDestroyEnchantment(TriggeredAbility trigger)
+    private static async ValueTask ExecuteDestroyEnchantmentAsync(TriggeredAbility trigger, ResolutionContext rc)
     {
         var chosen = trigger.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -274,7 +274,7 @@ public static class GlissaSunslayerFactory
 
         // CR 701.7 — destroy. Indestructible (CR 702.12b) and regeneration
         // (CR 701.15) gates are handled by MoveToGraveyard(Destroy).
-        OracleSpellBinder.MoveToGraveyard(card, ZoneMoveReason.Destroy);
+        await OracleSpellBinder.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 
     // ------------------------------------------------------------------

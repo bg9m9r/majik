@@ -209,7 +209,7 @@ public static class BlastZoneFactory
         // ----------------------------------------------------------------
         var sweepEffect = new Effect(
             $"{CardName}: destroy each nonland permanent with mv = charge counters",
-            ctx =>
+            async ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Snapshot the charge count BEFORE the sacrifice — once
@@ -232,7 +232,7 @@ public static class BlastZoneFactory
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(abilitySource);
+                        await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
                     }
                     else
                     {
@@ -273,8 +273,6 @@ public static class BlastZoneFactory
                         v.SetZone(ZoneType.Graveyard);
                     }
                 }
-
-                return ValueTask.CompletedTask;
             });
 
         land.AddAbility(new ActivatedAbility(

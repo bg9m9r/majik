@@ -189,7 +189,7 @@ public static class LightOfHopeFactory
     private static IEffect BuildDestroyEnchantmentEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — destroy target enchantment", () =>
+        new Effect($"{CardName} — destroy target enchantment", async rc =>
         {
             if (p.Targets.Count <= ModeDestroyEnchantment) return;
             var slot = p.Targets[ModeDestroyEnchantment];
@@ -205,7 +205,7 @@ public static class LightOfHopeFactory
             // CR 701.7 — Destroy. Indestructible (CR 702.12) and regeneration
             // (CR 701.15) are honoured via the Destroy reason; Light of Hope
             // does not print "can't be regenerated".
-            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 
     // -----------------------------------------------------------------------

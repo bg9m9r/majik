@@ -106,7 +106,7 @@ public static class ArmillarySphereFactory
             async ctx =>
             {
                 var controller = abilitySource.Controller ?? owner;
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
                 await TutorUpToTwoBasicsToHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -139,13 +139,13 @@ public static class ArmillarySphereFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the sphere, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Permanent sphere, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent sphere, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (sphere.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(sphere);
+            await Fx.SacrificeAsync(sphere, rc).ConfigureAwait(false);
             return;
         }
 

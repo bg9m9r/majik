@@ -170,7 +170,7 @@ hand-add	Keywords/DredgeFactory.cs	1
 hand-add	Keywords/TypedCyclingFactory.cs	1
 hand-add	Primitives/Fx.cs	4
 set-after-add	CardData/Adventures/AdventureState.cs	1
-set-after-add	CardData/Definitions/CardDefRuntime.cs	3
+set-after-add	CardData/Definitions/CardDefRuntime.cs	2
 set-after-add	CardData/Factories/AbbotOfKeralKeepFactory.cs	1
 set-after-add	CardData/Factories/AbueloAncestralEchoFactory.cs	2
 set-after-add	CardData/Factories/AcrobaticManeuverFactory.cs	2
@@ -201,7 +201,6 @@ set-after-add	CardData/Factories/BountifulLandscapeFactory.cs	1
 set-after-add	CardData/Factories/BragoKingEternalFactory.cs	2
 set-after-add	CardData/Factories/BridgeFromBelowFactory.cs	1
 set-after-add	CardData/Factories/BringToLightFactory.cs	1
-set-after-add	CardData/Factories/BringerOfTheLastGiftFactory.cs	2
 set-after-add	CardData/Factories/BurglarRatFactory.cs	1
 set-after-add	CardData/Factories/BuriedAliveFactory.cs	1
 set-after-add	CardData/Factories/BurningInquiryFactory.cs	1
@@ -245,7 +244,6 @@ set-after-add	CardData/Factories/EldritchEvolutionFactory.cs	2
 set-after-add	CardData/Factories/EmberheartChallengerFactory.cs	1
 set-after-add	CardData/Factories/EmperorOfBonesFactory.cs	3
 set-after-add	CardData/Factories/EncroachingWastesFactory.cs	1
-set-after-add	CardData/Factories/EngineeredExplosivesFactory.cs	1
 set-after-add	CardData/Factories/EphemerateFactory.cs	2
 set-after-add	CardData/Factories/EsperCharmFactory.cs	1
 set-after-add	CardData/Factories/EtaliPrimalStormFactory.cs	1
@@ -268,7 +266,6 @@ set-after-add	CardData/Factories/FetchLandCycleFactory.cs	1
 set-after-add	CardData/Factories/FieldOfRuinFactory.cs	2
 set-after-add	CardData/Factories/FinaleOfDevastationFactory.cs	1
 set-after-add	CardData/Factories/FlickerwispFactory.cs	1
-set-after-add	CardData/Factories/ForceOfRageFactory.cs	1
 set-after-add	CardData/Factories/FulminatorMageFactory.cs	1
 set-after-add	CardData/Factories/GalvanicRelayFactory.cs	1
 set-after-add	CardData/Factories/GatewayPlazaFactory.cs	1
@@ -283,7 +280,6 @@ set-after-add	CardData/Factories/GoblinCratermakerFactory.cs	1
 set-after-add	CardData/Factories/GoblinEngineerFactory.cs	2
 set-after-add	CardData/Factories/GoblinLackeyFactory.cs	1
 set-after-add	CardData/Factories/GoblinLoreFactory.cs	1
-set-after-add	CardData/Factories/GoblinWelderFactory.cs	2
 set-after-add	CardData/Factories/GoldhoundFactory.cs	1
 set-after-add	CardData/Factories/GoryosVengeanceFactory.cs	1
 set-after-add	CardData/Factories/GraspingDunesFactory.cs	1
@@ -362,7 +358,6 @@ set-after-add	CardData/Factories/OmenOfTheSeaFactory.cs	1
 set-after-add	CardData/Factories/OriginSpellbombFactory.cs	1
 set-after-add	CardData/Factories/OtherworldlyJourneyFactory.cs	2
 set-after-add	CardData/Factories/PelakkaPredationFactory.cs	1
-set-after-add	CardData/Factories/PerniciousDeedFactory.cs	1
 set-after-add	CardData/Factories/PersistCardFactory.cs	1
 set-after-add	CardData/Factories/PheliaExuberantShepherdFactory.cs	2
 set-after-add	CardData/Factories/PhoenixChickFactory.cs	1
@@ -468,7 +463,7 @@ set-after-add	CardData/Factories/TwitchingDollFactory.cs	1
 set-after-add	CardData/Factories/UginEyeOfTheStormsFactory.cs	2
 set-after-add	CardData/Factories/UginTheSpiritDragonFactory.cs	1
 set-after-add	CardData/Factories/UginsLabyrinthFactory.cs	1
-set-after-add	CardData/Factories/UlamogTheCeaselessHungerFactory.cs	2
+set-after-add	CardData/Factories/UlamogTheCeaselessHungerFactory.cs	1
 set-after-add	CardData/Factories/UnexpectedWindfallFactory.cs	1
 set-after-add	CardData/Factories/UroTitanFactory.cs	1
 set-after-add	CardData/Factories/UrzaLordHighArtificerFactory.cs	1
@@ -492,13 +487,12 @@ set-after-add	CardData/Factories/WoodElvesFactory.cs	1
 set-after-add	CardData/Factories/WorldBreakerFactory.cs	1
 set-after-add	CardData/Factories/WrennAndRealmbreakerFactory.cs	1
 set-after-add	CardData/Factories/WrennAndSevenFactory.cs	1
-set-after-add	CardData/Factories/YorionSkyNomadFactory.cs	2
 set-after-add	CardData/LandActivatedAbilityBinder.cs	1
 set-after-add	CardData/OracleLandActivatedAbilityBinder.cs	3
 set-after-add	CardData/OracleLoyaltyAbilityBinder.cs	1
 set-after-add	CardData/OracleSpellBinder.cs	2
 set-after-add	CardData/OracleTriggeredAbilityBinder.cs	5
-set-after-add	CardData/SagaBinder.cs	5
+set-after-add	CardData/SagaBinder.cs	4
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/ExpressiveIterationTemplate.cs	1
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/RevealUntilArtifactToBattlefieldTemplate.cs	1
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/SacrificeCostTemplates.cs	2

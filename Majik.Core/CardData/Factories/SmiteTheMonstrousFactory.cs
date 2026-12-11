@@ -87,7 +87,7 @@ public static class SmiteTheMonstrousFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature with power 4 or greater",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
@@ -99,9 +99,9 @@ public static class SmiteTheMonstrousFactory
                             // shields are consumed, not bypassed — Smite the
                             // Monstrous has no "can't be regenerated" rider).
                             // Indestructible (CR 702.12) still cancels.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.Destroy);
+                                ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             });

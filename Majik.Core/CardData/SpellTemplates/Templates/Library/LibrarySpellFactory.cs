@@ -214,10 +214,10 @@ internal static class LibrarySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("exile from gy", () =>
+            return new IEffect[] { new Effect("exile from gy", async rc =>
             {
                 if (target is ICard card && card.Zone == ZoneType.Graveyard)
-                    OracleSpellBinder.MoveToExile(card);
+                    await OracleSpellBinder.MoveToExileAsync(card, rc).ConfigureAwait(false);
             }) };
         });
 

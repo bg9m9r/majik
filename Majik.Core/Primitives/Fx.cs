@@ -670,6 +670,10 @@ public static class Fx
     public static ValueTask MoveToGraveyardAsync(IReadOnlyList<ICard> cards, ZoneMoveReason reason, ResolutionContext ctx) =>
         OracleSpellBinder.MoveToGraveyardAsync(cards, reason, ctx);
 
+    /// <summary>CR 701.8 - destroy <paramref name="cards"/> as one event.</summary>
+    public static ValueTask MoveToGraveyardAsync(IReadOnlyList<ICard> cards, ResolutionContext ctx) =>
+        MoveToGraveyardAsync(cards, ZoneMoveReason.Destroy, ctx);
+
     /// <summary><see cref="MoveToExile(ICard)"/>, awaited.</summary>
     public static ValueTask MoveToExileAsync(ICard card, ResolutionContext ctx) => MoveToExileAsync([card], ctx);
 
@@ -685,6 +689,19 @@ public static class Fx
             return game.MoveCardToAsync(permanent, ZoneType.Hand, ctx, owner);
         BounceToHand(permanent);
         return ValueTask.CompletedTask;
+    }
+
+    /// <summary>The same for several permanents, which are returned as one event.</summary>
+    public static async ValueTask BounceToHandAsync(
+        IReadOnlyList<ICard> permanents, ResolutionContext ctx, ZoneService? zones = null)
+    {
+        ArgumentNullException.ThrowIfNull(permanents);
+        if (permanents.Count == 0) return;
+        if ((zones ?? ZoneServiceRegistry.Get(permanents[0].Owner)) is { } game)
+            await game.MoveCardsToAsync(
+                permanents.Select(card => new ZoneMove(card, ZoneType.Hand, card.Owner)).ToList(), ctx).ConfigureAwait(false);
+        else
+            foreach (var permanent in permanents) BounceToHand(permanent);
     }
 
     /// <summary><see cref="Sacrifice(ICard)"/>, awaited.</summary>

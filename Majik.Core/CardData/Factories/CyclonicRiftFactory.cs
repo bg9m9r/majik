@@ -176,7 +176,7 @@ public static class CyclonicRiftFactory
                     {
                         new Effect(
                             $"{CardName} (overloaded): return each nonland permanent you don't control to its owner's hand.",
-                            () =>
+                            async rc =>
                             {
                                 var seen = new HashSet<Permanent>();
                                 foreach (var pl in sweepPlayers)
@@ -196,7 +196,7 @@ public static class CyclonicRiftFactory
                                         // permanent off the battlefield.
                                         if (perm.Zone != ZoneType.Battlefield) continue;
                                         // CR 701.20 — return to owner's hand.
-                                        ReturnToOwnersHand(perm, zoneService);
+                                        await ReturnToOwnersHandAsync(perm, zoneService, rc).ConfigureAwait(false);
                                     }
                                 }
                             }),
@@ -231,7 +231,7 @@ public static class CyclonicRiftFactory
                 {
                     new Effect(
                         $"{CardName}: return target nonland permanent you don't control to its owner's hand.",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target) return;
@@ -243,7 +243,7 @@ public static class CyclonicRiftFactory
                             if (ReferenceEquals(target.Controller, controller)) return;
 
                             // CR 701.20 — return to owner's hand.
-                            ReturnToOwnersHand(target, zoneService);
+                            await ReturnToOwnersHandAsync(target, zoneService, rc).ConfigureAwait(false);
                         }),
                 };
             });
@@ -255,7 +255,7 @@ public static class CyclonicRiftFactory
     /// replacement effects / zone-change events fire; otherwise raw zone
     /// manipulation is used (same posture as <see cref="EchoingTruthFactory"/>).
     /// </summary>
-    private static void ReturnToOwnersHand(Permanent perm, ZoneService? zoneService)
+    private static async ValueTask ReturnToOwnersHandAsync(Permanent perm, ZoneService? zoneService, ResolutionContext rc)
     {
         var owner = perm.Owner;
         if (owner == null) return;
@@ -264,7 +264,7 @@ public static class CyclonicRiftFactory
 
         if (zoneService != null)
         {
-            zoneService.MoveCard(perm, ZoneType.Battlefield, ZoneType.Hand);
+            await zoneService.MoveCardAsync(perm, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
         }
         else
         {

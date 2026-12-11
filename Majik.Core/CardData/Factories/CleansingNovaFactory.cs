@@ -175,9 +175,10 @@ public static class CleansingNovaFactory
         {
             new Effect(
                 $"{CardName}: destroy all creatures.",
-                () =>
+                async rc =>
                 {
                     var seen = new HashSet<Creature>();
+                    var leaving = new List<ICard>();
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var c in pl.Zones.Battlefield.GetCards()
@@ -186,9 +187,10 @@ public static class CleansingNovaFactory
                         {
                             if (!seen.Add(c)) continue;
                             // CR 701.7 — Destroy.
-                            OracleSpellBinder.MoveToGraveyard(c, ZoneMoveReason.Destroy);
+                            leaving.Add(c);
                         }
                     }
+                    await OracleSpellBinder.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }),
         };
     }
@@ -216,9 +218,10 @@ public static class CleansingNovaFactory
         {
             new Effect(
                 $"{CardName}: destroy all artifacts and enchantments.",
-                () =>
+                async rc =>
                 {
                     var seen = new HashSet<Permanent>();
+                    var leaving = new List<ICard>();
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var perm in pl.Zones.Battlefield.GetCards()
@@ -229,9 +232,10 @@ public static class CleansingNovaFactory
                         {
                             if (!seen.Add(perm)) continue;
                             // CR 701.7 — Destroy.
-                            OracleSpellBinder.MoveToGraveyard(perm, ZoneMoveReason.Destroy);
+                            leaving.Add(perm);
                         }
                     }
+                    await OracleSpellBinder.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }),
         };
     }

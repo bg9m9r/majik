@@ -130,8 +130,7 @@ public static class GenerousGiftFactory
                             // The token half is unconditional per the printed
                             // oracle text — it fires even when indestructible
                             // cancels the destroy.
-                            OracleSpellBinder.MoveToGraveyard(target, Majik.Core.Zones.ZoneMoveReason.Destroy);
-                            await ctx.AwaitReturnsAsync().ConfigureAwait(false);
+                            await OracleSpellBinder.MoveToGraveyardAsync(target, Majik.Core.Zones.ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
 
                             // "Its controller creates a 3/3 green Elephant
                             // creature token." (CR 111.4 / CR 111.6). Green

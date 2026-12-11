@@ -193,9 +193,9 @@ public static class RestlessCottageFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        var attackEffect = Effect.WithContext(
+        var attackEffect = new Effect(
             $"{CardName}: create a Food token and exile up to one target card from a graveyard",
-            ctx =>
+            async ctx =>
             {
                 var controller = ctx.You(abilitySource);
 
@@ -218,7 +218,7 @@ public static class RestlessCottageFactory
                 // must still be in a graveyard.
                 if (card.Zone != ZoneType.Graveyard) return;
 
-                OracleSpellBinder.MoveToExile(card); // CR 701.21
+                await OracleSpellBinder.MoveToExileAsync(card, ctx).ConfigureAwait(false); // CR 701.21
             });
 
         attackTrigger = new TriggeredAbility(

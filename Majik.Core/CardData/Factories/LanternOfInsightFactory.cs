@@ -133,12 +133,12 @@ public static class LanternOfInsightFactory
         // (CR 701.20). Falls back to the controller when no target was set.
         // ----------------------------------------------------------------
         ActivatedAbility? shuffleAbility = null;
-        var shuffleEffect = Effect.WithContext(
+        var shuffleEffect = new Effect(
             $"{CardName}: target player shuffles + sac self",
-            rc =>
+            async rc =>
             {
                 var controller = abilitySource.Controller ?? owner;
-                SacrificeSelf(abilitySource, owner, controller, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, controller, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
 
                 Player targetPlayer = controller;
                 if (shuffleAbility != null
@@ -178,7 +178,7 @@ public static class LanternOfInsightFactory
     /// CR 701.16 — move <paramref name="lantern"/> from the battlefield to its
     /// owner's graveyard. Idempotent. Mirrors Renegade Map / Nihil Spellbomb.
     /// </summary>
-    private static void SacrificeSelf(Permanent lantern, Player owner, Player controller, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent lantern, Player owner, Player controller, IEventBus? eventBus, ResolutionContext rc)
     {
         if (lantern.Zone != ZoneType.Battlefield) return;
 
@@ -188,7 +188,7 @@ public static class LanternOfInsightFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(lantern);
+            await Fx.SacrificeAsync(lantern, rc).ConfigureAwait(false);
             return;
         }
 

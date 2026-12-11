@@ -117,8 +117,9 @@ public static class PathOfPerilFactory
         {
             new Effect(
                 $"{CardName}: destroy each creature with mv ≤ {ManaValueCeiling}.",
-                () =>
+                async rc =>
                 {
+                    var leaving = new List<ICard>();
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         // Snapshot — MoveToGraveyard mutates the source
@@ -134,10 +135,10 @@ public static class PathOfPerilFactory
                             // default Destroy reason; indestructible
                             // (CR 702.12) and regeneration shields
                             // (CR 701.15) gate normally at the binder.
-                            OracleSpellBinder.MoveToGraveyard(
-                                c, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                            leaving.Add(c);
                         }
                     }
+                    await OracleSpellBinder.MoveToGraveyardAsync(leaving, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }),
         };
     }

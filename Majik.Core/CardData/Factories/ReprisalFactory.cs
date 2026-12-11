@@ -91,7 +91,7 @@ public static class ReprisalFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature with power 4 or greater",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
@@ -104,9 +104,9 @@ public static class ReprisalFactory
                             // indestructible (CR 702.12) still cancels the
                             // destroy, but any active regeneration shield
                             // (CR 701.15) is bypassed rather than consumed.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.DestroyNoRegeneration);
+                                ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                         }),
                 };
             });

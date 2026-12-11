@@ -171,9 +171,9 @@ public static class CrypticCoatFactory
         // --------------------------------------------------------------
         // "{1}{U}: Return this Equipment to its owner's hand." CR 602.5.
         // --------------------------------------------------------------
-        var returnEffect = Effect.WithContext(
+        var returnEffect = new Effect(
             $"{CardName}: return to owner's hand (CR 602.5)",
-            ctx =>
+            async ctx =>
             {
                 // CR 400.7 — "this Equipment" is the permanent the ability is of.
                 if (!ctx.SourceIsStillThatPermanent(abilitySource)) return;
@@ -189,7 +189,7 @@ public static class CrypticCoatFactory
                 var returnOwner = abilitySource.Owner ?? owner;
                 if (capturedZones is not null)
                 {
-                    capturedZones.MoveCardTo(abilitySource, ZoneType.Hand, returnOwner);
+                    await capturedZones.MoveCardToAsync(abilitySource, ZoneType.Hand, ctx, returnOwner).ConfigureAwait(false);
                 }
                 else
                 {

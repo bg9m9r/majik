@@ -112,32 +112,14 @@ public static class PerniciousDeedFactory
         // ----------------------------------------------------------------
         var sweepEffect = new Effect(
             "Pernicious Deed: destroy each artifact, creature, and enchantment with mv ≤ X",
-            ctx =>
+            async ctx =>
             {
-                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 var x = ctx.ChosenX ?? 0;
 
-                // Sacrifice payment is a no-op stub — move Pernicious
-                // Deed to its owner's graveyard here so SBAs + visible
-                // state line up with CR 701.16. When a bus is wired (prod
-                // effects-aware build) route through Fx.Sacrifice so the
-                // resolve-only dispatcher/test path publishes
-                // PermanentSacrificedEvent (CR 701.16a); the live activation
-                // path already moved + published via the sac cost, so this
-                // no-ops there (single publish either way).
+                // The sacrifice is a cost (CR 602.2b): in a game the source is gone by now.
+                // A direct resolution, with no activation before it, makes it here.
                 if (abilitySource.Zone == ZoneType.Battlefield)
-                {
-                    if (eventBusInPlay != null)
-                    {
-                        Fx.Sacrifice(abilitySource);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
-                }
+                    await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
 
                 // "Each artifact, creature, and enchantment" — across every
                 // player's battlefield, read from the LIVE game at resolution
@@ -150,11 +132,7 @@ public static class PerniciousDeedFactory
                 var victims = ApnapOrdering.PlayersThisTurn(players).SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Card>()
                     .Where(c => c.HasType(CardType.Artifact) || c.HasType(CardType.Creature) || c.HasType(CardType.Enchantment))
                     .Where(c => c.ManaCostValue.TotalValue <= x).ToArray();
-                using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(ctx.Controller ?? owner);
-                foreach (var victim in victims)
-                    Fx.MoveToGraveyard(victim);
-
-                return ValueTask.CompletedTask;
+                await Fx.MoveToGraveyardAsync(victims, ctx).ConfigureAwait(false);
             });
 
         var ability = new ActivatedAbility(

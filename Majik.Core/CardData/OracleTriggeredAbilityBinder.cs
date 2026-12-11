@@ -1096,11 +1096,10 @@ public static class OracleTriggeredAbilityBinder
         // regeneration apply (CR 702.12b, 701.19).
         if (DestroyTargetLand.IsMatch(effectText))
         {
-            yield return new Effect("destroy target land", ctx =>
+            yield return new Effect("destroy target land", async ctx =>
             {
                 if (ChosenObject(ctx) is Permanent land)
-                    Majik.Core.Primitives.Fx.MoveToGraveyard(land, Majik.Core.Zones.ZoneMoveReason.Destroy);
-                return ValueTask.CompletedTask;
+                    await Majik.Core.Primitives.Fx.MoveToGraveyardAsync(land, Majik.Core.Zones.ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
             });
         }
 
@@ -1183,7 +1182,7 @@ public static class OracleTriggeredAbilityBinder
                     : lands[0];
                 if (pick == null) return;
 
-                Majik.Core.Primitives.Fx.BounceToHand(pick);
+                await Majik.Core.Primitives.Fx.BounceToHandAsync(pick, ctx).ConfigureAwait(false);
             });
         }
 

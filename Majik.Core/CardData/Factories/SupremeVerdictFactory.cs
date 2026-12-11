@@ -97,10 +97,11 @@ public static class SupremeVerdictFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName}: destroy all creatures.", () =>
+            new Effect($"{CardName}: destroy all creatures.", async rc =>
             {
                 // Snapshot every battlefield up front — MoveToGraveyard
                 // mutates the source zone in place.
+                var leaving = new List<ICard>();
                 foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                 {
                     var creatures = pl.Zones.Battlefield.GetCards()
@@ -111,9 +112,10 @@ public static class SupremeVerdictFactory
                         // CR 701.7 destroy with NO "can't be regenerated"
                         // rider — regen shields apply (ZoneMoveReason.Destroy
                         // honours them); indestructible still survives.
-                        OracleSpellBinder.MoveToGraveyard(c, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                        leaving.Add(c);
                     }
                 }
+                await OracleSpellBinder.MoveToGraveyardAsync(leaving, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             }),
         };
     }

@@ -119,31 +119,14 @@ public static class EngineeredExplosivesFactory
         // ----------------------------------------------------------------
         var sweepEffect = new Effect(
             "Engineered Explosives: destroy each nonland permanent with mv = charge counters",
-            ctx =>
+            async ctx =>
             {
-                var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 var target = ctx.SourceView(abilitySource).Status.Counters.Count(CounterType.Charge);
 
-                // Sacrifice payment is a no-op stub — move EE to graveyard
-                // here so SBAs + visible state line up. When a bus is wired
-                // (prod effects-aware build) route through Fx.Sacrifice so the
-                // resolve-only dispatcher/test path publishes
-                // PermanentSacrificedEvent (CR 701.16a); the live activation
-                // path already moved + published via the sac cost, so this
-                // no-ops there (single publish either way).
+                // The sacrifice is a cost (CR 602.2b): in a game the source is gone by now.
+                // A direct resolution, with no activation before it, makes it here.
                 if (abilitySource.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(abilitySource))
-                {
-                    if (eventBusInPlay != null)
-                    {
-                        Fx.Sacrifice(abilitySource);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
-                }
+                    await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
 
                 // "Each nonland permanent" — across every player's battlefield,
                 // read from the LIVE game at resolution (ctx.Game.AllPlayers).
@@ -154,11 +137,7 @@ public static class EngineeredExplosivesFactory
 
                 var victims = ApnapOrdering.PlayersThisTurn(players).SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Card>()
                     .Where(c => !c.HasType(CardType.Land) && c.ManaCostValue.TotalValue == target).ToArray();
-                using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(ctx.Controller ?? owner);
-                foreach (var victim in victims)
-                    Fx.MoveToGraveyard(victim);
-
-                return ValueTask.CompletedTask;
+                await Fx.MoveToGraveyardAsync(victims, ctx).ConfigureAwait(false);
             });
 
         var ability = new ActivatedAbility(

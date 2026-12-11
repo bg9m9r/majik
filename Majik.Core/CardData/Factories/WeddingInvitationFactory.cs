@@ -155,14 +155,14 @@ public static class WeddingInvitationFactory
         // CR 613.1c — Layer-6 lifelink keyword grant, Vampire-only rider.
         // ----------------------------------------------------------------
         ActivatedAbility? ability = null;
-        var resolveEffect = Effect.WithContext(
+        var resolveEffect = new Effect(
             $"{CardName}: target creature unblockable (+ Vampire lifelink) + sac self",
-            rc =>
+            async rc =>
             {
                 // Self-sacrifice stub (Battlefield → owner's graveyard). The
                 // live cost path may have already moved the card; SacrificeSelf
                 // is idempotent (same posture as Nihil Spellbomb / Renegade Map).
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
 
                 if (ability == null) return;
                 var chosen = ability.ChosenTargets;
@@ -216,13 +216,13 @@ public static class WeddingInvitationFactory
     /// (CR 701.16a). In the live activation path the cost already moved the
     /// card, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card);
+            await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
             return;
         }
 

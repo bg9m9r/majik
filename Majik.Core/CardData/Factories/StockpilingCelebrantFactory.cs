@@ -117,7 +117,7 @@ public static class StockpilingCelebrantFactory
 
                 // CR 603.5 — "you may". With no chosen target the optional
                 // bounce was declined; the scry ("if you do") does not happen.
-                var bounced = TryBounceChosenTarget(etbTrigger, abilitySource, ResolvingGame.Zones(ctx, zoneService));
+                var bounced = await TryBounceChosenTargetAsync(etbTrigger, abilitySource, ResolvingGame.Zones(ctx, zoneService), ctx).ConfigureAwait(false);
                 if (!bounced) return;
 
                 // CR 603.2c — "If you do, scry 2." gated on the bounce.
@@ -165,10 +165,10 @@ public static class StockpilingCelebrantFactory
     /// still on the battlefield); an illegal/absent target is a no-op and
     /// returns <c>false</c> (so the scry does not happen).
     /// </summary>
-    private static bool TryBounceChosenTarget(
+    private static async ValueTask<bool> TryBounceChosenTargetAsync(
         TriggeredAbility trigger,
         Permanent source,
-        ZoneService? zoneService)
+        ZoneService? zoneService, ResolutionContext rc)
     {
         var chosen = trigger.ChosenTargets;
         // CR 603.5 — optional: no target chosen (declined) → no bounce.
@@ -190,7 +190,7 @@ public static class StockpilingCelebrantFactory
         if (zoneService != null)
         {
             // Full path: replacement bus fires, CardMovedEvent published.
-            zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+            await zoneService.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
         }
         else
         {

@@ -140,9 +140,9 @@ public static class DevourerOfDestinyFactory
         var castCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) => ReferenceEquals(e.Spell.Card, abilitySource));
 
-        var castEffect = Effect.WithContext(
+        var castEffect = new Effect(
             $"{CardName}: exile target colored permanent (cast trigger)",
-            rc => ResolveCastExile(castTrigger, owner, ResolvingGame.Zones(rc, zones)));
+            async rc => await ResolveCastExileAsync(castTrigger, owner, ResolvingGame.Zones(rc, zones), rc).ConfigureAwait(false));
 
         castTrigger = new TriggeredAbility(
             source: card,
@@ -185,7 +185,7 @@ public static class DevourerOfDestinyFactory
         return pool;
     }
 
-    private static void ResolveCastExile(TriggeredAbility? castTrigger, Player owner, ZoneService? zones)
+    private static async ValueTask ResolveCastExileAsync(TriggeredAbility? castTrigger, Player owner, ZoneService? zones, ResolutionContext rc)
     {
         if (castTrigger == null) return;
         var chosen = castTrigger.ChosenTargets;
@@ -196,17 +196,17 @@ public static class DevourerOfDestinyFactory
         if (permCard.Zone != ZoneType.Battlefield) return;
         if (CardColors.GetColors(permCard).Count == 0) return;
 
-        ExilePermanent(permCard, owner, zones);
+        await ExilePermanentAsync(permCard, owner, zones, rc).ConfigureAwait(false);
     }
 
-    private static void ExilePermanent(Card permCard, Player owner, ZoneService? zones)
+    private static async ValueTask ExilePermanentAsync(Card permCard, Player owner, ZoneService? zones, ResolutionContext rc)
     {
         // CR 701.21 — exile is NOT a destroy effect; indestructible
         // permanents are exiled normally. Route through ZoneService when
         // supplied so CardMovedEvent fires.
         if (zones != null)
         {
-            zones.MoveCard(permCard, ZoneType.Battlefield, ZoneType.Exile);
+            await zones.MoveCardAsync(permCard, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
             return;
         }
         var permController = permCard.Controller ?? permCard.Owner;

@@ -140,10 +140,7 @@ public static class AmaliaBenavidesAguirreFactory
                         .Creatures()
                         .Where(c => !ReferenceEquals(c, abilitySource))
                         .ToList();
-                    foreach (var c in others)
-                    {
-                        Fx.MoveToGraveyard(c, ZoneMoveReason.Destroy);
-                    }
+                    await Fx.MoveToGraveyardAsync(others.ToList<ICard>(), ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
                 }
             });
 

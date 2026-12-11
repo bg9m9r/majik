@@ -97,7 +97,7 @@ public class KeldonMaraudersFactoryTests
     {
         var km = EntersWithCountersHarness.Enter(KeldonMaraudersFactory.Create(_alice));
 
-        KeldonMaraudersFactory.PerformUpkeepTick(km, _alice, zones: null);
+        KeldonMaraudersFactory.PerformUpkeepTickAsync(km, _alice, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         km.Counters.Count(CounterType.Time).Should().Be(1,
             "one time counter removed at upkeep (CR 702.63c)");
@@ -112,9 +112,9 @@ public class KeldonMaraudersFactoryTests
         var km = EntersWithCountersHarness.Enter(KeldonMaraudersFactory.Create(_alice));
 
         // First tick: 2 → 1, no sacrifice.
-        KeldonMaraudersFactory.PerformUpkeepTick(km, _alice, zones: null);
+        KeldonMaraudersFactory.PerformUpkeepTickAsync(km, _alice, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
         // Second tick: 1 → 0, sacrifice (CR 702.63d).
-        KeldonMaraudersFactory.PerformUpkeepTick(km, _alice, zones: null);
+        KeldonMaraudersFactory.PerformUpkeepTickAsync(km, _alice, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         km.Counters.Count(CounterType.Time).Should().Be(0);
         km.Zone.Should().Be(ZoneType.Graveyard,
@@ -131,7 +131,7 @@ public class KeldonMaraudersFactoryTests
         _alice.Zones.Graveyard.AddCard(km);
 
         var before = km.Counters.Count(CounterType.Time);
-        KeldonMaraudersFactory.PerformUpkeepTick(km, _alice, zones: null);
+        KeldonMaraudersFactory.PerformUpkeepTickAsync(km, _alice, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         km.Counters.Count(CounterType.Time).Should().Be(before,
             "off-battlefield upkeep tick is a no-op");

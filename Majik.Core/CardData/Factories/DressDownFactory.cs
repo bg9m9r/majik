@@ -121,13 +121,13 @@ public static class DressDownFactory
         // CR 513.1a / 603.2 — "At the beginning of the end step, sacrifice
         // Dress Down." "The end step" is every player's, not only its
         // controller's.
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             "Dress Down: sacrifice the source at the beginning of the end step",
-            rc =>
+            async rc =>
             {
                 // CR 701.21a — the ability's controller sacrifices it only if
                 // they still control it; bypasses indestructible (CR 702.12b).
-                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, abilitySource, rc.You(abilitySource));
+                await Majik.Core.Primitives.Fx.SacrificeIfYouControlAsync(rc, abilitySource, rc.You(abilitySource)).ConfigureAwait(false);
             });
 
         var endStepSac = new TriggeredAbility(

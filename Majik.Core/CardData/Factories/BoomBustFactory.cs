@@ -142,11 +142,12 @@ public static class BoomBustFactory
                 {
                     new Effect(
                         $"{CardName} (Boom): destroy target land you control and target land you don't control",
-                        () =>
-                        {
-                            DestroyLandIfControlMatches(youControlRaw, caster, mustControl: true);
-                            DestroyLandIfControlMatches(youDontRaw, caster, mustControl: false);
-                        }),
+                        // CR 701.8, 603.10a — both lands are destroyed at the same time.
+                        rc => OracleSpellBinder.MoveToGraveyardAsync(
+                            new[] { (Raw: youControlRaw, Yours: true), (Raw: youDontRaw, Yours: false) }
+                                .Where(pick => IsLandControlled(pick.Raw, caster, pick.Yours))
+                                .Select(pick => (ICard)pick.Raw).ToList(),
+                            Majik.Core.Zones.ZoneMoveReason.Destroy, rc)),
                 };
             });
     }
@@ -170,7 +171,7 @@ public static class BoomBustFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName} (Bust): destroy all lands.", () =>
+            new Effect($"{CardName} (Bust): destroy all lands.", async rc =>
             {
                 // Snapshot every battlefield up front — MoveToGraveyard
                 // mutates the source zone in place.
@@ -181,11 +182,7 @@ public static class BoomBustFactory
                         .OfType<Permanent>()
                         .Where(p => p.HasType(CardType.Land))
                         .ToList();
-                    foreach (var land in lands)
-                    {
-                        OracleSpellBinder.MoveToGraveyard(
-                            land, Majik.Core.Zones.ZoneMoveReason.Destroy);
-                    }
+                    await OracleSpellBinder.MoveToGraveyardAsync(lands.ToList<ICard>(), Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }
             }),
         };
@@ -217,7 +214,7 @@ public static class BoomBustFactory
     }
 
     /// <summary>
-    /// Destroy <paramref name="raw"/> if it is a land whose control state
+    /// Whether <paramref name="raw"/> is still a land whose control state
     /// matches the slot (CR 608.2b resolution-time legality):
     /// <list type="bullet">
     ///   <item><paramref name="mustControl"/> true → the land must still be
@@ -227,20 +224,14 @@ public static class BoomBustFactory
     /// </list>
     /// An illegal pick does nothing for that slot.
     /// </summary>
-    private static void DestroyLandIfControlMatches(
+    private static bool IsLandControlled(
         object raw, Player caster, bool mustControl)
     {
-        if (raw is not Permanent land) return;
-        if (land.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
-        if (!land.HasType(CardType.Land)) return;
+        if (raw is not Permanent land) return false;
+        if (land.Zone != Majik.Core.Zones.ZoneType.Battlefield) return false;
+        if (!land.HasType(CardType.Land)) return false;
 
         var controller = land.Controller ?? land.Owner;
-        var casterControls = ReferenceEquals(controller, caster);
-        if (casterControls != mustControl) return;
-
-        // CR 701.7 — Destroy. Indestructible (CR 702.12) cancels; regeneration
-        // shield (CR 701.15) is honoured (no "can't be regenerated" rider).
-        OracleSpellBinder.MoveToGraveyard(
-            land, Majik.Core.Zones.ZoneMoveReason.Destroy);
+        return ReferenceEquals(controller, caster) == mustControl;
     }
 }

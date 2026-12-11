@@ -173,7 +173,7 @@ public static class WarpingWailFactory
         Func<object, object> resolver) =>
         Fx.Inline(
             $"{CardName}: exile target creature with power or toughness 1 or less",
-            () =>
+            async rc =>
             {
                 if (p.Targets.Count <= ModeExileCreature) return;
                 var slot = p.Targets[ModeExileCreature];
@@ -187,7 +187,7 @@ public static class WarpingWailFactory
 
                 // CR 701.20 — exile (not "destroy"); Indestructible does not
                 // protect against exile.
-                Fx.MoveToExile(creature);
+                await Fx.MoveToExileAsync(creature, rc).ConfigureAwait(false);
             });
 
     private static IEffect BuildCounterSorceryEffect(

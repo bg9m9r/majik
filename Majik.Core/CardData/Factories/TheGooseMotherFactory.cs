@@ -257,7 +257,7 @@ public static class TheGooseMotherFactory
                         $"Choose a Food to sacrifice ({CardName})", BotIntent.Draw, decisions: decisions)
                     .ConfigureAwait(false);
                 if (food is null) return;
-                Fx.Sacrifice(food);
+                await Fx.SacrificeAsync(food, ctx).ConfigureAwait(false);
                 if (food.Zone == ZoneType.Battlefield) return;
                 Fx.DrawCards(controller, 1);
             });

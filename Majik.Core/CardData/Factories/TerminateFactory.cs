@@ -78,7 +78,7 @@ public static class TerminateFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature",
-                        () =>
+                        async rc =>
                         {
                             if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
@@ -91,7 +91,7 @@ public static class TerminateFactory
                             // indestructible (CR 702.12) still cancels the
                             // destroy, but any active regeneration shield
                             // (CR 701.15) is bypassed.
-                            OracleSpellBinder.MoveToGraveyard(target, Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration);
+                            await OracleSpellBinder.MoveToGraveyardAsync(target, Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                         }),
                 };
             });

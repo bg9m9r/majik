@@ -147,7 +147,7 @@ public static class FelidarGuardianFactory
                 // CR 701.21 — Exile. Prefer ZoneService when supplied.
                 if (zonesInPlay != null)
                 {
-                    zonesInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+                    await zonesInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
                 }
                 else
                 {

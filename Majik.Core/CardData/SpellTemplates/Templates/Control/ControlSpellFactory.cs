@@ -54,9 +54,9 @@ internal static class ControlSpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("exile target", () =>
+            return new IEffect[] { new Effect("exile target", async rc =>
             {
-                if (target is ICard card) OracleSpellBinder.MoveToExile(card);
+                if (target is ICard card) await OracleSpellBinder.MoveToExileAsync(card, rc).ConfigureAwait(false);
             }) };
         });
 

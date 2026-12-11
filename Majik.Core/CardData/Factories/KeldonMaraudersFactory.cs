@@ -137,9 +137,9 @@ public static class KeldonMaraudersFactory
         // removed, sacrifice it (CR 702.63d / CR 701.16).
         // ----------------------------------------------------------------
         // CR 603.3a (#4225): "you" is the resolving ability's controller.
-        var upkeepEffect = Effect.WithContext(
+        var upkeepEffect = new Effect(
             $"{CardName}: Vanishing — remove a time counter; sacrifice when last removed",
-            rc => PerformUpkeepTick(abilitySource, rc.You(abilitySource), zones: null));
+            rc => PerformUpkeepTickAsync(abilitySource, rc.You(abilitySource), rc));
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,
@@ -251,14 +251,9 @@ public static class KeldonMaraudersFactory
     /// Perform one Vanishing upkeep tick (CR 702.63c): remove a single time
     /// counter. When the last counter is removed (none remain), sacrifice
     /// the permanent (CR 702.63d / CR 701.16) — move it from its
-    /// controller's battlefield to its owner's graveyard. The sacrifice move
-    /// is the inline zone-shuffle posture used by
-    /// <see cref="GemstoneMineFactory"/>; when <paramref name="zones"/> is
-    /// supplied the move routes through <see cref="ZoneService.MoveCard"/>
-    /// so the resulting <see cref="CardMovedEvent"/> fires the
-    /// leaves-the-battlefield damage trigger downstream.
+    /// controller's battlefield to its owner's graveyard.
     /// </summary>
-    public static void PerformUpkeepTick(Permanent card, Player owner, ZoneService? zones)
+    public static async ValueTask PerformUpkeepTickAsync(Permanent card, Player owner, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(owner);
@@ -275,6 +270,6 @@ public static class KeldonMaraudersFactory
         // CR 701.21a — the trigger's controller sacrifices it only if they
         // still control it, through the zone service to its owner's
         // graveyard (the leaves-the-battlefield damage trigger sees it).
-        Majik.Core.Primitives.Fx.SacrificeIfYouControl(card, owner);
+        await Majik.Core.Primitives.Fx.SacrificeIfYouControlAsync(card, owner, ctx).ConfigureAwait(false);
     }
 }

@@ -115,7 +115,7 @@ public static class EatenAliveFactory
                 {
                     new Effect(
                         $"{CardName}: exile target creature or planeswalker",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // If the chosen target was the same creature the
@@ -130,7 +130,7 @@ public static class EatenAliveFactory
                             // CR 701.21 — Exile. Unlike Spark Harvest's
                             // destroy, indestructible (CR 702.12) and
                             // regeneration (CR 701.15) do NOT prevent exile.
-                            Fx.MoveToExile(target);
+                            await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                         }),
                 };
             },

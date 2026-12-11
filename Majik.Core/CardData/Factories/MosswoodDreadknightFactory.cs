@@ -164,16 +164,16 @@ public static class MosswoodDreadknightFactory
         // still returns to its true owner.
         // ----------------------------------------------------------------
         var capturedZones = zones;
-        var diesEffect = Effect.WithContext(
+        var diesEffect = new Effect(
             $"{CardName}: return to its owner's hand",
-            ctx =>
+            async ctx =>
             {
                 // Trigger fires on B → G move; the card now lives in the
                 // owner's graveyard. Move it from graveyard → hand.
                 // CR 400.7 — "it" is the card that went to the graveyard, no later object.
                 if (!ctx.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard)) return;
 
-                PutIntoHand(abilitySource.Owner!, abilitySource, ZoneType.Graveyard, capturedZones);
+                await PutIntoHandAsync(abilitySource.Owner!, abilitySource, ZoneType.Graveyard, capturedZones, ctx).ConfigureAwait(false);
             });
 
         var diesTrigger = new TriggeredAbility(
@@ -237,11 +237,11 @@ public static class MosswoodDreadknightFactory
     /// <summary>Move <paramref name="card"/> from <paramref name="from"/> to its
     /// owner's hand: through the zone service when there is one, else the raw
     /// zone move of a shape-only test.</summary>
-    private static void PutIntoHand(Player owner, ICard card, ZoneType from, ZoneService? zones)
+    private static async ValueTask PutIntoHandAsync(Player owner, ICard card, ZoneType from, ZoneService? zones, ResolutionContext rc)
     {
         if (zones != null)
         {
-            zones.MoveCard(card, from, ZoneType.Hand, controller: null);
+            await zones.MoveCardAsync(card, from, ZoneType.Hand, rc, controller: null).ConfigureAwait(false);
             return;
         }
         owner.Zones.GetZone(from).RemoveCard(card);

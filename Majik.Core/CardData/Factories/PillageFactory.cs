@@ -94,7 +94,7 @@ public static class PillageFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target artifact or land",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target) return;
@@ -110,9 +110,9 @@ public static class PillageFactory
                             // indestructible (CR 702.12) still cancels the
                             // destroy, but any active regeneration shield
                             // (CR 701.15) is bypassed.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.DestroyNoRegeneration);
+                                ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                         }),
                 };
             });

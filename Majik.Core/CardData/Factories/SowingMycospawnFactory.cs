@@ -195,9 +195,9 @@ public static class SowingMycospawnFactory
         var exileCondition = new EventTriggerCondition<SpellCastEvent>(
             (e, _) => ReferenceEquals(e.Spell.Card, abilitySource));
 
-        var exileEffect = Effect.WithContext(
+        var exileEffect = new Effect(
             $"{CardName}: exile target land (kicked cast trigger)",
-            rc => ResolveExileLand(exileTrigger, owner, ResolvingGame.Zones(rc, zones)));
+            async rc => await ResolveExileLandAsync(exileTrigger, owner, ResolvingGame.Zones(rc, zones), rc).ConfigureAwait(false));
 
         exileTrigger = new TriggeredAbility(
             source: card,
@@ -270,10 +270,10 @@ public static class SowingMycospawnFactory
         }
     }
 
-    private static void ResolveExileLand(
+    private static async ValueTask ResolveExileLandAsync(
         TriggeredAbility? exileTrigger,
         Player owner,
-        ZoneService? zones)
+        ZoneService? zones, ResolutionContext rc)
     {
         if (exileTrigger == null) return;
         var chosen = exileTrigger.ChosenTargets;
@@ -284,17 +284,17 @@ public static class SowingMycospawnFactory
         if (!target.HasType(CardType.Land)) return;
         if (target.Zone != ZoneType.Battlefield) return;
 
-        ExilePermanent(target, owner, zones);
+        await ExilePermanentAsync(target, owner, zones, rc).ConfigureAwait(false);
     }
 
-    private static void ExilePermanent(ICard permCard, Player owner, ZoneService? zones)
+    private static async ValueTask ExilePermanentAsync(ICard permCard, Player owner, ZoneService? zones, ResolutionContext rc)
     {
         // CR 701.21 — exile is NOT a destroy effect; indestructible
         // permanents are exiled normally. Route through ZoneService when
         // supplied so CardMovedEvent fires (Containment Priest et al.).
         if (zones != null)
         {
-            zones.MoveCard(permCard, ZoneType.Battlefield, ZoneType.Exile);
+            await zones.MoveCardAsync(permCard, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
             return;
         }
         var permController = permCard.Controller ?? permCard.Owner;

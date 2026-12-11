@@ -165,7 +165,7 @@ public static class BrainGorgersFactory
                 foreach (var (_, pick) in sacrificed)
                 {
                     if (pick is null || pick.Zone != ZoneType.Battlefield) continue;
-                    Fx.Sacrifice(pick);
+                    await Fx.SacrificeAsync(pick, rc).ConfigureAwait(false);
                     anyoneSacrificed = true;
                 }
 

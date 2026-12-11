@@ -207,7 +207,7 @@ public static class SheoldredWhisperingOneFactory
 
                 // CR 701.16 — sacrifice: move permanent to its owner's
                 // graveyard. Bypasses Indestructible / regeneration.
-                Fx.MoveToGraveyard(sacrificed, ZoneMoveReason.Sacrifice);
+                await Fx.MoveToGraveyardAsync(sacrificed, ZoneMoveReason.Sacrifice, ctx).ConfigureAwait(false);
             });
 
         var opponentUpkeepTrigger = new TriggeredAbility(

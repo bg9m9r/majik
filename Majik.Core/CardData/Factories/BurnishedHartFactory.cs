@@ -120,7 +120,7 @@ public static class BurnishedHartFactory
             async ctx =>
             {
                 var controller = abilitySource.Controller ?? owner;
-                SacrificeSelf(abilitySource, owner, controller, eventBus);
+                await SacrificeSelfAsync(abilitySource, owner, controller, eventBus, ctx).ConfigureAwait(false);
                 await TutorUpToTwoBasicsToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -152,13 +152,13 @@ public static class BurnishedHartFactory
     /// (CR 701.16a) crediting <paramref name="controller"/>. Null bus = bare
     /// owner-routed move (dispatcher / shape test path).
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, Player controller, Events.IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, Player controller, Events.IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Primitives.Fx.Sacrifice(card);
+            await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
             return;
         }
 
