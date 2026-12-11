@@ -204,6 +204,7 @@ internal static class LegacyBoard
             game.Players.Select(p => new BoardPlayer(p.Ref, p.LifeTotal, p.SpellsCastThisTurn, p.ManaPool.Counts)))
         {
             ActivePlayer = layers.ActivePlayer?.Ref,
+            CombatBands = game.Combat is { HasDeclaredBands: true } combat ? combat.LiveBands() : null,
             CreatureTypes = EveryCreatureType.Value,
         };
         return new LegacyCapture(board, created, opaque);

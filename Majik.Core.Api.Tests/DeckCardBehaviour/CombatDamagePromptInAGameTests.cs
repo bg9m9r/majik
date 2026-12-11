@@ -14,6 +14,27 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 [Trait("Category", "DeckCardBehaviour")]
 public sealed class CombatDamagePromptInAGameTests
 {
+    [Fact]
+    public async Task TrampleOverPlaneswalkers_UsesTheOnlyLegalDivisionWithoutPrompting()
+    {
+        const string thrasta = "Thrasta, Tempest's Roar";
+        const string liliana = "Liliana of the Veil";
+        var table = LiveTable.Create(new Seat(Battlefield: [thrasta]), new Seat(Battlefield: [liliana]));
+        var trampler = table.In(table.Alice, ZoneType.Battlefield, thrasta);
+        var walker = (Planeswalker)table.In(table.Bob, ZoneType.Battlefield, liliana);
+        walker.AddLoyalty(4);
+        table.AttackAnswer = p => p.PlayerId == table.Alice.Id ? new DeclareAttackersCommand([
+            new(trampler.InstanceId, walker.InstanceId),
+        ]) : null;
+
+        await table.RunAsync(_ => null, maxTurns: 1);
+
+        table.Problems.Should().BeEmpty();
+        table.CombatDivisions.Should().BeEmpty();
+        table.Bob.LifeTotal.Should().Be(20);
+        walker.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
     [Theory]
     [InlineData(false, false, 0)]
     [InlineData(false, false, 4)]
@@ -25,7 +46,8 @@ public sealed class CombatDamagePromptInAGameTests
         const string liliana = "Liliana of the Veil";
         var table = LiveTable.Create(new Seat(Battlefield: ["Hill Giant", thrasta]), new Seat(),
             new Seat(Battlefield: blocked ? [liliana, "Darksteel Sentinel"] : [liliana]));
-        var giant = table.In(table.Alice, ZoneType.Battlefield, "Hill Giant");
+        var giant = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Hill Giant");
+        EffectDef.GrantKeywords.GrantTo(giant, "Trample");
         var trampler = (Permanent)table.In(table.Alice, ZoneType.Battlefield, thrasta);
         var walker = (Permanent)table.In(table.Carol, ZoneType.Battlefield, liliana);
         var blocker = blocked ? (Permanent)table.In(table.Carol, ZoneType.Battlefield, "Darksteel Sentinel") : null;
@@ -65,6 +87,8 @@ public sealed class CombatDamagePromptInAGameTests
         var targets = prompt.DamageDivisionView!.Targets;
         targets.Should().Contain(t => t.TargetId == table.Carol.Id && t.SuggestedAmount == 7 - toBlocker);
         targets.Any(t => t.TargetId == walker.InstanceId).Should().Be(!removed);
+        if (blocker is not null)
+            targets.Single(t => t.TargetId == blocker.InstanceId).MinimumAmount.Should().Be(toBlocker);
         walkerDamage.Should().Be(removed ? 0 : 3 + toWalker);
         table.Carol.LifeTotal.Should().Be(20 - toPlayer);
         table.Bob.LifeTotal.Should().Be(20);

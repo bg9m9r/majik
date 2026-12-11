@@ -131,12 +131,14 @@ internal static class BlockCombatEval
         if (candidates.Count == 0)
             return BlockPlan.None;
 
+        var combat = attackers.Count == 0 ? null : Majik.Core.Combat.CombatStatus.Of(attackers[0]);
+        var withBands = combat is { HasDeclaredBands: true } ? combat : null;
         var best = candidates[0];
-        var bestScore = ScorePlan(best, attackers, defenderLife, weights);
+        var bestScore = ScorePlan(best, attackers, defenderLife, weights, withBands);
 
         for (int i = 1; i < candidates.Count; i++)
         {
-            var score = ScorePlan(candidates[i], attackers, defenderLife, weights);
+            var score = ScorePlan(candidates[i], attackers, defenderLife, weights, withBands);
             if (score > bestScore)
             {
                 bestScore = score;
@@ -176,15 +178,21 @@ internal static class BlockCombatEval
         BlockPlan plan,
         IReadOnlyList<Permanent> allAttackers,
         int defenderLife,
-        ArchetypeWeights weights)
+        ArchetypeWeights weights,
+        Majik.Core.Combat.CombatState? withBands)
     {
         // CR 702.22h — blocking any member stops an unblocked hit from the entire band.
         // The plan keeps just the pairs that were legal to declare.
-        var blockersByAttackerId = plan.Blockers.SelectMany(d =>
-                (Majik.Core.Combat.CombatStatus.Of(d.Attacker)?.BandmatesOf(d.Attacker) ?? [])
+        var blockersByAttackerId = withBands is null
+            ? plan.Blockers.GroupBy(d => d.Attacker.InstanceId)
+                .ToDictionary(g => g.Key, g => g.Select(d => d.Blocker).ToList())
+            : GroupBandBlocks(plan, withBands);
+
+        static Dictionary<Guid, List<Permanent>> GroupBandBlocks(BlockPlan plan, Majik.Core.Combat.CombatState combat) =>
+            plan.Blockers.SelectMany(d => combat.BandmatesOf(d.Attacker)
                     .Select(a => new BlockerDeclaration(d.Blocker, a)).Prepend(d))
-            .GroupBy(d => d.Attacker.InstanceId)
-            .ToDictionary(g => g.Key, g => g.Select(d => d.Blocker).Distinct().ToList());
+                .GroupBy(d => d.Attacker.InstanceId)
+                .ToDictionary(g => g.Key, g => g.Select(d => d.Blocker).Distinct().ToList());
 
         int unblockedDamage = 0;
         int attackersKilledPower = 0; // sum of P+T of attackers killed

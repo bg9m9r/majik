@@ -12,6 +12,7 @@ public static class CombatAbilities
 {
     public static bool HasFirstStrike(Permanent c) => Has(c, "First strike");
     public static bool HasDoubleStrike(Permanent c) => Has(c, "Double strike");
+    internal static bool HasFirstOrDoubleStrike(Permanent c) => Has(c, "First strike", "Double strike");
     private const string PlaneswalkerTrample = "Trample over planeswalkers";
     public static bool HasTrample(Permanent c) => Has(c, "Trample", PlaneswalkerTrample);
     internal static bool HasTrampleOverPlaneswalkers(Permanent c) => Has(c, PlaneswalkerTrample);
@@ -182,8 +183,7 @@ public static class CombatAbilities
         // for both shapes.
         if (creature.ActiveEffects != null)
         {
-            var keywords = creature.ActiveEffects.Compute(creature).Keywords;
-            return keywords.Contains(keyword) || alternate is not null && keywords.Contains(alternate);
+            return creature.ActiveEffects.ContainsKeyword(creature, keyword, alternate);
         }
 
         // Fallback: printed KeywordAbility markers.

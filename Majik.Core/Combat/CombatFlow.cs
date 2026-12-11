@@ -210,8 +210,7 @@ public sealed class CombatFlow
 
         // CR 510.4 — two combat damage steps when an attacking or blocking
         // creature has first strike or double strike as the first one begins.
-        var hasFirstOrDoubleStrike = combat.AttackingOrBlocking().Any(c =>
-            CombatAbilities.HasFirstStrike(c) || CombatAbilities.HasDoubleStrike(c));
+        var hasFirstOrDoubleStrike = combat.AttackingOrBlocking().Any(CombatAbilities.HasFirstOrDoubleStrike);
 
         if (hasFirstOrDoubleStrike)
         {
@@ -267,20 +266,12 @@ public sealed class CombatFlow
         // creature blocking it has left combat (CR 509.1h), and one attacking
         // a planeswalker that has left attacks nothing (CR 506.4c).
         var attackers = combat.AttackingCreatures()
+            .Select(attacker => new CombatDamageAssignment.AttackingCreature(attacker,
+                combat.DefenderOf(attacker), combat.BlockersOf(attacker), combat.IsBlocked(attacker)))
             // CR 800.4e — combat damage that would be assigned to a player who
             // has left the game is not assigned. The creature attacking them is
             // still an attacking creature; it deals no combat damage.
-            .Where(attacker => combat.DefenderOf(attacker) is not Player { HasLost: true })
-            .Select(attacker =>
-            {
-                var defending = combat.DefenderOf(attacker);
-                return new CombatDamageAssignment.AttackingCreature(attacker, defending,
-                    combat.BlockersOf(attacker), combat.IsBlocked(attacker))
-                {
-                    RemovedPlaneswalkerDefender = defending is null or Permanent { IsBattle: false }
-                        ? combat.RemovedPlaneswalkerDefender(attacker) : null,
-                };
-            })
+            .Where(attack => attack.Defending is not Player { HasLost: true })
             .ToList();
 
         // CR 510.1c-d — a division among two or more creatures (or a
@@ -297,7 +288,7 @@ public sealed class CombatFlow
         };
         var assigned = await CombatDamageAssignment.AssignAsync(
             attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct,
-            combat.DefendingPlayers, combat.DefendingPlayerOf).ConfigureAwait(false);
+            combat.DefendingPlayers, combat: combat).ConfigureAwait(false);
 
         // CR 510.2 — all combat damage of the step is dealt at once: one
         // lifelink gain per source (CR 119.9, 702.15b).
@@ -312,7 +303,7 @@ public sealed class CombatFlow
     private static bool CreatureDealsDamageThisStep(Permanent c, DamageStep step) => step switch
     {
         DamageStep.SingleStep => true,
-        DamageStep.FirstStrike => CombatAbilities.HasFirstStrike(c) || CombatAbilities.HasDoubleStrike(c),
+        DamageStep.FirstStrike => CombatAbilities.HasFirstOrDoubleStrike(c),
         DamageStep.Regular => !CombatAbilities.HasFirstStrike(c) || CombatAbilities.HasDoubleStrike(c),
         _ => true,
     };

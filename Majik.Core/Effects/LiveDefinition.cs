@@ -58,6 +58,8 @@ internal static class LiveDefinition
         ObjectFilter.IsAToken => obj is Permanent { IsToken: true },
         ObjectFilter.IsTappedNow => obj is Permanent { IsTapped: true },
         ObjectFilter.IsAttackingNow => obj is Permanent permanent && permanent.IsAttacking(),
+        ObjectFilter.IsBandedWithSource => scope.Source is { } source && obj is Permanent candidate
+            && CombatStatus.Of(source)?.AreBandmates(source, candidate) == true,
         ObjectFilter.Blocking => obj is Permanent blocker && blocker.IsBlocking(),
         ObjectFilter.ExactPt f => obj is Permanent creature && creature.IsEffectivelyCreature()
             && creature.GetEffectivePower() == f.Power && creature.GetEffectiveToughness() == f.Toughness,

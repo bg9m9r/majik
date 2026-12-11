@@ -120,6 +120,8 @@ public sealed class CombatState
         bool BlockersDeclared,
         bool CombatDamageDealt)
     {
+        public bool HasDeclaredBands { get; init; }
+
         public static readonly Data Empty = new(
             ImmutableList<Attack>.Empty,
             ImmutableList<Block>.Empty,
@@ -289,6 +291,17 @@ public sealed class CombatState
         return null;
     }
 
+    /// <summary>Whether any attack declaration in this combat used a band.</summary>
+    public bool HasDeclaredBands => _data.HasDeclaredBands;
+
+    internal ImmutableDictionary<ObjectRef, int> LiveBands() =>
+        LiveAttacks().Where(a => a.Record.Band is not null)
+            .ToImmutableDictionary(a => a.Record.Attacker, a => a.Record.Band!.Value);
+
+    /// <summary>Whether two distinct attackers are still members of the same declared band (CR 702.22e-f).</summary>
+    internal bool AreBandmates(Permanent source, Permanent candidate) =>
+        source.Ref != candidate.Ref && AttackOf(source)?.Band is { } band && AttackOf(candidate)?.Band == band;
+
     /// <summary>CR 702.22e-f — the other live members of this attacker's declared band.</summary>
     public IReadOnlyList<Permanent> BandmatesOf(Permanent attacker) =>
         AttackOf(attacker)?.Band is { } band
@@ -432,6 +445,7 @@ public sealed class CombatState
         _data = data with
         {
             Attacks = data.Attacks.Add(attack),
+            HasDeclaredBands = data.HasDeclaredBands || band is not null,
             EverAttacking = data.EverAttacking.SetItem(self, attack),
         };
     }
@@ -446,12 +460,13 @@ public sealed class CombatState
         var declarations = declared as IReadOnlyList<Majik.Core.Players.Agents.BlockerDeclaration> ?? declared.ToList();
         foreach (var block in declarations)
             Add(block.Blocker, block.Attacker, declared: true);
-        foreach (var block in declarations)
-            foreach (var bandmate in BandmatesOf(block.Attacker))
-                Add(block.Blocker, bandmate, declared: false);
+        if (HasDeclaredBands)
+            foreach (var block in declarations)
+                foreach (var bandmate in BandmatesOf(block.Attacker))
+                    Add(block.Blocker, bandmate, declared: false);
         _data = _data with { BlockersDeclared = true };
         foreach (var (blocker, attacker) in added)
-            Game.Services.Triggers.EvaluateTriggers(new AttackerBlockedByCreature(attacker, blocker));
+            Flanking.OnBlocked(Game.Services.Triggers, attacker, blocker);
 
         void Add(Permanent blocker, Permanent attacker, bool declared)
         {
@@ -469,7 +484,7 @@ public sealed class CombatState
         foreach (var bandmate in BandmatesOf(attacker))
             if (AddBlock(blocker, bandmate, declared: false)) added.Add(bandmate);
         foreach (var blocked in added)
-            Game.Services.Triggers.EvaluateTriggers(new AttackerBlockedByCreature(blocked, blocker));
+            Flanking.OnBlocked(Game.Services.Triggers, blocked, blocker);
     }
 
     private bool AddBlock(Permanent blocker, Permanent attacker, bool declared)

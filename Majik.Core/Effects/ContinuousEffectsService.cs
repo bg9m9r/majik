@@ -480,6 +480,21 @@ public sealed partial class ContinuousEffectsService
         finally { ExitPass(permanent, PassKind.Full); }
     }
 
+    // The cached layer result has the current keywords. Only P/T counters are
+    // added by Compute's postlude, so keyword queries do not need its defensive clone.
+    internal bool ContainsKeyword(Permanent permanent, string keyword, string? alternate)
+    {
+        var keywords = KeywordsForRead(permanent);
+        return keywords.Contains(keyword) || alternate is not null && keywords.Contains(alternate);
+    }
+
+    internal int CountKeywordInstances(Permanent permanent, string keyword) =>
+        KeywordsForRead(permanent).InstancesOf(keyword);
+
+    private KeywordSet KeywordsForRead(Permanent permanent) =>
+        _cache.TryGetValue(permanent, out var cached) && cached.gen == _generation
+            ? cached.chars.Keywords : Compute(permanent).Keywords;
+
     private enum PassKind { Full, Keywords, Colors, Types }
 
     /// <summary>The layer passes running on this thread, by service and

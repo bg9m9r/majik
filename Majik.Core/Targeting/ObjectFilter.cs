@@ -70,6 +70,9 @@ public abstract record ObjectFilter
     /// <summary>"Attacking" (CR 508.1k).</summary>
     public static ObjectFilter Attacking { get; } = new IsAttackingNow();
 
+    /// <summary>"Banded with this creature": another attacker in the source's live band (CR 702.22e-f).</summary>
+    public static ObjectFilter BandedWithSource { get; } = new IsBandedWithSource();
+
     /// <summary>"During your turn": the active player is the effect's controller.</summary>
     public static ObjectFilter DuringYourTurn { get; } = new InYourTurn();
 
@@ -212,6 +215,14 @@ public abstract record ObjectFilter
     internal sealed record IsAttackingNow : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Attacking;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record IsBandedWithSource : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            obj.Attacking && scope.View.Board.AreBandmates(scope.Source, obj.Ref)
+            && scope.View.Board.Find(scope.Source) is { Attacking: true };
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 

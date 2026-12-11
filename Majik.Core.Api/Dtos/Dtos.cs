@@ -1219,17 +1219,12 @@ public sealed record AbilityRefDto(Guid PermanentInstanceId, Guid AbilityId, str
 /// right slot regardless of UI row order.
 /// </summary>
 /// <para>
-/// #4125 — also the combat damage division prompt (CR 510.1c-d, 702.19b),
-/// with <see cref="Combat"/> true: a creature blocked by two or more
-/// creatures, blocking two or more, or trampling past lethal. There each
-/// amount may be 0 (<see cref="MinimumPerTarget"/> is 0), the amounts sum to
-/// <see cref="TotalDamage"/>, and with <see cref="Trample"/> the last target
-/// (the player, planeswalker or battle attacked) may get damage only when
-/// every other target has at least its
-/// <see cref="DamageDivisionTargetDto.LethalDamage"/>. Each target's
-/// <see cref="DamageDivisionTargetDto.SuggestedAmount"/> is the engine's
-/// default division, a ready answer. An illegal answer is replaced by that
-/// default.
+/// #4125: also the combat damage division prompt (CR 510.1c-d, 702.19b),
+/// with <see cref="Combat"/> true. The amounts sum to <see cref="TotalDamage"/>.
+/// Each row has its own <see cref="DamageDivisionTargetDto.MinimumAmount"/> and
+/// its suggested amount. The judge checks blocker lethal and planeswalker
+/// loyalty across the step, including any assignments still to be made.
+/// The prompt label explains why the judge reopened a division.
 /// </para>
 public sealed record DamageDivisionViewDto(
     string SourceCardName,
@@ -1256,8 +1251,10 @@ public sealed record DamageDivisionTargetDto(
     Guid TargetId,
     string Name,
     int? LethalDamage = null,
-    int? SuggestedAmount = null,
-    int? MinimumAmount = null);
+    int? SuggestedAmount = null)
+{
+    public int? MinimumAmount { get; init; }
+}
 
 /// <summary>
 /// CR 700.6 / 701.x — per-prompt body for a generic declarative choice
