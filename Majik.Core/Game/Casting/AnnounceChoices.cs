@@ -49,8 +49,9 @@ internal sealed class AnnounceChoices : ICastStage
         await SacrificeCostPrompt.ChooseCostOptionsAsync(
             additional, caster, card, agent, ctx, reask,
             () => new ManaAvailability(proposal.Payment?.Context ?? PaymentContext.For(caster)).CanPayWithAnySource(
-                CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternative, additional),
-                CastSpend.For(card, caster, alternative), card),
+                proposal.Payment is null ? ManaCost.Zero
+                    : CostReduction.TotalCost(card, caster, ctx.AllPlayers, alternative, additional),
+                CastSpend.For(card, caster, alternative, additional), card),
             ct).ConfigureAwait(false);
 
         // CR 702.174 — a promised gift can change the targets, so it comes first.
@@ -130,10 +131,13 @@ internal sealed class AnnounceChoices : ICastStage
     /// <summary>CR 601.2b / 601.2h — why one of the additional costs cannot be
     /// paid, or null. Pays nothing: every cost is paid in <see cref="PayCosts"/>.
     /// The spell itself is not part of what pays them.</summary>
-    private static string? WhyCantPay(IReadOnlyList<IAdditionalCost> additional, Player caster, ICard card) =>
-        additional.FirstOrDefault(c => !c.CanPayToCast(caster, card)) is { } cost
+    private static string? WhyCantPay(IReadOnlyList<IAdditionalCost> additional, Player caster, ICard card)
+    {
+        foreach (var selected in additional.OfType<IObjectSelectionCost>()) selected.Selection.Bind(caster, card);
+        return additional.FirstOrDefault(c => !c.CanPayToCast(caster, card)) is { } cost
             ? $"Cannot pay additional cost: {cost.Description}"
             : null;
+    }
 
     /// <summary>CR 601.2c / 700.2 — why too few modes can be chosen, or null.</summary>
     private static string? WhyNoMode(

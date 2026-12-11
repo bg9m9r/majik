@@ -88,7 +88,7 @@ public sealed class ResolutionPaymentClassGuardTests
         ["Majik.Core/Costs/CostPayment.cs"] = (1, "an activation's cost paid without a plan: from the mana floating after its mana step (CR 602.2b)"),
         ["Majik.Core/Keywords/WardEffect.cs"] = (1, "ward resolved on the synchronous path, which has no seat to ask"),
         ["Majik.Core/Game/CastPayment.cs"] = (1, CastCost),
-        ["Majik.Core/Primitives/ResolutionPayment.cs"] = (2, "the helper itself: the pool check with no seat to ask, and before auto-pay"),
+        ["Majik.Core/Primitives/ResolutionPayment.cs"] = (1, "the helper's fallback when there is no seat to ask"),
         ["Majik.Core/Keywords/CyclingAbility.cs"] = (1, ItsOwnCost),
         ["Majik.Core/Costs/ManaCost.cs"] = (1, "ICost.Pay on a mana cost: the face of a cost paid outside a plan"),
         ["Majik.Core/CardData/OracleManaBinder.cs"] = (1, ItsOwnCost),

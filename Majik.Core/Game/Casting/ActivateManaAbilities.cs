@@ -69,6 +69,8 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
         if (alternative != null || additional.Count > 0)
         {
             var resources = Payments.Payment.ResourcesAfter(cost, plan, paymentContext);
+            cost = await Payments.Payment.ChooseObjectPartsAsync(cost, paymentContext, card, AgentDecisions.Of(agent),
+                ctx, ct, fixedMana: plan).ConfigureAwait(false);
             await ChooseWhatTheOtherCostsTakeAsync(proposal, additional, resources, context, ct);
         }
 
@@ -159,7 +161,8 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
                 $"Cannot cast {card.Name}: {alternative.Description} can no longer be paid (CR 601.2h).");
         }
 
-        await AdditionalCostChooserPrompt.PromptForChoicesAsync(additional, caster, agent, ctx, ct, resources.Unavailable, resources.Tapped.Union(resources.Unavailable))
+        await AdditionalCostChooserPrompt.PromptForChoicesAsync(additional, caster, agent, ctx, ct, resources.Unavailable,
+                resources.Tapped.Union(resources.Unavailable), objectsAlreadyChosen: true)
             .ConfigureAwait(false);
     }
 }

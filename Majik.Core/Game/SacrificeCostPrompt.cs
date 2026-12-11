@@ -121,7 +121,7 @@ public static class SacrificeCostPrompt
             if (!reask && option.ChosenOption is not null) continue;
             option.ChooseOption(null);
             var payable = option.CostOptions.Where(o => option.CanPayOption(actor, spell, o.Index)
-                && (!o.IsMana || CanAffordWith(option, o.Index, canAffordTotal))).ToList();
+                && CanAffordWith(option, o.Index, canAffordTotal)).ToList();
             if (payable.Count == 0) continue; // unaffordable: refused upstream
             if (payable.Count == 1)
             {

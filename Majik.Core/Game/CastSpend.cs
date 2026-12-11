@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Mana;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 
 namespace Majik.Core.Game;
@@ -20,10 +21,30 @@ public static class CastSpend
     /// <paramref name="alternative"/> (null: its mana cost), with
     /// <paramref name="costs"/> paying part of the total (null: none chosen).</summary>
     public static ManaSpendContext For(
-        ICard card, Player caster, IAlternativeCost? alternative, IEnumerable<IAdditionalCost>? costs = null, int? chosenX = null) =>
-        ManaSpendContext.ForSpell(new ProspectiveSpell(card, caster) { ChosenX = chosenX })
+        ICard card, Player caster, IAlternativeCost? alternative, IEnumerable<IAdditionalCost>? costs = null, int? chosenX = null)
+    {
+        var parts = costs?.Cast<object>() ?? [];
+        if (alternative is SacrificeRatherThanPayAlternativeCost sacrifice)
+        {
+            sacrifice.Bind(caster, card);
+            parts = parts.Prepend(sacrifice);
+        }
+        else if (alternative is IChooseCardsCost cards) parts = parts.Prepend(cards);
+        var spend = ManaSpendContext.ForSpell(new ProspectiveSpell(card, caster) { ChosenX = chosenX })
             .Taking((alternative as PrintedAlternativeCost)?.Kept(card, caster))
             .Withholding(TotalCostPayments.TappedFor(costs))
             .Taking(costs?.OfType<DelveCost>().SelectMany(part => part.PaidWith).ToArray())
-            .Reserving(costs?.Cast<object>() ?? [], caster, (alternative as PrintedAlternativeCost)?.Spec.Life ?? 0);
+            .Reserving(parts, caster, (alternative as PrintedAlternativeCost)?.Spec.Life ?? 0);
+        IReadOnlyList<ICard>? picked = alternative switch
+        {
+            SacrificeRatherThanPayAlternativeCost { Chosen: { } permanents } => permanents,
+            IChooseCardsCost { ChosenCards: { } chosen } => chosen,
+            _ => null,
+        };
+        return picked is null ? spend : spend with
+        {
+            ObjectNominations = new Dictionary<object, ObjectPayment.Nomination>(ReferenceEqualityComparer.Instance)
+            { [alternative!] = new(picked, Complete: true) },
+        };
+    }
 }

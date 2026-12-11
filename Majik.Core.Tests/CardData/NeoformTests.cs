@@ -55,7 +55,8 @@ public class NeoformTests
             Mana: PaymentPlan.Empty,
             AllPlayers: null,
             ModeIndexes: null,
-            AdditionalCostPayments: new IAdditionalCost[] { paidCost });
+            AdditionalCostPayments: new IAdditionalCost[] { paidCost })
+        { PaidObjects = [new(0, ObjectCostAction.Sacrifice, ((IObjectSelectionCost)paidCost).PaidObjects)] };
 
     private static SacrificeACreatureAdditionalCost PaySacrificeOf(Player caster, Creature toSac)
     {

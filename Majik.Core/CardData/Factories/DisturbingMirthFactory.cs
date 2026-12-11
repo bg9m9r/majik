@@ -10,6 +10,7 @@ using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
 using Majik.Core.Services;
+using Majik.Core.Targeting;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -145,28 +146,11 @@ public static class DisturbingMirthFactory
 
                 // CR 109.2 — "another" excludes this card. Filter to
                 // creatures-or-enchantments only.
-                var sacCost = new SacrificeFilteredCost(
-                    filter: p => p.HasType(CardType.Creature)
-                              || p.HasType(CardType.Enchantment),
-                    description: "sacrifice another enchantment or creature",
-                    eventBus: eventBus,
-                    excludeSelf: abilitySource);
-
-                // "If you do" hinges on actually being able to sacrifice an
-                // eligible permanent. None → nothing to pay → no draw
-                // (CR 120.2).
-                if (!sacCost.CanPay(controller)) return;
-
-                bool sac = !ctx.Decisions.IsSeated(controller)
-                    || await ctx.Decisions.MayAsync(
-                        controller, ctx.Game,
-                        "Sacrifice another enchantment or creature to draw two cards?",
-                        BotIntent.Draw | BotIntent.CardAdvantage, CardName).ConfigureAwait(false);
-
-                if (!sac) return;
-
-                // Pay the optional cost, then draw two (CR 120.2 — "If you do").
-                if (!await ResolutionPayment.PayChosenAsync(ctx, controller, sacCost).ConfigureAwait(false)) return;
+                var filter = ObjectFilter.Other & (ObjectFilter.Is(CardType.Creature) | ObjectFilter.Is(CardType.Enchantment));
+                var sacCost = new SacrificeFilteredCost(filter, 1, "sacrifice another enchantment or creature", abilitySource);
+                var offer = PaymentOffer.MayPay(controller, Majik.Core.ValueObjects.ManaCost.Zero, abilitySource,
+                    "draw two cards", BotIntent.Draw | BotIntent.CardAdvantage, [sacCost]);
+                if (!await ResolutionPayment.TryPayAsync(offer, ctx).ConfigureAwait(false)) return;
                 Fx.DrawCards(controller, DrawCount);
             });
 

@@ -13,58 +13,6 @@ namespace Majik.Core.Costs;
 // sacrifice asks which permanents (ISacrificeChoiceCost, #4041); the others
 // pay the first eligible object until #4133 makes them ask.
 
-/// <summary>"Sacrifice a permanent", "sacrifice a nonland permanent",
-/// "sacrifice a creature or enchantment", "sacrifice two creatures" (CR 701.21).</summary>
-public sealed class SacrificePermanentsAdditionalCost : IAdditionalCost, ISacrificeChoiceCost
-{
-    private readonly Func<Permanent, bool> _eligible;
-    private readonly IEventBus? _eventBus;
-    private readonly List<Permanent> _sacrificed = new();
-    private IReadOnlyList<Permanent>? _chosen;
-
-    public SacrificePermanentsAdditionalCost(int count, string noun, Func<Permanent, bool> eligible, IEventBus? eventBus = null)
-    {
-        if (count <= 0) throw new ArgumentOutOfRangeException(nameof(count));
-        Count = count;
-        _eligible = eligible ?? throw new ArgumentNullException(nameof(eligible));
-        _eventBus = eventBus;
-        Description = $"sacrifice {noun}";
-    }
-
-    public int Count { get; }
-    public string Description { get; }
-    public IReadOnlyList<Permanent> Sacrificed => _sacrificed;
-
-    public List<Permanent> Eligible(Player caster) =>
-        Majik.Core.Primitives.SacrificeChoice.Controlled(caster).OfType<Permanent>()
-            .Where(p => p.Zone == ZoneType.Battlefield && ReferenceEquals(p.Controller ?? caster, caster) && _eligible(p))
-            .ToList();
-
-    public bool CanPay(Player caster) => caster != null && Eligible(caster).Count >= Count;
-
-    int ISacrificeChoiceCost.SacrificeCount => Count;
-
-    IReadOnlyList<Permanent> ISacrificeChoiceCost.EligiblePermanents(Player player) => Eligible(player);
-
-    /// <summary>CR 601.2h — the permanents the player chose, stamped before payment.</summary>
-    void ISacrificeChoiceCost.ChoosePermanents(IReadOnlyList<Permanent> chosen) => _chosen = chosen;
-
-    public bool Pay(Player caster)
-    {
-        if (!CanPay(caster)) return false;
-        var eligible = Eligible(caster);
-        // The chosen permanents when the choice was asked and is still legal;
-        // otherwise (no agent asked: a test or an engine-made cast) the first eligible.
-        var picks = _chosen is { } chosen && chosen.Count == Count && chosen.All(eligible.Contains)
-            ? chosen
-            : eligible.Take(Count).ToList();
-        _chosen = null;
-        SacrificeCostHelper.Sacrifice(caster, picks);
-        _sacrificed.AddRange(picks);
-        return true;
-    }
-}
-
 /// <summary>"Exile a creature card from your graveyard", "exile an instant or
 /// sorcery card from your graveyard" (CR 601.2h).</summary>
 public sealed class ExileGraveyardCardsAdditionalCost : IAdditionalCost, IChooseCardsCost
@@ -176,47 +124,6 @@ public sealed class BeholdAdditionalCost : IAdditionalCost
         if (caster == null) return false;
         Beheld = Candidate(caster, null);
         return Beheld != null;
-    }
-}
-
-/// <summary>"Discard a land card" (CR 701.9).</summary>
-public sealed class DiscardTypedCardAdditionalCost : IAdditionalCost, IChooseCardToDiscardCost
-{
-    private readonly CardType _type;
-
-    public DiscardTypedCardAdditionalCost(CardType type)
-    {
-        _type = type;
-        Description = $"discard a {type.ToString().ToLowerInvariant()} card";
-    }
-
-    public string Description { get; }
-
-    /// <summary>The card the player chose (CR 601.2h).</summary>
-    public ICard? Target { get; set; }
-
-    public ICard? Discarded { get; private set; }
-
-    public IReadOnlyList<ICard> EligibleDiscards(Player player) =>
-        player == null ? Array.Empty<ICard>() : player.Zones.Hand.GetCards().Where(c => CurrentTypes.HasType(c, _type)).ToList();
-
-    public bool CanPay(Player caster) => CanPayToCast(caster, null);
-
-    public bool CanPayToCast(Player caster, ICard? spell) =>
-        caster != null && AdditionalCostHand.Without(caster, spell).Any(c => CurrentTypes.HasType(c, _type));
-
-    public bool Pay(Player caster)
-    {
-        var pick = ChosenDiscard.DiscardChosen(this, caster);
-        if (pick == null) return false;
-        Discarded = pick;
-        return true;
-    }
-
-    void ICost.Pay(Player player)
-    {
-        if (!Pay(player))
-            throw new Majik.Core.Domain.Exceptions.InvalidPlayerActionException($"Cannot pay {Description}.");
     }
 }
 

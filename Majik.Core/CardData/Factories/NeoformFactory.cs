@@ -109,43 +109,21 @@ public static class NeoformFactory
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: p =>
             {
-                // Resolve the sacrificed-creature reference from the paid
-                // additional-cost list (populated by SpellCastFlow after
-                // CR 601.2f cost payment). Tests that exercise the effect
-                // directly thread a ChosenSpellParams with the
-                // SacrificeACreatureAdditionalCost already paid.
-                Permanent? sacrificed = null;
-                foreach (var paid in p.AdditionalCostPaymentsOrEmpty)
-                {
-                    if (paid is SacrificeACreatureAdditionalCost sac && sac.Sacrificed is { } c)
-                    {
-                        sacrificed = c;
-                        break;
-                    }
-                }
+                var sacrificed = p.SacrificePaidFor<SacrificeACreatureAdditionalCost>();
 
                 return new IEffect[]
                 {
                     new Effect($"{CardName}: tutor creature mv = sac.mv + 1, put onto battlefield with +1/+1 counter, shuffle", async ctx =>
                     {
-                        // No sacrificed reference → can't compute MV;
-                        // resolve as no-op to avoid tutoring at an
-                        // unbounded value (CR 701.19a — "search … for a
-                        // card" implicitly requires a legal cost was paid).
-                        if (sacrificed == null) return;
-
-                        // CR 202.3 — MV of a card with a mana cost is the
-                        // total converted value of all mana symbols in
-                        // that cost. Use ManaCost.Parse / TotalValue to
-                        // match Eldritch Evolution / Birthing Ritual.
-                        var sacMv = ManaCost.Parse(
-                            sacrificed.ManaCost ?? string.Empty).TotalValue;
-                        var targetMv = sacMv + 1;
+                        var you = p.Caster ?? caster;
+                        // CR 608.2h: the permanent's characteristics just before it left.
+                        if (sacrificed is null) return;
+                        var targetMv = sacrificed.ManaValue + 1;
 
                         // Build the candidate list: creatures in the
                         // library whose MV == targetMv (EXACT — Neoform
                         // does not say "or less" like Eldritch Evolution).
-                        var candidates = caster.Zones.Library.GetCards()
+                        var candidates = you.Zones.Library.GetCards()
                             .Where(c =>
                                 c.HasType(CardType.Creature)
                                 && ManaCost.Parse(c.ManaCost ?? string.Empty)
@@ -155,57 +133,22 @@ public static class NeoformFactory
                         // CR 701.19a — prompt agent even on zero candidates
                         // so the human searcher sees the failed search.
                         var pick = await Majik.Core.Zones.LibrarySearch.PromptOnlyAsync(
-                            ctx, caster, candidates,
+                            ctx, you, candidates,
                             $"creature card with mana value exactly {targetMv}").ConfigureAwait(false);
 
-                        if (pick != null)
+                        if (pick is not null)
                         {
-                            // CR 603.6a — prefer caller-supplied zoneService;
-                            // fall back to ZoneServiceRegistry so the
-                            // dispatcher-driven cast flow routes through the
-                            // live ZoneService even when BuildSpellDefinition
-                            // is invoked without an explicit service ref.
-                            var effectiveZones = zoneService
-                                ?? ZoneServiceRegistry.Get(caster);
-
-                            if (effectiveZones != null)
-                            {
-                                effectiveZones.MoveCard(
-                                    pick, ZoneType.Library, ZoneType.Battlefield, caster);
-                            }
-                            else
-                            {
-                                caster.Zones.Library.RemoveCard(pick);
-                                caster.Zones.Battlefield.AddCard(pick);
-                                pick.SetZone(ZoneType.Battlefield);
-                                pick.SetController(caster);
-                            }
-
-                            // Place one +1/+1 counter on the creature that
-                            // just entered the battlefield (printed text:
-                            // "put that card onto the battlefield with an
-                            // additional +1/+1 counter on it").
-                            // Route through CountersService so Hardened
-                            // Scales / Doubling Season replacements (CR 614)
-                            // fire when a ReplacementBus is wired in a
-                            // future integration. Null bus = direct add
-                            // (same conservative shape as ThaliaLieutenant
-                            // shape-tests).
-                            if (pick is Permanent permanent)
-                            {
-                                CountersService.Add(
-                                    permanent,
-                                    CounterType.PlusOnePlusOne,
-                                    amount: 1,
-                                    replacements: null);
-                            }
+                            // CR 614.1c, 122.6: the counter is part of entering.
+                            await ZoneService.PutOntoBattlefieldAsync(
+                                [new ZoneMove(pick, ZoneType.Battlefield, you) { EntersWith = (CounterType.PlusOnePlusOne, 1) }],
+                                ctx, zoneService).ConfigureAwait(false);
                         }
 
                         // CR 701.20a — shuffle after the search whether or
                         // not a card was found (matches Eldritch Evolution /
                         // Chord of Calling shuffle posture).
                         Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(
-                            caster, "neoform");
+                            you, "neoform");
                     }),
                 };
             },

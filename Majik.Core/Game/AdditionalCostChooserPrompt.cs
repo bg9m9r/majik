@@ -43,7 +43,8 @@ public static class AdditionalCostChooserPrompt
         GameContext ctx,
         CancellationToken ct = default,
         IReadOnlySet<Majik.Core.Cards.ICard>? usedUp = null,
-        IReadOnlySet<Majik.Core.Cards.ICard>? tapped = null)
+        IReadOnlySet<Majik.Core.Cards.ICard>? tapped = null,
+        bool objectsAlreadyChosen = false)
     {
         if (mergedAdditional == null || caster == null || agent == null) return;
 
@@ -61,6 +62,7 @@ public static class AdditionalCostChooserPrompt
         {
             // CR 601.2h — "As an additional cost to cast this spell, sacrifice
             // a [kind]": the shared sacrifice choice, with Cancel.
+            if (objectsAlreadyChosen && Majik.Core.Payments.ObjectPayment.ConsumesObjects(cost)) continue;
             if (cost is ISacrificeChoiceCost sacrifice and not IChooseAdditionalCostPayment)
                 await SacrificeCostPrompt.ChooseAsync(sacrifice, cost.Description, caster, null, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, ct, usedUp)
                     .ConfigureAwait(false);

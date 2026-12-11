@@ -1,3 +1,4 @@
+using Majik.Core.Targeting;
 using Majik.Core.Cards;
 using System.Text.RegularExpressions;
 using Majik.Core.Cards.Types;
@@ -39,7 +40,7 @@ public static class AdditionalCostSentence
         (Form("sacrifice an artifact or discard a card"), (_, _) => new SacrificeAnArtifactOrDiscardCardAdditionalCost()),
         (Form("sacrifice a creature or pay " + Mana), (m, bus) => new SacrificeCreatureOrPayManaAdditionalCost(ManaCost.Parse(m.Groups[1].Value.ToUpperInvariant()), bus)),
         (Form("discard a card"), (_, _) => new DiscardACardAdditionalCost()),
-        (Form("discard a creature card"), (_, _) => new DiscardACreatureCardAdditionalCost()),
+        (Form("discard a creature card"), (_, _) => DiscardFilteredCost.CreatureCard()),
         (Form("discard " + Number + " cards"), (m, _) => new DiscardCardsAdditionalCost(WordToInt(m.Groups[1].Value))),
         (Form("discard x cards"), (_, _) => new DiscardXCardsAdditionalCost()),
         (Form("discard a card or pay " + DiscardACardOrPayLifeAdditionalCost.LifeAmount + " life"), (_, _) => new DiscardACardOrPayLifeAdditionalCost()),
@@ -50,15 +51,15 @@ public static class AdditionalCostSentence
         (Form(@"reveal an? (\w+) card from your hand or pay " + Mana), (m, _) => new RevealCardOrPayManaAdditionalCost(
             Enum.Parse<CardSubtype>(m.Groups[1].Value, ignoreCase: true), ManaCost.Parse(m.Groups[2].Value.ToUpperInvariant()))),
         (Form("return a permanent you control to its owner's hand"), (_, _) => new ReturnAPermanentAdditionalCost()),
-        (Form("sacrifice a permanent"), (_, bus) => Sacrifice(1, "a permanent", _ => true, bus)),
-        (Form("sacrifice a nonland permanent"), (_, bus) => Sacrifice(1, "a nonland permanent", p => !CurrentTypes.HasType(p, CardType.Land), bus)),
-        (Form("sacrifice a creature or enchantment"), (_, bus) => Sacrifice(1, "a creature or enchantment", p => CurrentTypes.HasType(p, CardType.Creature) || CurrentTypes.HasType(p, CardType.Enchantment), bus)),
-        (Form("sacrifice a creature or planeswalker"), (_, bus) => Sacrifice(1, "a creature or planeswalker", p => CurrentTypes.HasType(p, CardType.Creature) || CurrentTypes.HasType(p, CardType.Planeswalker), bus)),
-        (Form("sacrifice a creature or land"), (_, bus) => Sacrifice(1, "a creature or land", p => CurrentTypes.HasType(p, CardType.Creature) || CurrentTypes.HasType(p, CardType.Land), bus)),
-        (Form("sacrifice a legendary creature"), (_, bus) => Sacrifice(1, "a legendary creature", p => CurrentTypes.HasType(p, CardType.Creature) && p.HasSupertype(CardSupertype.Legendary), bus)),
+        (Form("sacrifice a permanent"), (_, _) => Sacrifice(1, "a permanent", ObjectFilter.Any)),
+        (Form("sacrifice a nonland permanent"), (_, _) => Sacrifice(1, "a nonland permanent", !ObjectFilter.Is(CardType.Land))),
+        (Form("sacrifice a creature or enchantment"), (_, _) => Sacrifice(1, "a creature or enchantment", ObjectFilter.Is(CardType.Creature) | ObjectFilter.Is(CardType.Enchantment))),
+        (Form("sacrifice a creature or planeswalker"), (_, _) => Sacrifice(1, "a creature or planeswalker", ObjectFilter.Is(CardType.Creature) | ObjectFilter.Is(CardType.Planeswalker))),
+        (Form("sacrifice a creature or land"), (_, _) => Sacrifice(1, "a creature or land", ObjectFilter.Is(CardType.Creature) | ObjectFilter.Is(CardType.Land))),
+        (Form("sacrifice a legendary creature"), (_, _) => Sacrifice(1, "a legendary creature", ObjectFilter.Is(CardType.Creature) & ObjectFilter.Is(CardSupertype.Legendary))),
         // A modified creature is a creature, so either choice sacrifices one.
         (Form("sacrifice a creature or sacrifice a modified creature"), (_, bus) => new SacrificeACreatureAdditionalCost(bus)),
-        (Form("sacrifice " + Number + " creatures"), (m, bus) => Sacrifice(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " creatures", p => CurrentTypes.HasType(p, CardType.Creature), bus)),
+        (Form("sacrifice " + Number + " creatures"), (m, _) => Sacrifice(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " creatures", ObjectFilter.Is(CardType.Creature))),
         (Form("exile a creature card from your graveyard"), (_, _) => new ExileGraveyardCardsAdditionalCost(1, "a creature card", c => CurrentTypes.HasType(c, CardType.Creature))),
         (Form("exile " + Number + " creature cards from your graveyard"), (m, _) => new ExileGraveyardCardsAdditionalCost(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " creature cards", c => CurrentTypes.HasType(c, CardType.Creature))),
         (Form("exile an instant or sorcery card from your graveyard"), (_, _) => new ExileGraveyardCardsAdditionalCost(1, "an instant or sorcery card", c => CurrentTypes.HasType(c, CardType.Instant) || CurrentTypes.HasType(c, CardType.Sorcery))),
@@ -67,7 +68,7 @@ public static class AdditionalCostSentence
         (Form("return a creature you control to its owner's hand"), (_, _) => new ReturnPermanentYouControlAdditionalCost("a creature", p => CurrentTypes.HasType(p, CardType.Creature))),
         (Form("reveal a creature card from your hand"), (_, _) => new RevealACardAdditionalCost("a creature card", c => CurrentTypes.HasType(c, CardType.Creature))),
         (Form("reveal a colorless creature card from your hand"), (_, _) => new RevealACardAdditionalCost("a colorless creature card", c => CurrentTypes.HasType(c, CardType.Creature) && Majik.Core.Cards.CardColors.GetColors(c).Count == 0)),
-        (Form("discard a land card"), (_, _) => new DiscardTypedCardAdditionalCost(CardType.Land)),
+        (Form("discard a land card"), (_, _) => DiscardFilteredCost.LandCard()),
         (Form("put a -1/-1 counter on a creature you control"), (_, _) => new MinusCounterOnCreatureAdditionalCost()),
         (Form("tap an untapped creature you control"), (_, _) => new TapUntappedPermanentsAdditionalCost(1, "an untapped creature", p => CurrentTypes.HasType(p, CardType.Creature))),
         (Form("tap " + Number + " untapped creatures you control"), (m, _) => new TapUntappedPermanentsAdditionalCost(WordToInt(m.Groups[1].Value), m.Groups[1].Value + " untapped creatures", p => CurrentTypes.HasType(p, CardType.Creature))),
@@ -79,8 +80,8 @@ public static class AdditionalCostSentence
         (Form(@"pay (\d+) life"), (m, _) => new PayLifeAdditionalCost(int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))),
     };
 
-    private static IAdditionalCost Sacrifice(int count, string noun, Func<Majik.Core.Cards.Permanent, bool> eligible, IEventBus? bus) =>
-        new SacrificePermanentsAdditionalCost(count, noun, eligible, bus);
+    private static IAdditionalCost Sacrifice(int count, string noun, ObjectFilter filter) =>
+        new SacrificeFilteredCost(filter, count, $"sacrifice {noun}");
 
     private static readonly Regex ManaOnly = new("^pay " + Mana + "$", RegexOptions.CultureInvariant);
 

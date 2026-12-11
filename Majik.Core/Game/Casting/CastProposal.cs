@@ -93,6 +93,8 @@ internal sealed record CastProposal : Proposals.IPayingProposal
     /// <summary>The mana abilities activated for it.</summary>
     public ProducedMana? Mana { get; init; }
 
+    public ImmutableArray<PaidObjectCost> PaidObjects { get; init; } = [];
+
     // ── CR 601.2i ───────────────────────────────────────────────────────
 
     public Spells.Spell? Spell { get; init; }

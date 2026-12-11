@@ -98,7 +98,7 @@ public class PrintedAlternativeCost : IAlternativeCost
             // A permanent with a mana ability that uses it up (a Treasure, an
             // Eldrazi Spawn) last: taken for this cost it makes no mana for
             // the same cast (Kept), so the others are given up first.
-            return SacrificeChoice.Eligible(caster, c => !ReferenceEquals(c, spell) && p.Filter.Matches(c))
+            return SacrificeChoice.Eligible(caster, c => !ReferenceEquals(c, spell) && p.Filter.Matches(c), new(spell, IsCost: true))
                 .OrderBy(c => c.EffectiveAbilities.OfType<Majik.Core.Abilities.IManaAbility>().Any(a => a.CostSacrificesOrDiscards) ? 1 : 0)
                 .ToList<ICard>();
         }
@@ -260,7 +260,7 @@ public class PrintedAlternativeCost : IAlternativeCost
                         Fx.BounceToHand(taken, Majik.Core.Services.ZoneServiceRegistry.Get(caster));
                         break;
                     case AlternativeCostAction.Sacrifice:
-                        SacrificeCostHelper.Sacrifice(caster, taken);
+                        SacrificeCostHelper.Sacrifice(caster, taken, card);
                         break;
                 }
             }

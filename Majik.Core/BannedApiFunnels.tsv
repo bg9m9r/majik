@@ -94,7 +94,6 @@ IDecider.Decide<TAnswer>(Decision<TAnswer>, CancellationToken)	Decisions/Decisio
 IAdditionalCost.Pay(Player)	Costs/DiscardACardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
 IAdditionalCost.Pay(Player)	Costs/DiscardACardOrPayLifeAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
 IAdditionalCost.Pay(Player)	Costs/DiscardACardOrPayManaAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
-IAdditionalCost.Pay(Player)	Costs/DiscardACreatureCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
 IAdditionalCost.Pay(Player)	Costs/EscalateDiscardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
 IAdditionalCost.Pay(Player)	Costs/PrintedAdditionalCosts.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself
 IAdditionalCost.Pay(Player)	Costs/SacrificeAnArtifactOrDiscardCardAdditionalCost.cs	the cost's ICost face runs its own IAdditionalCost payment; ICost.Pay is banned itself

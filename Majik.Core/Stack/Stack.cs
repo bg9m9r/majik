@@ -357,6 +357,7 @@ public class Stack
                 targets: remappedTargets)
             {
                 ChosenX = spell.ChosenX,
+                PaidObjects = spell.PaidObjects,
                 CopiedManaValueBasis = spell.CopiedManaValueBasis,
             };
 

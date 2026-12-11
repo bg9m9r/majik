@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (same v1 behaviour as Fling / Thud / Life's Legacy bespoke templates).
 ///   Full agent-driven sacrifice-target prompting requires the ITarget /
 ///   TargetResolver pipeline (deferred — same gap noted on
-///   <see cref="SacrificeAnotherCreatureCost"/>).
+///   <see cref="SacrificeFilteredCost"/>).
 /// - <b>Replacing the spell's destination via the stack resolver</b>. The
 ///   printed "Exile Eldritch Evolution" clause is implemented inside the
 ///   resolve closure rather than via a per-card destination-zone override
@@ -117,35 +117,18 @@ public static class EldritchEvolutionFactory
             TargetRequests: Array.Empty<TargetRequest>(),
             EffectFactory: p =>
             {
-                // Resolve the sacrificed creature reference from the
-                // additional-cost payment list (populated by SpellCastFlow
-                // after CR 601.2f cost payment). Tests that exercise the
-                // effect directly thread a ChosenSpellParams with the
-                // SacrificeACreatureAdditionalCost already paid.
-                Permanent? sacrificed = null;
-                foreach (var paid in p.AdditionalCostPaymentsOrEmpty)
-                {
-                    if (paid is SacrificeACreatureAdditionalCost sac && sac.Sacrificed is { } c)
-                    {
-                        sacrificed = c;
-                        break;
-                    }
-                }
+                var sacrificed = p.SacrificePaidFor<SacrificeACreatureAdditionalCost>();
 
                 return new IEffect[]
                 {
                     new Effect("Eldritch Evolution: tutor creature mv <= sac.mv + 2", async ctx =>
                     {
-                        // CR 701.19a — find / no-find both legal. No
-                        // sacrificed reference (cost not paid via the
-                        // expected shape) means we can't compute the
-                        // cap; resolve as no-op rather than tutor for an
-                        // unbounded value.
-                        if (sacrificed == null) return;
+                        var you = p.Caster ?? caster;
+                        // CR 608.2h: the permanent's characteristics just before it left.
+                        if (sacrificed is null) return;
+                        var cap = sacrificed.ManaValue + 2;
 
-                        var cap = sacrificed.ManaCostValue.TotalValue + 2;
-
-                        var candidates = caster.Zones.Library.GetCards()
+                        var candidates = you.Zones.Library.GetCards()
                             .Where(c => c.HasType(CardType.Creature)
                                         && Majik.Core.ValueObjects.ManaCost.Parse(c.ManaCost).TotalValue <= cap)
                             .ToList();
@@ -154,37 +137,26 @@ public static class EldritchEvolutionFactory
                         // so the human searcher sees the failed search
                         // (see LibrarySearch xmldoc).
                         var pick = await Majik.Core.Zones.LibrarySearch.PromptOnlyAsync(
-                            ctx, caster, candidates,
+                            ctx, you, candidates,
                             $"creature card with mana value {cap} or less").ConfigureAwait(false);
 
-                        if (pick != null)
-                        {
-                            // CR 603.6a — prefer caller-supplied zoneService;
-                            // fall back to ZoneServiceRegistry so the
-                            // dispatcher-driven cast flow routes through the
-                            // live ZoneService even when BuildSpellDefinition
-                            // is invoked without an explicit service ref.
-                            var effectiveZones = zoneService
-                                ?? Majik.Core.Services.ZoneServiceRegistry.Get(caster);
-                            if (effectiveZones != null)
-                            {
-                                effectiveZones.MoveCard(
-                                    pick, ZoneType.Library, ZoneType.Battlefield, caster);
-                            }
-                            else
-                            {
-                                caster.Zones.Library.RemoveCard(pick);
-                                caster.Zones.Battlefield.AddCard(pick);
-                                pick.SetZone(ZoneType.Battlefield);
-                                pick.SetController(caster);
-                            }
-                        }
+                        if (pick is not null)
+                            await ZoneService.PutOntoBattlefieldAsync(pick, you, ctx, zoneService).ConfigureAwait(false);
+
                         // CR 701.20a — shuffle after a search effect,
                         // whether or not a card was found.
-                        Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "eldritch-evolution");
+                        Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(you, "eldritch-evolution");
                     }),
                     new Effect("Eldritch Evolution: exile self", async rc =>
                     {
+                        // CR 707.10a: a copy resolves without moving the original spell card.
+                        if (p.IsCopy) return;
+                        // CR 608.2m: the stack exit moves the original spell once.
+                        if (p.Caster is not null && card is Card resolving)
+                        {
+                            resolving.MarkExileOnResolution();
+                            return;
+                        }
                         // CR 608.2 — printed "Exile Eldritch Evolution"
                         // overrides the default sorcery-to-graveyard
                         // destination. Move the card to its owner's exile
