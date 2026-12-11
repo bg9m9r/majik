@@ -38,6 +38,8 @@ public sealed record PlayerCounterAddIntent(
     /// Null when nothing names one. See <see cref="CounterAddIntent.PutBy"/>.</summary>
     public Player? PutBy { get; init; }
 
+    public bool ByEffect { get; init; } = true;
+
     Player? IReplaceableEvent.AffectedPlayer => Target;
 
     string IReplaceableEvent.Outcome => Describe(Amount);

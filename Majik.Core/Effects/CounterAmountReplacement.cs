@@ -18,6 +18,9 @@ public interface ICounterPlacementIntent<TSelf> : IReplaceableEvent where TSelf 
     /// <summary>The player putting the counters (CR 122.6).</summary>
     Players.Player? PutBy { get; }
 
+    /// <summary>Whether an effect puts the counters (CR 614.16).</summary>
+    bool ByEffect { get; }
+
     /// <summary>The same event with <paramref name="amount"/> counters.</summary>
     TSelf WithAmount(int amount);
 }

@@ -34,6 +34,7 @@ public sealed class CounterAmountReplacementClassTests
         ["Solemnity"] = "SolemnityFactory.cs",
         ["Suncleanser"] = "SuncleanserFactory.cs",             // not wired in a game: #3977
         ["Vizier of Remedies"] = "VizierOfRemediesFactory.cs",
+        ["Vorinclex, Monstrous Raider"] = "VorinclexMonstrousRaiderFactory.cs",
         ["Winding Constrictor"] = "WindingConstrictorFactory.cs",
     };
 
@@ -61,7 +62,7 @@ public sealed class CounterAmountReplacementClassTests
         foreach (var file in Inventory.Values)
         {
             File.ReadAllText(Path.Combine(factories, file))
-                .Should().Contain("CounterAmountReplacement<", "{0} changes a counter amount", file);
+                .Should().MatchRegex(@"CounterAmountReplacement<|CounterPlacementByPlayer\.Register\(", "{0} changes a counter amount", file);
         }
     }
 

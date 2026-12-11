@@ -904,7 +904,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 06cddae45f46	At the beginning of each combat, double the power and toughness of each creature you control until end of turn.	candidate:06cddae45f46	triggered		2	2	0	0	Unnatural Growth | Zopandrel, Hunger Dominus	not started	unowned	
 06d1628eaf9d	When this creature dies, target player loses N life.	unique	triggered		1	1	0	0	Infectious Host	not started		
 06d367a7f54d	Once during each of your turns, you may play a land or cast a permanent spell from among cards in your graveyard that were put there from your library this turn.	unique	static		1	1	0	0	Kagha, Shadow Archdruid	not started		
-06d375c77047	Trample	combat-keyword	keyword		1002	1012	120	92	Aang, Swift Savior // Aang and La, Ocean's Fury | Abaddon the Despoiler | Aberrant	per-card games	unowned	
+06d375c77047	Trample	combat-keyword	keyword		1002	1012	121	93	Aang, Swift Savior // Aang and La, Ocean's Fury | Abaddon the Despoiler | Aberrant	per-card games	unowned	
 06d62c8157fc	Kicker—Sacrifice a creature.	candidate:06d62c8157fc	keyword		2	2	0	0	Primal Growth | Vicious Offering	not started	unowned	
 06d6beaf51d2	If you would draw a card, reveal the top card of your library instead. If it's a creature card, put it into your graveyard. Otherwise, draw a card.	unique	replacement		1	1	0	0	Enduring Renewal	not started		
 06d97c43dc27	At the beginning of your upkeep, if there are N or more instant and/or sorcery cards in your graveyard, transform this creature.	unique	triggered		1	1	0	0	Curious Homunculus // Voracious Reader	not started		
@@ -1915,7 +1915,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 0e9c2f185313	Protection from lands	unique	keyword		1	1	0	0	Horizon Drake	not started		
 0e9cb14b8959	Until end of turn, creatures you control gain trample and get +X/+X, where X is the greatest power among creatures you control.	unique	spell		1	1	0	0	Overwhelming Stampede	not started		
 0e9e7b1038fe	Each nonland permanent you control is all colors.	unique	static		1	1	1	1	Leyline of the Guildpact	proved (own test)		
-0ea4f7c47516	If you would put N or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead.	unique	replacement		1	1	0	0	Vorinclex, Monstrous Raider	not started		
+0ea4f7c47516	If you would put N or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead.	unique	replacement		1	1	1	1	Vorinclex, Monstrous Raider	proved (own test)		
 0ea98357bf24	{T}: Add {C}. Put a point counter on this artifact.	unique	mana		1	1	0	0	Strixhaven Stadium	not started		
 0eabdfadd944	When Lutri enters, if you cast it, copy target instant or sorcery spell you control. You may choose new targets for the copy.	unique	triggered		1	1	0	0	Lutri, the Spellchaser	not started		
 0eac07c0f4f5	{X}{M}: This artifact becomes an X/X Construct artifact creature. Sacrifice it at the beginning of the next end step.	unique	activated		1	1	0	0	Chimeric Coils	not started		
@@ -28714,7 +28714,7 @@ de3866355b78	When ~ enters, create a N/N colorless Robot artifact creature token
 de38cb341552	{M}: Look at target face-down creature.	candidate:de38cb341552	activated		2	2	0	0	Aven Soulgazer | Smoke Teller	not started	unowned	
 de3929ac5046	Artifact, instant, and sorcery spells you cast cost {M} less to cast.	unique	static		1	1	0	0	Urza, Lord Protector	not started		
 de3aa68cc15d	Whenever this creature becomes blocked, defending player mills N cards.	unique	triggered		1	1	0	0	Flint Golem	not started		
-de3b46da4da8	Haste	combat-keyword	keyword		644	649	107	92	Adeliz, the Cinder Wind | Adult Gold Dragon | Ahn-Crop Crasher	per-card games	unowned	
+de3b46da4da8	Haste	combat-keyword	keyword		644	649	108	93	Adeliz, the Cinder Wind | Adult Gold Dragon | Ahn-Crop Crasher	per-card games	unowned	
 de3bf3cb83b4	Whenever you sacrifice a creature, you may return target creature card with lesser mana value from your graveyard to the battlefield tapped. Do this only once each turn.	unique	triggered		1	1	0	0	Riveteers Ascendancy	not started		
 de422e7dc5fa	Whenever a creature you control explores, this creature gets +N/+N until end of turn and can't be blocked this turn.	unique	triggered		1	1	0	0	Merfolk Cave-Diver	not started		
 de434f9f4807	[mode] ~ deals N damage to each creature and planeswalker your opponents control.	unique	spell		1	1	0	0	Fulminous Forte	not started		
@@ -32893,7 +32893,7 @@ fe9dbd809da3	At the beginning of combat on your turn, you may remove an oil coun
 fe9ec8a603ee	Whenever this creature attacks, target creature you control has base power and toughness N/N until end of turn.	unique	triggered		1	1	0	0	Voice of the Vermin	not started		
 fea098ab1d99	Partner with Laurine, the Diversion	unique	static		1	1	0	0	Kamber, the Plunderer	not started		
 fea0e6a95a74	Whenever Silver Sable attacks, target modified creature you control gains lifelink until end of turn.	unique	triggered		1	1	0	0	Silver Sable, Mercenary Leader	not started		
-fea18f22f88a	If an opponent would put N or more counters on a permanent or player, they put half that many of each of those kinds of counters on that permanent or player instead, rounded down.	unique	replacement		1	1	0	0	Vorinclex, Monstrous Raider	not started		
+fea18f22f88a	If an opponent would put N or more counters on a permanent or player, they put half that many of each of those kinds of counters on that permanent or player instead, rounded down.	unique	replacement		1	1	1	1	Vorinclex, Monstrous Raider	proved (own test)		
 fea61368a5c9	When Valki enters, each opponent reveals their hand. For each opponent, exile a creature card they revealed this way until Valki leaves the battlefield.	unique	triggered		1	1	0	0	Valki, God of Lies // Tibalt, Cosmic Impostor	not started		
 fea7c21b8eaf	Until end of turn, creatures you control get +N/+N and gain trample and infect.	unique	spell		1	1	0	0	Triumph of the Hordes	not started		
 fea93e7cb78c	When you cast this spell, you may exile your hand. If you do, draw N cards.	unique	triggered		1	1	0	0	Herigast, Erupting Nullkite	not started		
