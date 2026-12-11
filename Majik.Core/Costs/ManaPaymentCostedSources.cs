@@ -2,6 +2,7 @@ using System.Text;
 using Majik.Core.Payments;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Mana;
 using Majik.Core.ValueObjects;
 
@@ -96,7 +97,9 @@ public sealed partial class ManaPaymentResolver
         List<IManaAbility>? best = null;
         var failed = new Dictionary<string, int>();
         var active = new HashSet<string>();
-        var ordinals = new Dictionary<ICard, int>();
+        var witnessOnly = manual && required >= 0;
+        var depthLimit = int.MaxValue;
+        var ordinals = new Dictionary<object, int>();
         var restrictions = new Dictionary<SpendRestriction, int>();
         var filters = groups.SelectMany(g => g.Abilities).Where(a => a.ExtraCost?.Mana is { IsZero: false }).ToArray();
         var filterSpends = filters.Select(a => ManaSpendContext.ForAbilityCost(a.Source as ICard)).Distinct().ToArray();
@@ -115,7 +118,27 @@ public sealed partial class ManaPaymentResolver
             .OfType<ITapChoiceCost>().Distinct().ToArray();
         var tapEligible = tapCosts.Select(c => c.EligibleToTap(payer).ToHashSet()).ToArray();
         var equivalent = new Dictionary<ICard, object>();
+        var interchangeableTaps = new Dictionary<ICard, (string Name, ManaColor Color, ManaDuration Lasts)>();
+        foreach (var (source, abilities, requiredUses) in groups)
+        {
+            if (requiredUses != 0 || abilities.Count != 1 || !source.Supertypes.Contains(CardSupertype.Basic)
+                || !abilities[0].TapsAsCost || abilities[0].HasAdditionalCost
+                || abilities[0] is ProjectedManaAbility { Bundle.Choices.Count: > 0 }
+                || sacrificeEligible.Concat(tapEligible).Any(set => set.Contains(source))) continue;
+            if (ProjectedManaAbility.UnitsOf(abilities[0]) is [{ Restriction: null, Rider: null } unit])
+                interchangeableTaps.Add(source, (source.Name, unit.Color, unit.Lasts));
+        }
 
+        if (witnessOnly && filters.Length > 0)
+        {
+            // Offers only need an executable witness. Try a payment funded
+            // by a small number of feeders before exploring larger chains.
+            depthLimit = cost.MaximumManaPayment + priceLimit + 1;
+            Visit(initial);
+            if (best != null) return best;
+            failed.Clear();
+            depthLimit = int.MaxValue;
+        }
         Visit(initial);
         return best;
 
@@ -141,36 +164,42 @@ public sealed partial class ManaPaymentResolver
                 if (!manual || AllCanHelp()) best = path.ToList();
                 return;
             }
-            if (best != null && path.Count + 1 >= best.Count) return;
+            if (path.Count == depthLimit || (best != null && path.Count + 1 >= best.Count)) return;
 
             var key = ResourceKey(state);
             if (failed.TryGetValue(key, out var seen) && seen <= path.Count || !active.Add(key)) return;
             if (failed.Count < EffectiveSearchBudget) failed[key] = path.Count;
             LastSearchStates++;
-            foreach (var (source, abilities, _) in groups)
+            // Find a short witness before exploring ways to build up filter mana.
+            // In particular, a ready filter and an Island can pay {U}{U} without
+            // trying every subset of the other lands that could also feed it.
+            var candidates = groups.SelectMany(group => group.Abilities.Select(ability =>
             {
-                var stillRequired = pending[source] > 0;
-                foreach (var ability in abilities)
+                var contributes = !pays && cost.HybridResolutions().Any(plain => Helps(plain, [], counts, ability.ManaGenerated));
+                return (group.Source, Ability: ability, Required: pending[group.Source] > 0, Contributes: contributes);
+            })).OrderByDescending(step => step.Required).ThenByDescending(step => step.Contributes)
+                .ThenByDescending(step => step.Ability.ExtraCost?.Mana != null).ToList();
+            var triedTaps = new HashSet<(string, ManaColor, ManaDuration)>();
+            foreach (var (source, ability, stillRequired, contributes) in candidates)
+            {
+                if (witnessOnly && best != null) break;
+                if (state.Unavailable.Contains(source) || (ability.TapsAsCost && state.Tapped.Contains(source))) continue;
+                if (interchangeableTaps.TryGetValue(source, out var tap) && !triedTaps.Add(tap)) continue;
+                if (!contributes && !ProjectedManaAbility.UnitsOf(ability).Any(u => filterSpends.Any(u.CanSpendOn))
+                    && (!stillRequired || manual && !cost.HybridResolutions().Any(plain => Helps(plain, [], Count(opening), ability.ManaGenerated))))
+                    continue;
+                foreach (var (step, next) in state.Advance(ability, spend, keepLastLife: keepLastLife,
+                             reservedLife: reservedLife, equivalent: Equivalence))
                 {
-                    var output = ProjectedManaAbility.UnitsOf(ability);
-                    var contributes = !pays && cost.HybridResolutions().Any(plain => Helps(plain, [], counts, ability.ManaGenerated));
-                    var feeds = output.Any(u => filterSpends.Any(u.CanSpendOn));
-                    if (!contributes && !feeds
-                        && (!stillRequired || manual && !cost.HybridResolutions().Any(plain => Helps(plain, [], Count(opening), ability.ManaGenerated))))
-                        continue;
-                    foreach (var (step, next) in state.Advance(ability, spend, keepLastLife: keepLastLife,
-                                 reservedLife: reservedLife, equivalent: Equivalence))
-                    {
-                        // A neutral conversion must change a resource or the
-                        // usable pool. Clamping the count also bounds a loop
-                        // that only produces unusable surplus.
-                        if (!stillRequired && ResourceKey(next) == key) continue;
-                        if (stillRequired) pending[source]--;
-                        path.Add(step);
-                        Visit(next);
-                        path.RemoveAt(path.Count - 1);
-                        if (stillRequired) pending[source]++;
-                    }
+                    // A neutral conversion must change a resource or the
+                    // usable pool. Clamping the count also bounds a loop
+                    // that only produces unusable surplus.
+                    if (!stillRequired && ResourceKey(next) == key) continue;
+                    if (stillRequired) pending[source]--;
+                    path.Add(step);
+                    Visit(next);
+                    path.RemoveAt(path.Count - 1);
+                    if (stillRequired) pending[source]++;
                 }
             }
             active.Remove(key);
@@ -218,7 +247,8 @@ public sealed partial class ManaPaymentResolver
 
         int Ordinal(ICard source)
         {
-            if (!ordinals.TryGetValue(source, out var id)) ordinals.Add(source, id = ordinals.Count);
+            object key = interchangeableTaps.TryGetValue(source, out var tap) ? tap : source;
+            if (!ordinals.TryGetValue(key, out var id)) ordinals.Add(key, id = ordinals.Count);
             return id;
         }
 

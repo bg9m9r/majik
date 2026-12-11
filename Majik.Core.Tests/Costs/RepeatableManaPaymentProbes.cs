@@ -15,6 +15,23 @@ namespace Majik.Core.Tests.Costs;
 public sealed class RepeatableManaPaymentProbes
 {
     [Fact]
+    public void AManualOfferCanUseAnyOfThirtyLandsToFeedARefractor()
+    {
+        using var game = new TestGame();
+        var lands = new[] { "Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes" }
+            .SelectMany(name => Enumerable.Range(0, 5).Select(_ => game.Place(game.Alice, name))).ToArray();
+        var refractor = game.Place(game.Alice, "Energy Refractor");
+        var resolver = new ManaPaymentResolver();
+
+        var options = resolver.OptionsFor(game.Alice, ManaCost.Parse("{U}{U}"), ManaSpendContext.None,
+            exclude: null, autoAvailable: true);
+
+        options.Sources.Select(source => source.Source).Should().BeEquivalentTo(lands.Append(refractor));
+        game.Alice.ManaPool.Total.Should().Be(0);
+        lands.OfType<Permanent>().Should().OnlyContain(land => !land.IsTapped);
+    }
+
+    [Fact]
     public void AltarWithTwoCreaturesOffersBlackAndGreen()
     {
         using var game = new TestGame();
