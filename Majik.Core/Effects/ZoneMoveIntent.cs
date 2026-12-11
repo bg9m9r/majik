@@ -45,7 +45,7 @@ public sealed record ZoneMoveIntent(
     /// the move is made, so no caller has to (#5315).</summary>
     internal bool Sacrificed { get; init; }
 
-    /// <summary>The resolving permanent spell\'s X, available during this entry (CR 107.3m).</summary>
+    /// <summary>The resolving permanent spell's X, available during this entry (CR 107.3m).</summary>
     internal int? CastX { get; init; }
     public Services.AuraEntry? AuraEntry { get; init; }
 

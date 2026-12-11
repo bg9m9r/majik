@@ -25,7 +25,7 @@ public static class AnnouncedXTestSupport
     {
         var spell = new Spell(card, controller) { ChosenX = x };
         zones.MoveResolvedSpellAsync(spell, ZoneType.Battlefield,
-            ResolutionContext.For(controller, null, null, null), attachment: null).GetAwaiter().GetResult();
+            ResolutionContext.For(controller, new Majik.Core.Players.Agents.ScriptedAgent(), null, null), attachment: null).GetAwaiter().GetResult();
     }
 
     public static TriggeredAbility WithCastX(this TriggeredAbility trigger, int x)

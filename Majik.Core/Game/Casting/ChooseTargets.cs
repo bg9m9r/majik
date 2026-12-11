@@ -40,13 +40,17 @@ internal sealed class ChooseTargets : ICastStage
     public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context)
     {
         var (card, definition) = (proposal.Card, proposal.Definition);
-        if (Targeting.TargetFeasibility.HasLegalTargets(definition, context.Game, card, proposal.X)) return proposal;
+        // The dry run retains a minimum positive X for pricing. It is not
+        // the choice that will be announced for the target (CR 601.2b–c).
+        var knownX = proposal.FixedX ?? (proposal.Alternative as IAlternativeCostWithX)?.X
+            ?? (proposal.X == 0 ? 0 : null);
+        if (Targeting.TargetFeasibility.HasLegalTargets(definition, context.Game, card, knownX)) return proposal;
         if (card is IGiftClause && card is Card { HasGiftPromised: false } gift)
         {
             gift.SetHasGiftPromised(true);
             try
             {
-                if (Targeting.TargetFeasibility.HasLegalTargets(definition, context.Game, card, proposal.X)) return proposal;
+                if (Targeting.TargetFeasibility.HasLegalTargets(definition, context.Game, card, knownX)) return proposal;
             }
             finally
             {
