@@ -189,7 +189,7 @@ rule	status	mechanism	owner
 109.2c	not started		
 109.2d	not started		
 109.3	proved in a game	CardSnapshotDto; KickerAbilityDetector; ObjectCharacteristics; ...	
-109.4	proved in a game	PayManaIfThirteenCreaturesAlternativeCost; LandSearchRider; SacrificeCostFamily	
+109.4	proved in a game	PayManaIfThirteenCreaturesAlternativeCost; LandSearchRider; SacrificeCostFamily; ...	
 109.4a	not started		
 109.4b	not started		
 109.4c	not started		
@@ -214,7 +214,7 @@ rule	status	mechanism	owner
 110.5d	proved in a game	Fx	
 111.1	proved in a game	TokenFactory; LandActivatedAbilityBinder; TargetCandidateService; ...	
 111.2	proved in a game	CardDefRuntime; OracleTriggeredAbilityBinder	
-111.3	proved in a game	TokenFactory	
+111.3	proved in a game	CopyGifts; TokenFactory	
 111.4	proved in a game	TokenFactory; CardColors; TokensSpellFactory; ...	
 111.5	cited elsewhere		
 111.6	proved in a game	FinalityCounterReplacement; ZoneService; ZoneType	
@@ -1076,7 +1076,7 @@ rule	status	mechanism	owner
 603.2g	cited elsewhere		#5319
 603.2h	not started		#5319
 603.3	proved in a game	TriggeredAbility; CardDefRuntime; TriggerManager; ...	
-603.3a	proved in a game	ManlandBinder; OracleActivatedAbilityBinder; TriggeredAbility; ...	
+603.3a	proved in a game	ManlandBinder; TriggeredAbility; OracleActivatedAbilityBinder; ...	
 603.3b	proved in a game	TriggerManager; RemoteAgent; ApnapOrdering; ...	
 603.3c	proved in a game	TriggerManager; SpellCastFlow	
 603.3d	proved in a game	TargetCollection; TriggerManager; SacrificeTradePolicy; ...	
@@ -1100,7 +1100,7 @@ rule	status	mechanism	owner
 603.8	implemented	CounterType; StateWhenCountersGeTriggerDef; CardDefRuntime; ...	#5329
 603.9	implemented	Game; PlayerLostEvent	
 603.10	proved in a game	CardMovedEvent; ZoneService; Scenario	
-603.10a	proved in a game	ZoneService; CardMovedEvent; PermanentState; ...	
+603.10a	proved in a game	ZoneService; CardMovedEvent; Triggers; ...	
 603.10b	cited elsewhere		
 603.10c	cited elsewhere		
 603.10d	not started		
@@ -2703,7 +2703,7 @@ rule	status	mechanism	owner
 716.1	implemented	ClassState	
 716.2	proved in a game	LineSplitter; ClassLevelUpEvent; ClassState	
 716.2a	proved in a game	ClassState; Permanent; BecomesClassLevelDef; ...	
-716.2b	proved in a game	ClassLevelDef; Permanent; PermanentState	
+716.2b	proved in a game	ClassLevelDef; Permanent	
 716.2c	cited elsewhere		
 716.3	proved in a game	ClassLevelUp; PrintedClassAndCaseFaces	
 716.3a	not started		
