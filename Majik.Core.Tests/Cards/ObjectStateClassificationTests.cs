@@ -132,7 +132,7 @@ public class ObjectStateClassificationTests
     // ---- PermanentState itself ------------------------------------------
 
     /// <summary>Written only on the record of an object that has left.</summary>
-    private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp", "LeftAtClassLevel", "GrantedTriggers", "LostAbilities"];
+    private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp", "LeftAtClassLevel", "GrantedTriggers", "LostAbilities", "LeftWithNames"];
 
     /// <summary>Links and collections, checked by name below.</summary>
     private static readonly string[] Links = ["Host", "EnchantOnly", "PlayerHost", "Counters", "AttachmentList"];
@@ -156,6 +156,7 @@ public class ObjectStateClassificationTests
                 : type == typeof(Guid) ? Guid.NewGuid()
                 : type == typeof(IReadOnlyList<Majik.Core.Effects.GrantedTrigger>) ? new Majik.Core.Effects.GrantedTrigger[1]
                 : type == typeof(IReadOnlySet<Majik.Core.Abilities.IAbility>) ? new HashSet<Majik.Core.Abilities.IAbility>()
+                : type == typeof(IReadOnlyList<string>) ? new[] { "A name" }
                 : throw new InvalidOperationException($"teach this test to set {property.Name} ({type.Name})");
             property.SetValue(state, value);
         }

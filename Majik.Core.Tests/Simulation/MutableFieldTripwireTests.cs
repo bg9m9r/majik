@@ -154,6 +154,7 @@ public sealed class MutableFieldTripwireTests
             "LeftAtClassLevel",         // SKIPPED: as Power
             "GrantedTriggers",          // SKIPPED: as Power; the ability objects and trigger manager of the live game, so CopyFor leaves a copy none (#5237)
             "LostAbilities",            // SKIPPED: as GrantedTriggers; ability objects of the live game, read only as the departure is announced (CR 603.10a)
+            "LeftWithNames",            // COPIED: an ability still to resolve asks for the names its source left with (CR 608.2h)
         },
 
         [typeof(Creature)] = new HashSet<string>

@@ -197,6 +197,7 @@ public sealed class PermanentState
         // Ability objects of the live game's triggers: a copy of the game keeps none.
         copy.GrantedTriggers = [];
         copy.LostAbilities = null;
+        copy.LeftWithNames = LeftWithNames is null ? null : [.. LeftWithNames];
         return copy;
     }
 
