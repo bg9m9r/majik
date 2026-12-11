@@ -105,7 +105,7 @@ internal static partial class PrintedClassAndCaseFaces
 
     private static ConditionDef? ReadCondition(string body, CardEntity row) =>
         body.EndsWith('.')
-            ? Grammar.Engine.Start(row).Read<ConditionDef.YouControlAtLeast>(NodeKind.Condition,
+            ? Grammar.Engine.Start(row).Read<ConditionDef>(NodeKind.Condition,
                 new Phrase(SelfReference.Normalise(body[..^1], row), row))
             : null;
 }

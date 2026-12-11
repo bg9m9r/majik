@@ -125,11 +125,7 @@ public sealed class ClassState
     /// <summary>CR 716.2a / 400.7 — a Class that enters the battlefield from
     /// another zone is a new object and a level-1 Class. No level-up event:
     /// nothing levelled.</summary>
-    internal void ResetToLevelOne() => (LevelAsItLeft, CurrentLevel) = (CurrentLevel, 1);
-
-    /// <summary>The level it had at the last <see cref="ResetToLevelOne"/>: what a Class that just left the
-    /// battlefield was, for the abilities that look back at it (CR 603.10a).</summary>
-    internal int LevelAsItLeft { get; private set; } = 1;
+    internal void ResetToLevelOne() => CurrentLevel = 1;
 
     /// <summary>CR 716.2a — a class level bar the permanent has: the level it makes and its cost.</summary>
     internal void AddLevelBar(int level, ManaCost cost)

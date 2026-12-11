@@ -8,6 +8,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Simulation;
 using Majik.Core.StateMachine;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
@@ -376,6 +377,101 @@ public sealed class ClassAndCaseDefinitionGameTests
         game.SetTurn(game.Alice, turn: 5);
         await Use(game, game.Alice, theCase, LevelTwoAbility, "2", hers);
         hers.GetEffectiveToughness().Should().Be(4, "the ability is its controller's");
+    }
+
+    /// <summary>CR 603.2, 719.3a. Each Case solves for itself; one that enters during the end step missed its
+    /// beginning.</summary>
+    [Fact]
+    public async Task EachCaseSolvesForItself_AndOneThatEntersDuringTheEndStepWaits()
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        Artifacts(game, game.Alice, 3);
+        var first = await Enter(game, copy: false, TestCase);
+        var second = await Enter(game, copy: true, TestCase);
+
+        await game.BeginStepAsync(StepStateType.End);
+        var late = await Enter(game, copy: false, TestCase);
+
+        first.IsSolved.Should().BeTrue();
+        second.IsSolved.Should().BeTrue();
+        late.IsSolved.Should().BeFalse("it was not there as the end step began");
+        game.SetTurn(game.Alice, turn: 3);
+        await game.BeginStepAsync(StepStateType.End);
+        late.IsSolved.Should().BeTrue();
+    }
+
+    /// <summary>CR 113.7a. An ability on the stack is there whatever its source has lost since.</summary>
+    [Fact]
+    public async Task ATriggerOnTheStackSolvesTheCase_ThatHasLostItsAbilitiesSince()
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var theCase = await Enter(game, copy: false, TestCase);
+        Artifacts(game, game.Alice, 3);
+        var lost = 0;
+        game.Services.EventBus.Subscribe<TriggeredAbilityTriggeredEvent>(_ =>
+        {
+            lost++;
+            game.Services.Effects.Register(AbilityEffects.LoseAll(theCase));
+        });
+
+        await game.BeginStepAsync(StepStateType.End);
+
+        lost.Should().Be(1);
+        theCase.IsSolved.Should().BeTrue();
+    }
+
+    /// <summary>CR 603.10a, 716.2a. A section's leaves-the-battlefield ability looks back at the level the Class
+    /// was as it left.</summary>
+    [Theory]
+    [InlineData(1, 0)]
+    [InlineData(2, 1)]
+    public async Task ASectionsLeavesAbilityLooksBackAtTheLevel(int level, int triggers)
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var pupil = (Permanent)DefinitionBuild.Build(TestClass, game.Alice);
+        var leaves = new TriggeredAbility(pupil, game.Alice, Triggers.OnDies(pupil),
+            effects: [new Effect("leaves", _ => default(ValueTask))], activeZones: [ZoneType.Battlefield]);
+        pupil.GateAbility(leaves, SectionGate.AtLevel(2));
+        pupil.AddAbility(leaves);
+        await game.EnterAsync(game.Alice, pupil);
+        if (level == 2) await Reach(game, game.Alice, pupil, 2, "1W");
+        var triggered = game.Record<TriggeredAbilityTriggeredEvent>();
+
+        using (game.Game.EnterScope())
+            game.Services.Zones.MoveCard(pupil, ZoneType.Battlefield, ZoneType.Graveyard, game.Alice);
+        await game.ResolveAsync();
+
+        triggered.Should().HaveCount(triggers);
+    }
+
+    /// <summary>A simulated copy of the game (the bot's) has each Class at its level and each Case solved or
+    /// not, as states of its own.</summary>
+    [Fact]
+    public async Task ACopiedGameKeepsTheLevelAndTheSolvedDesignation()
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var pupil = await Enter(game, copy: false, TestClass);
+        await Reach(game, game.Alice, pupil, 2, "1W");
+        var theCase = await Enter(game, copy: false, TestCase);
+        Artifacts(game, game.Alice, 3);
+        await game.BeginStepAsync(StepStateType.End);
+
+        var cards = GameStateCloner.Clone([game.Alice, game.Bob]).CardMap;
+        var (copiedClass, copiedCase) = ((Permanent)cards[pupil.InstanceId], (Permanent)cards[theCase.InstanceId]);
+
+        Level(copiedClass).Should().Be(2);
+        Has(copiedClass, LevelTwoAbility).Should().BeTrue();
+        copiedCase.IsSolved.Should().BeTrue();
+        Has(copiedCase, LevelTwoAbility).Should().BeTrue();
+
+        LevelUp(copiedClass, 3).CanActivateNow().Should().BeTrue();
+        copiedClass.ClassState!.LevelUpTo(3).Should().BeTrue();
+        LevelUp(copiedClass, 3).CanActivateNow().Should().BeFalse("the copied ability reads the copied level");
+        Level(pupil).Should().Be(2, "the copy is its own");
     }
 
     // ── Unread lines ─────────────────────────────────────────────────────

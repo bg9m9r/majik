@@ -115,7 +115,7 @@ public sealed class MutableFieldTripwireTests
             "ActiveEffects",            // SKIPPED-DEFER: service ref — intentionally null in sim clone (documented in copy-ctor)
             "AdditionalLandPlaysGranted", // COPIED (AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted)
             "BattleState",              // SKIPPED-DEFER: complex attached tracker — Task 6 deferred (comment in copy-ctor)
-            "ClassState",               // SKIPPED-DEFER: complex attached tracker — Task 6 deferred
+            "ClassState",               // COPIED (ClassState = src.ClassState, then rebound to the copy's own with its abilities, #4148)
             "IsToken",                  // COPIED (IsToken = src.IsToken)
             "TokenDefinition",          // SHARED-IMMUT (CR 111.4, 707.2: the record the token was created from; TokenDefinition = src.TokenDefinition)
             "SagaState",                // SKIPPED-DEFER: complex attached tracker — Task 6 deferred
@@ -151,6 +151,7 @@ public sealed class MutableFieldTripwireTests
             "Power",                    // SKIPPED: set only on a record of an object that left
             "Toughness",                // SKIPPED: as Power
             "LeftWithBackFaceUp",       // SKIPPED: as Power
+            "LeftAtClassLevel",         // SKIPPED: as Power
             "GrantedTriggers",          // SKIPPED: as Power; the ability objects and trigger manager of the live game, so CopyFor leaves a copy none (#5237)
         },
 

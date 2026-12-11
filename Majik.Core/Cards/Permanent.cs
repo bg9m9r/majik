@@ -536,7 +536,8 @@ public class Permanent : Card
         IsToken = src.IsToken;
         TokenDefinition = src.TokenDefinition; // immutable record
         // ActiveEffects: left null — cloned game does not wire up the layer service.
-        // BattleState / SagaState / ClassState: complex attached trackers — skipped for sim v1.
+        ClassState = src.ClassState; // CR 716.2b: shared until RebindBehaviour gives the copy its own.
+        // BattleState / SagaState: complex attached trackers — skipped for sim v1.
         // AttachedTo / Attachments: re-linked in a later pass (Task 5).
     }
 
@@ -699,6 +700,7 @@ public class Permanent : Card
         // actions (704.5m/n) then deal with what was attached to it.
         gone.EndLinks();
         Unlink(gone, keepsHost: false);
+        gone.LeftAtClassLevel = ClassState?.CurrentLevel ?? 1;
         ClassState?.ResetToLevelOne(); // CR 716.2a
         TurnFrontFaceUpAsItLeaves(gone); // CR 712.8a
         // CR 506.4 — a permanent that leaves the battlefield is removed from

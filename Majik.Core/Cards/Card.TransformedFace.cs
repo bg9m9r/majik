@@ -161,7 +161,7 @@ public partial class Card
 
     private bool WasInAnOpenSection(IAbility ability, PermanentState? gone) =>
         _sectionAbilities?.TryGetValue(ability, out var gate) != true
-        || gate.Holds((this as Permanent)?.ClassState?.LevelAsItLeft ?? 1, gone?.IsSolved == true);
+        || gate.Holds(gone?.LeftAtClassLevel ?? 1, gone?.IsSolved == true);
 
     /// <summary>CR 712.8a, 400.7 — a transforming permanent that leaves the
     /// battlefield is its front face again.</summary>
