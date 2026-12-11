@@ -204,7 +204,7 @@ rule	status	mechanism	owner
 110.2b	not started		
 110.3	not started		
 110.4	implemented	DestroyTargetFamily	
-110.4a	proved in a game	CurrentTypes; MoveThisCardFromGraveyardEffect; SagaBinder; ...	
+110.4a	proved in a game	CurrentTypes; MalevolentRumblePatternTemplate; MoveThisCardFromGraveyardEffect; ...	
 110.4b	implemented	TargetCandidateService	
 110.4c	not started		
 110.5	proved in a game	Permanent; PermanentState; SagaBinder; ...	
@@ -308,7 +308,7 @@ rule	status	mechanism	owner
 115.1e	not started		
 115.2	implemented	TargetCandidateService	
 115.3	proved in a game	CardDefRuntime; IGrammar; PumpAndGrantEffectFamily; ...	
-115.4	proved in a game	CounterTargetSpellFamily; DamageTargeting; DestroyTargetFamily; ...	
+115.4	proved in a game	DamageTargeting; CounterTargetSpellFamily; DestroyTargetFamily; ...	
 115.5	proved in a game	TargetCandidateService; TargetChooser; TargetEvaluator; ...	
 115.6	tested only		
 115.7	proved in a game	Spell; ChooseTargets; OntoTheStack; ...	
@@ -428,9 +428,9 @@ rule	status	mechanism	owner
 120.3c	proved in a game	DamageFunnel; Permanent; Planeswalker	
 120.3d	proved in a game	CounterAddIntent; CountersService	
 120.3e	proved in a game	DamageFunnel; DamageIntent; Planeswalker	
-120.3f	not started		
+120.3f	tested only		
 120.3g	not started		
-120.3h	implemented	DamageFunnel	
+120.3h	proved in a game	DamageFunnel	
 120.4	tested only		
 120.4a	not started		
 120.4b	not started		
@@ -2497,8 +2497,8 @@ rule	status	mechanism	owner
 704.5t	not started		#5303; #5333
 704.5u	not started		#5303; #5333
 704.5v	implemented	BattleDestroyedCheck; TriggerManager	#5303; #5333
-704.5w	proved in a game	BattleDestroyedCheck	
-704.5x	implemented	BattleDestroyedCheck	#5303; #5333
+704.5w	proved in a game	BattleDestroyedCheck; CombatState	
+704.5x	proved in a game	BattleDestroyedCheck	
 704.5y	proved in a game	RoleCheck	
 704.5z	not started		#5303; #5333
 704.5aa	not started		#5303; #5333
