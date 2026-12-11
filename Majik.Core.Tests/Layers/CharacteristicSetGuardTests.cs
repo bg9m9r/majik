@@ -208,6 +208,10 @@ public sealed class CharacteristicSetGuardTests
         { "token", ObjectFilter.Token, (int)(CharacteristicSet.None) },
         { "tapped", ObjectFilter.Tapped, (int)(CharacteristicSet.None) },
         { "attacking", ObjectFilter.Attacking, (int)(CharacteristicSet.None) },
+        { "attacking alone", new ObjectFilter.IsAttackingAlone(), (int)CharacteristicSet.None },
+        { "blocking the source", new ObjectFilter.BlocksSource(), (int)CharacteristicSet.None },
+        { "commander", new ObjectFilter.IsCommander(), (int)CharacteristicSet.None },
+        { "enchanted", new ObjectFilter.IsEnchanted(), (int)CharacteristicSet.Subtypes },
         { "during your turn", ObjectFilter.DuringYourTurn, (int)(CharacteristicSet.None) },
         { "you own", ObjectFilter.OwnedByYou, (int)(CharacteristicSet.None) },
         { "you have cast no spell this turn", ObjectFilter.YouHaveCastNoSpellThisTurn, (int)(CharacteristicSet.None) },
@@ -234,7 +238,7 @@ public sealed class CharacteristicSetGuardTests
         var selector = (ViewSelector)Selector.Permanents(filter);
         selector.Reads.Should().Be(expected, "a selector over a zone reads what its filter reads");
         string Select(EffectScope scope) => string.Join(",", selector.Select(scope));
-        var observed = Read(Select);
+        var observed = Read(Select, probeIsAttachment: filter is ObjectFilter.IsEnchanted);
         // At strength 2, changing only the type cannot reveal a threshold of 3.
         // Test the boundary too, so a noncreature with a retained P/T row is distinguishable.
         if (filter is ObjectFilter.PowerCompared power) observed |= Read(Select, power.Value);
@@ -336,12 +340,13 @@ public sealed class CharacteristicSetGuardTests
     /// legendary, flying, yours and costing white mana, each characteristic is changed alone and the
     /// answer compared. The source is an Aura on that permanent.
     /// </summary>
-    private static CharacteristicSet Read(Func<EffectScope, string> read, int probePower = 2)
+    private static CharacteristicSet Read(Func<EffectScope, string> read, int probePower = 2, bool probeIsAttachment = false)
     {
         var b = new LayerBoard();
         var source = b.Add(b.Alice, Permanent("Source", CardType.Enchantment));
         var probe = b.Add(b.Alice, Permanent("Probe", CardType.Artifact));
-        b.Attach(source, probe);
+        if (probeIsAttachment) b.Attach(probe, source);
+        else b.Attach(source, probe);
         b.SetLife(b.Alice, 20);
         var board = b.State;
         var at = board.IndexOf(probe);
@@ -357,11 +362,11 @@ public sealed class CharacteristicSetGuardTests
                 CharacteristicSet.Supertypes, CharacteristicSet.Abilities, CharacteristicSet.Controller, CharacteristicSet.ManaCost,
             };
             for (var t = 0; t < toggles.Length; t++)
-                if ((combination & (1 << t)) != 0) row = Changed(row, toggles[t], b);
+                if ((combination & (1 << t)) != 0) row = Changed(row, toggles[t], b, probeIsAttachment);
 
             var now = Answer(row);
             foreach (var characteristic in Each)
-                if (Answer(Changed(row, characteristic, b)) != now) found |= characteristic;
+                if (Answer(Changed(row, characteristic, b, probeIsAttachment)) != now) found |= characteristic;
         }
         return found;
 
@@ -374,14 +379,15 @@ public sealed class CharacteristicSetGuardTests
     }
 
     /// <summary><paramref name="row"/> with one characteristic changed and the others as they were.</summary>
-    private static ObjectCharacteristics Changed(ObjectCharacteristics row, CharacteristicSet characteristic, LayerBoard b) =>
+    private static ObjectCharacteristics Changed(
+        ObjectCharacteristics row, CharacteristicSet characteristic, LayerBoard b, bool probeIsAttachment) =>
         characteristic switch
         {
             CharacteristicSet.Name => row with { Name = row.Name + "!" },
             CharacteristicSet.ManaCost => row with { ManaCost = row.ManaCost + "{W}" },
             CharacteristicSet.Colors => row with { Colors = Toggled(row.Colors, ManaColor.Red) },
             CharacteristicSet.Types => row with { Types = Toggled(row.Types, CardType.Creature) },
-            CharacteristicSet.Subtypes => row with { Subtypes = Toggled(row.Subtypes, CardSubtype.Elf) },
+            CharacteristicSet.Subtypes => row with { Subtypes = Toggled(row.Subtypes, probeIsAttachment ? CardSubtype.Aura : CardSubtype.Elf) },
             CharacteristicSet.Supertypes => row with { Supertypes = Toggled(row.Supertypes, CardSupertype.Legendary) },
             CharacteristicSet.Abilities => row with
             {
