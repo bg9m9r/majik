@@ -989,7 +989,7 @@ rule	status	mechanism	owner
 509.3a	cited elsewhere		
 509.3b	not started		
 509.3c	proved in a game	BlockDeclaring; BlockersDeclaredEvent	
-509.3d	not started		
+509.3d	proved in a game	AttackerBlockedByCreature; EntersAttacking	
 509.3e	not started		
 509.3f	not started		
 509.3g	not started		
@@ -1001,11 +1001,11 @@ rule	status	mechanism	owner
 510.1b	proved in a game	CombatDamageAssignment	
 510.1c	proved in a game	CombatDamageAssignment; CombatDamageChoice; CombatFlow; ...	
 510.1d	proved in a game	CombatDamageAssignment; CombatDamageChoice; CombatFlow; ...	
-510.1e	implemented	CombatDamageAssignment	
+510.1e	proved in a game	CombatDamageAssignment	
 510.2	proved in a game	CombatFlow; CombatState; CardDefRuntime; ...	
 510.3	not started		
 510.3a	not started		
-510.4	proved in a game	TurnDriver; CombatDamageAssignment; CombatFlow	
+510.4	proved in a game	CombatFlow; TurnDriver; CombatDamageAssignment	
 511.1	implemented	TurnDriver	
 511.2	proved in a game	EndOfCombat; EntersAttacking; TurnDriver	
 511.3	proved in a game	CombatFlow; Game; TurnDriver; ...	
@@ -1677,7 +1677,7 @@ rule	status	mechanism	owner
 701.72a	not started		
 701.72b	not started		
 701.72c	not started		
-702.1	proved in a game	GrantEffectFamily; GrantedKeywordFamily; LineSplitter; ...	
+702.1	proved in a game	GrantEffectFamily; GrantedKeywordFamily; KeywordSet; ...	
 702.1a	not started		
 702.1b	not started		
 702.1c	not started		
@@ -1782,9 +1782,9 @@ rule	status	mechanism	owner
 702.19	proved in a game	CombatDamageAssignment; KeywordMarkers	
 702.19a	not started		
 702.19b	proved in a game	CombatDamageAssignment; CombatDamageRecipient; DamageDivisionTargetDto; ...	
-702.19c	tested only		
+702.19c	proved in a game	CombatDamageAssignment; CombatDamageChoice; CombatDamageRecipient	
 702.19d	proved in a game	CombatDamageAssignment	
-702.19e	proved in a game	CombatDamageAssignment	
+702.19e	proved in a game	CombatState	
 702.19f	implemented	CombatDamageAssignment	
 702.19g	not started		
 702.20	tested only		
@@ -1794,7 +1794,7 @@ rule	status	mechanism	owner
 702.21	proved in a game	WardEffect; ManlandBinder; CreatureGrantPhrase; ...	
 702.21a	proved in a game	WardTriggerWiring; TokenFactory; GrantedAbility; ...	
 702.21b	implemented	GrantedAbility	#5337
-702.22	proved in a game	KeywordNames	
+702.22	not started		
 702.22a	not started		
 702.22b	not started		
 702.22c	not started		
@@ -1814,7 +1814,7 @@ rule	status	mechanism	owner
 702.24	implemented	EchoFactory; ManaSpendContext	
 702.24a	not started		
 702.24b	not started		
-702.25	not started		
+702.25	proved in a game	Flanking	
 702.25a	not started		
 702.25b	not started		
 702.26	cited elsewhere		#5326

@@ -15,8 +15,8 @@ public static class KeywordNames
         "Deathtouch", "Defender", "Double strike", "Enchant", "Equip", "First strike",
         "Flash", "Flying", "Haste", "Hexproof", "Indestructible", "Intimidate",
         "Landwalk", "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk",
-        "Desertwalk", "Lifelink", "Protection", "Reach", "Shroud", "Trample", "Vigilance", "Ward",
-        // CR 702.22 onward.
+        "Desertwalk", "Lifelink", "Protection", "Reach", "Shroud", "Trample", "Trample over planeswalkers", "Vigilance", "Ward",
+        // Other printed keyword names.
         "Banding", "Rampage", "Cumulative upkeep", "Flanking", "Phasing", "Buyback",
         "Shadow", "Cycling", "Echo", "Horsemanship", "Fading", "Kicker", "Multikicker",
         "Flashback", "Madness", "Fear", "Morph", "Megamorph", "Amplify", "Provoke", "Storm",

@@ -84,7 +84,7 @@ public static class EntersAttacking
 
     /// <summary>CR 509.4 — <paramref name="blocker"/>, just put onto the
     /// battlefield, is blocking <paramref name="attacker"/>. It was never
-    /// declared as a blocker, so nothing triggers on it blocking.</summary>
+    /// declared as a blocker. The attacker can still become blocked by it (CR 509.3d).</summary>
     public static void Block(Permanent blocker, Permanent attacker)
     {
         ArgumentNullException.ThrowIfNull(blocker);
