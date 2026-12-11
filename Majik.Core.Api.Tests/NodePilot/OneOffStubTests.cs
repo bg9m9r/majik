@@ -37,7 +37,6 @@ public sealed class OneOffStubTests
     }
 
     [Fact]
-    [Validates(DranaKalastriaBloodchiefDefinition.Name, 0)]
     public async Task CastAndPassPreservesThePrintedFlyingCreature()
     {
         using var game = new TestGame(playersGame: true);

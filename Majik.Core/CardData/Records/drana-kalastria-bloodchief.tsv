@@ -1,5 +1,5 @@
 card	line	proved by	text
 Drana, Kalastria Bloodchief	hash	8c4112a847a7be85	
-Drana, Kalastria Bloodchief	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, OneOffStubTests.CastAndPassPreservesThePrintedFlyingCreature	{3}{B}{B} Legendary Creature — Vampire Shaman 4/4
+Drana, Kalastria Bloodchief	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{B}{B} Legendary Creature — Vampire Shaman 4/4
 Drana, Kalastria Bloodchief	1	OneOffStubTests.FlyingChangesLegalBlocks, family:combat-keyword(flying)	Flying
 Drana, Kalastria Bloodchief	2	OneOffStubTests.HandFilledStubPlaysOnThePrintedCard	{X}{B}{B}: Target creature gets -0/-X until end of turn and Drana gets +X/+0 until end of turn.

@@ -1,5 +1,5 @@
 rank	unit	kind	completes	share	cards	lines	owner	unit text
-1	family:combat-keyword	family	609	3365.037	6693	7945	unowned	combat-keyword
+1	family:combat-keyword	family	610	3365.537	6693	7945	unowned	combat-keyword
 2	family:tap-for-mana	family	107	601.645	1304	1319	unowned	tap-for-mana
 3	node:219af1b7186e	candidate node	99	665.638	3188	3223		keyword: Flying
 4	family:target-creature-gets	family	58	92.500	129	136	unowned	target-creature-gets
