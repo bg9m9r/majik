@@ -210,9 +210,8 @@ public abstract class SacrificeOneAdditionalCost : IAdditionalCost, ISacrificeCh
     public bool Pay(Player caster)
     {
         if (!CanPay(caster)) return false;
-        var (picks, paid) = _selection.Take(caster, Description, allowDefault: true);
+        var (picks, paid) = SacrificeCostHelper.PaySelection(_selection, caster, Description, allowDefault: true);
         var pick = (Permanent)picks[0];
-        SacrificeCostHelper.Sacrifice(_selection.PaymentBy(caster), picks);
         _paid = paid;
         SacrificedPermanent = pick;
         return true;

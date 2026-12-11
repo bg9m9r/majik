@@ -127,8 +127,7 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
     {
         if (!CanPayAtCast(card, caster) || Picks(caster) is not { } picks) return;
         _selection.Choose(picks);
-        var (objects, paid) = _selection.Take(caster, Description, allowDefault: false);
-        SacrificeCostHelper.Sacrifice(_selection.PaymentBy(caster), objects);
+        var (_, paid) = SacrificeCostHelper.PaySelection(_selection, caster, Description, allowDefault: false);
         _paid = paid;
     }
 

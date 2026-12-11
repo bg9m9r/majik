@@ -1,77 +1,41 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
-using Majik.Core.Zones;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Costs;
 
-/// <summary>
-/// CR 702.169 — Bargain. "You may sacrifice an artifact, enchantment, or token
-/// as you cast this spell." (Wilds of Eldraine.) An <em>optional</em>
-/// additional cost (CR 601.2f / 702.169a): the caster decides at announcement
-/// whether to layer this cost. When paid, the resolving spell's body branches
-/// on the "if this spell was bargained" rider (CR 702.169b) — stamped via
-/// <see cref="Card.WasBargained"/>, mirroring the Kicker sentinel.
-///
-/// <para>Because bargain is optional, this cost is only added to the cast when
-/// the caster chooses to bargain; <see cref="Pay"/> performs the sacrifice and
-/// stamps the spell. <see cref="CanPay"/> is true so long as the caster
-/// controls at least one artifact, enchantment, or token.</para>
-///
-/// <para>v1 deterministic pick: the first eligible permanent the caster
-/// controls is sacrificed (CR 701.16). Agent-driven "which permanent?" choice
-/// shares the deferred sacrifice-picker prompt queue with the sibling
-/// sacrifice costs.</para>
-/// </summary>
-public sealed class BargainAdditionalCost : IAdditionalCost, IRemovesPermanentCost
+/// <summary>CR 702.169a — a caster who announced bargain sacrifices an artifact,
+/// enchantment, or token as part of the spell's total cost.</summary>
+public sealed class BargainAdditionalCost : IAdditionalCost, IRemovesPermanentCost, IObjectSelectionCost
 {
     private readonly ICard _card;
+    private readonly ObjectCostSelection _selection;
+    private ImmutableArray<PaidObject> _paid;
 
     public BargainAdditionalCost(ICard card)
     {
         _card = card ?? throw new ArgumentNullException(nameof(card));
+        _selection = new(ObjectCostAction.Sacrifice,
+            ObjectFilter.Is(CardType.Artifact) | ObjectFilter.Is(CardType.Enchantment) | ObjectFilter.Token,
+            1, card);
     }
-
-    /// <summary>The permanent sacrificed by <see cref="Pay"/>. Null before payment.</summary>
-    public Permanent? Sacrificed { get; private set; }
 
     public string Description => "sacrifice an artifact, enchantment, or token (Bargain)";
+    public Permanent? Sacrificed { get; private set; }
+    ObjectCostSelection IObjectSelectionCost.Selection => _selection;
+    ImmutableArray<PaidObject> IObjectSelectionCost.PaidObjects => _paid;
 
-    /// <summary>
-    /// CR 117.1 / 702.169a — payable if the caster controls at least one
-    /// artifact, enchantment, or token. Bargain is optional, so a caster with
-    /// nothing to sacrifice simply doesn't layer this cost.
-    /// </summary>
-    public bool CanPay(Player caster)
-    {
-        if (caster == null) return false;
-        return Primitives.SacrificeChoice.Eligible(caster, IsBargainable, new(_card, IsCost: true)).Count > 0;
-    }
+    public bool CanPay(Player caster) => _selection.CanPay(caster);
 
-    /// <summary>
-    /// CR 701.16 / 702.169b — sacrifice the first eligible permanent and stamp
-    /// the spell so its "if this spell was bargained" branch fires. Returns
-    /// false (no stamp) when nothing eligible is controlled.
-    /// </summary>
     public bool Pay(Player caster)
     {
-        if (caster == null) return false;
-
-        var pick = Primitives.SacrificeChoice.Eligible(caster, IsBargainable, new(_card, IsCost: true)).FirstOrDefault();
-        if (pick == null) return false;
-
-        // CR 701.21 / 111.7 — through the one sacrifice helper: to the
-        // graveyard (a token then ceases to exist as an SBA), and the
-        // PermanentSacrificedEvent is published (#4014 review).
-        SacrificeCostHelper.Sacrifice(caster, pick, _card);
-        Sacrificed = pick;
-
+        if (!CanPay(caster)) return false;
+        var (picks, paid) = SacrificeCostHelper.PaySelection(_selection, caster, Description, allowDefault: true);
+        Sacrificed = (Permanent)picks[0];
+        _paid = paid;
         if (_card is Card concrete) concrete.SetWasBargained(true);
         return true;
     }
-
-    private static bool IsBargainable(Permanent p) =>
-        p.IsToken
-        || CurrentTypes.HasType(p, CardType.Artifact)
-        || CurrentTypes.HasType(p, CardType.Enchantment);
 }

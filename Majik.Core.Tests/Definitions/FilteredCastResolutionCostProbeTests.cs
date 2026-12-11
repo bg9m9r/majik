@@ -24,6 +24,32 @@ namespace Majik.Core.Tests.Definitions;
 
 public sealed class FilteredCastResolutionCostProbeTests
 {
+    [Fact]
+    public async Task BargainUsesThePermanentItsCasterChooses()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var spell = game.Place(payer, "Memnite", ZoneType.Hand);
+        var first = game.Place(payer, new Artifact("First artifact", "{1}"));
+        var second = game.Place(payer, new Artifact("Second artifact", "{1}"));
+        var bargain = new BargainAdditionalCost(spell);
+        var definition = SpellDefinition.Of() with { AdditionalCosts = [bargain] };
+        game.SetTurn(payer);
+        game.Script(payer).QueueChoice(options =>
+        {
+            options.Should().BeEquivalentTo(new object[] { first, second });
+            return [second];
+        });
+        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
+        var onStack = await flow.CastAsync(payer, spell, definition, game.Script(payer), game.Context(payer));
+
+        first.Zone.Should().Be(ZoneType.Battlefield);
+        second.Zone.Should().Be(ZoneType.Graveyard);
+        bargain.Sacrificed.Should().BeSameAs(second);
+        onStack.PaidObjects.Should().ContainSingle().Which.Objects.Should().ContainSingle()
+            .Which.View.Name.Should().Be(second.Name);
+    }
+
     [Theory]
     [InlineData(true, 0)]
     [InlineData(false, 2)]

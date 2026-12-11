@@ -26,6 +26,14 @@ namespace Majik.Core.Costs;
 /// </summary>
 internal static class SacrificeCostHelper
 {
+    internal static (IReadOnlyList<Card> Cards, System.Collections.Immutable.ImmutableArray<PaidObject> Paid) PaySelection(
+        ObjectCostSelection selection, Player payer, string description, bool allowDefault)
+    {
+        var result = selection.Take(payer, description, allowDefault);
+        Sacrifice(selection.PaymentBy(payer), result.Cards);
+        return result;
+    }
+
     /// <summary>
     /// CR 601.2h, 701.21a — a cost that sacrifices several permanents sacrifices them at the
     /// same time: one event, with one batch of the returns it causes (CR 610.3d).
