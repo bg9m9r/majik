@@ -11,7 +11,7 @@ using Majik.Core.Zones;
 namespace Majik.Core.Keywords;
 
 /// <summary>
-/// CR 702.21e — shared wiring that turns a bound <see cref="WardEffect"/> into a
+/// CR 702.21a — shared wiring that turns a bound <see cref="WardEffect"/> into a
 /// real battlefield-attached <see cref="TriggeredAbility"/>:
 ///
 ///   "Whenever this permanent becomes the target of a spell [or ability] an
@@ -19,7 +19,7 @@ namespace Majik.Core.Keywords;
 ///    pays {ward cost}."
 ///
 /// <para>
-/// Ward is a triggered ability (CR 702.21e). It fires off
+/// Ward is a triggered ability (CR 702.21a). It fires off
 /// <see cref="TargetsChosenEvent"/> — which the live cast path
 /// (<c>SpellCastFlow</c>) and ability-activation path
 /// (<c>ActivationPipeline</c>) publish once targets are locked (CR 601.2c) — when
@@ -27,7 +27,7 @@ namespace Majik.Core.Keywords;
 /// permanent's controller (CR 102.1) and is of the matched kind
 /// (<see cref="WardTriggerKind"/> — "a spell" vs "a spell or ability"), and
 /// (b) the warded permanent is itself among the chosen targets
-/// ("this permanent becomes the target", CR 702.21e).
+/// ("this permanent becomes the target", CR 702.21a).
 /// </para>
 ///
 /// <para>
@@ -71,10 +71,8 @@ public static class WardTriggerWiring
     /// </summary>
     /// <param name="ward">The bound ward effect (carries the source permanent +
     /// the payment cost).</param>
-    /// <param name="owner">The trigger's controller (the warded permanent's
-    /// owner; the live controller is read at resolution off
-    /// <see cref="Permanent.Controller"/> so a stolen permanent's ward protects
-    /// its current controller — CR 702.21e).</param>
+    /// <param name="owner">Construction controller. The trigger manager stamps the
+    /// permanent's actual controller at each firing (CR 603.3a).</param>
     /// <param name="kind">Whether the printed ward reads "a spell" or
     /// "a spell or ability".</param>
     /// <param name="stackFallback">Optional construction-time stack used only on
@@ -90,13 +88,12 @@ public static class WardTriggerWiring
         ArgumentNullException.ThrowIfNull(owner);
 
         var permanent = ward.Source;
-        IStackObject? capturedSource = null;
 
         var condition = new EventTriggerCondition<TargetsChosenEvent>((e, _) =>
         {
             var controller = permanent.Controller ?? owner;
 
-            // CR 702.21e — match the printed object kind ("a spell" vs
+            // CR 702.21a — match the printed object kind ("a spell" vs
             // "a spell or ability").
             if (kind == WardTriggerKind.SpellOnly
                 && e.StackObject is not Majik.Core.Spells.ISpell)
@@ -110,34 +107,23 @@ public static class WardTriggerWiring
             if (sourceController == null) return false;
             if (ReferenceEquals(sourceController, controller)) return false;
 
-            // CR 702.21e — "this permanent becomes the target": the warded
+            // CR 702.21a — "this permanent becomes the target": the warded
             // permanent must be among the chosen targets.
-            foreach (var t in e.Targets)
-            {
-                if (TargetIsPermanent(t, permanent))
-                {
-                    capturedSource = e.StackObject;
-                    return true;
-                }
-            }
-
-            return false;
+            return e.Targets.Any(target => TargetIsPermanent(target, permanent));
         });
 
         var counterEffect = new Effect(
             $"{permanent.Name} — ward: counter unless its controller pays the ward cost",
             async ctx =>
             {
-                var source = capturedSource;
-                capturedSource = null;
+                var source = ctx.TargetingEntry;
 
                 var liveStack = ctx.Game?.Stack ?? stackFallback;
                 if (source == null || liveStack == null) return;
 
                 // CR 608.2b — recheck the targeting object is still on the stack
                 // at resolution. If it already left, nothing to counter.
-                if (!liveStack.GetAll().Contains(source)) return;
-                if (source.Controller == null || !ward.Applies(source.Controller)) return;
+                if (!liveStack.Contains(source)) return;
 
                 // CR 702.21a — "counter it unless that player pays [cost]",
                 // through the one resolution payment (#3952): asked only when
@@ -185,7 +171,7 @@ public static class WardTriggerWiring
     }
 
     /// <summary>
-    /// CR 702.21e — is <paramref name="target"/> the warded
+    /// CR 702.21a — is <paramref name="target"/> the warded
     /// <paramref name="permanent"/> itself?
     /// </summary>
     private static bool TargetIsPermanent(ITarget target, Permanent permanent)

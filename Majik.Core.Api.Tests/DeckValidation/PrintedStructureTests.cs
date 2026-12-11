@@ -1,5 +1,9 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
@@ -20,6 +24,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 [Trait("Category", "Guard")]
 public sealed class PrintedStructureTests(ITestOutputHelper output)
 {
+    private static readonly JsonSerializerOptions UnreadTextJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly EmbeddedCardRepository Repo = EmbeddedCardRepository.Shared;
 
     [Fact]
@@ -56,13 +61,17 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
         var live = PrintedStructure.FacesNotBuilt().Select(name =>
         {
             var row = Repo.GetByName(name)!;
-            return $"{name}\t{row.Layout}\t{row.OracleId}";
+            var unread = PrintedStructure.Results()[name].UnreadParagraphs;
+            var identity = $"{name}\t{row.Layout}\t{row.OracleId}";
+            return unread.Count == 0 ? identity : $"{identity}\t{JsonSerializer.Serialize(unread, UnreadTextJson)}";
         }).ToList();
         var path = "Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv";
+        const string header = "# Missing physical faces and unread printed transform paragraphs";
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_MISSING_FACES") == "1")
-            File.WriteAllText(Path.Combine(Ratchet.RepoRoot(), path), string.Concat(live.Select(row => row + "\n")));
+            File.WriteAllText(Path.Combine(Ratchet.RepoRoot(), path), header + "\n" + string.Concat(live.Select(row => row + "\n")));
 
         var committed = Ratchet.Working.Read(path) ?? throw new FileNotFoundException(path);
+        Assert.StartsWith(header + "\n", committed.ReplaceLineEndings("\n"));
         var entries = Ratchet.Rows(committed).Select(row => string.Join('\t', row)).ToList();
         live.Except(entries).Should().BeEmpty("the committed ledger cannot omit a live missing face");
         entries.Except(live).Should().BeEmpty("each repaired face leaves the ledger");
@@ -84,7 +93,12 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
         }
         var before = Identities(previous);
         var now = Identities(committed);
-        NewMissing(now, before).Should().BeEmpty("no new printing may lose a face");
+        // The old ledger ratcheted physical faces alone. On migration it can vouch
+        // for those faces only. Later comparisons include every unread printing.
+        var comparable = previous.StartsWith(header, StringComparison.Ordinal) ? now
+            : now.Where(row => PrintedStructure.Results()[row.Key].FacesNotBuilt.Count > 0)
+                .ToDictionary(StringComparer.Ordinal);
+        NewMissing(comparable, before).Should().BeEmpty("no new printing may lose a face or paragraph account");
         foreach (var fixedRow in before.Keys.Except(now.Keys, StringComparer.Ordinal))
             output.WriteLine($"Built missing face: {fixedRow} ({before[fixedRow]})");
     }
@@ -94,6 +108,101 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
 
     private static IEnumerable<string> NewMissing(Dictionary<string, string> now, Dictionary<string, string> before) =>
         now.Keys.Except(before.Keys, StringComparer.Ordinal).Select(key => $"{key} ({now[key]})");
+
+    [Theory]
+    [InlineData("Brutal Cathar // Moonrage Brute")]
+    [InlineData("Graveyard Trespasser // Graveyard Glutton")]
+    public void FactoryWithoutParagraphAccountsListsBothPrintedFaces(string name)
+    {
+        var row = Repo.GetByName(name)!;
+        var result = PrintedStructure.Results()[name];
+        Assert.False(result.IsProved);
+        foreach (var face in row.Faces)
+        {
+            foreach (var line in CardText.LineSplitter.Lines(face.OracleText))
+                Assert.Contains($"{face.Name} [{line.Number}]: {line.Text}", result.UnreadParagraphs);
+        }
+    }
+
+    [Fact]
+    public void APartlyBoundParagraphReportsTheUnboundKeyword()
+    {
+        var row = new CardEntity
+        {
+            Name = "Scout // Hunter", OracleId = "partial-keywords", Layout = "transform",
+            Faces = [new("Scout", "{G}", "Creature", "Daybound", "1", "1"),
+                     new("Hunter", "", "Creature", "Flying, prowess\nNightbound", "2", "2")],
+        };
+        using var game = new TestGame();
+        var card = Definitions.DefinitionBuild.Build(row.Print, game.Alice);
+        Assert.Contains("Hunter [1]: prowess", PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+    }
+
+    [Fact]
+    public void DroppingHasteFromOddityLeavesTrampleRegistered()
+    {
+        var row = Repo.GetByName("Ulvenwald Oddity")!;
+        using var game = new TestGame();
+        var card = (Card)DefinitionBuild.Build(row.Print, game.Alice);
+        var keywords = card.PrintedAbilitiesOnFace(0).OfType<KeywordAbility>().ToList();
+        Assert.DoesNotContain(PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs,
+            line => line.StartsWith("Ulvenwald Oddity [1]:", StringComparison.Ordinal));
+        Assert.True(card.RemoveAbility(Assert.Single(keywords, marker => marker.Keyword == "Haste")));
+        Assert.Contains("Ulvenwald Oddity [1]: haste", PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+    }
+
+    [Fact]
+    public void ARegistrationWithoutItsSourceParagraphLeavesTheLineUnread()
+    {
+        var row = Repo.GetByName("Ulvenwald Oddity")!;
+        using var game = new TestGame();
+        var card = (Card)DefinitionBuild.Build(row.Print, game.Alice);
+        var keywords = card.PrintedAbilitiesOnFace(0).OfType<KeywordAbility>().ToList();
+        foreach (var keyword in keywords)
+        {
+            Assert.True(card.RemoveAbility(keyword));
+            card.AddFrontFaceAbility(new KeywordAbility(keyword.Keyword, card, game.Alice, keyword.Arg));
+        }
+        Assert.Contains("Ulvenwald Oddity [1]: Trample, haste", PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+    }
+
+    [Fact]
+    public void ARegisteredActivationMissingItsKeywordRiderLeavesTheParagraphUnread()
+    {
+        const string text = "{R}: This creature gets +1/+0 and gains first strike until end of turn.";
+        var row = new CardEntity
+        {
+            Name = "Scout // Hunter", OracleId = "activation-rider", Layout = "transform",
+            Faces = [new("Scout", "{G}", "Creature", "Daybound", "1", "1"),
+                     new("Hunter", "", "Creature", text + "\nNightbound", "2", "2")],
+        };
+        using var game = new TestGame();
+        var card = (Card)DefinitionBuild.Build(row.Print, game.Alice);
+        var source = new FaceParagraph(1, text);
+        var ability = Assert.IsType<ActivatedAbility>(Assert.Single(card.PrintedAbilitiesOnFace(1, source)));
+        var full = Assert.IsType<ActivatedAbilityDef>(ability.Definition);
+        var effects = Assert.IsType<EffectDef.Sequence>(full.Effect);
+        Assert.Empty(PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+
+        Assert.True(card.RemoveAbility(ability));
+        var pumpOnly = new ActivatedAbility(card, game.Alice, costs: ability.Costs,
+            effects: [new ActivatedAbilityDef.BoundEffect(effects.Steps[0], card, text)]) { Definition = full, Label = text };
+        card.AddFaceAbility(1, pumpOnly, source);
+        Assert.Equal("Hunter [1]: " + text, Assert.Single(PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs));
+    }
+
+    [Fact]
+    public void EveryTransformPrintingOutsideTheLedgerHasAllItsParagraphs()
+    {
+        const string path = "Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv";
+        var ledger = Ratchet.Rows(Ratchet.Working.Read(path) ?? throw new FileNotFoundException(path))
+            .Select(row => row[0]).ToHashSet(StringComparer.Ordinal);
+        var unreadOutsideLedger = Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(row => row.Layout == "transform" && !ledger.Contains(row.Name))
+            .SelectMany(row => PrintedStructure.Results()[row.Name].UnreadParagraphs
+                .Select(line => $"{row.Name}: {line}"));
+        unreadOutsideLedger.Should().BeEmpty();
+    }
 
     [Fact]
     public void OneRepairCannotPayForAnotherPrintingLosingAFace()
@@ -146,7 +255,7 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
     [Fact]
     public void ANormalCard_BuiltFromTheCardData_IsProved()
     {
-        foreach (var name in new[] { "Vindicate", "Serra Angel", "Jace, the Mind Sculptor", "Mantis Rider", "Delver of Secrets // Insectile Aberration", "Pyrokinesis", "Brood Butcher", "Tarmogoyf", "Mutable Explorer" })
+        foreach (var name in new[] { "Vindicate", "Serra Angel", "Jace, the Mind Sculptor", "Mantis Rider", "Pyrokinesis", "Brood Butcher", "Tarmogoyf", "Mutable Explorer" })
             PrintedStructure.Results()[name].IsProved.Should().BeTrue($"{name} is built as the card data prints it");
     }
 

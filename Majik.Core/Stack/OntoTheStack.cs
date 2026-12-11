@@ -37,7 +37,7 @@ internal static class OntoTheStack
         ArgumentNullException.ThrowIfNull(stack);
         ArgumentNullException.ThrowIfNull(stackObject);
         stack.Push(stackObject);
-        Announce(events, stackObject, TargetsOf(stackObject));
+        Announce(events, stackObject, TargetsOf(stackObject), stack.TopEntryId);
     }
 
     /// <summary>
@@ -54,8 +54,9 @@ internal static class OntoTheStack
         ArgumentNullException.ThrowIfNull(stackObject);
         ArgumentNullException.ThrowIfNull(asItIsPut);
         stack.Push(stackObject);
+        var entryId = stack.TopEntryId;
         events?.Publish(asItIsPut);
-        Announce(events, stackObject, TargetsOf(stackObject));
+        Announce(events, stackObject, TargetsOf(stackObject), entryId);
     }
 
     /// <summary>
@@ -87,11 +88,11 @@ internal static class OntoTheStack
     };
 
     // CR 601.2c — nothing becomes the target of an object that targets nothing.
-    private static void Announce(IEventBus? events, IStackObject stackObject, IReadOnlyList<object> targets)
+    private static void Announce(IEventBus? events, IStackObject stackObject, IReadOnlyList<object> targets, Guid? entryId = null)
     {
         if (events is null || targets.Count == 0) return;
         var wrapped = targets.Select(Target.Wrap).OfType<ITarget>().ToList();
         if (wrapped.Count == 0) return;
-        events.Publish(new TargetsChosenEvent(stackObject, wrapped));
+        events.Publish(new TargetsChosenEvent(stackObject, wrapped, entryId));
     }
 }

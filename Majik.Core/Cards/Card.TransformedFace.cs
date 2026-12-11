@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards.Types;
+using Majik.Core.Definitions;
 
 namespace Majik.Core.Cards;
 
@@ -26,8 +27,8 @@ public partial class Card
 
     // The abilities printed on one face only; every other ability (printed on
     // both, or granted by an effect) is there whichever face is up.
-    private HashSet<IAbility>? _frontFaceAbilities;
-    private HashSet<IAbility>? _backFaceAbilities;
+    private Dictionary<IAbility, FaceParagraph?>? _frontFaceAbilities;
+    private Dictionary<IAbility, FaceParagraph?>? _backFaceAbilities;
 
     /// <summary>The back face while it is up, else null.</summary>
     public BackFaceCharacteristics? UpBackFace =>
@@ -57,13 +58,13 @@ public partial class Card
     /// <summary>Attach an ability printed on the back face only.</summary>
     public void AddBackFaceAbility(IAbility ability) => AddFaceAbility(1, ability);
 
-    internal void AddFaceAbility(int ordinal, IAbility ability)
+    internal void AddFaceAbility(int ordinal, IAbility ability, FaceParagraph? paragraph = null)
     {
-        MarkAbilityFace(ordinal, ability);
+        MarkAbilityFace(ordinal, ability, paragraph);
         AddAbility(ability);
     }
 
-    internal void MarkAbilityFace(int ordinal, IAbility ability)
+    internal void MarkAbilityFace(int ordinal, IAbility ability, FaceParagraph? paragraph = null)
     {
         var face = ordinal switch
         {
@@ -71,13 +72,16 @@ public partial class Card
             1 => _backFaceAbilities ??= new(),
             _ => throw new ArgumentOutOfRangeException(nameof(ordinal)),
         };
-        face.Add(ability);
+        if (paragraph.HasValue) face[ability] = paragraph;
+        else face.TryAdd(ability, null);
     }
 
-    internal IEnumerable<IAbility> PrintedAbilitiesOnFace(int ordinal)
+    internal IEnumerable<IAbility> PrintedAbilitiesOnFace(int ordinal, FaceParagraph? paragraph = null)
     {
         var printed = ordinal == 0 ? _frontFaceAbilities : _backFaceAbilities;
-        return AbilitiesOfEveryFace.Where(ability => printed?.Contains(ability) == true);
+        if (printed is null) return [];
+        return AbilitiesOfEveryFace.Where(ability => printed.TryGetValue(ability, out var source)
+            && (paragraph is null || source == paragraph));
     }
 
     internal bool HasAbilitiesOnFace(int ordinal) =>
@@ -85,8 +89,8 @@ public partial class Card
 
     internal int UpFaceOrdinal => _mdfcState?.IsBackFace == true ? 1 : 0;
 
-    private HashSet<IAbility>? HiddenFaceAbilities =>
-        UpFaceOrdinal == 1 ? _frontFaceAbilities : _backFaceAbilities;
+    private Dictionary<IAbility, FaceParagraph?>.KeyCollection? HiddenFaceAbilities =>
+        UpFaceOrdinal == 1 ? _frontFaceAbilities?.Keys : _backFaceAbilities?.Keys;
 
     // CR 707.8: a single-faced object copying a double-faced permanent supplies only its up face.
     internal void KeepOnlyUpFace()
@@ -115,8 +119,8 @@ public partial class Card
     {
         if (this is Permanent room && PrintedDefinition is { Layout: Definitions.Layout.Split } split
             && split.Faces[0].Printed.Subtypes.Contains(CardSubtype.Room))
-            return (_frontFaceAbilities?.Contains(ability) != true || room.IsDoorUnlocked(0))
-                && (_backFaceAbilities?.Contains(ability) != true || room.IsDoorUnlocked(1))
+            return (_frontFaceAbilities?.ContainsKey(ability) != true || room.IsDoorUnlocked(0))
+                && (_backFaceAbilities?.ContainsKey(ability) != true || room.IsDoorUnlocked(1))
                 && (ability is not TriggeredAbility { RoomDoorOrdinal: { } door } || room.IsDoorUnlocked(door));
 
         return HiddenFaceAbilities?.Contains(ability) != true &&
@@ -129,7 +133,7 @@ public partial class Card
     /// <param name="gone">The permanent that left, as it last existed.</param>
     internal bool WasOnFaceAsItLeft(IAbility ability, PermanentState? gone) =>
         (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)
-            ?.Contains(ability) != true;
+            ?.ContainsKey(ability) != true;
 
     /// <summary>CR 712.8a, 400.7 — a transforming permanent that leaves the
     /// battlefield is its front face again.</summary>
@@ -148,7 +152,7 @@ public partial class Card
         if ((Controller ?? Owner) is not { } controller) return;
         foreach (var keyword in back.Keywords)
         {
-            if (_backFaceAbilities?.OfType<KeywordAbility>().Any(k => k.Keyword == keyword) == true) continue;
+            if (_backFaceAbilities?.Keys.OfType<KeywordAbility>().Any(k => k.Keyword == keyword) == true) continue;
             AddBackFaceAbility(new KeywordAbility(keyword, this, controller));
         }
     }

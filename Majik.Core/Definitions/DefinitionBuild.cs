@@ -13,9 +13,8 @@ namespace Majik.Core.Definitions;
 /// The one path from a <see cref="CardDefinition"/> to a card. The card it makes is wholly
 /// the definition's: the printed line 0, a keyword marker for each keyword line and the
 /// runtime object each frame makes (<see cref="FrameDef.Materialize"/>), and nothing else.
-/// It fails closed: a layout it has no handler for, a keyword that is more than a marker, a
-/// static ability and an ability with no frame are refused with the reason, never built
-/// partly (a later slice brings each with its game).
+/// The builder refuses layouts and authored abilities it cannot materialize. A printed
+/// transform frame registers its abilities on their face with the paragraph they came from.
 /// </summary>
 public static class DefinitionBuild
 {
@@ -44,8 +43,11 @@ public static class DefinitionBuild
         if (definition.Faces.Count != expectedFaces)
             throw new NotSupportedException($"{definition.Name}: {definition.Layout} needs {expectedFaces} printed faces.");
 
+        var printedTransformCreature = PrintedTransformCreatureFaces.CanBuild(definition);
+        if (printedTransformCreature) definition = PrintedTransformCreatureFaces.Read(definition);
         var front = definition.Faces[0].Printed;
-        var card = DeckCardShellBuilder.Shell(front, front.Types[0], requireStats: true);
+        var card = DeckCardShellBuilder.Shell(front,
+            printedTransformCreature ? CardType.Creature : front.Types[0], requireStats: true);
         var owner = context.Owner;
         card.SetOwner(owner);
         card.SetController(owner);
@@ -59,10 +61,26 @@ public static class DefinitionBuild
                 back.Types, back.Subtypes, back.Supertypes, colors: [.. back.ToCharacteristics().Colors],
                 loyalty: back.Loyalty, oracleText: back.OracleText));
         }
+        var readFaces = printedTransformCreature ? definition.Faces.ToArray() : null;
         for (var i = 0; i < expectedFaces; i++)
-            MaterializeFace(definition, definition.Faces[i],
-                new FrameBuildContext(card, context, i), owner, markers: true);
+        {
+            var face = definition.Faces[i];
+            var frames = new FrameBuildContext(card, context, i);
+            MaterializeFace(definition, face, frames, owner, markers: true);
+            if (readFaces is not null)
+            {
+                // Copies only rebind a legacy activation if its original build produced an ability.
+                var bound = face.Abilities.Where(frame => frame is not PrintedTransformCreatureFaces.BinderActivation binder
+                    || card.PrintedAbilitiesOnFace(i, binder.SourceParagraph).Any());
+                readFaces[i] = new FaceDef(face.Printed, new Seq<AbilityDef>(bound), face.Spell);
+            }
+        }
 
+        if (readFaces is not null)
+        {
+            definition = new CardDefinition(definition.Name, definition.Layout, new Seq<FaceDef>(readFaces), definition.DefinitionKey);
+            card.PrintedDefinition = definition;
+        }
         card.PrintedBuild = definition;
         return card;
     }
@@ -78,6 +96,7 @@ public static class DefinitionBuild
         var card = frames.Card;
         foreach (var ability in face.Abilities)
         {
+            frames.SourceParagraph = (ability as FrameDef)?.SourceParagraph;
             switch (ability)
             {
                 case AbilityDef.Keyword keyword:
