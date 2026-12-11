@@ -350,6 +350,26 @@ public class SnowAndPhyrexianCostsTests : IDisposable
         Alice.LifeTotal.Should().Be(20);
     }
 
+    [Theory]
+    [InlineData(false, 18)]
+    [InlineData(true, 20)]
+    public async Task Spellskite_PaysWithManaOrLife_AndTakesTheBolt(bool island, int lifeLeft)
+    {
+        var skite = _game.Place(Alice, "Spellskite");
+        var bear = _game.Place(Alice, "Grizzly Bears");
+        if (island) Lands("Island", 1);
+        Lands("Mountain", 1);
+        var bolt = _game.Place(Alice, "Lightning Bolt", ZoneType.Hand);
+        (await _game.CastAsync(Alice, bolt, bear)).Should().BeTrue();
+
+        (await _game.ActivateAsync(Alice, Ability(skite), _game.Services.Stack.Top!)).Should().BeTrue();
+        Alice.LifeTotal.Should().Be(lifeLeft);
+        await _game.ResolveAsync();
+
+        ((Creature)skite).Damage.Should().Be(3, "its one {U/P} ability redirected the spell");
+        ((Creature)bear).Damage.Should().Be(0);
+    }
+
     [Fact]
     public async Task PhyrexianActivation_InFourSeats_CostsOnlyItsControllerLife()
     {
