@@ -311,14 +311,8 @@ internal sealed class ActivationManaAbilities : ManaAbilitiesStage<ActivationPro
     {
         var source = proposal.What.Source as ICard;
         var decisions = Majik.Core.Decisions.AgentDecisions.Of(context.Agent);
-        var paying = proposal.Payer with { Exclude = TotalCost.SourceSpentBy(proposal.Costs, source) };
-        var cost = await Majik.Core.Payments.Payment.ChooseObjectPartsAsync(proposal.ToPay!, paying,
-            proposal.What.Source, decisions, context.Game, ct).ConfigureAwait(false);
-        await SacrificeCostPrompt.ChooseForCostsAsync(proposal.Costs.Where(c => !ObjectPayment.ConsumesObjects(c)),
-            proposal.Activator, proposal.What.Source, decisions, context.Game, ct).ConfigureAwait(false);
-        // CR 732.1 — nothing is left to announce: the cancel of the prompts
-        // above ends here, and the payment prompt has its own.
-        context.Announcing.Dispose();
+        var paying = proposal.Payer with { Exclude = TotalCost.SourceSpentBy(proposal.Costs, source), Decisions = decisions };
+        var cost = proposal.ToPay!;
 
         var plan = await Majik.Core.Payments.Payment.ChooseAsync(
                 cost, paying, source, decisions, context.Game, ct).ConfigureAwait(false)

@@ -10,6 +10,18 @@ internal sealed class PayActivationCosts : PayCostsStage<ActivationProposal, Act
     /// <summary>The dry run: 602.2a showed the cost can be paid.</summary>
     public DryStep<ActivationProposal> DryRun(ActivationProposal proposal, ActivationDryContext context) => proposal;
 
+    protected override async Task<ActivationProposal> ChooseAfterManaAsync(ActivationProposal proposal,
+        ActivationStageContext context, CancellationToken ct)
+    {
+        var decisions = proposal.Context!.Decisions!;
+        var cost = await Majik.Core.Payments.Payment.ChooseObjectPartsAsync(proposal.ToPay!, proposal.Context!,
+            proposal.What.Source, decisions, context.Game, ct).ConfigureAwait(false);
+        await SacrificeCostPrompt.ChooseForCostsAsync(proposal.Costs.Where(c => !ObjectPayment.ConsumesObjects(c)),
+            proposal.Activator, proposal.What.Source, decisions, context.Game, ct).ConfigureAwait(false);
+        context.Announcing.Dispose();
+        return proposal with { ToPay = cost };
+    }
+
     protected override ActivationProposal Paid(ActivationProposal proposal, PaymentReceipt receipt) =>
         proposal with { PaidObjects = receipt.PaidObjects };
 }

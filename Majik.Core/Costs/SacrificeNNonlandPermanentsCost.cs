@@ -21,7 +21,7 @@ namespace Majik.Core.Costs;
 /// (first eligible) — full agent-driven which-permanents prompting is the same
 /// deferred MVP the sibling sacrifice-picker costs wait on.
 /// </summary>
-public sealed class SacrificeNNonlandPermanentsCost : ICost, ISacrificeChoiceCost
+public sealed class SacrificeNNonlandPermanentsCost : CostWithSource, ICost, ISacrificeChoiceCost
 {
     /// <summary>The number of nonland permanents to sacrifice.</summary>
     public int Count { get; }
@@ -66,7 +66,7 @@ public sealed class SacrificeNNonlandPermanentsCost : ICost, ISacrificeChoiceCos
         var toSacrifice = Picks(player);
         Targets = null;
 
-        SacrificeCostHelper.Sacrifice(player, toSacrifice);
+        SacrificeCostHelper.Sacrifice(player, toSacrifice, CostSource);
     }
 
     /// <summary>The permanents the player chose to sacrifice (null until chosen).</summary>

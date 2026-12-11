@@ -216,7 +216,7 @@ public sealed record TotalCost
     /// </summary>
     public static ICard? SourceSpentBy(IEnumerable<ICost> costs, ICard? source)
         => source is not null && costs.OfType<AdditionalCost>().Any(c =>
-                (c.CostType is AdditionalCostType.Tap or AdditionalCostType.Sacrifice)
+                c.CostType == AdditionalCostType.Tap
                 && ReferenceEquals(c.Permanent, source))
             ? source
             : null;

@@ -26,6 +26,56 @@ namespace Majik.Core.Tests.Definitions;
 public sealed class FilteredObjectCostProbeTests
 {
     [Fact]
+    public async Task TwoOccurrencesOfTheSameCostCanBePaidWithSeparateCards()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var source = game.Place(payer, new Artifact("Outlet", "{1}"));
+        var discard = DiscardFilteredCost.CreatureCard();
+        var ability = new ActivatedAbility(source, payer, costs: [discard, discard]);
+        source.AddAbility(ability);
+        var a = game.Place(payer, "Grizzly Bears", ZoneType.Hand);
+        var b = game.Place(payer, "Runeclaw Bear", ZoneType.Hand);
+        var events = game.Record<DiscardedEvent>();
+        game.SetTurn(payer);
+        new OfferDryRun(game.Context(payer), game.Services.Effects).WhyNotActivate(ability).Should().BeNull();
+        (await game.ActivateAsync(payer, ability)).Should().BeTrue();
+        a.Zone.Should().Be(ZoneType.Graveyard);
+        b.Zone.Should().Be(ZoneType.Graveyard);
+        events.Should().HaveCount(2).And.OnlyContain(e => ReferenceEquals(e.Source, source));
+        var paid = ((StackActivation)game.Services.Stack.Top!).PaidObjects;
+        paid.Select(part => part.PartIndex).Should().Equal(0, 1);
+        paid.SelectMany(part => part.Objects).Select(o => o.Object).Distinct().Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task CannotTapTheOnlyManaCreatureForBothTheManaAndTheTapCost()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var source = game.Place(payer, new Artifact("Outlet", "{1}"));
+        var elf = game.Place(payer, "Llanowar Elves");
+        game.Place(payer, "Grizzly Bears", ZoneType.Hand);
+        var ability = new ActivatedAbility(source, payer, costs: [
+            new ManaCostCost(ManaCost.Parse("{G}")), DiscardFilteredCost.CreatureCard(),
+            new TapCreaturesWithTotalPowerCost(source, 1)]);
+        source.AddAbility(ability);
+        game.SetTurn(payer, turn: 2);
+        var offer = new OfferDryRun(game.Context(payer), game.Services.Effects);
+        offer.WhyNotActivate(ability).Should().NotBeNull("the one Elf cannot tap twice");
+        var forest = game.Place(payer, "Forest");
+        offer = new OfferDryRun(game.Context(payer), game.Services.Effects);
+        offer.WhyNotActivate(ability).Should().BeNull("the Forest can supply the mana");
+        var total = TotalCost.Of(ability.Costs, payer, Majik.Core.Mana.ManaSpendContext.ForAbilityCost(source));
+        var sources = Payment.Offers(total, PaymentContext.For(payer));
+        sources.Should().Contain(offer => ReferenceEquals(offer.Source, forest));
+        sources.Should().NotContain(offer => ReferenceEquals(offer.Source, elf));
+        game.Script(payer).QueueManaFrom(forest);
+        (await game.ActivateAsync(payer, ability)).Should().BeTrue();
+        ((Permanent)elf).IsTapped.Should().BeTrue();
+    }
+
+    [Fact]
     public void OneOrdinarySacrificeStopsAtTheFirstEligiblePermanent()
     {
         using var game = new TestGame();
@@ -141,7 +191,7 @@ public sealed class FilteredObjectCostProbeTests
 
         part.Selection.PaymentBy(payer).Should().Be(expected);
         events.Should().ContainSingle(e => ReferenceEquals(e.SacrificedCard, food)
-            && ReferenceEquals(e.SacrificingPlayer, payer));
+            && ReferenceEquals(e.SacrificingPlayer, payer) && e.Cause == expected.Cause);
     }
 
     [Fact]
@@ -170,6 +220,24 @@ public sealed class FilteredObjectCostProbeTests
             source.AddAbility(ability);
             return offer.WhyNotActivate(ability) is null;
         }
+    }
+
+    [Theory]
+    [InlineData(60, true)]
+    [InlineData(61, false)]
+    public void TwoOverlappingPowerGroupsShare120Tokens(int secondThreshold, bool payable)
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var source = game.Place(payer, new Artifact("Power outlet", "{1}"));
+        var token = new TokenFactory.TokenSpec("Goblin", 1, 1, [CardSubtype.Goblin], null, [ManaColor.Red]);
+        for (var i = 0; i < 120; i++) TokenFactory.CreateOnBattlefield(token, payer, game.Services.Zones);
+        game.SetTurn(payer);
+        var costs = new[] { 60, secondThreshold }.Select(power =>
+            new CostDef.Sacrifice(ObjectFilter.Is(CardType.Creature), 1, "creatures with enough total power",
+                new ObjectCostGroup(MinimumTotalPower: power, Range: new())).Bind(new CostContext(source, payer)));
+        var total = TotalCost.Of(costs, payer, Majik.Core.Mana.ManaSpendContext.ForAbilityCost(source));
+        Payment.IsPayable(total, PaymentContext.For(payer)).Should().Be(payable);
     }
 
     [Fact]

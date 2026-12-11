@@ -20,6 +20,7 @@ public readonly record struct ZoneMove(ICard Card, ZoneType To, Player? Controll
 
     /// <summary>CR 701.21a. The move is a sacrifice, which is announced with it.</summary>
     internal bool Sacrificed { get; init; }
+    internal Primitives.SacrificeCause SacrificeCause { get; init; }
 
     /// <summary>CR 107.3m. The X announced for the spell that becomes this permanent; null
     /// for every other entry, also a later one of the same card.</summary>
@@ -318,7 +319,7 @@ public partial class ZoneService
     /// as soon as it lands. Null for a move that is no sacrifice.</summary>
     private static PermanentSacrificedEvent? SacrificeOf(ZoneMoveIntent intent, ZoneType from, ICard moved, MoveLki lki) =>
         intent.Sacrificed && from == ZoneType.Battlefield && (lki.Controller ?? moved.Owner) is { } sacrificing
-            ? new PermanentSacrificedEvent(moved, sacrificing, lki.WasToken)
+            ? new PermanentSacrificedEvent(moved, sacrificing, lki.WasToken) { Cause = intent.SacrificeCause }
             : null;
 
     /// <summary>CR 603.6, 603.10a — announce moves made at the same time: each
