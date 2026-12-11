@@ -32,7 +32,10 @@ internal static class SeedFaces
                 abilities = new Seq<Layers.AbilityDef>(abilities.Append(new Layers.AbilityDef.Keyword("Devoid")));
             return new FaceDef(Printed(face), abilities, behavior?.Spell);
         });
-        return new CardDefinition(row.Name, Layouts.FromSeed(row.Layout), new Seq<FaceDef>(faces), row.OracleId);
+        return new CardDefinition(row.Name, Layouts.FromSeed(row.Layout), new Seq<FaceDef>(faces), row.OracleId)
+        {
+            Meld = row.Meld,
+        };
     }
 
     internal static CardEntityFace RowFace(CardEntity row) =>

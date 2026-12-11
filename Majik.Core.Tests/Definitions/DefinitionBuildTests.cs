@@ -8,6 +8,8 @@ using Majik.Core.Definitions;
 using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Simulation;
+using Majik.Core.Effects;
+using Majik.Core.Tokens;
 using Majik.Core.Targeting;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -55,7 +57,7 @@ public class DefinitionBuildTests
     [Theory]
     [InlineData(Layout.Split)]
     [InlineData(Layout.Adventure)]
-    [InlineData(Layout.ModalDfc)]
+    [InlineData(Layout.Saga)]
     [InlineData(Layout.Class)]
     public void ALayoutOtherThanNormal_IsRefusedWithTheReason(Layout layout)
     {
@@ -106,6 +108,77 @@ public class DefinitionBuildTests
         ((Action)(() => new SpellDef(
             Seq.Of(TargetSpec.Matching("target thing", static view => [])), EffectDef.Grant(new Affected.Target(0), "Flying"))))
             .Should().Throw<ArgumentException>();
+    }
+
+    // ---- what the printed line decides about the object (#5538) ----
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PrintedDevoid_MakesTheCardColourlessInEveryZone(bool twoFaced)
+    {
+        // CR 702.114a, 604.3: the ability defines the colour wherever the card is.
+        var one = CardDefinition.Creature("Fixture Drone", "{2}{U}", 2, 2).WithKeyword("Devoid").Build();
+        var definition = twoFaced
+            ? new CardDefinition("Fixture Drone // Fixture Firebreather", Layout.ModalDfc, Seq.Of(one.Faces[0], Firebreather.Faces[0]))
+            : one;
+        var card = (Creature)DefinitionBuild.Build(definition, Alice);
+
+        CardColors.GetColors(card).Should().BeEmpty();
+        _game.Place(Alice, card, ZoneType.Hand);
+        CardColors.GetColors(card).Should().BeEmpty();
+        _game.Services.Zones.MoveCard(card, ZoneType.Hand, ZoneType.Battlefield);
+        card.GetEffectiveColors().Should().BeEmpty();
+        TokenFactory.CreateCopies(card, Alice, 1, _game.Services.Zones).Single()
+            .GetEffectiveColors().Should().BeEmpty("devoid is copied (CR 707.2)");
+        var clone = (Permanent)_game.Place(Alice, "Grizzly Bears");
+        CopyEffects.RegisterCopy(_game.Services.Effects, clone, card);
+        clone.GetEffectiveColors().Should().BeEmpty("a copy effect copies it too");
+    }
+
+    [Theory]
+    [InlineData("Ornithopter", typeof(Creature))]
+    [InlineData("Dryad Arbor", typeof(Creature))]
+    [InlineData("Courser of Kruphix", typeof(Creature))]
+    [InlineData("Darksteel Citadel", typeof(Land))]
+    [InlineData("Tarfire", typeof(Instant))]
+    public void ACardOfSeveralTypes_IsTheObjectItsTypesNeed_AndHasThemAll(string name, Type kind)
+    {
+        var print = EmbeddedCardRepository.Shared.GetByName(name)!.Print;
+
+        var card = (Card)DefinitionBuild.Build(print, Alice);
+
+        card.Should().BeOfType(kind);
+        card.CardTypes.Should().BeEquivalentTo(print.Faces[0].Printed.Types);
+    }
+
+    [Theory]
+    [InlineData("Tarmogoyf")]
+    [InlineData("Titania, Gaea Incarnate")]
+    public void APrintedStar_IsZeroUntilAnAbilityDefinesIt_AndAMissingStatIsRefused(string name)
+    {
+        // CR 208.2, 208.2a.
+        var card = (Creature)DefinitionBuild.Build(EmbeddedCardRepository.Shared.GetByName(name)!.Print, Alice);
+        (card.BasePower, card.BaseToughness).Should().Be((0, 0));
+
+        var ordinary = Firebreather.Faces[0];
+        var missing = new CardDefinition("Fixture Firebreather", Layout.Normal,
+            Seq.Of(new FaceDef(ordinary.Printed with { Power = null, PrintedPower = null }, ordinary.Abilities, ordinary.Spell)));
+        ((Action)(() => DefinitionBuild.Build(missing, Alice))).Should().Throw<ArgumentException>().WithMessage("*power*");
+    }
+
+    [Fact]
+    public void AMeldCard_IsRefusedWithoutThePairItBelongsTo_AndNoOtherCardHasOne()
+    {
+        var print = EmbeddedCardRepository.Shared.GetByName("Hanweir Garrison")!.Print;
+        Action Building(Layout layout, MeldPair? pair) => () => DefinitionBuild.Build(
+            new CardDefinition(print.Name, layout, print.Faces, print.DefinitionKey) { Meld = pair }, Alice);
+
+        Building(Layout.Meld, print.Meld).Should().NotThrow();
+        Building(Layout.Meld, null).Should().Throw<NotSupportedException>().WithMessage("Hanweir Garrison*meld pair*");
+        Building(Layout.Meld, new MeldPair("Graf Rats", "Midnight Scavengers", "Chittering Host"))
+            .Should().Throw<NotSupportedException>().WithMessage("Hanweir Garrison*meld pair*");
+        Building(Layout.Normal, print.Meld).Should().Throw<NotSupportedException>().WithMessage("Hanweir Garrison*meld pair*");
     }
 
     // ---- the old routes refuse a definition card ----

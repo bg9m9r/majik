@@ -71,7 +71,8 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
             };
             return new FaceDef(changed, f.Abilities, f.Spell);
         });
-        return new(new CardDefinition(Definition.Name, Definition.Layout, new(faces), Definition.DefinitionKey), Selection);
+        return new(new CardDefinition(Definition.Name, Definition.Layout, new(faces), Definition.DefinitionKey)
+            { Meld = Definition.Meld }, Selection);
     }
 
     internal static string TypeWords(ObjectCharacteristics v)
