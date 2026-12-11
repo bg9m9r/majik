@@ -135,7 +135,7 @@ public abstract record ObjectFilter
 
     internal sealed record HasName(string Name) : ObjectFilter
     {
-        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Name == Name;
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => Cards.CardNames.Equal(now.Name, Name);
         internal override CharacteristicSet Reads => CharacteristicSet.Name;
     }
 
@@ -149,8 +149,10 @@ public abstract record ObjectFilter
 
     internal sealed record IsSuspected : ObjectFilter
     {
-        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
-            throw new NotSupportedException("The suspected designation is unsupported (CR 701.60, #5560).");
+        internal static NotSupportedException Unsupported() =>
+            new("A filter that requires the suspected designation is unsupported (CR 701.60, #5560).");
+
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => throw Unsupported();
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 

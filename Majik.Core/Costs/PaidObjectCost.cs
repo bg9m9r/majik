@@ -19,9 +19,6 @@ public sealed record PaidObjectView(
     ImmutableHashSet<CardType> Types, ImmutableHashSet<CardSubtype> Subtypes,
     ImmutableHashSet<CardSupertype> Supertypes, ImmutableHashSet<ManaColor> Colors)
 {
-    internal static string NameOf(Card card) =>
-        card is Permanent { Zone: ZoneType.Battlefield } p ? p.GetEffectiveName() : card.Name;
-
     internal static int PowerOf(Card card) =>
         card is Permanent { Zone: ZoneType.Battlefield } p ? p.GetEffectivePower()
         : (card as Permanent)?.PrintedPowerToughness?.Power ?? 0;
@@ -29,7 +26,7 @@ public sealed record PaidObjectView(
     internal static PaidObjectView Of(Card card)
     {
         var permanent = card.Zone == ZoneType.Battlefield ? card as Permanent : null;
-        return new(NameOf(card), card.Zone, permanent?.GetEffectiveManaValue() ?? SpellManaValue.Of(card),
+        return new(string.Join(" // ", CardNames.Of(card)), card.Zone, permanent?.GetEffectiveManaValue() ?? SpellManaValue.Of(card),
             PowerOf(card), permanent?.GetEffectiveToughness() ?? (card as Permanent)?.PrintedPowerToughness?.Toughness ?? 0,
             CurrentTypes.Types(card).ToImmutableHashSet(), CurrentTypes.Subtypes(card).ToImmutableHashSet(),
             (permanent?.GetEffectiveSupertypes().AsEnumerable() ?? card.Supertypes).ToImmutableHashSet(),

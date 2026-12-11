@@ -63,7 +63,7 @@ internal sealed class ObjectCostSelection
         switch (filter)
         {
             case ObjectFilter.IsSuspected:
-                throw new NotSupportedException("A cost that requires the suspected designation is unsupported (CR 701.60, #5560).");
+                throw ObjectFilter.IsSuspected.Unsupported();
             case ObjectFilter.And and:
                 ValidateFilter(and.A);
                 ValidateFilter(and.B);
@@ -197,15 +197,15 @@ internal sealed class ObjectCostSelection
     {
         if (_group.Names == CostNames.Unrestricted || cards.Count == 0) return true;
         // CR 201.2a-c: a card can have more than one name.
-        var names = cards.Select(card => PaidObjectView.NameOf(card)
-            .Split(" // ", StringSplitOptions.RemoveEmptyEntries)).ToList();
-        if (names.Any(set => set.Length == 0)) return false;
+        var names = cards.Select(card => CardNames.Of(card).Select(CardData.CardNameAliases.Resolve)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase)).ToList();
+        if (names.Any(set => set.Count == 0)) return false;
         if (_group.Names == CostNames.Different)
         {
-            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             return names.All(set => set.All(seen.Add));
         }
-        return names[0].Any(name => names.All(set => set.Contains(name, StringComparer.Ordinal)));
+        return names[0].Any(name => names.All(set => set.Contains(name)));
     }
 
     public (IReadOnlyList<Card> Cards, ImmutableArray<PaidObject> Paid) Take(Player payer, string description,
