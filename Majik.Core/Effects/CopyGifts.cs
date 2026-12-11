@@ -16,6 +16,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     private readonly List<IAbility> _abilities = [];
     private List<IReplacementEffect>? _replacements;
     private bool _active;
+    private bool _ownsTokenBuild;
 
     internal IReadOnlyList<IAbility> Abilities => _abilities;
     internal IReadOnlyList<ContinuousEffect> Effects => _effects;
@@ -43,6 +44,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     // entry sees them, including its own enters triggers. Cover and restore those same objects.
     internal void OwnTokenBuild()
     {
+        _ownsTokenBuild = true;
         _active = true;
         _abilities.AddRange(target.AbilitiesOfEveryFace);
         if (_abilities.Count == 0) return;
@@ -50,6 +52,13 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         Add(() => AbilityGrant.Attach(target, _abilities, triggers),
             () => AbilityGrant.Detach(target, _abilities, triggers));
     }
+
+    // Rules 603.10a, 707.2: the token's own built triggers are withdrawn with its
+    // copy effect during departure. Keep the ones it had for that move's look-back.
+    internal IEnumerable<GrantedTrigger>? TokenTriggersOn(Permanent permanent) =>
+        _ownsTokenBuild && _active && ReferenceEquals(target, permanent)
+        && (target.Controller ?? target.Owner)?.Game?.Services.Triggers is { } triggers
+            ? AbilityGrant.RegisteredTriggers(_abilities, triggers) : null;
 
     internal void Stamp(Timestamp since)
     {

@@ -784,8 +784,8 @@ public class Permanent : Card
             ? (GetEffectivePower(), GetEffectiveToughness())
             : (null, null);
 
-    /// <summary>CR 603.10a — the triggered abilities layer 6 effects have given
-    /// it, to record as it leaves; read while it is still on the battlefield.</summary>
+    /// <summary>CR 603.10a — the triggered abilities that an effect can withdraw
+    /// as the permanent leaves, read while it is still on the battlefield.</summary>
     internal IReadOnlyList<Majik.Core.Effects.GrantedTrigger> GrantedTriggersAsItLeaves() =>
         ActiveEffects?.GrantedTriggersOf(this) ?? [];
 

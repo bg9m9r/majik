@@ -73,9 +73,9 @@ public sealed record GrantedAbility(AbilityDef Def, Func<Permanent, IReadOnlyLis
 }
 
 /// <summary>
-/// CR 603.10a — a triggered ability a grant had put on a permanent, with the
-/// trigger manager that had it registered: what the permanent's last known
-/// information keeps of its granted abilities, for the abilities that look back
+/// CR 603.10a — a triggered ability on a permanent, with the trigger
+/// manager that had it registered: what the permanent's last known information
+/// keeps of abilities an effect can withdraw, for the abilities that look back
 /// at its leaving the battlefield (<see cref="Cards.PermanentState.GrantedTriggers"/>).
 /// </summary>
 internal readonly record struct GrantedTrigger(ITriggeredAbility Ability, TriggerManager Manager);
@@ -124,10 +124,13 @@ internal sealed class AbilityGrant
     /// <summary>The triggered abilities of this grant that are registered on
     /// <paramref name="bearer"/> now (CR 603.10a: the ones a leaves-the-battlefield
     /// ability of it can still look back at).</summary>
-    public IEnumerable<GrantedTrigger> TriggersOn(Permanent bearer)
+    public IEnumerable<GrantedTrigger>? TriggersOn(Permanent bearer) =>
+        _bearers.TryGetValue(bearer, out var held) && held.RegisteredWith is { } triggers
+            ? RegisteredTriggers(held.Abilities, triggers) : null;
+
+    internal static IEnumerable<GrantedTrigger> RegisteredTriggers(IReadOnlyList<IAbility> abilities, TriggerManager triggers)
     {
-        if (!_bearers.TryGetValue(bearer, out var held) || held.RegisteredWith is not { } triggers) yield break;
-        foreach (var ability in held.Abilities)
+        foreach (var ability in abilities)
         {
             if (ability is ITriggeredAbility triggered && triggers.IsRegistered(triggered))
                 yield return new GrantedTrigger(triggered, triggers);

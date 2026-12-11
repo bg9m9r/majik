@@ -160,11 +160,9 @@ public sealed class PermanentState
     /// <summary>Toughness companion to <see cref="Power"/>.</summary>
     public int? Toughness { get; internal set; }
 
-    /// <summary>CR 603.10a — the triggered abilities that layer 6 effects had given
-    /// it as it last existed on the battlefield. Set as it leaves, before any
-    /// grant is taken off it: the leaves-the-battlefield abilities among them
-    /// look back at this move, which is announced after its grants have ended
-    /// (CR 400.7).</summary>
+    /// <summary>CR 603.10a — the triggered abilities an effect can withdraw as
+    /// this permanent leaves. Read before withdrawal so the leaves-the-battlefield
+    /// abilities can look back at the move after the effect ends (CR 400.7).</summary>
     internal IReadOnlyList<Majik.Core.Effects.GrantedTrigger> GrantedTriggers { get; set; } = [];
 
     /// <summary>CR 603.10a, 613.1f — the abilities on the card that it did not have as it left the

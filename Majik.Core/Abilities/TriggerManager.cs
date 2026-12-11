@@ -470,8 +470,8 @@ public class TriggerManager
     /// <summary>
     /// CR 603.10a, 603.6c — a leaves-the-battlefield ability looks back in time:
     /// the abilities its permanent had as it left are asked about this move,
-    /// though a grant that ended with its stay (Undying Malice's "until end of
-    /// turn", an Aura or Equipment that fell off) is no longer registered. They
+    /// though an effect that ended with its stay (Undying Malice, a copy effect,
+    /// an Aura or Equipment that fell off) no longer registers them. They
     /// are the ones its last known information holds
     /// (<see cref="Cards.PermanentState.GrantedTriggers"/>), and only the ones this
     /// manager had registered for the permanent. What is still registered is

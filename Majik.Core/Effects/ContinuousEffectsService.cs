@@ -1247,16 +1247,20 @@ public sealed partial class ContinuousEffectsService
         }
     }
 
-    /// <summary>CR 603.10a — the triggered abilities grants have on
-    /// <paramref name="permanent"/> now, for its last known information as it
-    /// leaves the battlefield.</summary>
+    /// <summary>CR 603.10a — the triggered abilities a grant or token copy effect
+    /// can withdraw as <paramref name="permanent"/> leaves the battlefield, for
+    /// its last known information.</summary>
     internal IReadOnlyList<GrantedTrigger> GrantedTriggersOf(Permanent permanent)
     {
         List<GrantedTrigger>? triggers = null;
+        var canBeTokenCopy = permanent.IsToken && HasRegisteredCopyEffect;
         foreach (var effect in _effects)
         {
-            if (DefinedEffects.GrantOf(effect) is not { } grant) continue;
-            foreach (var trigger in grant.TriggersOn(permanent)) (triggers ??= []).Add(trigger);
+            var departing = DefinedEffects.GrantOf(effect)?.TriggersOn(permanent);
+            if (departing is null && canBeTokenCopy && effect is DefinedEffect { Copy: { } copy })
+                departing = copy.TokenTriggersOn(permanent);
+            if (departing is null) continue;
+            foreach (var trigger in departing) (triggers ??= []).Add(trigger);
         }
         return triggers ?? (IReadOnlyList<GrantedTrigger>)[];
     }
