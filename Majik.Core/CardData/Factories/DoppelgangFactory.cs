@@ -69,17 +69,6 @@ namespace Majik.Core.CardData.Factories;
 /// - CR 707.2 — the copy token's controller is the controller of the effect
 ///   creating it (the caster), not the source's owner.
 ///
-/// ## v1 gaps (shared with the existing copy-token implementations)
-/// - <b>Non-creature copies are lossy</b>: <see cref="TokenFactory"/> mints
-///   creature tokens, so token copies of non-creature permanents (artifacts,
-///   enchantments, lands, planeswalkers) are not faithfully represented. The
-///   resolve body copies <see cref="Creature"/> targets only and no-ops on a
-///   non-creature target — identical posture to
-///   <see cref="CacklingCounterpartFactory"/>,
-///   <see cref="EsikasChariotFactory"/>, and
-///   <see cref="Majik.Core.CardData.SpellTemplates.Templates.Tokens.CreateCopyTokenTemplate"/>.
-///   When the engine grows a general permanent-token mechanism this widens
-///   without changing the X-targets / X-copies skeleton here.
 /// - <b>X-keyed target count</b>: there is no <c>MinTargets = X</c> binding on
 ///   <see cref="TargetRequest"/>; callers pre-supply exactly X targets and the
 ///   resolve closure trusts the chosen-target list cardinality (same as By
@@ -137,10 +126,12 @@ public static class DoppelgangFactory
             {
                 new Effect(
                     $"{CardName}: for each of X target permanents, create X token copies.",
-                    () => Resolve(
-                        caster,
-                        p.Targets.Count == 0 ? Array.Empty<object>() : p.Targets[0],
-                        zones: null)),
+                    async rc =>
+                    {
+                        var targets = p.Targets.Count == 0 ? Array.Empty<object>() : p.Targets[0];
+                        var sources = targets.OfType<Permanent>().Where(card => card.Zone == ZoneType.Battlefield);
+                        await TokenFactory.CreateCopiesOfEachAsync(sources, rc.YouOf(caster), targets.Count, rc).ConfigureAwait(false);
+                    }),
             });
     }
 
@@ -170,27 +161,7 @@ public static class DoppelgangFactory
         // number of copies each target makes.
         var x = chosenTargets.Count;
 
-        var created = new List<Permanent>();
-        foreach (var raw in chosenTargets)
-        {
-            // CR 608.2b — resolution-time legality re-check: the target must
-            // still be a permanent on the battlefield.
-            if (raw is not Permanent perm) continue;
-            if (perm.Zone != ZoneType.Battlefield) continue;
-
-            // v1 copy-token lossiness (see class xmldoc): TokenFactory mints
-            // creature tokens, so only Creature targets are copied faithfully.
-            // A non-creature permanent target is a clean no-op rather than a
-            // mis-typed token. Same posture as Cackling Counterpart / Esika's
-            // Chariot / CreateCopyTokenTemplate.
-            if (perm is not Creature src) continue;
-
-            
-            // CR 107.3, 707.2 — X copies of this target, under the effect's controller
-            // (the caster), not the source's owner.
-            created.AddRange(TokenFactory.CreateCopies(src, caster, x, zones));
-        }
-
-        return created;
+        var sources = chosenTargets.OfType<Permanent>().Where(p => p.Zone == ZoneType.Battlefield);
+        return TokenFactory.CreateCopiesOfEach(sources, caster, x, zones);
     }
 }

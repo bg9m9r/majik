@@ -4,6 +4,8 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Zones;
+using Majik.Core.Counters;
+using Majik.TestSupport;
 using Xunit;
 
 namespace Majik.Core.Tests.CardData;
@@ -31,13 +33,15 @@ public class RestorationOfEiganjoSagaTests
         "II — You may discard a card. When you do, return target permanent card with mana value 2 or less from your graveyard to the battlefield tapped.\n" +
         "III — Exile this Saga, then return it to the battlefield transformed.";
 
-    private static (Player owner, Enchantment saga) MakeSaga()
+    private readonly TestGame _testGame = new();
+
+    private (Player owner, Enchantment saga) MakeSaga()
     {
-        var owner = new Player("Alice", 20);
+        var owner = _testGame.Alice;
         var saga = new Enchantment(CombinedName, "2W",
             subtypes: new[] { CardSubtype.Saga })
         { Owner = owner, Controller = owner, Zone = ZoneType.Battlefield };
-        owner.Zones.Battlefield.AddCard(saga);
+        _testGame.Place(owner, saga);
         return (owner, saga);
     }
 
@@ -71,7 +75,7 @@ public class RestorationOfEiganjoSagaTests
         owner.Zones.Library.AddCard(plains);
         owner.Zones.Library.AddCard(new Card("Filler", ""));
 
-        saga.SagaState!.AdvanceAndChapter(); // chapter I
+        saga.SagaState!.PutLoreAndResolve(); // chapter I
 
         owner.Zones.Hand.GetCards().Should().Contain(plains,
             "chapter I searches for a basic Plains and puts it into hand");
@@ -102,8 +106,8 @@ public class RestorationOfEiganjoSagaTests
             { Owner = owner, Controller = owner, Zone = ZoneType.Graveyard };
             owner.Zones.Graveyard.AddCard(dragon);
 
-            saga.SagaState!.AdvanceAndChapter(); // I (Plains search — empty lib, no-op)
-            saga.SagaState.AdvanceAndChapter();  // II
+            saga.SagaState!.PutLoreAndResolve(); // I (Plains search — empty lib, no-op)
+            saga.SagaState.PutLoreAndResolve();  // II
 
             owner.Zones.Hand.GetCards().Should().BeEmpty("the card was discarded");
             owner.Zones.Graveyard.GetCards().Should().Contain(toDiscard,
@@ -137,8 +141,8 @@ public class RestorationOfEiganjoSagaTests
             { Owner = owner, Controller = owner, Zone = ZoneType.Graveyard };
             owner.Zones.Graveyard.AddCard(bear);
 
-            saga.SagaState!.AdvanceAndChapter(); // I
-            saga.SagaState.AdvanceAndChapter();  // II — declined
+            saga.SagaState!.PutLoreAndResolve(); // I
+            saga.SagaState.PutLoreAndResolve();  // II — declined
 
             owner.Zones.Hand.GetCards().Should().HaveCount(1, "decline → no discard");
             owner.Zones.Battlefield.GetCards().Should().NotContain(bear,
@@ -153,24 +157,17 @@ public class RestorationOfEiganjoSagaTests
     [Fact]
     public void ChapterIII_TransformsIntoArchitectOfRestoration()
     {
-        var (owner, saga) = MakeSaga();
-        SagaBinder.Bind(saga, MakeEntity()).Should().BeTrue();
+        using var game = new TestGame();
+        var saga = (Permanent)game.Place(game.Alice, CombinedName);
+        saga.Counters.Add(CounterType.Lore, 2);
+        saga.SagaState!.PutLoreAndResolve();
 
-        saga.SagaState!.AdvanceAndChapter(); // I
-        saga.SagaState.AdvanceAndChapter();  // II
-        saga.SagaState.AdvanceAndChapter();  // III — transform
-
-        owner.Zones.Exile.GetCards().Should().Contain(saga,
-            "chapter III exiles the Saga front face");
-
-        var architect = owner.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .FirstOrDefault(c => c.Name == "Architect of Restoration");
-        architect.Should().NotBeNull("chapter III returns the Saga transformed");
-        architect!.Power.Should().Be(3);
-        architect.Toughness.Should().Be(4);
-        architect.HasSubtype(CardSubtype.Fox).Should().BeTrue();
-        architect.HasSubtype(CardSubtype.Monk).Should().BeTrue();
-        saga.SagaState.Should().BeNull("SagaState is cleared so the sacrifice SBA does not fire");
+        game.Alice.Zones.Exile.GetCards().Should().BeEmpty();
+        game.Alice.Zones.Battlefield.GetCards().Should().Contain(saga);
+        saga.GetEffectiveName().Should().Be("Architect of Restoration");
+        saga.GetEffectivePower().Should().Be(3);
+        saga.GetEffectiveToughness().Should().Be(4);
+        saga.GetEffectiveSubtypes().Should().Contain([CardSubtype.Fox, CardSubtype.Monk]);
+        saga.SagaState.Should().BeNull();
     }
 }

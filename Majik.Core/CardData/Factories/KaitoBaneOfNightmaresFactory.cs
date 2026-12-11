@@ -51,9 +51,9 @@ namespace Majik.Core.CardData.Factories;
 ///   continuous-effects service when present; without it the emblem is the
 ///   observable surface).
 /// - <b>0: Surveil 2. Then draw a card for each opponent who lost life this
-///   turn.</b> (CR 606 + CR 701.42 surveil + CR 121 draw.) Surveils 2 (v1
+///   turn.</b> (CR 606 + CR 701.25 surveil + CR 121 draw.) Surveils 2 (v1
 ///   deterministic decision: keep both cards on top in their seen order — the
-///   "look at top N" peek is published via <see cref="Fx.Surveil"/> so an
+///   "look at top N" peek is published via <see cref="SurveilAction.RunAsync"/> so an
 ///   agent / log can observe it), then draws one card per opponent whose
 ///   <see cref="Player.LifeLostThisTurn"/> is &gt; 0 (the same source of
 ///   truth Spectacle reads). No opponents resolver ⇒ no draw.
@@ -195,6 +195,7 @@ public static class KaitoBaneOfNightmaresFactory
         // abilities — everything below is layered on.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var kaito = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent source = kaito;
 
         // -- +1: You get an emblem with "Ninjas you control get +1/+1." -----
         // CR 606 (loyalty) + CR 114 (emblem) + CR 613.7c (the anthem). Mints
@@ -207,7 +208,7 @@ public static class KaitoBaneOfNightmaresFactory
         kaito.AddAbility(new LoyaltyAbility(kaito, Plus1Loyalty, ctx =>
         {
             var effectsInPlay = ResolvingGame.Effects(ctx, effects);
-            var controller = kaito.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             var emblem = new Emblem(
                 controller: controller,
                 sourceName: $"{CardName} — \"Ninjas you control get +1/+1\" emblem",
@@ -228,21 +229,15 @@ public static class KaitoBaneOfNightmaresFactory
 
         // -- 0: Surveil 2. Then draw a card for each opponent who lost life
         //    this turn. ------------------------------------------------------
-        // CR 606 + CR 701.42 (surveil) + CR 121 (draw).
+        // CR 606 + CR 701.25 (surveil) + CR 121 (draw).
         kaito.AddAbility(new LoyaltyAbility(kaito, ZeroLoyalty, new[]
         {
-            Fx.Inline($"Loyalty 0: surveil {SurveilCount}, draw for each opponent who lost life this turn", rc =>
+            Fx.Inline($"Loyalty 0: surveil {SurveilCount}, draw for each opponent who lost life this turn", async rc =>
             {
-                var controller = kaito.Controller ?? owner;
+                var controller = rc.You(source);
 
-                // "Surveil 2" — v1 deterministic decision: keep both peeked
-                // cards on top in their seen order (no graveyard). The peek is
-                // published via the SurveilEvent so an agent / log observes it.
-                var peeked = SurveilAction.Peek(controller, SurveilCount);
-                var decision = new SurveilAction.SurveilDecision(
-                    ToGraveyard: Array.Empty<ICard>(),
-                    TopOrder: peeked);
-                Fx.Surveil(controller, SurveilCount, decision, ResolvingGame.EventBus(rc, eventBus));
+                await SurveilAction.RunAsync(controller, SurveilCount, rc, keepUnasked: true,
+                    eventBus: ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false);
 
                 // "Then draw a card for each opponent who lost life this turn."
                 // CR 121 — count opponents whose LifeLostThisTurn > 0 (the same
@@ -255,9 +250,8 @@ public static class KaitoBaneOfNightmaresFactory
                     .Count(p => p.LifeLostThisTurn > 0);
                 if (lostLifeCount > 0)
                 {
-                    Fx.DrawCards(controller, lostLifeCount);
+                    await Fx.DrawCardsAsync(controller, lostLifeCount, rc).ConfigureAwait(false);
                 }
-                return default;
             }),
         }));
 
@@ -313,7 +307,7 @@ public static class KaitoBaneOfNightmaresFactory
                     if (!target.HasType(CardType.Creature)) return default;
 
                     // CR 701.20a (tap) + CR 122.1c (stun counters).
-                    Fx.Tap(target, kaito.Controller ?? owner);
+                    Fx.Tap(target, source.Controller ?? owner);
                     CountersService.Add(target, CounterType.Stun, StunCountersPlaced);
                     return default;
                 }),
@@ -337,10 +331,10 @@ public static class KaitoBaneOfNightmaresFactory
             // a supplied check, the live service's active player is read (it
             // is set at each turn's start); with neither, the gate is closed.
             bool ControllersTurn() => isControllersTurn?.Invoke()
-                ?? (effects.ActivePlayer is { } active && ReferenceEquals(active, kaito.Controller ?? owner));
+                ?? (effects.ActivePlayer is { } active && ReferenceEquals(active, source.Controller ?? owner));
 
-            bool Gate() => kaito.Zone == ZoneType.Battlefield
-                           && kaito.Loyalty > 0
+            bool Gate() => source.Zone == ZoneType.Battlefield
+                           && (source.GetEffectiveLoyalty() ?? 0) > 0
                            && ControllersTurn();
 
             // CR 613.1d (layer 4: creature type and Ninja subtype),
@@ -368,16 +362,16 @@ public static class KaitoBaneOfNightmaresFactory
 /// </summary>
 public sealed class KaitoAnimateEffect : StaticAbilityEffect
 {
-    private readonly Planeswalker _kaito;
+    private readonly Permanent _kaito;
     private readonly Func<bool> _gate;
 
-    public KaitoAnimateEffect(Planeswalker kaito, Func<bool> gate)
+    public KaitoAnimateEffect(Permanent kaito, Func<bool> gate)
     {
         _kaito = kaito ?? throw new ArgumentNullException(nameof(kaito));
         _gate = gate ?? throw new ArgumentNullException(nameof(gate));
     }
 
-    public Planeswalker Target => _kaito;
+    public Permanent Target => _kaito;
 
     public override Layer Layer => Layer.Type;
 
@@ -415,10 +409,10 @@ public sealed class KaitoAnimateEffect : StaticAbilityEffect
 /// ability applies.</summary>
 public sealed class KaitoHexproofEffect : StaticAbilityEffect
 {
-    private readonly Planeswalker _kaito;
+    private readonly Permanent _kaito;
     private readonly Func<bool> _gate;
 
-    public KaitoHexproofEffect(Planeswalker kaito, Func<bool> gate)
+    public KaitoHexproofEffect(Permanent kaito, Func<bool> gate)
     {
         _kaito = kaito ?? throw new ArgumentNullException(nameof(kaito));
         _gate = gate ?? throw new ArgumentNullException(nameof(gate));
@@ -445,7 +439,7 @@ public sealed class KaitoHexproofEffect : StaticAbilityEffect
 
 public sealed class KaitoBecomesPTEffect : StaticAbilityEffect
 {
-    private readonly Planeswalker _kaito;
+    private readonly Permanent _kaito;
     private readonly Func<bool> _gate;
 
     /// <summary>The base power Kaito becomes while animated (CR 613.7b).</summary>
@@ -454,7 +448,7 @@ public sealed class KaitoBecomesPTEffect : StaticAbilityEffect
     /// <summary>The base toughness Kaito becomes while animated (CR 613.7b).</summary>
     public int NewToughness { get; }
 
-    public KaitoBecomesPTEffect(Planeswalker kaito, int power, int toughness, Func<bool> gate)
+    public KaitoBecomesPTEffect(Permanent kaito, int power, int toughness, Func<bool> gate)
     {
         _kaito = kaito ?? throw new ArgumentNullException(nameof(kaito));
         _gate = gate ?? throw new ArgumentNullException(nameof(gate));

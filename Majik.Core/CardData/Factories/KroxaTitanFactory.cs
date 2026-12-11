@@ -154,6 +154,7 @@ public static class KroxaTitanFactory
         // the three printed behaviours are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Self-sacrifice ETB trigger — CR 603.1 / CR 701.16 / CR 702.138b.
@@ -167,8 +168,8 @@ public static class KroxaTitanFactory
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // CR 400.7 — "sacrifice it": not a Kroxa that came back.
-                if (card.Zone != ZoneType.Battlefield || rc.SourceHasLeft(card)) return;
-                if (rc.SourceView(card).Cast.WasCastForEscape) return; // CR 702.138b — escaped gate.
+                if (abilitySource.Zone != ZoneType.Battlefield || rc.SourceHasLeft(abilitySource)) return;
+                if (rc.SourceView(abilitySource).Cast.WasCastForEscape) return; // CR 702.138b — escaped gate.
                 // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
                 // When a bus is supplied (the prod effects-aware build) route
                 // through Fx.Sacrifice(perm, player, bus) so a
@@ -176,11 +177,11 @@ public static class KroxaTitanFactory
                 // controller as the sacrificing player.
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card);
+                    Fx.Sacrifice(abilitySource);
                 }
                 else
                 {
-                    Fx.Sacrifice(card);
+                    Fx.Sacrifice(abilitySource);
                 }
             });
 
@@ -202,7 +203,7 @@ public static class KroxaTitanFactory
         IEffect BuildDiscardDrainEffect(string label) =>
             new Effect(
                 $"{CardName}: {label} — each opponent discards a card, then each opponent who didn't discard a nonland card this way loses {LifeLoss} life",
-                ctx => ResolveDiscardDrainAsync(owner, card, ctx, opponentAgent));
+                ctx => ResolveDiscardDrainAsync(owner, abilitySource, ctx, opponentAgent));
 
         // ETB trigger — CR 603.1.
         var etbTrigger = new TriggeredAbility(
@@ -241,7 +242,7 @@ public static class KroxaTitanFactory
     // -----------------------------------------------------------------------
     private static async ValueTask ResolveDiscardDrainAsync(
         Player owner,
-        Creature card,
+        Permanent card,
         ResolutionContext ctx,
         IPlayerAgent? opponentAgent)
     {

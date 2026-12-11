@@ -51,6 +51,7 @@ public static class BorealDruidFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Snow },
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Druid });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -63,7 +64,7 @@ public static class BorealDruidFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{C}"),
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         return card;
     }

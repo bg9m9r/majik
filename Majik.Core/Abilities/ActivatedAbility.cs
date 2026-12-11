@@ -43,7 +43,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     // until prompted (or when the ability deals no divided damage).
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
 
-    public Guid Id { get; }
+    public Guid Id { get; private set; }
 
     /// <summary>
     /// CR 602.2a — for the object put on the stack by an activation, the id of
@@ -121,7 +121,17 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     }
 
     public Player Controller { get; }
-    public DateTime Timestamp { get; }
+    // CR 707.7: the copy effect that supplied this set of linked abilities.
+    internal Layers.Timestamp CopyEffect { get; set; }
+    internal int? CopiedFlipFace { get; set; }
+
+    public DateTime Timestamp { get; private set; }
+    internal void StartAsCopiedAbility()
+    {
+        Id = DeterministicIdScope.NewId();
+        Timestamp = LogicalClockScope.Current.NextTimestamp();
+    }
+
     public object Source { get; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
     public IReadOnlyList<ICost> Costs => _costs.AsReadOnly();
@@ -609,6 +619,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
                 DamageDivision = _chosenDamageDivision,
                 SourceTransformsWhenActivated = SourceTransformsWhenActivated,
                 SourceObject = SourceObject,
+                CopyEffect = CopyEffect,
                 CostSacrifice = CostSacrifice,
                 CostReturn = CostReturn,
             };

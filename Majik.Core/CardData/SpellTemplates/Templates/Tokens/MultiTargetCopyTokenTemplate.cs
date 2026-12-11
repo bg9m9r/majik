@@ -62,33 +62,30 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: targets,
-            EffectFactory: p => new IEffect[] { Effect.WithContext($"multi copy ({pool})", rc =>
+            EffectFactory: p => new IEffect[] { new Effect($"multi copy ({pool})", async rc =>
             {
                 var you = rc.YouOf(caster);
                 var sources = ResolveSources(pool, you, resolver, p);
-                foreach (var src in sources)
-                {
-                    TokenFactory.CreateCopies(src, you);
-                }
+                await TokenFactory.CreateCopiesOfEachAsync(sources, you, 1, rc).ConfigureAwait(false);
             }) });
     }
 
-    private static IEnumerable<Creature> ResolveSources(
+    private static IEnumerable<Permanent> ResolveSources(
         string pool, Player caster, Func<object, object> resolver, ChosenSpellParams p)
     {
         if (pool.Contains("target player") && p.Targets.Count > 0 && p.Targets[0].Count > 0
             && resolver(p.Targets[0][0]) is Player target)
         {
-            return target.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
+            return target.Zones.Battlefield.GetCards().Creatures().ToList();
         }
         if (pool.Contains("token you control"))
         {
             return caster.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
+                .OfType<Permanent>()
                 .Where(c => c.IsToken)
                 .ToList();
         }
         // Default: "creature you control".
-        return caster.Zones.Battlefield.GetCards().OfType<Creature>().ToList();
+        return caster.Zones.Battlefield.GetCards().Creatures().ToList();
     }
 }

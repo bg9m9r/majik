@@ -20,6 +20,8 @@ dotnet run --project Majik.Console -- export-modern-cards <path-to-bulk-file> \
 
 `Majik.Console/Commands/ExportModernCardsCommand.cs` reads JSON Lines or a JSON array (gzipped or not), keeps the cards `CardPoolRule` keeps (the one place the rule is written), dedupes by name (highest `released_at` wins), writes the gzipped JSON, round-trips it through `EmbeddedCardRepository` as a sanity check, and with `--diff` writes the Markdown and TSV report (matched by Oracle id) for the refresh PR. A card banned in one supported format and legal or restricted in another stays. `export-modern-cards --filter-seed <seed>` applies the rule to a seed's own stored legalities, with no download (#5428). A sticker sheet is dropped, because it is not a card (CR 123.2). Commit the regenerated `.json.gz` (only needed on a data refresh, not per card PR).
 
+For text-built permanents with multiple printed activations and no authoritative factory, `OracleActivatedAbilityBinder.BindPrinted` reads each unconditional pump or keyword activation separately (CR 113.2c, 602.1). A line accepted by the activated-frame grammar builds the same cost, targets and effect as a definition. The printed line labels the choice, including when two choices share a mana cost. The self-pump reader also handles restrictions and calculated values outside the grammar. Zone and keyword binders supply abilities such as channel, saddle and unearth alongside these choices.
+
 ## Legality is per format
 
 Each row carries Scryfall's `legalities` per format (`CardEntity.Legalities`; read it through `LegalityIn(GameFormat)`). A game has a format (`GameOptions.Format`, `GameFacade.Format`; Modern by default). Legality is deck construction: `Majik.Core.Rules.DeckValidator` checks it and `Majik.Core.Api.DeckCheck`, which a client runs before building a game, adds the cards the engine cannot play. `GameFacade.Create` checks no deck and no rule of play refuses a card for its legality.
@@ -39,3 +41,36 @@ How a deck of a format is built is data too: `GameFormat.DeckRules()` (`DeckRule
 - `KeywordParser` — lightweight tokenizer used by the binders to recognize keyword lines on Scryfall oracle text.
 
 Per-card behaviour lives in the named factories under `Majik.Core/CardData/Factories/` (dispatched via `[CardName]` attributes + `Majik.Core.SourceGen`) and the spell templates under `Majik.Core/CardData/SpellTemplates/`.
+
+### Printed faces on a built card
+
+A deck card, sideboard card or card built by name carries its physical print in `Card.PrintedDefinition`. The definition key is the pool Oracle ID. Index `Faces` in seed order. Reversible printings resolve to the ordinary row with that Oracle ID, including the three Dragon/Omen printings. A simulated copy of the game shares the record.
+
+Flip printings (CR 710) build both halves through the face materializer. The battlefield object's flipped status selects its alternate name, types, text and stats. Its top half supplies its mana cost and colors. Copies carry both halves and select using the receiving permanent's own status. The missing-face ledger lists each unsupported printed paragraph.
+
+`Card.Definition` identifies a card whose behavior was built by L5. A factory or binder can carry the same printed fields while its existing implementation and proof gates govern play. Both routes use the same typed shell constructor. Physical printing comparisons and runtime characteristic comparisons run over the cards returned by the player deck build.
+
+For a creature-to-creature transform print with the supported turn instructions, the deck build and definition build use the same face materializer. The reader supplies each ordinal's frames to the face materializer used by the normal build, copies and tokens. The missing-face ledger checks each transform paragraph against the pool row in face order. The face index records the source paragraph when a printed frame installs an ability. The guard compares the installed keyword, fixed mana outputs or typed activation with the printed instruction. An opaque registration needs a current real-game line proof. Unread text appears under its face and line, including the missing words in a partially registered keyword list. The playability gate still requires proof for every line.
+
+The seed exporter preserves `color_indicator` separately from face colors, and reads printed defense on each face. The data refresh for #5481 matched the existing rows to the December 10, 2026 Scryfall Oracle Cards release by Oracle ID and face ordinal, and checked reversible rows against their individual printing IDs.
+
+## Sagas
+
+A Saga's chapter thresholds are abilities on the face that prints them. The
+shared printed-line splitter supplies the numerals, including grouped chapters.
+The five legacy effect bodies are a shrink-only baseline. A face with unread
+chapter text stays refused until its body has a real-game proof (#3845).
+
+Lore is a named counter kind. EntryCounters adds it to the incoming Saga
+through the ordinary counter replacements (CR 122.6, 714.3a). Precombat main
+adds it through CountersService as a turn-based action (CR 714.3b). Chapter
+abilities match the committed counter event and use the ordinary trigger
+queue and stack (CR 603.3, 714.2b). The sacrifice check uses the current
+final chapter and the live pending and stack entries for that battlefield
+object (CR 714.4, 704.5s). The facade exposes the counter kind as Lore.
+
+An awaited entry asks for the starting chapter when the Saga has read ahead.
+The deck gate refuses cards that print or grant read ahead until immediate
+returns can also await that choice (#4801). Replay requires the original engine build. Snapshots and standalone log
+recovery check the saved module identities of the engine and its API before
+creating a game, including when the log is empty.

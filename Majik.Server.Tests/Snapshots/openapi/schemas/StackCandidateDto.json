@@ -1,5 +1,15 @@
 {
   "properties": {
+    "card": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/CardSnapshotDto"
+        }
+      ]
+    },
     "cardName": {
       "type": "string"
     },

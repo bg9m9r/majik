@@ -19,7 +19,7 @@ Affinity	main	Skateboard	1	cannot be cast	not playable: Skateboard is not implem
 Affinity	main	Spirebluff Canal	4	works	
 Affinity	main	Steam Vents	1	works	
 Affinity	main	Tormod's Crypt	4	works	
-Affinity	main	Urza's Saga	4	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
+Affinity	main	Urza's Saga	4	works	
 Affinity	main	Weapons Manufacturing	4	works	
 Affinity	main	Welding Jar	2	missing ability	line 1 Sacrifice this artifact: Regenerate target artifact.
 Affinity	sideboard	Ceremonious Rejection	2	works	
@@ -199,7 +199,7 @@ BorosLandDestruction	main	Sacred Foundry	4	works
 BorosLandDestruction	main	Seasoned Pyromancer	3	works	
 BorosLandDestruction	main	Stone Rain	2	works	
 BorosLandDestruction	main	Umezawa's Jitte	2	cannot be cast	not playable: Umezawa's Jitte is not implemented in full: "• Equipped creature gets +2/+2 until end of turn." is not run (#4913).
-BorosLandDestruction	main	Urza's Saga	2	cannot tell	line 1 I — This Saga gains "{T}: Add {C}."; line 2 II — This Saga gains "{2}, {T}: Create a 0/0 colorless Co...; line 3 III — Search your library for an artifact card with mana ...
+BorosLandDestruction	main	Urza's Saga	2	works	
 BorosLandDestruction	main	Wrath of the Skies	2	works	
 BorosLandDestruction	main	Wrenn and Six	2	works	
 BorosLandDestruction	sideboard	Blood Moon	1	works	

@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 /// up front. A land can only attack while it is the animated 2/1 creature
 /// (CR 508.1a), so the trigger is unreachable until the controller activates
 /// the {U}{R} ability the same turn. Resolution scries the controller's
-/// library by 1 (CR 701.20) via <see cref="ScryAction"/> — agent-driven when
+/// library by 1 (CR 701.22) via <see cref="ScryAction"/> — agent-driven when
 /// an <see cref="IPlayerAgent"/> is registered, default-to-bottom otherwise
 /// (mirrors <see cref="CuratorOfMysteriesFactory"/>).
 ///
@@ -130,6 +130,7 @@ public static class RestlessSpireFactory
         // none is expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // ETB-tapped restriction (CR 614.1c) — "This land enters tapped."
@@ -161,13 +162,13 @@ public static class RestlessSpireFactory
                 // Strike keyword. Printed Land type stays ("it's still a
                 // land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Elemental },
                     keywords: new[] { "First Strike" }));
 
                 // Layer 7b — set base P/T 2/1.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -192,25 +193,8 @@ public static class RestlessSpireFactory
             $"{CardName}: scry {ScryAmount}",
             async ctx =>
             {
-                var controller = ctx.You(land);
-                var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-                ScryAction.ScryDecision decision;
-                if (ctx.Decisions.IsSeated(controller))
-                {
-                    // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked).ConfigureAwait(false);
-                }
-                else
-                {
-                    // Pre-agent default: send to bottom (matches Curator of
-                    // Mysteries / PreordainFactory / LibrarySpellFactory).
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-                ScryAction.Apply(controller, ScryAmount, decision);
+                var controller = ctx.You(abilitySource);
+                await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
             });
 
         var attackTrigger = new TriggeredAbility(

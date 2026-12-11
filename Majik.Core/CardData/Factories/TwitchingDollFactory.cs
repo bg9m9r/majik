@@ -108,6 +108,7 @@ public static class TwitchingDollFactory
 
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var doll = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = doll;
 
         var eventBus = effects?.EventBus;
 
@@ -128,12 +129,12 @@ public static class TwitchingDollFactory
                 source: doll,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => doll.Zone == ZoneType.Battlefield
-                                        && !doll.IsTapped,
+                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                        && !abilitySource.IsTapped,
                 additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Puts a nest counter on it"), _ =>
                 {
-                    if (doll.Zone != ZoneType.Battlefield) return;
-                    CountersService.Add(doll, CounterType.Nest, 1); // CR 122
+                    if (abilitySource.Zone != ZoneType.Battlefield) return;
+                    CountersService.Add(abilitySource, CounterType.Nest, 1); // CR 122
                 })));
         }
 
@@ -156,22 +157,22 @@ public static class TwitchingDollFactory
             $"{CardName}: create a 2/2 green Spider token with reach for each counter",
             rc =>
             {
-                var controller = doll.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // Snapshot before the sacrifice (CR 121.2).
-                var count = rc.SourceView(doll).Status.Counters.All.Values.Sum();
+                var count = rc.SourceView(abilitySource).Status.Counters.All.Values.Sum();
 
-                if (doll.Zone == ZoneType.Battlefield && !rc.SourceHasLeft(doll))
+                if (abilitySource.Zone == ZoneType.Battlefield && !rc.SourceHasLeft(abilitySource))
                 {
                     if (eventBus != null)
                     {
-                        Fx.Sacrifice(doll);
+                        Fx.Sacrifice(abilitySource);
                     }
                     else
                     {
-                        controller.Zones.Battlefield.RemoveCard(doll);
-                        controller.Zones.Graveyard.AddCard(doll);
-                        doll.SetZone(ZoneType.Graveyard);
+                        controller.Zones.Battlefield.RemoveCard(abilitySource);
+                        controller.Zones.Graveyard.AddCard(abilitySource);
+                        abilitySource.SetZone(ZoneType.Graveyard);
                     }
                 }
 

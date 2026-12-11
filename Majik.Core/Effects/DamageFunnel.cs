@@ -54,7 +54,11 @@ public static class DamageFunnel
     {
         public static readonly IDisposable Nested = new NestedScope();
         private readonly List<(Player Controller, object Source, int Amount)> _gains = new();
+        private readonly HashSet<(IEventBus Bus, Player Controller, Player Damaged)> _combatHits = [];
         private bool _closed;
+
+        public void RecordHit(IEventBus bus, Player controller, Player damaged) =>
+            _combatHits.Add((bus, controller, damaged));
 
         public void Add(Player controller, object source, int amount)
         {
@@ -75,6 +79,8 @@ public static class DamageFunnel
             if (_closed) return;
             _closed = true;
             Open.Value = null;
+            foreach (var hit in _combatHits)
+                hit.Bus.Publish(new CreaturesHitPlayer(hit.Controller, hit.Damaged));
             foreach (var (controller, _, amount) in _gains)
                 controller.AnnounceLifeChange(controller.ApplyLifeGain(amount));
         }
@@ -186,9 +192,16 @@ public static class DamageFunnel
 
         // The bus dispatches on the published type: publish the concrete one.
         if (combat && source is Permanent attacker)
+        {
             events.Publish(targetPlayer is not null
                 ? new CombatDamageDealtEvent(attacker, targetPlayer, dealt, firstStrike)
                 : new CombatDamageDealtEvent(attacker, targetCard, dealt, firstStrike));
+            if (targetPlayer is not null && attacker.IsEffectivelyCreature() && attacker.Controller is { } controller)
+            {
+                if (Open.Value is { } group) group.RecordHit(events, controller, targetPlayer);
+                else events.Publish(new CreaturesHitPlayer(controller, targetPlayer));
+            }
+        }
         else
             events.Publish(new DamageDealtEvent(sourceCard, sourcePlayer, targetCard, targetPlayer, dealt,
                 spell || IsSpell(sourceCard) ? DamageType.Spell : DamageType.Ability));
@@ -237,7 +250,7 @@ public static class DamageFunnel
                 // CR 120.3, 702.164c — toxic: combat damage also gives its
                 // total toxic value, to the player dealt it (CR 614.9).
                 if (combat) poison += info?.Toxic ?? 0;
-                if (poison > 0) p.AddPoisonCounters(poison, putBy: info?.Controller);
+                if (poison > 0) p.AddPoisonCounters(poison, putBy: info?.Controller, byEffect: false);
                 break;
             // CR 120.3c / 120.3e — a planeswalker that is also a creature has
             // the damage marked as well (MarkDamage removes the loyalty too).

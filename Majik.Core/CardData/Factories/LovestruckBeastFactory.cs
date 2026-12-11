@@ -139,6 +139,7 @@ public static class LovestruckBeastFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent source = card;
 
         // ----------------------------------------------------------------
         // "This creature can't attack unless you control a 1/1 creature."
@@ -159,8 +160,8 @@ public static class LovestruckBeastFactory
         {
             bool CannotAttackNow(Permanent queried)
             {
-                if (!ReferenceEquals(queried, card)) return false; // self-scoped
-                var ctrl = card.Controller;
+                if (!ReferenceEquals(queried, source)) return false; // self-scoped
+                var ctrl = source.Controller;
                 if (ctrl == null) return true; // no controller → no 1/1 control → locked
                 return !ControlsAOneOne(ctrl);
             }

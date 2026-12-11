@@ -51,10 +51,8 @@ namespace Majik.Core.CardData.Factories;
 ///   producing a fixed six green. The {2}{G}{G} portion of the activation
 ///   cost is paid up front via the <c>additionalCostPayer</c> overload
 ///   (CR 602.2a — costs paid as a single step; CR 605.1a — still a mana
-///   ability, no stack). The <c>canActivateCheck</c> gates on both the
-///   untapped state (the {T} cost) and affordability of {2}{G}{G}
-///   (read-only <see cref="ManaPool.CanPay"/>), so the cost is only ever
-///   paid when the full activation is legal.
+///   ability, no stack). The shared mana-ability check prices the declared cost
+///   using the controller's spending permissions.
 ///
 /// ## Spend-restriction posture (v1 data, payment-gate deferred)
 /// "Spend this mana only to cast creature spells or activate abilities of
@@ -105,6 +103,7 @@ public static class CastleGarenbrigFactory
 
         // Non-basic Land — no supertype, no subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -135,14 +134,8 @@ public static class CastleGarenbrigFactory
         //
         // CR 605.1a — this is a mana ability (produces mana, no target,
         // doesn't use the stack) even though it has a mana cost in its
-        // activation cost. We use the additionalCostPayer overload:
-        //   canActivateCheck   — untapped (the {T} cost) AND the pool can
-        //                        afford {2}{G}{G} (read-only CanPay).
-        //   manaGenerated      — fixed six {G}.
-        //   additionalCostPayer— drains {2}{G}{G} from the controller's
-        //                        pool (runs after the {T} tap, before the
-        //                        mana is returned — same atomic activation
-        //                        step per CR 602.2a).
+        // activation cost. ManaAbility checks and pays the declared cost
+        // from the controller's spendable pool.
         //
         // Spend-restriction ("only to cast creature spells / activate
         // abilities of creatures") is documented but not stamped — the
@@ -154,12 +147,7 @@ public static class CastleGarenbrigFactory
             source: land,
             controller: owner,
             manaGenerated: SixGreen,
-            canActivateCheck: () =>
-                !land.IsTapped
-                && (land.Controller ?? owner).ManaPool.CanPay(BigActivationCost),
-            // Pay from the live controller (land.Controller) so a
-            // control-change effect is honoured; the `payer` arg is the
-            // ctor-time controller and is intentionally ignored.
+            canActivateCheck: () => !abilitySource.IsTapped,
             additionalCostPayer: ManaAbilityCosts.PayMana(BigActivationCost)));
 
         return land;

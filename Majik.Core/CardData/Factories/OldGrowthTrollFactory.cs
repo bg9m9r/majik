@@ -117,6 +117,7 @@ public static class OldGrowthTrollFactory
             toughness: Toughness,
             supertypes: Array.Empty<CardSupertype>(),
             subtypes: new[] { CardSubtype.Troll, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -140,12 +141,11 @@ public static class OldGrowthTrollFactory
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 ReturnAsAuraOnDeathEffect.Apply(
-                    deadPermanent: card,
+                    deadPermanent: abilitySource,
                     auraName: CardName,
                     auraManaCost: PrintedManaCost,
                     // "enchant Forest you control" (CR 702.5b / 303.4).
-                    hostPredicate: static p =>
-                        p.HasType(CardType.Land) && p.HasSubtype(CardSubtype.Forest),
+                    enchant: "Enchant Forest you control",
                     grantedAbilities: new[]
                     {
                         GrantedAbility.Activated("{T}: Add {G}{G}.", BuildGrantedManaAbility),

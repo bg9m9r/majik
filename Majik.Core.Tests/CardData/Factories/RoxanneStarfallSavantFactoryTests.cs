@@ -52,7 +52,7 @@ public class RoxanneStarfallSavantFactoryTests
         var zones = new ZoneService(bus, rep);
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
-        var activator = new ManaAbilityActivator(bus);
+        var activator = new ManaAbilityActivator(bus, triggers);
         return (zones, stack, triggers, activator, bus);
     }
 
@@ -190,12 +190,8 @@ public class RoxanneStarfallSavantFactoryTests
             .Single(m => m.ManaGenerated.Equals(ManaCost.Parse("R")));
         activator.ActivateManaAbility(redOption, _alice);
 
-        _alice.ManaPool.Red.Should().Be(1, "the Meteorite's own {R}.");
-        triggers.PendingCount.Should().Be(1,
-            "tapping an artifact token for mana triggers Roxanne's doubler.");
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
         _alice.ManaPool.Red.Should().Be(2,
             "CR 605.1b — Roxanne adds one additional {R} of the type the token produced.");

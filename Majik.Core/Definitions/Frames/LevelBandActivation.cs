@@ -10,12 +10,12 @@ public sealed record LevelBandActivation(PtEffects.Band Band, Seq<ActivatedAbili
 {
     internal override IEnumerable<LinkDef> Reads => Activations.SelectMany(a => a.Reads);
 
-    internal override void Materialize(FrameBuildContext context)
-    {
-        context.StaticEffect(source => PtEffects.LevelBands(source, [Band]));
-        foreach (var activation in Activations)
-            context.StaticEffect(source => AbilityEffects.HasWhile(source,
+    internal override void Materialize(FrameBuildContext context) =>
+        context.WhileOnBattlefield(this, source =>
+        [
+            PtEffects.LevelBands(source, [Band]),
+            .. Activations.Select(activation => AbilityEffects.HasWhile(source,
                 ObjectFilter.SourceHasCounters(CounterType.Level, Band.MinLevel, Band.MaxLevel),
-                new GrantedAbility(activation, bearer => [activation.Bind(bearer, bearer.Controller!)])));
-    }
+                new GrantedAbility(activation, bearer => [activation.Bind(bearer, bearer.Controller!)]))),
+        ]);
 }

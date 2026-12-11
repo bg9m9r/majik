@@ -101,6 +101,7 @@ public static class SwordOfBodyAndMindFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -149,7 +150,7 @@ public static class SwordOfBodyAndMindFactory
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // 1) Create a 2/2 green Wolf creature token (CR 111 /
                 //    TokenFactory). Routes through ZoneService when
@@ -179,7 +180,7 @@ public static class SwordOfBodyAndMindFactory
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
-                var equipped = card.AttachedTo;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 if (!ReferenceEquals(e.Source, equipped)) return false;
                 if (e.TargetPlayer == null) return false; // damage to a player only

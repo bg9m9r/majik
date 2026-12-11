@@ -48,7 +48,7 @@ namespace Majik.Core.CardData.Factories;
 ///      a <see cref="AbilityEffects.GrantUntilEndOfTurn"/>(First strike)
 ///      (CR 613.1c Layer 6). Both expire in the cleanup step (CR 514.2). An
 ///      illegal pump target (CR 608.2b) no-ops this clause without throwing.
-///   2. "Scry 1." Unconditional — the caster always scrys 1 (CR 701.20),
+///   2. "Scry 1." Unconditional — the caster always scrys 1 (CR 701.22),
 ///      independent of whether the pump clause applied. An empty library
 ///      short-circuits cleanly.
 /// </summary>
@@ -68,7 +68,7 @@ public static class KindledHeroismFactory
     /// <summary>Granted keyword — CR 702.7 First strike (Layer 6, CR 613.1c).</summary>
     public const string GrantedFirstStrike = "First strike";
 
-    /// <summary>CR 701.20 — scry 1.</summary>
+    /// <summary>CR 701.22 — scry 1.</summary>
     private const int ScryAmount = 1;
 
     /// <summary>Build the card shape from the embedded JSON definition.</summary>
@@ -83,7 +83,7 @@ public static class KindledHeroismFactory
     /// Build the <see cref="SpellDefinition"/> used when Kindled Heroism is
     /// cast. Single 1..1 "target creature" request, no modes, no X. On
     /// resolution: pump the target +1/+0 and grant First strike until end of
-    /// turn (CR 514.2), then the caster scrys 1 (CR 701.20).
+    /// turn (CR 514.2), then the caster scrys 1 (CR 701.22).
     /// </summary>
     /// <param name="caster">The player who cast Kindled Heroism; scrys.</param>
     /// <param name="resolver">Target resolver supplied by the caller's
@@ -110,9 +110,9 @@ public static class KindledHeroismFactory
                         // CR 608.2e step 1 — pump + grant first strike.
                         PumpAndGrantFirstStrike(raw);
 
-                        // CR 608.2e step 2 / CR 701.20 — "Scry 1." Unconditional;
+                        // CR 608.2e step 2 / CR 701.22 — "Scry 1." Unconditional;
                         // still happens when the pump clause no-ops.
-                        await ScryOne(caster, ctx).ConfigureAwait(false);
+                        await ScryAction.RunAsync(caster, ScryAmount, ctx).ConfigureAwait(false);
                     }),
                 };
             });
@@ -132,31 +132,5 @@ public static class KindledHeroismFactory
         // CR 613.1c Layer 6 — keyword grant: First strike (CR 702.7).
         target.ActiveEffects.Register(
             AbilityEffects.GrantUntilEndOfTurn(target, GrantedFirstStrike));
-    }
-
-    private static async Task ScryOne(Player caster, ResolutionContext ctx)
-    {
-        // CR 701.20 — scry 1 for the caster.
-        var peeked = ScryAction.Peek(caster, ScryAmount);
-        if (ScryAction.NothingToSee(caster, ScryAmount, peeked))
-        {
-            return; // empty library — scry short-circuits cleanly.
-        }
-
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(caster))
-        {
-            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            // Pre-agent default: send the peeked card to the bottom.
-            decision = new ScryAction.ScryDecision(
-                ToBottom: peeked.ToList(),
-                TopOrder: Array.Empty<ICard>());
-        }
-
-        ScryAction.Apply(caster, ScryAmount, decision);
     }
 }

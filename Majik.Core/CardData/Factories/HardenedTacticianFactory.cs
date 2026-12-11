@@ -76,6 +76,7 @@ public static class HardenedTacticianFactory
 
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var creature = (Creature)CardDefinitionFactory.Build(def, owner);
+        Permanent abilitySource = creature;
 
         // ----------------------------------------------------------------
         // {1}, Sacrifice a token: Draw a card. (CR 602.)
@@ -87,7 +88,7 @@ public static class HardenedTacticianFactory
         // ----------------------------------------------------------------
         var drawEffect = new Effect(
             $"{CardName}: draw a card",
-            () => Fx.DrawCards(creature.Controller ?? owner, DrawAmount));
+            () => Fx.DrawCards(abilitySource.Controller ?? owner, DrawAmount));
 
         creature.AddAbility(new ActivatedAbility(
             source: creature,

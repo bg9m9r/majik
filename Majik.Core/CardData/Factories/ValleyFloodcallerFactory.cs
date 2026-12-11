@@ -138,6 +138,7 @@ public static class ValleyFloodcallerFactory
         // abilities — the three printed behaviours are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // CR 702.8 — Flash on Valley Floodcaller itself. Keyword marker
@@ -178,7 +179,7 @@ public static class ValleyFloodcallerFactory
         // ----------------------------------------------------------------
         var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
-            var liveController = card.Controller ?? owner;
+            var liveController = abilitySource.Controller ?? owner;
             if (!ReferenceEquals(e.Spell.Controller, liveController)) return false;
             return !e.Spell.Card.HasType(CardType.Creature);
         });
@@ -187,7 +188,7 @@ public static class ValleyFloodcallerFactory
             $"{CardName}: Birds/Frogs/Otters/Rats you control get +1/+1 EOT and untap",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 608.2 — snapshot the battlefield before applying so any
                 // same-step zone moves don't disturb enumeration.

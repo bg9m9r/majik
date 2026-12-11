@@ -87,6 +87,7 @@ public static class WishclawTalismanFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(CardName, "{1}{B}");
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -143,14 +144,14 @@ public static class WishclawTalismanFactory
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null || opponentChooser == null) return;
-                if (card.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
 
                 var newController = opponentChooser();
                 if (newController == null) return;
-                if (ReferenceEquals(newController, card.Controller)) return;
+                if (ReferenceEquals(newController, abilitySource.Controller)) return;
 
                 // CR 613.1b — the layer 2 control-changing effect.
-                effectsInPlay.Register(ControlEffects.Gain(card, newController));
+                effectsInPlay.Register(ControlEffects.Gain(abilitySource, newController));
             });
 
         var activated = new ActivatedAbility(

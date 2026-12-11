@@ -117,6 +117,7 @@ public static class GlintHawkFactory
         // sacrifice-unless-return are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.9 — Flying. KeywordAbility marker so CombatAbilities surfaces
         // evasion / block-legality.
@@ -132,7 +133,7 @@ public static class GlintHawkFactory
         TriggeredAbility? etbTrigger = null;
 
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             "Glint Hawk — sacrifice it unless you return an artifact you control to its owner's hand",
@@ -178,15 +179,15 @@ public static class GlintHawkFactory
                 // No artifact returned → CR 701.16: sacrifice Glint Hawk.
                 // Sacrifice bypasses Indestructible (CR 702.12b) / regeneration
                 // (CR 701.15c). Only sacrifice if it's still on the battlefield.
-                if (!rc.SourceIsStillThatPermanent(card)) return;
+                if (!rc.SourceIsStillThatPermanent(abilitySource)) return;
 
                 if (eventBusInPlay != null)
                 {
-                    Fx.Sacrifice(card);
+                    Fx.Sacrifice(abilitySource);
                 }
                 else
                 {
-                    Fx.Sacrifice(card);
+                    Fx.Sacrifice(abilitySource);
                 }
             });
 

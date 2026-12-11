@@ -141,6 +141,7 @@ public static class NimbleObstructionistFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Bird, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -188,7 +189,7 @@ public static class NimbleObstructionistFactory
 
                 // "you don't control" — an ability the controller controls
                 // is an illegal target (CR 608.2b → no-op).
-                if (ReferenceEquals(obj.Controller, rc.You(card))) return;
+                if (ReferenceEquals(obj.Controller, rc.You(abilitySource))) return;
 
                 if (!stackInPlay.Contains(obj)) return;
 
@@ -202,8 +203,8 @@ public static class NimbleObstructionistFactory
             controller: owner,
             condition: new EventTriggerCondition<CardCycledEvent>(
                 (e, _) =>
-                    ReferenceEquals(e.Card, card)
-                    && ReferenceEquals(e.Player, card.Controller ?? owner)),
+                    ReferenceEquals(e.Card, abilitySource)
+                    && ReferenceEquals(e.Player, abilitySource.Controller ?? owner)),
             effects: new IEffect[] { counterEffect },
             activeZones: new[] { ZoneType.Graveyard },
             targetRequests: new[]

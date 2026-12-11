@@ -44,10 +44,36 @@ public sealed record ZoneMoveIntent(
     /// zone service announces it (<see cref="Events.PermanentSacrificedEvent"/>) when
     /// the move is made, so no caller has to (#5315).</summary>
     internal bool Sacrificed { get; init; }
+    public Services.AuraEntry? AuraEntry { get; init; }
+
+    // CR 710.2, 614.12. Only the physical flip card has an alternate half after a zone change.
+    internal bool EntersFlipped { get; init; }
+    internal Definitions.PrintedFace? FlippedHalf => EntersFlipped && ToZone == ZoneType.Battlefield
+        && Card is Permanent { PrintedDefinition: { Layout: Definitions.Layout.Flip, Faces.Count: 2 } print }
+        ? print.Faces[1].Printed : null;
+
+    internal bool EntersWithType(Cards.Types.CardType type) =>
+        FlippedHalf?.Types.Contains(type) ?? CurrentTypes.HasType(Card, type);
+    internal bool EntersWithSubtype(Cards.Types.CardSubtype type) =>
+        FlippedHalf?.Subtypes.Contains(type) ?? CurrentTypes.HasSubtype(Card, type);
+
+    // CR 614.12, 712.14a and 702.145b. Read the face the permanent will enter with.
+    internal int EnteringFaceOrdinal
+    {
+        get
+        {
+            if (FlippedHalf is not null) return 1;
+            if (Card is not Permanent { IsFaceDown: false, MdfcState: not null } card) return 0;
+            if (card.UpFaceOrdinal == 1 || card.CastFace?.Selection == Definitions.FaceSelection.Back)
+                return 1;
+            var designation = (Controller ?? card.Owner)?.Game?.DayNight.Designation;
+            return designation is { } current && Keywords.DayboundNightbound.EntersBackFace(card, current) ? 1 : 0;
+        }
+    }
 
     /// <summary>CR 607.2a — set by a replacement that exiles the card with its
     /// own object <c>As</c>. The link is made once the move is.</summary>
-    internal (Card Source, ObjectRef As)? ExiledWith { get; init; }
+    internal (Card Source, ObjectRef As, Layers.Timestamp CopyEffect)? ExiledWith { get; init; }
 
     /// <summary>CR 122.1 — set by a replacement that exiles the card "with a
     /// void counter on it" (Dauthi Voidwalker). The counter is put on once the
@@ -60,7 +86,7 @@ public sealed record ZoneMoveIntent(
     internal void CompleteExile(ICard moved)
     {
         if (moved.Zone != ZoneType.Exile) return;
-        if (ExiledWith is { } link) link.Source.RecordExiledBy(link.As, moved);
+        if (ExiledWith is { } link) link.Source.RecordExiledBy(link.As, moved, copyEffect: link.CopyEffect);
         if (WithVoidCounter && moved is Card card) card.PutVoidCounter();
     }
 

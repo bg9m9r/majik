@@ -103,6 +103,7 @@ public static class DragonsClawFactory
         // lifegain trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 603.1 — "Whenever a player casts a red spell, you may gain 1
         // life." Predicate fires for any player's spell whose colours
@@ -123,7 +124,7 @@ public static class DragonsClawFactory
             rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var you = rc.You(card);
+                var you = rc.You(abilitySource);
                 if (you.HasLost) return;
 
                 // CR 119.3 — life gain through Player.GainLife so

@@ -1,0 +1,18 @@
+class Factory
+{
+    async Task Resolve(Player you, ResolutionContext ctx)
+    {
+        var peeked = ScryAction.Peek(you, 2);
+        if (ScryAction.NothingToSee(you, 2, peeked)) return;
+        ScryAction.ScryDecision decision;
+        if (ctx.Decisions.IsSeated(you))
+        {
+            decision = await ctx.Decisions.ScryAsync(you, differentView, peeked).ConfigureAwait(false);
+        }
+        else
+        {
+            decision = new ScryAction.ScryDecision(ToBottom: peeked.ToList(), TopOrder: Array.Empty<ICard>());
+        }
+        ScryAction.Apply(you, 2, decision);
+    }
+}

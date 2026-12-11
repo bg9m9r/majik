@@ -92,6 +92,7 @@ public static class ConjurersBaubleFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var bauble = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = bauble;
         bauble.SetOwner(owner);
         bauble.SetController(owner);
 
@@ -122,7 +123,7 @@ public static class ConjurersBaubleFactory
                     owner.Zones.Library.AddCard(target); // Append == bottom.
                 }
 
-                SacrificeSelf(bauble, owner);
+                SacrificeSelf(abilitySource, owner);
                 Fx.DrawCards(owner, 1);
             });
 
@@ -153,7 +154,7 @@ public static class ConjurersBaubleFactory
     /// its owner's graveyard. Idempotent. Mirrors the closure used by
     /// Mishra's / Urza's / Pyrite / Aether / Nihil Spellbomb.
     /// </summary>
-    private static void SacrificeSelf(Artifact bauble, Player owner)
+    private static void SacrificeSelf(Permanent bauble, Player owner)
     {
         if (bauble.Zone != ZoneType.Battlefield) return;
         owner.Zones.Battlefield.RemoveCard(bauble);

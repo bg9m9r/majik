@@ -247,7 +247,22 @@ public sealed class ContinuousEffectsService
     /// generation. Called by every mutator that can change a computed
     /// characteristic (see the INVARIANT note on the cache fields).
     /// </summary>
-    internal void BumpGeneration() => _generation++;
+    private long _boardRevision;
+    private bool _hadPoolReader;
+
+    internal void BumpGeneration()
+    {
+        _generation++;
+        _boardRevision++;
+    }
+
+    internal void PoolChanged()
+    {
+        if (_hadPoolReader) _generation++;
+    }
+
+    internal long? ManaReaderRevision => _hadPoolReader && _effects.Any(e =>
+        e is IDefinedEffect { Def.ManaRead.ReadsPool: true } && e.IsActive()) ? _boardRevision : null;
 
     /// <summary>The cache generation: it moves with every invalidation, so a
     /// watcher knows whether any answer can have changed since it last asked.</summary>
@@ -294,7 +309,7 @@ public sealed class ContinuousEffectsService
         _cache.Clear();
         _ptCache.Clear();
         _typesCache.Clear();
-        _generation++;
+        BumpGeneration();
     }
 
     /// <summary>
@@ -303,6 +318,10 @@ public sealed class ContinuousEffectsService
     /// and re-register sim-cloneable ones on a fresh service for the sandbox.
     /// </summary>
     internal IReadOnlyList<ContinuousEffect> RegisteredEffects => _effects;
+
+    // Most games never register a copy effect. They can answer layer-one type
+    // queries without searching every continuous effect for each permanent.
+    internal bool HasRegisteredCopyEffect { get; private set; }
 
     // A battlefield callback may create its static effect on entry, change of control or restoration.
     // Rule 613.7a: each registration inherits the original granting effect's timestamp.
@@ -319,6 +338,7 @@ public sealed class ContinuousEffectsService
     public void Register(ContinuousEffect effect)
     {
         if (effect == null) throw new ArgumentNullException(nameof(effect));
+        if (effect is IDefinedEffect defined && defined.Def.ManaRead.ReadsPool) _hadPoolReader = true;
         _registeringCopy?.StampStaticAbility(effect);
         // CR 514.2 — stamp the registration turn so a controller-keyed "until
         // your next turn" effect can survive its own creation turn's untap and
@@ -338,6 +358,7 @@ public sealed class ContinuousEffectsService
         // CR 608.2h — and it may ask about its source as it is now.
         effect.NoteSourceObject();
         _effects.Add(effect);
+        if (effect.Layer == Layer.Copy) HasRegisteredCopyEffect = true;
         effect.OnRegistered(this);
         // CR 613 — an effect's existence/applicability frequently gates on its
         // SOURCE permanent's state (IsActive() ⇒ source on battlefield; "you
@@ -703,7 +724,19 @@ public sealed class ContinuousEffectsService
         // Card.UpBackFace. A back face that is not a creature (a planeswalker)
         // has no power or toughness.
         PermanentCharacteristics chars;
-        if (permanent is Creature creature && creature.UpBackFace is not { IsCreature: false })
+        var selection = Definitions.SelectedFaces.Multi(permanent);
+        if (selection is { } selected && selected.TypeLine.Any(p => p.Types.Contains(CardType.Creature)))
+        {
+            chars = new CreatureCharacteristics
+            {
+                Power = selected.Power ?? permanent.PrintedPowerToughness?.Power ?? 0,
+                Toughness = selected.Toughness ?? permanent.PrintedPowerToughness?.Toughness ?? 0,
+                CharacteristicPowerToughness = permanent.CharacteristicPowerToughness,
+                PowerToughnessModifier = permanent.PowerToughnessModifier,
+            };
+        }
+        else if (selection is not null) chars = new PermanentCharacteristics();
+        else if (permanent is Creature creature && creature.UpBackFace is not { IsCreature: false })
         {
             chars = new CreatureCharacteristics
             {
@@ -727,8 +760,8 @@ public sealed class ContinuousEffectsService
         // CR 707.2 / 613.2 (Layer 1) — seed the printed name + mana cost;
         // CopyEffects (Layer 1) overwrites them when this
         // permanent is a copy. Read back via GetEffectiveName / GetEffectiveManaCost.
-        chars.Name = permanent.Name;
-        chars.ManaCost = permanent.ManaCost;
+        chars.Name = selection is null ? permanent.Name : string.Join(" // ", selection.Names);
+        chars.ManaCost = selection?.Cost ?? permanent.ManaCost;
         // Seed printed types; Layer 4 effects add/remove on top.
         foreach (var t in permanent.CardTypes) chars.Types.Add(t);
         // Seed printed subtypes; Layer 4 effects add/remove on top.
@@ -1249,6 +1282,9 @@ public sealed class ContinuousEffectsService
         }
     }
 
+    internal bool HasLostPrintedAbilities(Permanent permanent) =>
+        permanent.IsFaceDown || LosesRulesTextAbilities(permanent) || AbilityRemovals()?.ContainsKey(permanent) == true;
+
     /// <summary>For each permanent that has lost all abilities, when the latest such effect began.</summary>
     private Dictionary<Permanent, Majik.Core.Layers.Timestamp>? AbilityRemovals()
     {
@@ -1310,12 +1346,13 @@ public sealed class ContinuousEffectsService
     }
 
     /// <summary>The ability objects on <paramref name="permanent"/> that grants put there.</summary>
-    internal HashSet<IAbility>? GrantedAbilityObjects(Permanent permanent)
+    internal HashSet<IAbility>? GrantedAbilityObjects(Permanent permanent, bool includeCopied = true)
     {
         HashSet<IAbility>? granted = null;
         foreach (var effect in _effects)
         {
-            if (DefinedEffects.GrantOf(effect)?.On(permanent) is not { Count: > 0 } abilities) continue;
+            if (DefinedEffects.GrantOf(effect) is not { } grant || (!includeCopied && grant.IsCopiedValue)) continue;
+            if (grant.On(permanent) is not { Count: > 0 } abilities) continue;
             (granted ??= new(ReferenceEqualityComparer.Instance)).UnionWith(abilities);
         }
         return granted;
@@ -1419,16 +1456,31 @@ public sealed class ContinuousEffectsService
         return false;
     }
 
+    // Rule 613.1a, 613.1d — use the winning copy's type line before choosing the objects of a type effect.
+    private static Majik.Core.Layers.ObjectCharacteristics? CopyLayerValues(Card card) =>
+        card is Permanent { ActiveEffects: { } service } p
+            && CopyGifts.Latest(service, p)?.Def.Parts[0] is Majik.Core.Layers.LayerPart.Copy copy
+                ? copy.Spec.Values : null;
+
     /// <summary>The card types the layers start from (CR 613.1), for the filter of
     /// an effect of layer 4 or earlier (<see cref="LiveScope.BeforeTypeLayer"/>).</summary>
     internal static bool SeedHasType(Card card, Majik.Core.Cards.Types.CardType type) =>
         card is Permanent { IsFaceDown: true }
             ? type == Majik.Core.Cards.Types.CardType.Creature
-            : card.CardTypes.Contains(type);
+            : CopyLayerValues(card)?.Types.Contains(type) ?? card.CardTypes.Contains(type);
 
     /// <summary><see cref="SeedHasType"/> for a subtype.</summary>
     internal static bool SeedHasSubtype(Card card, Majik.Core.Cards.Types.CardSubtype subtype) =>
-        card is not Permanent { IsFaceDown: true } && card.Subtypes.Contains(subtype);
+        card is not Permanent { IsFaceDown: true }
+        && (CopyLayerValues(card)?.Subtypes.Contains(subtype) ?? card.Subtypes.Contains(subtype));
+
+    internal static bool SeedHasSupertype(Card card, Majik.Core.Cards.Types.CardSupertype supertype) =>
+        card is not Permanent { IsFaceDown: true }
+        && (CopyLayerValues(card)?.Supertypes.Contains(supertype) ?? card.Supertypes.Contains(supertype));
+    internal bool ForbidsEnchanting(Permanent host, bool entering) =>
+        _effects.Any(effect => DefinedEffects.RuleOf(effect) is Majik.Core.Layers.RuleChange.CantBeEnchanted rule
+            && (entering || !rule.KeepsExisting) && effect.IsLive() && effect.AppliesTo(host));
+
     /// <summary>
     /// CR 602.5 / 605.1a — true iff any registered
     /// <see cref="RuleEffects.CantActivate"/> effect reaches

@@ -23,6 +23,17 @@ public class Permanent : Card
     /// <summary>The state of the object it is now (<see cref="IObjectView.Status"/>).</summary>
     internal PermanentState LiveState => State;
 
+    /// <summary>CR 110.5, 710.4. The status belongs to this battlefield object.</summary>
+    public bool IsFlipped => Zone == ZoneType.Battlefield && CurrentObject.Permanent?.IsFlipped == true;
+
+    internal void Flip()
+    {
+        State.IsFlipped = true;
+        ActiveEffects?.BumpGeneration();
+        SyncFaceRegistrations();
+        ActiveEffects?.SyncAbilityGrants();
+    }
+
     // Set once it has left the battlefield: the card's, not the object's.
     private bool _hasBeenOnTheBattlefield;
 
@@ -191,18 +202,17 @@ public class Permanent : Card
     /// Null for a card and for a token made another way.</summary>
     public Majik.Core.Tokens.TokenFactory.TokenSpec? TokenDefinition { get; internal set; }
 
-    /// <summary>CR 707.2 — for a token that is a copy of a card, the printed name of that card, whose
-    /// abilities it has (<see cref="Majik.Core.Effects.CopyEffects.OriginOf"/>). Null for a card and
-    /// for a token made from a spec.</summary>
-    internal string? CopiedCardName { get; set; }
-
     /// <summary>Optional Battle-card tracker. SBA 704.5n consults this.
     /// Set via <see cref="AttachBattleState"/>.</summary>
     public Majik.Core.CardData.Battles.BattleState? BattleState { get; internal set; }
 
     /// <summary>Optional Saga-card tracker. SBA 704.5r consults this.
     /// Set via <see cref="AttachSagaState"/>.</summary>
-    public Majik.Core.CardData.Sagas.SagaState? SagaState { get; internal set; }
+    public Majik.Core.CardData.Sagas.SagaState? SagaState
+    {
+        get => !IsFaceDown && CurrentTypes.HasSubtype(this, CardSubtype.Saga) ? field ?? new(this) : null;
+        internal set;
+    }
 
     /// <summary>Optional Class-enchantment leveling tracker (CR 716).
     /// Set via <see cref="AttachClassState"/>; consulted by per-level
@@ -229,6 +239,25 @@ public class Permanent : Card
     /// </summary>
     public bool IsFaceDown => State.IsFaceDown;
 
+    /// <summary>Rule 709.5. A Room's unlocked designations belong to this incarnation.</summary>
+    internal Definitions.FaceSelection UnlockedDoors => State.UnlockedDoorBits switch
+    {
+        0 => Definitions.FaceSelection.Neither, 1 => Definitions.FaceSelection.Front,
+        2 => Definitions.FaceSelection.Back, 3 => Definitions.FaceSelection.Both,
+        _ => throw new InvalidOperationException("Invalid door designations."),
+    };
+
+    internal bool IsDoorUnlocked(int ordinal) => (State.UnlockedDoorBits & (1 << ordinal)) != 0;
+
+    internal void SetDoor(int ordinal, bool unlocked)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(ordinal);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(ordinal, 1);
+        var mask = 1 << ordinal;
+        State.UnlockedDoorBits = unlocked ? State.UnlockedDoorBits | mask : State.UnlockedDoorBits & ~mask;
+        ActiveEffects?.BumpGeneration();
+    }
+
     /// <summary>
     /// CR 708.2 — flip this permanent to face-down. Native abilities are
     /// suppressed via the <see cref="IsFaceDown"/> gate (callers read
@@ -242,6 +271,7 @@ public class Permanent : Card
             StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         State.IsFaceDown = true;
         State.FaceDownId ??= NewFaceDownId();
+        SyncFaceRegistrations();
         // CR 708.2 — face-down flips the permanent to a 2/2 with no other
         // characteristics. Creature.GetPower/GetToughness short-circuit on
         // IsFaceDown, but the layer pipeline's seed (types/subtypes/keywords/
@@ -268,6 +298,7 @@ public class Permanent : Card
             StampAgain(TimestampAuthority.For(this).ForATurnedPermanent());
         State.IsFaceDown = false;
         State.FaceDownId = null;
+        SyncFaceRegistrations();
         // CR 708.6 — restoring native characteristics changes the layer
         // pipeline's seed; invalidate the memoization cache (see MarkFaceDown).
         ActiveEffects?.BumpGeneration();
@@ -342,6 +373,13 @@ public class Permanent : Card
     /// </summary>
     public IReadOnlyList<ICard> CardsExiledWithThis => ExiledBy(Ref);
 
+    // CR 707.7: a static or replacement ability reads the links of its own copy effect.
+    internal Layers.Timestamp ActiveCopyEffect =>
+        ActiveEffects is { } effects ? Effects.CopyGifts.Latest(effects, this)?.Copy?.Since ?? default : default;
+
+    internal IReadOnlyList<ICard> ExiledWithActiveAbilities(bool imprintedOnly = false) =>
+        ExiledBy(Ref, imprintedOnly, ActiveCopyEffect);
+
     /// <summary>Attach a Battle tracker (CR 310) to this permanent.</summary>
     public void AttachBattleState(Majik.Core.CardData.Battles.BattleState state)
     {
@@ -369,6 +407,23 @@ public class Permanent : Card
     /// not attached.
     /// </summary>
     public Permanent? AttachedTo => State.AttachedTo;
+    public object? Enchanted => State.Enchanted;
+
+    internal void AttachAura(object host)
+    {
+        if (host is Permanent { Zone: ZoneType.Battlefield } bearer)
+        {
+            AttachTo(bearer);
+            return;
+        }
+        if (ReferenceEquals(Enchanted, host)) return;
+        Unattach();
+        if (host is Player player) State.PlayerHost = player;
+        else if (host is Card card) State.Host = TrackedObject.Of(card);
+        else throw new ArgumentException("An Aura enchants a card or player.", nameof(host));
+        StampAgain(TimestampAuthority.For(this).ForAnAttachment());
+        ActiveEffects?.BumpGeneration();
+    }
 
     /// <summary>Permanents currently attached TO this one (auras, equipment,
     /// fortifications). Mirror of <see cref="AttachedTo"/>.</summary>
@@ -405,7 +460,8 @@ public class Permanent : Card
     /// Used when bearer leaves the battlefield, attach is illegal, etc.</summary>
     public void Unattach()
     {
-        if (State.Host is null) return;
+        if (State.Host is null && State.PlayerHost is null) return;
+        State.PlayerHost = null;
         // The object it was attached to may be gone already (CR 400.7): then
         // only the link itself is left to drop.
         var formerHost = AttachedTo;
@@ -467,7 +523,6 @@ public class Permanent : Card
         AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted;
         IsToken = src.IsToken;
         TokenDefinition = src.TokenDefinition; // immutable record
-        CopiedCardName = src.CopiedCardName;
         // ActiveEffects: left null — cloned game does not wire up the layer service.
         // BattleState / SagaState / ClassState: complex attached trackers — skipped for sim v1.
         // AttachedTo / Attachments: re-linked in a later pass (Task 5).
@@ -493,7 +548,9 @@ public class Permanent : Card
 
         // Re-link AttachedTo: if the source permanent was attached to something,
         // point this clone at the cloned host.
-        if (sp.AttachedTo is { } host && cards.TryGetValue(host.InstanceId, out var clonedHost))
+        State.EnchantOnly = sp.State.EnchantOnly?.CopyFor(c => (Card)cards[c.InstanceId]);
+        State.PlayerHost = sp.State.PlayerHost is { } seat ? players[seat] : null;
+        if (sp.State.Host?.Current is { } host && cards.TryGetValue(host.InstanceId, out var clonedHost))
         {
             State.Host = TrackedObject.Of(clonedHost);
         }
@@ -631,7 +688,6 @@ public class Permanent : Card
         gone.EndLinks();
         Unlink(gone, keepsHost: false);
         ClassState?.ResetToLevelOne(); // CR 716.2a
-        if (SagaState is { } saga) saga.ChapterTriggerOnStack = false;
         TurnFrontFaceUpAsItLeaves(gone); // CR 712.8a
         // CR 506.4 — a permanent that leaves the battlefield is removed from
         // combat. Nothing to do here: the game's combat names the object that
@@ -668,31 +724,28 @@ public class Permanent : Card
         foreach (var attached in was.Attachments) attached.ActiveEffects?.BumpGeneration();
     }
 
-    /// <summary>CR 603.10a — the power and toughness to record as it leaves;
-    /// read while it is still on the battlefield.</summary>
-    // #5293 — read before a simultaneous move made any of its moves.
-    private ((int? Power, int? Toughness) Body, IReadOnlyList<Majik.Core.Effects.GrantedTrigger> Granted)? _heldAsItLeaves;
+    /// <summary>Characteristics and granted triggers measured on the pre-event battlefield (CR 603.10a, 608.2h).</summary>
+    internal readonly record struct Departure(
+        (int? Power, int? Toughness) Body, IReadOnlyList<Effects.GrantedTrigger> Granted, Effects.CopyEffects.Snapshot Copiable);
 
-    /// <summary>CR 603.10a — read now what it is as it leaves (its body and the
-    /// triggers granted to it), for a move made later in the same event: a
-    /// lord leaving with it must not change it first (#5293).</summary>
-    internal void HoldAsItLeaves() => _heldAsItLeaves = (BodyAsItLeaves(), GrantedTriggersAsItLeaves());
+    private Departure? _heldAsItLeaves;
 
-    /// <summary>Forget a <see cref="HoldAsItLeaves"/> whose move was not made.</summary>
+    private Departure ReadDeparture() =>
+        new(CurrentCreatureBody(), GrantedTriggersAsItLeaves(), Effects.CopyEffects.CopiableValuesOf(this));
+
+    // Rules 603.10a, 608.2h: all members of a simultaneous move see the same pre-event battlefield.
+    internal void HoldAsItLeaves() => _heldAsItLeaves = ReadDeparture();
+
     internal void ReleaseAsItLeaves() => _heldAsItLeaves = null;
 
-    /// <summary>What it is as it leaves: the held reading, else now.</summary>
-    internal ((int? Power, int? Toughness) Body, IReadOnlyList<Majik.Core.Effects.GrantedTrigger> Granted) TakeAsItLeaves()
+    internal Departure TakeAsItLeaves()
     {
-        if (_heldAsItLeaves is { } held)
-        {
-            _heldAsItLeaves = null;
-            return held;
-        }
-        return (BodyAsItLeaves(), GrantedTriggersAsItLeaves());
+        var departure = _heldAsItLeaves ?? ReadDeparture();
+        _heldAsItLeaves = null;
+        return departure;
     }
 
-    internal (int? Power, int? Toughness) BodyAsItLeaves() =>
+    internal (int? Power, int? Toughness) CurrentCreatureBody() =>
         IsEffectivelyCreature()
             ? (GetEffectivePower(), GetEffectiveToughness())
             : (null, null);
@@ -795,7 +848,7 @@ public class Permanent : Card
     /// CR 306.5a — the printed loyalty of the planeswalker this permanent is
     /// (or is entering as), else <c>null</c>.
     /// </summary>
-    internal virtual int? PrintedLoyalty => State.LoyaltyBody;
+    internal virtual int? PrintedLoyalty => SelectedPrint is { } faces ? faces.Printed.FirstOrDefault()?.Loyalty : State.LoyaltyBody;
 
     /// <summary>True on a planeswalker card, whose printed loyalty is its own
     /// (<see cref="Planeswalker.StartingLoyalty"/>), so no loyalty body is
@@ -921,7 +974,7 @@ public class Permanent : Card
     /// <see cref="GetEffectivePower"/>.
     /// </summary>
     public virtual (int Power, int Toughness)? PrintedPowerToughness =>
-        UpBackFace is null ? _printedPowerToughness
+        SelectedPrint is { } faces ? faces.Stats : UpBackFace is null ? _printedPowerToughness
         : UpBackFace is { IsCreature: true } back ? (back.Power, back.Toughness)
         : null;
 

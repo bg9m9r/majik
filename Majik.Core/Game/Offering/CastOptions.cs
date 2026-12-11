@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Definitions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -24,7 +25,15 @@ internal sealed record CastOption(
     string Label,
     IAlternativeCost? Alternative,
     IReadOnlyList<IAdditionalCost>? Additional,
-    bool? BackFace = null);
+    bool? BackFace = null)
+{
+    internal FaceSelection? SelectedFace => BackFace switch
+    {
+        true => FaceSelection.Back,
+        false => FaceSelection.Front,
+        null => CastFaces.For(Card, Alternative)?.Selection,
+    };
+}
 
 /// <summary>
 /// Enumerates the ways a player could cast each card, before feasibility
@@ -104,7 +113,8 @@ internal static class CastOptions
     {
         foreach (var card in self.Zones.Hand.GetCards())
         {
-            if (CurrentTypes.HasType(card, CardType.Land)) continue;
+            if (CurrentTypes.HasType(card, CardType.Land)
+                && card is not Card { MdfcState.CanCastEitherFace: true }) continue;
             foreach (var option in FromHand(card, self, ctx))
             {
                 if (WithTotalCost(option, self, ctx) is { } priced) yield return priced;
@@ -148,6 +158,7 @@ internal static class CastOptions
             var price = option.Alternative switch
             {
                 null => free,
+                RoomDoorCastCost door => door with { WithoutPayingManaCost = true },
                 SplitCardCastCost half => new SplitCardCastCost(half.Spec, half.Fused) { WithoutPayingManaCost = true },
                 AdventureAlternativeCost { Spec: { } adventure } =>
                     (IAlternativeCost)new AdventureAlternativeCost(adventure) { WithoutPayingManaCost = true },
@@ -255,13 +266,27 @@ internal static class CastOptions
         // cost. The choice travels with the option, so no face prompt follows.
         if (card is Card { MdfcState: { CanCastEitherFace: true, CastableBackFace: { } back } })
         {
-            yield return new CastOption(NormalId, card, ZoneType.Hand, NormalKind, printed,
-                $"Cast {card.Name}", Alternative: null, Additional: null, BackFace: false);
+            if (!CurrentTypes.HasType(card, CardType.Land))
+                yield return new CastOption(NormalId, card, ZoneType.Hand, NormalKind, printed,
+                    $"Cast {card.Name}", Alternative: null, Additional: null, BackFace: false);
             yield return back.IsLand
                 ? new CastOption(BackFaceId, card, ZoneType.Hand, BackFaceKind, ManaCost.Zero,
                     $"Play {back.Name} (land)", Alternative: null, Additional: null, BackFace: true)
                 : new CastOption(BackFaceId, card, ZoneType.Hand, BackFaceKind, ManaCost.Parse(back.ManaCost),
                     $"Cast {back.Name}", Alternative: null, Additional: null, BackFace: true);
+            yield break;
+        }
+
+        // Rule 709.5. Offer doors only on the Room whose executable faces were built.
+        if (card is Card room && Definitions.SelectedFaces.Physical(room) is { IsRoom: true } faces)
+        {
+            for (int ordinal = 0; ordinal < faces.Definition.Faces.Count; ordinal++)
+            {
+                if (faces.Definition.Faces[ordinal].Abilities.Count == 0) continue;
+                var door = new RoomDoorCastCost(faces.Definition, ordinal);
+                yield return new CastOption(ordinal == 0 ? SplitLeftId : SplitRightId, card, ZoneType.Hand,
+                    SplitHalfKind, door.AlternativeManaCost, door.Description, door, Additional: null);
+            }
             yield break;
         }
 
@@ -316,6 +341,13 @@ internal static class CastOptions
         {
             yield return new CastOption(SpectacleId, card, ZoneType.Hand, SpectacleKind, spectacle.AlternativeManaCost,
                 $"Cast {card.Name} for its spectacle cost {Braces(spectacle.AlternativeManaCost)}", spectacle, Additional: null);
+        }
+
+        if (CastConvertedCost.Of(card) is { } converted)
+        {
+            yield return new CastOption("cast-converted", card, ZoneType.Hand, AlternativeKind, converted.AlternativeManaCost,
+                $"Cast {converted.FaceName} for {Braces(converted.AlternativeManaCost)} (More Than Meets the Eye)",
+                converted, Additional: null);
         }
 
         // CR 715.3 — an adventurer card may be cast as its adventure. When the

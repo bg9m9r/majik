@@ -97,6 +97,7 @@ public static class TwinSilkSpiderFactory
         // Reach + the ETB token trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.17 — Reach. Keyword marker only; consumed by
         // CombatAbilities.HasReach so the Spider may block creatures with
@@ -110,13 +111,13 @@ public static class TwinSilkSpiderFactory
         // No targets — pure token-creation.
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/2 green Spider creature token with reach",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateSpiderToken(controller, ResolvingGame.Zones(rc, zones));
             });
 

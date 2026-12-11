@@ -1,0 +1,5 @@
+card	line	proved by	text
+Snowfall	hash	396dae3e0fabe835	
+Snowfall	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{U} Enchantment
+Snowfall	1	-	Cumulative upkeep {U}
+Snowfall	2	TriggeredManaAbilitiesInAGameTests.SnowfallBonusIsOptionalAndPaysOnlyCumulativeUpkeep	Whenever an Island is tapped for mana, its controller may add an additional {U}. If that Island is snow, its controller may add an additional {U}{U} instead. Spend this mana only to pay cumulative upkeep costs.

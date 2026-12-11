@@ -68,6 +68,7 @@ public static class EtchedChampionFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Soldier });
+        Permanent source = card;
 
         // CR 301.1 / 302.1 — Artifact Creature: additively flag the
         // Artifact type so HasType lookups + colour identity see both
@@ -93,7 +94,7 @@ public static class EtchedChampionFactory
         card.AddAbility(new ProtectionAbility(
             quality: "all colors",
             spellPredicate: null,
-            isActive: () => MetalcraftActive(card)));
+            isActive: () => MetalcraftActive(source)));
 
         return card;
     }
@@ -105,7 +106,7 @@ public static class EtchedChampionFactory
     /// included when it is on the battlefield, same convention as
     /// <see cref="MoxOpalFactory"/>).
     /// </summary>
-    public static bool MetalcraftActive(Creature etchedChampion)
+    public static bool MetalcraftActive(Permanent etchedChampion)
     {
         var controller = etchedChampion.Controller;
         if (controller == null) return false;

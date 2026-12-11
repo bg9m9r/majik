@@ -129,6 +129,7 @@ public static class BirthingRitualFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -153,7 +154,7 @@ public static class BirthingRitualFactory
                 // creature, the ability does nothing (matches
                 // FieldOfTheDeadFactory).
                 // CR 603.3a (#4225): "you" is the ability's controller at resolution.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 if (!ControllerHasCreature(controller)) return;
 
                 await ResolveAsync(controller, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
@@ -164,7 +165,7 @@ public static class BirthingRitualFactory
             controller: owner,
             condition: Triggers.OnStepBegin(owner, Majik.Core.StateMachine.StepStateType.End),
             effects: new IEffect[] { resolveEffect },
-            interveningIf: () => ControllerHasCreature(card.Controller ?? card.Owner!), // CR 603.3a (#4225)
+            interveningIf: () => ControllerHasCreature(abilitySource.Controller ?? abilitySource.Owner!), // CR 603.3a (#4225)
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(endStepTrigger);

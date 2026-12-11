@@ -89,6 +89,7 @@ public static class SteelOverseerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Construct });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Artifact Creature.
         card.AddCardType(CardType.Artifact);
@@ -114,7 +115,7 @@ public static class SteelOverseerFactory
                 // Agatha re-home pumps the BEARER's controller's artifact
                 // creatures (CR 707.2 / CR 613.1f).
                 var controller = (ctx.Source as Permanent)?.Controller
-                    ?? card.Controller ?? owner;
+                    ?? abilitySource.Controller ?? owner;
 
                 foreach (var target in FindArtifactCreaturesControlled(controller))
                 {

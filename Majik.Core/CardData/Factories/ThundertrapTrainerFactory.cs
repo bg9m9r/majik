@@ -106,7 +106,7 @@ public static class ThundertrapTrainerFactory
     /// 701.20a). Mirrors <see cref="AncientStirringsFactory"/>'s peek / partition
     /// / shuffled-bottom shape with a noncreature-nonland filter.
     /// </summary>
-    private static void AttachEtbDig(Creature otter, Player owner, TriggerManager? triggers)
+    private static void AttachEtbDig(Permanent otter, Player owner, TriggerManager? triggers)
     {
         var digEffect = new Effect(
             $"{CardName}: look at the top four, may reveal a noncreature/nonland card to hand, rest to the bottom in a random order",

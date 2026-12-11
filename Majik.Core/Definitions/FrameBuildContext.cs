@@ -14,10 +14,10 @@ internal interface IFrameHost
     /// <summary>An ability of the card or of the copy.</summary>
     void Add(IAbility ability);
 
-    void StaticEffect(ContinuousEffect effect);
-
     /// <summary>A replacement effect of the card or of the copy (CR 614.12: as it enters).</summary>
-    void Replace(IReplacementEffect<ZoneMoveIntent> replacement);
+    void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class;
+
+    void WhileOnBattlefield(Func<Action> register);
 }
 
 /// <summary>What a frame is materialized onto: the card being built, or the permanent that is a
@@ -25,39 +25,78 @@ internal interface IFrameHost
 public sealed class FrameBuildContext
 {
     private readonly IFrameHost? _host;
+    private readonly Card _card;
+    internal FaceParagraph? SourceParagraph { private get; set; }
+    internal int FaceOrdinal { get; }
 
-    internal FrameBuildContext(ICard card, CardBuildContext build, IFrameHost? host = null)
+    internal FrameBuildContext(Card card, CardBuildContext build, int faceOrdinal, IFrameHost? host = null)
     {
-        Card = card;
-        Build = build;
+        _card = card;
+        _build = build;
         _host = host;
+        FaceOrdinal = faceOrdinal;
     }
 
     /// <summary>The card being built, or the permanent that is the copy.</summary>
-    public ICard Card { get; }
+    public ICard Card => _card;
 
-    public CardBuildContext Build { get; }
+    internal FrameBuildContext(Card card, int faceOrdinal)
+    {
+        _card = card;
+        FaceOrdinal = faceOrdinal;
+    }
+
+    private readonly CardBuildContext? _build;
+    public CardBuildContext Build => _build ?? throw new InvalidOperationException("This face has no build services.");
 
     public Player Owner => Build.Owner;
 
     /// <summary>Put an ability on the card, or on the copy for as long as it lasts.</summary>
     internal void Add(IAbility ability)
     {
-        if (_host is null) Card.AddAbility(ability);
-        else _host.Add(ability);
+        if (_host is not null) _host.Add(ability);
+        else _card.AddFaceAbility(FaceOrdinal, ability, SourceParagraph);
     }
 
-    internal void StaticEffect(Func<Permanent, ContinuousEffect> effect)
+    // The existing binder returns unattached abilities. Put them on this face or
+    // copy through the same host as any other frame.
+    internal void AddPrintedActivation(string line, string faceName)
     {
-        var source = (Permanent)Card;
-        if (_host is not null) _host.StaticEffect(effect(source));
-        else Build.ContinuousEffectWhileOnBattlefield(source, effect);
+        var abilities = OracleActivatedAbilityBinder.RebuildActivatedAbilities(
+            line, (Permanent)Card, Owner, faceName);
+        foreach (var ability in abilities) Add(ability);
+    }
+
+    // CR 707.2. A copy effect gets its keyword markers from the copiable values.
+    internal void AddMarker(KeywordAbility marker)
+    {
+        if (_host is null) Add(marker);
     }
 
     /// <summary>Register a replacement effect for the card, or for the copy for as long as it lasts.</summary>
-    internal void Replace(IReplacementEffect<ZoneMoveIntent> replacement)
+    internal void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class
     {
-        if (_host is null) Build.Services.Replacements.Register(replacement);
+        if (_host is null)
+            Build.Services.Replacements.Register(new FaceReplacement<TIntent>(_card, FaceOrdinal, replacement));
         else _host.Replace(replacement);
+    }
+
+    internal void WhileOnBattlefield(FrameDef frame, Func<Permanent, IReadOnlyList<ContinuousEffect>> build) =>
+        WhileOnBattlefield(() =>
+        {
+            var effects = build((Permanent)Card);
+            foreach (var effect in effects) Build.Services.Effects.Register(effect);
+            return () =>
+            {
+                foreach (var effect in effects) Build.Services.Effects.Unregister(effect);
+            };
+        }, frame);
+
+    // CR 611.3a. Static effects and permissions follow the same face as abilities on the card.
+    internal void WhileOnBattlefield(Func<Action> register, FrameDef? frame = null)
+    {
+        if (_host is null) _card.InstallBattlefieldRegistration(new Cards.BattlefieldRegistrations.Entry(register, false, FaceOrdinal)
+        { PrintedFrame = frame });
+        else _host.WhileOnBattlefield(register);
     }
 }

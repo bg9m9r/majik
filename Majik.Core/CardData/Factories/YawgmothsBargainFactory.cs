@@ -97,6 +97,7 @@ public static class YawgmothsBargainFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -113,7 +114,7 @@ public static class YawgmothsBargainFactory
         {
             skipToken = new object();
             SkipDrawRegistry.AddSkip(skipToken, p =>
-                ReferenceEquals(p, card.Controller) && card.Zone == ZoneType.Battlefield);
+                ReferenceEquals(p, abilitySource.Controller) && abilitySource.Zone == ZoneType.Battlefield);
         }
 
         // Surface a static-ability marker on the card for shape inspection.
@@ -121,7 +122,7 @@ public static class YawgmothsBargainFactory
             source: card,
             controller: owner,
             description: "Skip your draw step.",
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield,
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield,
             applyEffect: null));
 
         // -----------------------------------------------------------------

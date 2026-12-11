@@ -127,13 +127,13 @@ public sealed class MetallicMimicEntersWithCounterEffect
         if (ReferenceEquals(intent.Card, _source)) return false;
 
         // Only creatures qualify.
-        if (!CurrentTypes.HasType(intent.Card, CardType.Creature)) return false;
+        if (!intent.EntersWithType(CardType.Creature)) return false;
 
         // The choice must have been made; until then the effect is a no-op
         // (CR 614.1d — the chosen type scopes the replacement).
         var chosen = _chosenType();
         if (chosen is null) return false;
-        if (!CurrentTypes.HasSubtype(intent.Card, chosen.Value)) return false;
+        if (!intent.EntersWithSubtype(chosen.Value)) return false;
 
         // "creature YOU control" (CR 109.5) — the entering permanent's
         // controller must match Metallic Mimic's current controller.

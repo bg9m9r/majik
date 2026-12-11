@@ -130,6 +130,7 @@ internal static class CastCosts
     private static bool IsWithoutPaying(IAlternativeCost? proposed, ICard card) => proposed switch
     {
         CastFromExileAlternativeCost free => free.AlternativeManaCost.IsZero,
+        RoomDoorCastCost { WithoutPayingManaCost: true } door => card is Card c && ReferenceEquals(c.PrintedDefinition, door.Print),
         SplitCardCastCost { WithoutPayingManaCost: true, Fused: false } split => IsHalfOf(split, card),
         AdventureAlternativeCost { WithoutPayingManaCost: true } adventure => IsAdventureOf(adventure, card),
         _ => false,
@@ -159,10 +160,12 @@ internal static class CastCosts
             FlashbackAlternativeCost or EscapeAlternativeCost => IsOwnGraveyardWay(card, caster, proposed),
             // CR 709.3 / 702.102a — a half of the split card, or both with
             // fuse, which is a cast from the hand.
+            RoomDoorCastCost door => !door.WithoutPayingManaCost && door.ConditionsHold(card, caster),
             SplitCardCastCost split => !split.WithoutPayingManaCost && IsHalfOf(split, card)
                 && (!split.Fused || (split.Spec.Fuse && !proposal.WhileResolving)),
             // CR 715.3 — its own adventure.
             AdventureAlternativeCost adventure => !adventure.WithoutPayingManaCost && IsAdventureOf(adventure, card),
+            CastConvertedCost converted => converted.CanCastFor(card, caster),
             // CR 702.74a
             EvokeAlternativeCost evoke => PrintedCastCosts.Evokes(card, caster).Any(own =>
                 own.AlternativeManaCost.Equals(evoke.AlternativeManaCost)

@@ -99,6 +99,7 @@ public static class NestInvaderFactory
         // abilities — the ETB trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         card.SetController(owner);
 
@@ -111,7 +112,7 @@ public static class NestInvaderFactory
         // self-scoped battlefield-entry shape (same as Eldrazi Skyspawner).
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a 0/1 colourless Eldrazi Spawn creature token with \"Sacrifice this token: Add {{C}}.\"",
@@ -120,7 +121,7 @@ public static class NestInvaderFactory
                 // CR 111.10 — 0/1 colourless Eldrazi Spawn with its
                 // "Sacrifice this creature: Add {C}." (sacrifice-cost) mana
                 // ability. Created under the controller's control.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 TokenFactory.CreateEldraziSpawn(controller, ResolvingGame.Zones(rc, zones));
             });
 

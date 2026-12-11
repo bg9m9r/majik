@@ -100,6 +100,7 @@ public static class BloodbraidElfFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Berserker });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -115,7 +116,7 @@ public static class BloodbraidElfFactory
         // whose mana value is less than this spell's mana value …"
         // ----------------------------------------------------------------
         var cascadeCondition = new EventTriggerCondition<SpellCastEvent>(
-            (e, _) => ReferenceEquals(e.Spell.Card, card));
+            (e, _) => ReferenceEquals(e.Spell.Card, abilitySource));
 
         var cascadeEffect = CascadeAction.BuildTriggerEffect(
             CardName, owner, CascadeSourceManaValue, willCast, onCascadeResolved);

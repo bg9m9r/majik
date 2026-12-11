@@ -86,7 +86,7 @@ public sealed class AuthorityOfTheConsulsEntersTappedEffect
             applies: (intent, _) =>
                 intent.ToZone == ZoneType.Battlefield
                 && intent.FromZone != ZoneType.Battlefield
-                && CurrentTypes.HasType(intent.Card, CardType.Creature)
+                && intent.EntersWithType(CardType.Creature)
                 && ControlledByOpponentOfSource(intent),
             replace: static (intent, _) =>
                 intent.EntersTapped ? intent : intent with { EntersTapped = true },

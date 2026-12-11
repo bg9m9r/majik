@@ -123,6 +123,7 @@ public static class FrostwalkBastionFactory
         // JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {1}{S}: Until end of turn, this land becomes a 2/3 Construct
@@ -141,10 +142,10 @@ public static class FrostwalkBastionFactory
 
                 // Layer 4 — add Creature + Artifact types, Construct subtype.
                 // Printed Land type stays ("it's still a land").
-                effectsInPlay.Register(new FrostwalkBastionAnimateEffect(land));
+                effectsInPlay.Register(new FrostwalkBastionAnimateEffect(abilitySource));
 
                 // Layer 7b — set base P/T 2/3.
-                effectsInPlay.Register(new FrostwalkBastionBecomesPTEffect(land, Power, Toughness));
+                effectsInPlay.Register(new FrostwalkBastionBecomesPTEffect(abilitySource, Power, Toughness));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -167,7 +168,7 @@ public static class FrostwalkBastionFactory
             source: land,
             controller: owner,
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
-                ReferenceEquals(e.SourceCard, land) && e.TargetCard is Creature),
+                ReferenceEquals(e.SourceCard, abilitySource) && e.TargetCard is Creature),
             effects: new IEffect[]
             {
                 new Effect(
@@ -182,9 +183,9 @@ public static class FrostwalkBastionFactory
         {
             eventBus.Subscribe<CombatDamageDealtEvent>(e =>
             {
-                if (!ReferenceEquals(e.SourceCard, land)) return;
+                if (!ReferenceEquals(e.SourceCard, abilitySource)) return;
                 if (e.TargetCard is not Creature victim) return;
-                ApplyCombatRider(victim, eventBus, land.Controller);
+                ApplyCombatRider(victim, eventBus, abilitySource.Controller);
             });
         }
 

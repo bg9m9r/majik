@@ -166,6 +166,7 @@ public static class BedlamRevelerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Devil, CardSubtype.Horror });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -243,7 +244,7 @@ public static class BedlamRevelerFactory
             rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 603.6e — re-check the intervening-if at resolve
                 // time. Defensive: TriggeredAbility.CanBePutOnStack
@@ -251,7 +252,7 @@ public static class BedlamRevelerFactory
                 // the rule re-checks at resolution and a stale stamp
                 // (cleared by an unrelated battlefield exit / re-cast
                 // race) should short-circuit cleanly here too.
-                if (!rc.SourceView(card).Cast.WasCastFromHand) return;
+                if (!rc.SourceView(abilitySource).Cast.WasCastFromHand) return;
 
                 // CR 701.16 — "discard your hand". Snapshot the hand list
                 // before mutation to avoid the collection-modified-during-
@@ -289,7 +290,7 @@ public static class BedlamRevelerFactory
             // CR 603.6e — intervening-if checks at both queue time
             // (CanBePutOnStack) and resolve time (the inline guard above).
             // Queue-time check uses the live Card.WasCastFromHand stamp.
-            interveningIfFor: firing => firing.SourceView(card).Cast.WasCastFromHand,
+            interveningIfFor: firing => firing.SourceView(abilitySource).Cast.WasCastFromHand,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(etbTrigger);

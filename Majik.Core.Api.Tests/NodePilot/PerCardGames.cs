@@ -86,30 +86,40 @@ public sealed class PerCardGames(ITestOutputHelper output)
     [Fact]
     public async Task EveryCard_PlainOnBothRoutes_Agreement()
     {
-        var agree = 0;
-        var noOldRoute = new List<string>();
-        var disagree = new List<string>();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var results = new List<(Game Game, string Result, string? Failure)>();
         foreach (var game in Games)
         {
-            if (game.HistoricalOnly)
-            {
-                (await Run(game, Variant.Plain, byName: false)).Should().BeNull(game.Line);
-                noOldRoute.Add($"{game.Card} line {game.Number} (archived printing)");
-                continue;
-            }
-            var old = OldResults.Value[game];
             var def = await Run(game, Variant.Plain, byName: false);
-            if (def is not null) disagree.Add($"{game.Card} line {game.Number}: definition: {Cut(def)}");
-            else if (old.Failure is null) agree++;
-            else if (old.NoBoundActivation) noOldRoute.Add($"{game.Card} line {game.Number}");
-            else disagree.Add($"{game.Card} line {game.Number} [old: {Cut(old.Failure)} | definition ok] {game.Line}");
+            var old = OldResults.Value.GetValueOrDefault(game);
+            var (result, failure) = def is not null ? ("definition failed", def)
+                : old is null || old.NoBoundActivation ? ("no old activation", null)
+                : old.Failure is null ? ("agree", null)
+                : ("disagree", old.Failure);
+            results.Add((game, result, failure));
         }
-
-        output.WriteLine($"{Games.Count} games, {agree} agree, {noOldRoute.Count} have no ability on the old route, {disagree.Count} disagree");
-        foreach (var line in disagree) output.WriteLine(line);
-
-        disagree.Should().BeEmpty("every disagreement needs a resolution on the printed card before both routes are certified");
+        Report("Plain", results);
+        output.WriteLine($"Plain elapsed: {watch.Elapsed.TotalSeconds:F3}s");
+        results.Where(r => r.Failure is not null).Select(r => Case(r.Game, r.Failure!))
+            .Should().BeEmpty("each generated definition game passes and every available old activation agrees");
     }
+
+    private void Report(string scenario, IReadOnlyList<(Game Game, string Result, string? Failure)> results)
+    {
+        foreach (var (name, cases) in new[]
+        {
+            ("all", results.AsEnumerable()), ("frozen", results.Where(r => r.Game.Occurrence.Frozen)),
+        })
+        {
+            var counts = cases.GroupBy(r => r.Result).Select(g => $"{g.Key}={g.Count()}");
+            output.WriteLine($"{scenario} {name}: {cases.Count()} games, {cases.Select(r => r.Game.Card).Distinct().Count()} cards, {string.Join(", ", counts)}");
+        }
+        foreach (var (game, _, failure) in results.Where(r => r.Failure is not null))
+            output.WriteLine(Case(game, failure!));
+    }
+
+    private static string Case(Game game, string failure) =>
+        $"{game.Card} line {game.Number} (frozen={game.Occurrence.Frozen}): {failure}";
 
     private static string Cut(string s) => s.Length > 260 ? s[..260] : s;
 
@@ -149,13 +159,23 @@ public sealed class PerCardGames(ITestOutputHelper output)
     public async Task EveryCard_OnTheDefinitionRoute_UnderTheScenario(string scenario)
     {
         var variant = Enum.Parse<Variant>(scenario);
-        var failed = new List<string>();
-        var cases = Games.Where(g => variant != Variant.TargetLeaves || g.Tree.Targets.Count > 0).ToArray();
-        foreach (var game in cases)
-            if (await Run(game, variant, byName: false) is { } failure) failed.Add($"{game.Card} line {game.Number}: {Cut(failure)}");
-        output.WriteLine($"{scenario}: {cases.Length} games on the definition route, {failed.Count} failed");
-        foreach (var failure in failed) output.WriteLine(failure);
-        failed.Should().BeEmpty();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var results = new List<(Game Game, string Result, string? Failure)>();
+        foreach (var game in Games)
+        {
+            // CR 115.1: without a target, there is no targeted object to remove before resolution.
+            if (variant == Variant.TargetLeaves && game.Tree.Targets.Count == 0)
+            {
+                results.Add((game, "no target (CR 115.1)", null));
+                continue;
+            }
+
+            var failure = await Run(game, variant, byName: false);
+            results.Add((game, failure is null ? "pass" : "fail", failure));
+        }
+        Report(scenario, results);
+        output.WriteLine($"{scenario} elapsed: {watch.Elapsed.TotalSeconds:F3}s");
+        results.Where(r => r.Failure is not null).Select(r => Case(r.Game, r.Failure!)).Should().BeEmpty();
     }
 
     /// <summary>Every card of the old route whose ability does what its line says, under each scenario and as a copy.</summary>

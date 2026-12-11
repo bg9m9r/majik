@@ -89,6 +89,7 @@ public static class AngrathsMaraudersFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Pirate });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -101,9 +102,9 @@ public static class AngrathsMaraudersFactory
         {
             replacements.Register<DamageIntent>(new DamageDoubleReplacement(
                 intent =>
-                    card.Zone == ZoneType.Battlefield
-                    && SourceControlledBy(intent, card.Controller)
-                    && TargetIsOpponentOrTheirPermanent(intent, card.Controller), source: card));
+                    abilitySource.Zone == ZoneType.Battlefield
+                    && SourceControlledBy(intent, abilitySource.Controller)
+                    && TargetIsOpponentOrTheirPermanent(intent, abilitySource.Controller), source: card));
         }
 
         return card;

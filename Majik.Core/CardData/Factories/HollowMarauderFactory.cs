@@ -113,6 +113,7 @@ public static class HollowMarauderFactory
         // from the embedded JSON.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // CR 117.7 — "This spell costs {1} less to cast for each creature
@@ -141,7 +142,7 @@ public static class HollowMarauderFactory
             async ctx =>
             {
                 if (etbTrigger == null) return;
-                await ResolveDiscardDrawAsync(ctx, owner, card, etbTrigger.ChosenTargets, opponentAgent).ConfigureAwait(false);
+                await ResolveDiscardDrawAsync(ctx, owner, abilitySource, etbTrigger.ChosenTargets, opponentAgent).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -192,7 +193,7 @@ public static class HollowMarauderFactory
     private static async ValueTask ResolveDiscardDrawAsync(
         ResolutionContext rc,
         Player owner,
-        Creature card,
+        Permanent card,
         IReadOnlyList<IReadOnlyList<object>> chosenTargets,
         IPlayerAgent? opponentAgent)
     {

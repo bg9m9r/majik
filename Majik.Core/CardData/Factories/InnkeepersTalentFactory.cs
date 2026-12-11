@@ -160,20 +160,13 @@ public static class InnkeepersTalentFactory
     /// counters is <see cref="ICounterPlacementIntent{TSelf}"/>'s
     /// <c>PutBy</c>; an opponent's, or one nobody names, is left alone.
     /// </summary>
-    private sealed class Doubler<TIntent>(Enchantment source)
+    private sealed class Doubler<TIntent>(Permanent source)
         : CounterAmountReplacement<TIntent>(source, CounterAmountChange.Twice)
         where TIntent : class, ICounterPlacementIntent<TIntent>
     {
         protected override bool Covers(TIntent intent) =>
             source.ClassState is { CurrentLevel: >= 3 }
             && source.Controller is { } you
-            && ReferenceEquals(PutBy(intent), you);
-
-        private static Player? PutBy(TIntent intent) => intent switch
-        {
-            CounterAddIntent permanent => permanent.PutBy,
-            PlayerCounterAddIntent player => player.PutBy,
-            _ => null,
-        };
+            && ReferenceEquals(intent.PutBy, you);
     }
 }

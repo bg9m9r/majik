@@ -208,8 +208,10 @@ public class StackResolver
         // the ORIGINAL card somewhere it shouldn't go. The copy already ran its
         // effects above; just let it leave the stack (it was Pop()'d before
         // resolution) and disappear.
-        if (spell is Majik.Core.Spells.Spell { IsCopy: true })
+        if (spell is Majik.Core.Spells.Spell { IsCopy: true } copy)
         {
+            if (copy.PermanentCopy is { } permanent)
+                await Tokens.TokenFactory.ResolvePermanentCopyAsync(permanent, copy, _zoneService, ctx).ConfigureAwait(false);
             return;
         }
 
@@ -244,8 +246,14 @@ public class StackResolver
         // bookkeeping and silently created limbo permanents.
         if (_zoneService != null && card.Owner != null)
         {
-            await _zoneService.MoveCardToAsync(card, destinationZone, ctx,
-                destinationZone == ZoneType.Battlefield ? spell.Controller : null)
+            // Rule 608.3c. Only resolving as an Aura spell specifies its target.
+            // A different effect moving a card from the stack follows Rule 303.4f/i.
+            var attachment = destinationZone == ZoneType.Battlefield && card is Permanent aura
+                && CurrentTypes.HasSubtype(aura, Cards.Types.CardSubtype.Aura)
+                ? AuraEntry.AttachedTo(spell is Spells.Spell targeted ? targeted.ChosenTargets.FirstOrDefault() : aura.Enchanted)
+                : null;
+            await _zoneService.MoveCardAsync(card, card.Zone, destinationZone, ctx,
+                destinationZone == ZoneType.Battlefield ? spell.Controller : null, auraEntry: attachment)
                 .ConfigureAwait(false);
         }
         else

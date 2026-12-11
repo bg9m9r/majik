@@ -1,12 +1,19 @@
 using System.Collections.Immutable;
 using Majik.Core.Abilities;
+using Majik.Core.CardData;
+using Majik.Core.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Keywords;
 using Majik.Core.Layers;
 using Majik.Core.Layers.Legacy;
 using Majik.Core.Targeting;
 
 namespace Majik.Core.Effects;
+
+// Rule 205.1a. When a copy exception sets card types, retain only subtypes
+// of those types unless the exception also sets the subtype.
+internal sealed record CopyTypeLine(ImmutableHashSet<CardType> Types, ImmutableHashSet<CardSubtype> RetainSubtypes);
 
 /// <summary>
 /// CR 707.9 — "…, except …": what a copy effect changes in the values it
@@ -19,14 +26,20 @@ namespace Majik.Core.Effects;
 /// <param name="AddSubtypes">The same for subtypes.</param>
 /// <param name="RemoveSupertypes">"It isn't legendary".</param>
 /// <param name="AddKeywords">"It has [keyword]" (CR 707.9a).</param>
+/// <param name="Colors">The colors the copy instruction sets, if any.</param>
+/// <param name="ManaCost">The mana cost the copy instruction sets. An empty string removes the mana cost.</param>
 public sealed record CopyExceptions(
     string? Name = null,
     (int Power, int Toughness)? PowerToughness = null,
     CardType[]? AddTypes = null,
     CardSubtype[]? AddSubtypes = null,
     CardSupertype[]? RemoveSupertypes = null,
-    string[]? AddKeywords = null)
+    string[]? AddKeywords = null,
+    ValueObjects.ManaColor[]? Colors = null,
+    string? ManaCost = null)
 {
+    internal CopyTypeLine? SetTypeLine { get; init; }
+
     internal CopySpec ApplyTo(CopySpec copied)
     {
         var values = copied.Values;
@@ -35,10 +48,13 @@ public sealed record CopyExceptions(
             Values = values with
             {
                 Name = Name ?? values.Name,
+                ManaCost = ManaCost ?? values.ManaCost,
+                Colors = Colors?.ToImmutableHashSet() ?? values.Colors,
                 Power = PowerToughness?.Power ?? values.Power,
                 Toughness = PowerToughness?.Toughness ?? values.Toughness,
-                Types = values.Types.Union(AddTypes ?? []),
-                Subtypes = values.Subtypes.Union(AddSubtypes ?? []),
+                Types = (SetTypeLine?.Types ?? values.Types).Union(AddTypes ?? []),
+                Subtypes = (SetTypeLine is { } line ? values.Subtypes.Intersect(line.RetainSubtypes) : values.Subtypes)
+                    .Union(AddSubtypes ?? []),
                 Supertypes = values.Supertypes.Except(RemoveSupertypes ?? []),
                 Abilities = values.Abilities.AddRange((AddKeywords ?? [])
                     .Where(k => !values.Abilities.Any(a => a.Def is AbilityDef.Keyword has && has.Name == k))
@@ -65,9 +81,40 @@ public sealed record CopyExceptions(
 /// </summary>
 public static class CopyEffects
 {
-    // The layer engine consumes only the characteristics. The runtime bundle owns the
-    // ability factory for tokens whose creation instruction supplied their abilities.
-    internal sealed record Snapshot(CopySpec Spec, Func<Permanent, Players.Player, IEnumerable<IAbility>>? TokenAbilities = null);
+    // The layer consumes Spec. Its winning effect carries the printed build or the
+    // instruction that creates the intrinsic abilities of a token or an assembled permanent.
+    internal sealed record Snapshot(CopySpec Spec, IPrintedCardBuild? PrintedBuild = null,
+        Func<Permanent, Players.Player, IEnumerable<IAbility>>? CreateAbilities = null)
+    {
+        // CR 707.8a: a token created as a copy of a physical double-faced object can turn over.
+        internal bool? BackFaceUp { get; init; }
+        internal bool SameOnBothFaces { get; init; }
+        internal ImmutableArray<CopyExceptions> FaceExceptions { get; init; } = [];
+
+        internal Snapshot Apply(CopyExceptions except) => this with
+        {
+            Spec = except.ApplyTo(Spec) with { Faces = Spec.Faces?.WithExceptions(except) },
+            FaceExceptions = BackFaceUp.HasValue ? FaceExceptions.Add(except) : [],
+        };
+    }
+
+    private sealed record BackFaceBuild(IPrintedCardBuild Front) : IPrintedCardBuild
+    {
+        public ICard Build(Players.Player owner, Game.GameServices services)
+        {
+            var front = (Card)Front.Build(owner, services);
+            if (front.MdfcState?.CastableBackFace is { } face)
+            {
+                var back = (Card)face.BuildCard(owner, services.Replacements);
+                back.PrintedDefinition = front.PrintedDefinition;
+                back.PrintedBuild = this;
+                return back;
+            }
+            var card = (Permanent)front;
+            card.MdfcState!.TurnBackFaceUpToEnter();
+            return card;
+        }
+    }
 
     /// <summary>
     /// <paramref name="target"/> becomes a copy of <paramref name="source"/>
@@ -95,25 +142,12 @@ public static class CopyEffects
 
         // CR 712.4, 306.5b — a copy of a transforming card with a planeswalker
         // back face up needs that face's loyalty body and loyalty abilities.
-        var backFace = copied.Spec.LoyaltyBackFace;
         // Rule 306.5b: the entering copy also needs the printed loyalty of a planeswalker front.
-        var loyalty = backFace?.Loyalty ?? (tracking == ObjectTracking.NextBattlefieldObject ? source.PrintedLoyalty : null);
-        if (loyalty is { } startingLoyalty && target is not Planeswalker)
+        var loyalty = copied.Spec.BackFaceLoyalty ?? (tracking == ObjectTracking.NextBattlefieldObject ? source.PrintedLoyalty : null);
+        if (loyalty is { } startingLoyalty && target is not Planeswalker && copied.Spec.Values.Types.Contains(CardType.Planeswalker))
         {
             gifts.Add(() => target.SetTransientLoyalty(startingLoyalty),
                 () => target.SetTransientLoyalty(target.UpBackFace?.Loyalty));
-
-            // CR 707.2, 606 — bound to the copy, so "[+1]" raises its loyalty.
-            var controller = target.Controller ?? target.Owner;
-            if (controller != null && backFace?.OracleText is { Length: > 0 } loyaltyText)
-            {
-                foreach (var loyaltyAbility in
-                    Majik.Core.CardData.OracleLoyaltyAbilityBinder.RebindOracleText(
-                        target, loyaltyText, controller))
-                {
-                    gifts.Add(loyaltyAbility);
-                }
-            }
         }
 
         // CR 707.2 — the copied object's abilities are the copy's: a definition card's frames, bound to
@@ -121,28 +155,29 @@ public static class CopyEffects
         // in no game: there is nothing to bind an ability to.)
         if ((target.Controller ?? target.Owner) is not null)
         {
-            if (Majik.Core.Definitions.CopiedFace.DefinitionOf(copied.Spec.Origin) is { } definition)
+            if (copied.Spec.Faces is { } selected &&
+                (copied.PrintedBuild is CardDefinition || selected.IsRoom || selected.IsFlip || selected.Faces.Any(f => f.Abilities.Count > 0)))
             {
-                Majik.Core.Definitions.CopiedFace.Give(target, definition, gifts);
+                CopiedFace.Give(target, selected.IsRoom || selected.IsFlip ? selected with { Selection = FaceSelection.Both } : selected, gifts);
             }
-            else if (copied.Spec.Origin is { Length: > 0 } origin)
+            else
             {
-                // The static abilities and replacement effects its build registers, made for the copy.
-                CopiedRegistrations.Give(target, origin, gifts);
-            }
-            foreach (var ability in DefaultAbilityRebind(source, target, copied))
-            {
-                gifts.Add(ability);
+                var build = copied.PrintedBuild is { } printed ? CopiedRegistrations.Build(target, printed) : null;
+                foreach (var ability in BindAbilities(source, target, copied, build))
+                    gifts.Add(ability);
+                build?.Give(gifts);
             }
         }
 
-        return RegisterValues(effects, target, copied, expiresAtEndOfTurn, tracking, gifts);
+        // Becoming a copy changes this object's visible characteristics. It does not give it another face.
+        return RegisterValues(effects, target, copied with { BackFaceUp = null, SameOnBothFaces = false, FaceExceptions = [] },
+            expiresAtEndOfTurn, tracking, gifts);
     }
 
     /// <summary>The layer 1 effect that gives <paramref name="target"/> the copiable values <paramref name="copied"/>.</summary>
     internal static DefinedEffect RegisterValues(
         ContinuousEffectsService effects, Permanent target, Snapshot copied, bool expiresAtEndOfTurn, ObjectTracking tracking,
-        CopyGifts gifts)
+        CopyGifts gifts, Snapshot? otherFace = null)
     {
         var def = new ContinuousEffectDef(
             Selector.Source,
@@ -152,7 +187,10 @@ public static class CopyEffects
         {
             Copy = gifts,
         };
-        gifts.TokenAbilities = copied.TokenAbilities;
+        gifts.Values = copied;
+        if (otherFace is not null)
+            gifts.OtherFace = (otherFace, new ContinuousEffectDef(def.Affects,
+                [new LayerPart.Copy(OnCopier(otherFace.Spec, target))], def.Duration));
         gifts.Stamp(copy.Timestamp);
         target.ActiveEffects ??= effects;
         effects.Register(copy);
@@ -165,10 +203,13 @@ public static class CopyEffects
     /// copy of, else what its card prints on the face that is up (CR 712.8e).
     /// Never what another effect, a counter or damage did to it.
     /// </summary>
-    internal static Snapshot CopiableValuesOf(Permanent source, CopyExceptions? except = null)
+    internal static Snapshot CopiableValuesOf(Permanent source, CopyExceptions? except = null, ObjectRef? sourceObject = null)
     {
-        var snapshot = ReadSnapshot(source);
-        return except is null ? snapshot : snapshot with { Spec = except.ApplyTo(snapshot.Spec) };
+        // Rule 608.2h: a trigger still refers to the particular object that left, even after a return.
+        var snapshot = sourceObject is { } reference && reference != source.Ref
+            ? source.Memory?.Of(reference)?.Copiable ?? throw new InvalidOperationException($"Missing copiable values for departed object {reference}.")
+            : ReadSnapshot(source);
+        return except is null ? snapshot : snapshot.Apply(except);
     }
 
     private static Snapshot ReadSnapshot(Permanent source)
@@ -180,15 +221,21 @@ public static class CopyEffects
         {
             // The power and toughness abilities are bound to a bearer: the next
             // copy binds its own.
-            return new Snapshot(spec with
+            var active = copying.Copy?.ActiveValues ?? new Snapshot(spec);
+            if (active.BackFaceUp is null && source.MdfcState is { } physical && (physical.BackFaceCharacteristics is not null || source.PrintedDefinition?.Layout == Layout.ModalDfc))
+                active = active with { BackFaceUp = physical.IsBackFace, SameOnBothFaces = true };
+            return active with
             {
-                // CR 707.9b — the exceptions are copiable values of what is copied next.
-                ExceptionKeywords = [],
-                Values = spec.Values with
+                Spec = spec with
                 {
-                    Abilities = spec.Values.Abilities.RemoveAll(static a => a.Def is not AbilityDef.Keyword),
+                    // CR 707.9b — the exceptions are copiable values of what is copied next.
+                    ExceptionKeywords = [],
+                    Values = spec.Values with
+                    {
+                        Abilities = spec.Values.Abilities.RemoveAll(static a => a.Def is not AbilityDef.Keyword),
+                    },
                 },
-            }, copying.Copy?.TokenAbilities);
+            };
         }
 
         // "AttacksThisCombat" represents an instruction for this combat, outside the copiable values.
@@ -215,24 +262,20 @@ public static class CopyEffects
                 .Select(k => (k.Keyword, k.Arg!.Value)).ToImmutableArray(),
             DefinedPowerToughness = source.CharacteristicPowerToughness,
             PowerToughnessModifier = source.PowerToughnessModifier,
-            Origin = OriginOf(source),
-            LoyaltyBackFace = source is not Planeswalker && source.UpBackFace is { Loyalty: { } loyalty } back
-                ? (loyalty, back.OracleText) : null,
+            Enchant = source.PrintedSubtypes.Contains(CardSubtype.Aura) && CardData.AuraEnchant.Printed(source) is { } enchant
+                ? "Enchant " + enchant.Description["target ".Length..] : null,
+            Faces = Definitions.SelectedFaces.Physical(source),
+            BackFaceLoyalty = source is not Planeswalker ? source.UpBackFace?.Loyalty : null,
         };
-        return new Snapshot(printed, TokenAbilitiesOf(source));
-    }
-
-    /// <summary>
-    /// CR 707.2 — the card whose abilities a copy of <paramref name="source"/> has: the printed name
-    /// of the card its copiable values were taken from, which the game's card data and the factories
-    /// know. Null for an object that is no card of the pool (a token made from a spec, an object a
-    /// test builds), whose abilities are the ones on the object.
-    /// </summary>
-    internal static string? OriginOf(Permanent source)
-    {
-        if (source.IsFaceDown) return null;
-        if (source.IsToken) return source.CopiedCardName;
-        return source.Name;
+        var build = source.BackFaceOf?.PrintedBuild ?? source.PrintedBuild;
+        var doubleFaced = build is not null && (source.MdfcState?.BackFaceCharacteristics is not null
+            || source.PrintedDefinition?.Layout == Layout.ModalDfc && source.MdfcState is not null);
+        if (doubleFaced && source.MdfcState!.IsBackFace && build is not BackFaceBuild)
+            build = new BackFaceBuild(build!);
+        return new Snapshot(printed, build, IntrinsicAbilitiesOf(source))
+        {
+            BackFaceUp = doubleFaced ? source.MdfcState!.IsBackFace : null,
+        };
     }
 
     /// <summary>CR 707.2, 708.2a — the copiable values of a face-down
@@ -241,6 +284,9 @@ public static class CopyEffects
     {
         var values = (CreatureCharacteristics)ContinuousEffectsService.SeedPrintedCharacteristics(
             source, source.ActiveEffects?.GrantedAbilityObjects(source));
+        var anonymous = new PrintedFace("", "", new(values.Types), default, default, values.Power, values.Toughness);
+        var print = new CardDefinition("Face-down permanent", Layout.Normal,
+            Seq.Of(new FaceDef(anonymous, default)), "generated:face-down");
         return new CopySpec(new ObjectCharacteristics
         {
             Name = values.Name,
@@ -252,6 +298,7 @@ public static class CopyEffects
         })
         {
             KeywordValues = values.KeywordValues.ToImmutableArray(),
+            Faces = new SelectedFaces(print, FaceSelection.Front),
         };
     }
 
@@ -270,78 +317,81 @@ public static class CopyEffects
     }
 
     /// <summary>
-    /// CR 707.2 — the source's printed non-keyword activated and triggered
-    /// abilities, the input a rebind maps over. They are still bound to
-    /// <paramref name="source"/>: a rebind re-creates them bound to the copy.
+    /// CR 707.2 — the intrinsic ability objects on the visible face, including its loyalty
+    /// and static abilities. Keywords are represented in the copiable characteristics.
     /// </summary>
     public static IReadOnlyList<IAbility> RebindablePrintedAbilities(Permanent source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        if (source.IsFaceDown) return []; // Rule 708.2a.
+        if (source.IsFaceDown) return [];
         var current = source.ActiveEffects is { } service ? CopyGifts.Latest(service, source) : null;
         var fromCopy = current?.Copy?.Abilities;
         var granted = fromCopy is null ? source.ActiveEffects?.GrantedAbilityObjects(source) : null;
         return (fromCopy ?? source.Abilities)
             .Where(a => granted?.Contains(a) != true)
-            .Where(a => a is ManaAbility mana ? mana.RebuildFor is not null : a is ActivatedAbility or TriggeredAbility)
+            .Where(a => a is not KeywordAbility)
             .ToList();
     }
 
     // Rule 111.4: a token can have a creation instruction, or already-built abilities
     // such as the mana abilities of a Treasure. Freeze the latter before another copy covers it.
-    private static Func<Permanent, Players.Player, IEnumerable<IAbility>>? TokenAbilitiesOf(Permanent source)
+    private static Func<Permanent, Players.Player, IEnumerable<IAbility>>? IntrinsicAbilitiesOf(Permanent source)
     {
-        if (!source.IsToken || source.CopiedCardName is not null) return null;
+        if (source.PrintedBuild is not null) return null;
         if (source.TokenDefinition?.Abilities is { } make) return make;
         var abilities = RebindablePrintedAbilities(source);
-        return abilities.Count == 0 ? null : (target, player) => Rebind(abilities, target, player);
+        return abilities.Count == 0 ? null : (target, player) => BindPrinted(source, target, player,
+            Simulation.SimRebinder.ForCopiedAbility(source, target, source.Owner ?? player, player), abilities);
     }
 
     /// <summary>
-    /// CR 707.2 — the default ability rebind: re-creates
-    /// <see cref="RebindablePrintedAbilities"/> bound to the copy through
-    /// <see cref="ActivatedAbility.RebindTo"/> / <see cref="TriggeredAbility.RebindTo"/>.
-    /// Correct for an ability that refers only to its own source and controller
-    /// (the boundary is on the RebindTo methods).
+    /// CR 707.2, 607.5 — give a copy the abilities of the same printed build.
+    /// Links among its abilities and registrations belong to the new permanent.
     /// </summary>
     public static IEnumerable<IAbility> DefaultAbilityRebind(Permanent source, Permanent target)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
-        return DefaultAbilityRebind(source, target, CopiableValuesOf(source));
+
+        var copied = CopiableValuesOf(source);
+        // CopiedFace materializes definition frames directly on the target.
+        if (copied.PrintedBuild is CardDefinition) return [];
+        var build = copied.PrintedBuild is { } printed ? CopiedRegistrations.Build(target, printed) : null;
+        return BindAbilities(source, target, copied, build);
     }
 
-    private static IEnumerable<IAbility> DefaultAbilityRebind(Permanent source, Permanent target, Snapshot copied)
+    private static IEnumerable<IAbility> BindAbilities(Permanent source, Permanent target, Snapshot copied, CopiedRegistrations.BoundBuild? build)
     {
         var controller = target.Controller ?? target.Owner
             ?? throw new InvalidOperationException("Copy target has no controller/owner to rebind abilities to.");
+        if (source.IsFaceDown) return [];
+        if (build is not null) return BindPrinted(build.Printed, target, controller, build.Binding);
 
-        if (copied.TokenAbilities is { } makeAbilities)
-            return makeAbilities(target, controller).Where(a => a is not KeywordAbility);
-        var fromDefinition = Majik.Core.Definitions.CopiedFace.DefinitionOf(copied.Spec.Origin) is not null;
-        IEnumerable<IAbility> printed = RebindablePrintedAbilities(source);
-        // A frame of a definition is copied as the frame, by the face it came from.
-        if (fromDefinition)
-            printed = printed.Where(a => a is not ActivatedAbility { Definition: Majik.Core.Definitions.FrameDef });
-        return Rebind(printed, target, controller);
+        if (copied.CreateAbilities is { } make)
+            return make(target, controller).Where(a => a is not KeywordAbility);
+
+        return BindPrinted(source, target, controller,
+            Simulation.SimRebinder.ForCopiedAbility(source, target, source.Owner ?? controller, controller));
     }
 
-    private static IEnumerable<IAbility> Rebind(IEnumerable<IAbility> abilities, Permanent target, Players.Player controller)
+    internal static IEnumerable<IAbility> BindPrinted(Permanent source, Permanent target, Players.Player controller,
+        Simulation.SimRebinder binding, IEnumerable<IAbility>? printed = null)
     {
-        foreach (var ability in abilities)
+        var otherKind = !source.GetType().IsInstanceOfType(target);
+        foreach (var ability in printed ?? RebindablePrintedAbilities(source))
         {
-            switch (ability)
+            // Legacy rebuilders can construct an equivalent ability when their graph
+            // cannot be rebound. Every other binding must succeed (Rule 707.2).
+            var canRebuild = ability is ManaAbility { RebuildFor: not null } or ActivatedAbility { RebindSafe: true };
+            var copy = binding.TryCopy(ability, otherKind && canRebuild);
+            switch (copy)
             {
-                case ManaAbility { RebuildFor: { } rebuild }:
-                    yield return rebuild(target, controller);
-                    break;
-                case ActivatedAbility aa:
-                    yield return aa.RebindTo(target, controller);
-                    break;
-                case TriggeredAbility ta:
-                    yield return ta.RebindTo(target, controller);
-                    break;
+                case TriggeredAbility trigger: trigger.StartAsCopiedAbility(); break;
+                case ActivatedAbility activated: activated.StartAsCopiedAbility(); break;
             }
+            if (copy is not null) yield return copy;
+            else if (ability is ManaAbility { RebuildFor: { } rebuild }) yield return rebuild(target, controller);
+            else if (ability is ActivatedAbility { RebindSafe: true } safe) yield return safe.RebindTo(target, controller);
         }
     }
 }

@@ -27,13 +27,14 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("pay-and-tap-for-mana")]
 public sealed class PaidManaLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
     {
     };
 
-    public static readonly LineFamily Family = new(new PayAndTapForManaFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("pay-and-tap-for-mana");
 
     private static readonly string[] Colors = ["W", "U", "B", "R", "G"];
 
@@ -94,7 +95,7 @@ public sealed class PaidManaLinesInAGameTests
                 .Select(a => a.ManaGenerated).Should().BeEquivalentTo(choices.Select(ManaCost.Parse),
                     $"{name} adds {printed} for {{1}} and nothing else for a cost");
             var free = card.Abilities.OfType<ManaAbility>().Where(a => a.ExtraCost is null && !a.HasAdditionalCost).ToList();
-            var freeLines = TapForManaLinesInAGameTests.All.Where(l => l.Card == name).SelectMany(l => l.Options).ToList();
+            var freeLines = TapForManaLinesInAGameTests.Family.LinesOf(name).SelectMany(l => TapForManaFamily.OptionsOf(l.Parameters)).ToList();
             free.Select(a => a.ManaGenerated).Should().BeEquivalentTo(freeLines.Select(ManaCost.Parse),
                 $"{name} prints {(freeLines.Count == 0 ? "no \"{T}: Add\" without a mana cost" : "\"{T}: Add\" for " + string.Join(", ", freeLines) + " only")}");
         }

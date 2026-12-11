@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
@@ -18,7 +19,7 @@ namespace Majik.Core.Api.Tests.Families;
 
 /// <summary>
 /// #4927 — every card of the pool that prints a line the amass, adapt,
-/// populate or exert family reads (<see cref="KeywordActionFamilies.Read"/>)
+/// populate or exert family reads (<see cref="KeywordActionLineFamily"/>)
 /// is played in a real game, and the line must run the family's action with
 /// the printed parameters: the printed creature type and number, the printed
 /// cost and nothing less, only when its trigger says. This is what lets the
@@ -37,6 +38,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily(F.Amass, F.Adapt, F.Populate, F.Exert)]
 public sealed class ArmyTokenAndExertLinesInAGameTests
 {
     private static readonly string[] Families = [F.Amass, F.Adapt, F.Populate, F.Exert];
@@ -74,33 +76,32 @@ public sealed class ArmyTokenAndExertLinesInAGameTests
         ["Battlefield Scavenger"] = game => game.Script(game.Alice).QueueYesNo(false),
     };
 
+    /// <summary>The families of the four actions.</summary>
+    public static readonly IReadOnlyList<KeywordActionLineFamily> ArmyFamilies =
+        [.. FamilyRegistry.LineFamilies.OfType<KeywordActionLineFamily>().Where(f => Families.Contains(f.Name))];
+
     /// <summary>Whether every other line of a card built from its text has
-    /// its proof, so that this proof's lines complete the card's record.</summary>
+    /// its proof (a family of these four, or a <c>[Validates]</c> test), so
+    /// that this proof's lines complete the card's record.</summary>
     private static bool TheRestIsProved(CardEntity row, ISet<(string Card, int Line)> attributed) =>
         Records.Lines(row).Where(l => l.Line > 0).All(l =>
-            F.Read(l.Text) is { } action && Covers(action.Family) || attributed.Contains((row.Name, l.Line)));
+            ArmyFamilies.Any(f => f.Reads(row, l.Text)) || attributed.Contains((row.Name, l.Line)));
 
-    private static readonly Lazy<IReadOnlyList<KeywordActionLinesInAGameTests.FamilyLine>> Found = new(() =>
-    {
-        var attributed = Records.Attributed().Select(a => a.Item1).ToHashSet();
-        return EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue)
-            .Where(row => F.All.Where(Covers).Any(f => row.ScryfallKeywords.Contains(f.ScryfallKeyword, StringComparer.OrdinalIgnoreCase)))
-            .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
-            .Where(row => EmbeddedCardRepository.HasFactory(row.Name) || TheRestIsProved(row, attributed))
-            .SelectMany(row => Records.Lines(row).Where(l => l.Line > 0)
-                .Select(l => F.Read(l.Text) is { } action && Covers(action.Family)
-                    ? new KeywordActionLinesInAGameTests.FamilyLine(row.Name, l.Line, action) : null)
-                .OfType<KeywordActionLinesInAGameTests.FamilyLine>())
-            .OrderBy(f => f.Card, StringComparer.Ordinal).ThenBy(f => f.Line)
-            .ToList();
-    });
+    private static readonly Lazy<ISet<(string Card, int Line)>> Attributed = new(() => Records.Attributed().Select(a => a.Item1).ToHashSet());
+
+    /// <summary>The cards this proof plays: the ones that print the action's keyword and that are
+    /// built from a factory or from their text with every other line proved.</summary>
+    private static bool Selects(CardEntity row) =>
+        ArmyFamilies.Any(f => row.ScryfallKeywords.Contains(f.Action.ScryfallKeyword, StringComparer.OrdinalIgnoreCase))
+        && (EmbeddedCardRepository.HasFactory(row.Name) || TheRestIsProved(row, Attributed.Value));
+
+    private static readonly Lazy<IReadOnlyList<KeywordActionLinesInAGameTests.FamilyLine>> Found = new(() => ArmyFamilies
+        .SelectMany(f => f.All().Select(l => new KeywordActionLinesInAGameTests.FamilyLine(l.Card, l.Line, f.ReadAction(l.Text)!)))
+        .OrderBy(f => f.Card, StringComparer.Ordinal).ThenBy(f => f.Line)
+        .ToList());
 
     /// <summary>Every line of a playable card that one of the four families reads.</summary>
     public static IReadOnlyList<KeywordActionLinesInAGameTests.FamilyLine> All => Found.Value;
-
-    /// <summary>The lines this proof claims, as a done record cites them.</summary>
-    public static IEnumerable<((string Card, int Line), string Citation)> Claims() =>
-        All.Where(f => !NotYet.ContainsKey(f.Card)).Select(f => ((f.Card, f.Line), f.Action.Citation));
 
     public static TheoryData<string, int> Lines()
     {

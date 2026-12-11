@@ -108,6 +108,7 @@ public static class VampireHexmageFactory
         // — the keyword marker + activated ability are layered on here.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.7 — First strike. Marker keyword read by CombatAbilities
         // during combat damage assignment.
@@ -132,11 +133,11 @@ public static class VampireHexmageFactory
                 // CR 701.16a — route through the bus-aware Fx.Sacrifice overload
                 // when a bus is wired so PermanentSacrificedEvent fires; bus-less
                 // = move only. Idempotent guard against stale activations.
-                if (card.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    var controller = card.Controller ?? owner;
-                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(card);
-                    else Primitives.Fx.Sacrifice(card);
+                    var controller = abilitySource.Controller ?? owner;
+                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(abilitySource);
+                    else Primitives.Fx.Sacrifice(abilitySource);
                 }
 
                 if (removeAbility == null) return;

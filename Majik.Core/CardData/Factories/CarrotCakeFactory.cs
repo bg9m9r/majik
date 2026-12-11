@@ -62,11 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///   creates the Rabbit token via
 ///   <see cref="TokenFactory.CreateOnBattlefield(TokenFactory.TokenSpec, Player, ZoneService?)"/>
 ///   (1/1 white, Rabbit subtype — CR 111.4 token characteristics), then scries
-///   1 (CR 701.20) through the same path as <c>ScrySelfEffectDef</c> — peek the
-///   top card, prompt the controller's live agent off the
-///   <see cref="ResolutionContext"/> (falling back to the
-///   <see cref="AgentRegistry"/>, then all-to-bottom), and commit via
-///   <see cref="Fx.Scry"/>.
+///   1 through <see cref="ScryAction.RunAsync"/> (CR 701.22).
 /// - <b>{2}, {T}, Sacrifice this artifact: You gain 3 life</b> activated
 ///   ability (CR 602.1) — same Food sac-for-life shape as Gingerbrute /
 ///   Witch's-Oven-family Food tokens. Costs: <see cref="Costs.Mana"/>(\"{2}\"),
@@ -93,7 +89,7 @@ public static class CarrotCakeFactory
     /// <summary>Life gained by the {2},{T},Sacrifice ability.</summary>
     public const int LifeGain = 3;
 
-    /// <summary>Scry amount on the enter / sacrifice trigger (CR 701.20).</summary>
+    /// <summary>Scry amount on the enter / sacrifice trigger (CR 701.22).</summary>
     public const int ScryAmount = 1;
 
     /// <summary>
@@ -125,6 +121,7 @@ public static class CarrotCakeFactory
             CardName, PrintedManaCost,
             supertypes: Array.Empty<CardSupertype>(),
             subtypes: new[] { CardSubtype.Food });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -170,7 +167,7 @@ public static class CarrotCakeFactory
             $"{CardName}: you gain {LifeGain} life",
             () =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 Fx.GainLife(controller, LifeGain);
             });
 
@@ -198,19 +195,19 @@ public static class CarrotCakeFactory
     /// of <see cref="Triggers.OnAnyPlayerSacrifices"/> /
     /// <see cref="Triggers.OnOpponentSacrifices"/>.
     /// </summary>
-    private static ITriggerCondition OnYouSacrificeThis(Artifact card) =>
+    private static ITriggerCondition OnYouSacrificeThis(Permanent card) =>
         new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
             ReferenceEquals(e.SacrificedCard, card)
             && ReferenceEquals(e.SacrificingPlayer, card.Controller ?? card.Owner));
 
     /// <summary>
     /// The shared resolve effect for both triggers: create a 1/1 white Rabbit
-    /// creature token (CR 111.4) and scry 1 (CR 701.20). A fresh
+    /// creature token (CR 111.4) and scry 1 (CR 701.22). A fresh
     /// <see cref="IEffect"/> instance per trigger keeps the two abilities
     /// independent.
     /// </summary>
     private static IEffect BuildEnterOrSacrificeEffect(
-        Artifact card, ZoneService? zoneService) =>
+        Permanent card, ZoneService? zoneService) =>
         new Effect(
             $"{CardName}: create a 1/1 white Rabbit creature token and scry {ScryAmount}",
             async ctx =>
@@ -230,33 +227,7 @@ public static class CarrotCakeFactory
                     controller,
                     ResolvingGame.Zones(ctx, zoneService));
 
-                // CR 701.20 — scry 1.
-                await ScryOneAsync(controller, ctx).ConfigureAwait(false);
+                // CR 701.22 — scry 1.
+                await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
             });
-
-    /// <summary>
-    /// Scry 1 (CR 701.20). Peek the top card, prompt the controller's live
-    /// agent off the resolution context (then the registry, then all-to-bottom),
-    /// and commit. Mirrors <c>ScrySelfEffectDef</c> / Rabbit Response exactly.
-    /// </summary>
-    private static async ValueTask ScryOneAsync(Player controller, ResolutionContext ctx)
-    {
-        var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(controller))
-        {
-            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked, ctx.Ct)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            decision = new ScryAction.ScryDecision(
-                ToBottom: peeked.ToList(),
-                TopOrder: Array.Empty<ICard>());
-        }
-
-        Fx.Scry(controller, ScryAmount, decision);
-    }
 }

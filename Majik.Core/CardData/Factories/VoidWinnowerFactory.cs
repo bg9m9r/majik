@@ -68,12 +68,13 @@ public static class VoidWinnowerFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner);
+        Permanent source = card;
         ctx.RestrictCastingWhileOnBattlefield(card, () =>
         {
-            var cast = new EvenManaValueCastRestrictionEffect(card, s.EventBus,
-                () => s.Players().Where(p => !ReferenceEquals(p, CardBuildContext.ControllerOf(card))).ToList());
+            var cast = new EvenManaValueCastRestrictionEffect(source, s.EventBus,
+                () => s.Players().Where(p => !ReferenceEquals(p, CardBuildContext.ControllerOf(source))).ToList());
             cast.Attach();
-            var block = CannotBlock(card);
+            var block = CannotBlock(source);
             s.Effects.Register(block);
             return () =>
             {
@@ -144,7 +145,7 @@ public static class VoidWinnowerFactory
         return card;
     }
 
-    private static DefinedStaticEffect CannotBlock(Creature card) => RuleEffects.StaticCant(
+    private static DefinedStaticEffect CannotBlock(Permanent card) => RuleEffects.StaticCant(
         card,
         CombatRestriction.CannotBlock,
         c =>

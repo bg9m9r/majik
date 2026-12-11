@@ -69,6 +69,7 @@ public static class MurderousRedcapFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Assassin });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -81,7 +82,7 @@ public static class MurderousRedcapFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(
             $"{CardName}: deal {EtbDamage} damage to any target",

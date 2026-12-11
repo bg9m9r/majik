@@ -38,6 +38,22 @@ public class ThreeSeatAnOpponentTests
     private Player[] Everyone => [Alice, Bob, Carol];
     private Player[] Opponents => [Bob, Carol];
 
+    [Fact]
+    [ThreeSeatProof("Vorinclex, Monstrous Raider", 3, An)]
+    public async Task Vorinclex_HalvesCountersPutByEitherOpponent()
+    {
+        _game.Enter(Alice, "Vorinclex, Monstrous Raider");
+        foreach (var player in Everyone)
+        {
+            _game.Enter(player, "Whirler Virtuoso");
+            await _game.ResolveAsync();
+        }
+
+        Alice.EnergyCounters.Should().Be(6);
+        Bob.EnergyCounters.Should().Be(1);
+        Carol.EnergyCounters.Should().Be(1);
+    }
+
     private void GiveLibrary(Player player, int cards, string name = "Island")
     {
         for (var i = 0; i < cards; i++) _game.Place(player, name, ZoneType.Library);

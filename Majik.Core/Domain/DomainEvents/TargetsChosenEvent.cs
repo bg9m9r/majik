@@ -24,10 +24,15 @@ public class TargetsChosenEvent : GameEvent
     /// </summary>
     public IReadOnlyList<ITarget> Targets { get; }
 
-    internal TargetsChosenEvent(IStackObject stackObject, IEnumerable<ITarget> targets)
+    // A repeated activation can share its ability object with an earlier stack entry.
+    internal IStackObject TargetingEntry { get; }
+
+    internal TargetsChosenEvent(IStackObject stackObject, IEnumerable<ITarget> targets, Guid? entryId = null)
         : base()
     {
         StackObject = stackObject ?? throw new ArgumentNullException(nameof(stackObject));
+        TargetingEntry = entryId is { } id && stackObject is not Spells.ISpell
+            ? new StackEntry(stackObject, id) : stackObject;
         Targets = targets?.ToList().AsReadOnly() ?? throw new ArgumentNullException(nameof(targets));
     }
 }

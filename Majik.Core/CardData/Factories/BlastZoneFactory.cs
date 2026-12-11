@@ -149,6 +149,7 @@ public static class BlastZoneFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -172,7 +173,7 @@ public static class BlastZoneFactory
             $"{CardName}: add X charge counters ({{X}}{{X}}, {{T}})",
             ctx =>
             {
-                if (land.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                if (abilitySource.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 // Read the activation-time X off the live context
                 // (ResolutionContext.ChosenX, threaded from
                 // ActivatedAbility.ChosenX). Null/none → 0 (pay {0}{0}{T} for no
@@ -180,7 +181,7 @@ public static class BlastZoneFactory
                 // the routed prod build (#2551 land cleanup).
                 var x = ctx.ChosenX ?? 0;
                 if (x <= 0) return ValueTask.CompletedTask;
-                CountersService.Add(land, CounterType.Charge, x);
+                CountersService.Add(abilitySource, CounterType.Charge, x);
                 return ValueTask.CompletedTask;
             });
 
@@ -217,7 +218,7 @@ public static class BlastZoneFactory
                 // CR 121.2). We pay the cost effectively before reading,
                 // mirroring Engineered Explosives' "sample target then
                 // sac" order.
-                var target = ctx.SourceView(land).Status.Counters.Count(CounterType.Charge);
+                var target = ctx.SourceView(abilitySource).Status.Counters.Count(CounterType.Charge);
 
                 // Sacrifice payment is a no-op stub at the engine level —
                 // move Blast Zone to its owner's graveyard here so SBAs +
@@ -227,17 +228,17 @@ public static class BlastZoneFactory
                 // PermanentSacrificedEvent (CR 701.16a); the live activation
                 // path already moved + published via the sac cost, so this
                 // no-ops there (single publish either way).
-                if (land.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(land))
+                if (abilitySource.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(abilitySource))
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(land);
+                        Fx.Sacrifice(abilitySource);
                     }
                     else
                     {
-                        owner.Zones.Battlefield.RemoveCard(land);
-                        owner.Zones.Graveyard.AddCard(land);
-                        land.SetZone(ZoneType.Graveyard);
+                        owner.Zones.Battlefield.RemoveCard(abilitySource);
+                        owner.Zones.Graveyard.AddCard(abilitySource);
+                        abilitySource.SetZone(ZoneType.Graveyard);
                     }
                 }
 

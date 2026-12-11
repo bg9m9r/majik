@@ -221,6 +221,7 @@ public sealed class CharacteristicSetGuardTests
         { "you control one", ObjectFilter.YouControlA(Creatures), (int)(CharacteristicSet.Types | CharacteristicSet.Controller) },
         { "attached to the source", ObjectFilter.AttachedToSource, (int)(CharacteristicSet.None) },
         { "the source is attached", ObjectFilter.SourceAttached, (int)(CharacteristicSet.None) },
+        { "unspent green below a threshold", ObjectFilter.UnspentBelow(ManaColor.Green, 2), (int)CharacteristicSet.None },
         { "your devotion is below", ObjectFilter.YourDevotionBelow(1, ManaColor.White), (int)(CharacteristicSet.ManaCost | CharacteristicSet.Controller) },
     };
 
@@ -286,6 +287,7 @@ public sealed class CharacteristicSetGuardTests
             { "a number", Quantity.Of(3), (int)(CharacteristicSet.None) },
             { "a count", creatures, (int)(CharacteristicSet.Types) },
             { "card types among", Quantity.CardTypesAmong(Selector.Permanents(ObjectFilter.Is(CardSubtype.Elf))), (int)(CharacteristicSet.Subtypes | CharacteristicSet.Types) },
+            { "your unspent green", Quantity.Unspent(ManaColor.Green), (int)CharacteristicSet.None },
             { "your life", Quantity.YourLife, (int)(CharacteristicSet.None) },
             { "counters on the source", Quantity.CountersOnSource(CounterType.Charge), (int)(CharacteristicSet.None) },
             { "by counters on the source", Quantity.ByCountersOnSource(CounterType.Level, [(0, 1, 2)]), (int)(CharacteristicSet.None) },

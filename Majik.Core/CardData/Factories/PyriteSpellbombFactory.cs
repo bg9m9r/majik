@@ -87,6 +87,7 @@ public static class PyriteSpellbombFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var spellbomb = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = spellbomb;
         spellbomb.SetOwner(owner);
         spellbomb.SetController(owner);
 
@@ -111,7 +112,7 @@ public static class PyriteSpellbombFactory
                     Fx.DealDamageAny(target, 2);
                 }
 
-                SacrificeSelf(spellbomb, owner);
+                SacrificeSelf(abilitySource, owner);
             });
 
         damageAbility = new ActivatedAbility(
@@ -137,7 +138,7 @@ public static class PyriteSpellbombFactory
             "Pyrite Spellbomb: draw a card + sac self",
             () =>
             {
-                SacrificeSelf(spellbomb, owner);
+                SacrificeSelf(abilitySource, owner);
                 Fx.DrawCards(owner, 1);
             });
 
@@ -161,7 +162,7 @@ public static class PyriteSpellbombFactory
     /// owner's graveyard. Idempotent — no-op if already off the
     /// battlefield. Mirrors the closure used by Aether / Nihil Spellbomb.
     /// </summary>
-    private static void SacrificeSelf(Artifact spellbomb, Player owner)
+    private static void SacrificeSelf(Permanent spellbomb, Player owner)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
         owner.Zones.Battlefield.RemoveCard(spellbomb);

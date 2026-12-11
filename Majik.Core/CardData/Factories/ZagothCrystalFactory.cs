@@ -72,6 +72,7 @@ public static class ZagothCrystalFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var crystal = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = crystal;
 
         // {T}: Add {B}, {G}, or {U}. CR 605.1 — mana abilities don't use the
         // stack; the colour choice is made by activating the matching slot.
@@ -81,7 +82,7 @@ public static class ZagothCrystalFactory
                 source: crystal,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(pip),
-                canActivateCheck: () => !crystal.IsTapped));
+                canActivateCheck: () => !abilitySource.IsTapped));
         }
 
         // Cycling {2}. CR 702.32 — "{2}, Discard this card: Draw a card."

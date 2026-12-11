@@ -87,7 +87,7 @@ public sealed class CharacteristicsInAGameTests
             .Concat(Majik.Core.Api.Tests.DeckValidation.DeckValidation.Attributed().Select(a => a.Item1.Card))
             .Concat(ImplementedCardNames.InlineFallbackNames)
             .Concat(OnlyLineZero)
-            .Concat(Majik.Core.Api.Tests.Families.FamilyProofs.CardsMadeOfFamilies())
+            .Concat(Majik.Core.Api.Tests.Families.FamilyRegistry.CardsMadeOfFamilies())
             .Concat(Majik.Core.Api.Tests.Families.FamilyCards.WithoutRulesText().Select(c => c.Name))
             .Distinct().OrderBy(c => c, StringComparer.Ordinal).ToList();
 
@@ -156,7 +156,7 @@ public sealed class CharacteristicsInAGameTests
         var card = t.In(t.Alice, ZoneType.Hand, printed.Name);
         // A card whose own ability changes its characteristics off the
         // battlefield (Grist, #4171) shows them in hand too.
-        if (printed.OffBattlefield is not null)
+        if (printed.OffBattlefield is not null || printed.IsFlip)
             Matches(t.Facade.GetStateFor(t.Alice.Id)!.Players.Single(p => p.Id == t.Alice.Id).Hand.Cards.Single(c => c.InstanceId == card.InstanceId),
                 printed, stackX: null, where: "in hand");
         var x = printed.XSymbols > 0 ? 1 : (int?)null;
@@ -582,6 +582,7 @@ public sealed class CharacteristicsInAGameTests
     {
         /// <summary>A split card's halves (CR 709.1); null for any other card.</summary>
         public IReadOnlyList<Printed>? Faces { get; init; }
+        public bool IsFlip { get; init; }
 
         /// <summary>The creature body its own Oracle text gives it outside the battlefield; null for most cards.</summary>
         public OffBattlefieldBody? OffBattlefield { get; init; }
@@ -600,6 +601,18 @@ public sealed class CharacteristicsInAGameTests
 
         public static Printed Of(CardEntity e)
         {
+            // CR 710.2. Only the top half is a spell and enters with the unflipped characteristics.
+            if (e.Layout == "flip" && e.Faces is [var top, _])
+                return Face(top.Name, top.ManaCost ?? "", top.TypeLine ?? "", new CardEntity
+                {
+                    Cmc = e.Cmc,
+                    Colors = top.Colors is { } colors ? JsonSerializer.Serialize(colors) : e.Colors,
+                    OracleText = top.OracleText,
+                    Power = top.Power,
+                    Toughness = top.Toughness,
+                    Loyalty = top.Loyalty,
+                }) with { IsFlip = true };
+
             if (!e.Name.Contains(" // ", StringComparison.Ordinal))
                 return Face(e.Name, e.ManaCost ?? "", e.TypeLine, e);
 

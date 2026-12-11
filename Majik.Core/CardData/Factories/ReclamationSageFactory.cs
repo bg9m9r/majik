@@ -92,6 +92,7 @@ public static class ReclamationSageFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Shaman });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -111,7 +112,7 @@ public static class ReclamationSageFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: destroy target artifact or enchantment",
-            rc => ResolveDestroy(card, rc.You(card), etb));
+            rc => ResolveDestroy(abilitySource, rc.You(abilitySource), etb));
 
         etb = new TriggeredAbility(
             source: card,
@@ -160,7 +161,7 @@ public static class ReclamationSageFactory
     /// on the battlefield (CR 608.2b) before destroying (CR 701.7).
     /// </summary>
     private static void ResolveDestroy(
-        Creature sage,
+        Permanent sage,
         Player owner,
         TriggeredAbility? etb)
     {

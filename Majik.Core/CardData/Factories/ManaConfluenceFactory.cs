@@ -66,6 +66,7 @@ public static class ManaConfluenceFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         // {T}, Pay 1 life: Add one mana of any color.
         //   Five ManaAbility instances (one per WUBRG) — same any-colour
@@ -84,8 +85,8 @@ public static class ManaConfluenceFactory
                 manaGenerated: mana,
                 canActivateCheck: () =>
                 {
-                    if (land.IsTapped) return false;
-                    var controller = land.Controller ?? owner;
+                    if (abilitySource.IsTapped) return false;
+                    var controller = abilitySource.Controller ?? owner;
                     return Majik.Core.Rules.LifePayment.CanPay(controller, 1);
                 },
                 additionalCostPayer: ManaAbilityCosts.PayLife(1)));

@@ -104,6 +104,7 @@ public static class FellwarStoneFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var stone = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = stone;
 
         // ----------------------------------------------------------------
         // {T}: Add one mana of any color that a land an opponent controls
@@ -122,9 +123,9 @@ public static class FellwarStoneFactory
                 source: stone,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(thisColor),
-                canActivateCheck: () => !stone.IsTapped
-                                        && stone.Zone == ZoneType.Battlefield
-                                        && OpponentCanProduce(stone, allPlayersResolver, thisColor)));
+                canActivateCheck: () => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield
+                                        && OpponentCanProduce(abilitySource, allPlayersResolver, thisColor)));
         }
 
         return stone;
@@ -138,7 +139,7 @@ public static class FellwarStoneFactory
     /// live on every legality check.
     /// </summary>
     private static bool OpponentCanProduce(
-        Artifact stone,
+        Permanent stone,
         Func<IReadOnlyList<Player>>? allPlayersResolver,
         string colorSymbol)
     {

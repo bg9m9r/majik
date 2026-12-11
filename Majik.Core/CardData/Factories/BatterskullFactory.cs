@@ -88,14 +88,15 @@ public static class BatterskullFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var owner = ctx.Owner;
         var card = Create(owner);
+        Permanent source = card;
 
         // "Equipped creature gets +4/+4 and has vigilance and lifelink."
         // (CR 611.3a, 613.1f, 613.4c). The effects read card.AttachedTo when
         // they apply, so re-equipping moves them.
-        ctx.ContinuousEffectWhileOnBattlefield(card, () => PtEffects.AttachedBoost(card, power: 4, toughness: 4));
+        ctx.ContinuousEffectWhileOnBattlefield(card, () => PtEffects.AttachedBoost(source, power: 4, toughness: 4));
         foreach (var keyword in new[] { "Vigilance", "Lifelink" })
         {
-            ctx.ContinuousEffectWhileOnBattlefield(card, () => AbilityEffects.AttachedHas(card, GrantedAbility.Keyword(keyword)));
+            ctx.ContinuousEffectWhileOnBattlefield(card, () => AbilityEffects.AttachedHas(source, GrantedAbility.Keyword(keyword)));
         }
         return card;
     }
@@ -110,6 +111,7 @@ public static class BatterskullFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -128,7 +130,7 @@ public static class BatterskullFactory
             rc =>
             {
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
-                var ctrl = rc.You(card);
+                var ctrl = rc.You(abilitySource);
 
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Germ",
@@ -140,7 +142,7 @@ public static class BatterskullFactory
                 var germ = TokenFactory.CreateOnBattlefield(spec, ctrl, ResolvingGame.Zones(rc, null));
                 // CR 702.92a — the Germ is created even if the Equipment has left; it
                 // is attached only if the Equipment is still on the battlefield.
-                if (card.Zone == ZoneType.Battlefield) card.AttachTo(germ);
+                if (abilitySource.Zone == ZoneType.Battlefield) abilitySource.AttachTo(germ);
             });
 
         var livingWeaponTrigger = new TriggeredAbility(
@@ -164,8 +166,8 @@ public static class BatterskullFactory
             $"{CardName}: return to owner's hand",
             ctx =>
             {
-                if (!ctx.SourceIsStillThatPermanent(card)) return;
-                var holder = card.Controller ?? owner;
+                if (!ctx.SourceIsStillThatPermanent(abilitySource)) return;
+                var holder = abilitySource.Controller ?? owner;
 
                 // CR 704.5n — equipment leaving the battlefield
                 // unattaches via the standard zone-move pipeline.
@@ -173,11 +175,11 @@ public static class BatterskullFactory
                 // the AttachedTo edge is dropped even on the shape-only
                 // path where there's no ZoneService to publish the
                 // move event.
-                card.Unattach();
+                abilitySource.Unattach();
 
-                holder.Zones.Battlefield.RemoveCard(card);
-                owner.Zones.Hand.AddCard(card);
-                card.SetZone(ZoneType.Hand);
+                holder.Zones.Battlefield.RemoveCard(abilitySource);
+                owner.Zones.Hand.AddCard(abilitySource);
+                abilitySource.SetZone(ZoneType.Hand);
             });
 
         var bounceAbility = new ActivatedAbility(

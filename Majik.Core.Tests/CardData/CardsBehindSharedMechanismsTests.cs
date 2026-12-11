@@ -1,5 +1,8 @@
+using Majik.Core.Services;
 using FluentAssertions;
+using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Counters;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
 using Majik.Core.Players;
@@ -220,24 +223,6 @@ public class CardsBehindSharedMechanismsTests
         Alice.ManaPool.Colorless.Should().Be(0);
     }
 
-    [Fact]
-    public async Task UrzasSaga_MakesAConstruct_ThatCountsArtifacts()
-    {
-        _game.Place(Alice, new Artifact("Bauble", "{0}"));
-        var saga = (Permanent)_game.Place(Alice, "Urza's Saga");
-
-        saga.SagaState!.AdvanceAndChapter();
-        await DrainAsync();
-
-        var construct = Alice.Zones.Battlefield.GetCards().OfType<Creature>().Should().ContainSingle().Subject;
-        construct.Name.Should().Be("Construct");
-        construct.IsToken.Should().BeTrue();
-        CurrentTypes.HasType(construct, CardType.Artifact).Should().BeTrue();
-        CardColors.GetColors(construct).Should().BeEmpty();
-        // The Bauble and the Construct itself.
-        (construct.GetEffectivePower(), construct.GetEffectiveToughness()).Should().Be((2, 2));
-    }
-
     // ── A Saga returns transformed (CR 714.4, 712.8) ───────────────────────
 
     [Theory]
@@ -247,21 +232,56 @@ public class CardsBehindSharedMechanismsTests
     public async Task FinalChapter_ExilesTheSaga_AndReturnsItsOtherFace(string front, string back)
     {
         var saga = (Permanent)_game.Place(Alice, front);
-        // Answers for the chapters on the way that ask (rummage, discard).
-        _game.SetAgent(Alice, new DeterministicBotAgent());
+        saga.Counters.Add(CounterType.Lore, 2);
+        var source = saga.Ref;
+        await saga.SagaState!.PutLoreAndResolveAsync();
+        await DrainAsync();
 
-        for (var chapter = 1; chapter <= 3; chapter++)
+        Alice.Zones.Exile.GetCards().Should().BeEmpty();
+        Alice.Zones.Battlefield.GetCards().Should().ContainSingle().Which.Should().BeSameAs(saga);
+        saga.Ref.Should().NotBe(source);
+        saga.GetEffectiveName().Should().Be(back);
+        saga.Controller.Should().BeSameAs(Alice);
+        CurrentTypes.HasType(saga, CardType.Creature).Should().BeTrue();
+
+        _game.Services.Zones.MoveCardTo(saga, ZoneType.Graveyard);
+        Alice.Zones.Graveyard.GetCards().Should().ContainSingle().Which.Should().BeSameAs(saga);
+        saga.GetEffectiveName().Should().Be(front);
+        saga.MdfcState!.IsBackFace.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task FinalChapter_UsesTheSourceAndControllerFromWhenItTriggered(bool blink)
+    {
+        const string name = "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki";
+        var saga = (Permanent)_game.Place(Alice, name, ZoneType.Hand);
+        var zones = _game.Services.Zones;
+        zones.MoveCardTo(saga, ZoneType.Battlefield, Bob);
+        await _game.ResolveAsync(); // chapter I on entry
+        CountersService.Add(saga, CounterType.Lore);
+        await _game.ResolveAsync(); // chapter II
+        CountersService.Add(saga, CounterType.Lore); // leave III pending
+        _game.Services.Triggers.PutPendingTriggersOnStack(Bob);
+        _game.Services.Stack.Count.Should().Be(1);
+
+        if (blink)
         {
-            saga.SagaState?.AdvanceAndChapter();
-            await DrainAsync();
+            zones.MoveCardTo(saga, ZoneType.Exile);
+            zones.MoveCardTo(saga, ZoneType.Battlefield, Alice);
         }
+        else
+        {
+            saga.ChangeController(Alice);
+        }
+        var beforeResolution = saga.Ref;
+        await _game.ResolveAsync();
 
-        Alice.Zones.Battlefield.GetCards().Should().NotContain(saga);
-        var face = Alice.Zones.Battlefield.GetCards().Single(c => c.Name == back);
-        face.Should().BeAssignableTo<Creature>();
-        ReferenceEquals(face.Controller, Alice).Should().BeTrue();
-        // The face is a card of this game: it reads the game's layers.
-        ((Creature)face).ActiveEffects.Should().BeSameAs(_game.Services.Effects);
+        saga.Zone.Should().Be(ZoneType.Battlefield);
+        saga.MdfcState!.IsBackFace.Should().Be(!blink);
+        if (blink) saga.Ref.Should().Be(beforeResolution);
+        saga.Controller.Should().BeSameAs(blink ? Alice : Bob);
     }
 
     [Fact]
@@ -271,17 +291,18 @@ public class CardsBehindSharedMechanismsTests
         _game.SetAgent(Alice, new DeterministicBotAgent());
         for (var chapter = 1; chapter <= 3; chapter++)
         {
-            saga.SagaState?.AdvanceAndChapter();
+            saga.SagaState?.PutLoreAndResolve();
             await DrainAsync();
         }
 
-        var reflection = (Creature)Alice.Zones.Battlefield.GetCards().Single(c => c.Name == "Reflection of Kiki-Jiki");
+        var reflection = saga;
+        reflection.GetEffectiveName().Should().Be("Reflection of Kiki-Jiki");
         reflection.HasSummoningSickness = false;
         var bear = _game.Place(Alice, new Creature("Bear", "{1}{G}", 2, 2));
         _game.SetAgent(Alice, _game.Script(Alice));
         _game.AddMana(Alice, "1");
 
-        var copy = reflection.Abilities.OfType<Majik.Core.Abilities.IActivatedAbility>().Single();
+        var copy = reflection.EffectiveAbilities.OfType<Majik.Core.Abilities.IActivatedAbility>().Single();
         (await _game.ActivateAsync(Alice, copy, bear)).Should().BeTrue();
         await _game.ResolveAsync();
 

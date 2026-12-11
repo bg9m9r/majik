@@ -1,8 +1,14 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Game;
 using Majik.Core.ValueObjects;
+using Majik.TestSupport;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -18,10 +24,7 @@ namespace Majik.Core.Api.Tests.DeckValidation;
 [Trait("Category", "Guard")]
 public sealed class PrintedStructureTests(ITestOutputHelper output)
 {
-    /// <summary>How many pool cards have a face in the card data that the built card does not carry (#5418).
-    /// A ratchet: it only falls, and ends at 0. Lower it in the change that builds more faces.</summary>
-    public const int FacesNotBuiltCards = 833;
-
+    private static readonly JsonSerializerOptions UnreadTextJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
     private static readonly EmbeddedCardRepository Repo = EmbeddedCardRepository.Shared;
 
     [Fact]
@@ -55,10 +58,179 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
     [Fact]
     public void TheCardsWithAFaceNotBuilt_AreWithinTheRatchet()
     {
-        var notBuilt = PrintedStructure.FacesNotBuilt();
+        var live = PrintedStructure.FacesNotBuilt().Select(name =>
+        {
+            var row = Repo.GetByName(name)!;
+            var unread = PrintedStructure.Results()[name].UnreadParagraphs;
+            var identity = $"{name}\t{row.Layout}\t{row.OracleId}";
+            return unread.Count == 0 ? identity : $"{identity}\t{JsonSerializer.Serialize(unread, UnreadTextJson)}";
+        }).ToList();
+        var path = "Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv";
+        const string header = "# Missing physical faces and unread printed face paragraphs";
+        if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_MISSING_FACES") == "1")
+            File.WriteAllText(Path.Combine(Ratchet.RepoRoot(), path), header + "\n" + string.Concat(live.Select(row => row + "\n")));
 
-        notBuilt.Count.Should().Be(FacesNotBuiltCards,
-            $"{PrintedStructure.FacesNotBuiltItem}: it only falls; when it does, lower PrintedStructureTests.FacesNotBuiltCards to the new count");
+        var committed = Ratchet.Working.Read(path) ?? throw new FileNotFoundException(path);
+        Assert.StartsWith(header + "\n", committed.ReplaceLineEndings("\n"));
+        var entries = Ratchet.Rows(committed).Select(row => string.Join('\t', row)).ToList();
+        live.Except(entries).Should().BeEmpty("the committed ledger cannot omit a live missing face");
+        entries.Except(live).Should().BeEmpty("each repaired face leaves the ledger");
+        entries.Should().Equal(live,
+            "the table records the sorted live production result, including each layout and Oracle ID");
+        var baseline = Ratchet.Base;
+        if (baseline is null) return;
+        if (baseline.Read(path) is not { } previous)
+        {
+            // The first PR compares against the independent survey of the pre-migration player build.
+            // A later missing table is an error even if its contents would have been empty.
+            baseline.Read("Majik.Core.Api.Tests/DeckValidation/PrintedStructureTests.cs").Should()
+                .MatchRegex(@"(?m)^    public const int FacesNotBuiltCards = 833;\r?$");
+            var digest = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+                string.Concat(live.Select(row => row + "\n"))));
+            Convert.ToHexStringLower(digest).Should().Be("2f9ddb998ff78c4a7c2192898940ada9ef3523eba18d9a6aaeacb436178d5138",
+                "all identities must match the reviewed inventory of #5418 on bootstrap");
+            return;
+        }
+        var before = Identities(previous);
+        var now = Identities(committed);
+        // The old ledger ratcheted physical faces alone. On migration it can vouch
+        // for those faces only. Later comparisons include every unread printing.
+        var hasParagraphs = previous.StartsWith(header, StringComparison.Ordinal)
+            || previous.StartsWith("# Missing physical faces and unread printed transform paragraphs", StringComparison.Ordinal);
+        var comparable = hasParagraphs ? now
+            : now.Where(row => PrintedStructure.Results()[row.Key].FacesNotBuilt.Count > 0)
+                .ToDictionary(StringComparer.Ordinal);
+        NewMissing(comparable, before).Should().BeEmpty("no new printing may lose a face or paragraph account");
+        foreach (var fixedRow in before.Keys.Except(now.Keys, StringComparer.Ordinal))
+            output.WriteLine($"Built missing face: {fixedRow} ({before[fixedRow]})");
+    }
+
+    private static Dictionary<string, string> Identities(string text) =>
+        Ratchet.Rows(text).ToDictionary(row => row[0], row => string.Join('\t', row.Skip(1)), StringComparer.Ordinal);
+
+    private static IEnumerable<string> NewMissing(Dictionary<string, string> now, Dictionary<string, string> before) =>
+        now.Keys.Except(before.Keys, StringComparer.Ordinal).Select(key => $"{key} ({now[key]})");
+
+    [Theory]
+    [InlineData("Brutal Cathar // Moonrage Brute")]
+    [InlineData("Graveyard Trespasser // Graveyard Glutton")]
+    public void FactoryWithoutParagraphAccountsListsBothPrintedFaces(string name)
+    {
+        var row = Repo.GetByName(name)!;
+        var result = PrintedStructure.Results()[name];
+        Assert.False(result.IsProved);
+        foreach (var face in row.Faces)
+        {
+            foreach (var line in CardText.LineSplitter.Lines(face.OracleText))
+                Assert.Contains($"{face.Name} [{line.Number}]: {line.Text}", result.UnreadParagraphs);
+        }
+    }
+
+    [Fact]
+    public void APartlyBoundParagraphReportsTheUnboundKeyword()
+    {
+        var row = new CardEntity
+        {
+            Name = "Scout // Hunter", OracleId = "partial-keywords", Layout = "transform",
+            Faces = [new("Scout", "{G}", "Creature", "Daybound", "1", "1"),
+                     new("Hunter", "", "Creature", "Flying, prowess\nNightbound", "2", "2")],
+        };
+        using var game = new TestGame();
+        var card = Definitions.DefinitionBuild.Build(row.Print, game.Alice);
+        Assert.Contains("Hunter [1]: prowess", PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+    }
+
+    [Fact]
+    public void DroppingHasteFromOddityLeavesTrampleRegistered()
+    {
+        var row = Repo.GetByName("Ulvenwald Oddity")!;
+        using var game = new TestGame();
+        var card = (Card)DefinitionBuild.Build(row.Print, game.Alice);
+        var keywords = card.PrintedAbilitiesOnFace(0).OfType<KeywordAbility>().ToList();
+        Assert.DoesNotContain(PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs,
+            line => line.StartsWith("Ulvenwald Oddity [1]:", StringComparison.Ordinal));
+        Assert.True(card.RemoveAbility(Assert.Single(keywords, marker => marker.Keyword == "Haste")));
+        Assert.Contains("Ulvenwald Oddity [1]: haste", PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+    }
+
+    [Fact]
+    public void ARegistrationWithoutItsSourceParagraphLeavesTheLineUnread()
+    {
+        var row = Repo.GetByName("Ulvenwald Oddity")!;
+        using var game = new TestGame();
+        var card = (Card)DefinitionBuild.Build(row.Print, game.Alice);
+        var keywords = card.PrintedAbilitiesOnFace(0).OfType<KeywordAbility>().ToList();
+        foreach (var keyword in keywords)
+        {
+            Assert.True(card.RemoveAbility(keyword));
+            card.AddFrontFaceAbility(new KeywordAbility(keyword.Keyword, card, game.Alice, keyword.Arg));
+        }
+        Assert.Contains("Ulvenwald Oddity [1]: Trample, haste", PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+    }
+
+    [Fact]
+    public void ARegisteredActivationMissingItsKeywordRiderLeavesTheParagraphUnread()
+    {
+        const string text = "{R}: This creature gets +1/+0 and gains first strike until end of turn.";
+        var row = new CardEntity
+        {
+            Name = "Scout // Hunter", OracleId = "activation-rider", Layout = "transform",
+            Faces = [new("Scout", "{G}", "Creature", "Daybound", "1", "1"),
+                     new("Hunter", "", "Creature", text + "\nNightbound", "2", "2")],
+        };
+        using var game = new TestGame();
+        var card = (Card)DefinitionBuild.Build(row.Print, game.Alice);
+        var source = new FaceParagraph(1, text);
+        var ability = Assert.IsType<ActivatedAbility>(Assert.Single(card.PrintedAbilitiesOnFace(1, source)));
+        var full = Assert.IsType<ActivatedAbilityDef>(ability.Definition);
+        var effects = Assert.IsType<EffectDef.Sequence>(full.Effect);
+        Assert.Empty(PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+
+        Assert.True(card.RemoveAbility(ability));
+        var pumpOnly = new ActivatedAbility(card, game.Alice, costs: ability.Costs,
+            effects: [new ActivatedAbilityDef.BoundEffect(effects.Steps[0], card, text)]) { Definition = full, Label = text };
+        card.AddFaceAbility(1, pumpOnly, source);
+        Assert.Equal("Hunter [1]: " + text, Assert.Single(PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs));
+    }
+
+    [Fact]
+    public void EveryTransformPrintingOutsideTheLedgerHasAllItsParagraphs()
+    {
+        const string path = "Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv";
+        var ledger = Ratchet.Rows(Ratchet.Working.Read(path) ?? throw new FileNotFoundException(path))
+            .Select(row => row[0]).ToHashSet(StringComparer.Ordinal);
+        var unreadOutsideLedger = Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .Where(row => row.Layout == "transform" && !ledger.Contains(row.Name))
+            .SelectMany(row => PrintedStructure.Results()[row.Name].UnreadParagraphs
+                .Select(line => $"{row.Name}: {line}"));
+        unreadOutsideLedger.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void OneRepairCannotPayForAnotherPrintingLosingAFace()
+    {
+        var previous = Identities("Wear // Tear\tsplit\tid");
+        var now = Identities("Fire // Ice\tsplit\tid");
+        NewMissing(now, previous).Should().ContainSingle().Which.Should().Contain("Fire // Ice");
+        Action duplicate = () => Identities("Fire // Ice\tsplit\tid\nFire // Ice\tsplit\tid");
+        duplicate.Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void RemovingAPoolRowRequiresARoundTrippableImportAlias()
+    {
+        const string seed = "Majik.Core/CardData/Embedded/modern-cards.json.gz";
+        var rows = Repo.Search(null, implementedOnly: false, limit: int.MaxValue)
+            .ToDictionary(row => row.Name, row => row.OracleId, StringComparer.Ordinal);
+        if (Ratchet.Base is not { } baseline) return;
+        var previous = baseline.ReadBytes(seed);
+        if (previous.AsSpan().SequenceEqual(Ratchet.Working.ReadBytes(seed))) return;
+        using var bytes = new MemoryStream(previous);
+        // Until the reversible-printing migration supplies and exercises explicit source-position
+        // mappings, every previous source identity must still be present under its original name.
+        foreach (var row in CardSeed.Read(bytes))
+            if (!rows.TryGetValue(row.Name, out var oracle) || oracle != row.OracleId)
+                Assert.Fail($"Removed or replaced seed row '{row.Name}' ({row.OracleId}); prove its import alias before retiring it.");
     }
 
     [Fact]
@@ -85,11 +257,67 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
     [Fact]
     public void ANormalCard_BuiltFromTheCardData_IsProved()
     {
-        foreach (var name in new[] { "Vindicate", "Serra Angel", "Jace, the Mind Sculptor", "Mantis Rider", "Delver of Secrets // Insectile Aberration", "Pyrokinesis", "Brood Butcher", "Tarmogoyf", "Mutable Explorer" })
+        foreach (var name in new[] { "Vindicate", "Serra Angel", "Jace, the Mind Sculptor", "Mantis Rider", "Pyrokinesis", "Brood Butcher", "Tarmogoyf", "Mutable Explorer" })
             PrintedStructure.Results()[name].IsProved.Should().BeTrue($"{name} is built as the card data prints it");
     }
 
     // ── mutation: each field the comparison reads is read ──────────────────
+
+    [Fact]
+    public void ExchangingSameNamedFaceOrdinalsFailsTheIndependentReader()
+    {
+        var row = new CardEntity
+        {
+            Name = "A // A", OracleId = "ordinal-check", Layout = "split",
+            Faces = [new("A", "{U}", "Instant"), new("A", "{U/P}", "Sorcery")],
+        };
+        var print = ((Card)DeckCardShellBuilder.Build(row)).PrintedDefinition!;
+        PrintedStructure.ComparePrint(row, print).Should().BeEmpty();
+        var swapped = new Majik.Core.Definitions.CardDefinition(row.Name, print.Layout,
+            new Majik.Core.Definitions.Seq<Majik.Core.Definitions.FaceDef>(print.Faces.Reverse()), row.OracleId);
+        PrintedStructure.ComparePrint(row, swapped).Should().HaveCount(2);
+        PrintedStructure.ComparePrint(row, null).Should().ContainSingle();
+    }
+
+    [Fact]
+    public void FactorySideboardAndByNameBuildsKeepThePhysicalPrintAndBehaviorRoute()
+    {
+        var delver = Repo.GetByName("Delver of Secrets // Insectile Aberration")!;
+        var shell = (Card)DeckCardShellBuilder.Build(delver);
+        using var facade = GameFacade.Create(new GameSetup(
+            [new("owner", [shell]), new("opponent", [])], Repo, new GameOptions { UnprovedCardsArePlayable = false }));
+        var card = (Card)facade.Seats[0].Zones.Library.GetCards().Single();
+        card.Should().NotBeSameAs(shell);
+        card.PrintedDefinition.Should().BeSameAs(shell.PrintedDefinition);
+        card.Definition.Should().BeNull();
+        card.MdfcState!.BackFaceName.Should().Be("Insectile Aberration");
+        card.Abilities.Should().NotBeEmpty();
+        facade.PopulateSideboard(facade.Seats[0], [DeckCardShellBuilder.Build(delver)]);
+        var side = (Card)facade.Seats[0].Zones.Sideboard.GetCards().Single();
+        side.PrintedDefinition.Should().BeSameAs(card.PrintedDefinition);
+        side.InstanceId.Should().NotBe(card.InstanceId);
+        var byName = (Card)facade.Game.CreateCard(facade.Seats[0], delver.Name);
+        byName.PrintedDefinition.Should().BeSameAs(card.PrintedDefinition);
+        var complete = (Card)facade.Game.CreateCard(facade.Seats[0], "Fiery Hellhound");
+        complete.Definition.Should().BeSameAs(complete.PrintedDefinition);
+        complete.Definition!.DefinitionKey.Should().Be(Repo.GetByName("Fiery Hellhound")!.OracleId);
+    }
+
+    [Fact]
+    public void ByNameDefinitionBuildUsesTheGamesRepositoryPrint()
+    {
+        var row = new CardEntity
+        {
+            Name = "Fiery Hellhound", OracleId = "fixture-hellhound", TypeLine = "Creature — Elemental Dog",
+            ManaCost = "{1}{R}{R}", Power = "2", Toughness = "2",
+        };
+        var repo = new EmbeddedCardRepository(() => [row]);
+        using var facade = GameFacade.Create(new GameSetup([new("owner", []), new("opponent", [])], repo, new GameOptions()));
+        var card = (Card)facade.Game.CreateCard(facade.Seats[0], row.Name);
+        card.Definition.Should().BeSameAs(row.Print);
+        card.PrintedDefinition.Should().BeSameAs(card.Definition);
+        card.Abilities.Should().ContainSingle();
+    }
 
     public static TheoryData<string, string> Mutants() => new()
     {

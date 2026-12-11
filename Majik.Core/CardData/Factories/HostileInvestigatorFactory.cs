@@ -49,7 +49,7 @@ public static class HostileInvestigatorFactory
     private static Creature Shape(Player owner) =>
         (Creature)CardDefinitionFactory.Build(CardDefinitionLoader.FromEmbeddedResource(Slug), owner);
 
-    private static void Wire(Creature card, Player owner, TurnFlag investigatedThisTurn)
+    private static void Wire(Permanent card, Player owner, TurnFlag investigatedThisTurn)
     {
         TriggeredAbility? enters = null;
         var discard = new Effect(

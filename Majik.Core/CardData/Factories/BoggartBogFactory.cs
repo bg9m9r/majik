@@ -107,7 +107,7 @@ public static class BoggartBogFactory
         // the battlefield). Mirrors SoporificSpringsFactory's back-face
         // posture.
         var mdfc = new MdfcState(FrontName, CardName);
-        mdfc.Transform();
+        mdfc.TurnBackFaceUpToEnter();
         land.MdfcState = mdfc;
 
         // ----------------------------------------------------------------

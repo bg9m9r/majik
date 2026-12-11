@@ -104,6 +104,7 @@ public static class TinybonesJoinsUpFactory
         // Base shape (name, Legendary Enchantment, {B}) from the embedded JSON
         // def. The JSON carries no abilities — both triggers are layered below.
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -175,7 +176,7 @@ public static class TinybonesJoinsUpFactory
                 e.ToZone == ZoneType.Battlefield
                 && e.Card.HasType(CardType.Creature)
                 && e.Card.HasSupertype(CardSupertype.Legendary)
-                && ReferenceEquals(e.Card.Controller, card.Controller ?? owner)),
+                && ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner)),
             effects: new IEffect[] { legendEffect },
             activeZones: new[] { ZoneType.Battlefield },
             targetRequests: new[]

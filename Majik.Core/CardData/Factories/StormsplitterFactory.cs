@@ -117,6 +117,7 @@ public static class StormsplitterFactory
 
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(def, owner);
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -131,12 +132,14 @@ public static class StormsplitterFactory
             && (e.Spell.Card.HasType(CardType.Instant)
                 || e.Spell.Card.HasType(CardType.Sorcery)));
 
-        var tokenEffect = Effect.WithContext(
+        var tokenEffect = new Effect(
             $"{CardName}: create a token copy of this creature, exile it at the next end step (whenever you cast an instant or sorcery spell)",
-            rc =>
+            async rc =>
             {
-                var controller = rc.You(card);
-                var token = CreateSelfCopyToken(card, controller, ResolvingGame.Zones(rc, zoneService));
+                var controller = rc.You(abilitySource);
+                var token = (await TokenFactory.CreateCopiesAsync(abilitySource, controller, rc, zones: ResolvingGame.Zones(rc, zoneService), sourceObject: rc.SourceObject).ConfigureAwait(false)).FirstOrDefault();
+                if (token is null) return;
+                token.HasSummoningSickness = false;
                 RegisterEndStepExile(token, controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 
@@ -160,16 +163,17 @@ public static class StormsplitterFactory
     /// Haste), and colour identity. The token clears summoning sickness because
     /// the copied Haste keyword (CR 702.10b) lets it attack immediately.
     /// </summary>
-    public static Permanent CreateSelfCopyToken(
-        Creature self,
+    public static Permanent? CreateSelfCopyToken(
+        Permanent self,
         Player controller,
-        ZoneService? zoneService = null)
+        ZoneService? zoneService = null, ObjectRef? sourceObject = null)
     {
         ArgumentNullException.ThrowIfNull(self);
         ArgumentNullException.ThrowIfNull(controller);
 
         // CR 707.2 — a token with every copiable value of the creature.
-        var token = TokenFactory.CreateCopies(self, controller, 1, zoneService)[0];
+        var token = TokenFactory.CreateCopies(self, controller, 1, zoneService, sourceObject: sourceObject).FirstOrDefault();
+        if (token is null) return null;
 
         // CR 702.10b — the copied Haste means the token can attack the turn it
         // enters; clear summoning sickness.

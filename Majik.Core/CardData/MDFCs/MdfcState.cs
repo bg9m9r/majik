@@ -62,19 +62,20 @@ public sealed class MdfcState
     public BackFaceCharacteristics? BackFaceCharacteristics { get; }
 
     /// <summary>
-    /// A card's own "when this transforms" hook, fired by
-    /// <see cref="Transform"/> only (CR 701.27), not when the card leaves the
-    /// battlefield and is front face up again (CR 712.8a).
-    /// </summary>
-    public Action? OnTransformed { get; set; }
-
-    /// <summary>
     /// Wired by <see cref="Majik.Core.Cards.Card.MdfcState"/>'s setter: run
     /// after every change of the face that is up, to invalidate the
     /// <see cref="Majik.Core.Effects.ContinuousEffectsService"/> caches and
     /// sync the back face's loyalty body.
     /// </summary>
     internal Action? OnFaceChanged { get; set; }
+
+    internal Permanent? AttachedPermanent { get; set; }
+
+    private void RequireOutsideBattlefield()
+    {
+        if (AttachedPermanent is { Zone: Zones.ZoneType.Battlefield })
+            throw new InvalidOperationException("A battlefield face can change only through the shared transition.");
+    }
 
     /// <summary>True when this card carries a castable back-face definition
     /// so the controller can choose either face at cast time (CR 712.3).</summary>
@@ -151,19 +152,22 @@ public sealed class MdfcState
     /// transformed since the ability went on the stack).</summary>
     public int TransformCount { get; private set; }
 
-    public void Transform()
+    // Also used by tests that arrange an orientation without playing a game.
+    internal void Transform() => Turn();
+
+    internal void Turn()
     {
         IsBackFace = !IsBackFace;
         TransformCount++;
         OnFaceChanged?.Invoke();
-        OnTransformed?.Invoke();
     }
 
     /// <summary>CR 712.14a — back face up for a card an effect is about to put
     /// onto the battlefield transformed. Not a transform (CR 701.27a turns a
-    /// permanent over), so <see cref="OnTransformed"/> does not run.</summary>
+    /// permanent over).</summary>
     internal void TurnBackFaceUpToEnter()
     {
+        RequireOutsideBattlefield();
         if (IsBackFace) return;
         IsBackFace = true;
         OnFaceChanged?.Invoke();
@@ -173,6 +177,8 @@ public sealed class MdfcState
     /// battlefield. Not a transform.</summary>
     internal void ReturnToFrontFace()
     {
+        RequireOutsideBattlefield();
+        TransformCount = 0;
         if (!IsBackFace) return;
         IsBackFace = false;
         OnFaceChanged?.Invoke();
@@ -291,7 +297,7 @@ public sealed class MdfcFace
         if (_spellFace is { } known) return known;
         var built = _buildCard(owner, null);
         return _spellFace = new Majik.Core.Cards.SpellFace(
-            Name, Majik.Core.ValueObjects.ManaCost.Parse(ManaCost), Majik.Core.Cards.CurrentTypes.Types(built).ToList(), Majik.Core.Cards.CurrentTypes.Subtypes(built).ToList());
+            Name, Majik.Core.ValueObjects.ManaCost.Parse(ManaCost), Majik.Core.Cards.CurrentTypes.Types(built).ToList(), Majik.Core.Cards.CurrentTypes.Subtypes(built).ToList(), Majik.Core.Definitions.FaceSelection.Back);
     }
     /// <summary>Materialize a fresh runtime card instance for this face,
     /// owned by <paramref name="owner"/>, wired to <paramref name="replacements"/>

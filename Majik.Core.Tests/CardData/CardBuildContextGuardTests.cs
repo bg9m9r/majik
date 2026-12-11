@@ -46,6 +46,11 @@ public sealed class CardBuildContextGuardTests
         var (direct, directServices) = Built(name, deckPath: false);
         var (deck, deckServices) = Built(name, deckPath: true);
 
+        // A permanent deck build binds both faces. Include the independently built
+        // land back's entry effects in the factory comparison (CR 712.8f).
+        if (direct is Permanent { MdfcState.CastableBackFace: { IsLand: true } back })
+            back.BuildCard(direct.Owner!, directServices.Replacements);
+
         Counts(deckServices).Should().BeEquivalentTo(Counts(directServices),
             $"building {name} through the deck path must register exactly what its factory registers");
 

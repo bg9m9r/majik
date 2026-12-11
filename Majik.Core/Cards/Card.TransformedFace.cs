@@ -1,5 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.CardData.MDFCs;
+using Majik.Core.Cards.Types;
+using Majik.Core.Definitions;
 
 namespace Majik.Core.Cards;
 
@@ -13,10 +15,20 @@ namespace Majik.Core.Cards;
 /// </summary>
 public partial class Card
 {
+    internal void StampFaceChange() =>
+        StampAgain(Game.TimestampAuthority.For(this).ForATransformedPermanent());
+
+    internal void SyncFaceRegistrations()
+    {
+        if (Zone == Zones.ZoneType.Battlefield) _battlefieldRegistrations?.SyncFace(BattlefieldFaceOrdinal);
+    }
+
+    private int BattlefieldFaceOrdinal => this is Permanent { IsFaceDown: true } ? -1 : UpFaceOrdinal;
+
     // The abilities printed on one face only; every other ability (printed on
     // both, or granted by an effect) is there whichever face is up.
-    private HashSet<IAbility>? _frontFaceAbilities;
-    private HashSet<IAbility>? _backFaceAbilities;
+    private Dictionary<IAbility, FaceParagraph?>? _frontFaceAbilities;
+    private Dictionary<IAbility, FaceParagraph?>? _backFaceAbilities;
 
     /// <summary>The back face while it is up, else null.</summary>
     public BackFaceCharacteristics? UpBackFace =>
@@ -41,21 +53,55 @@ public partial class Card
     }
 
     /// <summary>Attach an ability printed on the front face only.</summary>
-    public void AddFrontFaceAbility(IAbility ability)
-    {
-        (_frontFaceAbilities ??= new()).Add(ability);
-        AddAbility(ability);
-    }
+    public void AddFrontFaceAbility(IAbility ability) => AddFaceAbility(0, ability);
 
     /// <summary>Attach an ability printed on the back face only.</summary>
-    public void AddBackFaceAbility(IAbility ability)
+    public void AddBackFaceAbility(IAbility ability) => AddFaceAbility(1, ability);
+
+    internal void AddFaceAbility(int ordinal, IAbility ability, FaceParagraph? paragraph = null)
     {
-        (_backFaceAbilities ??= new()).Add(ability);
+        MarkAbilityFace(ordinal, ability, paragraph);
         AddAbility(ability);
     }
 
-    private HashSet<IAbility>? HiddenFaceAbilities =>
-        _mdfcState is { IsBackFace: true } ? _frontFaceAbilities : _backFaceAbilities;
+    internal void MarkAbilityFace(int ordinal, IAbility ability, FaceParagraph? paragraph = null)
+    {
+        var face = ordinal switch
+        {
+            0 => _frontFaceAbilities ??= new(),
+            1 => _backFaceAbilities ??= new(),
+            _ => throw new ArgumentOutOfRangeException(nameof(ordinal)),
+        };
+        if (paragraph.HasValue) face[ability] = paragraph;
+        else face.TryAdd(ability, null);
+    }
+
+    internal IEnumerable<IAbility> PrintedAbilitiesOnFace(int ordinal, FaceParagraph? paragraph = null)
+    {
+        var printed = ordinal == 0 ? _frontFaceAbilities : _backFaceAbilities;
+        if (printed is null) return [];
+        return AbilitiesOfEveryFace.Where(ability => printed.TryGetValue(ability, out var source)
+            && (paragraph is null || source == paragraph));
+    }
+
+    internal bool HasAbilitiesOnFace(int ordinal) =>
+        (ordinal == 0 ? _frontFaceAbilities : _backFaceAbilities) is { Count: > 0 };
+
+    internal int UpFaceOrdinal => PrintedDefinition?.Layout == Layout.Flip
+        ? this is Permanent { IsFlipped: true } ? 1 : 0
+        : _mdfcState?.IsBackFace == true ? 1 : 0;
+
+    private Dictionary<IAbility, FaceParagraph?>.KeyCollection? HiddenFaceAbilities =>
+        UpFaceOrdinal == 1 ? _frontFaceAbilities?.Keys : _backFaceAbilities?.Keys;
+
+    // CR 707.8: a single-faced object copying a double-faced permanent supplies only its up face.
+    internal void KeepOnlyUpFace()
+    {
+        if (HiddenFaceAbilities is { } hidden)
+            foreach (var ability in hidden) RemoveAbility(ability);
+        _frontFaceAbilities = _backFaceAbilities = null;
+        MdfcState = null;
+    }
 
     /// <summary>The abilities of both faces, for wiring that must outlive a
     /// transform (trigger registration). Game rules read
@@ -71,21 +117,43 @@ public partial class Card
 
     /// <summary>False when <paramref name="ability"/> is printed on the face
     /// that is not up.</summary>
-    internal bool IsOnUpFace(IAbility ability) => HiddenFaceAbilities?.Contains(ability) != true;
+    private static int? CopiedFlipFace(IAbility ability) => ability switch
+    {
+        ActivatedAbility activated => activated.CopiedFlipFace,
+        TriggeredAbility triggered => triggered.CopiedFlipFace,
+        _ => null,
+    };
+
+    internal bool IsOnUpFace(IAbility ability)
+    {
+        if (CopiedFlipFace(ability) is { } half)
+            return half == (this is Permanent { IsFlipped: true } ? 1 : 0);
+        if (this is Permanent room && PrintedDefinition is { Layout: Definitions.Layout.Split } split
+            && split.Faces[0].Printed.Subtypes.Contains(CardSubtype.Room))
+            return (_frontFaceAbilities?.ContainsKey(ability) != true || room.IsDoorUnlocked(0))
+                && (_backFaceAbilities?.ContainsKey(ability) != true || room.IsDoorUnlocked(1))
+                && (ability is not TriggeredAbility { RoomDoorOrdinal: { } door } || room.IsDoorUnlocked(door));
+
+        return HiddenFaceAbilities?.Contains(ability) != true &&
+            (ability is not TriggeredAbility { RoomDoorOrdinal: { } ordinal }
+                || this is Permanent copiedRoom && copiedRoom.IsDoorUnlocked(ordinal));
+    }
 
     /// <summary>As <see cref="IsOnUpFace"/>, for the face that was up as the
     /// card left the battlefield.</summary>
     /// <param name="gone">The permanent that left, as it last existed.</param>
     internal bool WasOnFaceAsItLeft(IAbility ability, PermanentState? gone) =>
-        (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)
-            ?.Contains(ability) != true;
+        CopiedFlipFace(ability) is { } half ? half == (gone?.IsFlipped == true ? 1 : 0)
+        : (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)?.ContainsKey(ability) != true;
 
     /// <summary>CR 712.8a, 400.7 — a transforming permanent that leaves the
     /// battlefield is its front face again.</summary>
     internal void TurnFrontFaceUpAsItLeaves(PermanentState gone)
     {
-        gone.LeftWithBackFaceUp = UpBackFace is not null;
-        if (gone.LeftWithBackFaceUp) _mdfcState!.ReturnToFrontFace();
+        gone.LeftWithBackFaceUp = PrintedDefinition?.Layout == Layout.Flip ? gone.IsFlipped : UpFaceOrdinal == 1;
+        if (_mdfcState is { } faces && (faces.BackFaceCharacteristics is not null
+            || PrintedDefinition?.Layout is Definitions.Layout.Transform or Definitions.Layout.ModalDfc))
+            faces.ReturnToFrontFace();
     }
 
     // The back face's printed keywords are abilities it has while that face is up.
@@ -95,7 +163,7 @@ public partial class Card
         if ((Controller ?? Owner) is not { } controller) return;
         foreach (var keyword in back.Keywords)
         {
-            if (_backFaceAbilities?.OfType<KeywordAbility>().Any(k => k.Keyword == keyword) == true) continue;
+            if (_backFaceAbilities?.Keys.OfType<KeywordAbility>().Any(k => k.Keyword == keyword) == true) continue;
             AddBackFaceAbility(new KeywordAbility(keyword, this, controller));
         }
     }

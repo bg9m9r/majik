@@ -420,11 +420,16 @@ public sealed class TransformingPlaneswalkersInAGameTests
     {
         var t = LiveTable.Create(new Seat(Battlefield: [Tamiyo]), new Seat(Battlefield: [Bears]));
         var tamiyo = t.In(t.Alice, ZoneType.Battlefield, Tamiyo);
+        var bear = t.In(t.Bob, ZoneType.Battlefield, Bears);
         t.Attack.Add(tamiyo.InstanceId);
-        t.Blocks.Add((t.In(t.Bob, ZoneType.Battlefield, Bears).InstanceId, tamiyo.InstanceId));
 
         await t.RunAsync(_ => null);
 
+        t.Problems.Should().BeEmpty();
+        var block = t.Prompts.Should().ContainSingle(p => p.ExpectedKinds.Contains(nameof(DeclareBlockersCommand))).Which;
+        block.AttackerIds.Should().Contain(tamiyo.InstanceId);
+        block.BlockOptions.Should().NotContain(option =>
+            option.BlockerId == bear.InstanceId && option.AttackerIds.Contains(tamiyo.InstanceId));
         t.Alice.Zones.Battlefield.GetCards().Should().ContainSingle(c => c.Name == "Clue");
         Shown(t, tamiyo).Keywords.Should().Contain("Flying");
     }

@@ -106,6 +106,7 @@ public static class SkateboardFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -166,7 +167,7 @@ public static class SkateboardFactory
                 // CR 701.26a — tapping an already-tapped permanent does nothing
                 // (it may legally be the target): the tolerant effect funnel, not
                 // Permanent.Tap(), which throws for the cost path's benefit.
-                Majik.Core.Primitives.Fx.Tap(target, rc.You(card));
+                Majik.Core.Primitives.Fx.Tap(target, rc.You(abilitySource));
             });
 
         etbTrigger = new TriggeredAbility(

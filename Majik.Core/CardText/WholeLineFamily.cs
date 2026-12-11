@@ -20,9 +20,19 @@ public abstract class WholeLineFamily : INodeFamily<LineReading>
 
     /// <param name="name">The family's name in a citation.</param>
     /// <param name="rules">The Comprehensive Rules the line rests on.</param>
-    protected WholeLineFamily(string name, params string[] rules)
+    protected WholeLineFamily(string name, params string[] rules) : this(name, [name], rules)
+    {
+    }
+
+    /// <summary>A family whose citations name more than one family (the predefined tokens: <c>family:treasure(...)</c>,
+    /// <c>family:food(...)</c>), as the done records of the lines it reads already do.</summary>
+    /// <param name="name">The family's own name; its id is <c>line.{name}</c>.</param>
+    /// <param name="citationNames">The names a citation of this family begins with.</param>
+    /// <param name="rules">The Comprehensive Rules the line rests on.</param>
+    protected WholeLineFamily(string name, IReadOnlyList<string> citationNames, string[] rules)
     {
         _name = name;
+        CitationNames = citationNames;
         Info = new FamilyInfo
         {
             Rules = rules,
@@ -33,13 +43,20 @@ public abstract class WholeLineFamily : INodeFamily<LineReading>
 
     public string Name => _name;
 
+    /// <summary>The names a citation of this family begins with: its own name, unless it cites under others.</summary>
+    public IReadOnlyList<string> CitationNames { get; }
+
+    /// <summary>Whether this family reads no printed line of the pool yet: a family of a keyword action whose mechanism
+    /// is proved and whose printed lines have no reader (connive). The reader guard holds it to that.</summary>
+    public virtual bool ReadsNoLineYet => false;
+
     public string Id => $"line.{_name}";
 
     public NodeKind Kind => NodeKind.Ability;
 
     public Type NodeType => typeof(LineReading);
 
-    public FamilyInfo Info { get; }
+    public FamilyInfo Info { get; protected set; }
 
     /// <summary>The reading of a whole line, or null when the line is not this family's.</summary>
     protected abstract LineReading? ReadLine(string text, CardEntity? card);
@@ -67,18 +84,22 @@ public abstract class WholeLineFamily : INodeFamily<LineReading>
         ?? throw new InvalidOperationException($"{Id} does not read the parameters '{node.Parameters}'.");
 
     /// <summary>The printed line of a reading, or null when it is not this family's.</summary>
-    public string? TryRender(LineReading node) => node.Family == _name ? PrintLine(node) : null;
+    public string? TryRender(LineReading node) => node.Family == Name || CitationNames.Contains(node.Family) ? PrintLine(node) : null;
 
     /// <summary>What a done record's proof says of a reading.</summary>
-    public string Cite(LineReading node) => $"{CardRecords.FamilyProofPrefix}{node.Family}({node.Parameters})";
+    public virtual string Cite(LineReading node) => $"{CardRecords.FamilyProofPrefix}{node.Family}({node.Parameters})";
 
     /// <summary>The reading a citation stands for, as the card has it, or null when it is not a citation of this
     /// family or its parameters are ones the family does not read.</summary>
-    public LineReading? Uncite(string citation, CardEntity? card = null)
+    public virtual LineReading? Uncite(string citation, CardEntity? card = null)
     {
-        var head = $"{CardRecords.FamilyProofPrefix}{_name}(";
-        if (!citation.StartsWith(head, StringComparison.Ordinal) || !citation.EndsWith(')')) return null;
-        var reading = new LineReading(_name, citation[head.Length..^1], SelfOf(card));
-        return PrintLine(reading) is null ? null : reading;
+        foreach (var name in CitationNames)
+        {
+            var head = $"{CardRecords.FamilyProofPrefix}{name}(";
+            if (!citation.StartsWith(head, StringComparison.Ordinal) || !citation.EndsWith(')')) continue;
+            var reading = new LineReading(name, citation[head.Length..^1], SelfOf(card));
+            return PrintLine(reading) is null ? null : reading;
+        }
+        return null;
     }
 }

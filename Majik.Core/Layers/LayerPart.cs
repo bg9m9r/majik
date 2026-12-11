@@ -276,12 +276,11 @@ public abstract record LayerPart
 /// <param name="Values">The copiable values. Their controller is not read.</param>
 public sealed record CopySpec(ObjectCharacteristics Values)
 {
-    /// <summary>The printed name of the card these values were taken from (CR 707.2), the one whose
-    /// abilities the copy has; it outlives the exceptions that rename or restat the copy (CR 707.9b).</summary>
-    internal string? Origin { get; init; }
-
-    /// <summary>Rule 712.4: the planeswalker back face whose loyalty abilities the copy rebinds.</summary>
-    internal (int Loyalty, string? OracleText)? LoyaltyBackFace { get; init; }
+    public string? Enchant { get; init; }
+    /// <summary>The immutable supplying face selection at copy time (CR 707.2, 707.8).</summary>
+    internal Definitions.SelectedFaces? Faces { get; init; }
+    /// <summary>Rule 712.4: the starting loyalty of a visible planeswalker back face.</summary>
+    internal int? BackFaceLoyalty { get; init; }
 
     /// <summary>The numbers of copied keywords ("toxic 2"), which only the legacy working set holds.</summary>
     internal ImmutableArray<(string Keyword, int Value)> KeywordValues { get; init; } =
@@ -532,6 +531,8 @@ public abstract record RuleChange
 
     /// <summary>CR 508.1c.</summary>
     internal sealed record CantAttack : RuleChange;
+
+    internal sealed record CantBeEnchanted(bool KeepsExisting) : RuleChange;
 
     /// <summary>CR 509.1b.</summary>
     internal sealed record CantBlock : RuleChange;

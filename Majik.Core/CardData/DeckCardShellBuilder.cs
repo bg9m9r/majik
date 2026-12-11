@@ -37,58 +37,46 @@ public static class DeckCardShellBuilder
     {
         ArgumentNullException.ThrowIfNull(entity);
 
-        var parsed = TypeLineParser.Parse(entity.TypeLine);
-        var manaCost = entity.ManaCost ?? "";
-        ICard card = PickPrimaryType(parsed.Types) switch
-        {
-            CardType.Creature => new Creature(
-                entity.Name, manaCost,
-                ParseStat(entity.Power), ParseStat(entity.Toughness),
-                parsed.Supertypes, parsed.Subtypes),
-            CardType.Land => new Land(entity.Name, parsed.Supertypes, parsed.Subtypes),
-            CardType.Instant => new Instant(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
-            CardType.Sorcery => new Sorcery(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
-            CardType.Enchantment => new Enchantment(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
-            CardType.Artifact => new Artifact(entity.Name, manaCost, parsed.Supertypes, parsed.Subtypes),
-            CardType.Planeswalker => new Planeswalker(
-                entity.Name, manaCost,
-                startingLoyalty: entity.Loyalty ?? 0,
-                parsed.Supertypes, parsed.Subtypes),
-            _ => new Card(entity.Name, manaCost, parsed.Types, parsed.Supertypes, parsed.Subtypes),
-        };
-
-        // CR 208.1 / 301.7a — a noncreature card that prints power and
-        // toughness (a Vehicle) keeps them for when it is a creature.
-        if (card is Permanent permanent && PickPrimaryType(parsed.Types) != CardType.Creature
-            && (int.TryParse(entity.Power, out _) || int.TryParse(entity.Toughness, out _)))
-        {
-            permanent.SetPrintedPowerToughness(ParseStat(entity.Power), ParseStat(entity.Toughness));
-        }
-
-        // CR 205.1b — preserve EVERY other parsed card type. The concrete
-        // subclass above only registered its primary; an artifact land's
-        // Artifact, Urza's Saga's Enchantment, Esper Sentinel's Artifact, a
-        // etc. must be added so HasType reports them.
-        // The fallthrough Card(parsed.Types) branch already carries the full
-        // set; AddCardType is idempotent there.
-        if (card is Card concrete)
-        {
-            foreach (var type in parsed.Types)
-            {
-                concrete.AddCardType(type);
-            }
-
-            // CR 202.2c, 702.114 — the printed colour: the data's colours as the
-            // colour indicator (Dryad Arbor), or colourless for a card the data
-            // calls colourless despite coloured pips (devoid), whichever route
-            // builds the card (#5378).
-            PrintedCharacteristics.ApplyColours(concrete, entity);
-        }
-
+        var print = entity.Print;
+        // The combined shell name remains the legacy factory's lookup key. Its physical
+        // definition already has the individual faces, including on a replacement object.
+        var row = entity.Faces.Count == 0 ? print.Faces[0].Printed : SeedFaces.Printed(SeedFaces.RowFace(entity));
+        if (print.Layout == Majik.Core.Definitions.Layout.Flip)
+            row = print.Faces[0].Printed;
+        else if (print.Faces.Count > 1 && print.Layout != Majik.Core.Definitions.Layout.Split)
+            row = print.Faces[0].Printed with { Name = entity.Name };
+        var card = Shell(row, PickPrimaryType(row.Types), requireStats: false);
+        card.PrintedDefinition = print;
+        PrintedCharacteristics.ApplyColours(card, entity);
         return card;
     }
 
-    private static CardType? PickPrimaryType(IReadOnlyList<CardType> types)
+    internal static Card Shell(Majik.Core.Definitions.PrintedFace face, CardType? primary, bool requireStats)
+    {
+        int Stat(int? value, string field) => value ?? (requireStats
+            ? throw new ArgumentException($"{face.Name}: a {primary} prints a {field}.") : 0);
+        Card card = primary switch
+        {
+            CardType.Creature => new Creature(face.Name, face.ManaCost, Stat(face.Power, "power"),
+                Stat(face.Toughness, "toughness"), face.Supertypes, face.Subtypes),
+            CardType.Land => new Land(face.Name, face.Supertypes, face.Subtypes),
+            CardType.Instant => new Instant(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
+            CardType.Sorcery => new Sorcery(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
+            CardType.Enchantment => new Enchantment(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
+            CardType.Artifact => new Artifact(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
+            CardType.Planeswalker => new Planeswalker(face.Name, face.ManaCost, Stat(face.Loyalty, "loyalty"),
+                face.Supertypes, face.Subtypes),
+            _ when requireStats => throw new NotSupportedException($"{face.Name}: a card of type {primary} is not built yet."),
+            _ => new Card(face.Name, face.ManaCost, face.Types, face.Supertypes, face.Subtypes),
+        };
+        foreach (var type in face.Types) card.AddCardType(type);
+        if (card is Permanent body && primary != CardType.Creature && (face.Power.HasValue || face.Toughness.HasValue))
+            body.SetPrintedPowerToughness(face.Power ?? 0, face.Toughness ?? 0);
+        if (face.ColorIndicator.Count > 0) card.SetColorIndicator([.. face.ColorIndicator]);
+        return card;
+    }
+
+    internal static CardType? PickPrimaryType(IReadOnlyList<CardType> types)
     {
         foreach (var p in new[]
         {
@@ -100,7 +88,4 @@ public static class DeckCardShellBuilder
         }
         return null;
     }
-
-    private static int ParseStat(string? s)
-        => int.TryParse(s, out var v) ? v : 0;
 }

@@ -91,6 +91,7 @@ public static class GuttersnipeFactory
         // abilities — the damage trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 603.1 — "Whenever you cast an instant or sorcery spell, this
         // creature deals 2 damage to each opponent."
@@ -113,7 +114,7 @@ public static class GuttersnipeFactory
                 // was null on the routed prod build and made the damage INERT in
                 // real games (resolver-null bug class; mirrors Stormbreath
                 // #2540 / Grist #2549).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamage(opp, Damage);

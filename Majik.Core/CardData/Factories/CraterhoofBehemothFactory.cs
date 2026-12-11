@@ -93,6 +93,7 @@ public static class CraterhoofBehemothFactory
         // Haste marker + ETB trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.10 — Haste.
         card.AddAbility(new KeywordAbility(HasteKeyword, card, owner));
@@ -105,11 +106,11 @@ public static class CraterhoofBehemothFactory
         // Fires on Stack → Battlefield for this card.
         // ----------------------------------------------------------------
         var condition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var effect = Effect.WithContext(
             $"{CardName}: creatures you control gain trample and get +X/+X until end of turn (X = creatures you control)",
-            rc => ApplyTrampleAndPump(rc.You(card)));
+            rc => ApplyTrampleAndPump(rc.You(abilitySource)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,

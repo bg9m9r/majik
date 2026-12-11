@@ -6,6 +6,7 @@ using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
@@ -34,14 +35,10 @@ namespace Majik.Core.Tests.CardData;
 /// </summary>
 public class TheLegendOfRokuTests
 {
-    private readonly Player _alice = new("Alice", 20);
-    private readonly EventBus _bus = new();
-    private readonly ZoneService _zones;
-
-    public TheLegendOfRokuTests()
-    {
-        _zones = new ZoneService(_bus);
-    }
+    private readonly TestGame _testGame = new();
+    private Player _alice => _testGame.Alice;
+    private IEventBus _bus => _testGame.Services.EventBus;
+    private ZoneService _zones => _testGame.Services.Zones;
 
     // -----------------------------------------------------------------------
     // Card identity + dispatch
@@ -95,7 +92,7 @@ public class TheLegendOfRokuTests
             _alice.Zones.Library.AddCard(top[i]);
         }
 
-        roku.SagaState!.AdvanceAndChapter(); // lore 1 → chapter I
+        ResolveEntryChapter();
 
         // Top three exiled.
         var exiled = _alice.Zones.Exile.GetCards().OfType<Card>().ToList();
@@ -124,7 +121,7 @@ public class TheLegendOfRokuTests
             _alice.Zones.Library.AddCard(c);
         }
 
-        roku.SagaState!.AdvanceAndChapter(); // chapter I exiles + grants
+        ResolveEntryChapter();
         var exiled = _alice.Zones.Exile.GetCards().OfType<Card>().ToList();
         exiled.Should().OnlyContain(c => c.RuntimeExileCastAllowedCaster == _alice);
 
@@ -155,8 +152,8 @@ public class TheLegendOfRokuTests
             colorChoice: () => ManaColor.White);
         _zones.MoveCard(roku, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        roku.SagaState!.AdvanceAndChapter(); // I (exile — empty library, no-op)
-        roku.SagaState.AdvanceAndChapter();  // II → add one white mana
+        ResolveEntryChapter();
+        roku.SagaState!.PutLoreAndResolve();  // II → add one white mana
 
         _alice.ManaPool.White.Should().Be(1, "chapter II adds one mana of the chosen color");
         _alice.ManaPool.Total.Should().Be(1, "exactly one mana is added");
@@ -168,8 +165,8 @@ public class TheLegendOfRokuTests
         var roku = TheLegendOfRokuFactory.Create(_alice, _zones, _bus, triggers: null);
         _zones.MoveCard(roku, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        roku.SagaState!.AdvanceAndChapter(); // I
-        roku.SagaState.AdvanceAndChapter();  // II
+        ResolveEntryChapter();
+        roku.SagaState!.PutLoreAndResolve();  // II
 
         _alice.ManaPool.Red.Should().Be(1, "default color is red");
         _alice.ManaPool.Total.Should().Be(1);
@@ -180,33 +177,37 @@ public class TheLegendOfRokuTests
     // -----------------------------------------------------------------------
 
     [Fact]
+    public void ChapterIII_AlsoReturnsTheStandaloneFactoryCard()
+    {
+        var roku = TheLegendOfRokuFactory.Create(_alice);
+        _alice.Zones.Library.AddCard(roku);
+        _zones.MoveCard(roku, ZoneType.Library, ZoneType.Battlefield, _alice);
+        ResolveEntryChapter();
+        roku.Counters.Add(CounterType.Lore, 1);
+        roku.SagaState!.PutLoreAndResolve();
+
+        _alice.Zones.Battlefield.GetCards().Should().ContainSingle().Which.Should().BeSameAs(roku);
+        _alice.Zones.Exile.GetCards().Should().BeEmpty();
+        roku.MdfcState!.IsBackFace.Should().BeTrue();
+    }
+
+    [Fact]
     public void ChapterIII_TransformsToAvatarRoku()
     {
-        var roku = TheLegendOfRokuFactory.Create(_alice, _zones, _bus, triggers: null);
-        _zones.MoveCard(roku, ZoneType.Library, ZoneType.Battlefield, _alice);
+        using var game = new TestGame();
+        var avatar = TheLegendOfRokuFactory.Create(game.Alice, game.Services.Zones, game.Services.EventBus, triggers: null);
+        game.Place(game.Alice, avatar);
+        avatar.Counters.Add(CounterType.Lore, 2);
+        avatar.SagaState!.PutLoreAndResolve();
 
-        roku.SagaState!.AdvanceAndChapter(); // I
-        roku.SagaState.AdvanceAndChapter();  // II
-        roku.SagaState.AdvanceAndChapter();  // III → transform
-
-        // The Saga (front) is gone from the battlefield (exiled).
-        _alice.Zones.Battlefield.GetCards().Should().NotContain(roku);
-        roku.Zone.Should().Be(ZoneType.Exile);
-
-        // The transformed permanent — Avatar Roku — is on the battlefield as a
-        // 4/4 Legendary Creature — Avatar.
-        var avatar = _alice.Zones.Battlefield.GetCards()
-            .OfType<Creature>()
-            .SingleOrDefault(c => c.Name == "Avatar Roku");
-
-        avatar.Should().NotBeNull("chapter III returns the Saga transformed");
-        avatar!.BasePower.Should().Be(4);
-        avatar.BaseToughness.Should().Be(4);
-        avatar.HasType(CardType.Creature).Should().BeTrue();
-        avatar.HasSubtype(CardSubtype.Avatar).Should().BeTrue();
-        avatar.HasSupertype(CardSupertype.Legendary).Should().BeTrue();
-        avatar.HasSubtype(CardSubtype.Saga).Should().BeFalse("Saga is gone");
-        avatar.SagaState.Should().BeNull("transformed permanent is no longer a Saga");
+        game.Alice.Zones.Exile.GetCards().Should().BeEmpty();
+        game.Alice.Zones.Battlefield.GetCards().Should().Contain(avatar);
+        avatar.GetEffectivePower().Should().Be(4);
+        avatar.GetEffectiveToughness().Should().Be(4);
+        CurrentTypes.HasType(avatar, CardType.Creature).Should().BeTrue();
+        avatar.GetEffectiveSubtypes().Should().Contain(CardSubtype.Avatar).And.NotContain(CardSubtype.Saga);
+        avatar.GetEffectiveSupertypes().Should().Contain(CardSupertype.Legendary);
+        avatar.SagaState.Should().BeNull();
         avatar.MdfcState.Should().NotBeNull();
         avatar.MdfcState!.IsBackFace.Should().BeTrue("transformed onto the back face");
         avatar.MdfcState.ActiveFaceName.Should().Be("Avatar Roku");
@@ -341,8 +342,8 @@ public class TheLegendOfRokuTests
     [Fact]
     public void AvatarRoku_Activate_CreatesFourFourRedDragonWithFlyingAndFirebending()
     {
-        var stack = new Majik.Core.Stack.Stack(_bus);
-        var triggers = new TriggerManager(stack, _bus);
+        var stack = _testGame.Services.Stack;
+        var triggers = _testGame.Services.Triggers;
 
         var avatar = AvatarRokuFactory.Create(_alice, _zones, _bus, triggers);
         _zones.MoveCard(avatar, ZoneType.Library, ZoneType.Battlefield, _alice);
@@ -365,8 +366,10 @@ public class TheLegendOfRokuTests
         _alice.ManaPool.Red.Should().Be(0);
         _bus.Publish(new CreatureAttacksEvent(dragon, _alice));
         triggers.PutPendingTriggersOnStack(_alice);
-        var resolver = new StackResolver(_bus, _zones);
+        var resolver = _testGame.Services.Resolver;
         while (!stack.IsEmpty) resolver.ResolveTop(stack);
         _alice.ManaPool.Red.Should().Be(4, "the Dragon token has firebending 4");
     }
+    private void ResolveEntryChapter() =>
+        Majik.TestSupport.Blocking.BlockingCalls.ResolveQueuedChaptersAsync(_alice).Sync();
 }

@@ -337,6 +337,8 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
             otherPublicCreates,
             location,
             hasDefinition,
+            cls.GetMembers("FaceFrames").OfType<IPropertySymbol>().Any(p => p.IsStatic),
+            cls.GetMembers("BindPrintedAbilities").OfType<IMethodSymbol>().Any(m => m.IsStatic),
             definitionReturn,
             handWritten.ToImmutable(),
             isPartial,
@@ -675,6 +677,20 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         // ── Definition registry (R6, R7) ───────────────────────────────
         // The one definition of each card that has one: shared, immutable, found by name. The
         // old routes ask it before they build, and a card it names is built only by its definition.
+        sb.AppendLine("    internal static global::Majik.Core.Definitions.Seq<global::Majik.Core.Definitions.Seq<global::Majik.Core.Layers.AbilityDef>> DeclaredFaceFrames(string frontName) => frontName switch");
+        sb.AppendLine("    {");
+        foreach (var row in map.Where(kv => kv.Value.Entry.HasFaceFrames))
+            sb.AppendLine($"        {SymbolDisplay.FormatLiteral(row.Key, true)} => {row.Value.Entry.FullyQualifiedName}.FaceFrames,");
+        sb.AppendLine("        _ => default,");
+        sb.AppendLine("    };");
+
+        sb.AppendLine("    internal static global::System.Action<global::Majik.Core.Cards.Permanent, global::Majik.Core.Players.Player, global::Majik.Core.Services.ZoneService?, global::Majik.Core.Abilities.TriggerManager?>? BehaviourOfFace(string name) => name switch");
+        sb.AppendLine("    {");
+        foreach (var row in map.Where(kv => kv.Value.Entry.BindsPrintedAbilities))
+            sb.AppendLine($"        {SymbolDisplay.FormatLiteral(row.Key, true)} => {row.Value.Entry.FullyQualifiedName}.BindPrintedAbilities,");
+        sb.AppendLine("        _ => null,");
+        sb.AppendLine("    };");
+
         var definitionNames = map.Where(kvp => kvp.Value.Entry.HasDefinition).Select(kvp => kvp.Key).ToList();
         sb.AppendLine($"    /// <summary>Names whose card is a <c>CardDefinition</c>.</summary>");
         sb.AppendLine($"    public static readonly string[] GeneratedDefinitionNames =");
@@ -686,7 +702,7 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         sb.AppendLine("    };");
         sb.AppendLine();
         sb.AppendLine($"    /// <summary>The definition of <paramref name=\"name\"/>, or <c>null</c> when its card is built another way.</summary>");
-        sb.AppendLine($"    public static global::Majik.Core.Definitions.CardDefinition? DefinitionOf(string name)");
+        sb.AppendLine($"    internal static global::Majik.Core.Definitions.CardDefinition? DeclaredDefinitionOf(string name)");
         sb.AppendLine("    {");
         sb.AppendLine("        return name switch");
         sb.AppendLine("        {");
@@ -752,6 +768,8 @@ public sealed class NamedCardFactoryGenerator : IIncrementalGenerator
         int OtherPublicCreates,
         Location? Location,
         bool HasDefinition,
+        bool HasFaceFrames,
+        bool BindsPrintedAbilities,
         string? DefinitionReturn,
         ImmutableArray<string> HandWrittenBuilders,
         bool IsPartial,

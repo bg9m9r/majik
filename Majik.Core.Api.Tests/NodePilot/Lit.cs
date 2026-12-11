@@ -21,6 +21,7 @@ public sealed record Traits
     public bool Attacking { get; init; }
     public bool Blocking { get; init; }
     public string? Keyword { get; init; }
+    public IReadOnlySet<string> PrintedKeywords { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     public bool Tapped { get; init; }
 
     /// <summary>The kinds of counter on it ("+1/+1", "-1/-1").</summary>
@@ -161,7 +162,7 @@ public abstract record Lit
 
     public sealed record HasKeyword(string Keyword) : Lit
     {
-        public override bool Eval(Traits t) => t.Keyword == Keyword;
+        public override bool Eval(Traits t) => t.Keyword == Keyword || t.PrintedKeywords.Contains(Keyword);
 
         public override Traits Satisfy(Traits t) => t with { Keyword = Keyword };
 

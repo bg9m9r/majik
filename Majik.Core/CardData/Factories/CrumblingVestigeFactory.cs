@@ -87,6 +87,7 @@ public static class CrumblingVestigeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -112,9 +113,9 @@ public static class CrumblingVestigeFactory
             $"{CardName}: when this enters, add one mana of any color",
             rc =>
             {
-                var controller = rc.You(land);
+                var controller = rc.You(abilitySource);
                 var chosen = colorPicker?.Invoke() ?? LotusCobraFactory.DefaultColor;
-                controller.AddManaToPool(LotusCobraFactory.BuildOneManaOfColor(chosen), rc.ManaSource(land), Majik.Core.Mana.ManaDuration.Step);
+                controller.AddManaToPool(LotusCobraFactory.BuildOneManaOfColor(chosen), rc.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
             });
 
         var etbTrigger = new TriggeredAbility(

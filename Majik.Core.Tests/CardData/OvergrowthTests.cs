@@ -97,16 +97,10 @@ public class OvergrowthTests
 
         var manaAbility = forest.Abilities.OfType<IManaAbility>().Single();
 
-        // Tap the enchanted land. The land's {G} hits the pool immediately;
-        // the Overgrowth trigger is a triggered mana ability not yet resolved
-        // (CR 605.3 — the land's ability doesn't use the stack).
         activator.ActivateManaAbility(manaAbility, _alice);
 
-        _alice.ManaPool.Green.Should().Be(1, "the Forest's own {G}");
-        triggers.PendingCount.Should().Be(1);
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
         _alice.ManaPool.Green.Should().Be(3, "the Forest's {G} plus Overgrowth's {G}{G}");
     }
@@ -136,9 +130,8 @@ public class OvergrowthTests
 
         activator.ActivateManaAbility(manaAbility, _bob);
 
-        triggers.PendingCount.Should().Be(1);
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
         _bob.ManaPool.Green.Should().Be(3, "the land's {G} plus Overgrowth's {G}{G} go to the land's controller");
         _alice.ManaPool.Green.Should().Be(0, "the Aura's owner does not get the bonus");
@@ -206,7 +199,7 @@ public class OvergrowthTests
         var bus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
-        var activator = new ManaAbilityActivator(bus);
+        var activator = new ManaAbilityActivator(bus, triggers);
         return (bus, stack, triggers, activator);
     }
 }

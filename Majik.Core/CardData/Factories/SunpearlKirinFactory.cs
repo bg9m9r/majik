@@ -86,6 +86,7 @@ public static class SunpearlKirinFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -119,7 +120,7 @@ public static class SunpearlKirinFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — return up to one other target nonland permanent you control to its owner's hand; if it was a token, draw a card",
-            rc => ResolveBounceTrigger(etbTrigger, card, rc.You(card), ResolvingGame.Zones(rc, zones)));
+            rc => ResolveBounceTrigger(etbTrigger, abilitySource, rc.You(abilitySource), ResolvingGame.Zones(rc, zones)));
 
         etbTrigger = new TriggeredAbility(
             source: card,
@@ -139,7 +140,7 @@ public static class SunpearlKirinFactory
 
     private static void ResolveBounceTrigger(
         TriggeredAbility? etbTrigger,
-        Creature card,
+        Permanent card,
         Player owner,
         ZoneService? zones)
     {
@@ -165,7 +166,7 @@ public static class SunpearlKirinFactory
 
     private static Permanent? ResolveLegalBounceTarget(
         TriggeredAbility? etbTrigger,
-        Creature card,
+        Permanent card,
         Player owner)
     {
         if (etbTrigger == null) return null;

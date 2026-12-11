@@ -122,6 +122,7 @@ public static class AugurOfBolasFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Merfolk, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -138,7 +139,7 @@ public static class AugurOfBolasFactory
             "rest on bottom",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var result = await ResolveEtbAsync(controller, ctx, choosePick).ConfigureAwait(false);
                 onEtbResolved?.Invoke(result);
             });

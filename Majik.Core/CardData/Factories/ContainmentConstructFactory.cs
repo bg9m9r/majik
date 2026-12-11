@@ -130,6 +130,7 @@ public static class ContainmentConstructFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Construct });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Artifact Creature: additively flag the
         // Artifact type so HasType lookups + colour identity see both
@@ -161,7 +162,7 @@ public static class ContainmentConstructFactory
             if (e.ArrivedCard.HasType(CardType.Land)) return false;
             // "You discard" — gate to Construct's controller (CR 109.5).
             // The discarded card's owner is the discarder.
-            if (!ReferenceEquals(e.ArrivedCard.Owner, card.Controller ?? owner))
+            if (!ReferenceEquals(e.ArrivedCard.Owner, abilitySource.Controller ?? owner))
                 return false;
 
             capturedDiscard = e.ArrivedCard;
@@ -178,7 +179,7 @@ public static class ContainmentConstructFactory
                     ? ctx.TriggeringCardIsStillThatCard(named, ZoneType.Graveyard) ? named : null
                     : capturedDiscard;
                 capturedDiscard = null;
-                await ResolveDiscardTriggerAsync(discarded, card, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
+                await ResolveDiscardTriggerAsync(discarded, abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
             });
 
         var discardTrigger = new TriggeredAbility(
@@ -201,7 +202,7 @@ public static class ContainmentConstructFactory
 
     private static async ValueTask ResolveDiscardTriggerAsync(
         ICard? discarded,
-        Creature card,
+        Permanent card,
         Player owner,
         IEventBus? eventBus,
         ResolutionContext ctx)

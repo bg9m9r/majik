@@ -161,7 +161,7 @@ public static class PawpatchRecruitFactory
     /// <paramref name="counterRecipientResolver"/>.
     /// </summary>
     private static TriggeredAbility BuildBecomesTargetTrigger(
-        Creature rabbit, Player owner, Func<Creature, Creature?>? counterRecipientResolver)
+        Permanent rabbit, Player owner, Func<Creature, Creature?>? counterRecipientResolver)
     {
         // The creature of Pawpatch's controller that became the target,
         // captured at trigger-evaluation time so the resolution effect knows

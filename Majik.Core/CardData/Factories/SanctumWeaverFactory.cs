@@ -189,10 +189,10 @@ public sealed class SanctumWeaverManaAbility : ManaAbility
     /// <summary>
     /// The Sanctum Weaver creature that is the source of this ability.
     /// </summary>
-    public new Creature Source { get; }
+    public new Permanent Source { get; }
 
     internal SanctumWeaverManaAbility(
-        Creature source,
+        Permanent source,
         Player controller,
         string colorPip)
         : base(

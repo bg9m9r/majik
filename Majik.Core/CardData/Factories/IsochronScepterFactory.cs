@@ -115,6 +115,7 @@ public static class IsochronScepterFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var scepter = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = scepter;
         scepter.SetOwner(owner);
         scepter.SetController(owner);
 
@@ -147,7 +148,7 @@ public static class IsochronScepterFactory
             $"{CardName}: you may exile an instant MV<=2 card from your hand",
             async ctx =>
             {
-                var controller = ctx.You(scepter);
+                var controller = ctx.You(abilitySource);
 
                 // Eligible: instant cards (CR 205.2a) with mana value ≤ 2
                 // (CR 202.3 — printed-cost total value).
@@ -180,7 +181,7 @@ public static class IsochronScepterFactory
                 pick.SetZone(ZoneType.Exile);
 
                 // CR 607.2a — the card is exiled with this Scepter.
-                ctx.RecordExiledWith(scepter, pick, imprinted: true);
+                ctx.RecordExiledWith(abilitySource, pick, imprinted: true);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -213,7 +214,7 @@ public static class IsochronScepterFactory
     /// </para>
     /// </summary>
     public static IEffect[] BuildActivatedEffects(
-        Artifact scepter,
+        Permanent scepter,
         Player controller,
         Func<ICard, SpellDefinition?>? spellDefinitionLookup)
     {

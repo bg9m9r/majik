@@ -70,6 +70,7 @@ public static class TerramorphicExpanseFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
 
         ActivatedAbility? fetchAbility = null;
         var fetchEffect = new Effect(
@@ -78,13 +79,13 @@ public static class TerramorphicExpanseFactory
             {
                 if (fetchAbility == null) return;
 
-                var controller = land.Controller ?? land.Owner;
+                var controller = abilitySource.Controller ?? abilitySource.Owner;
                 if (controller == null) return;
 
                 // Self-sacrifice — move this land from battlefield to its
                 // owner's graveyard (CR 701.16). Must happen before the
                 // library search so the land is no longer in the library.
-                SacrificeToOwnersGraveyard(land);
+                SacrificeToOwnersGraveyard(abilitySource);
 
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx)
                     .ConfigureAwait(false);
@@ -100,7 +101,7 @@ public static class TerramorphicExpanseFactory
         return land;
     }
 
-    private static void SacrificeToOwnersGraveyard(Land self)
+    private static void SacrificeToOwnersGraveyard(Permanent self)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;

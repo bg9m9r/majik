@@ -123,6 +123,7 @@ public static class DisturbingMirthFactory
         // {B}{R}). The JSON carries no abilities — both triggers layer on here.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Enchantment)CardDefinitionFactory.Build(definition, owner, replacements: null);
+        Permanent abilitySource = card;
 
         card.SetController(owner);
 
@@ -140,7 +141,7 @@ public static class DisturbingMirthFactory
             $"{CardName}: you may sacrifice another enchantment or creature; if you do, draw two cards",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // CR 109.2 — "another" excludes this card. Filter to
                 // creatures-or-enchantments only.
@@ -149,7 +150,7 @@ public static class DisturbingMirthFactory
                               || p.HasType(CardType.Enchantment),
                     description: "sacrifice another enchantment or creature",
                     eventBus: eventBus,
-                    excludeSelf: card);
+                    excludeSelf: abilitySource);
 
                 // "If you do" hinges on actually being able to sacrifice an
                 // eligible permanent. None → nothing to pay → no draw
@@ -196,11 +197,11 @@ public static class DisturbingMirthFactory
         var manifestDreadEffect = Effect.WithContext(
             $"{CardName}: manifest dread (CR 701.59)",
             rc => ManifestDreadEffect.Resolve(
-                rc.You(card), // CR 109.5, 603.3a: not the graveyard card's own controller
+                rc.You(abilitySource), // CR 109.5, 603.3a: not the graveyard card's own controller
                 capturedZones));
 
         var selfSacCondition = new EventTriggerCondition<PermanentSacrificedEvent>(
-            (e, _) => ReferenceEquals(e.SacrificedCard, card));
+            (e, _) => ReferenceEquals(e.SacrificedCard, abilitySource));
 
         var selfSacTrigger = new TriggeredAbility(
             source: card,

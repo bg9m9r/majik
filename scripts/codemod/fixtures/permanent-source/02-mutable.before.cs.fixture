@@ -1,0 +1,12 @@
+using Majik.Core.Cards;
+
+static class Factory
+{
+    public static Creature Create(Action<Func<Permanent>> register)
+    {
+        var card = new Creature();
+        register(() => card);
+        card = new Creature();
+        return card;
+    }
+}

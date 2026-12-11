@@ -23,7 +23,7 @@ namespace Majik.Core.CardData.Factories;
 ///      via <see cref="Fx.DealDamageAny"/> — same routing as
 ///      <see cref="LightningStrikeFactory"/> / <see cref="ShockFactory"/>
 ///      (CR 115.3, CR 120.3).
-///   2. Scry 2 for the casting player (CR 701.20). The controller's
+///   2. Scry 2 for the casting player (CR 701.22). The controller's
 ///      registered <see cref="IPlayerAgent"/> is consulted when present;
 ///      the pre-agent default sends all peeked cards to the bottom of the
 ///      library (matching the <see cref="SerumVisionsFactory"/> /
@@ -49,7 +49,7 @@ public static class MagmaJetFactory
     /// Single 1..1 "any target" request. On resolution:
     ///   1. Deals <see cref="Damage"/> (2) damage to the chosen target via
     ///      <see cref="Fx.DealDamageAny"/> (CR 120.3).
-    ///   2. Caster scrys 2 (CR 701.20).
+    ///   2. Caster scrys 2 (CR 701.22).
     /// </summary>
     /// <param name="caster">The player who cast Magma Jet; receives the
     /// scry trigger.</param>
@@ -77,28 +77,8 @@ public static class MagmaJetFactory
                         // CR 120.3 / CR 608.2e step 1 — deal 2 damage.
                         Fx.DealDamageAny(target, Damage);
 
-                        // CR 701.20 / CR 608.2e step 2 — scry 2 for the caster.
-                        var peeked = ScryAction.Peek(caster, ScryAmount);
-                        if (ScryAction.NothingToSee(caster, ScryAmount, peeked))
-                        {
-                            return; // empty library — scry short-circuits cleanly.
-                        }
-
-                        ScryAction.ScryDecision decision;
-                        if (ctx.Decisions.IsSeated(caster))
-                        {
-                            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
-                                .ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            // Pre-agent default: send all peeked cards to the bottom.
-                            decision = new ScryAction.ScryDecision(
-                                ToBottom: peeked.ToList(),
-                                TopOrder: Array.Empty<ICard>());
-                        }
-
-                        ScryAction.Apply(caster, ScryAmount, decision);
+                        // CR 701.22 / CR 608.2e step 2 — scry 2 for the caster.
+                        await ScryAction.RunAsync(caster, ScryAmount, ctx).ConfigureAwait(false);
                     }),
                 };
             });

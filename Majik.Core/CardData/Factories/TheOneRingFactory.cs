@@ -112,6 +112,7 @@ public static class TheOneRingFactory
             name: CardName,
             manaCost: PrintedManaCost,
             supertypes: new[] { CardSupertype.Legendary });
+        Permanent abilitySource = ring;
 
         ring.SetOwner(owner);
         ring.SetController(owner);
@@ -139,13 +140,13 @@ public static class TheOneRingFactory
                 // CR 113.5 — intervening-if check. Skip when the Ring
                 // arrived on the battlefield via a non-cast path
                 // (Show and Tell, reanimation, blink, etc.).
-                if (!rc.SourceView(ring).Cast.WasCast) return;
+                if (!rc.SourceView(abilitySource).Cast.WasCast) return;
 
                 // Structural-only — no player-scoped protection surface
                 // exists yet. The cast gate is now real; the protection
                 // grant is still a no-op until the player-protection
                 // layer ships.
-                _ = rc.You(ring);
+                _ = rc.You(abilitySource);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -167,8 +168,8 @@ public static class TheOneRingFactory
             "The One Ring: lose 1 life per burden counter",
             rc =>
             {
-                var controller = rc.You(ring); // CR 603.3a (#4225)
-                var burdens = rc.SourceView(ring).Status.Counters.Count(CounterType.Burden);
+                var controller = rc.You(abilitySource); // CR 603.3a (#4225)
+                var burdens = rc.SourceView(abilitySource).Status.Counters.Count(CounterType.Burden);
                 if (burdens > 0)
                 {
                     Fx.LoseLife(controller, burdens);
@@ -201,10 +202,10 @@ public static class TheOneRingFactory
             async rc =>
             {
                 // None goes on a Ring that has left (CR 400.7).
-                if (!rc.SourceHasLeft(ring)) CountersService.Add(ring, CounterType.Burden);
+                if (!rc.SourceHasLeft(abilitySource)) CountersService.Add(abilitySource, CounterType.Burden);
 
-                var controller = ring.Controller ?? owner;
-                var burdens = rc.SourceView(ring).Status.Counters.Count(CounterType.Burden);
+                var controller = abilitySource.Controller ?? owner;
+                var burdens = rc.SourceView(abilitySource).Status.Counters.Count(CounterType.Burden);
                 await Fx.DrawCardsAsync(controller, burdens, rc).ConfigureAwait(false);
             });
 

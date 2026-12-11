@@ -84,6 +84,7 @@ public static class RazzleDazzlerFactory
 
         var def = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(def, owner);
+        Permanent abilitySource = card;
 
         card.SetController(owner);
 
@@ -112,17 +113,17 @@ public static class RazzleDazzlerFactory
             {
                 // CR 122.1 — counter placed in real time; routed through
                 // CountersService so replacements (Hardened Scales, etc.) apply.
-                CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
+                CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, replacements));
 
                 // CR 509.1c — "can't be blocked" restriction registered on
                 // this creature's own ActiveEffects (queried by the combat
                 // validator). expiresAtEndOfTurn: true → "this turn"
                 // (CR 514.2). ActiveEffects is null in shape-only tests; the
                 // counter half still applies.
-                card.ActiveEffects?.Register(
+                abilitySource.ActiveEffects?.Register(
                     RuleEffects.Cant(
                         CombatRestriction.CannotBeBlocked,
-                        card,
+                        abilitySource,
                         untilEndOfTurn: true));
             });
 

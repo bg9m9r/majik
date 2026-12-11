@@ -33,6 +33,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("pay-and-tap-to-surveil")]
 public sealed class PayAndTapToSurveilLinesInAGameTests
 {
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -41,7 +42,7 @@ public sealed class PayAndTapToSurveilLinesInAGameTests
         ["Tocasia's Dig Site"] = "#5392 a game builds it with no \"{3}, {T}: Surveil 1.\" ability",
     };
 
-    public static readonly LineFamily Family = new(new PayAndTapToSurveilFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("pay-and-tap-to-surveil");
 
     public static TheoryData<string> Cards() => Family.Cards();
 

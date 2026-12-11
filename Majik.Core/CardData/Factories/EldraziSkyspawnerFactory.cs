@@ -93,6 +93,7 @@ public static class EldraziSkyspawnerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Eldrazi, CardSubtype.Drone });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -111,13 +112,13 @@ public static class EldraziSkyspawnerFactory
         // No targets — pure token-creation.
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: create a 1/1 colourless Eldrazi Scion creature token with \"Sacrifice this creature: Add {{C}}.\"",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateEldraziScionToken(controller, ResolvingGame.Zones(rc, zones));
             });
 
@@ -163,6 +164,7 @@ public static class EldraziSkyspawnerFactory
             Colors: Array.Empty<ManaColor>());
 
         var scion = TokenFactory.CreateOnBattlefield(spec, controller, zones);
+        Permanent abilitySource = scion;
 
         // "Sacrifice this creature: Add {C}." — a sacrifice-cost (no-tap) mana
         // ability. tapsAsCost:false so summoning sickness / a tapped state
@@ -174,8 +176,8 @@ public static class EldraziSkyspawnerFactory
             source: scion,
             controller: controller,
             manaGenerated: ManaCost.Parse("C"),
-            canActivateCheck: () => scion.Zone == ZoneType.Battlefield,
-            additionalCostPayer: _ => TokenFactory.SacrificeToken(scion),
+            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
+            additionalCostPayer: _ => TokenFactory.SacrificeToken(abilitySource),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
         return scion;

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Majik.Core.ValueObjects;
 
 /// <summary>
@@ -125,7 +127,47 @@ public class ManaCost : IEquatable<ManaCost>
     /// colour or 2 life, CR 107.4f, by the payment, #3885).</para>
     /// </summary>
     public IReadOnlyList<ManaCost> HybridResolutions() =>
-        _hybridResolutions ??= ResolveHybrid();
+        _hybridResolutions ??= ResolveSpendColors(ResolveHybrid());
+
+    // A payment witness may use the expensive half of a two-brid pip. This bounds
+    // units worth keeping during projection; affordability uses CheapestTotal.
+    internal int MaximumManaPayment => Math.Max(MinimumTotal, TotalValue);
+
+    internal bool HasSpendColors => SpendColors.Length != 0;
+    private ImmutableArray<ManaColor> SpendColors { get; init; } = [];
+
+    internal ManaCost ForPaymentBy(Players.Player player)
+    {
+        var bus = player.Game?.Services.Replacements;
+        if (SpendColors.Length != 0 || bus == null || !bus.Has<Effects.ManaAddition>()) return this;
+        var colors = bus.Registered<Effects.ManaAddition>().OfType<Effects.ReplaceColoredMana>()
+            .Where(r => r.Controller == player).Select(r => r.Color).Distinct().ToImmutableArray();
+        return colors.Length == 0 ? this : WithSpendColors(colors);
+    }
+
+    private ManaCost WithSpendColors(ImmutableArray<ManaColor> colors) =>
+        new(Generic, White, Blue, Black, Red, Green, XSymbols, HybridPips, PhyrexianPips, Colorless)
+        { MinimumTotal = MinimumTotal, SpendColors = colors };
+
+    private IReadOnlyList<ManaCost> ResolveSpendColors(IReadOnlyList<ManaCost> ordinary)
+    {
+        if (SpendColors.Length == 0) return ordinary;
+        var results = new HashSet<ManaCost>();
+        foreach (var plain in ordinary)
+        {
+            var partial = new HashSet<ManaCost> { new(plain.Generic, 0, 0, 0, 0, 0, plain.XSymbols,
+                [], plain.PhyrexianPips, plain.Colorless) };
+            foreach (var (color, count) in new[] { (ManaColor.White, plain.White), (ManaColor.Blue, plain.Blue),
+                         (ManaColor.Black, plain.Black), (ManaColor.Red, plain.Red), (ManaColor.Green, plain.Green) })
+            {
+                for (var i = 0; i < count; ++i)
+                    partial = partial.SelectMany(p => SpendColors.Prepend(color).Distinct()
+                        .Select(c => p.Combine(OneOf(c)))).ToHashSet();
+            }
+            results.UnionWith(partial);
+        }
+        return results.ToArray();
+    }
 
     private IReadOnlyList<ManaCost> ResolveHybrid()
     {
@@ -561,7 +603,7 @@ public class ManaCost : IEquatable<ManaCost>
         var manaLeft = paid.TotalValue;
         if (MinimumTotal > manaLeft)
             paid = paid.WithGeneric(paid.Generic + MinimumTotal - manaLeft);
-        return paid;
+        return SpendColors.Length == 0 ? paid : paid.WithSpendColors(SpendColors);
     }
 
     /// <summary>

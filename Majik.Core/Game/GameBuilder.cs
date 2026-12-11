@@ -150,12 +150,16 @@ public static class GameBuilder
         // the same cards are its commanders; the record and its counts are
         // the copy's own, made by the rebinder like everything else (#4757).
         var commanders = source is null ? new CommanderState() : (CommanderState)state.Rebinder.Rebind(source.Commanders)!;
-        var game = Game.ForACopy(state.Players, services, OptionsForACopy(source), clock, ids, commanders, source?.Combat);
+        var game = Game.ForACopy(state.Players, services, OptionsForACopy(source), clock, ids, commanders, source);
         // What an object did this turn is read against the turn (CR 602.5b).
-        if (source is not null) game.TurnNumber = source.TurnNumber;
+        if (source is not null)
+        {
+            game.TurnNumber = source.TurnNumber;
+            game.ReplayInstances.CopyFrom(source.ReplayInstances);
+        }
         // CR 608.2h — what the source game remembers of objects that are gone.
         foreach (var memory in players.Select(p => p.Memory).Distinct())
-            game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap);
+            game.Memory.CopyFrom(memory, state.CopyOf, state.PlayerMap, state.Rebinder);
         // CR 607.2a — and what each object has exiled.
         foreach (var links in players.Select(p => p.ExileLinks).Distinct())
             game.ExileLinks.CopyFrom(links, state.CardMap);
@@ -190,12 +194,16 @@ public static class GameBuilder
     /// take what that build registers (CR 707.2). It has its own services and ids, so the build touches
     /// nothing of the game the copy is in; its registrations are made again for the copy.
     /// </summary>
-    internal static (Game Game, Player Seat) BuildTemplate(ICardRepository cards, string seat)
+    internal static (Game Game, Player Seat) BuildTemplate(ICardRepository? cards, string seat, GameOptions options)
     {
-        ArgumentNullException.ThrowIfNull(cards);
         var player = new Player(seat);
         var players = new[] { player };
-        return (new Game(players, ComposeServices(() => players.ToArray(), cards), new GameOptions()), player);
+        var buildOptions = new GameOptions
+        {
+            RouteThroughNamedFactories = options.RouteThroughNamedFactories,
+            LandsBuiltFromText = options.LandsBuiltFromText,
+        };
+        return (new Game(players, ComposeServices(() => players.ToArray(), cards), buildOptions), player);
     }
 
     private static GameOptions OptionsForACopy(Game? sourceGame) =>
@@ -311,6 +319,7 @@ public static class GameBuilder
         foreach (var shell in seat.Deck)
         {
             var card = DeckCardBuilder.BuildForGame(shell, owner, game);
+            game.ReplayInstances.Setup(game, owner, card, "Deck");
             if (seat.Commanders.Count > 0 && seat.Commanders.Any(c => ReferenceEquals(c, shell)))
             {
                 card.SetZone(ZoneType.Command);
@@ -333,6 +342,7 @@ public static class GameBuilder
         foreach (var shell in shells)
         {
             var card = DeckCardBuilder.BuildForGame(shell, owner, game);
+            game.ReplayInstances.Setup(game, owner, card, "Sideboard");
             card.SetZone(ZoneType.Sideboard);
             owner.Zones.Sideboard.AddCard(card);
         }

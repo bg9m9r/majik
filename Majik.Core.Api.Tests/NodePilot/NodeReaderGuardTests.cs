@@ -83,7 +83,7 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     [Fact]
     public void TheCrudeSlice_IsReadWhole_AndRendersBack_AtLeastAsWellAsBefore()
     {
-        var outcomes = Read(Engine).Where(o => o.Line.Crude).ToList();
+        var outcomes = Read(Engine).Where(o => o.Line.Frozen).ToList();
         Report("crude slice", outcomes, output);
 
         var back = WholeReadings(outcomes);

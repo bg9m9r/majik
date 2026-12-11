@@ -106,6 +106,7 @@ public static class KrangMasterMindFactory
             toughness: PrintedToughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Utrom, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Krang is a Legendary Artifact Creature.
         // The base Creature constructor registers only CardType.Creature;
@@ -149,7 +150,7 @@ public static class KrangMasterMindFactory
             $"{CardName}: draw cards up to 4-card hand threshold",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var handCount = controller.Zones.Hand.GetCards().Count();
 
                 // Re-check the intervening-if condition at resolution time
@@ -168,7 +169,7 @@ public static class KrangMasterMindFactory
             effects: new IEffect[] { etbEffect },
             interveningIf: () =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 return controller.Zones.Hand.GetCards().Count() < HandThreshold;
             },
             activeZones: new[] { ZoneType.Battlefield });

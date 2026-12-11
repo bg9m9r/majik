@@ -72,6 +72,7 @@ public static class ShamanOfSpringFactory
             toughness: Toughness,
             supertypes: Array.Empty<CardSupertype>(),
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Shaman });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -83,7 +84,7 @@ public static class ShamanOfSpringFactory
             $"{CardName}: ETB — draw a card",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, 1);
             });
 

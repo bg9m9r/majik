@@ -97,6 +97,7 @@ public static class ServoSchematicFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var schematic = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = schematic;
         schematic.SetOwner(owner);
         schematic.SetController(owner);
 
@@ -108,7 +109,7 @@ public static class ServoSchematicFactory
         // ----------------------------------------------------------------
         var etbToken = Effect.WithContext(
             $"{CardName}: create a Servo token on enter-the-battlefield",
-            rc => CreateServoToken(schematic, rc.You(schematic), ResolvingGame.Zones(rc, zones)));
+            rc => CreateServoToken(abilitySource, rc.You(abilitySource), ResolvingGame.Zones(rc, zones)));
 
         var etbTrigger = new TriggeredAbility(
             source: schematic,
@@ -131,7 +132,7 @@ public static class ServoSchematicFactory
         // ----------------------------------------------------------------
         var ltbToken = Effect.WithContext(
             $"{CardName}: create a Servo token on LTB battlefield->graveyard",
-            ctx => CreateServoToken(schematic, ctx.You(schematic), ResolvingGame.Zones(ctx, zones)));
+            ctx => CreateServoToken(abilitySource, ctx.You(abilitySource), ResolvingGame.Zones(ctx, zones)));
 
         var ltbTrigger = new TriggeredAbility(
             source: schematic,
@@ -156,7 +157,7 @@ public static class ServoSchematicFactory
     /// (TokenFactory mints a Creature shell). Same Servo wiring as
     /// <see cref="AnimationModuleFactory"/>.
     /// </summary>
-    private static void CreateServoToken(Artifact source, Player controller, ZoneService? zones)
+    private static void CreateServoToken(Permanent source, Player controller, ZoneService? zones)
     {
         // CR 109.5, 603.3a — the caller passes the resolving ability's controller.
 

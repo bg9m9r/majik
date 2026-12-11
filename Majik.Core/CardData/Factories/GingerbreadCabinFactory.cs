@@ -120,6 +120,7 @@ public static class GingerbreadCabinFactory
         // embedded JSON definition.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
         land.SetController(owner);
 
         // ----------------------------------------------------------------
@@ -146,7 +147,7 @@ public static class GingerbreadCabinFactory
         // ----------------------------------------------------------------
         var foodEffect = Effect.WithContext(
             "Gingerbread Cabin: create a Food token",
-            rc => TokenFactory.CreateFood(rc.You(land), ResolvingGame.Zones(rc, zoneService)));
+            rc => TokenFactory.CreateFood(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService)));
 
         var etb = new TriggeredAbility(
             source: land,
@@ -155,9 +156,9 @@ public static class GingerbreadCabinFactory
             // the enters-tapped intent applied by the time CardMovedEvent
             // publishes, so IsTapped distinguishes the untapped entry.
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
-                ReferenceEquals(e.Card, land)
+                ReferenceEquals(e.Card, abilitySource)
                 && e.ToZone == ZoneType.Battlefield
-                && land is Permanent p && !p.IsTapped),
+                && abilitySource is Permanent p && !p.IsTapped),
             effects: new IEffect[] { foodEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

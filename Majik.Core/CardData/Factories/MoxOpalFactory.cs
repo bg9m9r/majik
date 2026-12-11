@@ -55,6 +55,7 @@ public static class MoxOpalFactory
             Cost,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: null);
+        Permanent abilitySource = mox;
         mox.SetOwner(owner);
         mox.SetController(owner);
 
@@ -72,7 +73,7 @@ public static class MoxOpalFactory
                 source: mox,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !mox.IsTapped && MetalcraftActive(mox)));
+                canActivateCheck: () => !abilitySource.IsTapped && MetalcraftActive(abilitySource)));
         }
 
         return mox;
@@ -84,7 +85,7 @@ public static class MoxOpalFactory
     /// permanent on the controller's battlefield (Mox Opal itself
     /// included when it is on the battlefield).
     /// </summary>
-    private static bool MetalcraftActive(Artifact mox)
+    private static bool MetalcraftActive(Permanent mox)
     {
         var controller = mox.Controller;
         if (controller == null) return false;

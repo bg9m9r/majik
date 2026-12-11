@@ -114,6 +114,7 @@ public static class KnightOfTheWhiteOrchidFactory
         // First strike + the ETB tutor are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.7 — First strike. The keyword string "First strike" is the
         // exact token CombatAbilities.HasFirstStrike reads.
@@ -154,7 +155,7 @@ public static class KnightOfTheWhiteOrchidFactory
         {
             var players = ctx.Game?.AllPlayers;
             if (players == null) return false;
-            var controller = ctx.You(card);
+            var controller = ctx.You(abilitySource);
             var myLands = CountLands(controller);
             foreach (var opp in players)
             {
@@ -173,7 +174,7 @@ public static class KnightOfTheWhiteOrchidFactory
                 // CR 603.4 — authoritative resolution-time check of the
                 // intervening-if, reading the live game off the context.
                 if (!AnOpponentControlsMoreLands(ctx)) return;
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 await TutorPlainsToBattlefieldAsync(controller, ctx).ConfigureAwait(false);
             });
 

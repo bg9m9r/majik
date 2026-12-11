@@ -38,8 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///      the standard <see cref="ScryAction"/> pipeline — the registered
 ///      <see cref="IPlayerAgent"/> decides whether to bottom the peeked card;
 ///      with no agent registered the pre-agent default bottoms it (same
-///      posture as <see cref="OptFactory"/>). An empty library short-circuits
-///      the scry (peek returns nothing).
+///      posture as <see cref="OptFactory"/>).
 /// </summary>
 [CardName("Fading Hope")]
 public static class FadingHopeFactory
@@ -65,7 +64,7 @@ public static class FadingHopeFactory
     /// was 3 or less, scry 1" SpellDefinition.
     /// </summary>
     /// <param name="caster">The spell's controller — the player who scries
-    /// (CR 701.20 scry is performed by the spell's controller).</param>
+    /// (CR 701.22 scry is performed by the spell's controller).</param>
     /// <param name="zoneService">Optional ZoneService for replacement-bus-aware
     /// zone moves. When null, raw zone manipulation is used (shape tests /
     /// dispatcher path).</param>
@@ -123,30 +122,14 @@ public static class FadingHopeFactory
             target.SetController(targetOwner);
         }
 
-        // "If its mana value was 3 or less, scry 1." CR 701.20 — the spell's
+        // "If its mana value was 3 or less, scry 1." CR 701.22 — the spell's
         // controller looks at the top card and may put it on the bottom.
         // Reuse the standard ScryAction N=1 pipeline so registered agents drive
         // the decision; with no agent the pre-agent default bottoms the card
-        // (same posture as OptFactory). An empty library short-circuits.
+        // (same posture as OptFactory).
         if (manaValue <= 3)
         {
-            var peeked = ScryAction.Peek(caster, 1);
-            if (!ScryAction.NothingToSee(caster, 1, peeked))
-            {
-                ScryAction.ScryDecision decision;
-                if (ctx.Decisions.IsSeated(caster))
-                {
-                    decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
-                        .ConfigureAwait(false);
-                }
-                else
-                {
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-                ScryAction.Apply(caster, 1, decision);
-            }
+            await ScryAction.RunAsync(caster, 1, ctx).ConfigureAwait(false);
         }
     }
 }

@@ -109,6 +109,7 @@ public static class EngineeredExplosivesFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact("Engineered Explosives", "{X}");
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -136,7 +137,7 @@ public static class EngineeredExplosivesFactory
             ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
-                var target = ctx.SourceView(card).Status.Counters.Count(CounterType.Charge);
+                var target = ctx.SourceView(abilitySource).Status.Counters.Count(CounterType.Charge);
 
                 // Sacrifice payment is a no-op stub — move EE to graveyard
                 // here so SBAs + visible state line up. When a bus is wired
@@ -145,17 +146,17 @@ public static class EngineeredExplosivesFactory
                 // PermanentSacrificedEvent (CR 701.16a); the live activation
                 // path already moved + published via the sac cost, so this
                 // no-ops there (single publish either way).
-                if (card.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(card))
+                if (abilitySource.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(abilitySource))
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(card);
+                        Fx.Sacrifice(abilitySource);
                     }
                     else
                     {
-                        owner.Zones.Battlefield.RemoveCard(card);
-                        owner.Zones.Graveyard.AddCard(card);
-                        card.SetZone(ZoneType.Graveyard);
+                        owner.Zones.Battlefield.RemoveCard(abilitySource);
+                        owner.Zones.Graveyard.AddCard(abilitySource);
+                        abilitySource.SetZone(ZoneType.Graveyard);
                     }
                 }
 

@@ -60,6 +60,7 @@ public static class LotusPetalFactory
             Cost,
             supertypes: null,
             subtypes: null);
+        Permanent abilitySource = petal;
         petal.SetOwner(owner);
         petal.SetController(owner);
 
@@ -80,9 +81,9 @@ public static class LotusPetalFactory
                 source: petal,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !petal.IsTapped
-                                        && petal.Zone == ZoneType.Battlefield,
-                additionalCostPayer: p => SacrificePetal(petal, p)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                canActivateCheck: () => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield,
+                additionalCostPayer: p => SacrificePetal(abilitySource, p)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return petal;
@@ -90,7 +91,7 @@ public static class LotusPetalFactory
 
     /// <summary>CR 701.21a — the sacrifice is the shared cost, so "whenever a
     /// player sacrifices" abilities see it.</summary>
-    private static void SacrificePetal(Artifact petal, Player player)
+    private static void SacrificePetal(Permanent petal, Player player)
     {
         var sacrifice = new Majik.Core.Costs.SacrificeSelfCost(petal);
         if (sacrifice.CanPay(player)) Majik.Core.Abilities.ManaAbilityCosts.Pays(sacrifice)(player);

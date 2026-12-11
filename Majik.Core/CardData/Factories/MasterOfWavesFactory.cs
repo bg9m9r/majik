@@ -133,6 +133,7 @@ public static class MasterOfWavesFactory
         // three text abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.16 — Protection from red is bound from the card data by
         // KeywordBinder (#3892); nothing to add here.
@@ -182,7 +183,7 @@ public static class MasterOfWavesFactory
             rc =>
             {
                 var continuousEffectsInPlay = ResolvingGame.Effects(rc, continuousEffects);
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var n = NykthosShrineToNyxFactory.ComputeDevotionToColor(
                     controller, ManaColor.Blue);
                 if (n <= 0) return; // CR 122.1c — "create zero tokens" makes none.

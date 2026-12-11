@@ -35,23 +35,24 @@ public class RehydrateTests
         // Build + drive the original under a seed-scope so its ids are the
         // deterministic ones the rehydrated replica must reproduce.
         GameStateDto originalState;
-        IReadOnlyList<LoggedCommand> log;
+        GameSnapshot saved;
         using (DeterministicIdScope.Push(new DeterministicIdSource(Seed)))
         {
             var original = BuildSeededFacade();
             await DriveAsync(original);
             originalState = original.GetState();
-            log = original.SaveSnapshot().Log;
+            saved = original.SaveSnapshot();
         }
 
-        log.Should().NotBeEmpty("the scenario must submit commands so there is a log to replay");
+        saved.Log.Should().NotBeEmpty("the scenario must submit commands so there is a log to replay");
 
         // ── Rehydrate (replica reconstruction) ──────────────────────────
-        // Rehydrate OWNS the id scope — the caller passes only (build, seed, log).
+        // Rehydrate OWNS the id scope — the caller supplies the original seed, log and build identity.
         var rehydrated = await GameFacade.Rehydrate(
             buildFreshFacade: BuildSeededFacade,
             seed: Seed,
-            commandsSinceCheckpoint: log);
+            commandsSinceCheckpoint: saved.Log,
+            engineBuildId: saved.EngineBuildId);
 
         IdProjection(rehydrated.GetState()).Should().BeEquivalentTo(
             IdProjection(originalState), opts => opts.WithStrictOrdering(),
@@ -74,6 +75,7 @@ public class RehydrateTests
             buildFreshFacade: BuildSeededFacade,
             seed: Seed,
             commandsSinceCheckpoint: snapshot.Log,
+            engineBuildId: snapshot.EngineBuildId,
             // Subscriber attached the instant the fresh facade exists — proves
             // the historical events are NOT re-broadcast during the fast-forward.
             onFacadeCreated: f => f.Subscribe(_ => Interlocked.Increment(ref eventsDuringReplay)));
@@ -113,7 +115,7 @@ public class RehydrateTests
         GameFacade fromZero;
         using (DeterministicIdScope.Push(new DeterministicIdSource(Seed)))
         {
-            fromZero = await GameFacade.Rehydrate(BuildSeededFacade, Seed, fullLog);
+            fromZero = await GameFacade.Rehydrate(BuildSeededFacade, Seed, fullLog, checkpointSnapshot.EngineBuildId);
         }
 
         // Replay reconstructed from checkpoint@K + commands(K+1..N): the
@@ -126,7 +128,7 @@ public class RehydrateTests
         GameFacade fromCheckpoint;
         using (DeterministicIdScope.Push(new DeterministicIdSource(Seed)))
         {
-            fromCheckpoint = await GameFacade.Rehydrate(BuildSeededFacade, Seed, reconstructed);
+            fromCheckpoint = await GameFacade.Rehydrate(BuildSeededFacade, Seed, reconstructed, checkpointSnapshot.EngineBuildId);
         }
 
         IdProjection(fromCheckpoint.GetState()).Should().BeEquivalentTo(
@@ -141,7 +143,7 @@ public class RehydrateTests
         // what, by object. A log that stops once the attack is declared is
         // replayed into a game in that combat, like every other part of its
         // state; nothing resumes a combat on the side.
-        IReadOnlyList<LoggedCommand> log;
+        GameSnapshot saved;
         IReadOnlyList<Majik.Core.Combat.Attack> attacks;
         Guid attackingPlayer;
         using (DeterministicIdScope.Push(new DeterministicIdSource(Seed)))
@@ -152,7 +154,7 @@ public class RehydrateTests
             var combat = original.Alice.Game!.Combat!;
             attacks = combat.Attacks;
             attackingPlayer = combat.AttackingPlayerId;
-            log = original.SaveSnapshot().Log;
+            saved = original.SaveSnapshot();
         }
         attacks.Should().NotBeEmpty();
 
@@ -160,7 +162,7 @@ public class RehydrateTests
         // the original stopped at, asked with the game in its combat.
         var inCombat = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var rehydrated = await GameFacade.Rehydrate(
-            BuildAttackFacade, Seed, log,
+            BuildAttackFacade, Seed, saved.Log, saved.EngineBuildId,
             onFacadeCreated: f => f.SubscribePrompts(_ =>
             {
                 if (f.Alice.Game!.Combat is not null) inCombat.TrySetResult();

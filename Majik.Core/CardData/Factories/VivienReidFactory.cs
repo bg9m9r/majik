@@ -124,6 +124,7 @@ public static class VivienReidFactory
         // abilities — the three loyalty abilities are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var vivien = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent source = vivien;
 
         // -- +1: Look at the top four cards of your library. You may reveal a
         //    creature or land card from among them and put it into your hand.
@@ -137,7 +138,7 @@ public static class VivienReidFactory
         // class xmldoc) — library order is hidden, so it's cosmetic.
         vivien.AddAbility(new LoyaltyAbility(vivien, Plus1Loyalty, async rc =>
         {
-            var controller = vivien.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             await RevealAndChoose.RevealTopAndChooseAsync(
                 rc,
                 caster: controller,
@@ -174,7 +175,7 @@ public static class VivienReidFactory
         // Liliana / Wrenn emblem posture).
         vivien.AddAbility(new LoyaltyAbility(vivien, Minus8Loyalty, () =>
         {
-            var controller = vivien.Controller ?? owner;
+            var controller = source.Controller ?? owner;
             var emblem = new Emblem(
                 controller: controller,
                 sourceName:

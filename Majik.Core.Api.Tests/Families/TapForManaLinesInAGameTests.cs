@@ -4,6 +4,7 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.CardText;
 using Majik.Core.Players.Agents;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -32,11 +33,9 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("tap-for-mana")]
 public sealed class TapForManaLinesInAGameTests
 {
-    /// <summary>The family's name in a done record's citation.</summary>
-    public const string Family = "tap-for-mana";
-
     /// <summary>Cards whose line does not hold yet, sorted by name, each value
     /// starting with its open item. They are not claimed.</summary>
     public static readonly IReadOnlyDictionary<string, string> NotYet = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -46,89 +45,22 @@ public sealed class TapForManaLinesInAGameTests
         ["Spire of Industry"] = "#4954 a game builds it with no \"{T}: Add {C}.\" ability",
     };
 
-    /// <summary>A printed line the family reads.</summary>
-    /// <param name="Card">The card's name in the card data.</param>
-    /// <param name="Line">The line's number in the card's done record.</param>
-    /// <param name="Options">The mana of each choice the line prints, as a
-    /// mana string: "G"; "B", "G", "U"; "CC"; the five colours for "any color".</param>
-    /// <param name="Printed">The choices as the citation names them.</param>
-    public sealed record ManaLine(string Card, int Line, IReadOnlyList<string> Options, string Printed)
-    {
-        /// <summary>What the done record's line says: <c>family:tap-for-mana(B or G or U)</c>,
-        /// <c>family:tap-for-mana(CC)</c>, <c>family:tap-for-mana(any color)</c>. No comma.</summary>
-        public string Citation => $"{CardRecords.FamilyProofPrefix}{Family}({Printed})";
-    }
+    /// <summary>The family: the reader and the render are the engine's.</summary>
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("tap-for-mana");
 
-    private const string Symbol = @"\{[WUBRGC]\}";
+    public static TheoryData<string> Cards() => Family.Cards();
 
-    private static readonly Regex Shape = new(
-        @"^\{T\}: Add (?:(?<fixed>(?:" + Symbol + @")+)"
-        + @"|(?<a>" + Symbol + @") or (?<b>" + Symbol + @")"
-        + @"|(?<a>" + Symbol + @"), (?<b>" + Symbol + @"), or (?<c>" + Symbol + @")"
-        + @"|(?<any>one mana of any color))\.$",
-        RegexOptions.CultureInvariant);
-
-    private static readonly string[] AnyColor = ["W", "U", "B", "R", "G"];
-
-    /// <summary>The line as the family reads it; null when it is not wholly
-    /// "{T}: Add [mana]." The text is the line as a done record holds it.</summary>
-    public static ManaLine? Read(string card, int line, string? text)
-    {
-        if (string.IsNullOrEmpty(text)) return null;
-        var m = Shape.Match(text);
-        if (!m.Success) return null;
-        if (m.Groups["any"].Success) return new ManaLine(card, line, AnyColor, "any color");
-        if (m.Groups["fixed"].Success)
-        {
-            var mana = Plain(m.Groups["fixed"].Value);
-            return new ManaLine(card, line, [mana], mana);
-        }
-        var options = new[] { m.Groups["a"], m.Groups["b"], m.Groups["c"] }.Where(g => g.Success).Select(g => Plain(g.Value)).ToList();
-        // The same colour twice is no choice the rules know.
-        return options.Distinct().Count() == options.Count ? new ManaLine(card, line, options, string.Join(" or ", options)) : null;
-    }
-
-    private static string Plain(string symbols) =>
-        symbols.Replace("{", "", StringComparison.Ordinal).Replace("}", "", StringComparison.Ordinal);
-
-    /// <summary>The numbers of the lines of a card that this family reads (#5374).</summary>
-    public static IEnumerable<int> LinesRead(CardEntity row) =>
-        UnderNoLevelBand(Records.Lines(row)).Where(l => l.Line > 0 && Read(row.Name, l.Line, l.Text) is not null).Select(l => l.Line);
-
-    private static readonly Lazy<IReadOnlyList<ManaLine>> Found = new(() => FamilyCards.Rows()
-        // A card another rule refuses cannot be played: no game proves it.
-        .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
-        .SelectMany(row => UnderNoLevelBand(Records.Lines(row)).Where(l => l.Line > 0)
-            .Select(l => Read(row.Name, l.Line, l.Text)).OfType<ManaLine>())
-        .OrderBy(l => l.Card, StringComparer.Ordinal).ThenBy(l => l.Line)
-        .ToList());
+    /// <summary>The mana of each choice a line prints, as a mana string: "G"; "B", "G", "U"; "CC"; the five
+    /// colours for "any color".</summary>
+    private static IReadOnlyList<string> Options(FoundLine line) => TapForManaFamily.OptionsOf(line.Parameters);
 
     /// <summary>The lines before a creature's first LEVEL band (CR 711.2): a line
     /// under a band is the creature's only while it has the levels, so a
     /// level-0 game does not have it. The leveler's own test proves those.</summary>
-    private static IEnumerable<(int Line, string Text)> UnderNoLevelBand(IEnumerable<(int Line, string Text)> lines) =>
-        lines.TakeWhile(l => !LevelBand.IsMatch(l.Text));
+    private static bool Plays(CardEntity card, PrintedLine line) =>
+        PrintedLines.Of(card).TakeWhile(l => !LevelBand.IsMatch(l.RecordText)).Any(l => l.Number == line.Number);
 
     private static readonly Regex LevelBand = new(@"LEVEL \d", RegexOptions.CultureInvariant);
-
-    /// <summary>Every line of a card with a definition that the family reads.</summary>
-    public static IReadOnlyList<ManaLine> All => Found.Value;
-
-    /// <summary>The lines this proof claims, as a done record cites them.</summary>
-    public static IEnumerable<((string Card, int Line), string Citation)> Claims() =>
-        All.Where(l => !NotYet.ContainsKey(l.Card)).Select(l => ((l.Card, l.Line), l.Citation));
-
-    /// <summary>The cards the line proof below plays: every card the family
-    /// reads a line of, but the ones listed as not holding yet.</summary>
-    public static IReadOnlyList<string> PlayedCards =>
-        All.Select(l => l.Card).Distinct().Where(c => !NotYet.ContainsKey(c)).ToList();
-
-    public static TheoryData<string> Cards()
-    {
-        var data = new TheoryData<string>();
-        foreach (var card in PlayedCards) data.Add(card);
-        return data;
-    }
 
     /// <summary>The mana abilities of a permanent whose whole cost is {T} and
     /// whose mana is fixed and unrestricted: what a family line builds.</summary>
@@ -142,7 +74,7 @@ public sealed class TapForManaLinesInAGameTests
     public async Task EveryTapForManaLine_AddsExactlyThePrintedMana_AndTapsItsPermanent(string name)
     {
         var row = EmbeddedCardRepository.Shared.GetByName(name)!;
-        var printed = All.Where(l => l.Card == name).SelectMany(l => l.Options).ToList();
+        var printed = Family.LinesOf(name).SelectMany(Options).ToList();
         printed.Should().OnlyHaveUniqueItems($"{name} prints each choice once");
 
         foreach (var option in printed)
@@ -175,7 +107,7 @@ public sealed class TapForManaLinesInAGameTests
         // Nothing the card does not print: when every "{T}: Add" line of the
         // card is the family's, these are all its free mana abilities.
         var otherTapLine = Records.Lines(row).Any(l => l.Line > 0
-            && l.Text.Contains("{T}: Add", StringComparison.Ordinal) && Read(name, l.Line, l.Text) is null);
+            && l.Text.Contains("{T}: Add", StringComparison.Ordinal) && !Family.Reads(row, l.Text));
         using (var whole = new TestGame())
         {
             var free = Free(whole.Place(whole.Alice, name)).Select(a => a.ManaGenerated).ToList();

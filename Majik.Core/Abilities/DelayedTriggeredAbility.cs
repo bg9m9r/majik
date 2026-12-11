@@ -38,6 +38,7 @@ public class DelayedTriggeredAbility : TriggeredAbility
     {
         About = about ?? throw new ArgumentNullException(nameof(about));
         SourceObjectWhenCreated = (source as Card)?.Ref;
+        SourceTransformsWhenCreated = (source as Card)?.MdfcState?.TransformCount;
     }
 
     /// <summary>
@@ -47,6 +48,8 @@ public class DelayedTriggeredAbility : TriggeredAbility
     /// known information, on a later turn too, never a later object's.
     /// </summary>
     private protected override ObjectRef? SourceObjectWhenCreated { get; }
+
+    private protected override int? SourceTransformsWhenCreated { get; }
 
     /// <summary>CR 603.7c — the objects this ability was created for.</summary>
     public About About { get; }

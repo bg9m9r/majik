@@ -84,6 +84,7 @@ public static class WitchsOvenFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -101,7 +102,7 @@ public static class WitchsOvenFactory
             $"{CardName}: create 1 or 2 Food tokens (toughness ≥{BigCreatureToughnessThreshold} → 2)",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 // CR 111.10 — Food token. Always create one; conditionally
                 // create a second when the sacrificed creature's printed
                 // toughness was 4 or greater.

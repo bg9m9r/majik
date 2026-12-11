@@ -106,6 +106,7 @@ public static class PrimeSpeakerVannifarFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -127,7 +128,7 @@ public static class PrimeSpeakerVannifarFactory
             $"{CardName}: tutor a creature with mana value == 1 + sacrificed creature's MV onto the battlefield, then shuffle",
             ctx =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 return TutorExactManaValueAsync(controller, sacrificeCost, ctx, ResolvingGame.Zones(ctx, zoneService));
             });
 

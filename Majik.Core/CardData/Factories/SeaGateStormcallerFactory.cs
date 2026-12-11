@@ -127,6 +127,7 @@ public static class SeaGateStormcallerFactory
         // abilities — Kicker + the ETB rider are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.
@@ -142,7 +143,7 @@ public static class SeaGateStormcallerFactory
         // time from Card.WasKicked.
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: register delayed 'copy next instant/sorcery (MV≤{MaxCopyableManaValue}) you cast this turn' trigger",
@@ -152,11 +153,11 @@ public static class SeaGateStormcallerFactory
                 var stackInPlay = ResolvingGame.Stack(rc, stack);
                 if (triggersInPlay == null || stackInPlay == null) return;
 
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 702.33b / CR 707.10 — kicked Stormcaller copies the
                 // spell twice; otherwise once. Snapshot now (ETB resolution).
-                var copyCount = rc.SourceView(card).Cast.WasKicked ? 2 : 1;
+                var copyCount = rc.SourceView(abilitySource).Cast.WasKicked ? 2 : 1;
 
                 RegisterDelayedCopy(triggersInPlay, stackInPlay, controller, copyCount);
             });

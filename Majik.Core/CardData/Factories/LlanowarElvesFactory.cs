@@ -53,6 +53,7 @@ public static class LlanowarElvesFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elf, CardSubtype.Druid });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -64,7 +65,7 @@ public static class LlanowarElvesFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{G}"),
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         return card;
     }

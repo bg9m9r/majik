@@ -85,7 +85,9 @@ public class StateBasedActions
         var seated = players.ToList();
         foreach (var game in seated.Select(p => p.Game).Distinct())
         {
-            game?.TakeUpConcessions();
+            if (game is null) continue;
+            game.TakeUpConcessions();
+            Keywords.DayboundNightbound.Reconcile(game);
         }
 
         // CR 101.4, 616.1 — state-based actions are performed at once (CR

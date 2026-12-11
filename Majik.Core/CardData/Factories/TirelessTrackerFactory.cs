@@ -137,7 +137,7 @@ public static class TirelessTrackerFactory
     /// <summary>
     /// "{2}, Sacrifice a Clue: Put a +1/+1 counter on Tireless Tracker."
     /// </summary>
-    private static void AttachSacClueGrowAbility(Creature card, Player owner, ReplacementBus? replacements)
+    private static void AttachSacClueGrowAbility(Permanent card, Player owner, ReplacementBus? replacements)
     {
         var sacCost = new SacrificeAClueCost();
 

@@ -95,12 +95,13 @@ public static class SunspineLynxFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner, triggers: null, replacements: null);
-        ctx.WhileOnBattlefield(card, () => CantGainLife.WhileOnBattlefield(ctx.Services.Replacements, card));
+        Permanent source = card;
+        ctx.WhileOnBattlefield(card, () => CantGainLife.WhileOnBattlefield(ctx.Services.Replacements, source));
         // CR 615.12 — "Damage can't be prevented.", while on the battlefield.
         ctx.WhileOnBattlefield(card, () =>
         {
             var bus = ctx.Services.Replacements;
-            var suppressor = new DamageCantBePreventedWhileOnBattlefield(card, _ => true);
+            var suppressor = new DamageCantBePreventedWhileOnBattlefield(source, _ => true);
             bus.RegisterSuppressor(suppressor);
             return () => bus.UnregisterSuppressor(suppressor);
         });
@@ -139,6 +140,7 @@ public static class SunspineLynxFactory
                 $"Expected '{CardName}' to materialise as a Creature but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB damage-to-each-player — CR 603.6a.
@@ -171,7 +173,7 @@ public static class SunspineLynxFactory
 
                     if (nonbasicLands <= 0) continue;
 
-                    Fx.DealDamageAny(p, nonbasicLands, card);
+                    Fx.DealDamageAny(p, nonbasicLands, abilitySource);
                 }
 
                 return ValueTask.CompletedTask;

@@ -46,6 +46,7 @@ public sealed record BotDecisionRecord(int BotSeq, BotDecisionKind Kind, BotDeci
 [JsonDerivedType(typeof(PassPayload), "pass")]
 [JsonDerivedType(typeof(CastSpellPayload), "cast")]
 [JsonDerivedType(typeof(PlayLandPayload), "play-land")]
+[JsonDerivedType(typeof(UnlockDoorPayload), "unlockDoor")]
 [JsonDerivedType(typeof(ActivateAbilityPayload), "activate")]
 [JsonDerivedType(typeof(ActivateLoyaltyAbilityPayload), "loyalty")]
 [JsonDerivedType(typeof(ActivateManaAbilityPayload), "mana-ability")]
@@ -126,7 +127,10 @@ public sealed record CastSpellPayload(
     IReadOnlyList<RefTag> Targets,
     bool HoldPriority,
     AltCostDescriptor? AlternativeCost,
-    IReadOnlyList<AdditionalCostDescriptor>? AdditionalCosts) : BotDecisionPayload;
+    IReadOnlyList<AdditionalCostDescriptor>? AdditionalCosts,
+    int? FaceSelection = null) : BotDecisionPayload;
+
+public sealed record UnlockDoorPayload(Guid PermanentId, int DoorOrdinal) : BotDecisionPayload;
 
 /// <summary>Play a land from hand.</summary>
 public sealed record PlayLandPayload(Guid LandId, bool HoldPriority) : BotDecisionPayload;
@@ -184,7 +188,11 @@ public sealed record RecordedPlan(
     IReadOnlyList<string> LifePips);
 
 /// <summary>A mana ability of a recorded plan.</summary>
-public sealed record RecordedActivation(Guid SourceId, int Incarnation, int Ability);
+public sealed record RecordedActivation(Guid SourceId, int Incarnation, int Ability)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? Output { get; init; }
+}
 
 /// <summary>A unit of a recorded plan: its type, the object that made it,
 /// whether it carries a restriction or a rider, and the symbol it pays.</summary>

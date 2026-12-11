@@ -33,6 +33,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("combat-keyword")]
 public sealed class CombatKeywordLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by
@@ -68,7 +69,7 @@ public sealed class CombatKeywordLinesInAGameTests
         ["Zealous Conscripts"] = "#4964 another line of the card asks for targets",
     };
 
-    public static readonly LineFamily Family = new(new CombatKeywordFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("combat-keyword");
 
     private static readonly Regex Reminder = new(@"\s*\([^()]*\)", RegexOptions.CultureInvariant);
 

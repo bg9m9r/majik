@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using Majik.Core.Decisions;
 using Majik.Core.Cards;
 using Majik.Core.Events;
@@ -39,7 +40,7 @@ public static class PopulateAction
     /// when the player controls no creature token.
     /// </summary>
     public static async ValueTask<IReadOnlyList<Permanent>> PopulateAsync(
-        Player player, IDecisions? decisions = null, CancellationToken ct = default)
+        Player player, IDecisions? decisions = null, CancellationToken ct = default, ResolutionContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(player);
 
@@ -51,7 +52,7 @@ public static class PopulateAction
             _ => await ChooseAsync(player, tokens, decisions, ct).ConfigureAwait(false),
         };
 
-        IReadOnlyList<Permanent> made = chosen is null ? [] : CopyOf(chosen, player);
+        IReadOnlyList<Permanent> made = chosen is null ? [] : await CopyOf(chosen, player, context ?? ResolutionContext.For(player, null, null, null, ct)).ConfigureAwait(false);
         player.Bus?.Publish(new KeywordActionEvent(KeywordActionFamilies.Populate, player, 1, made));
         return made;
     }
@@ -60,7 +61,7 @@ public static class PopulateAction
     public static IEnumerable<Permanent> CreatureTokensOf(Player player) =>
         player.Zones.Battlefield.GetCards().Creatures().Where(p => p.IsToken);
 
-    private static IReadOnlyList<Permanent> CopyOf(Permanent token, Player player)
+    private static async ValueTask<IReadOnlyList<Permanent>> CopyOf(Permanent token, Player player, ResolutionContext ctx)
     {
         var zones = player.Game?.Services.Zones ?? ZoneServiceRegistry.Get(player);
         // A predefined token that became a creature (an animated Treasure):
@@ -69,7 +70,7 @@ public static class PopulateAction
         {
             return TokenFactory.CreatePredefined(predefined, player, 1, zones);
         }
-        return TokenFactory.CreateCopies(token, player, 1, zones);
+        return await TokenFactory.CreateCopiesAsync(token, player, ctx, zones: zones).ConfigureAwait(false);
     }
 
     private static async ValueTask<Permanent> ChooseAsync(

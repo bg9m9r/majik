@@ -121,6 +121,7 @@ public sealed class ControllerCreatureAnthemEffect : StaticAbilityEffect
     private readonly int _power;
     private readonly int _toughness;
     private readonly bool _includeSelf;
+    internal bool UsesChosenColor { get; init; }
     private readonly Majik.Core.ValueObjects.ManaColor? _requiredColor;
     private readonly System.Func<Majik.Core.ValueObjects.ManaColor?>? _colorProvider;
 
@@ -200,8 +201,8 @@ public sealed class ControllerCreatureAnthemEffect : StaticAbilityEffect
         // color") wins when supplied: it reads the live chosen colour each
         // evaluation. A null provider result means no colour has been chosen
         // yet, so the anthem restricts to nothing (no creature qualifies).
-        var gateColor = _colorProvider != null ? _colorProvider() : _requiredColor;
-        if (_colorProvider != null && gateColor == null)
+        var gateColor = UsesChosenColor ? ColorChoice.Of(_source)?.Chosen : _colorProvider != null ? _colorProvider() : _requiredColor;
+        if ((UsesChosenColor || _colorProvider != null) && gateColor == null)
         {
             return false;
         }
@@ -237,5 +238,5 @@ public sealed class ControllerCreatureAnthemEffect : StaticAbilityEffect
             toughness:     _toughness,
             includeSelf:   _includeSelf,
             requiredColor: _requiredColor,
-            colorProvider: _colorProvider);
+            colorProvider: _colorProvider) { UsesChosenColor = UsesChosenColor };
 }

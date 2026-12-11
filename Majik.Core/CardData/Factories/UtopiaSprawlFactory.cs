@@ -116,7 +116,7 @@ public static class UtopiaSprawlFactory
     /// Construct a fully-wired Utopia Sprawl. The triggered mana ability is
     /// attached to the card's <see cref="Card.Abilities"/> collection; when
     /// <paramref name="triggers"/> is supplied it is also registered with the
-    /// <see cref="TriggerManager"/> so it surfaces as pending end-to-end.
+    /// <see cref="TriggerManager"/> for immediate resolution.
     /// The bonus colour is read live from the card's <see cref="ColorChoice"/>
     /// holder; <paramref name="chosenColor"/> seeds that holder (the prod path
     /// later overwrites the seed with the agent's "as this enters" pick).
@@ -139,41 +139,8 @@ public static class UtopiaSprawlFactory
         // enters. Stashed so ChooseColorPermanentBinder can find it.
         var choice = ColorChoice.Declare(card, chosenColor);
 
-        // "Whenever enchanted Forest is tapped for mana, its controller adds
-        // an additional one mana of the chosen color." (CR 605.1b / 603.2.)
-        // Closure-captured payload: the player who tapped the enchanted
-        // Forest (CR 603.7c — bound at trigger time).
-        Player? pendingController = null;
-
-        var condition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, _) =>
-        {
-            // The bonus only fires for THIS Aura's enchanted Forest. AttachedTo
-            // is the enchanted permanent (null until the Aura is attached).
-            var enchanted = card.AttachedTo;
-            if (enchanted is null) return false;
-            if (!ReferenceEquals(e.Source, enchanted)) return false;
-            pendingController = e.Player;
-            return true;
-        });
-
-        var addManaEffect = Effect.WithContext(
-            "Utopia Sprawl — add one mana of the chosen color to the controller " +
-            "of the enchanted Forest",
-            rc =>
-            {
-                var controller = pendingController;
-                pendingController = null;
-                // Read the chosen colour LIVE (CR 614.12) — the agent's ETB pick
-                // may have overwritten the seed.
-                controller?.AddManaToPool(choice.SinglePip(), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
-            });
-
-        var trigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: condition,
-            effects: new IEffect[] { addManaEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+        var trigger = new TappedForManaAbility(card, owner,
+            TriggeredManaAbility.AttachedLand, (_, _) => [choice.SinglePip()]);
 
         card.AddAbility(trigger);
 

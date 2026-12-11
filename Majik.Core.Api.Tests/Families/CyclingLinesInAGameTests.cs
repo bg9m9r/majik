@@ -5,8 +5,10 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardText;
 using Majik.Core.Cards;
+using Majik.Core.Counters;
 using Majik.Core.Costs;
 using Majik.Core.Events;
+using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -37,6 +39,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("cycling")]
 public sealed class CyclingLinesInAGameTests
 {
     /// <summary>Cards whose line does not hold yet in these games, sorted by
@@ -45,7 +48,16 @@ public sealed class CyclingLinesInAGameTests
     {
     };
 
-    public static readonly LineFamily Family = new(new CyclingFamily(), NotYet);
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("cycling");
+
+    private static readonly Lazy<HashSet<string>> WithDefinitions = new(() => FamilyCards.Rows().Select(r => r.Name).ToHashSet(StringComparer.Ordinal));
+
+    // The proof plays the line of every card with a definition, and of every other card whose keyword lines are played
+    // (ZoneKeywordLinesInAGameTests): the game does not depend on how the card is built.
+    public static bool Selects(CardEntity card) => WithDefinitions.Value.Contains(card.Name) || ZoneKeywordLinesInAGameTests.Selects(card);
+
+    // Not asked of the cards with definitions: the set of those cards is built from what the families play.
+    public static bool Plays(CardEntity card, PrintedLine line) => ZoneKeywordLinesInAGameTests.Plays(card, line);
 
     public static TheoryData<string> Cards() => Family.Cards();
 
@@ -60,7 +72,10 @@ public sealed class CyclingLinesInAGameTests
         var life = line.Parameters.StartsWith("pay ", StringComparison.Ordinal)
             ? int.Parse(line.Parameters.Split(' ')[1], CultureInfo.InvariantCulture)
             : 0;
-        var ways = life > 0 ? [""] : KeywordLines.WaysToPay(line.Parameters);
+        var ways = life > 0 ? [""] : KeywordLines.WaysToPay(line.Parameters).Select(w => w.Replace("X", "", StringComparison.Ordinal)).ToList();
+        // An X in the cost is paid with two more mana, X being 2.
+        var hasX = line.Parameters.Contains("{X}", StringComparison.Ordinal);
+        var extra = hasX ? "2" : "";
         var madness = (row.OracleText ?? "").Split('\n').Any(l => l.StartsWith("Madness ", StringComparison.Ordinal));
 
         // In its owner's main phase and on an opponent's turn, with each way of paying the cost.
@@ -72,7 +87,8 @@ public sealed class CyclingLinesInAGameTests
                 if (onAnOpponentsTurn) game.SetTurn(game.Bob, StepStateType.Upkeep, turn: 2);
                 var card = game.Place(game.Alice, name, ZoneType.Hand);
                 var top = game.Alice.Zones.Library.GetCards().First();
-                KeywordLines.Give(game, game.Alice, mana);
+                KeywordLines.Give(game, game.Alice, mana + extra);
+                if (hasX) game.Script(game.Alice).QueueX(2);
                 // A card's own "when you cycle this card, you may" is another line's: declined.
                 game.Script(game.Alice).QueueYesNo(false);
                 var cycled = game.Record<CardCycledEvent>();
@@ -110,7 +126,8 @@ public sealed class CyclingLinesInAGameTests
         using (var game = life > 0 ? new TestGame(alice: new(Life: life - 1, Deck: Library), bob: new(Deck: Library)) : NewGame())
         {
             var card = game.Place(game.Alice, name, ZoneType.Hand);
-            if (life == 0) KeywordLines.Give(game, game.Alice, KeywordLines.OneShort(ways[0])!);
+            if (life == 0) KeywordLines.Give(game, game.Alice, KeywordLines.OneShort(ways[0])! + extra);
+            if (hasX) game.Script(game.Alice).QueueX(2);
             var drawn = game.Record<CardDrawnEvent>();
             (await game.ActivateAsync(game.Alice, Cycling(card))).Should().BeFalse(
                 life > 0 ? $"a player with {life - 1} life cannot pay {life} life (CR 119.4)" : $"{name}'s cycling cost is one mana short");
@@ -126,7 +143,15 @@ public sealed class CyclingLinesInAGameTests
         {
             using var game = NewGame();
             var card = game.Place(game.Alice, name, zone);
-            KeywordLines.Give(game, game.Alice, ways[0]);
+            // Start a printed 0/0 with a counter so it stays on the battlefield with its printed abilities (CR 704.5f).
+            if (zone == ZoneType.Battlefield && card is Creature creature && row.Toughness == "0")
+            {
+                using var scope = game.Game.EnterScope();
+                CountersService.Add(creature, CounterType.PlusOnePlusOne, 1);
+            }
+            card.Zone.Should().Be(zone);
+            KeywordLines.Give(game, game.Alice, ways[0] + extra);
+            if (hasX) game.Script(game.Alice).QueueX(2);
             var cycled = game.Record<CardCycledEvent>();
             var drawn = game.Record<CardDrawnEvent>();
             (await game.ActivateAsync(game.Alice, Cycling(card))).Should().BeFalse(

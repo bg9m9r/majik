@@ -106,7 +106,7 @@ public static class AjaniNacatlPariahFactory
             },
             activeZones: new[] { ZoneType.Battlefield });
 
-    private static TriggeredAbility CatsDie(Creature card, Player owner) =>
+    private static TriggeredAbility CatsDie(Permanent card, Player owner) =>
         new(
             source: card,
             controller: owner,
@@ -149,7 +149,7 @@ public static class AjaniNacatlPariahFactory
             }
         });
 
-    private static LoyaltyAbility Zero(Creature card) =>
+    private static LoyaltyAbility Zero(Permanent card) =>
         new(card, 0, new IEffect[]
         {
             Fx.Inline($"{BackName}: create a 2/1 white Cat Warrior creature token", async rc =>
@@ -166,10 +166,10 @@ public static class AjaniNacatlPariahFactory
             }),
         });
 
-    private static bool ControlsOtherRedPermanent(Player you, Creature card) =>
+    private static bool ControlsOtherRedPermanent(Player you, Permanent card) =>
         PermanentsOf(you).Any(p => !ReferenceEquals(p, card) && p.GetEffectiveColors().Contains(ManaColor.Red));
 
-    private static TriggeredAbility DamageTrigger(Creature card, Player you) =>
+    private static TriggeredAbility DamageTrigger(Permanent card, Player you) =>
         ReflexiveTrigger.Create(
             card,
             you,

@@ -31,6 +31,7 @@ public class EventPayloadCoverageTests
     internal static readonly HashSet<string> MigratedEvents = new()
     {
         nameof(CardMovedEvent),
+        nameof(PermanentFaceChanged),
         nameof(CardDrawnEvent),
         "CardRevealedEvent",
         nameof(LifeChangedEvent),
@@ -86,6 +87,9 @@ public class EventPayloadCoverageTests
         // #5293 — closes a simultaneous move: each move was announced with its
         // own CardMovedEvent payload already; nothing new to show.
         "CardsMovedTogetherEvent",
+        // Internal inputs to card triggers. Public moves and snapshots convey the resulting state.
+        nameof(RoomDoorUnlocked),
+        nameof(CreaturesHitPlayer),
         // #4603 — a refused cast (CR 732.1): the player is told through
         // NotifyActionReversed; read by the invariant soak.
         "ActivationReversedEvent",

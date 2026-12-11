@@ -30,12 +30,7 @@ namespace Majik.Core.CardData.Factories;
 /// - the parameterised Ward {N} grant via <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   + <see cref="KeywordAbility"/>("Ward", arg) of
 ///   <see cref="LavaspurBootsFactory"/>;
-/// - the "exile target nonland permanent an opponent controls until this
-///   leaves" ETB / LTB exile-closure pair of
-///   <see cref="BanishingLightFactory"/> (reused verbatim via
-///   <see cref="BanishingLightFactory.WireExileEnchantmentTriggers"/> so the
-///   exact O-Ring semantics — CR 608.2b legality re-check, CR 110.2 return
-///   under owner's control — are shared, not re-implemented).
+/// - the same exile-until-leaves ability as Banishing Light.
 ///
 /// ## Implementation
 ///
@@ -45,14 +40,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="CardDefinitionLoader.FromEmbeddedResource"/> +
 ///   <see cref="CardDefinitionFactory.Build"/>, matching the JSON-driven aura
 ///   posture of <see cref="RancorFactory"/>.
-/// - <b>ETB exile + LTB return</b> (CR 701.21 / 603.6c) — wired through the
-///   shared <see cref="BanishingLightFactory.WireExileEnchantmentTriggers"/>
-///   closure: on ETB resolution, exile the targeted opponent nonland
-///   permanent (re-checking CR 608.2b legality — still on the battlefield,
-///   still nonland, still an opponent's); on LTB (this aura leaving the
-///   battlefield by any route), return the exiled card to the battlefield
-///   under its owner's control (CR 110.2). Two
-///   <see cref="TriggeredAbility"/> instances are attached.
+/// The enters ability exiles its target until this permanent leaves. The card returns
+/// immediately under its owner's control (CR 610.3, 610.3c).
 /// - <b>Static "+1/+0 and has lifelink"</b> — a single
 ///   <see cref="Majik.Core.Effects.PtEffects.AttachedBoost"/> carrying the Layer 7c +1/+0 pump and
 ///   the Layer 6 Lifelink grant (CR 613). Reads
@@ -73,13 +62,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Lifecycle
 ///
-/// The single-arg <see cref="Create(Player)"/> overload omits all service
-/// wiring and produces the correct card shape only (both exile triggers are
-/// attached for observability; the boost / ward grants are omitted) — suitable
-/// for factory-shape / dispatch tests. The four-arg overload registers the
-/// static boost + ward grant against a
-/// <see cref="ContinuousEffectsService"/> and wires the exile triggers to a
-/// <see cref="TriggerManager"/>.
+/// The overload with runtime services registers the enters ability and the static grants.
 ///
 /// ## Deferred (v1 gaps)
 ///
@@ -116,10 +99,7 @@ public static class ShelteredByGhostsFactory
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
     /// <summary>
-    /// Constructs Sheltered by Ghosts with card identity + the ETB / LTB exile
-    /// triggers only (no live continuous effects, no TriggerManager wiring).
-    /// Suitable for shape / dispatcher tests. This is the overload
-    /// <see cref="NamedCardFactory"/> dispatches to.
+    /// Build the Aura and its enters ability.
     /// </summary>
     public static Enchantment Create(Player owner) =>
         Create(owner, continuousEffects: null, eventBus: null, triggers: null);
@@ -130,8 +110,7 @@ public static class ShelteredByGhostsFactory
     /// the Lifelink grant (Layer 7c / 6) and the Ward {2} grant (Layer 6) are
     /// registered against the service; each gates on the aura being on the
     /// battlefield AND attached. When <paramref name="triggers"/> is supplied,
-    /// the ETB exile + LTB return triggers are registered so the bus drives
-    /// them via <see cref="CardMovedEvent"/>.
+    /// the enters ability is registered.
     /// </summary>
     public static Enchantment Create(
         Player owner,
@@ -144,14 +123,7 @@ public static class ShelteredByGhostsFactory
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
 
         // ----------------------------------------------------------------
-        // ETB exile + LTB return — now sourced from the declarative
-        // exile_until_leaves verb (sheltered-by-ghosts.json), the same closed
-        // verb the whole Banishing Light family rides (CR 701.21 / 603.6c).
-        // Identical "exile target nonland permanent an opponent controls until
-        // this leaves" semantics — captures one exiled card per ETB and returns
-        // it on LTB under its owner's control (CR 110.2). The verb attached the
-        // two TriggeredAbility instances at build time; register them with a
-        // live TriggerManager (same posture as OblivionRingFactory).
+        // Register the enters ability built from the card definition.
         // ----------------------------------------------------------------
         if (triggers != null)
         {

@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///     - "nonland" — lands are not legal targets (CR 305).
 ///   - On resolution: if a (still-legal) permanent was chosen, it is returned
 ///     to its owner's hand (CR 701.10), then — and only then — the controller
-///     scrys 2 (CR 701.20). "If you do" gates the scry on the bounce actually
+///     scrys 2 (CR 701.22). "If you do" gates the scry on the bounce actually
 ///     happening (CR 603.2c — intervening "if you do" clause).
 ///   - CR 608.2b: if the chosen target is no longer a legal "nonland permanent
 ///     you control" at resolution, the bounce does nothing and (per "if you
@@ -97,6 +97,7 @@ public static class StockpilingCelebrantFactory
         // Knight subtypes, {2}{W}, 3/2). The JSON carries no abilities — the
         // ETB bounce-then-scry trigger is layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------------
         // ETB triggered ability (CR 603.6a).
@@ -112,15 +113,15 @@ public static class StockpilingCelebrantFactory
             {
                 if (etbTrigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // CR 603.5 — "you may". With no chosen target the optional
                 // bounce was declined; the scry ("if you do") does not happen.
-                var bounced = TryBounceChosenTarget(etbTrigger, card, ResolvingGame.Zones(ctx, zoneService));
+                var bounced = TryBounceChosenTarget(etbTrigger, abilitySource, ResolvingGame.Zones(ctx, zoneService));
                 if (!bounced) return;
 
                 // CR 603.2c — "If you do, scry 2." gated on the bounce.
-                await ScryTwoAsync(controller, ctx).ConfigureAwait(false);
+                await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -166,7 +167,7 @@ public static class StockpilingCelebrantFactory
     /// </summary>
     private static bool TryBounceChosenTarget(
         TriggeredAbility trigger,
-        Creature source,
+        Permanent source,
         ZoneService? zoneService)
     {
         var chosen = trigger.ChosenTargets;
@@ -203,32 +204,5 @@ public static class StockpilingCelebrantFactory
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// Scry 2 (CR 701.20). Consults the controller's agent for the bottom/top
-    /// partition; falls back to all-to-bottom when no agent is registered
-    /// (identical posture to <see cref="CharmingPrinceFactory"/>'s scry mode).
-    /// </summary>
-    private static async ValueTask ScryTwoAsync(Player controller, ResolutionContext ctx)
-    {
-        var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(controller))
-        {
-            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            // Pre-agent default: all peeked cards to bottom.
-            decision = new ScryAction.ScryDecision(
-                ToBottom: peeked.ToList(),
-                TopOrder: Array.Empty<ICard>());
-        }
-
-        ScryAction.Apply(controller, ScryAmount, decision);
     }
 }

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Api.Tests.DeckCardBehaviour;
 using Majik.Core.CardData;
+using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
@@ -29,6 +30,7 @@ namespace Majik.Core.Api.Tests.Families;
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]
+[PlaysFamily("predefined-token")]
 public sealed class PredefinedTokenLinesInAGameTests
 {
     /// <param name="When">"" for a spell's instruction, else the trigger:
@@ -50,31 +52,12 @@ public sealed class PredefinedTokenLinesInAGameTests
         public bool OnDying => When.Contains("dies", StringComparison.Ordinal);
         public bool OnCombatDamage => When.Contains("combat damage", StringComparison.Ordinal);
 
-        public string Citation =>
-            $"{CardRecords.FamilyProofPrefix}{Token.FamilyName}(you;{(Counters >= 0 ? $"incubate {Counters}" : Count)}{(Tapped ? ";tapped" : "")}{(IsRole ? ";attached to " + AttachedTo : "")}{(IsSpell ? "" : ";" + When)})";
 
         /// <summary>Whether <paramref name="made"/> is one of the tokens the line creates for <paramref name="you"/>.</summary>
         public bool Makes(Permanent made, Majik.Core.Players.Player you) =>
             made.Name == Token.TokenName && made.Controller == you && made.Owner == you && made.IsTapped == Tapped
             && (Counters < 0 || made.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne) == Counters);
     }
-
-    private static readonly string[] Numbers = ["a", "two", "three", "four"];
-
-    private static readonly Regex Creates = new(
-        @"^(?<when>(When this (creature|artifact|enchantment)|Whenever this creature) (?<event>enters|dies|enters or dies|deals combat damage to a player), c|C)reate (?<n>a|two|three|four) (?<tapped>tapped )?(?<token>"
-        + string.Join("|", PredefinedToken.All.Select(t => t.Name)) + @") tokens?\.$",
-        RegexOptions.Compiled);
-
-    private static readonly Regex Incubates = new(
-        @"^When this (creature|artifact|enchantment) (?<event>enters|dies|enters or dies), incubate (?<n>\d+)\.$",
-        RegexOptions.Compiled);
-
-    private static readonly Regex CreatesARole = new(
-        @"^When this creature (?<event>enters|dies), create a (?<token>"
-        + string.Join("|", PredefinedToken.All.Where(t => t.IsAura).Select(t => t.Name))
-        + @") token attached to (?<host>it|target creature you control|another target creature you control|up to one target creature you control)[.]$",
-        RegexOptions.Compiled);
 
     /// <summary>Cards whose line does not hold yet, sorted by name, each value
     /// starting with its open item. They are not claimed.</summary>
@@ -85,45 +68,19 @@ public sealed class PredefinedTokenLinesInAGameTests
         ["Orchard Strider"] = "#5391 a game builds it with no \"When this creature enters, create two Food tokens.\" trigger",
     };
 
+    /// <summary>The family: the reader and the render are the engine's.</summary>
+    public static readonly WholeLineFamily Family = FamilyRegistry.LineFamily("predefined-token");
+
     private static readonly Lazy<IReadOnlyList<TokenLine>> All = new(() =>
-        // A card another rule refuses cannot be cast: no game proves it.
-        FamilyCards.Rows()
-            .Where(row => CardImplementation.IsImplementedInFull(row.Name, out _))
-            .SelectMany(Of)
-            .OrderBy(l => l.Card, StringComparer.Ordinal).ThenBy(l => l.Line).ToList());
-
-    /// <summary>The numbers of the lines of a card that this family reads (#5374).</summary>
-    public static IEnumerable<int> LinesRead(CardEntity row) => Of(row).Select(l => l.Line);
-
-    private static IEnumerable<TokenLine> Of(CardEntity row)
     {
-        if (row.Name.Contains(" // ", StringComparison.Ordinal)) yield break;
-        var spell = row.TypeLine.Contains("Instant", StringComparison.Ordinal)
-            || row.TypeLine.Contains("Sorcery", StringComparison.Ordinal);
-        foreach (var (line, text) in DeckValidation.DeckValidation.Lines(row))
-        {
-            if (Incubates.Match(text) is { Success: true } incubate && !spell)
-            {
-                yield return new TokenLine(row.Name, line, PredefinedToken.Incubator, 1, false,
-                    "this " + incubate.Groups["event"].Value, int.Parse(incubate.Groups["n"].Value));
-                continue;
-            }
-            if (CreatesARole.Match(text) is { Success: true } role && !spell)
-            {
-                yield return new TokenLine(row.Name, line, PredefinedToken.Named(role.Groups["token"].Value), 1, false,
-                    "this " + role.Groups["event"].Value, AttachedTo: role.Groups["host"].Value);
-                continue;
-            }
-            var match = Creates.Match(text);
-            // A bare "Create …" is the whole instruction only on a spell.
-            if (!match.Success || (match.Groups["when"].Value == "C") != spell) continue;
-            yield return new TokenLine(row.Name, line, PredefinedToken.Named(match.Groups["token"].Value),
-                Array.IndexOf(Numbers, match.Groups["n"].Value) + 1, match.Groups["tapped"].Success,
-                spell ? "" : "this " + match.Groups["event"].Value);
-        }
-    }
+        var reader = (PredefinedTokenFamily)Family;
+        return Family.All()
+            .Select(l => (Found: l, Line: reader.ReadToken(EmbeddedCardRepository.Shared.GetByName(l.Card), l.Text)!))
+            .Select(x => new TokenLine(x.Found.Card, x.Found.Line, x.Line.Token, x.Line.Count, x.Line.Tapped, x.Line.When, x.Line.Counters, x.Line.AttachedTo))
+            .ToList();
+    });
 
-    /// <summary>Every such line.</summary>
+    /// <summary>Every such line the proof claims.</summary>
     public static IReadOnlyList<TokenLine> Claims() => All.Value.Where(l => !NotYet.ContainsKey(l.Card)).ToList();
 
     public static TheoryData<string, int> Lines()

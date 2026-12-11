@@ -110,6 +110,7 @@ public static class ToolcraftExemplarFactory
         // abilities — the begin-combat self-pump is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "At the beginning of combat on your turn, if you control an
@@ -130,13 +131,13 @@ public static class ToolcraftExemplarFactory
             {
                 // ActiveEffects is null in shape-only tests (no live
                 // ContinuousEffectsService) — no-op, mirroring Plated Geopede.
-                if (card.ActiveEffects == null) return;
+                if (abilitySource.ActiveEffects == null) return;
 
                 // CR 603.4 — intervening-if rechecked on resolution. Count
                 // artifacts the controller controls (CR 109.5). Self does NOT
                 // count: Toolcraft Exemplar is a creature, not an artifact.
                 // CR 603.3a (#4225) — "you" is the resolving ability's controller.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var artifacts = MasterOfEtheriumFactory.CountArtifactsControlled(controller);
 
                 // "if you control an artifact" — at least one.
@@ -144,16 +145,16 @@ public static class ToolcraftExemplarFactory
 
                 // "this creature gets +2/+1 until end of turn" (Layer 7c,
                 // CR 613.1g; expiry CR 514.2).
-                card.ActiveEffects.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
+                abilitySource.ActiveEffects.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness));
 
                 // "If you control three or more artifacts, it also gains
                 // first strike until end of turn." (CR 702.7 — Layer 6 keyword
                 // grant, CR 613.1c.)
                 if (artifacts >= FirstStrikeThreshold)
                 {
-                    card.ActiveEffects.Register(
-                        AbilityEffects.GrantUntilEndOfTurn(card, "First strike"));
+                    abilitySource.ActiveEffects.Register(
+                        AbilityEffects.GrantUntilEndOfTurn(abilitySource, "First strike"));
                 }
             });
 

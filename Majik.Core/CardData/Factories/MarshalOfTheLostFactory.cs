@@ -121,7 +121,7 @@ public static class MarshalOfTheLostFactory
     // (CR 508.1 / 603.1 / 613.4.)
     // -----------------------------------------------------------------------
     private static void AddAttackTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         ContinuousEffectsService? effects,
         System.Func<Majik.Core.Combat.CombatState, Creature?>? targetResolver,
@@ -170,7 +170,7 @@ public static class MarshalOfTheLostFactory
 
     private static void ResolveAttackTrigger(
         Majik.Core.Combat.CombatState? combat,
-        Creature card,
+        Permanent card,
         Player controller,
         ContinuousEffectsService? effects,
         System.Func<Majik.Core.Combat.CombatState, Creature?>? targetResolver)

@@ -92,6 +92,7 @@ public static class BrineborneCutthroatFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -118,14 +119,14 @@ public static class BrineborneCutthroatFactory
         // ----------------------------------------------------------------
         var counterEffect = Effect.WithContext(
             $"{CardName}: put a +1/+1 counter on it (cast a spell during an opponent's turn)",
-            rc => CountersService.Add(card, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null)));
+            rc => CountersService.Add(abilitySource, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(rc, null), ResolvingGame.EventBus(rc, null)));
 
         var trigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<SpellCastEvent>((e, _) =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // (1) "you cast a spell" — controller-scoped (CR 603.1).
                 if (!ReferenceEquals(e.Spell.Controller, controller)) return false;

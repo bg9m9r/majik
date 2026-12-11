@@ -90,6 +90,7 @@ public static class GoblinWardriverFactory
         // Warrior, {R}{R}, 2/2).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.92 — Battle cry keyword marker so ICard.Abilities reflects the
         // printed line and Scryfall keyword parsing matches. The functional
@@ -108,7 +109,7 @@ public static class GoblinWardriverFactory
                 {
                     if (atk == null) continue;
                     // "each OTHER attacking creature" (CR 702.92a) — skip self.
-                    if (ReferenceEquals(atk, card)) continue;
+                    if (ReferenceEquals(atk, abilitySource)) continue;
                     // Each creature computes P/T from its own service; without
                     // one the grant silently no-ops.
                     if (atk.ActiveEffects == null) continue;

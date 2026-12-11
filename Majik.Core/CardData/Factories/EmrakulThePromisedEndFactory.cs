@@ -199,7 +199,7 @@ public static class EmrakulThePromisedEndFactory
     /// Mindslaver uses), carrying the extra-turn-after rider so the controlled
     /// opponent takes an extra turn once the controlled turn ends.
     /// </summary>
-    private static TriggeredAbility BuildCastTrigger(Creature card, Player owner)
+    private static TriggeredAbility BuildCastTrigger(Permanent card, Player owner)
     {
         // CR 603.6a — "when you cast this spell": fires only for Emrakul's
         // own SpellCastEvent (reference identity against the card).

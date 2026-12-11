@@ -201,6 +201,9 @@ internal static class LegalActionEnumerator
     /// </summary>
     internal static int UntappedManaSources(Player self)
     {
+        if (self.Game is { } game)
+            return Majik.Core.Api.PriorityLegalActions.PotentialMana(self, game.Services.Effects);
+
         // 1. Floating mana — already available.
         int total = self.ManaPool.Total;
 

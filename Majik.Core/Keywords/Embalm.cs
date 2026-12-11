@@ -50,8 +50,8 @@ public static class Embalm
         ArgumentNullException.ThrowIfNull(costs);
 
         var creates = eternalize
-            ? Effect.WithContext($"{label}: create a black 4/4 Zombie token copy of this card", static ctx => Create(ctx, eternalize: true))
-            : Effect.WithContext($"{label}: create a white Zombie token copy of this card", static ctx => Create(ctx, eternalize: false));
+            ? new Effect($"{label}: create a black 4/4 Zombie token copy of this card", static ctx => Create(ctx, eternalize: true))
+            : new Effect($"{label}: create a white Zombie token copy of this card", static ctx => Create(ctx, eternalize: false));
         return new ActivatedAbility(
             source: card,
             controller: owner,
@@ -67,34 +67,14 @@ public static class Embalm
         };
     }
 
-    private static void Create(ResolutionContext ctx, bool eternalize)
+    private static async ValueTask Create(ResolutionContext ctx, bool eternalize)
     {
         if (ctx.Source is not { } card || ctx.Controller is not { } controller) return;
         var player = ResolvingGame.PlayerFor(ctx, controller);
-        if (player.Game is not { } game) return;
         var zones = ResolvingGame.Zones(ctx, ZoneServiceRegistry.Get(player));
-
-        // CR 614.1a — effects that change how many tokens are created.
-        var count = 1;
-        if (ResolvingGame.Replacements(ctx) is { } replacements)
-        {
-            var spec = new TokenFactory.TokenSpec(card.Name, eternalize ? 4 : 0, eternalize ? 4 : 0);
-            if (replacements.Apply(new TokenCreationIntent(player, spec, 1)) is not { } replaced) return;
-            (player, count) = (replaced.Controller, replaced.Count);
-        }
-
-        for (var i = 0; i < count; i++)
-        {
-            // CR 707.2 — the copiable values of a card in exile are what it
-            // prints: the token is that card, built again.
-            if (game.CreateCard(player, card.Name) is not Permanent token) return;
-            token.MarkAsToken();
-            // CR 702.128a, 702.129a — the exceptions (CR 707.9b).
-            token.SetTokenColors([eternalize ? ManaColor.Black : ManaColor.White]);
-            token.SetPrintedManaCost("");
-            token.AddSubtype(CardSubtype.Zombie);
-            if (eternalize) token.SetPrintedPowerToughness(4, 4);
-            ZoneService.PutNewObjectOntoBattlefield(token, player, zones);
-        }
+        // Rules 702.128a, 702.129a, 707.9b: these exceptions are themselves copiable.
+        await TokenFactory.CreateCopiesAsync(card, player, ctx, zones: zones, sourceObject: ctx.SourceObject, except: new CopyExceptions(
+            PowerToughness: eternalize ? (4, 4) : null, AddSubtypes: [CardSubtype.Zombie],
+            Colors: [eternalize ? ManaColor.Black : ManaColor.White], ManaCost: "")).ConfigureAwait(false);
     }
 }

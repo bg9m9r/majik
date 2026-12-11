@@ -94,7 +94,7 @@ public static class WitchBlessedMeadowFactory
         // back face (Witch-Blessed Meadow is the back face that actually
         // exists on the battlefield). Mirrors RazorgrassFieldFactory.
         var mdfc = new MdfcState(FrontName, CardName);
-        mdfc.Transform();
+        mdfc.TurnBackFaceUpToEnter();
         land.MdfcState = mdfc;
 
         // ----------------------------------------------------------------

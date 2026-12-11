@@ -88,6 +88,7 @@ public static class WallOfBlossomsFactory
         // abilities — Defender + the ETB draw trigger are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.3 — Defender keyword marker. Wired so
         // CombatAbilities.HasDefender surfaces it for block-legality
@@ -104,7 +105,7 @@ public static class WallOfBlossomsFactory
             $"{CardName}: controller draws a card on ETB",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, 1);
             });
 

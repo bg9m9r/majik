@@ -122,6 +122,7 @@ public static class CartoucheOfSolidarityFactory
         // Base shape (name, Enchantment, Aura + Cartouche subtypes, {W}, white)
         // from the embedded JSON definition.
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -147,7 +148,7 @@ public static class CartoucheOfSolidarityFactory
             $"{CardName}: create a 1/1 white Warrior creature token with vigilance",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 // CR 111.4 / 702.20 — 1/1 white Warrior token with Vigilance.
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Warrior",

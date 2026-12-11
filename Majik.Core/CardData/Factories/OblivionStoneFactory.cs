@@ -113,6 +113,7 @@ public static class OblivionStoneFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var stone = new Artifact(CardName, Cost);
+        Permanent abilitySource = stone;
         stone.SetOwner(owner);
         stone.SetController(owner);
 
@@ -186,17 +187,17 @@ public static class OblivionStoneFactory
                 // publishes PermanentSacrificedEvent (CR 701.16a); the live
                 // activation path already moved + published via the sac cost,
                 // so this no-ops there (single publish either way).
-                if (stone.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(stone);
+                        Fx.Sacrifice(abilitySource);
                     }
                     else
                     {
-                        owner.Zones.Battlefield.RemoveCard(stone);
-                        owner.Zones.Graveyard.AddCard(stone);
-                        stone.SetZone(ZoneType.Graveyard);
+                        owner.Zones.Battlefield.RemoveCard(abilitySource);
+                        owner.Zones.Graveyard.AddCard(abilitySource);
+                        abilitySource.SetZone(ZoneType.Graveyard);
                     }
                 }
 

@@ -133,7 +133,7 @@ public static class CodexShredderFactory
     /// declared; on resolution the chosen player mills ONE card (CR 701.13)
     /// with the controller as deterministic fallback when no agent is wired.
     /// </summary>
-    private static void AttachMillAbility(Artifact card, Player owner)
+    private static void AttachMillAbility(Permanent card, Player owner)
     {
         ActivatedAbility? ability = null;
 
@@ -183,7 +183,7 @@ public static class CodexShredderFactory
     /// time (CR 602.2b). Unlike The Underworld Cookbook, ANY card type is a
     /// legal target.
     /// </summary>
-    private static void AttachGraveyardReturnAbility(Artifact card, Player owner, IEventBus? eventBus)
+    private static void AttachGraveyardReturnAbility(Permanent card, Player owner, IEventBus? eventBus)
     {
         ActivatedAbility? ability = null;
 
@@ -238,7 +238,7 @@ public static class CodexShredderFactory
     /// direct-zone-move posture.
     /// </para>
     /// </summary>
-    private static void SacrificeSelf(Artifact card, Player owner, Player controller, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, Player controller, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

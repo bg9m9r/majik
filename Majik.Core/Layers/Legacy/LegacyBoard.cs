@@ -160,7 +160,7 @@ internal static class LegacyBoard
 
         var board = new BoardState(
             objects.Select(o => o.ToBoardObject()),
-            game.Players.Select(p => new BoardPlayer(p.Ref, p.LifeTotal, p.SpellsCastThisTurn)))
+            game.Players.Select(p => new BoardPlayer(p.Ref, p.LifeTotal, p.SpellsCastThisTurn, p.ManaPool.Counts)))
         {
             ActivePlayer = layers.ActivePlayer?.Ref,
             CreatureTypes = EveryCreatureType.Value,

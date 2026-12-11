@@ -74,6 +74,9 @@ public sealed record ResolutionContext(
     /// <see cref="TriggeredAbility.TriggeringObject"/>; else null.</summary>
     public TriggeringObject? TriggeringObject { get; init; }
 
+    /// <summary>CR 603.3, 115.10a — the spell or ability whose targets caused this firing.</summary>
+    internal Stack.IStackObject? TargetingEntry { get; init; }
+
     /// <summary>CR 603.2 / 608.2h — the "that much" / "that many" of the
     /// resolving TRIGGERED ability's event, from
     /// <see cref="TriggeredAbility.TriggeringAmount"/>; else null.</summary>
@@ -175,6 +178,8 @@ public sealed record ResolutionContext(
     /// </summary>
     public int? SourceTransformsWhenActivated { get; init; }
 
+    internal int? SourceTransformsWhenTriggered { get; init; }
+
     /// <summary>
     /// CR 113.7a / 608.2h — the object of the source card the resolving spell or
     /// ability is about (<see cref="TriggeredAbility.SourceObject"/>,
@@ -183,6 +188,9 @@ public sealed record ResolutionContext(
     /// resolved outside the stack.
     /// </summary>
     public ObjectRef? SourceObject { get; init; }
+
+    // CR 707.7: a pending ability keeps its own link even if the permanent changes again.
+    internal Layers.Timestamp CopyEffect { get; init; }
 
     /// <summary>
     /// CR 106.3 — the source of mana this resolving spell or ability adds: the
@@ -224,16 +232,16 @@ public sealed record ResolutionContext(
     /// this resolution is about, that are still in exile. Not those of a later
     /// object of the same card (CR 400.7).
     /// </summary>
-    public IReadOnlyList<ICard> ExiledWith(Card source) => source.ExiledBy(source.ExilingObject(SourceObject));
+    public IReadOnlyList<ICard> ExiledWith(Card source) => source.ExiledBy(source.ExilingObject(SourceObject), copyEffect: CopyEffect);
 
     /// <summary>CR 607.2a — that object of <paramref name="source"/> exiled
     /// <paramref name="exiled"/>, which is in exile now.</summary>
     public void RecordExiledWith(Card source, ICard exiled, bool imprinted = false) =>
-        source.RecordExiledBy(source.ExilingObject(SourceObject), exiled, imprinted);
+        source.RecordExiledBy(source.ExilingObject(SourceObject), exiled, imprinted, CopyEffect);
 
     /// <summary><paramref name="exiled"/> is no longer on that object's list.</summary>
     internal void ForgetExiledWith(Card source, ICard exiled) =>
-        source.ForgetExiledBy(source.ExilingObject(SourceObject), exiled);
+        source.ForgetExiledBy(source.ExilingObject(SourceObject), exiled, CopyEffect);
 
     /// <summary>
     /// CR 400.7, 608.2b — "this card" / "it" as a move out of a zone that is

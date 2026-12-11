@@ -40,6 +40,7 @@ public sealed class AuraOwnTriggerControllerGuardTests
         ["Tezzeret's Touch"] = "the enchanted artifact's owner",
         // "its controller adds": the land's controller, as printed (#4240).
         ["Fertile Ground"] = "the enchanted land's controller",
+        ["Market Festival"] = "the enchanted land's controller",
         ["Overgrowth"] = "the enchanted land's controller",
         ["Utopia Sprawl"] = "the enchanted land's controller",
     };

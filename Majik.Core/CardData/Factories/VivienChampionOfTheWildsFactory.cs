@@ -117,6 +117,7 @@ public static class VivienChampionOfTheWildsFactory
 
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var vivien = (Planeswalker)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = vivien;
 
         // CR 117.1a / 702.8 — "You may cast creature spells as though they had
         // flash." Battlefield-gated FlashGrantRegistry predicate matching the
@@ -151,7 +152,7 @@ public static class VivienChampionOfTheWildsFactory
                 // a structural keyword-marker grant when no service is wired
                 // (pure card-shape tests) — the markers persist, matching the
                 // pre-duration posture.
-                var controller = vivien.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 if (continuousEffectsInPlay != null)
                 {
                     if (creature.ActiveEffects == null) creature.ActiveEffects = continuousEffectsInPlay;
@@ -175,7 +176,7 @@ public static class VivienChampionOfTheWildsFactory
         //    (CR 606 + CR 701.15 + CR 601.3e) ----------------------------------
         vivien.AddAbility(new LoyaltyAbility(vivien, Minus2Loyalty, async rc =>
         {
-            var controller = vivien.Controller ?? owner;
+            var controller = abilitySource.Controller ?? owner;
             var picked = await RevealAndChoose.RevealTopAndChooseAsync(
                 rc,
                 caster: controller,

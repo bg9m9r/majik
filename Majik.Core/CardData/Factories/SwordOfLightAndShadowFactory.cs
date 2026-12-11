@@ -121,6 +121,7 @@ public static class SwordOfLightAndShadowFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -161,7 +162,7 @@ public static class SwordOfLightAndShadowFactory
             $"{CardName}: gain 3 life and may return target creature from graveyard",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // 1) Gain 3 life (CR 119.3). Mandatory half.
                 Fx.GainLife(controller, LifeGain);
@@ -193,7 +194,7 @@ public static class SwordOfLightAndShadowFactory
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
                 if (e.TargetPlayer == null) return false;
-                var equipped = card.AttachedTo;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 return ReferenceEquals(e.Source, equipped);
             }),

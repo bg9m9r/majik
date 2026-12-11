@@ -138,10 +138,10 @@ public sealed class CounterAmountReplacementsInAGameTests
     [Theory]
     [InlineData(new string[0], 3)]
     [InlineData(new[] { "Vizier of Remedies" }, 2)]
-    // Combat damage is not an effect, so Doubling Season does not apply
-    // (CR 614.16) and there is no order to choose.
+    // Combat damage is a turn-based action. Once Vizier replaces the placement,
+    // Doubling Season applies to the modified event (CR 510.2, 614.16).
     [InlineData(new[] { "Doubling Season" }, 3)]
-    [InlineData(new[] { "Doubling Season", "Vizier of Remedies" }, 2)]
+    [InlineData(new[] { "Doubling Season", "Vizier of Remedies" }, 4)]
     public async Task WitherDamage_PutsItsCountersThroughTheReplacements(string[] others, int expected)
     {
         var t = LiveTable.Create(

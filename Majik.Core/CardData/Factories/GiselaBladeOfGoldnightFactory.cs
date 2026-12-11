@@ -108,6 +108,7 @@ public static class GiselaBladeOfGoldnightFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Angel });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -130,8 +131,8 @@ public static class GiselaBladeOfGoldnightFactory
             // --------------------------------------------------------------
             replacements.Register<DamageIntent>(new DamageDoubleReplacement(
                 intent =>
-                    card.Zone == ZoneType.Battlefield
-                    && AngrathsMaraudersFactory.TargetIsOpponentOrTheirPermanent(intent, card.Controller), source: card));
+                    abilitySource.Zone == ZoneType.Battlefield
+                    && AngrathsMaraudersFactory.TargetIsOpponentOrTheirPermanent(intent, abilitySource.Controller), source: card));
 
             // --------------------------------------------------------------
             // Halving: "If a source would deal damage to you or a permanent
@@ -140,8 +141,8 @@ public static class GiselaBladeOfGoldnightFactory
             // --------------------------------------------------------------
             replacements.Register<DamageIntent>(new DamageHalveRoundedUpReplacement(
                 intent =>
-                    card.Zone == ZoneType.Battlefield
-                    && TargetIsControllerOrTheirPermanent(intent, card.Controller), source: card));
+                    abilitySource.Zone == ZoneType.Battlefield
+                    && TargetIsControllerOrTheirPermanent(intent, abilitySource.Controller), source: card));
         }
 
         return card;

@@ -22,31 +22,9 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implementation
 ///
-/// Structurally identical to <see cref="UtopiaSprawlFactory"/> — the
-/// mana-bonus clause is a triggered <b>mana</b> ability (CR 605.1b: it
-/// triggers on mana being produced and itself produces mana), modelled as a
-/// <see cref="TriggeredAbility"/> subscribing to
-/// <see cref="ManaAbilityActivatedEvent"/> (published by
-/// <see cref="Majik.Core.Services.ManaAbilityActivator"/> after the
-/// activator's pool is topped up). The condition matches when the tapped
-/// source is exactly the enchanted land (this Aura's
-/// <see cref="Permanent.AttachedTo"/> slot). The effect adds one mana to the
-/// enchanted land's controller's pool via <see cref="Player.AddManaToPool"/>
-/// — CR 106.6 / 605.1b: the controller of the permanent (the player who
-/// tapped it) receives the bonus, which can differ from the Aura's controller
-/// after a control-change ("its controller").
-///
-/// Two differences from Utopia Sprawl:
-///
-/// 1. <b>"Enchant land"</b> (CR 702.5b) accepts ANY land, not just a Forest.
-///    The cast-time predicate is therefore <c>p.HasType(CardType.Land)</c>.
-///
-/// 2. <b>"one mana of any color"</b> (CR 106.1b) is chosen on resolution, not
-///    fixed "as this Aura enters". The colour is supplied by the optional
-///    <paramref name="colorPicker"/> callback, defaulting to
-///    <see cref="LotusCobraFactory.DefaultColor"/> (Green) when absent — the
-///    same v1 deferral as Lotus Cobra / Crumbling Vestige (no
-///    <c>ChooseManaColorAsync</c> agent hook yet).
+/// CR 605.1b and 605.4a. When the attached land is tapped for mana, its
+/// controller immediately chooses a color and receives the bonus. The
+/// factory can supply a fixed color for deterministic callers.
 ///
 /// Card identity (Enchantment — Aura, {1}{G}, green colour indicator) is
 /// loaded from <c>Majik.Core/CardData/Cards/fertile-ground.json</c> through
@@ -87,14 +65,13 @@ public static class FertileGroundFactory
     /// Construct a fully-wired Fertile Ground. The triggered mana ability is
     /// attached to the card's <see cref="Card.Abilities"/> collection; when
     /// <paramref name="triggers"/> is supplied it is also registered with the
-    /// <see cref="TriggerManager"/> so it surfaces as pending end-to-end.
+    /// <see cref="TriggerManager"/> for immediate resolution.
     /// </summary>
     /// <param name="owner">Card owner / initial controller.</param>
     /// <param name="triggers">Optional live trigger manager for end-to-end
     /// firing.</param>
-    /// <param name="colorPicker">Optional callback returning the colour for
-    /// the "any color" bonus (CR 106.1b). Consulted on each fire; when null
-    /// (or a non-coloured pip) Green is used — same posture as Lotus Cobra.</param>
+    /// <param name="colorPicker">Optional fixed answer for the color choice.
+    /// The land controller chooses when no callback is supplied.</param>
     public static Enchantment Create(Player owner, TriggerManager? triggers, Func<ManaColor>? colorPicker)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -103,41 +80,10 @@ public static class FertileGroundFactory
         // here — that would recurse).
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
 
-        // "Whenever enchanted land is tapped for mana, its controller adds
-        // an additional one mana of any color." (CR 605.1b / 603.2.)
-        // Closure-captured payload: the player who tapped the enchanted land
-        // (CR 603.7c — bound at trigger time).
-        Player? pendingController = null;
-
-        var condition = new EventTriggerCondition<ManaAbilityActivatedEvent>((e, _) =>
-        {
-            // The bonus only fires for THIS Aura's enchanted land. AttachedTo
-            // is the enchanted permanent (null until the Aura is attached).
-            var enchanted = card.AttachedTo;
-            if (enchanted is null) return false;
-            if (!ReferenceEquals(e.Source, enchanted)) return false;
-            pendingController = e.Player;
-            return true;
-        });
-
-        var addManaEffect = Effect.WithContext(
-            $"{CardName} — add one mana of any color to the controller of the enchanted land",
-            rc =>
-            {
-                var controller = pendingController;
-                pendingController = null;
-                // CR 106.1b — "any color" means a WUBRG colour. Colour chosen
-                // on resolution; defaults to Green (Lotus Cobra deferral).
-                var chosen = colorPicker?.Invoke() ?? LotusCobraFactory.DefaultColor;
-                controller?.AddManaToPool(LotusCobraFactory.BuildOneManaOfColor(chosen), rc.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
-            });
-
-        var trigger = new TriggeredAbility(
-            source: card,
-            controller: owner,
-            condition: condition,
-            effects: new IEffect[] { addManaEffect },
-            activeZones: new[] { ZoneType.Battlefield });
+        var trigger = new TappedForManaAbility(card, owner,
+            TriggeredManaAbility.AttachedLand,
+            (_, _) => colorPicker is null ? TriggeredManaAbility.AnyColor
+                : [ManaCost.OneOf(colorPicker())]);
 
         card.AddAbility(trigger);
 

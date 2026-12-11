@@ -97,6 +97,7 @@ public static class ArcboundRavagerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Beast });
+        Permanent abilitySource = card;
 
         // CR 301.1 / 302.1 — Artifact Creature: additively flag the
         // Artifact type so HasType-based lookups + colour identity see
@@ -141,7 +142,7 @@ public static class ArcboundRavagerFactory
             $"{CardName}: +1/+1 counter for sacrificed artifact",
             ctx =>
             {
-                var subject = (ctx.Source as Permanent) ?? card;
+                var subject = (ctx.Source as Permanent) ?? abilitySource;
                 CountersService.Add(subject, CounterType.PlusOnePlusOne, 1, ResolvingGame.Replacements(ctx, replacements));
                 return ValueTask.CompletedTask;
             });

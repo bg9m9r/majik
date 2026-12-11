@@ -183,7 +183,7 @@ public static class CoilingRebirthFactory
             {
                 new Effect(
                     $"{CardName}: reanimate target creature card; gift rider → 1/1 copy token",
-                    () => Resolve(caster, chosen, card, zoneService)),
+                    rc => Resolve(caster, chosen, card, zoneService, rc)),
             });
     }
 
@@ -193,11 +193,11 @@ public static class CoilingRebirthFactory
     /// nothing. After the return, when the gift was promised AND the returned
     /// creature is not legendary, create a 1/1 copy token under the caster.
     /// </summary>
-    private static void Resolve(
+    private static async ValueTask Resolve(
         Player caster,
         ChosenSpellParams chosen,
         Card card,
-        ZoneService? zoneService)
+        ZoneService? zoneService, ResolutionContext rc)
     {
         if (chosen.Targets.Count == 0 || chosen.Targets[0].Count == 0) return;
 
@@ -210,7 +210,7 @@ public static class CoilingRebirthFactory
         // CR 701.20 — graveyard → battlefield under the caster's control
         // (CR 110.2). ZoneService-routed when supplied so ETB triggers fire
         // (CR 603.6a).
-        Fx.ReturnFromGraveyardToBattlefield(creature, caster, zoneService);
+        await Fx.ReturnFromGraveyardToBattlefieldAsync(creature, caster, rc, zoneService).ConfigureAwait(false);
 
         // "Then if the gift was promised and that creature isn't legendary,
         // create a token that's a copy of that creature, except it's 1/1."
@@ -218,7 +218,8 @@ public static class CoilingRebirthFactory
         if (!card.HasGiftPromised) return;
         if (creature.HasSupertype(CardSupertype.Legendary)) return;
 
-        CreateOnePowerOneToughnessCopy(creature, caster, zoneService);
+        await TokenFactory.CreateCopiesAsync(creature, caster, rc, zones: zoneService,
+            except: new CopyExceptions(PowerToughness: (TokenPower, TokenToughness))).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -230,7 +231,7 @@ public static class CoilingRebirthFactory
     /// by 1/1 per the "except it's 1/1" clause. CR 707.2 — the token's
     /// controller is <paramref name="caster"/>.
     /// </summary>
-    public static Permanent CreateOnePowerOneToughnessCopy(
+    public static Permanent? CreateOnePowerOneToughnessCopy(
         Creature source,
         Player caster,
         ZoneService? zoneService = null)
@@ -240,7 +241,7 @@ public static class CoilingRebirthFactory
 
         // CR 707.2, 707.9 — a token with every copiable value of the source, except it's 1/1.
         return TokenFactory.CreateCopies(
-            source, caster, 1, zoneService, new CopyExceptions(PowerToughness: (TokenPower, TokenToughness)))[0];
+            source, caster, 1, zoneService, new CopyExceptions(PowerToughness: (TokenPower, TokenToughness))).FirstOrDefault();
     }
 
     /// <summary>

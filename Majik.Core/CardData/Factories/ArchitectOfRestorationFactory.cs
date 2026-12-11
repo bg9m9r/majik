@@ -92,8 +92,14 @@ public static class ArchitectOfRestorationFactory
 
         // CR 712 — this face only exists as the transformed back face.
         card.MdfcState = new MdfcState(FrontName, CardName);
-        if (!card.MdfcState.IsBackFace) card.MdfcState.Transform();
+        if (!card.MdfcState.IsBackFace) card.MdfcState.TurnBackFaceUpToEnter();
 
+        BindPrintedAbilities(card, owner, zoneService, triggers);
+        return card;
+    }
+
+    internal static void BindPrintedAbilities(Permanent card, Player owner, ZoneService? zoneService, TriggerManager? triggers)
+    {
         // CR 702.21 — Vigilance.
         card.AddAbility(new KeywordAbility("Vigilance", card, owner));
 
@@ -101,14 +107,12 @@ public static class ArchitectOfRestorationFactory
         // create a 1/1 colorless Spirit creature token."
         AttachSpiritTrigger(card, owner, Triggers.OnAttackSelf(card), zoneService, triggers);
         AttachSpiritTrigger(card, owner, Triggers.OnBlockSelf(card), zoneService, triggers);
-
-        return card;
     }
 
     /// <summary>Attach a triggered ability keyed on <paramref name="condition"/>
     /// that mints a 1/1 colorless Spirit creature token (CR 111).</summary>
     private static void AttachSpiritTrigger(
-        Creature card,
+        Permanent card,
         Player owner,
         ITriggerCondition condition,
         ZoneService? zoneService,

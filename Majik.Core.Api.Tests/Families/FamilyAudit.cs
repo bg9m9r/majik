@@ -206,10 +206,11 @@ public static partial class FamilyAudit
             if (family.Info.Form == ProofForm.PerCardGames)
             {
                 lines.Add($"{family.Id}: whole-line family on per-card games (not yet in the six scenarios)");
-                continue;
             }
-
-            lines.Add($"{family.Id}: {string.Join(", ", family.Info.Rules)}; partitions [{string.Join(", ", family.Info.PartitionsOrDefault.Select(p => $"\"{p}\""))}]");
+            else
+            {
+                lines.Add($"{family.Id}: {string.Join(", ", family.Info.Rules)}; partitions [{string.Join(", ", family.Info.PartitionsOrDefault.Select(p => $"\"{p}\""))}]");
+            }
             foreach (var cell in cells.Where(c => c.Family == family.Id).OrderBy(c => c.Scenario).ThenBy(c => c.Partition, StringComparer.Ordinal))
                 lines.Add($"  cell {cell.Scenario} \"{cell.Partition}\"{(cell.Wording is null ? "" : $" wording \"{cell.Wording}\"")}: {cell.Test}");
             foreach (var exclusion in family.Info.Exclusions)

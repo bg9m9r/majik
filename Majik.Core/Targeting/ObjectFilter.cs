@@ -322,6 +322,17 @@ public abstract record ObjectFilter
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
+    internal static ObjectFilter UnspentBelow(ManaColor? color, int threshold, ManaColor? relativeTo = null) =>
+        new UnspentManaBelow(new Quantity.UnspentMana(color), threshold,
+            relativeTo is { } other ? new Quantity.UnspentMana(other) : null);
+
+    internal sealed record UnspentManaBelow(Quantity.UnspentMana Amount, int Threshold, Quantity.UnspentMana? Relative) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            (long)Amount.Evaluate(scope, obj.Ref) - (Relative?.Evaluate(scope, obj.Ref) ?? 0) < Threshold;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
     internal sealed record DevotionBelow(int Threshold, ImmutableArray<ManaColor> Colors) : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now)

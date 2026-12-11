@@ -56,6 +56,7 @@ public static class MoxJasperFactory
             PrintedManaCost,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: null);
+        Permanent abilitySource = mox;
         mox.SetOwner(owner);
         mox.SetController(owner);
 
@@ -72,7 +73,7 @@ public static class MoxJasperFactory
                 source: mox,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !mox.IsTapped && ControlsDragon(mox)));
+                canActivateCheck: () => !abilitySource.IsTapped && ControlsDragon(abilitySource)));
         }
 
         return mox;
@@ -84,7 +85,7 @@ public static class MoxJasperFactory
     /// controller's battlefield — opponent Dragons do not count
     /// ("you control", CR 109.5).
     /// </summary>
-    private static bool ControlsDragon(Artifact mox)
+    private static bool ControlsDragon(Permanent mox)
     {
         var controller = mox.Controller;
         if (controller == null) return false;

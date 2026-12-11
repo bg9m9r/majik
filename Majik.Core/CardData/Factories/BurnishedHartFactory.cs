@@ -97,6 +97,7 @@ public static class BurnishedHartFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Elk });
+        Permanent abilitySource = card;
 
         // Burnished Hart is BOTH Artifact and Creature (CR 205.2a — a
         // permanent can have multiple card types). The Creature ctor
@@ -118,8 +119,8 @@ public static class BurnishedHartFactory
             $"{CardName}: sac self + tutor up to two basics -> battlefield tapped",
             async ctx =>
             {
-                var controller = card.Controller ?? owner;
-                SacrificeSelf(card, owner, controller, eventBus);
+                var controller = abilitySource.Controller ?? owner;
+                SacrificeSelf(abilitySource, owner, controller, eventBus);
                 await TutorUpToTwoBasicsToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -151,7 +152,7 @@ public static class BurnishedHartFactory
     /// (CR 701.16a) crediting <paramref name="controller"/>. Null bus = bare
     /// owner-routed move (dispatcher / shape test path).
     /// </summary>
-    private static void SacrificeSelf(Creature card, Player owner, Player controller, Events.IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, Player controller, Events.IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

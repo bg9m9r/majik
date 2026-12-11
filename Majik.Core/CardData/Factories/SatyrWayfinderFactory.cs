@@ -95,6 +95,7 @@ public static class SatyrWayfinderFactory
         // reveal effect is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.
@@ -115,7 +116,7 @@ public static class SatyrWayfinderFactory
             "rest into graveyard",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 await RevealAndChoose.RevealTopAndChooseAsync(
                     ctx: ctx,
                     caster: controller,

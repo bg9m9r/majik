@@ -50,48 +50,42 @@ public class SagaChapterStackTests
 
         // Advance to chapter I. With a TriggerManager wired, the chapter ability
         // is enqueued onto the pending queue — NOT resolved in-line.
-        fable.SagaState!.AdvanceAndChapter();
+        CountersService.Add(fable, Majik.Core.Counters.CounterType.Lore);
 
-        ExpectedFailure.Because(4706, () =>
-        {
-            _triggers.PendingCount.Should().Be(1, "the chapter ability is a pending trigger (CR 603.3)");
-            fable.SagaState.ChapterTriggerOnStack.Should()
-                .BeTrue("the SBA must defer the Saga sacrifice while the chapter is unresolved");
+        _triggers.PendingCount.Should().Be(1, "the chapter ability is a pending trigger (CR 603.3)");
+        fable.SagaState!.ChapterTriggerOnStack.Should()
+            .BeTrue("the SBA must defer the Saga sacrifice while the chapter is unresolved");
 
-            // The chapter effect has NOT happened yet — no Goblin token on the
-            // battlefield until the trigger resolves.
-            _alice.Zones.Battlefield.GetCards().OfType<Creature>()
-                .Any(c => c.IsToken).Should().BeFalse("chapter I resolves off the stack, not in-line");
-        });
+        // The chapter effect has NOT happened yet — no Goblin token on the
+        // battlefield until the trigger resolves.
+        _alice.Zones.Battlefield.GetCards().OfType<Creature>()
+            .Any(c => c.IsToken).Should().BeFalse("chapter I resolves off the stack, not in-line");
     }
 
     [Fact]
     public void ChapterTrigger_OnStack_OpensPriorityWindow_BeforeResolving()
     {
         var fable = MakeFableWithStackRouting();
-        fable.SagaState!.AdvanceAndChapter(); // chapter I → pending
+        CountersService.Add(fable, Majik.Core.Counters.CounterType.Lore); // chapter I → pending
 
         // Drain onto the stack (Rule 603.3 — the next time a player would
         // receive priority).
         _triggers.PutPendingTriggersOnStack(_alice);
 
-        ExpectedFailure.Because(4706, () =>
-        {
-            _stack.Count.Should().Be(1, "the chapter ability is now on the stack");
-            _stack.Top.Should().BeAssignableTo<ITriggeredAbility>(
-                "a Saga chapter ability is a triggered ability (CR 714.2b)");
+        _stack.Count.Should().Be(1, "the chapter ability is now on the stack");
+        _stack.Top.Should().BeAssignableTo<ITriggeredAbility>(
+            "a Saga chapter ability is a triggered ability (CR 714.2b)");
 
-            // Still no token — the ability has not resolved; a priority window is open.
-            _alice.Zones.Battlefield.GetCards().OfType<Creature>()
-                .Any(c => c.IsToken).Should().BeFalse();
+        // Still no token — the ability has not resolved; a priority window is open.
+        _alice.Zones.Battlefield.GetCards().OfType<Creature>()
+            .Any(c => c.IsToken).Should().BeFalse();
 
-            // Resolve — now the effect lands and the SBA-defer flag clears.
-            _resolver.ResolveTop(_stack);
+        // Resolve — now the effect lands and the SBA-defer flag clears.
+        _resolver.ResolveTop(_stack);
 
-            _alice.Zones.Battlefield.GetCards().OfType<Creature>()
-                .Count(c => c.IsToken).Should().Be(1, "the resolved chapter I creates the Goblin token");
-            fable.SagaState!.ChapterTriggerOnStack.Should().BeFalse("the chapter resolved");
-        });
+        _alice.Zones.Battlefield.GetCards().OfType<Creature>()
+            .Count(c => c.IsToken).Should().Be(1, "the resolved chapter I creates the Goblin token");
+        fable.SagaState!.ChapterTriggerOnStack.Should().BeFalse("the chapter resolved");
     }
 
     // -----------------------------------------------------------------------
@@ -106,12 +100,12 @@ public class SagaChapterStackTests
 
         // Advance straight to the final chapter (III → transform). The chapter
         // ability is enqueued, not resolved.
-        fable.SagaState!.AdvanceAndChapter(); // I
+        CountersService.Add(fable, Majik.Core.Counters.CounterType.Lore); // I
         // I was enqueued; drain + resolve it so we can advance again.
         DrainAndResolveAll();
-        fable.SagaState!.AdvanceAndChapter(); // II
+        CountersService.Add(fable, Majik.Core.Counters.CounterType.Lore); // II
         DrainAndResolveAll();
-        fable.SagaState!.AdvanceAndChapter(); // III → transform (enqueued)
+        CountersService.Add(fable, Majik.Core.Counters.CounterType.Lore); // III → transform (enqueued)
 
         // At the moment Bob receives priority, the transform must NOT have
         // happened yet — Fable is still the Saga front face on the battlefield.
@@ -134,26 +128,19 @@ public class SagaChapterStackTests
 
         // Bob got priority while the chapter III ability sat on the stack (a
         // real response window), and Fable had NOT yet transformed at that point.
-        ExpectedFailure.Because(4706, () =>
-        {
-            stackWhenBobGetsPriority.Should().Contain(1,
-                "Bob received priority with the chapter III ability on the stack — a response window (CR 714.2b)");
-            // On the priority pass where the chapter III ability was still on the
-            // stack, Fable had not yet transformed (it was responded-to-able).
-            var idx = stackWhenBobGetsPriority.IndexOf(1);
-            idx.Should().BeGreaterThanOrEqualTo(0);
-            fableStillSagaWhenBobGetsPriority[idx].Should()
-                .BeTrue("the chapter III transform is responded-to-able — it had not resolved when Bob got priority");
+        stackWhenBobGetsPriority.Should().Contain(1,
+            "Bob received priority with the chapter III ability on the stack — a response window (CR 714.2b)");
+        // On the priority pass where the chapter III ability was still on the
+        // stack, Fable had not yet transformed (it was responded-to-able).
+        var idx = stackWhenBobGetsPriority.IndexOf(1);
+        idx.Should().BeGreaterThanOrEqualTo(0);
+        fableStillSagaWhenBobGetsPriority[idx].Should()
+            .BeTrue("the chapter III transform is responded-to-able — it had not resolved when Bob got priority");
 
-            // After the loop fully resolves the stack, the transform completed.
-            _stack.IsEmpty.Should().BeTrue();
-            _alice.Zones.Battlefield.GetCards()
-                .OfType<Creature>()
-                .Any(c => c.Name == "Reflection of Kiki-Jiki")
-                .Should().BeTrue("chapter III ultimately transforms the Saga");
-            _alice.Zones.Battlefield.GetCards().Should().NotContain(fable,
-                "the Fable front face was exiled by the transform");
-        });
+        // After the loop fully resolves the stack, the transform completed.
+        _stack.IsEmpty.Should().BeTrue();
+        _alice.Zones.Battlefield.GetCards().Should().Contain(fable);
+        fable.GetEffectiveName().Should().Be("Reflection of Kiki-Jiki");
     }
 
     private void DrainAndResolveAll()

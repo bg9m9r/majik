@@ -124,6 +124,7 @@ public static class AuthorityOfTheConsulsFactory
                 $"Expected '{CardName}' to materialise as an Enchantment but got "
                 + $"'{built.GetType().Name}'.");
         }
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // "Whenever a creature an opponent controls enters, you gain 1 life."
@@ -138,7 +139,7 @@ public static class AuthorityOfTheConsulsFactory
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Creature)) return false;
 
-            var authorityController = card.Controller ?? card.Owner;
+            var authorityController = abilitySource.Controller ?? abilitySource.Owner;
             if (authorityController is null) return false;
 
             var enteringController = e.Card.Controller ?? e.Card.Owner;
@@ -155,7 +156,7 @@ public static class AuthorityOfTheConsulsFactory
             // CR 119.3 — direct life gain routed through Player.GainLife so
             // lifegain observers (Ajani's Pridemate / Heliod) see it. Resolve
             // the controller live in case Authority changed hands.
-            rc => Fx.GainLife(rc.You(card), LifeGainAmount));
+            rc => Fx.GainLife(rc.You(abilitySource), LifeGainAmount));
 
         var trigger = new TriggeredAbility(
             source: card,

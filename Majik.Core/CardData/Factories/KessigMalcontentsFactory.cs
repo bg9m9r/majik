@@ -97,6 +97,7 @@ public static class KessigMalcontentsFactory
         // abilities — the ETB trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // CR 603.6a — ETB triggered ability with target.
@@ -129,7 +130,7 @@ public static class KessigMalcontentsFactory
                     // CR 608.2g — count Humans you control as the ability
                     // resolves. Kessig Malcontents is itself a Human and is
                     // on the battlefield by now, so it is included.
-                    var amount = CountHumansControlled(rc.You(card));
+                    var amount = CountHumansControlled(rc.You(abilitySource));
                     if (amount > 0)
                     {
                         Fx.DealDamageAny(target, amount);

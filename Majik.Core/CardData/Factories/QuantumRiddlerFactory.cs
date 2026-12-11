@@ -96,6 +96,7 @@ public static class QuantumRiddlerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Sphinx });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -140,8 +141,8 @@ public static class QuantumRiddlerFactory
             description:
                 "As long as you have one or fewer cards in hand, if you would draw "
                 + "one or more cards, you draw that many cards plus one instead.",
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield
-                                  && (card.Controller?.Zones.Hand.GetCards().Count() ?? int.MaxValue) <= 1,
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield
+                                  && (abilitySource.Controller?.Zones.Hand.GetCards().Count() ?? int.MaxValue) <= 1,
             applyEffect: null));
 
         if (eventBus != null)
@@ -162,7 +163,7 @@ public static class QuantumRiddlerFactory
             $"{CardName}: controller draws a card on ETB",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, 1);
             });
 

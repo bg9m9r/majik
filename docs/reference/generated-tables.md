@@ -112,3 +112,5 @@ The registry lists tables a generator writes and files a row merge keeps. These 
   `PrintedAdditionalCost.UnchargedAdditionalCosts`, `Mana/PrintedSpendRestriction.cs`) are of the same kind.
 - `Majik.TestSupport/ratchet-growth.tsv` is registered (`growth`); counts with no file at all
   (`Ratchet.Rises(name, ...)` in `ProcessWideStateInventoryTests`, `LayerMatrixCeilingTests`, `MissingCastWaysAreRefusedTests`) are compared with `main` and have no table.
+
+The missing-face table records the full seed name, layout and Oracle ID of each printing with a face missing from the player build. The guard compares identities with the merge base and reports repaired printings. A removed seed row needs a verified import alias before it can leave the pool. Regenerate the table with `MAJIK_UPDATE_MISSING_FACES=1` and `PrintedStructureTests.TheCardsWithAFaceNotBuilt_AreWithinTheRatchet`. The empty table remains a guard after the last layout migrates.

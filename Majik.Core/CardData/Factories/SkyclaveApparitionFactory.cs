@@ -84,6 +84,7 @@ public static class SkyclaveApparitionFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Kor, CardSubtype.Spirit });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -129,7 +130,7 @@ public static class SkyclaveApparitionFactory
                 target.SetZone(ZoneType.Exile);
 
                 // CR 607.2a — linked to the leave ability.
-                rc.RecordExiledWith(card, target);
+                rc.RecordExiledWith(abilitySource, target);
             });
 
         etb = new TriggeredAbility(
@@ -157,7 +158,7 @@ public static class SkyclaveApparitionFactory
         // If no card was exiled (0-target ETB), no token is created.
         // ----------------------------------------------------------------
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 
         var ltbEffect = Effect.WithContext(
@@ -166,7 +167,7 @@ public static class SkyclaveApparitionFactory
             {
                 // CR 607.2a — the card this object exiled, if it is still
                 // there (CR 400.7).
-                var exiled = rc.ExiledWith(card).FirstOrDefault() as Card;
+                var exiled = rc.ExiledWith(abilitySource).FirstOrDefault() as Card;
                 if (exiled?.Owner is not { } exiledOwner) return;
 
                 // X = exiled card's printed mana value (CR 202.3 / 202.3b).

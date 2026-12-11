@@ -81,6 +81,8 @@ public static class CardImplementation
     {
         ArgumentNullException.ThrowIfNull(card);
         if (RefusalOf(card.Name, row: null) is { } byName) return byName;
+        if (card is Card { PrintedDefinition.Faces.Count: > 1 } physical && physical.PrintedDefinition.Name != card.Name
+            && RefusalOf(physical.PrintedDefinition.Name, row: null) is { } byPrint) return byPrint;
         // #4895 — an Aura is playable once every printed line is proved in a
         // real game (owner decision, 2026-12-07); the others are refused, in
         // every game and with or without a definition. The proof is the
@@ -97,6 +99,14 @@ public static class CardImplementation
             return new(
                 $"{card.Name} is not implemented: the engine does not run its rules text.",
                 "Its rules text is not supported yet.");
+        }
+        if (card is Permanent permanent
+            && (permanent.SagaState is not null || permanent.PrintedDefinition?.Faces.Any(f =>
+                f.Printed.Subtypes.Contains(Majik.Core.Cards.Types.CardSubtype.Saga)) == true)
+            && permanent.AbilitiesOfEveryFace.OfType<Sagas.UnreadSagaChapter>().FirstOrDefault() is { } chapter)
+        {
+            return new($"{card.Name} has an unread Saga chapter: {chapter.Text} (#3845).",
+                "Its Saga chapters are not supported yet.");
         }
         // CR 702.34a — a printed flashback cost with a part the engine cannot
         // pay: the cast from the graveyard is never offered (#4825).
@@ -125,7 +135,7 @@ public static class CardImplementation
     public static UnprovedCard? NotProvedInItsGame(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return card.Owner?.Game?.Options.UnprovedCardsArePlayable == true ? null : NotProved(card.Name);
+        return card.Owner?.Game?.Options.UnprovedCardsArePlayable == true ? null : NotProved(ProofName(card));
     }
 
     /// <summary>
@@ -140,7 +150,7 @@ public static class CardImplementation
         ArgumentNullException.ThrowIfNull(card);
         if (card.Owner?.Game is not { } game) return null;
         if (game.Players.Count < ThreeSeatProofs.Seats || game.Options.UnprovedCardsArePlayable) return null;
-        return ThreeSeatProofs.RefusalOf(card.Name);
+        return ThreeSeatProofs.RefusalOf(ProofName(card));
     }
 
     /// <summary>
@@ -150,6 +160,9 @@ public static class CardImplementation
     /// </summary>
     public static CardRefusal? NotProvedRefusalInItsGame(ICard card) =>
         NotProvedInItsGame(card)?.Refusal ?? NotProvedAtItsTable(card);
+
+    private static string ProofName(ICard card) => card is Card { PrintedDefinition.Faces.Count: > 1 } physical
+        ? physical.PrintedDefinition.Name : card.Name;
 
     /// <summary>
     /// #4884 — why a card is refused as not proved in a real game: the lines

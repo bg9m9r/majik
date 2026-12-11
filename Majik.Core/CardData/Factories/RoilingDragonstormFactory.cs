@@ -102,6 +102,7 @@ public static class RoilingDragonstormFactory
         // {1}{U}). The JSON carries no abilities — both triggers are layered
         // on below.
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -115,7 +116,7 @@ public static class RoilingDragonstormFactory
             $"{CardName}: enters — draw {DrawCount}, discard {DiscardCount}",
             async rc =>
             {
-                var lootFor = rc.You(card);
+                var lootFor = rc.You(abilitySource);
                 Fx.DrawCards(lootFor, DrawCount);
                 await DiscardChoice.DiscardAsync(rc, lootFor, DiscardCount).ConfigureAwait(false);
             });
@@ -146,25 +147,25 @@ public static class RoilingDragonstormFactory
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 // CR 608.2b — if the enchantment has already left the
                 // battlefield at resolution, do nothing.
-                if (!rc.SourceIsStillThatPermanent(card)) return;
+                if (!rc.SourceIsStillThatPermanent(abilitySource)) return;
 
-                var cardOwner = card.Owner ?? owner;
+                var cardOwner = abilitySource.Owner ?? owner;
 
                 // CR 701.10 — return to owner's hand.
                 if (zoneServiceInPlay != null)
                 {
                     // Full path: replacement bus fires, CardMovedEvent published.
-                    zoneServiceInPlay.MoveCard(card, ZoneType.Battlefield, ZoneType.Hand);
+                    zoneServiceInPlay.MoveCard(abilitySource, ZoneType.Battlefield, ZoneType.Hand);
                 }
                 else
                 {
                     // Raw fallback: direct zone manipulation (shape tests /
                     // dispatcher path with no ZoneService).
-                    var fromController = rc.You(card);
-                    fromController.Zones.Battlefield.RemoveCard(card);
-                    cardOwner.Zones.Hand.AddCard(card);
-                    card.SetZone(ZoneType.Hand);
-                    card.SetController(cardOwner);
+                    var fromController = rc.You(abilitySource);
+                    fromController.Zones.Battlefield.RemoveCard(abilitySource);
+                    cardOwner.Zones.Hand.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Hand);
+                    abilitySource.SetController(cardOwner);
                 }
             });
 
@@ -174,7 +175,7 @@ public static class RoilingDragonstormFactory
             condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
                 e.ToZone == ZoneType.Battlefield
                 && e.Card.HasSubtype(CardSubtype.Dragon)
-                && ReferenceEquals(e.Card.Controller, card.Controller ?? owner)),
+                && ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner)),
             effects: new IEffect[] { bounceEffect },
             activeZones: new[] { ZoneType.Battlefield });
         card.AddAbility(dragonTrigger);

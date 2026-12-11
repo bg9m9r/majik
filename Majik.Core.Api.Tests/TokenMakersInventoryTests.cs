@@ -23,6 +23,8 @@ public sealed class TokenMakersInventoryTests(ITestOutputHelper output)
 {
     private static readonly Dictionary<string, string> Paths = new()
     {
+        ["TokenFactory.CreateCopiesAsync"] = "awaited copy entry through ZoneService; AuraEntryInAGameTests.CopyingATargetTokenYouControlCanChooseARoleAndGiveItsCopyAnotherHost",
+        ["TokenFactory.CreateCopiesOfEachAsync"] = "SagaMechanismInAGameTests.DoppelgangsFableCopyEntersWithItsChosenChapter",
         ["TokenFactory.CreateOnBattlefield"] = "same funnel; Grist's Insect (GameMadeTokensInAGameTests.Grist_TheInsectToken_IsPumpedByGiantGrowth)",
         ["TokenFactory.CreateEldraziSpawn"] = "GameMadeTokensInAGameTests: Mutagenic Growth, Dismember, Earthshaker Khenra, Bonesplitter, Intangible Virtue, Blood Artist on a Spawn",
         ["TokenFactory.CreateArmy"] = "GameMadeTokensInAGameTests.OrcishBowmasters_TheOrcArmy_IsPumpedByGiantGrowth",
@@ -34,6 +36,7 @@ public sealed class TokenMakersInventoryTests(ITestOutputHelper output)
         ["TokenFactory.CreatePredefined"] = "same funnel (a predefined noncreature token); PredefinedTokenFamilyInAGameTests",
         ["TokenFactory.CreateConstruct"] = "same funnel (builds the token through CreateOnBattlefield); CardsBehindSharedMechanismsTests: Urza's Saga",
         ["TokenFactory.CreatePlant"] = "same funnel (builds the token through CreateOnBattlefield); CardsBehindSharedMechanismsTests: Khalni Garden",
+        ["TokenFactory.CreateCopiesOfEach"] = "AuraEntryInAGameTests.CopiesOfDifferentPermanentsChooseAgainstTheSameBattlefield",
         ["TokenFactory.CreateCopies"] = "CopiedCardsInAGameTests (a token copy has its card's abilities, #3703)",
         ["CreateCopyTokenTemplate"] = "GameMadeTokensInAGameTests.CacklingCounterpart_TheTokenCopy_IsPumpedByGiantGrowth",
         ["CreateTokenCopyOfTarget"] = "same funnel (a copy built by a factory)",

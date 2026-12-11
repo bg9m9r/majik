@@ -134,6 +134,7 @@ public static class CabalTherapistFactory
         // are layered on here (the JSON AbilityDefinition schema expresses
         // neither the Menace keyword line nor the reflexive sacrifice rider).
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -157,7 +158,7 @@ public static class CabalTherapistFactory
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 // CR 603.3a (#4225): "you" is the ability's controller.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 if (SacrificeChoice.Eligible(controller, SacrificeChoice.IsCreature).Count == 0) return;
                 if (ctx.DecisionsOf(controller) is null) return; // no decision-maker: "you may" declines.
 
@@ -176,7 +177,7 @@ public static class CabalTherapistFactory
                         else Fx.Sacrifice(sacrificed);
                         return true;
                     },
-                    trigger: () => ReflexiveTrigger.Create(card, controller,
+                    trigger: () => ReflexiveTrigger.Create(abilitySource, controller,
                         "Choose a nonland card name; target player reveals their hand and discards all cards with that name",
                         new IEffect[] { new Effect("name + discard", rc => NameAndDiscardAsync(rc, controller)) },
                         new[] { TargetFilters.ToTargetRequest("player", "reveal their hand and discard from", BotIntent.Discard) })).ConfigureAwait(false);

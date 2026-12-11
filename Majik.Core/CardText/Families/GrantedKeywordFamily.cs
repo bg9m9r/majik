@@ -14,10 +14,8 @@ public sealed class GrantedKeywordFamily : INodeFamily<AbilityDef.Keyword>
         "islandwalk", "swampwalk", "forestwalk", "mountainwalk", "plainswalk",
     }.ToFrozenSet(StringComparer.Ordinal);
 
-    private static readonly string[] Colors = ["white", "blue", "black", "red", "green"];
-
-    /// <summary>The card types the protection rules read as a quality (CR 702.16a): "protection from artifacts".</summary>
-    private static readonly string[] Types = ["creatures", "artifacts", "enchantments", "lands", "planeswalkers", "instants", "sorceries"];
+    private static readonly string[] ProtectionQualities = ["white", "blue", "black", "red", "green",
+        "creatures", "artifacts", "enchantments", "lands", "planeswalkers", "instants", "sorceries"];
 
     public string Id => "keyword.granted";
 
@@ -29,15 +27,14 @@ public sealed class GrantedKeywordFamily : INodeFamily<AbilityDef.Keyword>
     {
         Rules = ["CR 702.1", "CR 613.1f"],
         Item = SliceInfo.Item,
-        Form = ProofForm.Scenarios,
-        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 702.1, 614.1: a keyword ability is granted by a continuous effect (CR 611.1), not an event; no replacement effect modifies it")],
+        Form = ProofForm.PerCardGames,
     };
 
     public AbilityDef.Keyword? Read(Phrase phrase, IGrammar grammar)
     {
         var text = phrase.Text;
         var known = Plain.Contains(text)
-            || text.StartsWith("protection from ", StringComparison.Ordinal) && (Colors.Contains(text["protection from ".Length..]) || Types.Contains(text["protection from ".Length..]));
+            || text.StartsWith("protection from ", StringComparison.Ordinal) && ProtectionQualities.Contains(text["protection from ".Length..]);
         return known ? new AbilityDef.Keyword(SliceInfo.Sentence(text)) : null;
     }
 

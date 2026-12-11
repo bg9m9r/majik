@@ -96,6 +96,7 @@ public static class GravediggerFactory
             power: 2,
             toughness: 2,
             subtypes: new[] { CardSubtype.Zombie });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -115,7 +116,7 @@ public static class GravediggerFactory
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: return target creature card from your graveyard to your hand",
-            rc => ResolveReturnToHand(card, owner, etb, ResolvingGame.Zones(rc, zoneService)));
+            rc => ResolveReturnToHand(abilitySource, owner, etb, ResolvingGame.Zones(rc, zoneService)));
 
         etb = new TriggeredAbility(
             source: card,
@@ -149,7 +150,7 @@ public static class GravediggerFactory
     /// direct-zone mutation.
     /// </summary>
     private static void ResolveReturnToHand(
-        Creature gravedigger,
+        Permanent gravedigger,
         Player owner,
         TriggeredAbility? etb,
         ZoneService? zoneService)

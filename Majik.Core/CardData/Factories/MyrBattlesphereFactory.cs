@@ -123,6 +123,7 @@ public static class MyrBattlesphereFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -133,7 +134,7 @@ public static class MyrBattlesphereFactory
         // ----------------------------------------------------------------
         var etbEffect = Effect.WithContext(
             $"{CardName}: create four 1/1 colorless Myr artifact creature tokens",
-            rc => CreateMyrTokens(rc.You(card), ResolvingGame.Zones(rc, zoneService)));
+            rc => CreateMyrTokens(rc.You(abilitySource), ResolvingGame.Zones(rc, zoneService)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -156,7 +157,7 @@ public static class MyrBattlesphereFactory
             $"{CardName}: tap X Myr — +X/+0 and X damage to the attacked player or planeswalker",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // X = number of untapped Myr the controller controls
                 // (CR 701.21 — tap as a cost). The Battlesphere itself was
@@ -165,7 +166,7 @@ public static class MyrBattlesphereFactory
                 // also excludes it defensively.
                 var untappedMyr = controller.Zones.Battlefield.GetCards()
                     .OfType<Permanent>()
-                    .Where(p => !ReferenceEquals(p, card)
+                    .Where(p => !ReferenceEquals(p, abilitySource)
                                 && p.HasSubtype(CardSubtype.Myr)
                                 && !p.IsTapped)
                     .ToList();
@@ -182,8 +183,8 @@ public static class MyrBattlesphereFactory
                 // "this creature gets +X/+0 until end of turn" (CR 613.1g;
                 // expiry CR 514.2). No-op when ActiveEffects is null
                 // (shape-only tests) — mirrors Steppe Lynx / Giant Growth.
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, x, 0));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, x, 0));
 
                 // "deals X damage to the player or planeswalker it's
                 // attacking" (CR 119 / CR 306.7).

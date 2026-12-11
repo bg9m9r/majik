@@ -106,6 +106,7 @@ public static class SanctumOfUginFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -131,7 +132,7 @@ public static class SanctumOfUginFactory
         // ----------------------------------------------------------------
         var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
-            var liveController = land.Controller ?? owner;
+            var liveController = abilitySource.Controller ?? owner;
             if (!ReferenceEquals(e.Spell.Controller, liveController))
                 return false;
 
@@ -158,7 +159,7 @@ public static class SanctumOfUginFactory
             $"{CardName}: you may sacrifice to tutor a colorless creature to hand",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = ctx.You(abilitySource);
                 // "You may sacrifice this land. If you do, ..."
                 // Default: YES — tutoring is strictly card-advantageous
                 // (same auto-accept posture as MentorOfTheMeek).
@@ -174,8 +175,8 @@ public static class SanctumOfUginFactory
                 // If we chose to sacrifice, do so only if still on the
                 // battlefield (guard against stale events or zone
                 // manipulation by another effect).
-                if (land.Zone != ZoneType.Battlefield) return;
-                SacrificeToOwnersGraveyard(land);
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                SacrificeToOwnersGraveyard(abilitySource);
 
                 // Search library for a colourless creature card (CR 302 /
                 // CR 105). Consult the agent; fall back to first candidate.
@@ -227,7 +228,7 @@ public static class SanctumOfUginFactory
     /// owner's graveyard (sacrifice). Mirrors
     /// <see cref="PrismaticVistaFactory"/>'s helper.
     /// </summary>
-    private static void SacrificeToOwnersGraveyard(Land self)
+    private static void SacrificeToOwnersGraveyard(Permanent self)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;

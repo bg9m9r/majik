@@ -12,14 +12,31 @@ public sealed class ActionLog
 {
     private readonly List<LoggedAction> _actions = new();
 
-    public IReadOnlyList<LoggedAction> Actions => _actions.AsReadOnly();
-    public int Count => _actions.Count;
+    public IReadOnlyList<LoggedAction> Actions { get { lock (_actions) return _actions.ToArray(); } }
+    public int Count { get { lock (_actions) return _actions.Count; } }
 
-    public void Append(GameCommand command)
+    internal IReadOnlyList<LoggedCommand> Through(int count)
     {
-        ArgumentNullException.ThrowIfNull(command);
-        _actions.Add(new LoggedAction(DateTime.UtcNow, command));
+        lock (_actions)
+            return _actions.Take(count).Select(a => new LoggedCommand(a.At, a.Command, a.Operands, a.OfferedChoice, a.References)
+                { TriggerEntries = a.TriggerEntries }).ToArray();
     }
 
-    public sealed record LoggedAction(DateTime At, GameCommand Command);
+    public void Append(GameCommand command) => Append(command, null);
+
+    internal void Append(GameCommand command, IReadOnlyList<ReplayOperand>? operands,
+        ReplayOffer? offeredChoice = null, IReadOnlyList<ReplayReference>? references = null,
+        IReadOnlyList<ReplayTriggerEntry>? triggerEntries = null)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        lock (_actions)
+            _actions.Add(new LoggedAction(DateTime.UtcNow, command, operands, offeredChoice, references)
+                { TriggerEntries = triggerEntries });
+    }
+
+    public sealed record LoggedAction(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null,
+        ReplayOffer? OfferedChoice = null, IReadOnlyList<ReplayReference>? References = null)
+    {
+        internal IReadOnlyList<ReplayTriggerEntry>? TriggerEntries { get; init; }
+    }
 }

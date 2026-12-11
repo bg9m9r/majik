@@ -90,7 +90,7 @@ public static class TearFactory
         // half is constructed pre-flipped to the back (Tear). Informational
         // only, matching the IceFactory posture.
         var mdfc = new MdfcState(SisterName, CardName);
-        mdfc.Transform(); // flip to the back half (Tear)
+        mdfc.TurnBackFaceUpToEnter(); // flip to the back half (Tear)
         card.MdfcState = mdfc;
         return card;
     }

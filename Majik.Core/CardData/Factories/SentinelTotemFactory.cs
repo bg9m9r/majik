@@ -74,6 +74,7 @@ public static class SentinelTotemFactory
 
         // Identity + ETB scry-1 trigger come from JSON.
         var totem = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = totem;
 
         // ----------------------------------------------------------------
         // {T}, Exile this artifact: Exile all graveyards.
@@ -89,11 +90,11 @@ public static class SentinelTotemFactory
             {
                 // Self-exile: move the Totem from Battlefield → Exile.
                 // Idempotent if already exiled by the time this closure runs.
-                if (totem.Zone == ZoneType.Battlefield)
+                if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(totem);
-                    owner.Zones.Exile.AddCard(totem);
-                    totem.SetZone(ZoneType.Exile);
+                    owner.Zones.Battlefield.RemoveCard(abilitySource);
+                    owner.Zones.Exile.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Exile);
                 }
 
                 // Exile all cards from ALL graveyards — read every player from

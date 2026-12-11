@@ -115,6 +115,7 @@ public static class AuraOfSilenceFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, Cost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -133,7 +134,7 @@ public static class AuraOfSilenceFactory
             predicate: c => c.HasType(CardType.Artifact)
                             || c.HasType(CardType.Enchantment),
             extraGeneric: (_, caster) =>
-                ReferenceEquals(caster, card.Controller) ? 0 : 2,
+                ReferenceEquals(caster, abilitySource.Controller) ? 0 : 2,
             description: "Artifact and enchantment spells your opponents cast cost {2} more to cast."));
 
         // ----------------------------------------------------------------
@@ -149,7 +150,7 @@ public static class AuraOfSilenceFactory
             $"{CardName}: sacrifice self + destroy target artifact/enchantment",
             rc =>
             {
-                SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
 
                 if (sacAbility == null
                     || sacAbility.ChosenTargets.Count == 0
@@ -208,7 +209,7 @@ public static class AuraOfSilenceFactory
     /// cost-payer even when the resolve closure (not the cost) performs the
     /// move. Mirrors <see cref="SealOfCleansingFactory"/>.</para>
     /// </summary>
-    private static void SacrificeSelf(Enchantment card, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

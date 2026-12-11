@@ -90,6 +90,7 @@ public static class ArmillarySphereFactory
 
         // Base shape (name, Artifact, {2}) from the embedded JSON definition.
         var sphere = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = sphere;
         sphere.SetOwner(owner);
         sphere.SetController(owner);
 
@@ -104,8 +105,8 @@ public static class ArmillarySphereFactory
             $"{CardName}: tutor up to two basic lands -> hand + sac self",
             async ctx =>
             {
-                var controller = sphere.Controller ?? owner;
-                SacrificeSelf(sphere, owner, ResolvingGame.EventBus(ctx, eventBus));
+                var controller = abilitySource.Controller ?? owner;
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
                 await TutorUpToTwoBasicsToHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -138,7 +139,7 @@ public static class ArmillarySphereFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the sphere, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Artifact sphere, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent sphere, Player owner, IEventBus? eventBus)
     {
         if (sphere.Zone != ZoneType.Battlefield) return;
 

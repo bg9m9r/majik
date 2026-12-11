@@ -42,6 +42,7 @@ public sealed class ResolutionPaymentReachGuardTests
         ["Static Prison"] = "pays energy, not a cost the shared payment carries yet (#3992)",
         ["Voltaic Brawler"] = "pays energy, not a cost the shared payment carries yet (#3992)",
         ["Wrath of the Skies"] = "pays energy, not a cost the shared payment carries yet (#3992)",
+        ["Snowfall"] = "its separate cumulative upkeep line is unproved; the mana trigger and its spend restriction are tested",
         ["Pact of Negation"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
         ["Pact of the Titan"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",
         ["Slaughter Pact"] = "the Pacts' delayed upkeep trigger is not created in a game (#3538, #4032)",

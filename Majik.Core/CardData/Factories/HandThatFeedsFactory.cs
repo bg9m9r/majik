@@ -125,6 +125,7 @@ public static class HandThatFeedsFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -148,8 +149,8 @@ public static class HandThatFeedsFactory
         // ----------------------------------------------------------------
         var condition = new EventTriggerCondition<Majik.Core.Domain.DomainEvents.CreatureAttacksEvent>(
             (e, _) =>
-                ReferenceEquals(e.Attacker, card)
-                && IsDeliriumActive(card.Controller ?? owner));
+                ReferenceEquals(e.Attacker, abilitySource)
+                && IsDeliriumActive(abilitySource.Controller ?? owner));
 
         var pumpEffect = new Effect(
             $"{CardName}: +{PumpPower}/+{PumpToughness} and gains menace until end of turn (delirium attack)",
@@ -159,13 +160,13 @@ public static class HandThatFeedsFactory
                 // ExpiresAtEndOfTurn flag. Without a live effects service the
                 // body silently no-ops; the runtime overload binds one onto
                 // card.ActiveEffects.
-                var active = card.ActiveEffects;
+                var active = abilitySource.ActiveEffects;
                 if (active == null) return;
 
                 // CR 613 Layer 7c — +2/+0.
-                active.Register(PtEffects.PumpUntilEndOfTurn(card, PumpPower, PumpToughness));
+                active.Register(PtEffects.PumpUntilEndOfTurn(abilitySource, PumpPower, PumpToughness));
                 // CR 613 Layer 6 / CR 702.111 — gains menace until end of turn.
-                active.Register(AbilityEffects.GrantUntilEndOfTurn(card, GrantedKeyword));
+                active.Register(AbilityEffects.GrantUntilEndOfTurn(abilitySource, GrantedKeyword));
             });
 
         var trigger = new TriggeredAbility(

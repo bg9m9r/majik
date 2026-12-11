@@ -142,7 +142,7 @@ public static class TheUnderworldCookbookFactory
     /// a card) creating a single Food token. No "then draw a card" rider on
     /// this printing.
     /// </summary>
-    private static void AttachFoodCreationAbility(Artifact card, Player owner)
+    private static void AttachFoodCreationAbility(Permanent card, Player owner)
     {
         var foodEffect = new Effect(
             $"{CardName}: create a Food token",
@@ -174,7 +174,7 @@ public static class TheUnderworldCookbookFactory
     /// hand return that honours the ability's <see cref="TargetRequest"/>
     /// chosen at activation time (CR 602.2b).
     /// </summary>
-    private static void AttachGraveyardReturnAbility(Artifact card, Player owner, IEventBus? eventBus)
+    private static void AttachGraveyardReturnAbility(Permanent card, Player owner, IEventBus? eventBus)
     {
         ActivatedAbility? ability = null;
 
@@ -217,7 +217,7 @@ public static class TheUnderworldCookbookFactory
     /// owner's graveyard. Idempotent. Mirrors the closure used by
     /// <see cref="RenegadeMapFactory"/>.
     /// </summary>
-    private static void SacrificeSelf(Artifact card, Player owner, Player controller, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent card, Player owner, Player controller, IEventBus? eventBus)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 

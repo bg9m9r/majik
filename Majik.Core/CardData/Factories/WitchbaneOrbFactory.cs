@@ -94,6 +94,7 @@ public static class WitchbaneOrbFactory
 
         // Base shape (name, Artifact, {4}) from the embedded JSON definition.
         var orb = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = orb;
         orb.SetOwner(owner);
         orb.SetController(owner);
 
@@ -108,7 +109,7 @@ public static class WitchbaneOrbFactory
             eventBus: eventBus,
             affectedPlayersResolver: () =>
             {
-                var controller = orb.Controller;
+                var controller = abilitySource.Controller;
                 return controller != null
                     ? new[] { controller }
                     : Array.Empty<Player>();
@@ -127,7 +128,7 @@ public static class WitchbaneOrbFactory
             {
                 Effect.WithContext(
                     $"{CardName}: destroy all Curses attached to you",
-                    rc => DestroyCursesAttachedTo(rc.You(orb))),
+                    rc => DestroyCursesAttachedTo(rc.You(abilitySource))),
             },
             interveningIf: null,
             activeZones: new[] { ZoneType.Battlefield });

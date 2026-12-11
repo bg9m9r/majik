@@ -37,13 +37,14 @@ public static class UrzasPowerPlantFactory
             "Urza's Power Plant",
             supertypes: null,
             subtypes: new[] { CardSubtype.Urzas, CardSubtype.PowerPlant });
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
         land.AddAbility(new ManaAbility(
             source: land,
             controller: owner,
-            manaGenerator: () => TronLandHelper.ComputeManaAddition(land.Controller ?? owner, CardSubtype.PowerPlant)));
+            manaGenerator: () => TronLandHelper.ComputeManaAddition(abilitySource.Controller ?? owner, CardSubtype.PowerPlant)));
 
         return land;
     }

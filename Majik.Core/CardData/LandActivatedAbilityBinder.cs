@@ -459,6 +459,9 @@ public static class LandActivatedAbilityBinder
             // A line OracleLandActivatedAbilityBinder builds (the Horizon
             // sac-to-draw line, a fetch line) is its ability, not a second one.
             if (OracleLandActivatedAbilityBinder.Claims(line.Value)) continue;
+            var printed = CardText.LineSplitter.WithoutReminderText(line.Value);
+            if (land.Abilities.OfType<ActivatedAbility>().Any(a => a.Definition is not null && a.Label == printed))
+                continue;
 
             // The bare mana line ("{T}: Add {U}", "{T}: Add one mana of any
             // color") is OracleManaBinder's job — skip it here.
@@ -482,7 +485,7 @@ public static class LandActivatedAbilityBinder
     /// <see cref="SacrificeFilteredCost"/> when it says "Sacrifice a
     /// &lt;type/subtype&gt;" (CR 701.16). <paramref name="sacrificesSelf"/>
     /// reports only the self-sac case.</summary>
-    private static List<ICost> BuildCosts(Land land, string cost, out bool sacrificesSelf, IEventBus? eventBus = null)
+    private static List<ICost> BuildCosts(Permanent land, string cost, out bool sacrificesSelf, IEventBus? eventBus = null)
     {
         var costs = new List<ICost> { AdditionalCost.Tap(land) };
 
@@ -651,7 +654,7 @@ public static class LandActivatedAbilityBinder
     }
 
     private static bool BindChannel(
-        Land land, Player controller, string costSegment, string effectText)
+        Permanent land, Player controller, string costSegment, string effectText)
     {
         // CR 118.9 — the Channel mana cost binds as a self-reducing cost when
         // the "costs {1} less to activate for each legendary creature you
@@ -989,29 +992,15 @@ public static class LandActivatedAbilityBinder
     // ----------------------------------------------------------------------
     // Scry — Castle Vantress "{2}{U}{U}, {T}: Scry 2." (CR 701.20)
     // ----------------------------------------------------------------------
-    private static void BindScry(Land land, Player controller, string cost, int n, IEventBus? eventBus = null)
+    private static void BindScry(Permanent land, Player controller, string cost, int n, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
         var effect = new Effect(
             $"{land.Name}: scry {n}",
             async ctx =>
             {
-                var ctrl = land.Controller ?? controller;
-                var peeked = ScryAction.Peek(ctrl, n);
-                if (ScryAction.NothingToSee(ctrl, n, peeked)) return;
-
-                var decisions = ctx.DecisionsOf(ctrl);
-                ScryAction.ScryDecision decision;
-                if (decisions != null)
-                {
-                    decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, ctrl, ctx.Game, peeked, ctx.Ct).ConfigureAwait(false);
-                }
-                else
-                {
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(), TopOrder: Array.Empty<ICard>());
-                }
-                Fx.Scry(ctrl, n, decision);
+                var ctrl = ctx.You(land);
+                await Majik.Core.Keywords.ScryAction.RunAsync(ctrl, n, ctx).ConfigureAwait(false);
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -1030,7 +1019,7 @@ public static class LandActivatedAbilityBinder
     // double-draw is bound as its base "draw a card" with the conditional
     // riders deferred (xmldoc) — the card-advantage signal is covered.
     // ----------------------------------------------------------------------
-    private static void BindDraw(Land land, Player controller, string cost, int n, string effectText, IEventBus? eventBus = null)
+    private static void BindDraw(Permanent land, Player controller, string cost, int n, string effectText, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
 
@@ -1075,7 +1064,7 @@ public static class LandActivatedAbilityBinder
     // ----------------------------------------------------------------------
     // +1/+1 counter on EACH creature you control — Gavony Township. (CR 122)
     // ----------------------------------------------------------------------
-    private static void BindCounterEachYouControl(Land land, Player controller, string cost, IEventBus? eventBus = null)
+    private static void BindCounterEachYouControl(Permanent land, Player controller, string cost, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
         var effect = new Effect(
@@ -1115,7 +1104,7 @@ public static class LandActivatedAbilityBinder
     // control change (CR 109.5); falls back to the bind-time controller.
     // ----------------------------------------------------------------------
     private static void BindGrantKeywordsToCreaturesYouControl(
-        Land land, Player controller, ContinuousEffectsService effects,
+        Permanent land, Player controller, ContinuousEffectsService effects,
         string cost, IReadOnlyList<string> keywords, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
@@ -1209,7 +1198,7 @@ public static class LandActivatedAbilityBinder
     //     persists while the land is on the battlefield; self-prunes on leave).
     // ----------------------------------------------------------------------
     private static void BindEarthbend(
-        Land land, Player controller, ContinuousEffectsService effects,
+        Permanent land, Player controller, ContinuousEffectsService effects,
         TriggerManager? triggers, string cost, int n, string effectText, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
@@ -1288,7 +1277,7 @@ public static class LandActivatedAbilityBinder
     // primitives (the same the manland factories + ManlandBinder register).
     // ----------------------------------------------------------------------
     private static bool BindCounterThenConditionalAnimate(
-        Land land, Player controller, ContinuousEffectsService effects,
+        Permanent land, Player controller, ContinuousEffectsService effects,
         string cost, Match m)
     {
         // CR 205.3 — the animated body's subtype ("Elemental"). Defer if the
@@ -1369,7 +1358,7 @@ public static class LandActivatedAbilityBinder
     // as a real SacrificeFilteredCost (CR 701.16) — the {2}{R}{R} + {T} + the
     // typed non-self sacrifice cost + the damage effect all bind.
     // ----------------------------------------------------------------------
-    private static void BindDamageEachOpponent(Land land, Player controller, string cost, int n, int gain, IEventBus? eventBus = null)
+    private static void BindDamageEachOpponent(Permanent land, Player controller, string cost, int n, int gain, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
         var effect = new Effect(
@@ -1431,7 +1420,7 @@ public static class LandActivatedAbilityBinder
     // sacrifice cost is NOW BOUND by BuildCosts as a real SacrificeFilteredCost
     // (CR 701.16); the {1} + {T} + typed-sac cost + gain-life effect all bind.
     // ----------------------------------------------------------------------
-    private static void BindGainLife(Land land, Player controller, string cost, int n, IEventBus? eventBus = null)
+    private static void BindGainLife(Permanent land, Player controller, string cost, int n, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
         var effect = new Effect(
@@ -1446,7 +1435,7 @@ public static class LandActivatedAbilityBinder
     // Return target artifact card from YOUR graveyard to hand — Buried Ruin.
     // (CR 608.2b). TargetRequest over the controller's graveyard artifacts.
     // ----------------------------------------------------------------------
-    private static void BindReturnArtifactFromGraveyard(Land land, Player controller, string cost, IEventBus? eventBus = null)
+    private static void BindReturnArtifactFromGraveyard(Permanent land, Player controller, string cost, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
 
@@ -1481,7 +1470,7 @@ public static class LandActivatedAbilityBinder
     // (CR 608.2b). TargetRequest over the controller's battlefield permanents
     // of the named subtype.
     // ----------------------------------------------------------------------
-    private static void BindReturnTypedYouControlToHand(Land land, Player controller, string cost, CardSubtype subtype, IEventBus? eventBus = null)
+    private static void BindReturnTypedYouControlToHand(Permanent land, Player controller, string cost, CardSubtype subtype, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
 
@@ -1520,7 +1509,7 @@ public static class LandActivatedAbilityBinder
     // (unknown keyword phrasing / "tapped and attacking" rider) and fall through
     // to deferred (xmldoc) — the simple white Human / colored token binds.
     // ----------------------------------------------------------------------
-    private static void BindCreateToken(Land land, Player controller, string cost, TokenFactory.TokenSpec spec, IEventBus? eventBus = null)
+    private static void BindCreateToken(Permanent land, Player controller, string cost, TokenFactory.TokenSpec spec, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
         var effect = new Effect(
@@ -1559,7 +1548,7 @@ public static class LandActivatedAbilityBinder
     // (X tokens for the chosen X); the {X}{X} double-payment exactness is a
     // separate, pre-existing engine-wide concern.
     // ----------------------------------------------------------------------
-    private static void BindCreateXTreasures(Land land, Player controller, string cost, IEventBus? eventBus = null)
+    private static void BindCreateXTreasures(Permanent land, Player controller, string cost, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
 
@@ -1595,7 +1584,7 @@ public static class LandActivatedAbilityBinder
     // CombatAbilities.HasCantBlock). Minted through the TokenCreationIntent path
     // so token-doublers (Doubling Season) can rewrite the count.
     // ----------------------------------------------------------------------
-    private static void BindCreateMiteToken(Land land, Player controller, string cost, Match m, IEventBus? eventBus = null)
+    private static void BindCreateMiteToken(Permanent land, Player controller, string cost, Match m, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
         var power = int.Parse(m.Groups["p"].Value);
@@ -1655,7 +1644,7 @@ public static class LandActivatedAbilityBinder
     // same delayed sacrifice Mobilize uses, one per batch.
     // ----------------------------------------------------------------------
     private static void BindAttackRiderTokens(
-        Land land, Player controller, string cost, TriggerManager? triggers, Match m,
+        Permanent land, Player controller, string cost, TriggerManager? triggers, Match m,
         string effectText, IEventBus? eventBus = null)
     {
         var sacrificeAtEndStep = SacrificeThemNextEndStep.IsMatch(effectText);
@@ -1783,7 +1772,7 @@ public static class LandActivatedAbilityBinder
     /// Ruin / Demolition Field shapes are ungated).
     /// </summary>
     private static Func<GameContext, bool>? BuildOpponentControlsNLandsGate(
-        string effectText, Land land, Player controller)
+        string effectText, Permanent land, Player controller)
     {
         var m = OpponentControlsNLandsGate.Match(effectText);
         if (!m.Success) return null;
@@ -1836,7 +1825,7 @@ public static class LandActivatedAbilityBinder
     // Tectonic Edge's CR 602.5b gate binds through canActivateCheckCtx.
     // ----------------------------------------------------------------------
     private static void BindDestroyTargetLand(
-        Land land, Player controller, string cost,
+        Permanent land, Player controller, string cost,
         bool nonbasicOnly, bool opponentOnly, DestroyRider rider = default,
         IEventBus? eventBus = null, Func<GameContext, bool>? canActivateCheckCtx = null)
     {
@@ -1909,7 +1898,7 @@ public static class LandActivatedAbilityBinder
     // then the library is shuffled (CR 701.20a — whether or not found).
     // ----------------------------------------------------------------------
     private static void BindSearchNamedBasicsTapped(
-        Land land, Player controller, string cost, CardSubtype[] subtypes, IEventBus? eventBus = null)
+        Permanent land, Player controller, string cost, CardSubtype[] subtypes, IEventBus? eventBus = null)
     {
         var costs = BuildCosts(land, cost, out _, eventBus);
         var label = string.Join(", ", subtypes);
@@ -1948,7 +1937,7 @@ public static class LandActivatedAbilityBinder
 
     /// <summary>CR 701.16 — move the source land to its owner's graveyard
     /// (sacrifice). Mirrors OracleLandActivatedAbilityBinder.</summary>
-    private static void SacrificeToOwnersGraveyard(Land self)
+    private static void SacrificeToOwnersGraveyard(Permanent self)
     {
         var owner = self.Owner;
         if (owner == null) return;

@@ -68,6 +68,7 @@ public static class FuryFactory
             power: 3,
             toughness: 3,
             subtypes: new[] { CardSubtype.Elemental, CardSubtype.Incarnation });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -98,7 +99,7 @@ public static class FuryFactory
                     // split) off the live ResolutionContext. Illegal-at-
                     // resolution targets (CR 608.2b) are skipped inside
                     // Fx.DealDividedDamageAny by the per-position mapping.
-                    Fx.DealDividedDamageAny(rc, DividedDamage, source: card);
+                    Fx.DealDividedDamageAny(rc, DividedDamage, source: abilitySource);
                     return ValueTask.CompletedTask;
                 }
 
@@ -135,7 +136,7 @@ public static class FuryFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield),
+                (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield),
             effects: new[] { effect },
             interveningIf: null,
             activeZones: new[] { ZoneType.Battlefield },

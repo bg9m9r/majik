@@ -136,6 +136,7 @@ public static class MirrorpoolFactory
         // posture as MirrexFactory).
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // "This land enters tapped." — CR 614.1c. Unconditional. Shape-only
@@ -181,12 +182,12 @@ public static class MirrorpoolFactory
         // under Mirrorpool's controller.
         // ----------------------------------------------------------------
         ActivatedAbility? copyCreatureAbility = null;
-        var copyCreatureEffect = Effect.WithContext(
+        var copyCreatureEffect = new Effect(
             $"{CardName}: create a token that's a copy of target creature you control",
-            rc =>
+            async rc =>
             {
                 if (copyCreatureAbility == null) return;
-                CreateTokenCopyOfTarget(land, owner, copyCreatureAbility, ResolvingGame.Zones(rc, zones));
+                await CreateTokenCopyOfTarget(abilitySource, owner, copyCreatureAbility, ResolvingGame.Zones(rc, zones), rc).ConfigureAwait(false);
             });
 
         copyCreatureAbility = new ActivatedAbility(
@@ -218,7 +219,7 @@ public static class MirrorpoolFactory
     /// "you may choose new targets for the copy" (CR 707.10a). When no live stack
     /// is wired (shape path) it is a clean no-op.
     /// </summary>
-    private static Effect BuildCopySpellEffect(Land land, Player owner) =>
+    private static Effect BuildCopySpellEffect(Permanent land, Player owner) =>
         new(
             $"{CardName}: copy target instant or sorcery spell you control",
             async ctx =>
@@ -248,11 +249,11 @@ public static class MirrorpoolFactory
     /// battlefield creature the controller controls. v1 lossy — later changes to
     /// the original aren't tracked (same posture as Kiki-Jiki / Splinter Twin).
     /// </summary>
-    private static void CreateTokenCopyOfTarget(
-        Land source,
+    private static async ValueTask CreateTokenCopyOfTarget(
+        Permanent source,
         Player owner,
         ActivatedAbility ability,
-        ZoneService? zones)
+        ZoneService? zones, ResolutionContext ctx)
     {
         var chosen = ability.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -265,6 +266,6 @@ public static class MirrorpoolFactory
         if (!ReferenceEquals(original.Controller, controller)) return; // "you control"
 
         // CR 707.2 — a token with every copiable value of the creature.
-        TokenFactory.CreateCopies(original, controller, 1, zones);
+        await TokenFactory.CreateCopiesAsync(original, controller, ctx, zones: zones).ConfigureAwait(false);
     }
 }

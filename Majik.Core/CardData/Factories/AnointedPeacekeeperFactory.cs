@@ -106,10 +106,11 @@ public static class AnointedPeacekeeperFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         ChosenCardName? choice = null;
-        Creature? card = null;
-        card = Build(ctx.Owner, spell => choice?.Name is { } chosen
+        Permanent? source = null;
+        var card = Build(ctx.Owner, spell => choice?.Name is { } chosen
             && CardNames.Has(spell, chosen)
-            && !ReferenceEquals(spell.Controller ?? spell.Owner, card!.Controller ?? card.Owner));
+            && !ReferenceEquals(spell.Controller ?? spell.Owner, source!.Controller ?? source.Owner));
+        source = card;
         choice = CardNameChoice.AskAsItEnters(ctx, card, nonlandOnly: false, lookAtAnOpponentsHand: true);
         return card;
     }

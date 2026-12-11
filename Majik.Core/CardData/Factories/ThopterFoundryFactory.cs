@@ -115,6 +115,7 @@ public static class ThopterFoundryFactory
         // is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Artifact)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // {1}, Sacrifice a nontoken artifact: Create a 1/1 blue Thopter
@@ -127,7 +128,7 @@ public static class ThopterFoundryFactory
             $"{CardName}: create a 1/1 blue flying Thopter + gain 1 life",
             rc =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
 
                 // CR 111.1 / CR 105.2 — 1/1 BLUE Thopter artifact creature
                 // with flying. TokenFactory mints a Creature shell with the

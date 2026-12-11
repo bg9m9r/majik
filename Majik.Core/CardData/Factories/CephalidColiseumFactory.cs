@@ -72,6 +72,7 @@ public static class CephalidColiseumFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -85,7 +86,7 @@ public static class CephalidColiseumFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("U"),
-            canActivateCheck: () => !land.IsTapped,
+            canActivateCheck: () => !abilitySource.IsTapped,
             additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
 
         // ----------------------------------------------------------------
@@ -130,7 +131,7 @@ public static class CephalidColiseumFactory
             },
             // CR 702.84 — Threshold: seven or more cards in YOUR graveyard.
             canActivateCheck: () =>
-                (land.Controller ?? owner).Zones.Graveyard.Count >= ThresholdGraveyardCount);
+                (abilitySource.Controller ?? owner).Zones.Graveyard.Count >= ThresholdGraveyardCount);
 
         land.AddAbility(threshold);
 

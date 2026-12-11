@@ -114,6 +114,7 @@ public static class MaskOfMemoryFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Artifact)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -133,7 +134,7 @@ public static class MaskOfMemoryFactory
                 // CR 603.3c — the granted ability's controller is the
                 // controller of the equipment. Fall back to the owner if
                 // (somehow) the controller is null at resolution.
-                var lootFor = rc.You(card);
+                var lootFor = rc.You(abilitySource);
 
                 // "Draw two cards." (CR 121.1) — count what is actually drawn so
                 // the reflexive discard tracks "If you do" (CR 603.5).
@@ -157,7 +158,7 @@ public static class MaskOfMemoryFactory
 
                 // Source must be the currently-equipped creature (read
                 // dynamically so re-equipping redirects the trigger).
-                var equipped = card.AttachedTo;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 return ReferenceEquals(e.Source, equipped);
             }),

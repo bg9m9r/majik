@@ -84,6 +84,7 @@ public static class CogworkWrestlerFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -107,7 +108,7 @@ public static class CogworkWrestlerFactory
                 // "Creature an opponent controls" — re-validate the controller
                 // relationship at resolution (CR 608.2b). The target must be
                 // controlled by anyone OTHER than Cogwork Wrestler's controller.
-                var myController = rc.You(card);
+                var myController = rc.You(abilitySource);
                 if (target.Controller is null) return;
                 if (ReferenceEquals(target.Controller, myController)) return;
 

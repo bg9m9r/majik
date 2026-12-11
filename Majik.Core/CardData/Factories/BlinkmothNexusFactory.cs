@@ -100,6 +100,7 @@ public static class BlinkmothNexusFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -121,9 +122,9 @@ public static class BlinkmothNexusFactory
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
-                effectsInPlay.Register(new BlinkmothAnimateLandEffect(land));
+                effectsInPlay.Register(new BlinkmothAnimateLandEffect(abilitySource));
                 // CR 613.4b — "becomes a 1/1" sets base P/T in layer 7b.
-                effectsInPlay.Register(PtEffects.AnimatedBasePt(land, 1, 1, untilEndOfTurn: true));
+                effectsInPlay.Register(PtEffects.AnimatedBasePt(abilitySource, 1, 1, untilEndOfTurn: true));
             });
 
         land.AddAbility(new ActivatedAbility(
@@ -232,7 +233,7 @@ public static class BlinkmothNexusFactory
 /// </summary>
 public sealed class BlinkmothAnimateLandEffect : ContinuousEffect
 {
-    private readonly Land _target;
+    private readonly Permanent _target;
 
     /// <summary>P/T the land's body reads as while animated (1/1).</summary>
     public int NewPower => 1;
@@ -240,14 +241,14 @@ public sealed class BlinkmothAnimateLandEffect : ContinuousEffect
     /// <summary>P/T the land's body reads as while animated (1/1).</summary>
     public int NewToughness => 1;
 
-    public BlinkmothAnimateLandEffect(Land target)
+    public BlinkmothAnimateLandEffect(Permanent target)
     {
         _target = target ?? throw new ArgumentNullException(nameof(target));
         Tracks(_target);
     }
 
     /// <summary>The animated land.</summary>
-    public Land Target => _target;
+    public Permanent Target => _target;
 
     public override Layer Layer => Layer.Type;
 

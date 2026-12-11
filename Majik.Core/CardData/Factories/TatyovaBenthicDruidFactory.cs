@@ -86,6 +86,7 @@ public static class TatyovaBenthicDruidFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Merfolk, CardSubtype.Druid });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -101,7 +102,7 @@ public static class TatyovaBenthicDruidFactory
             $"{CardName}: landfall — gain {LifeGain} life and draw {DrawCount} card",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.GainLife(controller, LifeGain);
                 Fx.DrawCards(controller, DrawCount);
             });

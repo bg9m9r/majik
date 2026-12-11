@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 ///   supply a deterministic mode without registering a full agent.
 ///
 /// ## Modes
-/// - <b>Mode 0 — Scry 2</b> (CR 701.20): runs the standard
+/// - <b>Mode 0 — Scry 2</b> (CR 701.22): runs the standard
 ///   <see cref="ScryAction"/> pipeline for N=2 (same as
 ///   <see cref="PreordainFactory"/>). Agent's
 ///   <see cref="IPlayerAgent.ChooseScryDecisionAsync"/> is consulted when
@@ -140,6 +140,7 @@ public static class CharmingPrinceFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Noble });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -168,13 +169,13 @@ public static class CharmingPrinceFactory
                 if (etbTrigger == null) return;
 
                 // CR 109.5, 603.3a — "you" is the ability's controller, as in the target spec.
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 var chosenMode = await PickModeAsync(controller, mode, ctx).ConfigureAwait(false);
 
                 switch (chosenMode)
                 {
                     case ModeScry:
-                        await ExecuteScryAsync(controller, ctx).ConfigureAwait(false);
+                        await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
                         break;
 
                     case ModeGainLife:
@@ -182,7 +183,7 @@ public static class CharmingPrinceFactory
                         break;
 
                     case ModeBlink:
-                        ExecuteBlink(etbTrigger, card, controller, ResolvingGame.Triggers(ctx, triggers));
+                        ExecuteBlink(etbTrigger, abilitySource, controller, ResolvingGame.Triggers(ctx, triggers));
                         break;
                 }
             });
@@ -278,32 +279,6 @@ public static class CharmingPrinceFactory
     }
 
     /// <summary>
-    /// Mode 0 — Scry 2 (CR 701.20). Identical to
-    /// <see cref="PreordainFactory"/>'s scry body (N=2) without the draw.
-    /// </summary>
-    private static async ValueTask ExecuteScryAsync(Player controller, ResolutionContext ctx)
-    {
-        var peeked = ScryAction.Peek(controller, ScryAmount);
-        if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-        ScryAction.ScryDecision decision;
-        if (ctx.Decisions.IsSeated(controller))
-        {
-            decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked)
-                .ConfigureAwait(false);
-        }
-        else
-        {
-            // Pre-agent default: all peeked cards to bottom.
-            decision = new ScryAction.ScryDecision(
-                ToBottom: peeked.ToList(),
-                TopOrder: Array.Empty<ICard>());
-        }
-
-        ScryAction.Apply(controller, ScryAmount, decision);
-    }
-
-    /// <summary>
     /// Mode 1 — You gain 3 life (CR 119.3). Identical to
     /// <see cref="HealerOfTheGladeFactory"/>'s ETB body.
     /// </summary>
@@ -323,13 +298,14 @@ public static class CharmingPrinceFactory
     /// </summary>
     private static void ExecuteBlink(
         TriggeredAbility trigger,
-        Creature source,
+        Permanent source,
         Player controller,
         TriggerManager? triggers)
     {
         var chosen = trigger.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return;
         if (chosen[0][0] is not Creature target) return;
+        Permanent abilitySource = target;
 
         // CR 608.2b — resolution-time legality re-checks.
         if (target.Zone != ZoneType.Battlefield) return;
@@ -360,15 +336,15 @@ public static class CharmingPrinceFactory
                 // CR 111.8 — tokens cease to exist when they leave the
                 // battlefield; defensively skip if the card has already
                 // moved out of exile (e.g. second exile, SBA token cleanup).
-                if (target.Zone != ZoneType.Exile) return;
+                if (abilitySource.Zone != ZoneType.Exile) return;
 
                 // "under your control" — return routes through the
                 // controller (caster's) zone. Because "you own" was
                 // enforced at exile time, controller == owner here.
-                targetOwner.Zones.Exile.RemoveCard(target);
-                targetOwner.Zones.Battlefield.AddCard(target);
-                target.SetZone(ZoneType.Battlefield);
-                target.SetController(controller);
+                targetOwner.Zones.Exile.RemoveCard(abilitySource);
+                targetOwner.Zones.Battlefield.AddCard(abilitySource);
+                abilitySource.SetZone(ZoneType.Battlefield);
+                abilitySource.SetController(controller);
             });
 
         var delayed = new DelayedTriggeredAbility(

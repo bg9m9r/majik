@@ -90,6 +90,7 @@ public static class RuinCrabFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Crab });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -107,7 +108,7 @@ public static class RuinCrabFactory
             $"{CardName}: each opponent mills {MillCount} cards (landfall)",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // "Each OPPONENT" — read from the LIVE resolution context
                 // (ContextOpponents.Of filters to live non-controller players,

@@ -56,6 +56,7 @@ public sealed class LifePaymentGateGuardTests
         "CardData/Factories/StrangledCemeteryFactory.cs",          // life threshold
         "CardData/Factories/TimelyReinforcementsFactory.cs",       // less life than an opponent
         "Costs/ManaPaymentCostedSources.cs",                       // #4023: auto-pay declines the last life; payable is CanActivate's
+        "Definitions/PrintedFlipFaces.cs",                         // state trigger life threshold
         "Players/Agents/HeuristicBotAgent.cs",                     // bot evaluation
         "Players/Agents/OpponentThreat.cs",                        // bot evaluation: lethal damage
         "Players/Player.cs",                                       // life bookkeeping

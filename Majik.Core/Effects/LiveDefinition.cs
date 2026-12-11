@@ -39,11 +39,12 @@ internal static class LiveDefinition
             ? ContinuousEffectsService.SeedHasSubtype(obj, f.Subtype)
             : CurrentTypes.HasSubtype(obj, f.Subtype),
         ObjectFilter.HasCardSupertype f => scope.BeforeTypeLayer
-            ? obj.Supertypes.Contains(f.Supertype)
+            ? ContinuousEffectsService.SeedHasSupertype(obj, f.Supertype)
             : LiveRead.HasSupertype(obj, f.Supertype),
         ObjectFilter.SourceIsAttached => scope.Source?.AttachedTo is not null,
         ObjectFilter.YouControlOne f => YouControl(f.Matching, scope),
         ObjectFilter.IsAttachedToTheSource => obj is Permanent { AttachedTo: { } host } && ReferenceEquals(host, scope.Source),
+        ObjectFilter.UnspentManaBelow f => (long)Evaluate(f.Amount, scope) - (f.Relative == null ? 0 : Evaluate(f.Relative, scope)) < f.Threshold,
         ObjectFilter.DevotionBelow f => Devotion.To(scope.You, f.Colors.AsSpan()) < f.Threshold,
         ObjectFilter.HasColor f => LiveRead.Colors(obj).Contains(f.Color),
         ObjectFilter.WithKeyword f => obj is Permanent permanent && permanent.HasEffectiveKeyword(f.Keyword),
@@ -75,6 +76,7 @@ internal static class LiveDefinition
     {
         Quantity.Constant q => q.Value,
         Quantity.CountOf { Selector: ZoneSelector zone } => Count(zone, scope),
+        Quantity.UnspentMana q => q.Count(scope.You?.ManaPool.Counts ?? default),
         Quantity.LifeOfYou => LifeOf(scope.You),
         Quantity.Sum q => Evaluate(q.A, scope) + Evaluate(q.B, scope),
         Quantity.Negated q => -Evaluate(q.A, scope),

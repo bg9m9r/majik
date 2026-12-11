@@ -67,8 +67,11 @@ public static class BotDecisionCodec
             cs.Card.InstanceId,
             EncodeRefs(cs.Targets),
             cs.HoldPriority,
-            EncodeAltCost(cs.AlternativeCost),
-            EncodeAdditionalCosts(cs.AdditionalCosts)),
+            cs.AlternativeCost is IFaceCastCost ? null : EncodeAltCost(cs.AlternativeCost),
+            EncodeAdditionalCosts(cs.AdditionalCosts),
+            FaceSelectionOf(cs)),
+
+        PriorityAction.UnlockDoor door => new UnlockDoorPayload(door.Room.InstanceId, door.DoorOrdinal),
 
         PriorityAction.PlayLand pl => new PlayLandPayload(pl.Land.InstanceId, pl.HoldPriority),
 
@@ -109,7 +112,8 @@ public static class BotDecisionCodec
             plan.Activations.Select(a => a.Source.CardId).ToList(),
             IsCancelled: false,
             new RecordedPlan(
-                plan.Activations.Select(a => new RecordedActivation(a.Source.CardId, a.Source.Incarnation, a.Ability)).ToList(),
+                plan.Activations.Select(a => new RecordedActivation(a.Source.CardId, a.Source.Incarnation, a.Ability)
+                    { Output = a.Output }).ToList(),
                 plan.Assignments.Select(a => new RecordedUnit(
                     Majik.Core.Payments.CostSymbol.Of(a.Unit.Color).ToString(), a.Unit.Source.CardId, a.Unit.Source.Incarnation,
                     a.Unit.Restriction is not null, a.Unit.Rider is not null, a.Pays.ToString())).ToList(),
@@ -153,6 +157,11 @@ public static class BotDecisionCodec
         {
             PassPayload => PriorityAction.Pass,
 
+            UnlockDoorPayload door => OfferedPriorityActions.For(ctx).OfType<PriorityAction.UnlockDoor>()
+                .Single(a => a.Room.InstanceId == door.PermanentId && a.DoorOrdinal == door.DoorOrdinal),
+            CastSpellPayload { FaceSelection: { } face } cs => OfferedPriorityActions.For(ctx)
+                .OfType<PriorityAction.CastSpell>().Single(c => c.Card.InstanceId == cs.CardId
+                    && FaceSelectionOf(c) == face) with { HoldPriority = cs.HoldPriority, Targets = DecodeRefs(cs.Targets, ctx) },
             CastSpellPayload cs => new PriorityAction.CastSpell(
                 ResolveCard(cs.CardId, ctx),
                 DecodeRefs(cs.Targets, ctx),
@@ -234,7 +243,7 @@ public static class BotDecisionCodec
         });
         return Majik.Core.Payments.PaymentAnswer.Of(new Majik.Core.Payments.PaymentPlan(
             [.. recorded.Activations.Select(a => new Majik.Core.Payments.ManaAbilityUse(
-                new Majik.Core.Cards.ObjectRef(a.SourceId, a.Incarnation), a.Ability))],
+                new Majik.Core.Cards.ObjectRef(a.SourceId, a.Incarnation), a.Ability) { Output = a.Output })],
             [.. assignments],
             [.. recorded.LifePips.Select(c => (Majik.Core.Payments.NonManaChoice)new Majik.Core.Payments.PhyrexianLife(
                 Enum.Parse<Majik.Core.ValueObjects.ManaColor>(c)))]));
@@ -356,6 +365,17 @@ public static class BotDecisionCodec
     // =======================================================================
     // Alt / additional costs (concrete types the bot emits today)
     // =======================================================================
+
+    private static int? FaceSelectionOf(PriorityAction.CastSpell cast) => cast switch
+    {
+        { MdfcBackFace: { } back } => back ? 1 : 0,
+        { AlternativeCost: IFaceCastCost face } => face.Face(cast.Card)?.Selection switch
+        {
+            Definitions.FaceSelection.Both => 2, Definitions.FaceSelection.Back => 1, _ => 0,
+        },
+        { AlternativeCost: null, AdditionalCosts: null } when SplitCards.For(cast.Card) is not null => 0,
+        _ => null,
+    };
 
     private static AltCostDescriptor? EncodeAltCost(IAlternativeCost? cost) => cost switch
     {

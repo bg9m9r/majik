@@ -2,6 +2,7 @@ using System.Collections;
 using System.Reflection;
 using FluentAssertions;
 using Majik.Core.CardData;
+using Majik.Core.CardData.Parsing;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Definitions;
@@ -12,6 +13,7 @@ using Majik.Core.Game;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Xunit;
+using static Majik.Core.Definitions.PrintedTransformCreatureFaces;
 
 namespace Majik.Core.Tests.Definitions;
 
@@ -60,7 +62,38 @@ public class DefinitionRecordsTests
         (typeof(LevelBandActivation), () => new LevelBandActivation(new PtEffects.Band(2, 4, 3, 3),
             Seq.Of(new ActivatedAbilityDef(Seq.Of<CostDef>(new CostDef.TapSelf()), default,
                 EffectDef.Grant(new Affected.ThisObject(), "Flying"), TimingDef.AnyTime)))),
+        (typeof(PrintedMarker), () => new PrintedMarker(new PrintedKeyword("Trample", null, null))),
+        (typeof(ManaWard), () => new ManaWard(new PrintedKeyword("Ward", "{3}", 3), new CostDef.Mana("{3}"))),
+        (typeof(PrintedActivation), () => new PrintedActivation(new ActivatedAbilityDef(
+            Seq.Of<CostDef>(new CostDef.Mana("{1}")), default, new EffectDef.TransformSelf(), TimingDef.AnyTime),
+            "{1}: Transform this creature.")),
+        (typeof(TapMana), () => new TapMana(Seq.Of("{C}{C}"))),
+        (typeof(BinderActivation), () => new BinderActivation(
+            "{T}: This creature deals 1 damage to any target.", "Face")),
+        (typeof(TapTransform), () => new TapTransform("creature", "{T}, Tap an untapped creature you control: Transform this creature.")),
+        (typeof(EndStepTransform), () => new EndStepTransform(3,
+            "At the beginning of your end step, if you gained 3 or more life this turn, transform this creature.")),
         (typeof(AsEntersChoiceDef), Choice),
+        (typeof(UnlockBounceDef), () => new UnlockBounceDef(0)),
+        (typeof(CombatHitDrawDef), () => new CombatHitDrawDef(1)),
+        (typeof(ControllerStepDef), () => new ControllerStepDef(Majik.Core.StateMachine.StepStateType.Upkeep, new EffectDef.TransformSelf())),
+        (typeof(EffectDef.ExileTopForPlay), () => new EffectDef.ExileTopForPlay(2)),
+        (typeof(EffectDef.TransformSelf), () => new EffectDef.TransformSelf()),
+        (typeof(EffectDef.FlipSelf), () => new EffectDef.FlipSelf()),
+        (typeof(EffectDef.TokenAndFlip), () => new EffectDef.TokenAndFlip(1, 1, ManaColor.Green, CardSubtype.Snake, 10)),
+        (typeof(EffectDef.DrawAndFlip), () => new EffectDef.DrawAndFlip(9)),
+        (typeof(OracleTriggeredAbilityBinder.PrintedDiesTrigger), () => new OracleTriggeredAbilityBinder.PrintedDiesTrigger(
+            "return it to the battlefield flipped")),
+        (typeof(PrintedFlipFaces.CreatureBoostAndGrant), () => new PrintedFlipFaces.CreatureBoostAndGrant(2, 2, "Flying",
+            new ActivatedAbilityDef(Seq.Of<CostDef>(new CostDef.Mana("{R}")), default,
+                EffectDef.Pump(new Affected.ThisObject(), QuantityDef.Of(1), QuantityDef.Of(0)), TimingDef.AnyTime),
+            "{R}: This creature gets +1/+0 until end of turn.")),
+        (typeof(PrintedFlipFaces.FlipTrigger), () => new PrintedFlipFaces.FlipTrigger(PrintedFlipFaces.TriggerKind.Life, 30,
+            "When you have 30 or more life, flip this creature.")),
+        (typeof(PrintedFlipFaces.SpiritOrArcaneCounter), () => new PrintedFlipFaces.SpiritOrArcaneCounter(
+            "Whenever you cast a Spirit or Arcane spell, you may put a ki counter on this creature.")),
+        (typeof(EffectDef.ConvertSelf), () => new EffectDef.ConvertSelf()),
+        (typeof(EffectDef.RevealTopIf), () => new EffectDef.RevealTopIf(Seq.Of(CardType.Instant), new EffectDef.TransformSelf())),
         (typeof(SpellDef), () => new SpellDef(Seq.Of(TargetSpec.Target("target creature")),
             EffectDef.Grant(new Affected.Target(0), "Flying"))),
         (typeof(ModeDef), () => Mode("a")),

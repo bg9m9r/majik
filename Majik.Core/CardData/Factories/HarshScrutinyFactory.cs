@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///      moves Hand → Graveyard. No-op when the hand has no creature card
 ///      (a creature-less hand is a real game state); the Scry 1 below still
 ///      resolves.
-///   4. <b>Scry 1</b> (CR 701.20) — the caster looks at the top card of
+///   4. <b>Scry 1</b> (CR 701.22) — the caster looks at the top card of
 ///      their library and may put it on the bottom. Decision is sourced
 ///      from the caster's <see cref="IPlayerAgent.ChooseScryDecisionAsync"/>
 ///      (passed in as <paramref name="agent"/>); with no agent the peeked
@@ -60,7 +60,7 @@ public static class HarshScrutinyFactory
     public const string CardName = "Harsh Scrutiny";
     public const string PrintedManaCost = "{B}";
 
-    /// <summary>CR 701.20 — the card scries 1 on resolution.</summary>
+    /// <summary>CR 701.22 — the card scries 1 on resolution.</summary>
     public const int ScryAmount = 1;
 
     /// <summary>
@@ -118,7 +118,7 @@ public static class HarshScrutinyFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Harsh Scrutiny: reveal → caster picks creature → discard → scry 1", async _ =>
+                    new Effect("Harsh Scrutiny: reveal → caster picks creature → discard → scry 1", async rc =>
                     {
                         // CR 608.2b — illegal-target check. The cast flow's
                         // own pass catches most of these; guard defensively.
@@ -159,30 +159,8 @@ public static class HarshScrutinyFactory
                             pick.SetZone(ZoneType.Graveyard);
                         }
 
-                        // CR 701.22 — "Scry 1." The caster looks at the top
-                        // card and may bottom it. Decision via the handed
-                        // agent (no view in a v1 effect closure); with no
-                        // agent the peeked card goes
-                        // to the bottom (pre-agent default). Empty library →
-                        // peek is empty → no-op.
-                        var peeked = ScryAction.Peek(caster, ScryAmount);
-                        if (!ScryAction.NothingToSee(caster, ScryAmount, peeked))
-                        {
-                            ScryAction.ScryDecision decision;
-                            if (agent != null)
-                            {
-                                decision = await EffectQuestions
-                                    .ScryAsync(Majik.Core.Decisions.AgentDecisions.Of(agent), caster, null, peeked, default)
-                                    .ConfigureAwait(false);
-                            }
-                            else
-                            {
-                                decision = new ScryAction.ScryDecision(
-                                    ToBottom: peeked.ToList(),
-                                    TopOrder: Array.Empty<ICard>());
-                            }
-                            ScryAction.Apply(caster, ScryAmount, decision);
-                        }
+                        var context = rc.Agent == null && agent != null ? rc with { Controller = caster, Agent = agent } : rc;
+                        await ScryAction.RunAsync(caster, ScryAmount, context).ConfigureAwait(false);
                     }),
                 };
             });

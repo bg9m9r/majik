@@ -12,21 +12,28 @@ using Majik.TestSupport;
 namespace Majik.Core.Tests.Events;
 
 /// <summary>
-/// CR 701.42 — Tests for <see cref="SurveilEvent"/> publication via
-/// <see cref="Fx.Surveil"/>, and for the
+/// CR 701.25 — Tests for <see cref="SurveilEvent"/> publication via
+/// <see cref="SurveilAction.RunAsync"/>, and for the
 /// <see cref="Triggers.OnSurveil(Player)"/> trigger condition that
 /// payoff cards (Ledger Shredder, Dimir Spybug, …) subscribe to.
 ///
 /// Two surfaces under test:
-///   - Fx.Surveil publishes SurveilEvent with the right player, N, and
+///   - SurveilAction.RunAsync publishes SurveilEvent with the right player, N, and
 ///     pre-decision peeked cards on the supplied bus.
 ///   - A subscriber to SurveilEvent on the event bus fires for every
-///     surveil action published by Fx.Surveil, regardless of source.
+///     surveil action published by SurveilAction.RunAsync, regardless of source.
 /// </summary>
 public class SurveilEventTests
 {
     private readonly TestGame _game = new();
     private Player _alice => _game.Alice;
+
+    private async Task Surveil(int count, SurveilAction.SurveilDecision decision, IEventBus? bus = null)
+    {
+        _game.Script(_alice).QueueSurveilDecision(decision);
+        var ctx = ResolutionContext.For(_alice, _game.Script(_alice), _game.Context(), null);
+        await SurveilAction.RunAsync(_alice, count, ctx, eventBus: bus);
+    }
 
     private Card NewCardInLibrary(Player owner, string name)
     {
@@ -37,7 +44,7 @@ public class SurveilEventTests
     }
 
     [Fact]
-    public void FxSurveil_PublishesSurveilEvent_OnSuppliedBus_WithCorrectN_AndPeekedCards()
+    public async Task FxSurveil_PublishesSurveilEvent_OnSuppliedBus_WithCorrectN_AndPeekedCards()
     {
         var bus = _game.Services.EventBus;
         SurveilEvent? captured = null;
@@ -52,7 +59,7 @@ public class SurveilEventTests
             ToGraveyard: new[] { top },
             TopOrder: new[] { mid });
 
-        Fx.Surveil(_alice, 2, decision, bus);
+        await Surveil(2, decision, bus);
 
         captured.Should().NotBeNull();
         captured!.Player.Should().BeSameAs(_alice);
@@ -66,7 +73,7 @@ public class SurveilEventTests
     }
 
     [Fact]
-    public void FxSurveil_NoBusRegistered_DoesNotThrow()
+    public async Task FxSurveil_NoBusRegistered_DoesNotThrow()
     {
         // EventBusRegistry empty by default per test; no explicit bus.
         EventBusRegistry.Clear();
@@ -76,15 +83,14 @@ public class SurveilEventTests
             ToGraveyard: new[] { top },
             TopOrder: Array.Empty<ICard>());
 
-        var act = () => Fx.Surveil(_alice, 1, decision);
-        act.Should().NotThrow();
+        await Surveil(1, decision);
 
         // Surveil still applied.
         _alice.Zones.Graveyard.GetCards().Should().Equal(new[] { top });
     }
 
     [Fact]
-    public void FxSurveil_UsesEventBusRegistry_WhenNoExplicitBusSupplied()
+    public async Task FxSurveil_UsesEventBusRegistry_WhenNoExplicitBusSupplied()
     {
         var bus = _game.Services.EventBus;
         SurveilEvent? captured = null;
@@ -99,7 +105,7 @@ public class SurveilEventTests
                 ToGraveyard: new[] { top },
                 TopOrder: Array.Empty<ICard>());
 
-            Fx.Surveil(_alice, 1, decision);
+            await Surveil(1, decision);
 
             captured.Should().NotBeNull();
             captured!.Player.Should().BeSameAs(_alice);
@@ -138,7 +144,7 @@ public class SurveilEventTests
     }
 
     [Fact]
-    public void MultipleSubscribers_AllReceiveTheSameSurveilEvent()
+    public async Task MultipleSubscribers_AllReceiveTheSameSurveilEvent()
     {
         var bus = _game.Services.EventBus;
         int callsA = 0, callsB = 0;
@@ -150,18 +156,18 @@ public class SurveilEventTests
             ToGraveyard: new[] { top },
             TopOrder: Array.Empty<ICard>());
 
-        Fx.Surveil(_alice, 1, decision, bus);
+        await Surveil(1, decision, bus);
 
         callsA.Should().Be(1);
         callsB.Should().Be(1);
     }
 
     [Fact]
-    public void LedgerShredderTrigger_FiresViaBus_AfterEachSurveil()
+    public async Task LedgerShredderTrigger_FiresViaBus_AfterEachSurveil()
     {
         // Integration: register two SurveilEvent subscribers ("Ledger
         // Shredder" plus a sibling payoff). Both should fire once per
-        // surveil performed by Fx.Surveil.
+        // surveil performed by SurveilAction.RunAsync.
         var bus = _game.Services.EventBus;
         int shredderFires = 0;
         int siblingFires = 0;
@@ -181,12 +187,12 @@ public class SurveilEventTests
         var c3 = NewCardInLibrary(_alice, "C3");
 
         // Two distinct surveils.
-        Fx.Surveil(_alice, 1,
+        await Surveil(1,
             new SurveilAction.SurveilDecision(
                 ToGraveyard: new[] { c1 },
                 TopOrder: Array.Empty<ICard>()),
             bus);
-        Fx.Surveil(_alice, 1,
+        await Surveil(1,
             new SurveilAction.SurveilDecision(
                 ToGraveyard: new[] { c2 },
                 TopOrder: Array.Empty<ICard>()),
@@ -201,19 +207,19 @@ public class SurveilEventTests
     }
 
     [Fact]
-    public void FxSurveil_EmptyLibrary_PublishesEventWithEmptyCardsList()
+    public async Task FxSurveil_EmptyLibrary_PublishesEventWithEmptyCardsList()
     {
         var bus = _game.Services.EventBus;
         SurveilEvent? captured = null;
         bus.Subscribe<SurveilEvent>(e => captured = e);
 
         // Empty library — surveil 1 still publishes (engineering choice
-        // matching CR 701.42a's "attempted surveil").
+        // matching CR 701.25a's "attempted surveil").
         var decision = new SurveilAction.SurveilDecision(
             ToGraveyard: Array.Empty<ICard>(),
             TopOrder: Array.Empty<ICard>());
 
-        Fx.Surveil(_alice, 1, decision, bus);
+        await Surveil(1, decision, bus);
 
         captured.Should().NotBeNull();
         captured!.N.Should().Be(1);

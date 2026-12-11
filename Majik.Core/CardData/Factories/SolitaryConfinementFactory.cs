@@ -88,6 +88,7 @@ public static class SolitaryConfinementFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -97,7 +98,7 @@ public static class SolitaryConfinementFactory
             eventBus: eventBus,
             affectedPlayersResolver: () =>
             {
-                var controller = card.Controller;
+                var controller = abilitySource.Controller;
                 return controller != null ? new[] { controller } : Array.Empty<Player>();
             });
         shroud.Attach();
@@ -111,18 +112,18 @@ public static class SolitaryConfinementFactory
         // ── "Skip your draw step." (CR 117.5) ───────────────────────────────
         var skipToken = new object();
         SkipDrawRegistry.AddSkip(skipToken, p =>
-            ReferenceEquals(p, card.Controller) && card.Zone == ZoneType.Battlefield);
+            ReferenceEquals(p, abilitySource.Controller) && abilitySource.Zone == ZoneType.Battlefield);
         card.AddAbility(new StaticAbility(
             source: card, controller: owner,
             description: "Skip your draw step.",
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield,
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield,
             applyEffect: null));
 
         // ── Upkeep: "sacrifice this enchantment unless you discard a card."
         //    (CR 603.1 / 701.16) ──────────────────────────────────────────────
         var upkeepEffect = new Effect(
             $"{CardName}: discard a card or sacrifice",
-            async rc => await ResolveUpkeepAsync(card, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false));
+            async rc => await ResolveUpkeepAsync(abilitySource, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false));
 
         var trigger = new TriggeredAbility(
             source: card,
@@ -146,7 +147,7 @@ public static class SolitaryConfinementFactory
     /// sacrificed. #4247: this was a bespoke prompt that moved the card
     /// straight to the graveyard, so discard triggers never saw it.
     /// </summary>
-    public static async Task ResolveUpkeepAsync(Enchantment card, IEventBus? eventBus, ResolutionContext ctx)
+    public static async Task ResolveUpkeepAsync(Permanent card, IEventBus? eventBus, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         if (!ctx.SourceIsStillThatPermanent(card)) return;
@@ -158,7 +159,7 @@ public static class SolitaryConfinementFactory
         if (ctx.SourceIsStillThatPermanent(card)) Sacrifice(card, controller, eventBus);
     }
 
-    private static void Sacrifice(Enchantment card, Player controller, IEventBus? eventBus)
+    private static void Sacrifice(Permanent card, Player controller, IEventBus? eventBus)
     {
         if (eventBus != null) Fx.Sacrifice(card);
         else Fx.Sacrifice(card);

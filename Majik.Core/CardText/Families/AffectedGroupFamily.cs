@@ -71,6 +71,10 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         if (words.Length == 2 && Eq(words[0], "all") && words[1] == "creatures")
             return new Affected.Each(Selector.Permanents(ObjectFilter.Is(CardType.Creature)));
 
+        if (words.Length > 3 && Eq(words[0], "all") && words[1] == "creatures"
+            && With(words[2..], phrase, grammar) is { } allRestriction)
+            return new Affected.Each(Selector.Permanents(ObjectFilter.Is(CardType.Creature) & allRestriction));
+
         var i = 0;
         var all = false;
         if (Eq(words[i], "all") && words.Length > 1) { all = true; i++; }
@@ -109,7 +113,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         var mine = false;
         if (i + 1 < words.Length && words[i] == "you" && words[i + 1] == "control") { mine = true; i += 2; }
         ObjectFilter? with = null;
-        if (i < words.Length) with = With(words[i..]);
+        if (i < words.Length) with = With(words[i..], phrase, grammar);
         if (with is null ? i != words.Length : false) return null;
         // "creatures" alone says no group ("all creatures" does), and neither does "other creatures"; a plural of a type is a group
         // of every such permanent only when it is "all" of them.
@@ -118,7 +122,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         if (plural && !mine && all && mod is not null) return null;
         if (!plural && !mine && mod is null && !token && !other && with is null && noun is ObjectFilter.HasCardType) return null;
 
-        if (Equals(noun, ObjectFilter.Any) && !mine) return null;
+        if (Equals(noun, ObjectFilter.Any) && !mine && mod is null && !other) return null;
         var filter = noun!;
         if (mod is not null) filter &= mod;
         if (token) filter &= ObjectFilter.Token;
@@ -133,10 +137,8 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
 
     private static readonly System.Text.RegularExpressions.Regex PowerWith = new(@"^with power (\d+) or (greater|less)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    private static readonly string[] HeldKeywords = ["flying", "menace", "reach", "trample", "haste", "first strike", "deathtouch", "lifelink", "vigilance", "shadow"];
-
     /// <summary>"with flying" and "with counters on them": what the group's permanents are held to.</summary>
-    private static ObjectFilter? With(string[] words)
+    private static ObjectFilter? With(string[] words, Phrase phrase, IGrammar grammar)
     {
         var text = string.Join(' ', words);
         if (text == "with counters on them") return ObjectFilter.HasCounters();
@@ -144,7 +146,13 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
             return power.Groups[2].Value == "greater"
                 ? ObjectFilter.PowerAtLeast(int.Parse(power.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
                 : ObjectFilter.PowerAtMost(int.Parse(power.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture));
-        if (text.StartsWith("with ", StringComparison.Ordinal) && HeldKeywords.Contains(text["with ".Length..])) return ObjectFilter.HasKeyword(text["with ".Length..]);
+        if (text.StartsWith("with ", StringComparison.Ordinal))
+        {
+            var condition = text["with ".Length..];
+            if (!condition.StartsWith("protection from ", StringComparison.Ordinal)
+                && grammar.Read<Layers.AbilityDef.Keyword>(NodeKind.Keyword, phrase with { Text = condition }) is not null)
+                return ObjectFilter.HasKeyword(condition);
+        }
         return null;
     }
 
@@ -195,7 +203,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         else noun = permanent ? "permanents" : token ? "creature tokens" : "creatures";
 
         var plural = types is not null && !creature;
-        if (!other && !mine && !token && mod is null && types is null && with is null) return "all creatures";
+        if (!other && !mine && !token && mod is null && types is null && !permanent) return with is null ? "all creatures" : $"all creatures {with}";
         return string.Join(' ', new[]
         {
             plural && !mine && mod is null ? "all" : null, other ? "other" : null, mod, noun, mine ? "you control" : null, with,

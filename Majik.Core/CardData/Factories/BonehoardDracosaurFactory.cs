@@ -125,6 +125,7 @@ public static class BonehoardDracosaurFactory
         // Dinosaur + Dragon, {3}{R}{R}, 5/5, Flying + First strike keywords.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // --------------------------------------------------------------------
         // Your-upkeep trigger — CR 603.1 / CR 500.4.
@@ -138,7 +139,7 @@ public static class BonehoardDracosaurFactory
             rc =>
             {
                 // CR 603.3a (#4225): "you" is the ability's controller at resolution.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 701.20 — exile the top two cards of the controller's
                 // library; CR 118.9 / 514.2 — stamp "you may play them this

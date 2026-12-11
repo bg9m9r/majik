@@ -95,6 +95,7 @@ public static class ThirdPathIconoclastFactory
         // the token trigger is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 603.1 — "Whenever you cast a noncreature spell, create a 1/1
         // colorless Soldier artifact creature token."
@@ -109,7 +110,7 @@ public static class ThirdPathIconoclastFactory
             $"{CardName}: create 1/1 colourless Soldier artifact creature token (whenever you cast a noncreature spell)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 CreateSoldierToken(controller, ResolvingGame.Zones(rc, zoneService));
             });
 

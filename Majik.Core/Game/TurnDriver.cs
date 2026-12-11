@@ -82,7 +82,11 @@ public sealed class TurnDriver
     /// permanents (CR 702.145) and "becomes day/night" effects drive it day
     /// or night.
     /// </summary>
-    public DayNightState DayNight { get; } = new();
+    public DayNightState DayNight => _game?.DayNight ?? _detachedDayNight;
+    private readonly DayNightState _detachedDayNight = new();
+    private Game? _game;
+
+    internal void UseGame(Game game) => _game = game;
 
     // CR 502.2 / 730.2 — the untap-step day/night check inspects the
     // PREVIOUS turn's active player and how many spells they cast THAT turn.
@@ -183,6 +187,14 @@ public sealed class TurnDriver
 
         // Subscribe to zone-move and draw events to keep TurnState current.
         _eventBus?.Subscribe<CardMovedEvent>(OnCardMoved);
+        _triggerManager.ChooseManaForSynchronousEffect = firing =>
+        {
+            var player = firing.Chooser;
+            var view = new GameContext(player, _players, _activePlayerForStepEvents ?? player,
+                _currentTurnNumber, _currentPhase, _stack);
+            return WaitFor(ct => Mana.TriggeredMana.ChooseAsync(firing, view, Decisions.AgentDecisions.Of(_agents[player]), ct));
+        };
+
         _eventBus?.Subscribe<CardDrawnEvent>(OnCardDrawn);
         _eventBus?.Subscribe<Majik.Core.Domain.DomainEvents.SpellCastEvent>(OnSpellCast);
         _eventBus?.Subscribe<CardCycledEvent>(OnCardCycled);
@@ -205,10 +217,8 @@ public sealed class TurnDriver
                 ct))[0]
             : 0;
 
-    // The one place the engine's thread waits for a player: a replacement
-    // effect applied by synchronous code (a move, counters, damage) that has a
-    // question the game may not answer itself (CR 616.1, 903.9b). It goes when
-    // those callers are asynchronous.
+    // The bridge for a player choice made by a legacy synchronous effect.
+    // Awaited mana activations and asynchronous effects use the decision channel directly.
     private T WaitFor<T>(Func<CancellationToken, Task<T>> question) =>
         question(_turnCancellation).GetAwaiter().GetResult();
 
@@ -578,7 +588,7 @@ public sealed class TurnDriver
         SetTurnState(PhaseStateType.PreCombatMain);
         SetPhase(StepStateType.PreCombatMain);
         // CR 714.2 — Saga lore-counter tick fires at the precombat main.
-        await AdvanceSagasAsync(activePlayer).ConfigureAwait(false);
+        AdvanceSagas(activePlayer);
         await PriorityRound(activePlayer, ct);
     }
 
@@ -762,31 +772,10 @@ public sealed class TurnDriver
         // happen (it can't flip day→night off a phantom zero-spell turn).
         if (_previousTurnActivePlayer == null) return;
 
-        var changed = DayNight.CheckUntapTransition(_previousTurnActivePlayerSpellsCast);
-        if (changed)
-        {
-            // CR 702.145c / 702.145f — transform daybound/nightbound
-            // permanents to reflect the new designation BEFORE announcing
-            // the change, so DayNightChangedEvent subscribers observe the
-            // already-transformed faces.
-            ApplyDayboundNightboundTransforms();
-            _eventBus?.Publish(new Majik.Core.Events.DayNightChangedEvent(DayNight.Designation));
-        }
-    }
-
-    /// <summary>
-    /// CR 702.145c / 702.145f — flip every daybound/nightbound permanent on
-    /// every player's battlefield to match the current day/night designation
-    /// (front-face daybound → back when night; back-face nightbound → front
-    /// when day). Driven by the live <see cref="DayNightState"/>.
-    /// </summary>
-    private void ApplyDayboundNightboundTransforms()
-    {
-        foreach (var p in _players)
-        {
-            var permanents = p.Zones.Battlefield.GetCards().OfType<Card>().ToList();
-            Majik.Core.Keywords.DayboundNightbound.OnDayNightChanged(permanents, DayNight.Designation);
-        }
+        if (!DayNight.CheckUntapTransition(_previousTurnActivePlayerSpellsCast) || _game is not null) return;
+        Keywords.DayboundNightbound.OnDayNightChanged(
+            _players.SelectMany(player => player.Zones.Battlefield.GetCards()).OfType<Card>(), DayNight.Designation);
+        _eventBus?.Publish(new DayNightChangedEvent(DayNight.Designation));
     }
 
     private Player? _activePlayerForStepEvents;
@@ -907,22 +896,13 @@ public sealed class TurnDriver
         }
     }
 
-    private async Task AdvanceSagasAsync(Player active)
+    private static void AdvanceSagas(Player active)
     {
-        // CR 714.2 / 714.2b — at the precombat main, each Saga its controller
-        // controls adds a lore counter and triggers the matching chapter
-        // ability. When the Saga was bound with a live TriggerManager (the
-        // production path), AdvanceAndChapterAsync ENQUEUES the chapter ability as a
-        // triggered ability rather than resolving it in-line; the PreCombatMain
-        // PriorityRound that runs immediately after this call drains it onto the
-        // stack (CR 603.3), so an opponent gets a priority window to respond
-        // before the chapter resolves (e.g. before a transforming Saga's
-        // chapter III flips). Sagas bound without a TriggerManager resolve the
-        // chapter in-line.
-        foreach (var perm in active.Zones.Battlefield.GetCards()
-                     .OfType<Permanent>().ToList())
+        // CR 714.3b. All of these placements precede priority and trigger ordering.
+        foreach (var permanent in active.Zones.Battlefield.GetCards().OfType<Permanent>().ToList())
         {
-            if (perm.SagaState is { } saga) await saga.AdvanceAndChapterAsync().ConfigureAwait(false);
+            if (permanent.SagaState?.FinalChapter > 0 && CurrentTypes.HasSubtype(permanent, CardSubtype.Saga))
+                CountersService.Add(permanent, Counters.CounterType.Lore, byEffect: false, putBy: active);
         }
     }
 
@@ -1080,7 +1060,7 @@ public sealed class TurnDriver
                 var paymentContext = PaysFrom(actor);
                 var plan = await Majik.Core.Game.CastPayment.ChooseAsync(
                     total, paymentContext, card, castFlow.PeekNextCastId(card), _agents[actor], ctx, ct: ct);
-                if (!Majik.Core.Payments.Payment.Execute(total, plan, paymentContext).Paid)
+                if (!(await Majik.Core.Payments.Payment.ExecuteAsync(total, plan, paymentContext, ctx, ct).ConfigureAwait(false)).Paid)
                 {
                     _agents[actor].NotifyActionReversed($"{card.Name} was not suspended: its suspend cost {cost} could not be paid.");
                     return false;
@@ -1329,11 +1309,11 @@ public sealed class TurnDriver
             Activate(actor, Activatable.Of(activate.Ability), ctx);
 
         var manaActivator = new Majik.Core.Services.ManaAbilityActivator(_eventBus);
-        void DispatchManaAbility(Player actor, PriorityAction.ActivateManaAbility ma)
+        async Task DispatchManaAbility(Player actor, PriorityAction.ActivateManaAbility ma, GameContext ctx)
         {
             try
             {
-                manaActivator.ActivateManaAbility(ma.Ability, actor);
+                await manaActivator.ActivateManaAbilityAsync(ma.Ability, actor, ctx, ct).ConfigureAwait(false);
             }
             catch (InvalidOperationException)
             {

@@ -129,6 +129,7 @@ public static class WhirlerRogueFactory
         // Identity (2/2 Human Rogue Artificer, {2}{U}{U}) from the embedded
         // JSON definition.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a.
@@ -139,7 +140,7 @@ public static class WhirlerRogueFactory
             $"{CardName}: create two 1/1 colourless Thopter tokens (flying)",
             ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 // CR 603.6a, 113.7a — the ability resolves even if this permanent has left (#3998).
 
                 for (var i = 0; i < ThopterCount; i++)

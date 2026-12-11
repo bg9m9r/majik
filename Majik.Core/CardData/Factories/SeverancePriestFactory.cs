@@ -104,6 +104,7 @@ public static class SeverancePriestFactory
         // bespoke abilities — ETB exile + LTB token are layered below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB triggered ability — CR 603.6a / CR 701.16 / CR 701.21.
@@ -125,7 +126,7 @@ public static class SeverancePriestFactory
 
                 // CR 109.5 — "target opponent" must be a player other than
                 // the source's controller at resolution time.
-                if (ReferenceEquals(targetOpponent, ctx.You(card))) return;
+                if (ReferenceEquals(targetOpponent, ctx.You(abilitySource))) return;
 
                 // CR 701.16 — "reveals their hand" is a public state
                 // transition. The engine's hand state is already observable;
@@ -136,7 +137,7 @@ public static class SeverancePriestFactory
                 // through the shared hand choice.
                 using var revealed = Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RevealHelper
                     .RevealHand(ResolvingGame.EventBus(ctx, null), targetOpponent, CardName);
-                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, ctx.You(card), targetOpponent,
+                var pick = await RevealAndChoose.ChooseFromHandAsync(ctx, ctx.You(abilitySource), targetOpponent,
                     c => !c.HasType(CardType.Land), optional: true, $"{CardName}: choose a nonland card to exile").ConfigureAwait(false);
 
                 if (pick == null) return; // declined, or an empty / land-only hand → no exile.
@@ -154,7 +155,7 @@ public static class SeverancePriestFactory
                 }
 
                 // CR 607.2a — linked to the leave ability.
-                ctx.RecordExiledWith(card, pick);
+                ctx.RecordExiledWith(abilitySource, pick);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -182,7 +183,7 @@ public static class SeverancePriestFactory
         // Tidehollow Sculler / Brain Maggot / Skyclave Apparition).
         // ----------------------------------------------------------------
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 
         var ltbEffect = Effect.WithContext(
@@ -191,7 +192,7 @@ public static class SeverancePriestFactory
             {
                 // CR 607.2a — the card this object exiled, while it is in
                 // exile: nothing left there means no token.
-                var exiled = rc.ExiledWith(card).FirstOrDefault();
+                var exiled = rc.ExiledWith(abilitySource).FirstOrDefault();
                 if (exiled?.Owner is not { } exiledOwner) return;
 
                 // CR 202.3 — X is the mana value of the exiled card. The card

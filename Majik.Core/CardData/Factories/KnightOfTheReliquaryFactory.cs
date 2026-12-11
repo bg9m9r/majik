@@ -49,6 +49,7 @@ public static class KnightOfTheReliquaryFactory
             power: 2,
             toughness: 2,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Knight });
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -58,7 +59,7 @@ public static class KnightOfTheReliquaryFactory
             {
                 // "You" is the player who activated the ability, even if the
                 // Knight has since left or changed hands (CR 109.5, 113.7a).
-                var controller = ctx.You(ctx.Source as ICard ?? card);
+                var controller = ctx.You(ctx.Source as ICard ?? abilitySource);
                 var lands = controller.Zones.Library.GetCards()
                     .Where(c => CurrentTypes.HasType(c, CardType.Land))
                     .ToList();

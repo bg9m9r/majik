@@ -46,14 +46,15 @@ public static class CastFaces
         // A split card is never cast as its printed self: its halves are the spells.
         if (split is null && Judged(concrete, null, meets)) return true;
         if (concrete.AdventureSpec is { } adventure
-            && Judged(concrete, SpellFace.Spell(adventure.Name, adventure.ManaCost, adventure.AdventureType), meets))
+            && Judged(concrete, SpellFace.Spell(adventure.Name, adventure.ManaCost, adventure.AdventureType) with { Selection = Definitions.FaceSelection.Back }, meets))
         {
             return true;
         }
-        if (split is not null && (Judged(concrete, split.Left.Face, meets) || Judged(concrete, split.Right.Face, meets)))
+        if (split is not null && (Judged(concrete, split.Left.Face, meets) || Judged(concrete, split.RightFace, meets)))
         {
             return true;
         }
+        if (CastConvertedCost.Of(card) is { } converted && Judged(concrete, converted.Face(card), meets)) return true;
         return concrete.MdfcState is { CanCastEitherFace: true, CastableBackFace: { IsLand: false } back }
             && Judged(concrete, back.SpellFace(caster), meets);
     }

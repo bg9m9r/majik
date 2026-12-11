@@ -94,8 +94,8 @@ public class LiveBoundSpellShapeTests
     {
         var saga = new Enchantment("Test Saga", "{2}{R}");
         _game.Place(_alice, saga);
-        saga.AttachSagaState(new Majik.Core.CardData.Sagas.SagaState(saga, 3, chapters.Add));
-        if (lore > 0) saga.Counters.Add(Majik.Core.Counters.CounterType.Loyalty, lore);
+        saga.AddSagaChapters(3, chapters.Add);
+        if (lore > 0) saga.Counters.Add(Majik.Core.Counters.CounterType.Lore, lore);
         return saga;
     }
 
@@ -125,7 +125,7 @@ public class LiveBoundSpellShapeTests
         var saga = Saga(1, chapters);
         var theirs = new Enchantment("Their Saga", "{2}{R}");
         _game.Place(_bob, theirs);
-        theirs.AttachSagaState(new Majik.Core.CardData.Sagas.SagaState(theirs, 3));
+        theirs.AddSagaChapters(3);
         var (card, def) = Live("Clash of the Eikons");
         var request = def.TargetRequests.Single(r => r.ModeIndex == 2);
         request.CandidatesIn(Ctx()).Should().ContainSingle().Which.Should().Be(saga, "a Saga you control");
@@ -138,6 +138,7 @@ public class LiveBoundSpellShapeTests
         await _resolver.ResolveTopAsync(_stack);
 
         saga.SagaState!.LoreCounters.Should().Be(2);
+        await _game.ResolveAsync();
         chapters.Should().ContainSingle().Which.Should().Be(2, "CR 714.2b — chapter II triggers");
     }
 

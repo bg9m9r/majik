@@ -58,7 +58,7 @@ public class AttachmentSBATests
     {
         var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
 
-        var aura = _game.Place(_alice, new Enchantment("Aura", "W",
+        var aura = _game.Place(_alice, new Enchantment("Holy Strength", "W",
             subtypes: new[] { CardSubtype.Aura }));
         aura.AttachTo(bear);
 

@@ -2,6 +2,12 @@ using Majik.Core.Abilities;
 
 namespace Majik.Core.Effects;
 
+/// <summary>A registered replacement whose intent type is known to its implementation.</summary>
+public interface IReplacementEffect
+{
+    internal IReplacementEffect OnPrintedFace(Cards.Card source, int ordinal);
+}
+
 /// <summary>
 /// CR 614 — replacement effect. Inspects an "intent" (a "would-happen"
 /// event) and either lets it through unchanged, transforms it, or cancels
@@ -22,9 +28,12 @@ namespace Majik.Core.Effects;
 /// <see cref="ReplaceAsync"/> shim simply forwards to it.
 /// </para>
 /// </summary>
-public interface IReplacementEffect<TIntent>
+public interface IReplacementEffect<TIntent> : IReplacementEffect
     where TIntent : class
 {
+    IReplacementEffect IReplacementEffect.OnPrintedFace(Cards.Card source, int ordinal) =>
+        new Definitions.FaceReplacement<TIntent>(source, ordinal, this);
+
     bool Applies(TIntent intent, IReadOnlyList<object> history);
     TIntent? Replace(TIntent intent, IReadOnlyList<object> history);
 

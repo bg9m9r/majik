@@ -97,6 +97,7 @@ public static class CabarettiCourtyardFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = (Land)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -114,15 +115,15 @@ public static class CabarettiCourtyardFactory
                 + "-> battlefield tapped, shuffle, gain 1 life",
             async ctx =>
             {
-                var controller = ctx.You(land);
+                var controller = ctx.You(abilitySource);
                 if (controller == null) return;
 
                 await ReflexiveTrigger.WhenYouDoAsync(ctx, controller, may: false,
                     question: string.Empty,
                     intent: BotIntent.None,
                     // CR 701.21 — self-sacrifice, Battlefield → owner's graveyard.
-                    action: () => ValueTask.FromResult(ctx.SourceIsStillThatPermanent(land) && SacrificeToOwnersGraveyard(land)),
-                    trigger: () => ReflexiveTrigger.Create(land, controller,
+                    action: () => ValueTask.FromResult(ctx.SourceIsStillThatPermanent(abilitySource) && SacrificeToOwnersGraveyard(abilitySource)),
+                    trigger: () => ReflexiveTrigger.Create(abilitySource, controller,
                         "Search your library for a basic Mountain, Forest, or Plains card, put it onto the battlefield tapped, then shuffle and you gain 1 life",
                         new IEffect[]
                         {
@@ -147,7 +148,7 @@ public static class CabarettiCourtyardFactory
     /// <summary>CR 701.21 — sacrifice this land. Returns whether it was
     /// sacrificed (false when it already left the battlefield), which gates
     /// the reflexive trigger (CR 603.12).</summary>
-    private static bool SacrificeToOwnersGraveyard(Land self)
+    private static bool SacrificeToOwnersGraveyard(Permanent self)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return false;

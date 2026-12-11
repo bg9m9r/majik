@@ -120,6 +120,7 @@ public static class SignetCycleFactory
         }
 
         var signet = new Artifact(cardName, PrintedManaCost);
+        Permanent abilitySource = signet;
         signet.SetOwner(owner);
         signet.SetController(owner);
 
@@ -138,7 +139,7 @@ public static class SignetCycleFactory
             source: signet,
             controller: owner,
             manaGenerated: output,
-            canActivateCheck: () => !signet.IsTapped && owner.ManaPool.CanPay(oneGeneric),
+            canActivateCheck: () => !abilitySource.IsTapped && owner.ManaPool.CanPay(oneGeneric),
             additionalCostPayer: ManaAbilityCosts.PayMana(oneGeneric)));
 
         return signet;

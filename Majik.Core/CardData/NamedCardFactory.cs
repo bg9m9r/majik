@@ -31,6 +31,18 @@ namespace Majik.Core.CardData;
 /// </summary>
 public static partial class NamedCardFactory
 {
+    /// <summary>A complete L5 definition. Legacy cards may carry their print without executable frames.</summary>
+    public static Majik.Core.Definitions.CardDefinition? DefinitionOf(string name) =>
+        DeclaredDefinitionOf(name) is { } authored ? EmbeddedCardRepository.Shared.GetByName(name)?.Print ?? authored : null;
+
+    // Also used directly for Saga back faces. Remember which overload actually supplied the rules.
+    private sealed record FactoryBuild(string Key, bool WithEffects, bool WithContext = false, CardEntity? Row = null) : IPrintedCardBuild
+    {
+        public ICard Build(Player owner, Game.GameServices services) => WithContext
+            ? TryCreate(Key, new CardBuildContext(owner, Row, services))!
+            : Create(Key, owner, WithEffects ? services.Effects : null);
+    }
+
     public static ICard Create(string name, Player owner)
         => Create(name, owner, effects: null);
 
@@ -46,6 +58,8 @@ public static partial class NamedCardFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var card = CreateGeneratedWithContext(name, ctx);
         card?.SetOwner(ctx.Owner);
+        if (card is Permanent { PrintedBuild: null } permanent)
+            permanent.PrintedBuild = new FactoryBuild(name, WithEffects: false, WithContext: true, ctx.Entity);
         return card;
     }
 
@@ -91,6 +105,8 @@ public static partial class NamedCardFactory
                 {
                     AttachBasicLandMana(withEffects, owner);
                 }
+                if (withEffects is Permanent { PrintedBuild: null } permanent)
+                    permanent.PrintedBuild = new FactoryBuild(name, WithEffects: true);
                 return withEffects;
             }
         }
@@ -139,6 +155,8 @@ public static partial class NamedCardFactory
         {
             AttachBasicLandMana(card, owner);
         }
+        if (card is Permanent { PrintedBuild: null } single)
+            single.PrintedBuild = new FactoryBuild(name, WithEffects: false);
         return card;
     }
 

@@ -45,6 +45,10 @@ public class TriggerManager
     // `_abilities.ToList()` snapshot-per-call semantics with zero allocation
     // on the steady-state hot path (snapshot reused while membership is
     // stable).
+    private TappedForManaAbility[] _tappedMana = [];
+    private ManaAddedAbility[] _addedMana = [];
+
+    internal Func<ManaFiring, ValueObjects.ManaCost>? ChooseManaForSynchronousEffect { get; set; }
     private ITriggeredAbility[] _abilitiesSnapshot = Array.Empty<ITriggeredAbility>();
     private bool _abilitiesDirty = true;
     private readonly Majik.Core.Stack.Stack _stack;
@@ -59,7 +63,7 @@ public class TriggerManager
     /// decrement when it leaves. See <see cref="Effects.TorporOrbStaticEffect"/>.
     /// </summary>
     public int CreatureEtbTriggerSuppressionCount { get; set; }
-    private readonly List<(object Token, Func<object?, bool> Suppressed)> _sourceSuppressions = new();
+    private readonly List<(object Token, Func<ITriggeredAbility, bool> Suppressed)> _sourceSuppressions = new();
 
     /// <summary>
     /// CR 305.7 / 113.10 — suppress the triggered abilities of every source
@@ -71,8 +75,11 @@ public class TriggerManager
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(suppressed);
-        _sourceSuppressions.Add((token, suppressed));
+        AddAbilitySuppression(token, a => suppressed(a.Source));
     }
+
+    internal void AddAbilitySuppression(object token, Func<ITriggeredAbility, bool> suppressed) =>
+        _sourceSuppressions.Add((token, suppressed));
 
     public void RemoveSourceSuppression(object token) =>
         _sourceSuppressions.RemoveAll(e => ReferenceEquals(e.Token, token));
@@ -93,6 +100,14 @@ public class TriggerManager
     }
 
     public int PendingCount => _pending.Count;
+
+    // CR 714.4. Pending firings count before they are placed on the stack.
+    internal bool HasUnresolvedChapter(ObjectRef source)
+    {
+        bool IsChapter(Majik.Core.Stack.IStackObject item) => item is TriggeredAbility
+            { Condition: CardData.Sagas.SagaChapter, SourceObject: { } origin } && origin == source;
+        return _pending.Any(IsChapter) || _stack.GetAll().Any(IsChapter);
+    }
 
     /// <summary>The abilities that triggered since <see cref="PendingCount"/>
     /// was <paramref name="mark"/> and wait for the stack.</summary>
@@ -141,6 +156,8 @@ public class TriggerManager
             _abilitiesSnapshot = _abilities.Count == 0
                 ? Array.Empty<ITriggeredAbility>()
                 : _abilities.ToArray();
+            _tappedMana = _abilitiesSnapshot.OfType<TappedForManaAbility>().ToArray();
+            _addedMana = _abilitiesSnapshot.OfType<ManaAddedAbility>().ToArray();
             _abilitiesDirty = false;
         }
         return _abilitiesSnapshot;
@@ -194,16 +211,16 @@ public class TriggerManager
             RemoveAbility(ability);
         }
 
+        foreach (var ability in _abilities.OfType<TriggeredManaAbility>().Where(a => a.ExpiresAtCleanup).ToList())
+            RemoveAbility(ability);
+
         _pending.RemoveAll(t => t is RepeatingDelayedTriggeredAbility { ExpiresAtCleanup: true });
     }
 
     /// <summary>
     /// Place an already-triggered ability directly onto the pending queue
     /// (CR 603.3) without matching it against a game event. Used by engine
-    /// surfaces that know an ability has triggered for game-state reasons the
-    /// event bus does not model — notably a Saga chapter ability, which the
-    /// engine fires when the lore counter reaches the chapter number
-    /// (CR 714.2b). The ability is drained onto the stack on the next
+    /// surfaces that finish a reflexive trigger. The ability is drained onto the stack on the next
     /// <see cref="PutPendingTriggersOnStack"/> / <c>...Async</c> call, exactly
     /// like an event-matched trigger, so an opponent receives a priority
     /// window before it resolves.
@@ -215,6 +232,8 @@ public class TriggerManager
             throw new ArgumentNullException(nameof(ability));
         }
 
+        if (ability.Condition is CardData.Sagas.SagaChapter)
+            throw new InvalidOperationException("A Saga chapter requires a matching lore counter event (CR 714.2b).");
         (ability as TriggeredAbility)?.NameSourceObject(null);
         Queue(ability);
     }
@@ -222,29 +241,14 @@ public class TriggerManager
     /// <summary>
     /// Queue a triggered ability that has just triggered. CR 400.7 — its
     /// source's current object is stamped first, so the ability can tell at
-    /// resolution whether that object is still the one it triggered for. CR
-    /// 610.3 — an "until" duration's return (<see cref="TriggeredAbility.ResolvesAtOnce"/>)
-    /// is not queued: it happens at once, without the stack. If the event
-    /// happened while a spell or ability is resolving, it happens right after
-    /// that object finishes resolving, before anyone gets priority (an Oblivion
-    /// Stone destroying a Banishing Light does not return the exiled card into
-    /// its own unfinished "destroy each nonland permanent"). Returns whether
-    /// the ability was queued.
+    /// resolution whether that object is still the one it triggered for.
     /// </summary>
-    private bool Queue(ITriggeredAbility ability, GameEvent? triggeredBy = null)
+    private void Queue(ITriggeredAbility ability)
     {
-        if (ability is TriggeredAbility stamped)
-        {
-            stamped.NoteSourceWhenTriggered(waitsForTheStack: !stamped.ResolvesAtOnce);
-            if (stamped.ResolvesAtOnce)
-            {
-                if (_stack.CurrentlyResolving != null) _atOnceAfterResolution.Add(stamped);
-                else stamped.ResolveAtOnce();
-                return false;
-            }
-        }
+        if (ability is TriggeredManaAbility)
+            throw new InvalidOperationException("A triggered mana ability cannot use the stack (CR 605.4a).");
+        (ability as TriggeredAbility)?.NoteSourceWhenTriggered(waitsForTheStack: true);
         _pending.Add(ability);
-        return true;
     }
 
     /// <summary>
@@ -260,8 +264,8 @@ public class TriggerManager
         _pending.RemoveAll(t => ReferenceEquals(t.Controller, player));
         // Not _atOnceAfterResolution: the end of an "until" duration (CR 610.3)
         // is not an ability put on the stack, and it ends whoever has left.
-        foreach (var delayed in _abilities.OfType<DelayedTriggeredAbility>()
-                     .Where(a => ReferenceEquals(a.Controller, player)).ToList())
+        foreach (var delayed in _abilities.Where(a => a is DelayedTriggeredAbility
+            or TriggeredManaAbility { ExpiresAtCleanup: true }).Where(a => ReferenceEquals(a.Controller, player)).ToList())
         {
             RemoveAbility(delayed);
         }
@@ -270,19 +274,37 @@ public class TriggerManager
     /// <summary>The abilities that have triggered and are not on the stack yet,
     /// and the delayed ones still to trigger.</summary>
     internal IEnumerable<ITriggeredAbility> WaitingOrDelayed =>
-        _pending.Concat(_atOnceAfterResolution).Concat(_abilities.OfType<DelayedTriggeredAbility>());
+        _pending.Concat(_abilities.Where(a => a is DelayedTriggeredAbility or TriggeredManaAbility { ExpiresAtCleanup: true }));
 
     // CR 610.3 — "until" returns whose event happened during a resolution;
     // made once that object has finished resolving.
-    private readonly List<TriggeredAbility> _atOnceAfterResolution = new();
+    private readonly Queue<Action> _atOnceAfterResolution = new();
+
+    // Rule 610.3d. All returns caused by the same departure event are simultaneous,
+    // even when different sources held the cards or a copy ability was overwritten.
+    private void QueueReturns(IReadOnlyList<CardMovedEvent> moves)
+    {
+        Action? returns = null;
+        foreach (var move in moves)
+        {
+            if (move.LastKnown is not { ReturnsOnDeparture: { } release } departed) continue;
+            departed.ReturnsOnDeparture = null;
+            returns += release;
+        }
+        if (returns is null) return;
+        var owner = moves[0].Card.Owner;
+        _atOnceAfterResolution.Enqueue(() =>
+        {
+            using var together = ZoneService.SimultaneouslyIn(owner);
+            returns();
+        });
+    }
 
     private void MakeReturnsAfterResolution()
     {
         while (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null)
         {
-            var next = _atOnceAfterResolution[0];
-            _atOnceAfterResolution.RemoveAt(0);
-            next.ResolveAtOnce();
+            _atOnceAfterResolution.Dequeue()();
         }
     }
 
@@ -410,6 +432,32 @@ public class TriggerManager
     // CR 603.3b — registered abilities whose trigger condition is another
     // ability triggering: while there are none, an ability triggering is
     // evaluated against nothing.
+    internal bool HasManaAdded { get { AbilitiesSnapshot(); return _addedMana.Length != 0; } }
+
+    // When a reader can change a permanent's characteristics during the deposit,
+    // consider even currently suppressed listeners and all prospective controllers.
+    internal bool CouldStartManaChain(ValueObjects.ManaCounts output, bool tapped)
+    {
+        AbilitiesSnapshot();
+        return _addedMana.Length != 0 && ((tapped && _tappedMana.Length != 0) ||
+            _addedMana.Any(a => a.Chosen is { } color && output[color] != 0));
+    }
+
+    internal IReadOnlyList<ManaFiring> ManaFirings(ManaProduction tap)
+    {
+        AbilitiesSnapshot();
+        return _tappedMana.Length == 0 ? [] : _tappedMana.Where(ActiveMana).Select(a => a.Match(tap)).OfType<ManaFiring>().ToArray();
+    }
+
+    internal IReadOnlyList<ManaFiring> ManaFirings(ManaAddedEvent added)
+    {
+        AbilitiesSnapshot();
+        return _addedMana.Length == 0 ? [] : _addedMana.Where(ActiveMana).Select(a => a.Match(added)).OfType<ManaFiring>().ToArray();
+    }
+
+    private bool ActiveMana(TriggeredManaAbility a) => a.Active && !a.Controller.HasLost
+        && !_sourceSuppressions.Any(s => s.Suppressed(a));
+
     private int _onAnotherTriggering;
     private int _triggeringDepth;
     private const int MaxTriggeringDepth = 64;
@@ -465,7 +513,7 @@ public class TriggerManager
                 continue;
             }
 
-            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability.Source)))
+            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability)))
             {
                 RestoreEarlier();
                 continue;
@@ -494,7 +542,7 @@ public class TriggerManager
                 RestoreEarlier();
                 firing = copy;
             }
-            if (!Queue(firing, gameEvent)) continue;
+            Queue(firing);
 
             // CR 603.7 — a one-shot delayed trigger fires exactly once, so it
             // auto-unregisters here. A turn-scoped REPEATING delayed trigger
@@ -581,26 +629,25 @@ public class TriggerManager
     }
 
     /// <summary>
-    /// Evaluate state-change trigger conditions (Rule 603.2c). Called by
-    /// <see cref="Majik.Core.Rules.StateBasedActions"/> after each SBA pass.
-    /// Fires on the rising edge of each <see cref="StateChangeTriggerCondition"/>.
+    /// CR 603.8. A state trigger can fire again once its previous firing has left the stack.
+    /// Called by <see cref="Majik.Core.Rules.StateBasedActions"/> after each SBA pass.
     /// </summary>
     public void EvaluateStateChangeTriggers()
     {
         var snapshot = AbilitiesSnapshot();
         foreach (var ability in snapshot)
         {
-            if (ability.Condition is not StateChangeTriggerCondition sc)
+            if (ability is not TriggeredAbility state || state.Condition is not StateChangeTriggerCondition sc)
             {
                 continue;
             }
 
-            if (!sc.IsSatisfied())
+            if (!state.IsActiveFace() || IsUnresolved(state) || !sc.Holds())
             {
                 continue;
             }
 
-            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability.Source)))
+            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability)))
             {
                 continue;
             }
@@ -610,7 +657,7 @@ public class TriggerManager
                 continue;
             }
 
-            if (!Queue(ability)) continue;
+            Queue(ability);
         }
     }
 
@@ -891,6 +938,13 @@ public class TriggerManager
             if (_onAnotherTriggering > 0) EvaluateTriggers(e);
             return;
         }
+
+        // CR 610.3: a resolved exile ends when its source object leaves, independently
+        // of the abilities it had when the move was announced.
+        if (e is CardMovedEvent { Simultaneous: null, LastKnown.ReturnsOnDeparture: not null } single)
+            QueueReturns([single]);
+        else if (e is CardsMovedTogetherEvent batch)
+            QueueReturns(batch.Moves.Moves);
 
         // CR 610.3 — the resolving object has finished (StackObjectResolvedEvent
         // is announced after it): make the "until" returns it caused.

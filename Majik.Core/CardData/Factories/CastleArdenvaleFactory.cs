@@ -82,6 +82,7 @@ public static class CastleArdenvaleFactory
 
         // Non-basic Land — no supertype, no subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -122,7 +123,7 @@ public static class CastleArdenvaleFactory
             $"{CardName}: create a 1/1 white Human creature token",
             () =>
             {
-                var controller = land.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 // CR 111.4 — a 1/1 white Human creature token. Colour is
                 // stamped explicitly white (tokens have no mana cost to
                 // derive colour from). No ZoneService is wired in the

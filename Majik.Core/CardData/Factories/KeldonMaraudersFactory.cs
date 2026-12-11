@@ -124,6 +124,7 @@ public static class KeldonMaraudersFactory
 
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // Vanishing 2 — "This creature enters with two time counters on it" is a
         // replacement (CR 702.63a, 122.6, 614.1c), registered from the reminder
@@ -138,7 +139,7 @@ public static class KeldonMaraudersFactory
         // CR 603.3a (#4225): "you" is the resolving ability's controller.
         var upkeepEffect = Effect.WithContext(
             $"{CardName}: Vanishing — remove a time counter; sacrifice when last removed",
-            rc => PerformUpkeepTick(card, rc.You(card), zones: null));
+            rc => PerformUpkeepTick(abilitySource, rc.You(abilitySource), zones: null));
 
         var upkeepTrigger = new TriggeredAbility(
             source: card,
@@ -177,7 +178,7 @@ public static class KeldonMaraudersFactory
         var leavesTrigger = BuildDamageTrigger(
             card, owner,
             new EventTriggerCondition<CardMovedEvent>(
-                (e, _) => ReferenceEquals(e.Card, card)
+                (e, _) => ReferenceEquals(e.Card, abilitySource)
                           && e.FromZone == ZoneType.Battlefield),
             activeZones: new[]
             {
@@ -257,7 +258,7 @@ public static class KeldonMaraudersFactory
     /// so the resulting <see cref="CardMovedEvent"/> fires the
     /// leaves-the-battlefield damage trigger downstream.
     /// </summary>
-    public static void PerformUpkeepTick(Creature card, Player owner, ZoneService? zones)
+    public static void PerformUpkeepTick(Permanent card, Player owner, ZoneService? zones)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(owner);

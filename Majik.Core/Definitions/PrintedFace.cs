@@ -21,7 +21,13 @@ public sealed record PrintedFace(
     int? Power = null,
     int? Toughness = null,
     int? Loyalty = null,
-    Seq<ManaColor> ColorIndicator = default) : IDefinitionData
+    Seq<ManaColor> ColorIndicator = default,
+    string? TypeLine = null,
+    string? PrintedPower = null,
+    string? PrintedToughness = null,
+    int? Defense = null,
+    Seq<ManaColor>? PrintedColors = null,
+    string? OracleText = null) : IDefinitionData
 {
     /// <summary>The characteristics of the face as printed (CR 707.2): its colours are those
     /// of the mana symbols in its cost and of its colour indicator (CR 105.2, 202.2, 204).</summary>

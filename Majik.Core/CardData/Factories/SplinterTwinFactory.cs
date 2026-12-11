@@ -123,13 +123,14 @@ public static class SplinterTwinFactory
             Cost,
             supertypes: null,
             subtypes: new[] { CardSubtype.Aura });
+        Permanent source = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
         // CR 613.1f — "Enchanted creature has "{T}: Create a token …"".
         effects?.Register(AbilityEffects.AttachedHas(card, GrantedAbility.Activated(
             "{T}: Create a token that's a copy of this creature, except it has haste.",
-            bearer => BuildGrantedAbility(card, bearer, owner, zoneService, triggers, eventBus))));
+            bearer => BuildGrantedAbility(source, bearer, owner, zoneService, triggers, eventBus))));
 
         return card;
     }
@@ -157,7 +158,7 @@ public static class SplinterTwinFactory
     /// with haste. Exile token at next end step.</c>
     /// </summary>
     private static ActivatedAbility BuildGrantedAbility(
-        Enchantment aura,
+        Permanent aura,
         Permanent bearer,
         Player controller,
         ZoneService? zones,
@@ -170,9 +171,9 @@ public static class SplinterTwinFactory
             AdditionalCost.Tap(bearer),
         };
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: create a token copy of {bearer.Name} with haste, exile EOT",
-            rc =>
+            async rc =>
             {
                 var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
@@ -182,8 +183,9 @@ public static class SplinterTwinFactory
                 // creature may have changed controller (#5204).
                 var you = rc.You(bearer);
                 // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
-                var token = TokenFactory.CreateCopies(
-                    original, you, 1, ResolvingGame.Zones(rc, zones), new CopyExceptions(AddKeywords: ["Haste"]))[0];
+                var token = (await TokenFactory.CreateCopiesAsync(
+                    original, you, rc, 1, ResolvingGame.Zones(rc, zones), new CopyExceptions(AddKeywords: ["Haste"])).ConfigureAwait(false)).FirstOrDefault();
+                if (token is null) return;
 
                 // Haste applies — clear summoning sickness so the bot /
                 // tests observe the token as attack-ready immediately

@@ -73,6 +73,7 @@ public static class SubtletyFactory
             power: 3,
             toughness: 3,
             subtypes: new[] { CardSubtype.Elemental, CardSubtype.Incarnation });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -104,7 +105,7 @@ public static class SubtletyFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(
             "Subtlety — bounce target opponent's creature/planeswalker; that player looks at top of library and may put it on bottom",
@@ -116,7 +117,7 @@ public static class SubtletyFactory
 
                 var raw = chosen[0][0];
                 if (raw is not Permanent target) return;
-                if (ReferenceEquals(target, card)) return;
+                if (ReferenceEquals(target, abilitySource)) return;
                 if (target.Zone != ZoneType.Battlefield) return; // illegal at resolution
                 if (!(target.HasType(CardType.Creature) || target.HasType(CardType.Planeswalker))) return;
 
@@ -129,29 +130,13 @@ public static class SubtletyFactory
                 targetOwner.Zones.Hand.AddCard(target);
                 target.SetZone(ZoneType.Hand);
 
-                // CR 701.20 / CR 121.1 — "Then that player looks at the top
-                // card of their library and may put it on the bottom of
-                // their library." Implemented as a 1-card scry-style peek
-                // decision over `targetOwner`'s library: ToBottom = the
-                // "yes, put on bottom" branch; TopOrder = "leave on top"
-                // ("may" — default to top when no agent is registered).
-                var peeked = ScryAction.Peek(targetOwner, 1);
-                if (peeked.Count == 0) return; // empty library — nothing to look at.
-
-                ScryAction.ScryDecision decision;
-                if (ctx.Decisions.IsSeated(targetOwner))
-                {
-                    // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    decision = await ctx.Decisions.ScryAsync(targetOwner, ctx.Game, peeked).ConfigureAwait(false);
-                }
-                else
-                {
-                    // Pre-agent default — decline the "may", leave on top.
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: Array.Empty<ICard>(),
-                        TopOrder: peeked.ToList());
-                }
-                ScryAction.PutBack(targetOwner, 1, decision);
+                // This look is private to the owner. It carries no scry instruction (CR 701.22).
+                var seen = ScryAction.Peek(targetOwner, 1);
+                if (seen.Count == 0) return;
+                LookAt.Publish(EventBusRegistry.Get(targetOwner), targetOwner, targetOwner, ZoneType.Library, seen, CardName);
+                if (ctx.Decisions.IsSeated(targetOwner) && await ctx.Decisions.MayAsync(targetOwner, ctx.Game,
+                    $"Put {seen[0].Name} on the bottom of your library?", BotIntent.None, CardName, ctx.Ct).ConfigureAwait(false))
+                    ScryAction.PutBack(targetOwner, 1, new ScryAction.ScryDecision(seen, []));
             });
 
         etbTrigger = new TriggeredAbility(

@@ -1,3 +1,4 @@
+using Majik.TestSupport.Blocking;
 using Majik.Core.Decisions;
 using FluentAssertions;
 using Majik.Core.CardData.Factories;
@@ -56,7 +57,7 @@ public sealed class PaymentTests
         mountain.IsTapped.Should().BeFalse();
         Alice.ManaPool.Total.Should().Be(0);
 
-        var receipt = Payment.Execute(cost, plan!, Context);
+        var receipt = Payment.ExecuteAsync(cost, plan!, Context).Sync();
 
         receipt.Paid.Should().BeTrue();
         receipt.Spent.Should().HaveCount(2);
@@ -79,7 +80,7 @@ public sealed class PaymentTests
         check.IsValid.Should().BeFalse();
         check.Text.Should().Contain("does not pay");
 
-        var receipt = Payment.Execute(cost, plan, Context);
+        var receipt = Payment.ExecuteAsync(cost, plan, Context).Sync();
 
         receipt.Paid.Should().BeFalse();
         receipt.Check.IsValid.Should().BeFalse("the plan was judged before anything was paid");
@@ -147,7 +148,7 @@ public sealed class PaymentTests
         var plan = Payment.PlanWith(cost, Context, [red.Use]);
         Payment.Validate(cost, plan, Context).IsValid.Should().BeTrue();
 
-        var receipt = Payment.Execute(cost, plan, Context);
+        var receipt = Payment.ExecuteAsync(cost, plan, Context).Sync();
 
         receipt.Paid.Should().BeTrue();
         receipt.Spent.Single().Color.Should().Be(ManaColor.Red);
@@ -176,7 +177,7 @@ public sealed class PaymentTests
         var plan = new PaymentPlan([], [new UnitAssignment(spendTheRiderMana ? withRider : plain, CostSymbol.Generic)], []);
 
         Payment.Validate(cost, plan, Context).IsValid.Should().BeTrue();
-        var receipt = Payment.Execute(cost, plan, Context);
+        var receipt = Payment.ExecuteAsync(cost, plan, Context).Sync();
 
         receipt.Paid.Should().BeTrue();
         receipt.Spent.Should().Equal(spendTheRiderMana ? withRider : plain);

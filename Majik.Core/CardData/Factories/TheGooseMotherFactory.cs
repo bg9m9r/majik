@@ -157,6 +157,7 @@ public static class TheGooseMotherFactory
         // no abilities — Flying + the three triggers are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner, replacements);
+        Permanent abilitySource = card;
 
         card.SetController(owner);
 
@@ -206,14 +207,14 @@ public static class TheGooseMotherFactory
             rc =>
             {
                 // CR 400.7d / 608.2h — the X of the spell this Goose was.
-                var x = rc.SourceView(card).Cast.PendingCastX ?? 0;
+                var x = rc.SourceView(abilitySource).Cast.PendingCastX ?? 0;
                 var foodCount = (x + 1) / 2; // ceil(X / 2)
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 for (var i = 0; i < foodCount; i++)
                 {
                     TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zones));
                 }
-                if (!rc.SourceHasLeft(card)) card.ClearPendingCastX();
+                if (!rc.SourceHasLeft(abilitySource)) abilitySource.ClearPendingCastX();
             });
 
         var foodTrigger = new TriggeredAbility(
@@ -239,7 +240,7 @@ public static class TheGooseMotherFactory
             $"{CardName}: you may sacrifice a Food; if you do, draw a card",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 // CR 701.21a — "you may sacrifice a Food": the controller
                 // chooses which Food they control (whoever owns it), or none.
                 // No Food → nothing sacrificed → no draw (CR 608.2c).

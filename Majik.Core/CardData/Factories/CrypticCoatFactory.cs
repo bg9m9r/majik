@@ -114,6 +114,7 @@ public static class CrypticCoatFactory
             name: CardName,
             manaCost: PrintedManaCost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -134,7 +135,7 @@ public static class CrypticCoatFactory
             continuousEffects.Register(RuleEffects.StaticCant(
                 card,
                 CombatRestriction.CannotBeBlocked,
-                c => ReferenceEquals(card.AttachedTo, c)));
+                c => ReferenceEquals(abilitySource.AttachedTo, c)));
         }
 
         // --------------------------------------------------------------
@@ -146,7 +147,7 @@ public static class CrypticCoatFactory
             $"{CardName}: cloak top card, then attach (CR 702.168 / 301.5)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // CR 702.168 — cloak the top card of the controller's
                 // library. Empty library → clean no-op; nothing to attach.
@@ -154,7 +155,7 @@ public static class CrypticCoatFactory
                 if (cloaked is null) return;
 
                 // CR 301.5 — attach this Equipment to the cloaked creature.
-                card.AttachTo(cloaked);
+                abilitySource.AttachTo(cloaked);
             });
 
         var etbTrigger = new TriggeredAbility(
@@ -175,26 +176,26 @@ public static class CrypticCoatFactory
             ctx =>
             {
                 // CR 400.7 — "this Equipment" is the permanent the ability is of.
-                if (!ctx.SourceIsStillThatPermanent(card)) return;
+                if (!ctx.SourceIsStillThatPermanent(abilitySource)) return;
 
                 // CR 301.5e / 704.5q — an Equipment that leaves the
                 // battlefield detaches; detach first so the boost /
                 // unblockable grants stop applying.
-                if (card.AttachedTo != null)
+                if (abilitySource.AttachedTo != null)
                 {
-                    card.Unattach();
+                    abilitySource.Unattach();
                 }
 
-                var returnOwner = card.Owner ?? owner;
+                var returnOwner = abilitySource.Owner ?? owner;
                 if (capturedZones is not null)
                 {
-                    capturedZones.MoveCardTo(card, ZoneType.Hand, returnOwner);
+                    capturedZones.MoveCardTo(abilitySource, ZoneType.Hand, returnOwner);
                 }
                 else
                 {
-                    (card.Controller ?? returnOwner).Zones.Battlefield.RemoveCard(card);
-                    returnOwner.Zones.Hand.AddCard(card);
-                    card.SetZone(ZoneType.Hand);
+                    (abilitySource.Controller ?? returnOwner).Zones.Battlefield.RemoveCard(abilitySource);
+                    returnOwner.Zones.Hand.AddCard(abilitySource);
+                    abilitySource.SetZone(ZoneType.Hand);
                 }
             });
 

@@ -96,6 +96,7 @@ public static class SulfuricVortexFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Enchantment(CardName, PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -128,7 +129,7 @@ public static class SulfuricVortexFactory
                 upkeepPlayer = null;
                 if (target == null) return;
                 if (target.HasLost) return;
-                Majik.Core.Primitives.Fx.DealDamageFrom(card, target, UpkeepDamage); // #3991
+                Majik.Core.Primitives.Fx.DealDamageFrom(abilitySource, target, UpkeepDamage); // #3991
             });
 
         var upkeepTrigger = new TriggeredAbility(

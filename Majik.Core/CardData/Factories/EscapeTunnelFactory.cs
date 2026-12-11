@@ -119,7 +119,7 @@ public static class EscapeTunnelFactory
     // {T}, Sacrifice this land: tutor a basic land -> battlefield tapped,
     // then shuffle.
     // ----------------------------------------------------------------------
-    private static void AddFetchAbility(Land land, Player owner)
+    private static void AddFetchAbility(Permanent land, Player owner)
     {
         ActivatedAbility? fetchAbility = null;
         var fetchEffect = new Effect(

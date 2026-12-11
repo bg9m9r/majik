@@ -123,6 +123,7 @@ public static class SpellQuellerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Spirit });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -176,7 +177,7 @@ public static class SpellQuellerFactory
                 if (!OracleSpellBinder.CounterSpell(liveStack, spell, ZoneType.Exile)) return;
 
                 // CR 607.2a — linked to the leave ability.
-                ctx.RecordExiledWith(card, targetCard);
+                ctx.RecordExiledWith(abilitySource, targetCard);
             });
 
         etb = new TriggeredAbility(
@@ -209,7 +210,7 @@ public static class SpellQuellerFactory
         // with a CastFromExileAlternativeCost (mirrors Cascade — CR 702.85a).
         // ----------------------------------------------------------------
         var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card)
+            (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 
         var ltbEffect = Effect.WithContext(
@@ -218,7 +219,7 @@ public static class SpellQuellerFactory
             {
                 // CR 607.2a — the card this object exiled; none once it has
                 // moved out of exile (CR 400.7).
-                var exiled = rc.ExiledWith(card).FirstOrDefault();
+                var exiled = rc.ExiledWith(abilitySource).FirstOrDefault();
                 if (exiled != null) onExiledCardReleased?.Invoke(exiled);
             });
 

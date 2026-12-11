@@ -1,6 +1,10 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardData.Parsing;
+using Majik.Core.CardText;
+using Majik.Core.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Game;
@@ -45,8 +49,10 @@ public static class PrintedStructure
     /// <param name="FacesNotBuilt">Names of the faces the card data prints that the built card does not carry.</param>
     public sealed record Result(string Card, IReadOnlyList<string> Differences, IReadOnlyList<string> FacesNotBuilt)
     {
+        public IReadOnlyList<string> UnreadParagraphs { get; init; } = [];
+
         /// <summary>Every face is built and equal to the card data.</summary>
-        public bool IsProved => Differences.Count == 0 && FacesNotBuilt.Count == 0;
+        public bool IsProved => Differences.Count == 0 && FacesNotBuilt.Count == 0 && UnreadParagraphs.Count == 0;
     }
 
     private static readonly Lazy<IReadOnlyDictionary<string, Result>> Pool = new(CompareThePool);
@@ -59,9 +65,9 @@ public static class PrintedStructure
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> Differences() =>
         Results().Values.Where(r => r.Differences.Count > 0).ToDictionary(r => r.Card, r => r.Differences, StringComparer.Ordinal);
 
-    /// <summary>The cards whose built card lacks a face the card data prints.</summary>
+    /// <summary>The ledger of missing physical faces and incomplete printed permanent faces.</summary>
     public static IReadOnlyList<string> FacesNotBuilt() =>
-        Results().Values.Where(r => r.FacesNotBuilt.Count > 0).Select(r => r.Card).OrderBy(c => c, StringComparer.Ordinal).ToList();
+        Results().Values.Where(r => r.FacesNotBuilt.Count > 0 || r.UnreadParagraphs.Count > 0).Select(r => r.Card).OrderBy(c => c, StringComparer.Ordinal).ToList();
 
     /// <summary>Cards whose built card differs from the card data in a way that is not yet fixed: one entry
     /// for each, sorted by name, each value starting with its open item. They are not proved. The list only
@@ -91,6 +97,7 @@ public static class PrintedStructure
         if (r.IsProved) return null;
         if (KnownDifferences.TryGetValue(row, out var known)) return known;
         if (r.Differences.Count > 0) return $"no item names: {string.Join("; ", r.Differences)}";
+        if (r.UnreadParagraphs.Count > 0) return $"#5418 unread face text: {string.Join("; ", r.UnreadParagraphs)}";
         return FacesNotBuiltItem;
     }
 
@@ -105,7 +112,9 @@ public static class PrintedStructure
         {
             var repo = EmbeddedCardRepository.Shared;
             var results = new Dictionary<string, Result>(StringComparer.Ordinal);
-            foreach (var chunk in repo.Search(null, implementedOnly: false, limit: int.MaxValue).Chunk(2000))
+            var pool = repo.Search(null, implementedOnly: false, limit: int.MaxValue);
+            var oracleRows = pool.Where(row => row.Layout != "reversible_card").ToLookup(row => row.OracleId);
+            foreach (var chunk in pool.Chunk(2000))
             {
                 // The cards as a player's game builds them: one card for each shell in the library, in deck order.
                 var shells = chunk.Select(DeckCardShellBuilder.Build).ToList();
@@ -119,7 +128,13 @@ public static class PrintedStructure
                 if (built.Count != chunk.Length)
                     throw new InvalidOperationException($"The pool check built {built.Count} cards for {chunk.Length} names.");
                 for (var i = 0; i < chunk.Length; i++)
-                    results[chunk[i].Name] = Compare(chunk[i], built[i], facade.Seats[0]);
+                {
+                    var row = chunk[i];
+                    var canonical = row.Layout == "reversible_card" ? oracleRows[row.OracleId].Single() : row;
+                    var runtime = Compare(row, built[i], facade.Seats[0]);
+                    var physical = ComparePrint(canonical, (built[i] as Card)?.PrintedDefinition);
+                    results.Add(row.Name, runtime with { Differences = [.. runtime.Differences, .. physical] });
+                }
             }
             return (IReadOnlyDictionary<string, Result>)results;
         }).GetAwaiter().GetResult();
@@ -142,10 +157,136 @@ public static class PrintedStructure
                 notBuilt.Add(expected.Name);
                 continue;
             }
-            foreach (var d in Diff(expected, match))
+            // The discrepant Regent printing's positions map to an ordinary Dragon and its Omen.
+            // The raw printing is checked independently. Rules characteristics follow the canonical face.
+            var canonical = row.CanonicalRow is { Faces.Count: > 1 } alias
+                ? ExpectedFaces(alias).Single(f => f.Name == expected.Name) : expected;
+            foreach (var d in Diff(canonical, match))
                 differences.Add($"{expected.Name}: {d}");
         }
-        return new Result(row.Name, differences, notBuilt.Distinct(StringComparer.Ordinal).ToList());
+        var unread = new List<string>();
+        if (row.Layout is "transform" or "flip" && row.Faces.Count > 1)
+        {
+            var definition = (built as Card)?.Definition;
+            var record = CardRecords.All.GetValueOrDefault(row.Name);
+            var proved = record?.TextHash == CardRecords.TextHash(row)
+                ? record.Lines.Where(line => line.IsProved).ToDictionary(line => line.Line) : null;
+            var number = 0;
+            for (var ordinal = 0; ordinal < row.Faces.Count; ordinal++)
+            {
+                var face = row.Faces[ordinal];
+                var matchesFace = definition is not null && definition.Layout == Layouts.FromSeed(row.Layout) && ordinal < definition.Faces.Count
+                    && definition.Faces[ordinal].Printed.Name == face.Name;
+                foreach (var line in CardText.LineSplitter.Lines(face.OracleText, face: face.Name))
+                {
+                    number++;
+                    if (proved?.GetValueOrDefault(number)?.Text == line.RecordText) continue;
+                    var registrations = matchesFace && built is Card card
+                        ? card.PrintedAbilitiesOnFace(ordinal, new FaceParagraph(line.Number, line.Text)).ToList() : [];
+                    if (matchesFace && built is Card permanent && permanent.BattlefieldRegistrationsMade.Any(entry =>
+                        entry.FaceOrdinal == ordinal && entry.PrintedFrame?.SourceParagraph == new FaceParagraph(line.Number, line.Text)))
+                        continue;
+                    var rest = UnreadText(line.Text, face, registrations, row.Layout == "flip");
+                    if (rest is not null) unread.Add($"{face.Name} [{line.Number}]: {rest}");
+                }
+            }
+        }
+        return new Result(row.Name, differences, notBuilt.Distinct(StringComparer.Ordinal).ToList())
+        {
+            UnreadParagraphs = unread,
+        };
+    }
+
+    // CR 113.2c, 602.1. Compare the installed objects with the whole printed instruction.
+    // A closure or a display label cannot tell us which costs, effects or riders it implements.
+    private static string? UnreadText(string line, CardEntityFace face, List<IAbility> registrations, bool flip)
+    {
+        if (registrations.Count == 0) return line;
+        var keywords = PrintedKeywordLines.Parse(line);
+        if (keywords.Count > 0)
+        {
+            var missing = new List<string>();
+            foreach (var keyword in keywords)
+            {
+                var marker = registrations.OfType<KeywordAbility>().FirstOrDefault(m =>
+                    m.Keyword == keyword.Name && m.Parameter == keyword.Parameter && m.Arg == keyword.Arg);
+                if (marker is not null && (KeywordMarkers.IsReadFromMarker(marker.Keyword)
+                    || marker.Keyword is "Daybound" or "Nightbound" or "Devoid"))
+                    registrations.Remove(marker);
+                else
+                {
+                    var start = line.IndexOf(keyword.Printed, StringComparison.OrdinalIgnoreCase);
+                    missing.Add(start >= 0 ? line.Substring(start, keyword.Printed.Length) : keyword.Printed);
+                }
+            }
+            return missing.Count == 0 ? null : missing.Count == keywords.Count ? line : string.Join(", ", missing);
+        }
+
+        var printed = new CardEntity { Name = face.Name, TypeLine = face.TypeLine ?? "Creature" };
+        if (flip)
+        {
+            var frames = PrintedFlipFaces.ReadLine(line, printed).ToList();
+            if (frames.OfType<OracleTriggeredAbilityBinder.PrintedDiesTrigger>()
+                    .Any(frame => frame.EffectText == OracleTriggeredAbilityBinder.ReturnFlipped.Wording) &&
+                registrations.OfType<TriggeredAbility>().Any(a => a.Effects is [OracleTriggeredAbilityBinder.ReturnFlipped])) return null;
+            if (registrations.OfType<TriggeredAbility>().Any(ability => ability.Effects is [PrintedFlipFaces.BoundTrigger bound]
+                    && frames.Contains(bound.Frame with { SourceParagraph = null }))) return null;
+            if (registrations.OfType<ActivatedAbility>().Any(ability => ability.Definition is ActivatedAbilityDef definition
+                    && ability.Effects is [ActivatedAbilityDef.BoundEffect bound] && bound.Node == definition.Effect
+                    && ability.Costs.Count == definition.Costs.Count && ability.IsSorcerySpeed == definition.Timing.SorcerySpeed
+                    && frames.OfType<PrintedTransformCreatureFaces.PrintedActivation>().Any(frame => frame.Ability == definition))) return null;
+            return line;
+        }
+
+        foreach (var ability in registrations.OfType<ActivatedAbility>())
+        {
+            if (ability.Definition is not ActivatedAbilityDef node
+                || ability.Effects is not [ActivatedAbilityDef.BoundEffect bound]
+                || bound.Node != node.Effect || ability.Costs.Count != node.Costs.Count
+                || ability.IsSorcerySpeed != node.Timing.SorcerySpeed) continue;
+            if (node == Grammar.Engine.ReadLine<ActivatedAbilityDef>(line, printed, out _)) return null;
+            if (node is { Costs: [CostDef.Mana mana], Effect: EffectDef.TransformSelf, Targets.Count: 0 }
+                && node.Timing == TimingDef.AnyTime
+                && SelfReference.Normalise(line, printed) == $"{mana.Cost}: Transform ~.") return null;
+        }
+        var outputs = OracleManaBinder.ReadUnrestrictedTapManaLine(line);
+        if (outputs.Count > 0 && registrations.OfType<ManaAbility>()
+            .Where(a => a.TapsAsCost && !a.IsDynamic && !a.HasAdditionalCost)
+            .Select(a => a.ManaGenerated).OrderBy(m => m.ToBraceString(), StringComparer.Ordinal)
+            .SequenceEqual(outputs.OrderBy(m => m.ToBraceString(), StringComparer.Ordinal))) return null;
+        return line;
+    }
+
+    // Independent of the compiler: compare the record on the returned instance, in seed order.
+    // The runtime comparison above separately guards what the existing rules paths actually use.
+    public static IEnumerable<string> ComparePrint(CardEntity row, Majik.Core.Definitions.CardDefinition? print)
+    {
+        if (print is null || print.DefinitionKey != row.OracleId || print.Name != row.Name)
+        {
+            yield return $"physical definition missing or replaced for {row.Name} ({row.OracleId})";
+            yield break;
+        }
+        IReadOnlyList<CardEntityFace> expected = row.Faces.Count > 0 ? row.Faces :
+            [new(row.Name, row.ManaCost, row.TypeLine, row.OracleText, row.Power, row.Toughness,
+                 row.Loyalty, string.IsNullOrEmpty(row.PrintedColorsJson) ? null : JsonSerializer.Deserialize<string[]>(row.PrintedColorsJson),
+                 row.ColorIndicator, row.Defense)];
+        if (print.Faces.Count != expected.Count)
+        {
+            yield return $"physical face count {print.Faces.Count}, expected {expected.Count}";
+            yield break;
+        }
+        for (var i = 0; i < expected.Count; i++)
+        {
+            var face = print.Faces[i].Printed;
+            var seed = expected[i];
+            var colors = face.PrintedColors?.Select(ColourLetter);
+            if (face.Name != seed.Name || face.ManaCost != (seed.ManaCost ?? "") || face.TypeLine != seed.TypeLine
+                || face.PrintedPower != seed.Power || face.PrintedToughness != seed.Toughness
+                || face.Loyalty != seed.Loyalty || face.Defense != seed.Defense || face.OracleText != seed.OracleText
+                || !face.ColorIndicator.Select(ColourLetter).SequenceEqual(seed.ColorIndicator ?? [])
+                || (colors is null) != (seed.Colors is null) || !(colors ?? []).SequenceEqual(seed.Colors ?? []))
+                yield return $"physical face {i} ({seed.Name}) differs from its seed record";
+        }
     }
 
     private static IEnumerable<string> Diff(FaceChars expected, FaceChars built)
@@ -238,6 +379,16 @@ public static class PrintedStructure
                 Ordered(ColoursOf(Normalise(adventure.ManaCost.ToBraceString()))), [], [adventure.AdventureType.ToString()], ["Adventure"], "", "", ""));
         if (c.MdfcState?.CastableBackFace is { } back)
             faces.Add(OfCard(back.BuildCard(owner ?? throw new ArgumentNullException(nameof(owner), "a modal double-faced card's back face is built for an owner"))));
+        if (c.Definition is { Layout: Layout.Flip, Faces.Count: 2 } flip)
+        {
+            var alternate = flip.Faces[1].Printed;
+            faces.Add(new(alternate.Name, Normalise(alternate.ManaCost),
+                Ordered((alternate.PrintedColors ?? new Seq<Majik.Core.ValueObjects.ManaColor>(alternate.ToCharacteristics().Colors)).Select(ColourLetter)),
+                alternate.Supertypes.Select(s => s.ToString()).Order(StringComparer.Ordinal).ToArray(),
+                alternate.Types.Select(t => t.ToString()).Order(StringComparer.Ordinal).ToArray(),
+                alternate.Subtypes.Select(s => Label(s.ToString())).Order(StringComparer.Ordinal).ToArray(),
+                alternate.PrintedPower ?? "", alternate.PrintedToughness ?? "", alternate.Loyalty?.ToString() ?? ""));
+        }
         if (c.MdfcState?.BackFaceCharacteristics is { } transformed)
             faces.Add(OfBack(transformed));
         return faces;

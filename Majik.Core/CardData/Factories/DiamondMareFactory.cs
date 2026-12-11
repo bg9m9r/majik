@@ -111,6 +111,7 @@ public static class DiamondMareFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         // CR 614.12 — one shared per-card choice holder seeded to the supplied
         // colour. The cast trigger reads it LIVE, and the overlay
@@ -131,7 +132,7 @@ public static class DiamondMareFactory
             // the card's current controller at evaluation time (owner is a safe
             // fallback because Diamond Mare cannot change controller in any
             // printed effect).
-            var liveController = card.Controller ?? owner;
+            var liveController = abilitySource.Controller ?? owner;
             if (!ReferenceEquals(e.Spell.Controller, liveController)) return false;
 
             // CR 105 / 202.2 — "of the chosen color": the cast spell's colour set
@@ -145,7 +146,7 @@ public static class DiamondMareFactory
             $"{CardName}: gain {LifeGain} life (whenever you cast a spell of the chosen color)",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.GainLife(controller, LifeGain);
             });
 

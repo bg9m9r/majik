@@ -126,14 +126,14 @@ public static class GoblinSledderFactory
 /// </summary>
 public sealed class SacrificeAGoblinCost : SacrificeFilteredCost, IRebindableCost
 {
-    private readonly Creature _self;
+    private readonly Permanent _self;
     private readonly Player _controller;
 
-    public Creature Self => _self;
+    public Permanent Self => _self;
 
     public new Creature? Sacrificed => base.Sacrificed as Creature;
 
-    public SacrificeAGoblinCost(Creature self, Player controller)
+    public SacrificeAGoblinCost(Permanent self, Player controller)
         : base(p => p.IsEffectivelyCreature() && p.HasSubtype(CardSubtype.Goblin), "Sacrifice a Goblin")
     {
         _self = self ?? throw new ArgumentNullException(nameof(self));
@@ -144,7 +144,7 @@ public sealed class SacrificeAGoblinCost : SacrificeFilteredCost, IRebindableCos
     ICost IRebindableCost.RebindTo(object oldSource, object newSource)
     {
         if (!ReferenceEquals(oldSource, _self)) return this;
-        if (newSource is not Creature newSelf) return this;
+        if (newSource is not Permanent newSelf) return this;
         return new SacrificeAGoblinCost(newSelf, newSelf.Controller ?? _controller);
     }
 }

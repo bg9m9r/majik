@@ -90,11 +90,12 @@ public static class GrafdiggersCageFactory
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var cage = Create(ctx.Owner, replacementBus: null, eventBus: null);
+        Permanent source = cage;
         // #4415 — both lines (CR 611.3a): the lifecycle holds the creature
         // replacement and the "can't cast from graveyards or libraries" block.
         ctx.RestrictCastingWhileOnBattlefield(cage, () =>
         {
-            var lifecycle = new GrafdiggersCageStaticEffect(cage, ctx.Services.Replacements, ctx.Services.EventBus);
+            var lifecycle = new GrafdiggersCageStaticEffect(source, ctx.Services.Replacements, ctx.Services.EventBus);
             lifecycle.Attach();
             return lifecycle.Detach;
         });

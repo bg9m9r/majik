@@ -120,7 +120,7 @@ public static class BloodhallPriestFactory
     /// would be put on the stack and on resolution.
     /// </summary>
     private static TriggeredAbility BuildDamageTrigger(
-        Creature card, Player owner, ITriggerCondition condition, string label)
+        Permanent card, Player owner, ITriggerCondition condition, string label)
     {
         TriggeredAbility? ability = null;
 

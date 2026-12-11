@@ -117,6 +117,7 @@ public static class SaffiEriksdotterFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Human, CardSubtype.Scout });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -188,7 +189,7 @@ public static class SaffiEriksdotterFactory
                     });
 
                 var delayed = new DelayedTriggeredAbility(
-                    source: card,
+                    source: abilitySource,
                     controller: owner,
                     about: saved,
                     condition: new EventTriggerCondition<CardMovedEvent>(

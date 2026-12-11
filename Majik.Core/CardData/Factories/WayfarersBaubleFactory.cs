@@ -86,6 +86,7 @@ public static class WayfarersBaubleFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var bauble = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = bauble;
         bauble.SetOwner(owner);
         bauble.SetController(owner);
 
@@ -100,8 +101,8 @@ public static class WayfarersBaubleFactory
             $"{CardName}: sac self + tutor basic land -> battlefield tapped",
             async ctx =>
             {
-                var controller = bauble.Controller ?? owner;
-                SacrificeSelf(bauble, owner, ResolvingGame.EventBus(ctx, eventBus));
+                var controller = abilitySource.Controller ?? owner;
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -134,7 +135,7 @@ public static class WayfarersBaubleFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the bauble, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Artifact bauble, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent bauble, Player owner, IEventBus? eventBus)
     {
         if (bauble.Zone != ZoneType.Battlefield) return;
 

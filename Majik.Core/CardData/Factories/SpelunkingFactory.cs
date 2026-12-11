@@ -133,6 +133,7 @@ public static class SpelunkingFactory
         // on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Enchantment)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB trigger — CR 603.6a.
@@ -141,13 +142,13 @@ public static class SpelunkingFactory
         //    onto the battlefield this way, you gain 4 life."
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = new Effect(
             $"{CardName}: draw a card, then you may put a land from hand onto the battlefield (Cave => gain {CaveLifeGain} life).",
             async ctx =>
             {
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // CR 121.1 — "draw a card." Empty library stamps the CR 704.5b
                 // pending-loss flag via Fx.DrawCards (no throw). Runs FIRST so

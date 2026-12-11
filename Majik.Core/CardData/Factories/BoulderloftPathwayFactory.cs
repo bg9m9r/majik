@@ -68,7 +68,7 @@ public static class BoulderloftPathwayFactory
         // face (Boulderloft Pathway is the back face that actually exists on
         // the battlefield). Mirrors AgadeemTheUndercryptFactory.
         var mdfc = new MdfcState(FrontName, CardName);
-        mdfc.Transform();
+        mdfc.TurnBackFaceUpToEnter();
         land.MdfcState = mdfc;
 
         return land;

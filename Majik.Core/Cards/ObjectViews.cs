@@ -43,10 +43,11 @@ public sealed class ObjectSnapshot : IObjectView
     private readonly CastStamps _cast;
     private readonly ChoiceSlots _choices;
 
-    internal ObjectSnapshot(ObjectRef reference, Card card, ZoneType zone, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Players.Player? controller = null)
+    internal ObjectSnapshot(ObjectRef reference, Card card, ZoneType zone, ZoneType to, PermanentState? status, CastStamps? cast, ChoiceSlots? choices, Players.Player? controller = null, Effects.CopyEffects.Snapshot? copiable = null)
     {
         Ref = reference;
         Controller = controller;
+        Copiable = copiable;
         _card = card;
         Zone = zone;
         MovedTo = to;
@@ -69,6 +70,8 @@ public sealed class ObjectSnapshot : IObjectView
     /// (or the stack), before the move gave it back to its owner.</summary>
     internal Players.Player? Controller { get; }
 
+    internal Effects.CopyEffects.Snapshot? Copiable { get; }
+
     public int Power => Status.Power ?? CurrentObjectView.PowerOf(_card);
 
     public int Toughness => Status.Toughness ?? CurrentObjectView.ToughnessOf(_card);
@@ -82,15 +85,16 @@ public sealed class ObjectSnapshot : IObjectView
     /// face-down permanent that left the battlefield, the face-down object
     /// (CR 708.9: a 2/2 with no name), not the card it represented.</summary>
     internal ObjectSnapshot CopyFor(
-        Func<Card, Card> copyOf, IReadOnlyDictionary<Players.Player, Players.Player> players)
+        Func<Card, Card> copyOf, IReadOnlyDictionary<Players.Player, Players.Player> players, Simulation.SimRebinder rebinder)
     {
         var card = copyOf(_card);
         var status = Status.CopyFor(card as Permanent);
-        status.RelinkFrom(Status, copyOf);
+        status.RelinkFrom(Status, copyOf, players);
         var choices = _choices.Copy();
         if (choices.Player is { } chosen && players.TryGetValue(chosen, out var cloned)) choices.Player = cloned;
         return new ObjectSnapshot(Ref, card, Zone, MovedTo, status, _cast.Copy(), choices,
-            Controller is { } was && players.TryGetValue(was, out var copied) ? copied : null);
+            Controller is { } was && players.TryGetValue(was, out var copied) ? copied : null,
+            (Effects.CopyEffects.Snapshot?)rebinder.Rebind(Copiable));
     }
 }
 
@@ -152,6 +156,15 @@ internal static class ObjectViews
         if (reference is not { } named || named.CardId != card.Ref.CardId) return new UnnamedObjectView(card);
         if (named == card.Ref) return new CurrentObjectView(card);
         return card.Memory?.Of(named) is { } gone ? gone : new CurrentObjectView(card);
+    }
+
+    // Rules 208.3, 608.2h. A missing P/T cannot win a comparison, on a
+    // current permanent or in the last known information for a named object.
+    internal static (int? Power, int? Toughness) CreatureBodyOf(Card card, ObjectRef? reference)
+    {
+        if (Of(card, reference) is ObjectSnapshot snapshot)
+            return (snapshot.Status.Power, snapshot.Status.Toughness);
+        return card is Permanent permanent ? permanent.CurrentCreatureBody() : (null, null);
     }
 
     /// <summary>"if at least N mana of a colour was spent to cast it".</summary>

@@ -1,0 +1,1 @@
+namespace Majik.Core.Cards { public class Permanent { } public class Creature : Permanent { } }

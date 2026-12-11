@@ -156,7 +156,10 @@ public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
                 unchecked_[e.Name] = "not built by its name or its front face's";
                 continue;
             }
-            var faces = (e.ManaCost ?? "").Split(" // ");
+            var faces = e.Print is { Layout: Majik.Core.Definitions.Layout.Transform, Faces.Count: 2 } print
+                && !Unchecked.ContainsKey(e.Name)
+                ? print.Faces.Select(face => face.Printed.ManaCost).ToArray()
+                : (e.ManaCost ?? "").Split(" // ");
             var problems = CheckFaces(card, e, names, faces);
             if (problems is null)
             {
@@ -201,6 +204,12 @@ public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
             }
             // A card with no cost (a land, Living End) is built with none (CR 202.1b).
             Check("cost", c?.SplitSpec is { } whole ? whole.FusedCost.ToBraceString() : card.ManaCost, faces[0]);
+            return problems;
+        }
+        if (c is not null && Majik.Core.Definitions.SelectedFaces.Physical(c) is { IsRoom: true } room)
+        {
+            Check(names[0], room.Definition.Faces[0].Printed.ManaCost, faces[0]);
+            Check(names[1], room.Definition.Faces[1].Printed.ManaCost, faces[1]);
             return problems;
         }
         if (c?.SplitSpec is { } split)
@@ -309,7 +318,9 @@ public sealed class PrintedCostsGuardTests(ITestOutputHelper output)
             if (!composite && card is Planeswalker w && e.Loyalty is int loyalty && w.StartingLoyalty != loyalty)
                 diffs.Add($"loyalty {w.StartingLoyalty} vs {loyalty}");
             var colours = CardColors.GetColors(card);
-            var printedColours = CardColors.ParseScryfallColors(e.Colors);
+            var printedColours = e.Print is { Layout: Majik.Core.Definitions.Layout.Transform, Faces.Count: 2 } print
+                ? print.Faces[0].Printed.ToCharacteristics().Colors.ToArray()
+                : CardColors.ParseScryfallColors(e.Colors);
             if (!colours.SetEquals(printedColours))
                 diffs.Add($"colours [{string.Join(" ", colours.OrderBy(x => x))}] vs [{string.Join(" ", printedColours.OrderBy(x => x))}]");
 

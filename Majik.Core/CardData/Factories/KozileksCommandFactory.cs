@@ -223,34 +223,9 @@ public static class KozileksCommandFactory
                 var target = ResolveTargetPlayer(p, ModeScryDraw, resolver);
                 if (target == null) return;
 
-                // CR 701.20 — Scry X. Agent partitions bottom/top when
-                // registered; pre-agent default sends peeked cards to the
-                // bottom (matches ReadTheBonesFactory).
-                if (x > 0)
-                {
-                    var peeked = ScryAction.Peek(target, x);
-                    if (!ScryAction.NothingToSee(target, x, peeked))
-                    {
-                        ScryAction.ScryDecision decision;
-                        if (rc.Decisions.IsSeated(target))
-                        {
-                            decision = await rc.Decisions.ScryAsync(target, null, peeked)
-                                .ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            decision = new ScryAction.ScryDecision(
-                                ToBottom: peeked.ToList(),
-                                TopOrder: Array.Empty<ICard>());
-                        }
-                        ScryAction.Apply(target, x, decision);
-                    }
-                }
-
-                // CR 121.1 — draw a card (always, even if X = 0). Routed
-                // through Fx.DrawCards so the replacement bus gets a shot and
-                // empty-library stamps the SBA loss flag (CR 704.5b).
-                Fx.DrawCards(target, 1);
+                await ScryAction.RunAsync(target, x, rc).ConfigureAwait(false);
+                // CR 608.2c: the printed draw follows even at X = 0.
+                await Fx.DrawCardsAsync(target, 1, rc).ConfigureAwait(false);
             });
 
     private static IEffect BuildExileCreatureEffect(

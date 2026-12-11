@@ -103,6 +103,7 @@ public static class NykthosShrineToNyxFactory
         }
 
         var land = Create(owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {2}, {T}: Choose a color. Add an amount of mana of that color
@@ -118,7 +119,7 @@ public static class NykthosShrineToNyxFactory
             manaGenerator: () => BuildColorMana(
                 chosenColor, ComputeDevotionToColor(owner, chosenColor)),
             canActivateCheck: () =>
-                !land.IsTapped
+                !abilitySource.IsTapped
                 && owner.ManaPool.CanPay(TapAdditionalCost),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 

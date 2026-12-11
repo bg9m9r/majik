@@ -19,13 +19,6 @@ namespace Majik.Core.CardData.Factories;
 ///    When Conclave Tribunal enters, exile target nonland permanent an
 ///    opponent controls until Conclave Tribunal leaves the battlefield."
 ///
-/// Conclave Tribunal is Banishing Light with Convoke stapled on (the
-/// printed mana cost is {4}{W} but the Convoke alt cost typically lands
-/// it at {W} + four taps in a wide token deck). The ETB exile + LTB
-/// return shape is identical — see
-/// <see cref="BanishingLightFactory.WireExileEnchantmentTriggers"/> for
-/// the shared closure.
-///
 /// ## Implemented (v1)
 /// - <b>Enchantment {4}{W}</b>. Owner / controller wired.
 /// - <b>Convoke keyword marker</b> (CR 702.51) — same inline
@@ -35,9 +28,8 @@ namespace Majik.Core.CardData.Factories;
 ///   surfaced via <see cref="ConvokeAdditionalCost"/> (built on demand
 ///   by <see cref="BuildAdditionalCost"/>) — caller threads it through
 ///   the cast flow's <c>additionalCosts</c> parameter.
-/// - <b>ETB triggered ability</b> + <b>LTB triggered ability</b>:
-///   identical to Banishing Light (delegated to
-///   <see cref="BanishingLightFactory.WireExileEnchantmentTriggers"/>).
+/// The enters ability exiles its target until this permanent leaves. The card returns
+/// immediately under its owner's control (CR 610.3, 610.3c).
 ///
 /// ## Deferred (v1 gaps)
 /// - Same Convoke-flow gaps documented on <see cref="ChordOfCallingFactory"/>:
@@ -56,18 +48,13 @@ public static class ConclaveTribunalFactory
         CardDefinitionLoader.FromEmbeddedResource(Slug);
 
     /// <summary>
-    /// Construct Conclave Tribunal with no runtime services. Convoke
-    /// marker + ETB / LTB triggers are attached. Suitable for shape /
-    /// dispatcher tests.
+    /// Build Conclave Tribunal with convoke and its enters ability.
     /// </summary>
     public static Enchantment Create(Player owner) =>
         Create(owner, eventBus: null, triggers: null);
 
     /// <summary>
-    /// Construct Conclave Tribunal with optional runtime services. When
-    /// <paramref name="triggers"/> is supplied, both ETB and LTB
-    /// abilities are registered so the bus drives them via
-    /// <see cref="CardMovedEvent"/>.
+    /// Register the enters ability with <paramref name="triggers"/> when supplied.
     /// </summary>
     public static Enchantment Create(
         Player owner,
@@ -92,11 +79,7 @@ public static class ConclaveTribunalFactory
         // Chord of Calling.
         card.AddAbility(new KeywordAbility("Convoke", card, owner));
 
-        // ETB exile + LTB return — now sourced from the declarative
-        // exile_until_leaves verb (conclave-tribunal.json), identical shape to
-        // Banishing Light. The verb attached both linked abilities at build
-        // time; register them with a live TriggerManager (same posture as
-        // OblivionRingFactory).
+        // Register the enters ability built from the card definition.
         if (triggers != null)
         {
             foreach (var ability in card.Abilities.OfType<ITriggeredAbility>())

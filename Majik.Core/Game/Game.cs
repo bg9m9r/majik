@@ -20,6 +20,7 @@ public sealed partial class Game
     internal Game(IReadOnlyList<Player> players, GameServices services, GameOptions options, ILogicalClock? clock = null)
     {
         Players = players;
+        DayNight.Changed = () => Keywords.DayboundNightbound.Reconcile(this, designationChanged: true);
         Services = services;
         Options = options;
         PlayersAsSetUp = players;
@@ -33,6 +34,8 @@ public sealed partial class Game
 
     /// <summary>The seated players, in seat order (not turn order).</summary>
     public IReadOnlyList<Player> Players { get; }
+
+    public DayNightState DayNight { get; } = new();
 
     /// <summary>The players in the order the setup listed their seats: the
     /// same as <see cref="Players"/> unless the seating was drawn at random
@@ -87,6 +90,10 @@ public sealed partial class Game
 
     /// <summary>CR 607.2a — which cards each object of this game has exiled.</summary>
     internal ExileLinks ExileLinks { get; } = new();
+
+    internal Func<ICard, ZoneType, ICardObservation?>? ObserveCard { get; set; }
+
+    internal ReplayInstances ReplayInstances { get; } = new();
 
     private IDeterministicIdSource? _idSource;
     private bool _hasStartingPosition;
@@ -195,6 +202,7 @@ public sealed partial class Game
         // registering them is the run's (RegisterSeatServices).
         using var seats = GameRegistries.InstallSeatLookups();
         RegisterSeatServices(Players, Services.EventBus, Services.Zones, Services.Effects, Services.Triggers);
+        ReplayInstances.Setup(this, player, card, zone.ToString());
         Services.Zones.CommitStartingPosition((Card)card, (Zone)player.Zones.GetZone(zone));
         // CR 903.9a — a commander that starts in a graveyard or in exile got
         // there on an earlier turn, when its owner left it there.
@@ -293,12 +301,13 @@ public sealed partial class Game
     /// <paramref name="ids"/> from the start.</summary>
     internal static Game ForACopy(
         IReadOnlyList<Player> players, GameServices services, GameOptions options, ILogicalClock clock,
-        IDeterministicIdSource ids, CommanderState commanders, Majik.Core.Combat.CombatState? combat = null)
+        IDeterministicIdSource ids, CommanderState commanders, Game? source)
     {
         var game = new Game(players, services, options, clock) { CopyIdSource = ids, _idSource = ids, Commanders = commanders };
+        if (source is not null) game.DayNight.RestoreDesignation(source.DayNight.Designation);
         // CR 506 — a copy made during a combat is in that combat: the record
         // names cards and players by id, which are the same in the copy.
-        if (combat is not null) game.Combat = new Majik.Core.Combat.CombatState(game, combat);
+        if (source?.Combat is { } combat) game.Combat = new Majik.Core.Combat.CombatState(game, combat);
         return game;
     }
 

@@ -18,14 +18,13 @@ namespace Majik.Core.Effects;
 /// <list type="bullet">
 /// <item>the layer-4 <see cref="TypeEffects.SetLandTypes"/> effect;
 /// <see cref="ContinuousEffectsService.LosesRulesTextAbilities"/> reads it and
-/// <see cref="EffectiveManaAbilities"/> then lists only the basic mana
-/// abilities ({T}: Add {R} under Blood Moon, even for Steam Vents, which
-/// printed Mountain);</item>
-/// <item>a restriction on activating any other activated ability of such a
+/// <see cref="EffectiveManaAbilities"/> then lists the new basic mana
+/// abilities and any mana abilities granted by effects;</item>
+/// <item>a restriction on activating a rules-text ability of such a
 /// land (Mutavault cannot become a creature), consulted by
 /// <see cref="ActionValidator"/> for the offer and the activation;</item>
 /// <item>when the game's <see cref="TriggerManager"/> is given, a suppression
-/// of such a land's triggered abilities (Bojuka Bog entering under Blood Moon
+/// of such a land's rules-text triggers (Bojuka Bog entering under Blood Moon
 /// exiles nothing).</item>
 /// </list>
 /// Undoing it gives every ability back.
@@ -53,12 +52,14 @@ public static class LandTypeSetting
             effects.PlayersProvider?.Invoke() is not { } players
             || players.Any(p => ReferenceEquals(p, land.Controller ?? land.Owner));
 
-        bool Loses(object? abilitySource) =>
-            abilitySource is Permanent land && CurrentTypes.HasType(land, CardType.Land) && InThisGame(land) && effects.LosesRulesTextAbilities(land);
+        bool Loses(object? abilitySource, IAbility ability) =>
+            abilitySource is Permanent land && CurrentTypes.HasType(land, CardType.Land) && InThisGame(land)
+            && effects.LosesRulesTextAbilities(land)
+            && effects.GrantedAbilityObjects(land, includeCopied: false)?.Contains(ability) != true;
 
         var token = new object();
-        ActivatedAbilityRestrictions.AddPredicateRestriction(token, a => a is not IManaAbility && Loses(a.Source));
-        triggers?.AddSourceSuppression(token, Loses);
+        ActivatedAbilityRestrictions.AddPredicateRestriction(token, a => a is not IManaAbility && Loses(a.Source, a));
+        triggers?.AddAbilitySuppression(token, a => Loses(a.Source, a));
 
         return () =>
         {

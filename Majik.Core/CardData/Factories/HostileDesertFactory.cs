@@ -87,6 +87,7 @@ public static class HostileDesertFactory
         // expressible in the current JSON AbilityDefinition schema.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {2}, Exile a land card from your graveyard: This land becomes a
@@ -108,12 +109,12 @@ public static class HostileDesertFactory
                 // Layer 4 — add Creature type + Elemental subtype. Printed
                 // Land type stays ("it's still a land", CR 613.1c).
                 effectsInPlay.Register(TypeEffects.Animation(
-                    land,
+                    abilitySource,
                     subtypes: new[] { CardSubtype.Elemental }));
 
                 // Layer 7b — set base P/T 3/4.
                 effectsInPlay.Register(PtEffects.AnimatedBasePt(
-                    land, AnimatedPower, AnimatedToughness));
+                    abilitySource, AnimatedPower, AnimatedToughness));
             });
 
         land.AddAbility(new ActivatedAbility(

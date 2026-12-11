@@ -106,6 +106,7 @@ public static class GoblinPiledriverFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Goblin, CardSubtype.Warrior });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -123,21 +124,21 @@ public static class GoblinPiledriverFactory
             () =>
             {
                 if (attackingCreaturesSource == null) return;
-                if (card.ActiveEffects == null) return;
+                if (abilitySource.ActiveEffects == null) return;
 
                 var attackers = attackingCreaturesSource() ?? Array.Empty<Creature>();
                 int otherAttackingGoblins = 0;
                 foreach (var atk in attackers)
                 {
                     if (atk == null) continue;
-                    if (ReferenceEquals(atk, card)) continue;
+                    if (ReferenceEquals(atk, abilitySource)) continue;
                     if (!atk.HasSubtype(CardSubtype.Goblin)) continue;
                     otherAttackingGoblins++;
                 }
 
                 if (otherAttackingGoblins == 0) return;
-                card.ActiveEffects.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, otherAttackingGoblins * 2, 0));
+                abilitySource.ActiveEffects.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, otherAttackingGoblins * 2, 0));
             });
 
         var attackTrigger = new TriggeredAbility(

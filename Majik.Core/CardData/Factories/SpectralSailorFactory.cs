@@ -93,6 +93,7 @@ public static class SpectralSailorFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Spirit, CardSubtype.Pirate });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -123,7 +124,7 @@ public static class SpectralSailorFactory
                 // otherwise this Spectral Sailor), never the captured owner. So
                 // an Agatha re-home draws for the BEARER's controller (CR 707.2).
                 var controller = (ctx.Source as Permanent)?.Controller
-                    ?? card.Controller ?? owner;
+                    ?? abilitySource.Controller ?? owner;
                 return DrawCardSelfAsync(controller, ctx);
             });
 

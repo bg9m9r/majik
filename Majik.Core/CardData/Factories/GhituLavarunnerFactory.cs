@@ -155,7 +155,7 @@ public static class GhituLavarunnerFactory
     /// the controller owns two or more instant/sorcery cards in their own
     /// graveyard. Read fresh on every layer pass (CR 613.2).
     /// </summary>
-    internal static bool ThresholdMet(Creature source)
+    internal static bool ThresholdMet(Permanent source)
     {
         var controller = source.Controller;
         if (controller == null) return false;
@@ -177,9 +177,9 @@ public static class GhituLavarunnerFactory
     /// </summary>
     public sealed class GhituPumpStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
 
-        public GhituPumpStaticEffect(Creature source)
+        public GhituPumpStaticEffect(Permanent source)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
         }
@@ -197,7 +197,9 @@ public static class GhituLavarunnerFactory
         public override bool IsActive() => _source.Zone == ZoneType.Battlefield;
 
         /// <summary>Applies only to Lavarunner itself.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>Apply +1/+0 when the controller has two or more
@@ -214,14 +216,12 @@ public static class GhituLavarunnerFactory
         /// bound to <paramref name="clonedSource"/> for the search-sandbox clone.
         /// ThresholdMet reads the source's controller's graveyard live — correctly
         /// scoped on the cloned source (controller remapped by RelinkReferences).
-        /// preserves: nothing scalar; source → clonedSource (as Creature).
+        /// preserves: nothing scalar; source → clonedSource.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Majik.Core.Cards.Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Majik.Core.Players.Player>>? clonedPlayers)
-            => clonedSource is Majik.Core.Cards.Creature clonedCreature
-                ? new GhituPumpStaticEffect(clonedCreature)
-                : null;
+            => new GhituPumpStaticEffect(clonedSource);
     }
 
     // -----------------------------------------------------------------------
@@ -238,9 +238,9 @@ public static class GhituLavarunnerFactory
     /// </summary>
     public sealed class GhituHasteStaticEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
 
-        public GhituHasteStaticEffect(Creature source)
+        public GhituHasteStaticEffect(Permanent source)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
         }
@@ -258,11 +258,15 @@ public static class GhituLavarunnerFactory
             _source.Zone == ZoneType.Battlefield && ThresholdMet(_source);
 
         /// <summary>The static grants the keyword to its own source only.</summary>
-        public override bool AppliesTo(Creature creature) =>
+        public override bool AppliesTo(Creature creature) => AppliesTo((Permanent)creature);
+
+        public override bool AppliesTo(Permanent creature) =>
             ReferenceEquals(creature, _source);
 
         /// <summary>CR 702.10 — grant Haste.</summary>
-        public override void Apply(CreatureCharacteristics chars)
+        public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+
+        public override void Apply(PermanentCharacteristics chars)
         {
             chars.Keywords.Add("Haste");
         }
@@ -281,7 +285,7 @@ public static class GhituLavarunnerFactory
     /// </summary>
     private sealed class GhituStaticLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
         private readonly Action<CardMovedEvent> _handler;
@@ -290,7 +294,7 @@ public static class GhituLavarunnerFactory
         private bool _attached;
 
         public GhituStaticLifecycle(
-            Creature source,
+            Permanent source,
             ContinuousEffectsService effects,
             IEventBus? eventBus)
         {

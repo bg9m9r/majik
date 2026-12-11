@@ -152,6 +152,7 @@ public static class WeddingAnnouncementFactory
 
         // Base shape (name, Enchantment, {2}{W}) from the embedded JSON def.
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -183,12 +184,12 @@ public static class WeddingAnnouncementFactory
         {
             eventBus.Subscribe<CreatureAttacksEvent>(e =>
             {
-                if (ReferenceEquals(e.Attacker.Controller, card.Controller ?? owner))
+                if (ReferenceEquals(e.Attacker.Controller, abilitySource.Controller ?? owner))
                     attackersThisTurn.Add(e.Attacker);
             });
             eventBus.Subscribe<TurnStartedEvent>(e =>
             {
-                if (ReferenceEquals(e.Player, card.Controller ?? owner))
+                if (ReferenceEquals(e.Player, abilitySource.Controller ?? owner))
                     attackersThisTurn.Clear();
             });
         }
@@ -222,14 +223,14 @@ public static class WeddingAnnouncementFactory
             $"{FrontName}: invitation counter; draw-or-token; transform at 3+",
             async rc =>
             {
-                if (card.Zone != ZoneType.Battlefield) return;
-                if (card.MdfcState == null || card.MdfcState.IsBackFace) return;
+                if (abilitySource.Zone != ZoneType.Battlefield) return;
+                if (abilitySource.MdfcState == null || abilitySource.MdfcState.IsBackFace) return;
 
                 // CR 603.3a (#4225) — "you" is the resolving ability's controller.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
 
                 // 1. Put an invitation counter on this enchantment (CR 122).
-                CountersService.Add(card, InvitationCounter);
+                CountersService.Add(abilitySource, InvitationCounter);
 
                 // 2. Attacked with two or more creatures this turn?
                 if (attackersThisTurn.Count >= 2)
@@ -256,9 +257,9 @@ public static class WeddingAnnouncementFactory
                 // 3. Then if this enchantment has three or more invitation
                 //    counters on it, transform it (CR 701.28 / 712.4). The
                 //    back-face anthem's IsActive gate flips live on the flip.
-                if (card.Counters.Count(InvitationCounter) >= TransformThreshold)
+                if (abilitySource.Counters.Count(InvitationCounter) >= TransformThreshold)
                 {
-                    card.MdfcState!.Transform();
+                    Primitives.Transforming.Transform(rc, abilitySource);
                 }
             });
 

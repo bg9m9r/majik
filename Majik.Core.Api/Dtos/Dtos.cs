@@ -162,7 +162,19 @@ public sealed record PlayerCandidateDto(Guid Id, string Name, int Life);
 /// is the spell's name, or the ability's description as the stack shows it
 /// ("Goblin Guide trigger"). <c>Kind</c> matches <see cref="StackObjectDto.Kind"/>:
 /// "Spell", "TriggeredAbility" or "ActivatedAbility" (CR 115.1, 113.3).</summary>
-public sealed record StackCandidateDto(Guid Id, string CardName, Guid ControllerId, string? Kind = null);
+public sealed record StackCandidateDto(Guid Id, string CardName, Guid ControllerId, string? Kind = null, CardSnapshotDto? Card = null);
+
+/// <summary>Printed values at an ordinal in the physical card or captured copy definition.</summary>
+public sealed record PrintedFaceDto(int Ordinal, string Name, string? ManaCost, string TypeLine,
+    IReadOnlyList<string> Colors, string? Power, string? Toughness, int? Loyalty, int? Defense, string? OracleText,
+    IReadOnlyList<string>? ColorIndicator = null);
+
+/// <summary>Physical ordinals index the inspected print. Captured ordinals index the supplied faces.</summary>
+public sealed record SelectionSourceDto(string Kind, string? DefinitionKey = null, IReadOnlyList<PrintedFaceDto>? Faces = null);
+
+public sealed record FaceStatusDto(IReadOnlyList<string> ActiveNames, IReadOnlyList<int> SelectedOrdinals,
+    SelectionSourceDto SelectionSource, int? UpFaceOrdinal = null, bool? IsFlipped = null,
+    IReadOnlyList<int>? UnlockedDoorOrdinals = null);
 
 public sealed record ZoneDto(IReadOnlyList<CardSnapshotDto> Cards);
 
@@ -284,7 +296,9 @@ public sealed record CardSnapshotDto(
     // added by an effect (CR 613.1f). Same names, Keywords first, then
     // UnprovenKeywords. Additive: Keywords and UnprovenKeywords are unchanged
     // for older clients. Null only from constructions predating this field.
-    IReadOnlyList<KeywordDto>? KeywordDetails = null);
+    IReadOnlyList<KeywordDto>? KeywordDetails = null,
+    IReadOnlyList<PrintedFaceDto>? PrintedFaces = null,
+    FaceStatusDto? FaceStatus = null);
 
 /// <summary>
 /// #5351 — one keyword of a card and where it comes from (CR 613.1f, 707.2).
@@ -993,7 +1007,8 @@ public sealed record ManaUnitDto(string Key, string Mana, Guid? SourceId, int Fl
 /// <summary>A mana ability the player could activate for a payment prompt's
 /// cost (CR 605.3a): a plan names it by permanent and number.</summary>
 /// <param name="PermanentId">Its source.</param>
-/// <param name="Ability">Its number among the source's mana abilities.</param>
+/// <param name="Ability">The option number to echo in a payment command. A
+/// negative number identifies one particular output in this prompt.</param>
 /// <param name="Produces">What it says it makes, brace form.</param>
 /// <param name="UnitKeys">The <see cref="ManaUnitDto.Key"/> of each unit it
 /// says it makes.</param>
@@ -1098,7 +1113,11 @@ public sealed record LegalActionsDto(
     IReadOnlyList<Guid> CastableCardIds,
     IReadOnlyList<AbilityRefDto> ActivatableAbilities,
     IReadOnlyList<CastOptionDto>? CastOptions = null,
-    IReadOnlyList<UnavailableAbilityDto>? UnavailableAbilities = null);
+    IReadOnlyList<UnavailableAbilityDto>? UnavailableAbilities = null,
+    IReadOnlyList<UnlockDoorOptionDto>? UnlockDoorOptions = null);
+
+public sealed record UnlockDoorOptionDto(string Id, Guid PermanentInstanceId, int DoorOrdinal,
+    string Label, string ManaCost);
 
 /// <summary>
 /// Majik-Gaming-LLC/majik.client#114 — one ability of a permanent the player controls
@@ -1155,7 +1174,8 @@ public sealed record CastOptionDto(
     string Zone,
     string Kind,
     string ManaCost,
-    string Label);
+    string Label,
+    IReadOnlyList<int>? FaceSelection = null);
 
 /// <summary>
 /// One activatable ability on <see cref="LegalActionsDto.ActivatableAbilities"/>.
@@ -1239,7 +1259,10 @@ public sealed record DamageDivisionTargetDto(
 public sealed record ChoiceViewDto(
     string Kind,
     int Min,
-    int Max);
+    int Max,
+    IReadOnlyList<LegendConflictDto>? Conflicts = null);
+
+public sealed record LegendConflictDto(Guid First, Guid Second);
 
 /// <summary>
 /// CR 701.15 — per-prompt body for reveal-and-choose prompts surfaced on

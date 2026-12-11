@@ -152,7 +152,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// the engine loop — handlers must not block.</summary>
     public event Action<IReadOnlyList<Type>>? PromptRequested;
 
-    public void Submit(GameCommand command)
+    public void Submit(GameCommand command) => Submit(command, null);
+
+    internal void Submit(GameCommand command, Action<IReadOnlyList<object>?>? accepted)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -194,7 +196,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             var complete = Resolve(_pending, command, _pendingTriggerOrder, _pendingLibraryCandidates,
                 _pendingSurveilPeeked, _pendingScryPeeked, _pendingRevealedEligible,
                 _pendingChoiceCandidates, _pendingChoiceKind, _pendingTargetCandidates,
-                _pendingDamageDivisionTargets);
+                _pendingDamageDivisionTargets, out var selected);
+
+            accepted?.Invoke(selected);
 
             // Valid: retire the prompt, then hand the engine its answer — still
             // under the lock, so a concurrent Close can't slip in between. The
@@ -224,13 +228,23 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         IReadOnlyList<object>? choiceCandidates,
         ChoiceKind? choiceKind,
         IReadOnlyList<object>? targetCandidates,
-        IReadOnlyList<object>? damageDivisionTargets)
+        IReadOnlyList<object>? damageDivisionTargets,
+        out IReadOnlyList<object>? selected)
     {
+        selected = null;
         Action complete;
         switch (command)
         {
             case PassPriorityCommand:
                 complete = Done<PriorityAction>(tcs, PriorityAction.Pass);
+                break;
+            case UnlockDoorCommand unlock:
+                if (_pendingPriorityContext is not { } context || _pendingDoors is null
+                    || !_pendingDoors.TryGetValue(unlock.OptionId, out var door)
+                    || door.Room.InstanceId != unlock.PermanentInstanceId
+                    || RoomDoor.Current(door.Room, door.Ordinal, context) != door)
+                    throw new InvalidOperationException("This Room door is not offered on the current prompt.");
+                complete = Done<PriorityAction>(tcs, new PriorityAction.UnlockDoor(door.Room, door.Ordinal));
                 break;
             case PlayLandCommand pl:
                 var land = ResolveCard(pl.LandInstanceId);
@@ -331,6 +345,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                     resolved = picked;
                 }
                 complete = Done<IReadOnlyList<object>>(tcs, resolved);
+                selected = resolved;
                 break;
             }
             case ChooseXCommand x:
@@ -460,8 +475,10 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 var orderedTriggers = new List<ITriggeredAbility>(ot.StackObjectIdsInOrder.Count);
                 foreach (var id in ot.StackObjectIdsInOrder)
                 {
-                    if (!byId.TryGetValue(id, out var ability))
+                    if (!byId.Remove(id, out var ability))
                     {
+                        if (entryIds.Contains(id))
+                            throw new InvalidOperationException($"OrderTriggersCommand chose the same option twice ({id}).");
                         throw new InvalidOperationException(
                             $"OrderTriggersCommand referenced unknown stack object {id}.");
                     }
@@ -686,6 +703,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                     result = picked;
                 }
                 complete = Done<IReadOnlyList<object>>(tcs, result);
+                selected = choiceKind == ChoiceKind.YesNo ? [] : result;
                 break;
             }
             default:
@@ -774,6 +792,28 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
 
     // PLAN 01 (Slice C) — match a ChoiceCommand instance id to a candidate
     // object (cards carry InstanceId, players carry Id).
+    internal ReplayOffer? ReplayOfferFor(GameCommand command)
+    {
+        if (command is UnlockDoorCommand unlock && _pendingDoors?.GetValueOrDefault(unlock.OptionId) is { } door)
+            return new("UnlockDoor", door.Ordinal, door.Printed.ManaCost);
+        if (command is CastSpellCommand { CastOptionId: not null } cast &&
+            _pendingPayload?.LegalActions?.CastOptions?.SingleOrDefault(o => o.CardInstanceId == cast.CardInstanceId
+                && o.Id == cast.CastOptionId) is { } offered)
+            return new(offered.Kind, offered.FaceSelection is [var ordinal] ? ordinal : null, offered.ManaCost, offered.Zone);
+        return null;
+    }
+
+    internal ICard? ReplayCard(Guid id)
+    {
+        var candidates = _pendingTargetCandidates ?? _pendingChoiceCandidates ?? _pendingDamageDivisionTargets;
+        if (candidates is not null)
+            return candidates.FirstOrDefault(c => CandidateMatchesId(c, id)) as ICard;
+        return _cardLookup?.Invoke(id);
+    }
+
+    internal IEnumerable<(Guid Id, ITriggeredAbility Ability)> ReplayTriggerOptions() =>
+        _pendingTriggerOrder is { } triggers ? TriggerEntryIds(triggers).Zip(triggers) : [];
+
     private bool CandidateMatchesId(object candidate, Guid id) => candidate switch
     {
         ICard card => StateSnapshotter.IdFor(card, _player) == id,
@@ -908,6 +948,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     private static IEnumerable<Type> KindsListed(LegalActionsDto? legal)
     {
         if (legal is null) yield break;
+        if (legal.UnlockDoorOptions is { Count: > 0 }) yield return typeof(UnlockDoorCommand);
         if (legal.PlayableLandIds.Count > 0) yield return typeof(PlayLandCommand);
         if (legal.CastableCardIds.Count > 0) yield return typeof(CastSpellCommand);
         foreach (var kind in legal.ActivatableAbilities.Select(a => a.Kind).Distinct())
@@ -974,7 +1015,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         _pendingCastOptions = null;
         try
         {
-            var (dto, options) = PriorityLegalActions.BuildWithOptions(ctx, Layers);
+            var offers = PriorityLegalActions.BuildWithOptions(ctx, Layers, ++_priorityOfferNumber);
+            var (dto, options) = offers;
+            _pendingDoors = offers.Doors;
             _pendingCastOptions = options;
             return dto;
         }
@@ -1119,7 +1162,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 .OfType<Majik.Core.Stack.IStackObject>()
                 .Select(obj => StateSnapshotter.SnapshotStackObjectCore(obj, _player))
                 .Select(dto => new Majik.Core.Api.Dtos.StackCandidateDto(
-                    dto.Id, dto.Description, dto.ControllerId ?? Guid.Empty, dto.Kind))
+                    dto.Id, dto.Description, dto.ControllerId ?? Guid.Empty, dto.Kind, dto.Card))
                 .ToList();
             _pendingPayload = new PromptPayload(
                 Candidates: cardSnapshots.Count > 0 ? cardSnapshots : null,
@@ -1227,7 +1270,9 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         var payload = new PromptPayload(
             Candidates: cardSnapshots.Count > 0 ? cardSnapshots : null,
             Label: req.Description,
-            ChoiceView: new ChoiceViewDto(req.Kind.ToString(), req.Min, req.Max),
+            ChoiceView: new ChoiceViewDto(req.Kind.ToString(), req.Min, req.Max,
+                req.Legends?.Pairs.Select(p => new LegendConflictDto(StateSnapshotter.IdFor(p.First, _player),
+                    StateSnapshotter.IdFor(p.Second, _player))).ToArray()),
             PlayerCandidates: playerSnapshots.Count > 0 ? playerSnapshots : null,
             ChoiceOptions: options);
         _pendingPayload = decorate?.Invoke(payload) ?? payload;
@@ -1566,8 +1611,8 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             k.Value, Majik.Core.Payments.CostSymbol.Of(k.Key.Color).ToString(),
             k.Key.Source == default ? null : k.Key.Source.CardId,
             floating.Count(u => u.Equals(k.Key)), k.Key.Restriction?.Description, k.Key.Rider?.Description)).ToList();
-        var abilityOptions = abilities.Select(a => new ManaAbilityOptionDto(
-            StateSnapshotter.IdFor(a.Source, _player), a.Use.Ability, a.Ability.ManaGenerated.ToBraceString(),
+        var abilityOptions = abilities.Select((a, i) => new ManaAbilityOptionDto(
+            StateSnapshotter.IdFor(a.Source, _player), ManaOptionNumber(a.Use, i), a.Ability.ManaGenerated.ToBraceString(),
             a.Makes.Select(u => keys[u]).ToList(), a.Ability.CostSacrificesOrDiscards)).ToList();
 
         _pendingPayload = new PromptPayload(ManaPayment: new ManaPaymentViewDto(
@@ -1580,7 +1625,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             options.AutoPayUnavailable is { } why ? ToDto(why) : null,
             phyrexian, phyrexian is null ? null : _player.LifeTotal,
             options.AutoPayCosts,
-            request.Proposal is { } proposal ? ToDto(proposal, keys) : null,
+            request.Proposal is { } proposal ? ToDto(proposal, keys, abilities) : null,
             units, abilityOptions));
         try
         {
@@ -1598,7 +1643,8 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
 
     /// <summary>A plan as the wire carries it: each unit by its key on this
     /// prompt, each Phyrexian pip paid with life by its index.</summary>
-    private PaymentPlanDto ToDto(Majik.Core.Payments.PaymentPlan plan, Dictionary<Majik.Core.Mana.ManaUnit, string> keys)
+    private PaymentPlanDto ToDto(Majik.Core.Payments.PaymentPlan plan, Dictionary<Majik.Core.Mana.ManaUnit, string> keys,
+        IReadOnlyList<Majik.Core.Payments.ManaAbilityOffer> offers)
     {
         var pips = _pendingPhyrexianPips.ToList();
         var life = new List<int>();
@@ -1607,19 +1653,36 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             var index = Enumerable.Range(0, pips.Count).FirstOrDefault(i => pips[i] == color && !life.Contains(i), -1);
             if (index >= 0) life.Add(index);
         }
+        var optionNumbers = offers.Select((offer, i) => (offer.Use, Number: ManaOptionNumber(offer.Use, i)))
+            .ToLookup(o => o.Use, o => o.Number);
         return new PaymentPlanDto(
-            plan.Activations.Select(a => new ManaAbilityUseDto(a.Source.CardId, a.Ability)).ToList(),
+            plan.Activations.Select(a => new ManaAbilityUseDto(a.Source.CardId,
+                optionNumbers[a].FirstOrDefault(a.Ability))).ToList(),
             plan.Assignments.Where(a => keys.ContainsKey(a.Unit))
                 .Select(a => new UnitAssignmentDto(keys[a.Unit], a.Pays.ToString())).ToList(),
             life.Count == 0 ? null : life);
     }
+
+    // The prompt's output alternatives each get their own number. Negative
+    // numbers leave the original ability numbers available to older clients.
+    private static int ManaOptionNumber(Majik.Core.Payments.ManaAbilityUse use, int index) =>
+        use.Output is null ? use.Ability : ~index;
 
     /// <summary>The plan <paramref name="dto"/> names, for the open prompt.
     /// A plan that names no units leaves them to the engine.</summary>
     private Majik.Core.Payments.PaymentPlan ToPlan(PaymentPlanDto dto, Majik.Core.Payments.PaymentRequest request)
     {
         var activations = (dto.Activations ?? Array.Empty<ManaAbilityUseDto>())
-            .Select(a => Majik.Core.Payments.ManaAbilityUse.Of(ResolveCard(a.PermanentId), a.Ability)).ToList();
+            .Select(a =>
+            {
+                var use = Majik.Core.Payments.ManaAbilityUse.Of(ResolveCard(a.PermanentId), a.Ability);
+                if (a.Ability >= 0) return use;
+                var index = ~a.Ability;
+                if (index >= request.Abilities.Count || request.Abilities[index].Use is not { Output: not null } option
+                    || option.Source != use.Source)
+                    throw new InvalidOperationException("This prompt lists no such mana output for that permanent.");
+                return option;
+            }).ToList();
         var life = PhyrexianLifeColors(dto.PhyrexianLifePips) ?? Array.Empty<Majik.Core.ValueObjects.ManaColor>();
         if (dto.Assignments is null) return request.PlanWith(activations, life);
         var assignments = dto.Assignments.Select(a =>
@@ -2546,11 +2609,14 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         _pendingBlock = null;
         _pendingCastOptions = null;
         _pendingPriorityContext = null;
+        _pendingDoors = null;
     }
 
     // The cast options offered on the pending priority prompt, with the
     // engine objects each one casts with (CastSpellCommand.CastOptionId).
     private IReadOnlyList<CastOption>? _pendingCastOptions;
+    private IReadOnlyDictionary<string, RoomDoor>? _pendingDoors;
+    private long _priorityOfferNumber;
 
     // The context of the pending priority prompt: a cast command is checked
     // against the cast dispatcher's own definition resolver on it.

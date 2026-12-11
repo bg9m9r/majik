@@ -158,7 +158,7 @@ public sealed partial class AbilityRun
         SourceTraits = witness with { IsSource = true };
         _buildSource = (_, tree) =>
         {
-            tree.Materialize(new FrameBuildContext(bearer, new CardData.CardBuildContext(You, null, Game.Services)));
+            tree.Materialize(new FrameBuildContext(bearer, new CardData.CardBuildContext(You, null, Game.Services), 0));
             return bearer;
         };
         _targetWitness = bearer;
@@ -177,18 +177,7 @@ public sealed partial class AbilityRun
         if (built is not Permanent original)
             throw new InvalidOperationException($"{_cardName}: {built.GetType().Name} cannot provide the printed permanent face {_occurrence?.Face}");
         PlaceOccurrence(original);
-        original.ClearSummoningSickness();
-        if (original.IsTapped) original.Untap();
-        // An Aura or an Equipment is attached to what the proof built for it (CR 303.4, 301.5); a copy chooses its own host when required (CR 303.4f).
-        if (_host is not null) original.AttachTo(_host);
-        SourceTraits = TraitsOf(original) with { IsSource = true, Mine = true };
-        if (Variant == Variant.Copy)
-        {
-            return CopyOf(original);
-        }
-
-        if (!ReferenceEquals(Owner, You)) game.Services.Effects.Register(ControlEffects.Gain(original, You));
-        return original;
+        return FinishOccurrence(original, _tree).GetAwaiter().GetResult();
     }
 
     private Permanent CopyOf(Permanent original)
@@ -223,6 +212,7 @@ public sealed partial class AbilityRun
         Subtypes = p.GetEffectiveSubtypes(),
         Supertypes = p.GetEffectiveSupertypes(),
         Token = p.IsToken,
+        PrintedKeywords = Vocabulary.Where(p.HasEffectiveKeyword).ToHashSet(StringComparer.OrdinalIgnoreCase),
         Power = p.IsEffectivelyCreature() ? p.GetEffectivePower() : 0,
         Toughness = p.IsEffectivelyCreature() ? p.GetEffectiveToughness() : 0,
     };
@@ -424,6 +414,22 @@ public sealed partial class AbilityRun
     /// added to; a tap is not, so its shortages are tried with everything else done.</summary>
     private sealed record CostPlan(CostDef Cost, bool Additive, IReadOnlyList<(string Why, Action Set, Action Reset)> Shorts, Action Complete, Func<bool>? ShortsApply = null);
 
+    private IReadOnlyList<ICard> _manaWitness = [];
+
+    private Permanent[] UntappedManaSources() =>
+        Game.Players.SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Permanent>()
+            .Where(p => ReferenceEquals(p.Controller, You) && !p.IsTapped
+                && EffectiveManaAbilities.For(p, Game.Services.Effects, You).Count != 0).ToArray();
+
+    private async Task RefuseWithoutManaSources(string why, object[] targets)
+    {
+        // CR 601.2g, 602.2b: the payment can use mana abilities as well as the pool.
+        var sources = UntappedManaSources();
+        foreach (var source in sources) source.Tap();
+        try { await Refused(why, targets); }
+        finally { foreach (var source in sources) source.Untap(); }
+    }
+
     [GeneratedRegex(@"\{([^}]+)\}")]
     private static partial Regex SymbolPattern();
 
@@ -455,7 +461,18 @@ public sealed partial class AbilityRun
                 // One unit short: the last one is what is missing.
                 return new CostPlan(cost, true,
                     units.Count == 0 ? [] : [("one mana short", () => { Game.AddMana(You, Braced(units[..^1])); added = units.Count - 1; }, () => { })],
-                    () => { if (units.Count > added) Game.AddMana(You, Braced(units[added..])); added = units.Count; });
+                    () =>
+                    {
+                        if (units.Count <= added) return;
+                        if (added == units.Count - 1 && !_tree.Costs.Any(c => c is CostDef.TapSelf)
+                            && new Costs.ManaPaymentResolver(Game.Services.Effects).TryAutoSelectSources(You,
+                                ValueObjects.ManaCost.Parse(Braced(units)), out var payment,
+                                exclude: null, spend: Mana.ManaSpendContext.ForAbilityCost(Source))
+                            && payment.Sources.Count != 0)
+                            _manaWitness = payment.Sources;
+                        else Game.AddMana(You, Braced(units[added..]));
+                        added = units.Count;
+                    });
             }
 
             case CostDef.TapSelf:
@@ -499,8 +516,8 @@ public sealed partial class AbilityRun
         var game = Game;
         game.SetTurn(Active);
         if (Variant == Variant.Replaced) await ScenarioKit.PutReplacement(game, game.Bob, ScenarioKit.GraveyardReplacement);
-        if (_occurrence is { Face: { } face } line && face != line.Card.Faces[0].Name)
-            Source = await BuildReverseFace(line, tree);
+        if (_occurrence is { } line)
+            Source = await BuildOccurrence(line, tree);
         else BuildSource(tree);
         if (_occurrence?.Section.Kind == CardText.SectionKind.LevelBand) ExerciseBand();
         Ability = AbilityOf(Source);
@@ -541,6 +558,9 @@ public sealed partial class AbilityRun
         QueueChoices();
         var accepted = await game.ActivateAsync(You, Ability, targets);
         accepted.Should().BeTrue($"the ability is activated with everything it needs; battlefield: {string.Join(", ", Game.Players.SelectMany(p => p.Zones.Battlefield.GetCards().Select(c => $"{p.Name}:{c.Name}:{(c as Permanent)?.Controller?.Name}:{string.Join('/', c.CardTypes)}")))}; pool {You.ManaPool}; chosen {string.Join(',', _chosen.Select(c => c.Name))}");
+
+        foreach (var source in _manaWitness.OfType<Permanent>())
+            source.IsTapped.Should().BeTrue("automatic payment used the available mana source (CR 601.2g, 602.2b)");
 
         // Between the activation and the resolution (CR 608.2b, 113.7a).
         if (Variant == Variant.SourceLeaves && Source.Zone == ZoneType.Battlefield) { ScenarioKit.Leave(game, Source); _left.Add(Source); }
@@ -642,13 +662,14 @@ public sealed partial class AbilityRun
         var additive = _costs.Where(c => c.Additive).ToList();
         if (additive.Count > 0)
         {
-            if (additive.Any(c => c.Cost is CostDef.Mana && c.Shorts.Count > 0)) await Refused("nothing paid for", targets);
+            if (additive.Any(c => c.Cost is CostDef.Mana && c.Shorts.Count > 0)) await RefuseWithoutManaSources("nothing paid for", targets);
             foreach (var plan in additive.SkipLast(1)) plan.Complete();
             if (additive[^1].ShortsApply?.Invoke() ?? true)
                 foreach (var (why, set, reset) in additive[^1].Shorts)
                 {
                     set();
-                    await Refused(why, targets);
+                    if (additive[^1].Cost is CostDef.Mana) await RefuseWithoutManaSources(why, targets);
+                    else await Refused(why, targets);
                     reset();
                 }
 
@@ -658,8 +679,9 @@ public sealed partial class AbilityRun
         foreach (var plan in _costs.Where(p => !p.Additive))
         foreach (var (why, set, reset) in plan.Shorts)
         {
-            // A land that is no creature is not summoning sick (CR 302.6).
-            if (why.StartsWith("summoning sick", StringComparison.Ordinal) && !Source.IsEffectivelyCreature()) continue;
+            // Only creatures without haste are restricted by summoning sickness (CR 302.6, 702.10b).
+            if (why.StartsWith("summoning sick", StringComparison.Ordinal)
+                && (!Source.IsEffectivelyCreature() || Source.HasEffectiveKeyword("Haste"))) continue;
             set();
             await Refused(why, targets);
             reset();

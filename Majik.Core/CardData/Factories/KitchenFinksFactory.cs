@@ -63,6 +63,7 @@ public static class KitchenFinksFactory
             toughness: 2,
             supertypes: Array.Empty<CardSupertype>(),
             subtypes: new[] { CardSubtype.Ouphe });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -76,13 +77,13 @@ public static class KitchenFinksFactory
         // does not auto-fire on the in-effect return).
         // ----------------------------------------------------------------
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.Card, card) && e.ToZone == ZoneType.Battlefield);
+            (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(
             $"{CardName}: you gain {LifeGainAmount} life",
             rc =>
             {
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 Fx.GainLife(controller, LifeGainAmount);
             });
 

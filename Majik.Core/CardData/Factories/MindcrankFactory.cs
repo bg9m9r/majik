@@ -74,6 +74,7 @@ public static class MindcrankFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var card = new Artifact(name: CardName, manaCost: PrintedManaCost);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -101,7 +102,7 @@ public static class MindcrankFactory
             source: card,
             controller: owner,
             // Opponent = not the (live) controller of Mindcrank.
-            condition: Triggers.OnLifeLost(p => !ReferenceEquals(p, card.Controller ?? owner)),
+            condition: Triggers.OnLifeLost(p => !ReferenceEquals(p, abilitySource.Controller ?? owner)),
             effects: new IEffect[] { millEffect },
             activeZones: new[] { ZoneType.Battlefield });
 

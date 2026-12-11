@@ -218,15 +218,11 @@ public class MirariWakeTests
         forest.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(forest);
 
-        var activator = new ManaAbilityActivator(bus);
+        var activator = new ManaAbilityActivator(bus, triggers);
         activator.ActivateManaAbility(forest.Abilities.OfType<IManaAbility>().Single(), _alice);
 
-        _alice.ManaPool.Green.Should().Be(1, "the Forest's own {G}");
-        triggers.PendingCount.Should().Be(1,
-            "the prod-path build registered the mana-doubling trigger with the ambient manager");
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
         _alice.ManaPool.Green.Should().Be(2,
             "Mirari's Wake adds an additional {G} of the type the land produced (CR 605.1b) on the prod path");
@@ -256,11 +252,8 @@ public class MirariWakeTests
 
         // The Forest's own {G} is in the pool immediately; the trigger is
         // pending (CR 605.3 — the land's mana ability doesn't use the stack).
-        _alice.ManaPool.Green.Should().Be(1, "the Forest's own {G}");
-        triggers.PendingCount.Should().Be(1);
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
         _alice.ManaPool.Green.Should().Be(2,
             "Mirari's Wake adds an additional {G} of the type the land produced (CR 605.1b)");
@@ -325,7 +318,7 @@ public class MirariWakeTests
         var bus = new EventBus();
         var stack = new Majik.Core.Stack.Stack(bus);
         var triggers = new TriggerManager(stack, bus);
-        var activator = new ManaAbilityActivator(bus);
+        var activator = new ManaAbilityActivator(bus, triggers);
         return (bus, stack, triggers, activator);
     }
 }

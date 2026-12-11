@@ -21,6 +21,7 @@ public sealed record CounterType(string Name)
     /// </summary>
     public static readonly CounterType MinusZeroMinusOne = new("-0/-1");
     public static readonly CounterType Loyalty = new("Loyalty");
+    public static readonly CounterType Lore = new("Lore");
     public static readonly CounterType Charge = new("Charge");
     public static readonly CounterType Defense = new("Defense");
     public static readonly CounterType Poison = new("Poison");
@@ -210,4 +211,6 @@ public sealed record CounterType(string Name)
     /// dynamic-count <see cref="Majik.Core.Effects.PtEffects.Lord"/>.
     /// </summary>
     public static readonly CounterType Fellowship = new("Fellowship");
+    /// <summary>CR 122. Ki counters are markers used by Spirit and Arcane abilities.</summary>
+    public static readonly CounterType Ki = new("Ki");
 }

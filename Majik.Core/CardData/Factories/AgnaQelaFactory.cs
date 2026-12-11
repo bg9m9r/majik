@@ -88,6 +88,7 @@ public static class AgnaQelaFactory
 
         // Non-basic land, no supertype, no printed subtype.
         var land = new Land(CardName, supertypes: null, subtypes: null);
+        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -124,7 +125,7 @@ public static class AgnaQelaFactory
             $"{CardName}: draw a card, then discard a card",
             async rc =>
             {
-                var controller = rc.You(land);
+                var controller = rc.You(abilitySource);
                 Fx.DrawCards(controller, 1);
                 await DiscardChoice.DiscardAsync(rc, controller, 1).ConfigureAwait(false);
             });

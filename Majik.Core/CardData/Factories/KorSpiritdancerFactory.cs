@@ -39,9 +39,10 @@ public static class KorSpiritdancerFactory
     {
         ArgumentNullException.ThrowIfNull(owner);
         var card = (Creature)CardDefinitionFactory.Build(CardDefinitionLoader.FromEmbeddedResource(Slug), owner);
+        Permanent abilitySource = card;
 
         var cast = new EventTriggerCondition<SpellCastEvent>((e, _) =>
-            ReferenceEquals(e.Spell.Controller, card.Controller ?? owner)
+            ReferenceEquals(e.Spell.Controller, abilitySource.Controller ?? owner)
             && CurrentTypes.HasSubtype(e.Spell.Card, CardSubtype.Aura));
 
         // The "you may" is the trigger's, from the printed text (OptionalTriggerBinder).
@@ -49,7 +50,7 @@ public static class KorSpiritdancerFactory
             $"{CardName}: draw a card (whenever you cast an Aura spell)",
             ctx =>
             {
-                Fx.DrawCards(ctx.You(card), 1);
+                Fx.DrawCards(ctx.You(abilitySource), 1);
                 return ValueTask.CompletedTask;
             });
 

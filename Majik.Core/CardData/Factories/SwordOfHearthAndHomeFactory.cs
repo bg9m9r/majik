@@ -112,6 +112,7 @@ public static class SwordOfHearthAndHomeFactory
             name: CardName,
             manaCost: Cost,
             subtypes: new[] { CardSubtype.Equipment });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -157,7 +158,7 @@ public static class SwordOfHearthAndHomeFactory
                 // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
                 if (combatTrigger == null) return;
 
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // 1) Exile target creature you control, then return it.
                 //    "Another" — must not be the equipped creature
@@ -167,7 +168,7 @@ public static class SwordOfHearthAndHomeFactory
                 var slots = combatTrigger.ChosenTargets;
                 if (slots.Count > 0 && slots[0].Count > 0
                     && slots[0][0] is Creature target
-                    && !ReferenceEquals(target, card.AttachedTo)
+                    && !ReferenceEquals(target, abilitySource.AttachedTo)
                     && target.Controller == controller
                     && target.Zone == ZoneType.Battlefield)
                 {
@@ -187,7 +188,7 @@ public static class SwordOfHearthAndHomeFactory
             condition: new EventTriggerCondition<CombatDamageDealtEvent>((e, _) =>
             {
                 if (e.TargetPlayer == null) return false;
-                var equipped = card.AttachedTo;
+                var equipped = abilitySource.AttachedTo;
                 if (equipped == null) return false;
                 return ReferenceEquals(e.Source, equipped);
             }),

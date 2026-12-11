@@ -31,7 +31,7 @@ public sealed class PaymentRequest
         StackEntryId = stackEntryId;
         _proposal = new Lazy<PaymentPlan?>(() => Payment.Propose(Cost, Context));
         _options = new Lazy<ManaPaymentOptions>(() =>
-            Context.Search.OptionsFor(Context.Payer, Cost.Match, Cost.Spend, Context.Exclude, AutoPayAvailable));
+            Context.Search.OptionsFor(Context.Payer, Cost.Match.ForPaymentBy(Context.Payer), Cost.Spend, Context.Exclude, AutoPayAvailable));
     }
 
     public TotalCost Cost { get; }
@@ -112,7 +112,7 @@ public sealed class PaymentRequest
     public ManaPaymentProblem? CheckSources(IReadOnlyList<ICard> sources, IReadOnlyList<ManaColor>? phyrexianLife = null)
     {
         ArgumentNullException.ThrowIfNull(sources);
-        return RefusalFor(Context.Payer, Cost.Match,
+        return RefusalFor(Context.Payer, Cost.Match.ForPaymentBy(Context.Payer),
             new SourceChoice(sources) { PhyrexianLife = phyrexianLife }, Context.Exclude, Cost.Spend, Context.Search,
             EmptyAnswerPays, Cost.What);
     }

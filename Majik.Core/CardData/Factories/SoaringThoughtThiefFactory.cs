@@ -115,6 +115,7 @@ public static class SoaringThoughtThiefFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Rogue });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -150,7 +151,7 @@ public static class SoaringThoughtThiefFactory
             $"{CardName}: each opponent mills {MillCount}",
             ctx =>
             {
-                foreach (var opponent in ContextOpponents.Of(ctx, ctx.You(card)))
+                foreach (var opponent in ContextOpponents.Of(ctx, ctx.You(abilitySource)))
                 {
                     // CR 701.13b — a short library mills what it has.
                     MillAction.Apply(opponent, MillCount);
@@ -162,7 +163,7 @@ public static class SoaringThoughtThiefFactory
             source: card,
             controller: owner,
             condition: new EventTriggerCondition<AttackersDeclaredEvent>(
-                (e, _) => IsAttackWithRoguesMatch(e, card, owner)),
+                (e, _) => IsAttackWithRoguesMatch(e, abilitySource, owner)),
             effects: new IEffect[] { attackEffect },
             activeZones: new[] { ZoneType.Battlefield });
 
@@ -174,7 +175,7 @@ public static class SoaringThoughtThiefFactory
 
     // --- Trigger condition / body helpers (CR 508.1f / 701.13b) -----------
 
-    private static bool IsAttackWithRoguesMatch(AttackersDeclaredEvent e, Creature card, Player owner)
+    private static bool IsAttackWithRoguesMatch(AttackersDeclaredEvent e, Permanent card, Player owner)
     {
         var controller = card.Controller ?? owner;
         if (!ReferenceEquals(e.Combat.AttackingPlayer, controller)) return false;

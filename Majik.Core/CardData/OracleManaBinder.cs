@@ -297,6 +297,18 @@ public static class OracleManaBinder
     /// each band's abilities while the band holds (Joraga Treespeaker's
     /// "{T}: Add {G}{G}" is no mana ability at level 0).
     /// </summary>
+    // CR 605.1a. A face can claim the entire paragraph only if it is the
+    // unrestricted tap-mana form. The general parser also finds embedded clauses.
+    internal static IReadOnlyList<ManaCost> ReadUnrestrictedTapManaLine(string line)
+    {
+        if (!line.EndsWith('.')) return [];
+        var text = line[..^1].TrimEnd();
+        foreach (var pattern in new[] { TapForAnyColorRegex, TapForModalManaRegex, TapForManaRegex })
+            if (pattern.Match(text) is { Success: true, Index: 0 } match && match.Length == text.Length)
+                return ParseTapManaCosts(text);
+        return [];
+    }
+
     private static string StripLevelBands(string text) => LevelBands.Replace(text, string.Empty);
 
     private static readonly Regex LevelBands = new(
@@ -378,7 +390,7 @@ public static class OracleManaBinder
         // the source-agnostic {T}-cost mana clauses). Each colour binds as its
         // own pay-life ManaAbility (CR 119.4 life-floor gate). Only Land cards
         // carry this shape, so it's a no-op on non-lands.
-        if (BuiltCard.AsLand(card) is { } payLifeLand)
+        if (BuiltCard.AsLand(card) is Permanent payLifeLand)
         {
             // Grove of the Burnwillows — "{T}: Add {R} or {G}. Each opponent
             // gains 1 life." The two coloured modes carry an "each opponent
@@ -583,8 +595,7 @@ public static class OracleManaBinder
                     source: permanent,
                     controller: controller,
                     manaGenerated: produced,
-                    canActivateCheck: () => !permanent.IsTapped
-                        && (permanent.Controller ?? controller).ManaPool.CanPay(cost),
+                    canActivateCheck: () => !permanent.IsTapped,
                     additionalCostPayer: ManaAbilityCosts.PayMana(cost)));
             }
         }
@@ -632,7 +643,7 @@ public static class OracleManaBinder
     /// opponent set is empty, so the rider is a safe no-op while the mana + tap
     /// still fire.</para>
     /// </summary>
-    private static void AttachOpponentGainColoredMana(Land land, Player controller, string color)
+    private static void AttachOpponentGainColoredMana(Permanent land, Player controller, string color)
     {
         const int lifeGainPerOpponent = 1;
         land.AddAbility(new ManaAbility(
@@ -672,7 +683,7 @@ public static class OracleManaBinder
     /// models +1/+1 counters today, so non-+1/+1 counter loads use the
     /// trigger-shape (same posture as Blast Zone / Aether Hub).</para>
     /// </summary>
-    private static void BindGemstoneMine(Land land, string text, Player controller)
+    private static void BindGemstoneMine(Permanent land, string text, Player controller)
     {
         // ETB: "This land enters with three mining counters on it."
         var etbMatch = EntersWithMiningCountersRegex.Match(text);
@@ -722,7 +733,7 @@ public static class OracleManaBinder
     /// other binder/factory self-sacrifice takes, since the generic sacrifice
     /// path is a no-op stub.
     /// </summary>
-    private static void RemoveMiningCounterAndMaybeSacrifice(Land land, Player controller)
+    private static void RemoveMiningCounterAndMaybeSacrifice(Permanent land, Player controller)
     {
         CountersService.Remove(land, Majik.Core.Counters.CounterType.Mining, 1);
 
@@ -744,7 +755,7 @@ public static class OracleManaBinder
     /// leaving. Ports <c>ReflectingPoolFactory.Create</c> into the prod binder
     /// path (lands are never routed through their [CardName] factory).
     /// </summary>
-    private static void BindReflectingPool(Land land, Player controller)
+    private static void BindReflectingPool(Permanent land, Player controller)
     {
         foreach (var type in ReflectingPoolManaTypes)
         {
@@ -767,7 +778,7 @@ public static class OracleManaBinder
     /// This is the "any type that a land you control could produce" gate
     /// (CR 605.1a). Mirrors <c>ReflectingPoolFactory.ControllerCanProduce</c>.
     /// </summary>
-    private static bool ControllerCanProduce(Land pool, string typeSymbol)
+    private static bool ControllerCanProduce(Permanent pool, string typeSymbol)
     {
         var target = ManaCost.Parse(typeSymbol).ToString();
         var c = pool.Controller;
@@ -810,7 +821,7 @@ public static class OracleManaBinder
     /// stamped with a land-ability-only
     /// <see cref="Majik.Core.Mana.SpendRestriction"/> (CR 106.4).
     /// </summary>
-    private static void BindChosenColorLand(Land land, string text, Player controller)
+    private static void BindChosenColorLand(Permanent land, string text, Player controller)
     {
         // CR 614.12 — a deterministic default (White) so a no-agent activation
         // produces exactly ONE colour; the ETB ChooseColorReplacement
@@ -867,11 +878,16 @@ public static class OracleManaBinder
     /// card's own abilities. The quotation marks are left, so no clause is
     /// spliced across a removal.
     /// </summary>
-    private static string StripQuotedGrants(string oracleText) =>
-        !oracleText.Contains('"')
+    private static string StripQuotedGrants(string oracleText)
+    {
+        // CR 714.2. A chapter's text takes effect when its trigger resolves.
+        if (oracleText.Contains(" — ", StringComparison.Ordinal))
+            oracleText = string.Join('\n', oracleText.Split('\n').Where(static line => !CardText.LineSplitter.IsChapter(line)));
+        return !oracleText.Contains('"')
             ? oracleText
             : QuotedAbilityRegex.Replace(oracleText, quoted =>
                 GivenToThisCardRegex.IsMatch(oracleText[..quoted.Index]) ? quoted.Value : "\"\"");
+    }
 
 
     /// <summary>

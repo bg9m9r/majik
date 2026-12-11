@@ -94,12 +94,13 @@ public static class AdaptiveAutomatonFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var s = ctx.Services;
         var card = Create(ctx.Owner, continuousEffects: null, typeChooser: null);
+        Permanent abilitySource = card;
         var choice = CreatureTypeChoice.AskAsItEnters(ctx, card);
         ctx.WhileOnBattlefield(card, () =>
         {
             if (choice.Subtype is not { } chosen) return () => { };
-            var isType = TypeEffects.AddSubtype(card, chosen, tracking: ObjectTracking.None);
-            var lord = PtEffects.Lord(source: card, matchingSubtype: chosen, power: 1, toughness: 1,
+            var isType = TypeEffects.AddSubtype(abilitySource, chosen, tracking: ObjectTracking.None);
+            var lord = PtEffects.Lord(source: abilitySource, matchingSubtype: chosen, power: 1, toughness: 1,
                 grantedKeywords: null, includeSelf: false, opponentsOnly: false, allPlayers: false);
             s.Effects.Register(isType);
             s.Effects.Register(lord);

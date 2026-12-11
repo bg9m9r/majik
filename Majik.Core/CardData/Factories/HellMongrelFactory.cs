@@ -95,6 +95,7 @@ public static class HellMongrelFactory
         // the discard-pump is layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 602 / CR 613.1f Layer 7c — "Discard a card: This creature gets
         // +1/+1 until end of turn." Plain self-pump activated ability whose
@@ -106,8 +107,8 @@ public static class HellMongrelFactory
             $"{CardName}: +{PowerBoost}/+{ToughnessBoost} until end of turn (discard a card)",
             () =>
             {
-                card.ActiveEffects?.Register(
-                    PtEffects.PumpUntilEndOfTurn(card, PowerBoost, ToughnessBoost));
+                abilitySource.ActiveEffects?.Register(
+                    PtEffects.PumpUntilEndOfTurn(abilitySource, PowerBoost, ToughnessBoost));
             });
 
         card.AddAbility(new ActivatedAbility(

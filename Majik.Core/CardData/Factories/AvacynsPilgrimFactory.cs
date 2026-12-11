@@ -54,6 +54,7 @@ public static class AvacynsPilgrimFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Monk });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -66,7 +67,7 @@ public static class AvacynsPilgrimFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{W}"),
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: () => !abilitySource.IsTapped));
 
         return card;
     }

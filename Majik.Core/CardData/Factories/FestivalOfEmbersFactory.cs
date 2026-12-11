@@ -116,6 +116,7 @@ public static class FestivalOfEmbersFactory
         // Base shape from the embedded JSON definition (name, Enchantment,
         // {4}{R}, red). The JSON carries no abilities — behaviour is layered on.
         var card = (Enchantment)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
 
         card.AddAbility(new StaticAbility(
             source: card,
@@ -123,7 +124,7 @@ public static class FestivalOfEmbersFactory
             description:
                 "During your turn, you may cast instant and sorcery spells from "
                 + "your graveyard by paying 1 life in addition to their other costs.",
-            isActiveCheck: () => card.Zone == ZoneType.Battlefield));
+            isActiveCheck: () => abilitySource.Zone == ZoneType.Battlefield));
         // CR 601.3 — the permission itself, held while Festival is on the
         // battlefield. The 1 life is paid with the other costs (CR 601.2f, h).
         ZonePlayPermissions.WhileOnBattlefield(card, new ZonePlayPermission
@@ -156,8 +157,8 @@ public static class FestivalOfEmbersFactory
             $"{CardName}: sacrifice this enchantment",
             rc =>
             {
-                if (rc.SourceIsStillThatPermanent(card))
-                    SacrificeSelf(card, owner, ResolvingGame.EventBus(rc, eventBus));
+                if (rc.SourceIsStillThatPermanent(abilitySource))
+                    SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
             });
 
         card.AddAbility(new ActivatedAbility(
@@ -189,7 +190,7 @@ public static class FestivalOfEmbersFactory
     /// so a <see cref="PermanentSacrificedEvent"/> is published. Idempotent —
     /// no-op if Festival is already off the battlefield.
     /// </summary>
-    private static void SacrificeSelf(Enchantment festival, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent festival, Player owner, IEventBus? eventBus)
     {
         if (festival.Zone != ZoneType.Battlefield) return;
 

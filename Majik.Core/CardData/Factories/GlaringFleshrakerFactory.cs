@@ -121,6 +121,7 @@ public static class GlaringFleshrakerFactory
         // abilities — both triggers are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // Trigger 1 — cast-colorless-spell (CR 603.1).
@@ -163,7 +164,7 @@ public static class GlaringFleshrakerFactory
         var colorlessEntersCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Creature)
-            && !ReferenceEquals(e.Card, card)
+            && !ReferenceEquals(e.Card, abilitySource)
             && ReferenceEquals(e.Card.Controller, owner)
             && CardColors.GetColors(e.Card).Count == 0);
 
@@ -176,7 +177,7 @@ public static class GlaringFleshrakerFactory
                 // resolver, which was null on the routed prod build and made the
                 // burn INERT in real games (resolver-null bug class; mirrors
                 // Stormbreath #2540 / Grist #2549).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     Fx.DealDamageAny(opp, EtbDamageAmount);

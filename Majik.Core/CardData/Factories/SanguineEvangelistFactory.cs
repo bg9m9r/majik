@@ -139,6 +139,7 @@ public static class SanguineEvangelistFactory
         attackingCreaturesSource ??= Majik.Core.Combat.CombatStatus.AttackingCreaturesOf(owner);
 
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -159,7 +160,7 @@ public static class SanguineEvangelistFactory
                 {
                     if (atk == null) continue;
                     // "each OTHER attacking creature" (CR 702.92a) — skip self.
-                    if (ReferenceEquals(atk, card)) continue;
+                    if (ReferenceEquals(atk, abilitySource)) continue;
                     // Each creature computes P/T from its own service; without
                     // one the grant silently no-ops (same posture as
                     // HonoredCropCaptainFactory's pump).
@@ -190,7 +191,7 @@ public static class SanguineEvangelistFactory
             rc =>
             {
                 // CR 109.5, 603.3a, 603.10a — "you" is the controller of the ability as it resolves.
-                var controller = rc.You(card);
+                var controller = rc.You(abilitySource);
                 var spec = new TokenFactory.TokenSpec(
                     Name: "Bat",
                     Power: TokenPower,

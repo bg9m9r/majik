@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///      battle) via <see cref="Fx.DealDamageAny(object, int)"/>
 ///      (CR 119 / CR 120.3).
 ///   2. CR 608.2 conditional — only if the target the damage was dealt to is
-///      a <see cref="Player"/>, the caster scrys 1 (CR 701.20). A creature /
+///      a <see cref="Player"/>, the caster scrys 1 (CR 701.22). A creature /
 ///      planeswalker / battle target means no player was dealt damage this
 ///      way, so the scry is skipped. The controller's registered
 ///      <see cref="IPlayerAgent"/> is consulted when present; the pre-agent
@@ -57,7 +57,7 @@ public static class PlayWithFireFactory
     /// <summary>CR 119 — fixed 2 damage to any target.</summary>
     public const int Damage = 2;
 
-    /// <summary>CR 701.20 — scry 1 when a player was dealt the damage.</summary>
+    /// <summary>CR 701.22 — scry 1 when a player was dealt the damage.</summary>
     private const int ScryAmount = 1;
 
     /// <summary>Build the card shape from the embedded JSON definition.</summary>
@@ -73,7 +73,7 @@ public static class PlayWithFireFactory
     /// cast. Single 1..1 "any target" request, no X. On resolution:
     ///   1. Deals <see cref="Damage"/> (2) damage to the chosen target via
     ///      <see cref="Fx.DealDamageAny"/> (CR 120.3).
-    ///   2. If that target was a player, the caster scrys 1 (CR 701.20).
+    ///   2. If that target was a player, the caster scrys 1 (CR 701.22).
     /// </summary>
     /// <param name="caster">The player who cast Play with Fire; receives the
     /// scry when a player was dealt damage.</param>
@@ -107,28 +107,8 @@ public static class PlayWithFireFactory
                         // not, so the scry is skipped.
                         if (target is not Player) return;
 
-                        // CR 701.20 / CR 608.2e step 2 — scry 1 for the caster.
-                        var peeked = ScryAction.Peek(caster, ScryAmount);
-                        if (ScryAction.NothingToSee(caster, ScryAmount, peeked))
-                        {
-                            return; // empty library — scry short-circuits cleanly.
-                        }
-
-                        ScryAction.ScryDecision decision;
-                        if (ctx.Decisions.IsSeated(caster))
-                        {
-                            decision = await ctx.Decisions.ScryAsync(caster, ctx.Game, peeked)
-                                .ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            // Pre-agent default: send the peeked card to the bottom.
-                            decision = new ScryAction.ScryDecision(
-                                ToBottom: peeked.ToList(),
-                                TopOrder: Array.Empty<ICard>());
-                        }
-
-                        ScryAction.Apply(caster, ScryAmount, decision);
+                        // CR 701.22 / CR 608.2e step 2 — scry 1 for the caster.
+                        await ScryAction.RunAsync(caster, ScryAmount, ctx).ConfigureAwait(false);
                     }),
                 };
             });

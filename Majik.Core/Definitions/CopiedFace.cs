@@ -17,33 +17,45 @@ namespace Majik.Core.Definitions;
 /// </summary>
 internal static class CopiedFace
 {
-    /// <summary>The definition of the card named <paramref name="origin"/>, null when it is no definition card.</summary>
-    internal static CardDefinition? DefinitionOf(string? origin) =>
-        string.IsNullOrEmpty(origin) ? null : NamedCardFactory.DefinitionOf(origin);
-
     /// <summary>
-    /// Give <paramref name="target"/> the frames of the face of <paramref name="definition"/>, bound to it.
+    /// Give <paramref name="target"/> the frames of the face of <paramref name="selection"/>, bound to it.
     /// </summary>
     internal static void Give(
-        Permanent target, CardDefinition definition, CopyGifts gifts)
+        Permanent target, SelectedFaces selection, CopyGifts gifts)
     {
         var controller = target.Controller ?? target.Owner
             ?? throw new InvalidOperationException("Copy target has no controller/owner to give abilities to.");
         var services = controller.Game?.Services ?? GameBuilder.BuildDetached().Services;
-        var host = new CopyHost(gifts, services.Replacements);
-        DefinitionBuild.MaterializeFace(
-            definition, definition.Faces[0],
-            new FrameBuildContext(target, new CardBuildContext(controller, null, services), host),
-            controller, markers: false);
+        var build = new CardBuildContext(controller, null, services);
+        foreach (var ordinal in selection.Ordinals)
+        {
+            var host = new CopyHost(target, gifts, services.Replacements, selection.IsFlip ? ordinal : null);
+            var context = new FrameBuildContext(target, build, ordinal, host);
+            DefinitionBuild.MaterializeFace(selection.Definition, selection.Definition.Faces[ordinal],
+                context, controller, markers: false);
+        }
     }
 
-    private sealed class CopyHost(CopyGifts gifts, ReplacementBus bus) : IFrameHost
+    private sealed class CopyHost(Permanent target, CopyGifts gifts, ReplacementBus bus, int? flipFace) : IFrameHost
     {
-        public void Add(IAbility ability) => gifts.Add(ability);
+        public void Add(IAbility ability)
+        {
+            if (ability is ActivatedAbility activated) activated.CopiedFlipFace = flipFace;
+            if (ability is TriggeredAbility triggered) triggered.CopiedFlipFace = flipFace;
+            gifts.Add(ability);
+        }
 
-        public void StaticEffect(ContinuousEffect effect) => gifts.Add(effect);
-
-        public void Replace(IReplacementEffect<ZoneMoveIntent> replacement) =>
+        public void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class
+        {
+            if (flipFace is { } ordinal) replacement = new FaceReplacement<TIntent>(target, ordinal, replacement, copiedFlip: true);
             gifts.Add(() => bus.Register(replacement), () => bus.Unregister(replacement));
+        }
+
+        public void WhileOnBattlefield(Func<Action> register) =>
+            gifts.OwnBattlefieldEntry(new Cards.BattlefieldRegistrations.Entry(register, restrictsCasting: false,
+                faceOrdinal: flipFace)
+            {
+                CopiedFlipSource = flipFace.HasValue ? target : null,
+            });
     }
 }

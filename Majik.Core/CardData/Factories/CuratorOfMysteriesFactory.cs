@@ -63,7 +63,7 @@ namespace Majik.Core.CardData.Factories;
 ///   supplied bus.
 ///
 /// CR rule references: 205.3m (Sphinx subtype), 603.1 (triggered
-/// ability), 701.20 (Scry 1), 702.9 (Flying), 702.32 (Cycling).
+/// ability), 701.22 (Scry 1), 702.9 (Flying), 702.32 (Cycling).
 /// </summary>
 [CardName("Curator of Mysteries")]
 public static class CuratorOfMysteriesFactory
@@ -103,6 +103,7 @@ public static class CuratorOfMysteriesFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Sphinx });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -137,31 +138,14 @@ public static class CuratorOfMysteriesFactory
             $"{CardName}: scry {ScryAmount}",
             async ctx =>
             {
-                var controller = ctx.You(card);
-                var peeked = ScryAction.Peek(controller, ScryAmount);
-                if (ScryAction.NothingToSee(controller, ScryAmount, peeked)) return;
-
-                ScryAction.ScryDecision decision;
-                if (ctx.Decisions.IsSeated(controller))
-                {
-                    // TODO: drop sync-over-async once IEffect.Execute becomes async.
-                    decision = await ctx.Decisions.ScryAsync(controller, ctx.Game, peeked).ConfigureAwait(false);
-                }
-                else
-                {
-                    // Pre-agent default: send to bottom (matches
-                    // PreordainFactory / LibrarySpellFactory.ScryNSpell).
-                    decision = new ScryAction.ScryDecision(
-                        ToBottom: peeked.ToList(),
-                        TopOrder: Array.Empty<ICard>());
-                }
-                ScryAction.Apply(controller, ScryAmount, decision);
+                var controller = ctx.You(abilitySource);
+                await ScryAction.RunAsync(controller, ScryAmount, ctx).ConfigureAwait(false);
             });
 
         var cycleCondition = new EventTriggerCondition<CardCycledEvent>(
             (e, _) =>
-                ReferenceEquals(e.Player, card.Controller ?? owner)
-                && !ReferenceEquals(e.Card, card));
+                ReferenceEquals(e.Player, abilitySource.Controller ?? owner)
+                && !ReferenceEquals(e.Card, abilitySource));
 
         var cycleTrigger = new TriggeredAbility(
             source: card,
@@ -185,8 +169,8 @@ public static class CuratorOfMysteriesFactory
         var discardCondition = new EventTriggerCondition<DiscardedEvent>(
             (e, _) =>
                 !e.ForCycling // CR 702.29d: a cycle is counted once, by the cycle leg
-                && ReferenceEquals(e.Player, card.Controller ?? owner)
-                && !ReferenceEquals(e.Card, card));
+                && ReferenceEquals(e.Player, abilitySource.Controller ?? owner)
+                && !ReferenceEquals(e.Card, abilitySource));
 
         var discardTrigger = new TriggeredAbility(
             source: card,

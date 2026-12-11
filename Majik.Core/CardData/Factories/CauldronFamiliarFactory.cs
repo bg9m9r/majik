@@ -124,6 +124,7 @@ public static class CauldronFamiliarFactory
         // are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // ----------------------------------------------------------------
         // ETB drain trigger — CR 603.6a.
@@ -141,7 +142,7 @@ public static class CauldronFamiliarFactory
                 // NOT a captured resolver, which was null on the routed prod
                 // build and made the drain INERT in real games (resolver-null
                 // bug class; mirrors Stormbreath #2540 / Grist #2549).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
                 foreach (var opp in ContextOpponents.Of(ctx, controller))
                 {
                     // CR 119.3 — life loss is a discrete event.
@@ -174,8 +175,8 @@ public static class CauldronFamiliarFactory
             $"{CardName}: return this card from your graveyard to the battlefield",
             rc =>
             {
-                if (rc.SourceIsStillThatCard(card, ZoneType.Graveyard))
-                    ResolveGraveyardReturn(card, owner, ResolvingGame.Zones(rc, zoneService));
+                if (rc.SourceIsStillThatCard(abilitySource, ZoneType.Graveyard))
+                    ResolveGraveyardReturn(abilitySource, owner, ResolvingGame.Zones(rc, zoneService));
             });
 
         var returnAbility = new ActivatedAbility(
@@ -205,7 +206,7 @@ public static class CauldronFamiliarFactory
     /// re-fires; the direct-zone fallback keeps shape-test semantics.
     /// </summary>
     private static void ResolveGraveyardReturn(
-        Creature card,
+        Permanent card,
         Player owner,
         ZoneService? zoneService)
     {

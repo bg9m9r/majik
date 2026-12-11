@@ -51,7 +51,7 @@ public sealed partial class AbilityRun
             var ability = (Majik.Core.Abilities.ActivatedAbility)Ability;
             ability.TargetRequests.Select(request => request.Description).Should().Equal(_tree.Targets.Select(spec => spec.Description),
                 "the target choice names the printed target");
-            ability.Label.Should().Be(_tree.FlavorWord, "the ability word is displayed to its controller (CR 207.2c–d)");
+            ability.Label.Should().Be(_occurrence is { Section.Kind: CardText.SectionKind.None } occurrence ? occurrence.Printed : _tree.FlavorWord, "the ability word is displayed to its controller (CR 207.2c–d)");
             // Aliases have identical rules meaning under CR 201.5 and 700.7. Check the spelling
             // carried by the materialized ability separately from the payments and game effects below.
             var played = (ActivatedAbilityDef)ability.Definition!;

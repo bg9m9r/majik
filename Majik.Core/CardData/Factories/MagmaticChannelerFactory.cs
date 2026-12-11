@@ -141,6 +141,7 @@ public static class MagmaticChannelerFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Wizard });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -172,7 +173,7 @@ public static class MagmaticChannelerFactory
             $"{CardName}: exile top {ExileCount}, choose one, may play it this turn",
             async ctx =>
             {
-                var controller = ctx.Source?.Controller ?? card.Controller ?? owner;
+                var controller = ctx.Source?.Controller ?? abilitySource.Controller ?? owner;
                 var library = controller.Zones.Library;
 
                 // CR 701.20 — exile the top two cards (fewer if the library is
@@ -266,10 +267,10 @@ public static class MagmaticChannelerFactory
     /// </summary>
     private sealed class GraveyardThresholdPumpEffect : StaticAbilityEffect
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
 
-        public GraveyardThresholdPumpEffect(Creature source, Player controller)
+        public GraveyardThresholdPumpEffect(Permanent source, Player controller)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             _controller = controller ?? throw new ArgumentNullException(nameof(controller));
@@ -282,7 +283,9 @@ public static class MagmaticChannelerFactory
             _source.Zone == Majik.Core.Zones.ZoneType.Battlefield
             && IsPumpActive(_controller);
 
-        public override bool AppliesTo(Creature c) => ReferenceEquals(c, _source);
+        public override bool AppliesTo(Creature c) => AppliesTo((Permanent)c);
+
+        public override bool AppliesTo(Permanent c) => ReferenceEquals(c, _source);
 
         public override void Apply(CreatureCharacteristics chars)
         {
@@ -293,17 +296,16 @@ public static class MagmaticChannelerFactory
         /// <summary>
         /// Sim-only: reconstruct an identical pump bound to
         /// <paramref name="clonedSource"/> for the search-sandbox clone.
-        /// preserves: nothing beyond target; source → clonedSource (as Creature);
+        /// preserves: nothing beyond target; source → clonedSource;
         /// controller → clonedSource.Controller.
         /// </summary>
         internal override ContinuousEffect? CloneForSim(
             Permanent clonedSource,
             System.Func<System.Collections.Generic.IReadOnlyList<Player>>? clonedPlayers)
         {
-            if (clonedSource is not Creature clonedCreature) return null;
-            var clonedController = clonedCreature.Controller;
+            var clonedController = clonedSource.Controller;
             if (clonedController == null) return null;
-            return new GraveyardThresholdPumpEffect(clonedCreature, clonedController);
+            return new GraveyardThresholdPumpEffect(clonedSource, clonedController);
         }
     }
 
@@ -315,7 +317,7 @@ public static class MagmaticChannelerFactory
     /// </summary>
     private sealed class GraveyardThresholdLifecycle
     {
-        private readonly Creature _source;
+        private readonly Permanent _source;
         private readonly Player _controller;
         private readonly ContinuousEffectsService _effects;
         private readonly IEventBus? _eventBus;
@@ -324,7 +326,7 @@ public static class MagmaticChannelerFactory
         private bool _attached;
 
         public GraveyardThresholdLifecycle(
-            Creature source,
+            Permanent source,
             Player controller,
             ContinuousEffectsService effects,
             IEventBus? eventBus)

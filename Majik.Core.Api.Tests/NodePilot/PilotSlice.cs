@@ -45,7 +45,7 @@ public static partial class PilotSlice
 
     /// <summary>A pool line with the card it is on.</summary>
     public sealed record SliceLine(CardEntity Card, int Number, string Printed, string Normalised, bool Crude, bool HistoricalOnly = false,
-        string? Face = null, LineSection Section = default);
+        string? Face = null, LineSection Section = default, bool Frozen = false);
 
     public static bool IsSlice(string normalisedLine) =>
         Activated().Match(normalisedLine) is { Success: true } m
@@ -94,14 +94,14 @@ public static partial class PilotSlice
             var key = (fields[0], number, fields[3]);
             if (byOccurrence.TryGetValue(key, out var live))
             {
-                byOccurrence[key] = live with { Crude = true, Normalised = fields[4] };
+                byOccurrence[key] = live with { Crude = true, Frozen = true, Normalised = fields[4] };
                 continue;
             }
 
             var historical = archivedCards.Value[fields[0]];
             var printed = PrintedLines.Of(historical).Single(p => p.Number == number && p.Text == fields[3]);
             byOccurrence.Add(key, new SliceLine(historical, number, printed.Text,
-                fields[4], Crude: true, HistoricalOnly: true, Face: printed.Face, Section: printed.Section));
+                fields[4], Crude: true, HistoricalOnly: true, Face: printed.Face, Section: printed.Section, Frozen: true));
         }
 
         return [.. byOccurrence.Values];

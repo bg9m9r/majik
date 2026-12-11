@@ -107,6 +107,7 @@ public static class OmnathLocusOfCreationFactory
             toughness: 4,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Elemental });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -141,7 +142,7 @@ public static class OmnathLocusOfCreationFactory
             {
                 landfallResolutionsThisTurn[0]++;
                 var n = landfallResolutionsThisTurn[0];
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 if (n == 1)
                 {
@@ -153,7 +154,7 @@ public static class OmnathLocusOfCreationFactory
                 {
                     // CR 106.4 — mana goes into the pool. Each pip is
                     // a single coloured mana; produce {R}{G}{W}{U}.
-                    controller.AddManaToPool(ManaCost.Parse(SecondLandfallManaProduced), ctx.ManaSource(card), Majik.Core.Mana.ManaDuration.Step);
+                    controller.AddManaToPool(ManaCost.Parse(SecondLandfallManaProduced), ctx.ManaSource(abilitySource), Majik.Core.Mana.ManaDuration.Step);
                     return ValueTask.CompletedTask;
                 }
 

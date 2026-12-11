@@ -123,6 +123,7 @@ public static class PheliaExuberantShepherdFactory
             toughness: Toughness,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Dog });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -153,7 +154,7 @@ public static class PheliaExuberantShepherdFactory
 
                 // CR 608.2b — resolution-time legality re-check.
                 if (target.Zone != ZoneType.Battlefield) return;
-                if (ReferenceEquals(target, card)) return;       // "another"
+                if (ReferenceEquals(target, abilitySource)) return;       // "another"
                 if (target.HasType(CardType.Land)) return;        // "nonland"
 
                 // CR 701.21 — exile via the target's OWNER's zone (the
@@ -208,8 +209,8 @@ public static class PheliaExuberantShepherdFactory
                     });
 
                 var delayed = new DelayedTriggeredAbility(
-                    source: card,
-                    controller: rc.You(card),
+                    source: abilitySource,
+                    controller: rc.You(abilitySource),
                     about: About.Objects(target),
                     condition: new EventTriggerCondition<StepStartedEvent>(
                         (e, _) => e.StepType == StepStateType.End

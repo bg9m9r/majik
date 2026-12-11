@@ -76,6 +76,7 @@ public static class MindStoneFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var stone = new Artifact(CardName, PrintedManaCost);
+        Permanent abilitySource = stone;
         stone.SetOwner(owner);
         stone.SetController(owner);
 
@@ -96,7 +97,7 @@ public static class MindStoneFactory
             "Mind Stone: draw a card + sac self",
             rc =>
             {
-                SacrificeSelf(stone, owner, ResolvingGame.EventBus(rc, eventBus));
+                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
                 Fx.DrawCards(owner, 1);
             });
 
@@ -130,7 +131,7 @@ public static class MindStoneFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the stone, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Artifact stone, Player owner, IEventBus? eventBus)
+    private static void SacrificeSelf(Permanent stone, Player owner, IEventBus? eventBus)
     {
         if (stone.Zone != ZoneType.Battlefield) return;
 

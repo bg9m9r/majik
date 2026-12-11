@@ -98,6 +98,7 @@ public static class FerventChampionFactory
             power: Power,
             toughness: Toughness,
             subtypes: new[] { CardSubtype.Human, CardSubtype.Knight });
+        Permanent abilitySource = card;
 
         card.SetOwner(owner);
         card.SetController(owner);
@@ -123,7 +124,7 @@ public static class FerventChampionFactory
                 if (attackTrigger.ChosenTargets[0][0] is not Permanent knight || !knight.IsEffectivelyCreature()) return;
                 // Re-validate at resolution (CR 608.2b) — still another Knight
                 // the controller controls.
-                if (ReferenceEquals(knight, card)) return;
+                if (ReferenceEquals(knight, abilitySource)) return;
                 if (!knight.HasSubtype(CardSubtype.Knight)) return;
                 if (!ReferenceEquals(knight.Controller, attackTrigger.Controller)) return; // CR 109.5
                 if (knight.ActiveEffects == null) return;

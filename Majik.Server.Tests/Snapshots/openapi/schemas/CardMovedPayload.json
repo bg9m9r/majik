@@ -9,6 +9,16 @@
         "array"
       ]
     },
+    "arrival": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/CardSnapshotDto"
+        }
+      ]
+    },
     "cardId": {
       "format": "uuid",
       "type": [
@@ -34,6 +44,16 @@
       "type": [
         "null",
         "object"
+      ]
+    },
+    "departure": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/components/schemas/CardSnapshotDto"
+        }
       ]
     },
     "from": {
@@ -81,6 +101,12 @@
     },
     "revealedCardId": {
       "format": "uuid",
+      "type": [
+        "null",
+        "string"
+      ]
+    },
+    "revealedName": {
       "type": [
         "null",
         "string"

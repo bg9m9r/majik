@@ -95,7 +95,12 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         && Source is Card { Zone: not ZoneType.Battlefield } card && ActiveZones.Contains(ZoneType.Battlefield)
             ? card.Memory?.LatestPermanent(card.Ref.CardId)?.Controller : null;
 
-    public DateTime Timestamp { get; }
+    // CR 707.7: the copy effect that supplied this set of linked abilities.
+    internal Layers.Timestamp CopyEffect { get; set; }
+    internal int? CopiedFlipFace { get; set; }
+
+    public DateTime Timestamp { get; private set; }
+    internal int? ReplayTriggerSlot { get; private set; }
     public object Source { get; }
     public IReadOnlyList<ITarget> Targets => _targets.AsReadOnly();
     public IReadOnlyList<IEffect> Effects => _effects.AsReadOnly();
@@ -123,6 +128,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// churn across the day/night flip). Null ⇒ always active.
     /// </summary>
     public Func<bool>? ActiveWhen { get; }
+
+    internal int? RoomDoorOrdinal { get; init; }
 
     /// <summary>True iff this trigger's ability is currently present on its
     /// object (its <see cref="ActiveWhen"/> face/state gate passes, or there is
@@ -372,7 +379,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 
     // Not readonly: each firing copy (NewFiring) gets its own (#4130).
     private Queue<(ObjectRef? Object, Player? Controller)> _firingStamps = new();
-    private Dictionary<Guid, (ObjectRef? Object, Player? Controller)> _entryStamps = new();
+    private Dictionary<Guid, (ObjectRef? Object, Player? Controller, int? Transforms)> _entryStamps = new();
+    private int? _sourceTransformCount;
 
     // The objects this ability and its firings waiting for the stack, or on it,
     // refer to.
@@ -387,7 +395,11 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             held.AddRange(AlsoHeld);
             lock (_firingStamps)
             {
-                foreach (var stamp in _firingStamps.Concat(_entryStamps.Values))
+                foreach (var stamp in _firingStamps)
+                {
+                    if (stamp.Object is { } waiting) held.Add(waiting);
+                }
+                foreach (var stamp in _entryStamps.Values)
                 {
                     if (stamp.Object is { } waiting) held.Add(waiting);
                 }
@@ -400,6 +412,9 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <summary>For an ability a resolving spell or ability made (CR 603.7): the
     /// object its source was then. Null for an ability of the card itself.</summary>
     private protected virtual ObjectRef? SourceObjectWhenCreated => null;
+
+    /// <summary>CR 701.27f. The source's transform count when the delayed ability was created.</summary>
+    private protected virtual int? SourceTransformsWhenCreated => null;
 
     /// <summary>What a subclass refers to besides its source and the object
     /// that triggered it.</summary>
@@ -440,7 +455,13 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     {
         lock (_firingStamps)
         {
-            if (_firingStamps.Count > 0) _entryStamps[entryId] = _firingStamps.Dequeue();
+            var (source, controller) = _firingStamps.Count > 0
+                ? _firingStamps.Dequeue()
+                : (SourceObject, ControllerWhenTriggered);
+            var transforms = this is DelayedTriggeredAbility
+                ? SourceTransformsWhenCreated
+                : (Source as Card)?.MdfcState?.TransformCount;
+            _entryStamps[entryId] = (source, controller, transforms);
         }
     }
 
@@ -457,19 +478,10 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     {
         lock (_firingStamps)
         {
-            if (_entryStamps.Remove(entryId, out var stamp)) (SourceObject, ControllerWhenTriggered) = stamp;
+            if (_entryStamps.Remove(entryId, out var stamp))
+                (SourceObject, ControllerWhenTriggered, _sourceTransformCount) = stamp;
         }
     }
-
-    /// <summary>
-    /// CR 610.3 — not a triggered ability in the rules' sense: the one-shot
-    /// effect an "until" duration creates, performed immediately after its event
-    /// (the return of a card exiled "until this leaves the battlefield"). It
-    /// never goes on the stack, so no player can respond to it:
-    /// <see cref="TriggerManager.EvaluateTriggers"/> resolves it as the event
-    /// happens. Built by <see cref="Primitives.ExileUntilSourceLeaves"/>.
-    /// </summary>
-    public bool ResolvesAtOnce { get; init; }
 
     public TriggeredAbility(
         object source,
@@ -496,6 +508,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // DeterministicIdSource inside a game scope; Guid.NewGuid() fallback
         // outside one.
         Id = DeterministicIdScope.NewId();
+        ReplayTriggerSlot = (Source as Card)?.NextReplayTriggerSlot();
         // Determinism (PLAN 08 prerequisite): order-determining timestamp comes
         // from the per-game logical clock, not wall-clock. Consumed by
         // ApnapOrdering.Triggers (a player's abilities, in the order they
@@ -532,36 +545,38 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     }
 
     /// <summary>
-    /// CR 707.2 — re-instantiate this triggered ability bound to a new source
-    /// permanent + controller, preserving the structural fields (condition,
-    /// effects, target requests, intervening-if, active zones, active-face
-    /// gate). Used by the copy machinery to mirror a SOURCE permanent's printed
-    /// triggered abilities onto the COPY: the copy's instance gates its zone /
-    /// trigger checks on the copy (CR 711.3 / 603), and conditions that read
-    /// <c>ability.Source</c> / <c>ability.Controller</c> see the copy.
-    ///
-    /// NOTE (v1 boundary): effect closures that captured the ORIGINAL source
-    /// permanent directly (rather than reading it from the ability) still point
-    /// at the original — those abilities must be rebuilt by a bespoke per-card
-    /// rebind. This generic rebind is correct for the common case where the
-    /// ability references only its own <see cref="Source"/> / <see cref="Controller"/>.
+    /// CR 707.2, 603.6a — a copied trigger starts with its own firing state. Its
+    /// condition, target requests and effects can close over both its source and
+    /// the registered ability itself (for example to read the chosen targets).
     /// </summary>
-    public TriggeredAbility RebindTo(object newSource, Player newController) =>
-        new(
-            source: newSource ?? throw new ArgumentNullException(nameof(newSource)),
-            controller: newController ?? throw new ArgumentNullException(nameof(newController)),
-            condition: Condition,
-            targets: _targets.Count > 0 ? _targets : null,
-            effects: _effects.Count > 0 ? _effects : null,
-            interveningIf: _interveningIfFor is null ? InterveningIf : null,
-            activeZones: ActiveZones,
-            targetRequests: TargetRequests.Count > 0 ? TargetRequests : null,
-            activeWhen: ActiveWhen,
-            modeRequest: ModeRequest,
-            damageDivision: DamageDivision,
-            optionalPrompt: OptionalPrompt,
-            interveningIfFor: _interveningIfFor,
-            targetRequestsFor: _targetRequestsFor) { IsReflexive = IsReflexive, ResolvesAtOnce = ResolvesAtOnce };
+    public TriggeredAbility RebindTo(object newSource, Player newController)
+    {
+        ArgumentNullException.ThrowIfNull(newSource);
+        ArgumentNullException.ThrowIfNull(newController);
+        var binding = Simulation.SimRebinder.ForCopiedAbility(Source, newSource, _builtFor, newController);
+        var copy = (TriggeredAbility)binding.Rebind(this)!;
+        copy.StartAsCopiedAbility();
+        return copy;
+    }
+
+    internal void StartAsCopiedAbility()
+    {
+        Id = DeterministicIdScope.NewId();
+        ReplayTriggerSlot = (Source as Card)?.NextReplayTriggerSlot();
+        Timestamp = LogicalClockScope.Current.NextTimestamp();
+        _resolutionState = ResolutionState.NotResolving();
+        _held = HeldTargets.None;
+        _chosenModes = null;
+        _chosenDamageDivision = null;
+        _firingStamps = new();
+        _entryStamps = new();
+        _firingOf = null;
+        Firing = default;
+        SourceObject = null;
+        ControllerWhenTriggered = null;
+        _sourceTransformCount = null;
+        if (_targetRequestsFor is { } requests) TargetRequests = requests(this);
+    }
 
     // #4130 — the registered ability this firing was copied from, when the
     // ability triggered again while an earlier firing was still pending or on
@@ -582,9 +597,18 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
 
     internal TriggeredAbility NewFiring()
     {
-        var copy = (TriggeredAbility)MemberwiseClone();
+        var copy = FreshInstance();
         copy._firingOf = this;
+        if (_interveningIfFor is { } ask) copy.InterveningIf = () => ask(copy);
+        if (_targetRequestsFor is { } requests) copy.TargetRequests = requests(copy);
+        return copy;
+    }
+
+    private TriggeredAbility FreshInstance()
+    {
+        var copy = (TriggeredAbility)MemberwiseClone();
         copy.Id = DeterministicIdScope.NewId();
+        copy.ReplayTriggerSlot = (Source as Card)?.NextReplayTriggerSlot();
         copy._resolutionState = ResolutionState.NotResolving();
         copy._held = HeldTargets.None;
         copy._chosenModes = null;
@@ -594,8 +618,6 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // ability's per-firing stamps (#4179).
         copy._firingStamps = new();
         copy._entryStamps = new();
-        if (_interveningIfFor is { } ask) copy.InterveningIf = () => ask(copy);
-        if (_targetRequestsFor is { } requests) copy.TargetRequests = requests(copy);
         return copy;
     }
 
@@ -679,6 +701,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // attacking two players give two firings with two defending players.
         Firing = Firing with
         {
+            TargetingEntry = (e as Domain.DomainEvents.TargetsChosenEvent)?.TargetingEntry,
             Attack = e is Domain.DomainEvents.CreatureAttacksEvent attack ? TriggeringAttack.Of(attack) : null,
         };
         return true;
@@ -741,7 +764,10 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
                 TriggeringObject = TriggeringObject,
                 TriggeringAmount = TriggeringAmount,
                 TriggeringAttack = TriggeringAttack,
+                TargetingEntry = Firing.TargetingEntry,
                 SourceObject = SourceObject,
+                SourceTransformsWhenTriggered = _sourceTransformCount,
+                CopyEffect = CopyEffect,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
             };
@@ -827,40 +853,6 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     }
 
     /// <summary>
-    /// CR 610.3 — make an "until" duration's return
-    /// (<see cref="ResolvesAtOnce"/>): not a stack object, it happens inside
-    /// the event that ends the duration, so it cannot wait for anyone. Its
-    /// effects ask nothing (<see cref="Effect.ExecuteNow"/> throws otherwise).
-    /// </summary>
-    internal void ResolveAtOnce()
-    {
-        if (_resolutionState.IsResolving)
-        {
-            throw new InvalidOperationException("Ability is already resolving");
-        }
-
-        _resolutionState = ResolutionState.Resolving();
-        var outer = Resolving.Value;
-        Resolving.Value = this;
-        try
-        {
-            foreach (var effect in _effects)
-            {
-                if (effect is not Effect immediate)
-                    throw new InvalidOperationException($"'{effect.Description}' cannot run at once.");
-                immediate.ExecuteNow();
-            }
-        }
-        finally
-        {
-            Resolving.Value = outer;
-        }
-
-        _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
-        ForgetChoices();
-    }
-
-    /// <summary>
     /// #4130 / CR 603.3 — the targets, modes and damage division are chosen
     /// anew each time the ability is put on the stack; once it has resolved
     /// none of them may be read by a later firing.
@@ -870,6 +862,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         _held = HeldTargets.None;
         _chosenModes = null;
         _chosenDamageDivision = null;
+        Firing = Firing with { TargetingEntry = null };
         // CR 603.3a — the firing is over: until the ability triggers again its
         // controller is its source's (a stolen permanent given back).
         ControllerWhenTriggered = null;

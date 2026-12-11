@@ -34,6 +34,7 @@ public sealed class MutableFieldTripwireTests
         {
             // ── raw backing fields ──────────────────────────────────────────
             "_abilities",                           // COPIED (AddRange — shared ability refs, definition)
+            "_nextTriggerSlot",                     // COPIED by Card(Card) so each simulation continues its own trigger creation sequence
             "_object",                              // COPIED (ObjectState.CopyFor, #4575; ObjectStateClassificationTests.ASimulationCopy_*; players re-linked in Card.RelinkReferences)
             "_battlefieldRegistrations",            // COPIED IN PART + REBOUND: casting restrictions only (CarryCastingRestrictionsFrom, #4441). The other while-on-battlefield registrations (#3654 stage 1) are not carried (#3696; the clone's continuous effects are cloned with the effects service)
             "ZoneChanged",                          // NOT COPIED: live-game listeners (the trigger binding of a context-built card); a sim clone has none
@@ -43,6 +44,7 @@ public sealed class MutableFieldTripwireTests
             "_subtypesView",                        // DERIVED-CACHE: lazy AsReadOnly wrapper over _subtypes; not copied — clone re-creates lazily
             "_commitDepth",                         // NOT COPIED: nonzero only inside one ZoneService commit of this card (#3929); a clone is taken between actions, never inside one
             "HasLeftTheGame",                       // NOT COPIED: true only for a card that left the game with its owner (CR 800.4a); it is in no zone, so no clone ever holds it
+            "RemovedFrom",              // A provisional removal by a direct zone caller. Zone placement clears it.
             "HeldBy",                               // NOT COPIED: the live zone list holding the card (#3929); GameStateCloner adds each clone to its cloned zone, which sets it
             "_keepsIdentity",                       // NOT COPIED: true only inside one ZoneService face-up swap of this card (CR 708.8, #3929); never between actions
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
@@ -56,6 +58,7 @@ public sealed class MutableFieldTripwireTests
             "_printedManaCost",                     // SHARED-IMMUT (definition string)
             "_printedManaCostValue",                // SHARED-IMMUT (immutable value object)
             "PrintedName",                          // SHARED-IMMUT (definition string)
+            "PrintedBuild",                     // SHARED: printed build inputs, independent of the game
             "DefaultChosenColor",                   // COPIED (definition: the color a "choose a color" card has until one is chosen, #4577)
             "SplitSpec",                            // COPIED (immutable SplitCardSpec record)
             "_mdfcState",                           // SKIPPED-DEFER: complex, has lambda callbacks — see Task 8 concern
@@ -66,7 +69,7 @@ public sealed class MutableFieldTripwireTests
             "_subtypes",                            // COPIED (AddRange — definition)
             "_supertypes",                          // COPIED (AddRange — definition)
             "_zone",                                // COPIED (_zone = src._zone)
-            "Definition",                           // SHARED-IMMUT (CardDefinition, IDefinitionData: a closed immutable record tree, shared by ref in copy-ctor; L5 #4623)
+            "_legacyPrint",                         // immutable physical face record shared with the copy
             "ZoneChangeCount",                      // COPIED (ZoneChangeCount = src.ZoneChangeCount)
             "Timestamp",                            // COPIED (Timestamp = src.Timestamp; CR 613.7, replaced on every zone change)
 
@@ -104,7 +107,6 @@ public sealed class MutableFieldTripwireTests
         {
             "_heldAsItLeaves",              // NOT COPIED: transient, held only while a simultaneous move is being made (#5293); no copy is made in the middle of one
             "_faceDownIntrinsicAbilities",  // SKIPPED-DEFER: HashSet<IAbility> — ability refs; face-down ward rarely active; deferred
-            "CopiedCardName",               // COPIED (immutable string: the card a token copy was built as, #3703)
             "_printedPowerToughness",       // COPIED (CR 208.1 printed value tuple)
             "_definedPowerToughness",       // SHARED-IMMUT (CR 604.3 definition; its evaluators capture no game state, #4432)
             "_powerToughnessModifier",      // SHARED-IMMUT (CR 613.4c definition; its evaluators capture no game state, #4476)
@@ -121,9 +123,14 @@ public sealed class MutableFieldTripwireTests
         [typeof(PermanentState)] = new HashSet<string>
         {
             "Counters",                 // COPIED (deep-copied per type)
+            "ReturnsOnDeparture",       // COPIED and rebound to the simulated cards and owners (CopiedExileAbilitiesInAGameTests)
             "IsTapped",                 // COPIED
             "IsFaceDown",               // COPIED
+            "IsFlipped",                // COPIED (MemberwiseClone preserves this object's status)
+            "UnlockedDoorBits",         // COPIED (MemberwiseClone preserves the Room designations)
             "FaceDownId",               // COPIED (MemberwiseClone: a copy knows a face-down object by the same id; FaceDownIdCloneTests, #5008)
+            "EnchantOnly",              // COPIED by Permanent.RelinkReferences and ObjectSnapshot.CopyFor.
+            "PlayerHost",               // COPIED by Permanent.RelinkReferences and ObjectSnapshot.CopyFor.
             "Host",                     // COPIED (re-linked in RelinkReferences pass; AttachedTo reads it)
             "_asItEnded",               // COPIED (re-linked in RelinkReferences pass: the links of an object that left)
             "AttachmentList",           // COPIED (rebuilt in RelinkReferences pass)
@@ -187,7 +194,7 @@ public sealed class MutableFieldTripwireTests
             "Replacements",             // SET BY THE SANDBOX: SandboxGame attaches its own bus to each cloned player
             "Ring",                     // SKIPPED-DEFER: RingState ref-bearing — deferred per CloneEmpty comment
             "TriedToDrawFromEmptyLibrary", // COPIED (clone.TriedToDrawFromEmptyLibrary = TriedToDrawFromEmptyLibrary)
-            "WasDealtDamageThisTurn",   // COPIED (clone.WasDealtDamageThisTurn = WasDealtDamageThisTurn)
+            "_damageIncidentsThisTurn", // COPIED (preserves the damage tally for reversal)
             "Zones",                    // COPIED (empty ZoneManager created by ctor; zone cards added in later passes)
         },
     };

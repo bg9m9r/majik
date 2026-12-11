@@ -48,6 +48,7 @@ public static class KraulHarpoonerFactory
             manaCost: "{1}{G}",
             power: 3, toughness: 2,
             subtypes: new[] { CardSubtype.Insect, CardSubtype.Warrior });
+        Permanent abilitySource = k;
         k.SetOwner(owner);
         k.SetController(owner);
 
@@ -68,9 +69,9 @@ public static class KraulHarpoonerFactory
             {
                 var x = owner.Zones.Graveyard.GetCards()
                     .Count(c => c.HasType(CardType.Creature));
-                if (x > 0 && k.ActiveEffects != null)
+                if (x > 0 && abilitySource.ActiveEffects != null)
                 {
-                    k.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(k, x, 0));
+                    abilitySource.ActiveEffects.Register(new PumpUntilEndOfTurnEffect(abilitySource, x, 0));
                 }
             });
 

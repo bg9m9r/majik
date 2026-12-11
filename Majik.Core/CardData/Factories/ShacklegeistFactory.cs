@@ -165,7 +165,7 @@ public sealed class ShacklegeistTapAbility : ActivatedAbility
     /// still be a creature on the battlefield controlled by someone other than
     /// this ability's controller, else the ability does nothing.
     /// </summary>
-    private static IEffect BuildTapTargetEffect(Creature source) =>
+    private static IEffect BuildTapTargetEffect(Permanent source) =>
         new Effect(
             "Shacklegeist: tap target creature you don't control",
             ctx =>

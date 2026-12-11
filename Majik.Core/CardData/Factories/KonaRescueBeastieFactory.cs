@@ -99,6 +99,7 @@ public static class KonaRescueBeastieFactory
         // Beast + Survivor subtypes, {3}{G}, 4/3). The JSON carries no abilities —
         // the Survival trigger is layered on below.
         var card = (Creature)CardDefinitionFactory.Build(Definition, owner);
+        Permanent abilitySource = card;
         card.SetOwner(owner);
         card.SetController(owner);
 
@@ -115,7 +116,7 @@ public static class KonaRescueBeastieFactory
         var survivalEffect = new Effect(
             $"{CardName}: Survival — may put a permanent card from your hand onto the battlefield",
             // CR 603.3a (#4225): "you" is the resolving ability's controller.
-            ctx => ResolveSurvivalAsync(card, ctx.You(card), ResolvingGame.Zones(ctx, zoneService), ctx));
+            ctx => ResolveSurvivalAsync(abilitySource, ctx.You(abilitySource), ResolvingGame.Zones(ctx, zoneService), ctx));
 
         var survivalTrigger = new TriggeredAbility(
             source: card,
@@ -125,7 +126,7 @@ public static class KonaRescueBeastieFactory
             // CR 603.4 — intervening-if "if Kona is tapped", re-checked both when
             // the trigger would be put on the stack (CanBePutOnStack) and on
             // resolution. A Kona untapped in response does nothing.
-            interveningIf: () => card.Zone == ZoneType.Battlefield && card.IsTapped,
+            interveningIf: () => abilitySource.Zone == ZoneType.Battlefield && abilitySource.IsTapped,
             activeZones: new[] { ZoneType.Battlefield });
 
         card.AddAbility(survivalTrigger);
@@ -143,7 +144,7 @@ public static class KonaRescueBeastieFactory
     /// bots can drive resolution directly.
     /// </summary>
     public static async ValueTask ResolveSurvivalAsync(
-        Creature card, Player owner, ZoneService? zoneService, ResolutionContext ctx)
+        Permanent card, Player owner, ZoneService? zoneService, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(owner);

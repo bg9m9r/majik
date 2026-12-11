@@ -40,9 +40,10 @@ internal abstract class ManaAbilitiesStage<TProposal, TContext> : IStage<TPropos
     public async Task<TProposal> RunAsync(TProposal proposal, TContext context, CancellationToken ct)
     {
         var (chosen, manaCost) = await ChooseHowToPayAsync(proposal, context, ct).ConfigureAwait(false);
-        var refused = Majik.Core.Payments.Payment.ActivateFor(manaCost, chosen.Plan, chosen.Context!, out var mana);
-        // Recorded also when refused: the journal names what stayed.
+        var mana = new ProducedMana(chosen.Context!.Payer);
         context.Journal.Record(mana.Reverse);
+        var refused = await Payment.ActivateForAsync(manaCost, chosen.Plan, chosen.Context, mana, context.Game, ct)
+            .ConfigureAwait(false);
         if (refused is not null) throw new InvalidOperationException(refused.Failure);
         return Activated(chosen, mana);
     }

@@ -310,6 +310,7 @@ public static class ManlandBinder
         ArgumentNullException.ThrowIfNull(effects);
 
         if (BuiltCard.AsLand(card) is not { } land) return false;
+        Permanent abilitySource = land;
 
         var text = entity.OracleText;
         if (string.IsNullOrWhiteSpace(text)) return false;
@@ -487,7 +488,7 @@ public static class ManlandBinder
             // CR 613.1c — Great Hall's conditional: do nothing if the land is
             // already a creature (avoids re-stacking the animation on itself).
             if (capturedConditionalNotCreature &&
-                effects.Compute(land).Types.Contains(CardType.Creature))
+                effects.Compute(abilitySource).Types.Contains(CardType.Creature))
             {
                 return ValueTask.CompletedTask;
             }
@@ -496,7 +497,7 @@ public static class ManlandBinder
             var t = capturedIsX ? Math.Max(1, ctx.ChosenX ?? 0) : fixedToughness;
 
             ResolvingGame.Effects(ctx, effects).Register(TypeEffects.Animation(
-                land,
+                abilitySource,
                 subtypes: capturedSubtypes,
                 keywords: keywords,
                 extraTypes: extraTypes,
@@ -507,17 +508,17 @@ public static class ManlandBinder
                 // CR 613.4b Layer 7b — P/T from the live graveyard creature
                 // count. EOT-bounded with the animate.
                 ResolvingGame.Effects(ctx, effects).Register(PtEffects.AnimatedPtFromGraveyardCreatures(
-                    land, untilEndOfTurn: capturedExpires));
+                    abilitySource, untilEndOfTurn: capturedExpires));
             }
             else
             {
                 ResolvingGame.Effects(ctx, effects).Register(PtEffects.AnimatedBasePt(
-                    land, p, t, untilEndOfTurn: capturedExpires));
+                    abilitySource, p, t, untilEndOfTurn: capturedExpires));
             }
             if (capturedColors.Count > 0)
             {
                 ResolvingGame.Effects(ctx, effects).Register(ColorEffects.BecomesColors(
-                    land, capturedColors, untilEndOfTurn: capturedExpires));
+                    abilitySource, capturedColors, untilEndOfTurn: capturedExpires));
             }
 
             // CR 508.1f — granted quoted "Whenever this creature attacks,
@@ -689,7 +690,7 @@ public static class ManlandBinder
     /// agent target prompt wired through the binder.
     /// </summary>
     private static void BindAttackTrigger(
-        Land land,
+        Permanent land,
         string text,
         Player controller,
         ContinuousEffectsService effects,
@@ -728,23 +729,7 @@ public static class ManlandBinder
                 async ctx =>
                 {
                     var ctrl = ctx.You(land); // CR 109.5, 603.3a
-                    var peeked = Majik.Core.Keywords.ScryAction.Peek(ctrl, n);
-                    if (Majik.Core.Keywords.ScryAction.NothingToSee(ctrl, n, peeked)) return;
-
-                    var decisions = ctx.DecisionsOf(ctrl);
-                    Majik.Core.Keywords.ScryAction.ScryDecision decision;
-                    if (decisions != null)
-                    {
-                        decision = await Majik.Core.Decisions.EffectQuestions.ScryAsync(decisions, ctrl, ctx.Game, peeked, ctx.Ct)
-                            .ConfigureAwait(false);
-                    }
-                    else
-                    {
-                        decision = new Majik.Core.Keywords.ScryAction.ScryDecision(
-                            ToBottom: peeked.ToList(),
-                            TopOrder: System.Array.Empty<ICard>());
-                    }
-                    Majik.Core.Keywords.ScryAction.Apply(ctrl, n, decision);
+                    await Majik.Core.Keywords.ScryAction.RunAsync(ctrl, n, ctx).ConfigureAwait(false);
                 });
         }
         else if (Anthem.Match(effectText) is { Success: true } anm)
@@ -823,7 +808,7 @@ public static class ManlandBinder
     /// one +1/+1 counter after a CR 608.2b legality recheck.
     /// </summary>
     private static bool BindCounterOnTargetTrigger(
-        Land land, string effectText, Player controller, TriggerManager? triggers)
+        Permanent land, string effectText, Player controller, TriggerManager? triggers)
     {
         if (!CounterOnTargetYouControl.IsMatch(effectText)) return false;
 
@@ -869,7 +854,7 @@ public static class ManlandBinder
     /// graveyard card if one is still in a graveyard (CR 608.2b).
     /// </summary>
     private static bool BindFoodExileTrigger(
-        Land land, string effectText, Player controller, TriggerManager? triggers)
+        Permanent land, string effectText, Player controller, TriggerManager? triggers)
     {
         if (!FoodThenExileGraveyardCard.IsMatch(effectText)) return false;
 
@@ -911,7 +896,7 @@ public static class ManlandBinder
     /// resolution mills via <see cref="Majik.Core.Keywords.MillAction.Apply"/>.
     /// </summary>
     private static bool BindTargetPlayerMillTrigger(
-        Land land, string effectText, Player controller, TriggerManager? triggers)
+        Permanent land, string effectText, Player controller, TriggerManager? triggers)
     {
         var m = TargetPlayerMills.Match(effectText);
         if (!m.Success) return false;
@@ -954,7 +939,7 @@ public static class ManlandBinder
     /// creature (CR 701.21, gated on IsTapped).
     /// </summary>
     private static bool BindAnotherTargetPumpUntapTrigger(
-        Land land, string effectText, Player controller,
+        Permanent land, string effectText, Player controller,
         ContinuousEffectsService effects, TriggerManager? triggers)
     {
         var m = AnotherTargetPumpUntap.Match(effectText);
@@ -999,7 +984,7 @@ public static class ManlandBinder
     /// resolution registers a set-base P/T effect (CR 613.7b, EOT expiry).
     /// </summary>
     private static bool BindUpToOneOtherTargetBasePTTrigger(
-        Land land, string effectText, Player controller,
+        Permanent land, string effectText, Player controller,
         ContinuousEffectsService effects, TriggerManager? triggers)
     {
         var m = UpToOneOtherTargetBasePT.Match(effectText);
@@ -1046,7 +1031,7 @@ public static class ManlandBinder
     /// gain applies regardless (CR 119.3).
     /// </summary>
     private static bool BindDefenderDrainTrigger(
-        Land land, string effectText, Player controller, TriggerManager? triggers)
+        Permanent land, string effectText, Player controller, TriggerManager? triggers)
     {
         var m = DefenderLosesYouGain.Match(effectText);
         if (!m.Success) return false;
@@ -1148,7 +1133,7 @@ public static class ManlandBinder
     /// </list>
     /// </summary>
     private static Action<ResolutionContext>? ParseQuotedAttackTrigger(
-        string rest, Land land, TriggerManager? triggers)
+        string rest, Permanent land, TriggerManager? triggers)
     {
         if (string.IsNullOrWhiteSpace(rest)) return null;
         var qm = QuotedAttackTrigger.Match(rest);
@@ -1307,7 +1292,7 @@ public static class ManlandBinder
     /// </list>
     /// </summary>
     private static Action<ResolutionContext>? ParseQuotedActivatedAbility(
-        string rest, Land land, ContinuousEffectsService effects)
+        string rest, Permanent land, ContinuousEffectsService effects)
     {
         if (string.IsNullOrWhiteSpace(rest)) return null;
         var qm = QuotedActivatedAbility.Match(rest);
@@ -1362,7 +1347,7 @@ public static class ManlandBinder
     /// The grant is revoked when the animation lifts (CR 613.6e).
     /// </summary>
     private static void RegisterGrantedActivated(
-        Land land, Player controller, ContinuousEffectsService effects,
+        Permanent land, Player controller, ContinuousEffectsService effects,
         string costText, Func<ResolutionContext, ValueTask> resolve)
     {
         effects.Register(AbilityEffects.Gains(land, GrantedAbility.Activated($"{costText}: …",
@@ -1436,7 +1421,7 @@ public static class ManlandBinder
     /// end-of-turn pump on the animated land body.
     /// </summary>
     private static Action<ResolutionContext>? ParseQuotedCastPumpTrigger(
-        string rest, Land land,
+        string rest, Permanent land,
         ContinuousEffectsService effects, TriggerManager? triggers)
     {
         if (string.IsNullOrWhiteSpace(rest)) return null;

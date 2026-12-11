@@ -107,20 +107,11 @@ public class FertileGroundTests
 
         var manaAbility = forest.Abilities.OfType<IManaAbility>().Single();
 
-        activator.ActivateManaAbility(manaAbility, _alice);
-
-        _alice.ManaPool.Green.Should().Be(1, "the Forest's own {G}");
-        _alice.ManaPool.Blue.Should().Be(0, "trigger has not resolved yet");
-        triggers.PendingCount.Should().Be(1);
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        await _game.ResolveAsync();
-
-        ExpectedFailure.Because(4807, () =>
-        {
-            _alice.ManaPool.Blue.Should().Be(1, "Fertile Ground adds the chosen color");
-            _alice.ManaPool.Green.Should().Be(1, "the Forest's {G} is untouched");
-        });
+        _game.Script(_alice).QueueMode(2); // {U}
+        await activator.ActivateManaAbilityAsync(manaAbility, _alice, _game.Context(_alice));
+        _alice.ManaPool.Green.Should().Be(1);
+        _alice.ManaPool.Blue.Should().Be(1);
+        triggers.PendingCount.Should().Be(0);
     }
 
     /// <summary>
@@ -141,13 +132,13 @@ public class FertileGroundTests
         _game.Place(_alice, ground);
 
         var manaAbility = island.Abilities.OfType<IManaAbility>().Single();
+        _game.Script(_alice).QueueMode(0); // {G}
         activator.ActivateManaAbility(manaAbility, _alice);
 
-        triggers.PendingCount.Should().Be(1, "any land, not just Forests");
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
-        _alice.ManaPool.Green.Should().Be(1, "default 'any color' is Green");
+        _alice.ManaPool.Green.Should().Be(1, "the land controller chose Green");
         _alice.ManaPool.Blue.Should().Be(1, "the Island's own {U} is untouched");
     }
 
@@ -172,17 +163,11 @@ public class FertileGroundTests
 
         var manaAbility = forest.Abilities.OfType<IManaAbility>().Single();
 
-        activator.ActivateManaAbility(manaAbility, _bob);
-
-        triggers.PendingCount.Should().Be(1);
-        triggers.PutPendingTriggersOnStack(_alice);
-        await _game.ResolveAsync();
-
-        ExpectedFailure.Because(4807, () =>
-        {
-            _bob.ManaPool.Red.Should().Be(1, "the land's controller gets the bonus");
-        });
-        _alice.ManaPool.Red.Should().Be(0, "the Aura's owner does not");
+        _game.Script(_bob).QueueMode(4); // {R}
+        await activator.ActivateManaAbilityAsync(manaAbility, _bob, _game.Context(_bob));
+        _bob.ManaPool.Red.Should().Be(1, "the land's controller gets the bonus");
+        _alice.ManaPool.Red.Should().Be(0);
+        triggers.PendingCount.Should().Be(0);
     }
 
     /// <summary>

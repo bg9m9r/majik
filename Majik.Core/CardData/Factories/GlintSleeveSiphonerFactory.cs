@@ -128,6 +128,7 @@ public static class GlintSleeveSiphonerFactory
         // Menace + the three triggers are layered on below.
         var definition = CardDefinitionLoader.FromEmbeddedResource(Slug);
         var card = (Creature)CardDefinitionFactory.Build(definition, owner);
+        Permanent abilitySource = card;
 
         // CR 702.111 — Menace keyword marker. Consumed by
         // CombatAbilities.HasMenace at block-declaration time.
@@ -146,7 +147,7 @@ public static class GlintSleeveSiphonerFactory
             $"{CardName}: you get {{E}} (an energy counter)",
             () =>
             {
-                var controller = card.Controller ?? owner;
+                var controller = abilitySource.Controller ?? owner;
                 controller.GainEnergy(EnergyGainPerTrigger);
             });
 
@@ -186,7 +187,7 @@ public static class GlintSleeveSiphonerFactory
             async ctx =>
             {
                 // "You" is the resolving ability's controller (CR 603.3a, #4225).
-                var controller = ctx.You(card);
+                var controller = ctx.You(abilitySource);
 
                 // CR 117.5 — "you may pay" is optional and bounded by
                 // affordability. Decide first whether to pay.

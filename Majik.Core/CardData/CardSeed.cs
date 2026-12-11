@@ -82,6 +82,25 @@ internal static class CardSeed
                 entity.ScryfallKeywords = entity.ScryfallKeywords.Select(k => Share(k)!).ToArray();
             entities.Add(EmbeddedCardRepository.DeriveImplemented(entity));
         }
+        var ordinary = entities.Where(row => row.Layout != "reversible_card" && row.OracleId is not null)
+            .ToLookup(row => row.OracleId, StringComparer.Ordinal);
+        foreach (var alias in entities.Where(row => row.Layout == "reversible_card"))
+        {
+            var candidates = ordinary[alias.OracleId].ToList();
+            if (candidates.Count != 1)
+            {
+                alias.FaceImportDiagnostic = $"{alias.Name}: expected one canonical Oracle row, found {candidates.Count}.";
+                continue;
+            }
+            var canonical = candidates[0];
+            IEnumerable<string> names = canonical.Faces.Count == 0 ? [canonical.Name, canonical.Name] : canonical.Faces.Select(f => f.Name);
+            if (!alias.Faces.Select(f => f.Name).SequenceEqual(names, StringComparer.Ordinal))
+            {
+                alias.FaceImportDiagnostic = $"{alias.Name}: source face ordinals do not match {canonical.Name}.";
+                continue;
+            }
+            alias.CanonicalRow = canonical;
+        }
         return entities;
     }
 }
@@ -100,6 +119,11 @@ internal sealed record CardSeedRow
 
     /// <summary>JSON array in a string (<c>["R"]</c>), as the entity holds it.</summary>
     public string? Colors { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? ColorIndicator { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Defense { get; init; }
 
     public string? ColorIdentity { get; init; }
     public int? Cmc { get; init; }
@@ -135,7 +159,9 @@ internal sealed record CardSeedRow
         Power = Power,
         Toughness = Toughness,
         Loyalty = Loyalty,
-        Colors = string.IsNullOrEmpty(Colors) ? "[]" : Colors,
+        Defense = Defense,
+        ColorIndicator = ColorIndicator,
+        PrintedColorsJson = string.IsNullOrEmpty(Colors) ? null : Colors,
         ColorIdentity = string.IsNullOrEmpty(ColorIdentity) ? "[]" : ColorIdentity,
         OracleId = OracleId,
         FirstSet = FirstSet,
