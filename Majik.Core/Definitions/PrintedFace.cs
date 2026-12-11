@@ -39,7 +39,7 @@ public sealed record PrintedFace(
         var colors = Cards.CardColors.OfManaCost(ManaCost).ToImmutableHashSet().ToBuilder();
         foreach (var color in ColorIndicator) colors.Add(color);
         if (OracleText?.Contains(" is all colors.", StringComparison.Ordinal) == true
-            && OracleText.Split('\n').Contains($"{Name} is all colors."))
+            && OracleText.Split('\n').Any(line => line.StartsWith($"{Name} is all colors.", StringComparison.Ordinal)))
             colors.UnionWith([ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green]);
 
         return new ObjectCharacteristics

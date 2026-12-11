@@ -368,6 +368,16 @@ public sealed class SiegeDefeatTests
         siege.Name.Should().Be(name.Split(" // ")[0]);
     }
 
+    // CR 604.3: both wordings the pool prints about the face itself; "each permanent you control
+    // is all colors" is another ability and gives its bearer nothing here.
+    [Theory]
+    [InlineData("Test Card", "Test Card is all colors.", 5)]
+    [InlineData("Test Card", "Test Card is all colors. This ability doesn't affect its color identity.", 5)]
+    [InlineData("Test Card", "Each nonland permanent you control is all colors.", 0)]
+    public void AFaceThatSaysItIsAllColors_Is(string name, string text, int colours) =>
+        new Majik.Core.Definitions.PrintedFace(name, "", default, default, default, OracleText: text)
+            .ToCharacteristics().Colors.Should().HaveCount(colours);
+
     [Fact]
     public async Task ACopyOfAPermanentBackSpell_EntersAsAToken_WithNoManaValue()
     {
