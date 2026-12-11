@@ -468,22 +468,55 @@ public sealed partial class ManaPaymentResolver
     [ThreadStatic]
     internal static int LastSearchStates;
 
-    private static IReadOnlyList<IReadOnlyList<ManaCost>> Outputs(IReadOnlyList<IReadOnlyList<IManaAbility>> options) =>
-        options.Select(o => (IReadOnlyList<ManaCost>)o.Select(a => a.ManaGenerated).ToList()).ToList();
+    private static ManaCounts[][] Outputs(IReadOnlyList<IReadOnlyList<IManaAbility>> options) =>
+        options.Select(o => o.Select(ProjectedManaAbility.CountsOf).ToArray()).ToArray();
 
     // CR 106.1c, 107.4c: a matching unit pays its typed pip first. Only
     // the surplus can pay generic. Equal remainders have equal continuations.
-    private readonly record struct Remainder(ManaCounts Typed, int Generic)
+    // CR 107.4h: snow mana pays {S} before generic. One that paid a typed pip
+    // is "held": other mana of that type, found later, takes the pip over and
+    // frees it for {S}, so the order sources are tried in does not matter.
+    private readonly record struct Remainder(ManaCounts Typed, int Generic, int Snow, ManaCounts Held)
     {
-        public int Total => Typed.Total + Generic;
+        public int Total => Typed.Total + Generic + Snow;
 
         public Remainder After(ManaCounts output)
         {
-            var left = Typed.Remove(output);
-            var surplus = output.Total - (Typed.Total - left.Total);
-            return new(left, Math.Max(0, Generic - surplus));
+            if (Snow == 0)
+            {
+                var left = Typed.Remove(output);
+                var surplus = output.Total - (Typed.Total - left.Total);
+                return new(left, Math.Max(0, Generic - surplus), 0, ManaCounts.None);
+            }
+
+            var typed = Typed;
+            var held = Held;
+            int freed = 0, spare = 0;
+            foreach (var type in ManaTypes)
+            {
+                var snow = output.Snow(type);
+                var plain = output[type] - snow;
+                var pip = Math.Min(plain, typed[type]);
+                typed = typed.Without(type, pip);
+                var taken = Math.Min(plain - pip, held[type]);
+                held = held.Without(type, taken);
+                freed += taken;
+                spare += plain - pip - taken;
+                var snowPip = Math.Min(snow, typed[type]);
+                typed = typed.Without(type, snowPip);
+                held = held.Plus(type, snowPip);
+                freed += snow - snowPip;
+            }
+            var toSnow = Math.Min(freed, Snow);
+            return new(typed, Math.Max(0, Generic - spare - (freed - toSnow)), Snow - toSnow,
+                toSnow == Snow ? ManaCounts.None : held);
         }
     }
+
+    private static readonly ManaColor[] ManaTypes =
+    [
+        ManaColor.Colorless, ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green,
+    ];
 
     private static ManaCounts MaxByType(ManaCounts a, ManaCounts b) => new(
         Math.Max(a.White, b.White), Math.Max(a.Blue, b.Blue), Math.Max(a.Black, b.Black),
@@ -493,31 +526,29 @@ public sealed partial class ManaPaymentResolver
     // maxima rule out impossible prefixes. The largest single output bounds
     // the fewest further sources needed. Only the memo is budgeted: a miss
     // always explores a real option and a success retains its exact witnesses.
-    private static int[]? SearchPayment(
-        IReadOnlyList<IReadOnlyList<ManaCost>> options, ManaCounts pool, ManaCost cost, bool everySource, int required = -1)
-        => SearchPayment(options.Select(source => source.Select(ManaCounts.Of).ToArray()).ToArray(),
-            pool, cost, everySource, required);
-
     internal static int[]? SearchPayment(ManaCounts[][] outputs, ManaCounts pool, ManaCost cost,
         bool everySource = false, int required = -1)
     {
         LastSearchStates = 0;
         var remaining = new Remainder(new ManaCounts(cost.White, cost.Blue, cost.Black, cost.Red, cost.Green, cost.Colorless),
-            cost.Generic - cost.Colorless).After(pool);
+            cost.PlainGeneric, cost.Snow, ManaCounts.None).After(pool);
         var count = outputs.Length;
-        var capacity = new (ManaCounts Types, int Total, int Largest)[count + 1];
+        var capacity = new (ManaCounts Types, int Total, int Largest, int Snow)[count + 1];
         for (var i = count - 1; i >= 0; i--)
         {
             if ((everySource || i == required) && outputs[i].Length == 0) return null;
             var types = ManaCounts.None;
             var largest = 0;
+            var snow = 0;
             foreach (var output in outputs[i])
             {
                 types = MaxByType(types, output);
                 largest = Math.Max(largest, output.Total);
+                snow = Math.Max(snow, output.SnowTotal);
             }
             var suffix = capacity[i + 1];
-            capacity[i] = (types.Add(suffix.Types), largest + suffix.Total, Math.Max(largest, suffix.Largest));
+            capacity[i] = (types.Add(suffix.Types), largest + suffix.Total, Math.Max(largest, suffix.Largest),
+                snow + suffix.Snow);
         }
 
         int[]? best = null;
@@ -540,8 +571,8 @@ public sealed partial class ManaPaymentResolver
                 if (required >= index) best[required] = 0;
                 return;
             }
-            var (types, total, largest) = capacity[index];
-            if (left.Total > total || !left.Typed.Remove(types).IsEmpty) return;
+            var (types, total, largest, snow) = capacity[index];
+            if (left.Total > total || !left.Typed.Remove(types).IsEmpty || left.Snow > snow + left.Held.Total) return;
             int minimum = used + 1 + (left.Total - 1) / largest;
             if (minimum >= bestCount) return;
 

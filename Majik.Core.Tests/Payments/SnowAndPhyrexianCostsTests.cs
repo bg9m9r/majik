@@ -1,0 +1,289 @@
+using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Effects;
+using Majik.Core.Game;
+using Majik.Core.Payments;
+using Majik.Core.Players;
+using Majik.Core.Players.Agents;
+using Majik.Core.Random;
+using Majik.Core.StateMachine;
+using Majik.Core.ValueObjects;
+using Majik.Core.Zones;
+using Majik.TestSupport;
+using Xunit;
+
+namespace Majik.Core.Tests.Payments;
+
+/// <summary>
+/// CR 107.4h (#5451) — {S} is paid only with mana from a snow source, in
+/// activation costs and mana costs alike. CR 107.4f (#5452) — a Phyrexian
+/// symbol in an activation cost is paid with its colour or 2 life, as in a
+/// spell's cost.
+/// </summary>
+public class SnowAndPhyrexianCostsTests : IDisposable
+{
+    private readonly TestGame _game = new();
+    public void Dispose() => _game.Dispose();
+
+    private Player Alice => _game.Alice;
+
+    private Card[] Lands(string name, int count, Player? player = null) =>
+        Enumerable.Range(0, count).Select(_ => _game.Place(player ?? Alice, name)).ToArray();
+
+    private static IActivatedAbility Ability(ICard card) =>
+        card.Abilities.OfType<IActivatedAbility>().Single(a => a is not IManaAbility);
+
+    // The lands under test are snow lands with a mana ability of their own:
+    // tapped, they pay nothing towards their own animation.
+    private Card TappedPermanent(string name)
+    {
+        var card = _game.Place(Alice, name);
+        ((Permanent)card).Tap();
+        return card;
+    }
+
+    private static int Tapped(IEnumerable<Card> lands) => lands.Cast<Permanent>().Count(l => l.IsTapped);
+
+    private void TapForMana(Card land) =>
+        _game.ActAsync(Alice, new PriorityAction.ActivateManaAbility(land, land.Abilities.OfType<IManaAbility>().First()))
+            .GetAwaiter().GetResult().Should().BeTrue();
+
+    // ── Snow ────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task SnowActivation_IsRefused_WithLandsThatAreNotSnow()
+    {
+        var haven = TappedPermanent("Faceless Haven");
+        var forests = Lands("Forest", 4);
+
+        var activated = await _game.ActivateAsync(Alice, Ability(haven));
+
+        activated.Should().BeFalse("only mana from a snow source pays {S} (CR 107.4h)");
+        Tapped(forests).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SnowActivation_IsPaid_ByManaOfAnyTypeFromSnowSources()
+    {
+        var haven = TappedPermanent("Faceless Haven");
+        var snow = new[] { Lands("Snow-Covered Forest", 1)[0], Lands("Snow-Covered Island", 1)[0], Lands("Scrying Sheets", 1)[0] };
+
+        (await _game.ActivateAsync(Alice, Ability(haven))).Should().BeTrue("green, blue and colorless snow mana each pay {S}");
+        await _game.ResolveAsync();
+
+        Tapped(snow).Should().Be(3);
+        ((Permanent)haven).IsEffectivelyCreature().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SnowAndGeneric_AutoPay_KeepsTheSnowManaForTheSnowSymbol()
+    {
+        var bastion = TappedPermanent("Frostwalk Bastion");
+        var snow = Lands("Snow-Covered Forest", 1)[0];
+        var plain = Lands("Forest", 1)[0];
+
+        (await _game.ActivateAsync(Alice, Ability(bastion))).Should().BeTrue();
+
+        Tapped([snow, plain]).Should().Be(2);
+        Alice.ManaPool.Total.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task FloatingMana_PaysSnow_OnlyIfItWasMadeBySnowSource()
+    {
+        var bastion = TappedPermanent("Frostwalk Bastion");
+        var plain = Lands("Forest", 2);
+        TapForMana(plain[0]);
+        TapForMana(plain[1]);
+
+        (await _game.ActivateAsync(Alice, Ability(bastion))).Should().BeFalse();
+        Alice.ManaPool.Total.Should().Be(2, "the refused activation spent nothing");
+
+        var snow = Lands("Snow-Covered Forest", 1)[0];
+        TapForMana(snow);
+        (await _game.ActivateAsync(Alice, Ability(bastion))).Should().BeTrue();
+
+        Alice.ManaPool.Units.Should().ContainSingle().Which.Snow.Should().BeFalse("the snow mana paid {S}, one Forest's the {1}");
+    }
+
+    [Fact]
+    public async Task GenericCost_SpendsNonSnowMana_BeforeSnowMana()
+    {
+        var snow = Lands("Snow-Covered Forest", 1)[0];
+        var plain = Lands("Forest", 1)[0];
+        TapForMana(snow);
+        TapForMana(plain);
+        var elf = _game.Place(Alice, "Llanowar Elves", ZoneType.Hand);
+
+        (await _game.CastAsync(Alice, elf)).Should().BeTrue();
+
+        Alice.ManaPool.Units.Should().ContainSingle().Which.Snow.Should().BeTrue("a cost without {S} spends the other mana first");
+    }
+
+    [Fact]
+    public async Task SnowCreature_IsASnowSource()
+    {
+        var sheets = _game.Place(Alice, "Scrying Sheets");
+        _game.Place(Alice, "Forest");
+        var druid = (Permanent)_game.Place(Alice, "Boreal Druid");
+        druid.HasSummoningSickness = false;
+
+        (await _game.ActivateAsync(Alice, Ability(sheets))).Should().BeTrue();
+
+        druid.IsTapped.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Forest", false)]
+    [InlineData("Snow-Covered Forest", true)]
+    public async Task SnowManaCost_OfASpell_NeedsSnowMana_EvenWithAGenericReduction(string land, bool cast)
+    {
+        _game.Place(Alice, "Etherium Sculptor");
+        // Icehide Golem's shape: an artifact creature that costs {S}.
+        var golem = new Creature("Snow Golem", "{S}", 2, 2);
+        golem.AddCardType(Majik.Core.Cards.Types.CardType.Artifact);
+        _game.Place(Alice, golem, ZoneType.Hand);
+        _game.Place(Alice, land);
+
+        (await _game.CastAsync(Alice, golem)).Should().Be(cast,
+            "a reduction of generic mana does not reduce {S} (CR 107.4h)");
+    }
+
+    [Fact]
+    public void ACopyOfTheGame_KeepsWhichFloatingManaIsSnow()
+    {
+        var snow = Lands("Snow-Covered Forest", 1)[0];
+        var plain = Lands("Forest", 1)[0];
+        TapForMana(snow);
+        TapForMana(plain);
+
+        var (copy, state) = GameBuilder.BuildCopy(_game.Game.Players);
+
+        state.PlayerMap[Alice].ManaPool.Units.Select(u => u.Snow).Should().BeEquivalentTo(new[] { true, false });
+    }
+
+    [Theory]
+    [InlineData("Forest", false)]
+    [InlineData("Snow-Covered Forest", true)]
+    public async Task SnowActivation_OnACopy_AsOnTheOriginal(string land, bool paid)
+    {
+        var haven = TappedPermanent("Faceless Haven");
+        Lands(land, 3);
+
+        var (copy, state) = GameBuilder.BuildCopy(_game.Game.Players);
+
+        (await ActivateOnCopyAsync(copy, state, haven)).Should().Be(paid);
+    }
+
+    // ── Phyrexian ───────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task PhyrexianActivation_WithNoMana_PaysTwoLife()
+    {
+        var eater = _game.Place(Alice, "Immolating Souleater");
+
+        (await _game.ActivateAsync(Alice, Ability(eater))).Should().BeTrue();
+
+        Alice.LifeTotal.Should().Be(18);
+    }
+
+    [Fact]
+    public async Task PhyrexianActivation_WithTheColourFloating_PaysMana_WhenTheProposalIsTaken()
+    {
+        var eater = _game.Place(Alice, "Immolating Souleater");
+        _game.AddMana(Alice, "R");
+
+        (await _game.ActivateAsync(Alice, Ability(eater))).Should().BeTrue();
+
+        Alice.LifeTotal.Should().Be(20);
+        Alice.ManaPool.Total.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task PhyrexianActivation_WithTheColourFloating_ThePlayerMayStillPayLife()
+    {
+        var eater = _game.Place(Alice, "Immolating Souleater");
+        _game.AddMana(Alice, "R");
+        _game.Script(Alice).QueueMana(r => PaymentAnswer.Of(r.PlanWith([], [ManaColor.Red])));
+
+        (await _game.ActivateAsync(Alice, Ability(eater))).Should().BeTrue();
+
+        Alice.LifeTotal.Should().Be(18, "the player announces how the Phyrexian symbol is paid (CR 601.2b, 602.2b)");
+        Alice.ManaPool.Total.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task PhyrexianActivation_WithOneLife_IsNotPayableWithLife()
+    {
+        var eater = _game.Place(Alice, "Immolating Souleater");
+        Alice.LoseLife(19);
+
+        (await _game.ActivateAsync(Alice, Ability(eater))).Should().BeFalse("life is paid only if there is enough (CR 119.4)");
+
+        Alice.LifeTotal.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task PhyrexianActivation_WhenLifeCannotBeLost_NeedsMana()
+    {
+        var eater = _game.Place(Alice, "Immolating Souleater");
+        _game.Services.Replacements.Register<LifeLossIntent>(
+            new LambdaReplacement<LifeLossIntent>((_, _) => true, (_, _) => null, prohibition: true));
+
+        (await _game.ActivateAsync(Alice, Ability(eater))).Should().BeFalse();
+        _game.Place(Alice, "Mountain");
+        (await _game.ActivateAsync(Alice, Ability(eater))).Should().BeTrue();
+
+        Alice.LifeTotal.Should().Be(20);
+    }
+
+    [Fact]
+    public async Task PhyrexianActivation_CancelledAtPayment_CostsNothing()
+    {
+        var eater = _game.Place(Alice, "Immolating Souleater");
+        _game.Script(Alice).QueueMana(PaymentAnswer.Cancelled);
+
+        await FluentActions.Awaiting(() => _game.ActivateAsync(Alice, Ability(eater)))
+            .Should().ThrowAsync<CastCancelledException>();
+
+        Alice.LifeTotal.Should().Be(20);
+    }
+
+    [Fact]
+    public async Task PhyrexianActivation_OnACopy_PaysTheCopysLife()
+    {
+        var eater = _game.Place(Alice, "Immolating Souleater");
+
+        var (copy, state) = GameBuilder.BuildCopy(_game.Game.Players);
+
+        (await ActivateOnCopyAsync(copy, state, eater)).Should().BeTrue();
+        state.PlayerMap[Alice].LifeTotal.Should().Be(18);
+        Alice.LifeTotal.Should().Be(20);
+    }
+
+    [Fact]
+    public async Task PhyrexianActivation_InFourSeats_CostsOnlyItsControllerLife()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        var carol = game.Carol;
+        var eater = game.Place(carol, "Immolating Souleater");
+        game.SetTurn(carol);
+
+        (await game.ActivateAsync(carol, Ability(eater))).Should().BeTrue();
+
+        game.Players.Select(p => p.LifeTotal).Should().Equal(20, 20, 18, 20);
+    }
+
+    private async Task<bool> ActivateOnCopyAsync(Majik.Core.Game.Game copy, Majik.Core.Simulation.ClonedGame state, ICard original)
+    {
+        var agents = copy.Players.ToDictionary(p => p, p => (IPlayerAgent)new ScriptedAgent { PlainAnswers = true });
+        var driver = copy.Drive(agents, new GameRandom(1));
+        using var open = driver.Open();
+        using var scope = copy.EnterScope();
+        var active = state.PlayerMap[Alice];
+        driver.SetPosition(active, 1, StepStateType.PreCombatMain);
+        var card = state.CardMap[((Card)original).InstanceId];
+        return await driver.ActAsync(active, new PriorityAction.ActivateAbility(Ability(card), []));
+    }
+}

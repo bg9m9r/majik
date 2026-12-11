@@ -27,7 +27,7 @@ internal abstract class TriggeredManaAbility(object source, Player controller, b
         && production.Source is Permanent land && CurrentTypes.HasType(land, CardType.Land);
 
     internal static IReadOnlyList<ManaCost> OneOfProduced(ManaProduction production) =>
-        ManaUnit.Of(production.Mana, default, ManaDuration.Step, null, null)
+        ManaUnit.Of(production.Mana, default, ManaDuration.Step)
             .Select(u => u.Color).Distinct().Select(OneOfType).ToArray();
 
     internal static ManaCost OneOfType(ManaColor type) =>
@@ -85,5 +85,6 @@ internal sealed record ManaAddedEvent(Guid Player, ObjectRef Source, Guid? Contr
 internal sealed record ManaFiring(Player Controller, Player Recipient, Player Chooser, Card? Card, ObjectRef Source,
     IReadOnlyList<ManaCost> Options, SpendRestriction? Restriction, ManaDuration Duration, Func<bool>? Rider)
 {
-    internal IReadOnlyList<ManaUnit> Units(ManaCost output) => ManaUnit.Of(output, Source, Duration, Restriction, null);
+    internal IReadOnlyList<ManaUnit> Units(ManaCost output) =>
+        ManaUnit.Of(output, Source, Duration, Restriction, snow: ManaUnit.IsSnowSource(Card));
 }

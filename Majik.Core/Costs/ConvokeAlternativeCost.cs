@@ -160,7 +160,8 @@ public sealed class ConvokeAlternativeCost : IPaysPartOfTotalCost
         foreach (var c in tappedCreatures)
         {
             if (c == null) continue;
-            if (generic > 0) { generic--; continue; }
+            // CR 702.51a — a creature pays generic or coloured mana, never {C} or {S}.
+            if (generic > printedCost.Colorless + printedCost.Snow) { generic--; continue; }
 
             // Out of generic — try to discount a coloured pip matching one
             // of the creature's colours. We can't easily inspect a

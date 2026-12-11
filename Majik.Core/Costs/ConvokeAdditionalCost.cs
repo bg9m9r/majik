@@ -181,7 +181,8 @@ public sealed class ConvokeAdditionalCost : IPaysPartOfTotal
             if (b > 0 && colours.Contains(ManaColor.Black)) { b--; continue; }
             if (r > 0 && colours.Contains(ManaColor.Red))   { r--; continue; }
             if (g > 0 && colours.Contains(ManaColor.Green)) { g--; continue; }
-            if (generic > 0) generic--;
+            // CR 702.51a — a creature pays generic or coloured mana, never {C} or {S}.
+            if (generic > printedCost.Colorless + printedCost.Snow) generic--;
         }
 
         // #3718 — hybrid, Phyrexian and {C} pips are kept: convoke here

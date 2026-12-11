@@ -3,11 +3,11 @@ using Majik.Core.Definitions;
 
 namespace Majik.Core.CardText.Families;
 
-/// <summary>A mana cost, as the cost of an activated ability: "{2}{R}", "{X}", "{W/U}", "{0}" (CR 107.4, 118.1, 602.2b).
-/// Snow ({S}) and Phyrexian mana are not read: the engine pays {S} as generic mana and a Phyrexian symbol takes a choice.</summary>
+/// <summary>A mana cost, as the cost of an activated ability: "{2}{R}", "{X}", "{W/U}", "{0}", "{1}{S}", "{U/P}"
+/// (CR 107.4, 118.1, 602.2b).</summary>
 public sealed partial class ManaCostFamily : INodeFamily<CostDef.Mana>
 {
-    [GeneratedRegex(@"^(?:\{(?:\d+|[WUBRGCX]|[WUBRG]/[WUBRG]|2/[WUBRG])\})+$")]
+    [GeneratedRegex(@"^(?:\{(?:\d+|[WUBRGCXS]|[WUBRG]/[WUBRG]|2/[WUBRG]|[WUBRG](?:/[WUBRG])?/P)\})+$")]
     private static partial Regex Symbols();
 
     public string Id => "cost.mana";

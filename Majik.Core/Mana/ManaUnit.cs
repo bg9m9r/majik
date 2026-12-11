@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.ValueObjects;
 
 namespace Majik.Core.Mana;
@@ -33,6 +34,10 @@ public sealed record ManaUnit(
         ? throw new ArgumentException("Generic is a kind of cost, not a type of mana (CR 106.1b).", nameof(Color))
         : Color;
 
+    /// <summary>CR 107.4h — a snow source produced it (CR 106.3), so it
+    /// pays {S}. Recorded when the mana is produced.</summary>
+    public bool Snow { get; init; }
+
     /// <summary>CR 106.6 — whether this unit may be spent on
     /// <paramref name="spend"/>.</summary>
     public bool CanSpendOn(ManaSpendContext spend) => spend.Permits(Restriction);
@@ -41,13 +46,25 @@ public sealed record ManaUnit(
     /// not a spell) does something for it.</summary>
     public bool RiderAppliesTo(ICard? spell) => Rider is not null && Rider.AppliesTo(spell);
 
+    /// <summary>CR 106.3, 107.4h, 205.4g — whether mana <paramref name="producer"/>
+    /// makes is snow mana: it is a snow permanent, or a snow card (a spell that
+    /// adds mana), or an ability of one. Read as the mana is produced, before a
+    /// cost can move the source (CR 400.7).</summary>
+    public static bool IsSnowSource(object? producer) => producer switch
+    {
+        Permanent { Zone: Zones.ZoneType.Battlefield } permanent => permanent.HasEffectiveSupertype(CardSupertype.Snow),
+        Card card => card.HasSupertype(CardSupertype.Snow),
+        Abilities.IManaAbility ability => IsSnowSource(ability.Source),
+        _ => false,
+    };
+
     /// <summary>CR 106.1b, 106.3 — the units an amount of produced mana is:
     /// one per coloured or colorless mana, each with the same source,
-    /// restriction, rider and duration. A producer that writes its mana as a
+    /// restriction, rider, duration and snow. A producer that writes its mana as a
     /// number (<c>{2}</c>) makes colorless mana: mana has no "generic" type.</summary>
     public static IReadOnlyList<ManaUnit> Of(
         ManaCost produced, ObjectRef source, ManaDuration lasts,
-        SpendRestriction? restriction = null, ManaRider? rider = null)
+        SpendRestriction? restriction = null, ManaRider? rider = null, bool snow = false)
     {
         ArgumentNullException.ThrowIfNull(produced);
         var units = new List<ManaUnit>(produced.White + produced.Blue + produced.Black + produced.Red + produced.Green + produced.Generic);
@@ -62,7 +79,7 @@ public sealed record ManaUnit(
         void Add(ManaColor color, int count)
         {
             if (count <= 0) return;
-            var unit = new ManaUnit(color, source, restriction, rider, lasts);
+            var unit = new ManaUnit(color, source, restriction, rider, lasts) { Snow = snow };
             for (var i = 0; i < count; i++) units.Add(unit);
         }
     }
