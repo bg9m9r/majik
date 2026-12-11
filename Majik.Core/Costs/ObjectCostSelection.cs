@@ -110,20 +110,31 @@ internal sealed class ObjectCostSelection
         _payment is { } payment && ReferenceEquals(payment.Payer, payer)
             ? payment : new(payer, new(Source, IsCost: true));
 
-    public IReadOnlyList<Card> Candidates(Player payer, Func<ICard, bool>? exclude = null)
+    private IEnumerable<Card> Matching(Player payer, Func<ICard, bool>? exclude)
     {
         var scope = Scope(payer);
+        var payment = PaymentBy(payer);
         IEnumerable<ICard> cards = Action == ObjectCostAction.Sacrifice
-            ? SacrificeTradePolicy.LeastValuableFirst(SacrificeChoice.Eligible(PaymentBy(payer), _ => true), Source)
+            ? SacrificeChoice.Controlled(payer).Where(card => SacrificeChoice.CanSacrifice(payment, card))
             : payer.Zones.Hand.GetCards();
         return cards.OfType<Card>().Where(card => exclude?.Invoke(card) != true
             && (Action == ObjectCostAction.Sacrifice || card.Zone == ZoneType.Hand)
             && (_legacy is null || card is Permanent permanent && _legacy(permanent))
-            && LiveDefinition.Matches(_filter, scope, card)).ToList();
+            && LiveDefinition.Matches(_filter, scope, card));
+    }
+
+    public IReadOnlyList<Card> Candidates(Player payer, Func<ICard, bool>? exclude = null)
+    {
+        var matches = Matching(payer, exclude);
+        return Action == ObjectCostAction.Sacrifice
+            ? SacrificeTradePolicy.LeastValuableFirst(matches.Cast<Permanent>(), Source)
+            : matches.ToList();
     }
 
     public bool CanPay(Player payer, Func<ICard, bool>? exclude = null) =>
-        payer is not null && CanComplete(payer, Candidates(payer, exclude), []);
+        payer is not null && (HasGroupConditions
+            ? CanComplete(payer, Matching(payer, exclude).ToList(), [])
+            : Matching(payer, exclude).Take(Count).Count() == Count);
 
     public void Choose(IEnumerable<ICard>? cards, bool fallbackIfInvalid = false)
     {
@@ -132,10 +143,9 @@ internal sealed class ObjectCostSelection
     }
 
     public async Task<IReadOnlyList<ICard>> ChooseFilteredObjectsAsync(Player payer, IDecisions decisions, GameContext game,
-        string description, Func<ICard, bool>? exclude, CancellationToken ct, object? promptSource = null)
+        string description, IReadOnlyList<Card> candidates, CancellationToken ct, object? promptSource = null)
     {
         Choose(null);
-        var candidates = Candidates(payer, exclude);
         var chosen = new List<Card>();
         if (!CanComplete(payer, candidates, chosen))
             throw new InvalidPlayerActionException($"Cannot pay {description}: there is no eligible selection (CR 118.3).");
@@ -207,6 +217,8 @@ internal sealed class ObjectCostSelection
     {
         if (candidates.Count < Count || prefix.Count > MaximumCount || prefix.Distinct().Count() != prefix.Count)
             return null;
+        if (!HasGroupConditions)
+            return [.. prefix, .. candidates.Where(card => !prefix.Contains(card)).Take(Count - prefix.Count)];
         if (!NeedsGroupSearch)
             return Slots(payer, candidates, prefix) is { } slots
                 && ObjectPayment.Match(slots, prefix.Contains) is { } matched
