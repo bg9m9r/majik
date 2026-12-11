@@ -86,8 +86,12 @@ public sealed partial class SagaPrintsTests(ITestOutputHelper output)
                     Check(abilities.OfType<UnreadSagaChapter>().Count()
                         == data.Where(line => line.Effect is null || card is not Permanent).Sum(line => line.Chapters.Count),
                         "unread chapters differ");
-                    Check(abilities.OfType<ReadAhead>().Any() == text.Split('\n').Any(l => l.StartsWith("Read ahead", StringComparison.Ordinal)),
-                        "read ahead differs");
+                    var printsReadAhead = text.Split('\n').Any(l => l.StartsWith("Read ahead", StringComparison.Ordinal));
+                    Check(abilities.OfType<ReadAhead>().Any() == printsReadAhead, "read ahead differs");
+                    // Refused until every entry can ask for the chapter (#4801).
+                    if (printsReadAhead)
+                        Check(!CardImplementation.IsImplementedInFull(card, out var why) && why!.Contains("#4801", StringComparison.Ordinal),
+                            "read ahead is not refused");
                 }
                 if (allRead) whole++;
                 else Check(!CardImplementation.IsImplementedInFull(card, out _), "an unread chapter did not refuse the card");
