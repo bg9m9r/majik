@@ -101,7 +101,7 @@ public static class AnimateDeadFactory
         // destination (CR 603.10c). v1 sacrifice = move attached creature
         // to its owner's graveyard via ZoneService when supplied.
         // -----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 

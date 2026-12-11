@@ -167,7 +167,7 @@ public static class SpitefulPranksterFactory
         // never reads the Prankster's own death, so it needs no graveyard
         // active zone (contrast Blood Artist / Falkenrath Noble).
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

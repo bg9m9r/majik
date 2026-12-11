@@ -23,6 +23,7 @@ public partial class ZoneService
 {
     private readonly IEventBus? _eventBus;
     private readonly ReplacementBus? _replacements;
+    internal TriggerManager? Triggers { get; init; }
 
     public ZoneService(IEventBus? eventBus = null, ReplacementBus? replacements = null)
     {
@@ -546,6 +547,7 @@ public partial class ZoneService
     /// </summary>
     internal void RemoveFromGame(IReadOnlyList<Card> objects)
     {
+        var before = Triggers?.ReadBeforeMove();
         var announcements = new List<Announcement>();
         foreach (var card in objects)
         {
@@ -577,7 +579,7 @@ public partial class ZoneService
         }
 
         // CR 603.10a — one event: they left together (CR 800.4a).
-        AnnounceTogether(announcements);
+        AnnounceTogether(announcements, before);
     }
 
     /// <summary>CR 800.4b / 800.4d — a move that cannot happen because of a
@@ -889,7 +891,13 @@ public partial class ZoneService
             return;
         }
 
-        if (Prepare(move) is { } prepared) AnnounceTogether([Commit(prepared)]);
+        if (Prepare(move) is { } prepared) CommitAndAnnounce(prepared);
+    }
+
+    private void CommitAndAnnounce(PreparedMove prepared)
+    {
+        var before = Triggers?.ReadBeforeMove();
+        AnnounceTogether([Commit(prepared)], before);
     }
 
     private static void RestoreSameZone(ICard card, ZoneType fromZone)

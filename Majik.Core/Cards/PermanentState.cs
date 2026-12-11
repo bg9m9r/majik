@@ -160,22 +160,6 @@ public sealed class PermanentState
     /// <summary>Toughness companion to <see cref="Power"/>.</summary>
     public int? Toughness { get; internal set; }
 
-    /// <summary>CR 603.10a — the triggered abilities an effect can withdraw as
-    /// this permanent leaves. Read before withdrawal so the leaves-the-battlefield
-    /// abilities can look back at the move after the effect ends (CR 400.7).</summary>
-    internal IReadOnlyList<Majik.Core.Effects.GrantedTrigger> GrantedTriggers { get; set; } = [];
-
-    /// <summary>CR 603.10a, 613.1f — the abilities on the card that it did not have as it left the
-    /// battlefield; null for none. Set as it leaves.</summary>
-    internal IReadOnlySet<Majik.Core.Abilities.IAbility>? LostAbilities { get; set; }
-
-    /// <summary>CR 603.10a / 712.8a — a transforming permanent left the
-    /// battlefield back face up. Set as it leaves.</summary>
-    internal bool LeftWithBackFaceUp { get; set; }
-
-    /// <summary>CR 603.10a, 716.2b — the level of a Class as it left the battlefield; 1 for a permanent with
-    /// none (716.2d). Set as it leaves.</summary>
-    internal int LeftAtClassLevel { get; set; } = 1;
 
     /// <summary>A copy for a simulated game. The attachment links are re-made
     /// against the copied cards (<see cref="Permanent.RelinkReferences"/>).</summary>
@@ -187,8 +171,6 @@ public sealed class PermanentState
         copy.Host = null;
         copy.AttachmentList = new();
         // Ability objects of the live game's triggers: a copy of the game keeps none.
-        copy.GrantedTriggers = [];
-        copy.LostAbilities = null;
         return copy;
     }
 

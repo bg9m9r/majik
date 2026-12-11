@@ -112,7 +112,7 @@ public static class CruelCelebrantFactory
         // collapses to "a creature or planeswalker you control" — one
         // predicate, one trigger.
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

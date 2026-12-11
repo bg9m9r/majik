@@ -170,24 +170,10 @@ public partial class Card
                 || this is Permanent copiedRoom && copiedRoom.IsDoorUnlocked(ordinal));
     }
 
-    /// <summary>As <see cref="IsOnUpFace"/>, for the permanent as it last existed on the battlefield
-    /// (CR 603.10a).</summary>
-    /// <param name="gone">The permanent that left, as it last existed.</param>
-    internal bool WasOnFaceAsItLeft(IAbility ability, PermanentState? gone) =>
-        gone?.LostAbilities?.Contains(ability) != true
-        && WasInAnOpenSection(ability, gone)
-        && (CopiedFlipFace(ability) is { } half ? half == (gone?.IsFlipped == true ? 1 : 0)
-            : (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)?.ContainsKey(ability) != true);
-
-    private bool WasInAnOpenSection(IAbility ability, PermanentState? gone) =>
-        _sectionAbilities?.TryGetValue(ability, out var gate) != true
-        || gate.Holds(gone?.LeftAtClassLevel ?? 1, gone?.IsSolved == true);
-
     /// <summary>CR 712.8a, 400.7 — a transforming permanent that leaves the
     /// battlefield is its front face again.</summary>
-    internal void TurnFrontFaceUpAsItLeaves(PermanentState gone)
+    internal void TurnFrontFaceUpAsItLeaves()
     {
-        gone.LeftWithBackFaceUp = PrintedDefinition?.Layout == Layout.Flip ? gone.IsFlipped : UpFaceOrdinal == 1;
         if (_mdfcState is { } faces && (faces.BackFaceCharacteristics is not null
             || PrintedDefinition?.Layout is Definitions.Layout.Transform or Definitions.Layout.ModalDfc))
             faces.ReturnToFrontFace();

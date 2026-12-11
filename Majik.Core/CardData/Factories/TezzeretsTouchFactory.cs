@@ -151,7 +151,7 @@ public sealed class TezzeretsTouchFactory
         // -----------------------------------------------------------------
         ICard? lastBearer = null;
 
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var ltbCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard) return false;
             if (!e.LeftWithAttached(abilitySource)) return false;

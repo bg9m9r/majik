@@ -156,7 +156,7 @@ public static class UnstoppableSlasherFactory
 
     private static TriggeredAbility BuildDiesTrigger(Permanent card, Player owner)
     {
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.OnLeavesBattlefield((e, _) =>
             ReferenceEquals(e.DepartedCard, card)
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);

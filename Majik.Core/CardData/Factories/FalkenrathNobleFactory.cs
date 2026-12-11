@@ -116,7 +116,7 @@ public static class FalkenrathNobleFactory
         // Identical shape to Blood Artist (same printed text modulo the
         // self-name).
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

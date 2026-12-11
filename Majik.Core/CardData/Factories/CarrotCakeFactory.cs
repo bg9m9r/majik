@@ -196,9 +196,9 @@ public static class CarrotCakeFactory
     /// <see cref="Triggers.OnOpponentSacrifices"/>.
     /// </summary>
     private static ITriggerCondition OnYouSacrificeThis(Permanent card) =>
-        new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
+        Triggers.OnSacrifice((e, a) =>
             ReferenceEquals(e.SacrificedCard, card)
-            && ReferenceEquals(e.SacrificingPlayer, card.Controller ?? card.Owner));
+            && ReferenceEquals(e.SacrificingPlayer, a.Controller));
 
     /// <summary>
     /// The shared resolve effect for both triggers: create a 1/1 white Rabbit

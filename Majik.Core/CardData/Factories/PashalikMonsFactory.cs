@@ -136,7 +136,7 @@ public static class PashalikMonsFactory
         // reads LKI just before leaving the battlefield).
         // ----------------------------------------------------------------
         TriggeredAbility? diesTrigger = null;
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

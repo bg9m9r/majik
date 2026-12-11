@@ -14,6 +14,38 @@ namespace Majik.Core.Abilities;
 /// </summary>
 public static class Triggers
 {
+    /// <summary>CR 603.10a. The source and the departing permanent are read before the move.</summary>
+    public static ITriggerCondition OnLeavesBattlefield(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
+        new EventTriggerCondition<CardMovedEvent>((e, a) => e.LeavesBattlefield && matches(e, a), ZoneTriggerTiming.LookBack);
+
+    /// <summary>CR 603.10a. Includes cards leaving a graveyard for the battlefield.</summary>
+    public static ITriggerCondition OnLeavesGraveyard(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
+        new EventTriggerCondition<CardMovedEvent>((e, a) => e.FromZone == ZoneType.Graveyard
+            && e.ToZone != ZoneType.Graveyard && matches(e, a), ZoneTriggerTiming.LookBack);
+
+    internal static ITriggerCondition OnLeavesBattlefieldOrGraveyard(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
+        new EventTriggerCondition<CardMovedEvent>((e, a) => (e.LeavesBattlefield
+            || e.FromZone == ZoneType.Graveyard && e.ToZone != ZoneType.Graveyard) && matches(e, a), ZoneTriggerTiming.LookBack);
+
+    /// <summary>CR 603.10a, 400.2. Face-down objects on the battlefield or stack are still visible.</summary>
+    public static ITriggerCondition OnVisibleObjectPutIntoHandOrLibrary(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
+        new EventTriggerCondition<CardMovedEvent>((e, a) => e.ToZone is ZoneType.Hand or ZoneType.Library
+            && (e.FromZone is ZoneType.Battlefield or ZoneType.Graveyard or ZoneType.Stack or ZoneType.Command
+                || e.FromZone == ZoneType.Exile && !e.LeftFaceDownExile) && matches(e, a), ZoneTriggerTiming.LookBack);
+
+    /// <summary>CR 603.6c. The predicate reads <see cref="CardMovedEvent.ArrivedCard"/> in the graveyard.</summary>
+    public static ITriggerCondition OnPutIntoGraveyardFromAnywhere(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
+        new EventTriggerCondition<CardMovedEvent>((e, a) => e.ToZone == ZoneType.Graveyard && matches(e, a), ZoneTriggerTiming.Arrival);
+
+    internal static ITriggerCondition OnEntersOrLeavesBattlefield(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
+        new EventTriggerCondition<CardMovedEvent>((e, a) => (e.LeavesBattlefield || e.ToZone == ZoneType.Battlefield)
+            && matches(e, a), ZoneTriggerTiming.LookBack,
+            e => e.LeavesBattlefield ? ZoneTriggerTiming.LookBack : ZoneTriggerTiming.Ordinary);
+
+    /// <summary>CR 701.21a, 603.10a. A sacrifice looks back even when the destination was replaced.</summary>
+    public static ITriggerCondition OnSacrifice(Func<PermanentSacrificedEvent, ITriggeredAbility, bool> matches) =>
+        new EventTriggerCondition<PermanentSacrificedEvent>(matches, ZoneTriggerTiming.LookBack);
+
     /// <summary>
     /// A condition that never matches a live game event. Used for abilities
     /// that are placed directly onto the pending queue (CR 603.3 — already
@@ -98,9 +130,8 @@ public static class Triggers
             throw new ArgumentNullException(nameof(source));
         }
 
-        return new EventTriggerCondition<CardMovedEvent>(
+        return OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.DepartedCard, source)
-                      && e.FromZone == ZoneType.Battlefield
                       && e.ToZone == ZoneType.Graveyard);
     }
 
@@ -128,9 +159,8 @@ public static class Triggers
     public static ITriggerCondition OnDies(About about)
     {
         ArgumentNullException.ThrowIfNull(about);
-        return new EventTriggerCondition<CardMovedEvent>(
+        return OnLeavesBattlefield(
             (e, _) => about.IsAbout(e)
-                      && e.FromZone == ZoneType.Battlefield
                       && e.ToZone == ZoneType.Graveyard);
     }
 
@@ -139,9 +169,8 @@ public static class Triggers
     public static ITriggerCondition OnDiesAsACreature(ICard source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        return new EventTriggerCondition<CardMovedEvent>(
+        return OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.DepartedCard, source)
-                      && e.FromZone == ZoneType.Battlefield
                       && e.ToZone == ZoneType.Graveyard
                       && e.LkiHasType(Majik.Core.Cards.Types.CardType.Creature));
     }
@@ -476,7 +505,7 @@ public static class Triggers
         Player controller, CardType? ofType = null)
     {
         if (controller == null) throw new ArgumentNullException(nameof(controller));
-        return new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
+        return OnSacrifice((e, _) =>
             !ReferenceEquals(e.SacrificingPlayer, controller)
             && (ofType is null || CurrentTypes.HasType(e.SacrificedCard, ofType.Value)));
     }
@@ -504,7 +533,7 @@ public static class Triggers
     /// </summary>
     public static ITriggerCondition OnAnyPlayerSacrifices(CardType? ofType = null)
     {
-        return new EventTriggerCondition<PermanentSacrificedEvent>((e, _) =>
+        return OnSacrifice((e, _) =>
             ofType is null || CurrentTypes.HasType(e.SacrificedCard, ofType.Value));
     }
 

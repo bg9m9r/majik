@@ -249,22 +249,26 @@ public sealed class LiveTable
 
     public static LiveTable Create(Seat alice, Seat bob) => Create([alice, bob]);
 
+    internal static LiveTable Create(Seat alice, Seat bob, ICardRepository cardRepo) => Create([alice, bob], cardRepo);
+
     /// <summary>#5298 — a three-seat game (Alice, Bob, Carol): the third seat is
     /// answered like Bob (plain answers; <see cref="Carol"/> for its player).</summary>
     public static LiveTable Create(Seat alice, Seat bob, Seat carol) => Create([alice, bob, carol]);
 
     public static LiveTable Create(Seat alice, Seat bob, Seat carol, Seat dan) => Create([alice, bob, carol, dan]);
 
-    private static LiveTable Create(Seat[] seats)
+    private static LiveTable Create(Seat[] seats, ICardRepository? cardRepo = null)
     {
+        var cards = cardRepo ?? Repo;
         List<ICard> Deck(Seat s) =>
-            Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes"))
-                .Concat((s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? []).Select(Shell))
+            Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes", cards))
+                .Concat((s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? [])
+                    .Select(name => Shell(name, cards)))
                 .ToList();
         string[] names = ["Alice", "Bob", "Carol", "Dan"];
         var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
             seats.Select((s, i) => new Majik.Core.Game.SeatSetup(names[i], Deck(s))).ToList(),
-            Repo,
+            cards,
             new Majik.Core.Game.GameOptions { Observers = LayerMatrix.LayerShadows.ForNewGame() }));
         var t = new LiveTable(facade);
         for (var i = 0; i < seats.Length; i++) t.Place(facade.Seats[i], seats[i]);
@@ -312,8 +316,10 @@ public sealed class LiveTable
         _placedHand.Add(card.InstanceId);
     }
 
-    private static ICard Shell(string name) => DeckCardShellBuilder.Build(Repo.GetByName(name)
+    private static ICard Shell(string name, ICardRepository cards) => DeckCardShellBuilder.Build(cards.GetByName(name)
         ?? throw new InvalidOperationException($"not in the card data: {name}"));
+
+    private static ICard Shell(string name) => Shell(name, Repo);
 
     private void Place(Player p, Seat s)
     {

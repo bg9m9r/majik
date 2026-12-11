@@ -49,7 +49,7 @@ public static class UndyingFactory
     {
         if (source == null) throw new ArgumentNullException(nameof(source));
 
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.OnLeavesBattlefield((e, _) =>
             ReferenceEquals(e.DepartedCard, source)
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);

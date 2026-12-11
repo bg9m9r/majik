@@ -64,7 +64,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// triggers, and for a delayed trigger (CR 603.7d) or a source off the
     /// battlefield otherwise, the player it was built for.
     /// </summary>
-    public Player Controller => ControllerWhenTriggered ?? SourceController() ?? _builtFor;
+    public Player Controller => _readingBeforeMove?.Controller ?? ControllerWhenTriggered ?? ControllerNow() ?? _builtFor;
 
     private readonly Player _builtFor;
 
@@ -83,17 +83,14 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     public Player? SourceController() =>
         this is not DelayedTriggeredAbility
         && Source is Permanent { Zone: ZoneType.Battlefield, Controller: { } c } ? c : null;
-    /// <summary>The one answer to "who is 'you' for this ability": its source
-    /// permanent's controller while it is on the battlefield, else (an ability
-    /// that looks back, CR 603.10a) the player who controlled the source as it
-    /// last left the battlefield, whichever move it was in (#5248). Null for a
-    /// delayed trigger and for a source that was never a permanent.</summary>
-    internal Player? ControllerNow() => SourceController() ?? ControllerAsItLeft();
+    /// <summary>CR 603.3a, 109.4. "You" at trigger time: the controller in the
+    /// game state the condition reads. A card in a graveyard has only an owner.</summary>
+    internal Player? ControllerNow() => _readingBeforeMove?.Controller
+        ?? SourceController()
+        ?? (this is not DelayedTriggeredAbility && Condition.ZoneTiming == ZoneTriggerTiming.Arrival
+            && Source is ICard { Zone: ZoneType.Graveyard } arrived ? arrived.Owner : null);
 
-    private Player? ControllerAsItLeft() =>
-        this is not DelayedTriggeredAbility
-        && Source is Card { Zone: not ZoneType.Battlefield } card && ActiveZones.Contains(ZoneType.Battlefield)
-            ? card.Memory?.LatestPermanent(card.Ref.CardId)?.Controller : null;
+    private TriggerSourceAtMove? _readingBeforeMove;
 
     // CR 707.7: the copy effect that supplied this set of linked abilities.
     internal Layers.Timestamp CopyEffect { get; set; }
@@ -342,7 +339,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <summary>Set <see cref="SourceObject"/> for a firing on
     /// <paramref name="e"/> (null for a trigger no event matched), before the
     /// intervening "if" is asked.</summary>
-    internal void NameSourceObject(GameEvent? e)
+    internal void NameSourceObject(GameEvent? e, TriggerSourceAtMove? source = null)
     {
         if (Source is not Card card)
         {
@@ -358,17 +355,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
             return;
         }
 
-        if (e is CardMovedEvent { FromZone: ZoneType.Battlefield } moved && moved.ToZone != ZoneType.Battlefield
-            && ReferenceEquals(moved.Card, card))
-        {
-            SourceObject = moved.ObjectThatLeft ?? card.Ref;
-            return;
-        }
-
-        var left = ActiveZones.Contains(ZoneType.Battlefield) && !ActiveZones.Contains(card.Zone)
-            ? card.Memory?.LatestPermanent(card.Ref.CardId)
-            : null;
-        SourceObject = left?.Ref ?? card.Ref;
+        SourceObject = source?.Object ?? LookedBackAtDeparture(e, card)?.ObjectThatLeft ?? card.Ref;
     }
 
     internal void RestoreSourceObject(ObjectRef? value) => SourceObject = value;
@@ -427,11 +414,10 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// <summary>Stamp the source's controller as the ability triggers, and keep
     /// this firing's <see cref="SourceObject"/> (named by
     /// <see cref="NameSourceObject"/>) and controller for its stack entry;
-    /// <paramref name="waitsForTheStack"/> when this firing is queued to be put
-    /// on the stack.</summary>
-    internal void NoteSourceWhenTriggered(bool waitsForTheStack)
+    /// <paramref name="source"/> is supplied for a look-back trigger.</summary>
+    internal void NoteSourceWhenTriggered(bool waitsForTheStack, TriggerSourceAtMove? source = null)
     {
-        ControllerWhenTriggered = ControllerNow();
+        ControllerWhenTriggered = source?.Controller ?? ControllerNow();
         if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceObject, ControllerWhenTriggered));
     }
 
@@ -676,32 +662,28 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     public void SetChosenDamageDivision(IReadOnlyList<Game.DamageAllocation>? chosen) =>
         _chosenDamageDivision = chosen;
 
-    public bool IsTriggered(GameEvent e)
+    public bool IsTriggered(GameEvent e) => IsTriggered(e, null);
+
+    internal bool IsTriggered(GameEvent e, TriggerSourceAtMove? source)
     {
-        if (e == null)
+        if (e is null) return false;
+        if (source is null)
         {
-            return false;
+            if (Source is ICard card && !ActiveZones.Contains(card.Zone) && LookedBackAtDeparture(e, card) is null)
+                return false;
+            if (!IsActiveFace()) return false;
         }
 
-        var departure = Source is ICard leaver ? LookedBackAtDeparture(e, leaver) : null;
-        var looksBack = departure is not null;
-        if (Source is ICard card && !ActiveZones.Contains(card.Zone) && !looksBack)
+        var previous = _readingBeforeMove;
+        _readingBeforeMove = source;
+        try
         {
-            return false;
+            if (!Condition.Matches(e, this)) return false;
         }
-
-        // CR 711.3 — the ability isn't on the object while its face/state gate
-        // is false (e.g. a front-face trigger on a back-face-up transform DFC).
-        // A leaves-the-battlefield ability looks back at the face that was up
-        // as its source left (CR 603.10a).
-        if (departure is not null && Source is Card left
-                ? !((ActiveWhen?.Invoke() ?? true) && left.WasOnFaceAsItLeft(this, departure.LastKnown ?? left.Memory?.LatestPermanent(left.Ref.CardId)?.Status))
-                : !IsActiveFace())
+        finally
         {
-            return false;
+            _readingBeforeMove = previous;
         }
-
-        if (!Condition.Matches(e, this)) return false;
 
         // CR 508.1b, 802.2a — each firing keeps its own attack, so two creatures
         // attacking two players give two firings with two defending players.
@@ -719,31 +701,30 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         return true;
     }
 
-    public bool CanBePutOnStack() => InterveningIf?.Invoke() ?? true;
+    public bool CanBePutOnStack() => CanBePutOnStack(null);
 
-    /// <summary>
-    /// CR 603.10a — an ability that triggers on a permanent leaving the
-    /// battlefield or on a sacrifice looks back in time: it is judged against
-    /// the game immediately before the move, of which the source was part.
-    /// Returns the move by which the source left the battlefield, when it is the
-    /// event itself ("When this creature dies", #3929) or one of the
-    /// simultaneous event the event belongs to (#5293: a Blood Artist dying in a
-    /// sweeper sees every other creature dying in it; #5344: a Mayhem Devil
-    /// sacrificed with the rest sees each sacrifice); null when the source did
-    /// not leave the battlefield in it or the event does not look back (the other
-    /// kinds of look-back are #5364's).
-    /// </summary>
-    private CardMovedEvent? LookedBackAtDeparture(GameEvent e, ICard card)
+    internal bool CanBePutOnStack(TriggerSourceAtMove? source)
     {
-        var (move, batch) = e switch
+        if (InterveningIf is null) return true;
+        var previous = _readingBeforeMove;
+        _readingBeforeMove = source;
+        try
         {
-            CardMovedEvent { LooksBack: true } moved => (moved, moved.Simultaneous),
-            PermanentSacrificedEvent { Move: { } sacrifice } => (sacrifice, sacrifice.Simultaneous),
-            _ => (null, null),
-        };
-        if (move is null) return null;
-        var departure = ReferenceEquals(move.Card, card) ? move : batch?.LeaveOf(card);
-        return departure is not null && ActiveZones.Contains(ZoneType.Battlefield) ? departure : null;
+            return InterveningIf();
+        }
+        finally
+        {
+            _readingBeforeMove = previous;
+        }
+    }
+
+    // Direct event constructions do not have a ZoneService snapshot.
+    private CardMovedEvent? LookedBackAtDeparture(GameEvent? e, ICard card)
+    {
+        if (e is null || Condition.TimingFor(e) != ZoneTriggerTiming.LookBack) return null;
+        var move = e is PermanentSacrificedEvent sacrifice ? sacrifice.Move : e as CardMovedEvent;
+        return move is not null && ReferenceEquals(move.DepartedCard, card) && ActiveZones.Contains(move.FromZone)
+            ? move : null;
     }
 
     /// <summary>

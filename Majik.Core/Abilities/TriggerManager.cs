@@ -30,6 +30,7 @@ namespace Majik.Core.Abilities;
 public class TriggerManager
 {
     private readonly HashSet<ITriggeredAbility> _abilities = new();
+    private readonly HashSet<ITriggeredAbility> _lookBack = new();
 
     /// <summary>Registered triggered abilities (the card-build double-registration
     /// guard compares counts, #3654 stage 1).</summary>
@@ -160,6 +161,7 @@ public class TriggerManager
     {
         if (!_abilities.Add(ability)) return;
         _abilitiesDirty = true;
+        if (ability.Condition.ZoneTiming == ZoneTriggerTiming.LookBack) _lookBack.Add(ability);
         if (ability.Condition is IAbilityTriggeredCondition) _onAnotherTriggering++;
     }
 
@@ -169,6 +171,7 @@ public class TriggerManager
         if (_abilities.Remove(ability))
         {
             _abilitiesDirty = true;
+            if (ability.Condition.ZoneTiming == ZoneTriggerTiming.LookBack) _lookBack.Remove(ability);
             if (ability.Condition is IAbilityTriggeredCondition) _onAnotherTriggering--;
             return true;
         }
@@ -270,11 +273,11 @@ public class TriggerManager
     /// source's current object is stamped first, so the ability can tell at
     /// resolution whether that object is still the one it triggered for.
     /// </summary>
-    private void Queue(ITriggeredAbility ability)
+    private void Queue(ITriggeredAbility ability, TriggerSourceAtMove? source = null)
     {
         if (ability is TriggeredManaAbility)
             throw new InvalidOperationException("A triggered mana ability cannot use the stack (CR 605.4a).");
-        (ability as TriggeredAbility)?.NoteSourceWhenTriggered(waitsForTheStack: true);
+        (ability as TriggeredAbility)?.NoteSourceWhenTriggered(waitsForTheStack: true, source);
         _pending.Add(ability);
     }
 
@@ -423,9 +426,7 @@ public class TriggerManager
     /// Evaluate triggers for a game event. Matching abilities are added to the
     /// pending queue; nothing is pushed onto the stack here (Rule 603.3).
     /// </summary>
-    public void EvaluateTriggers(GameEvent gameEvent) => EvaluateTriggers(gameEvent, batch: null);
-
-    private void EvaluateTriggers(GameEvent gameEvent, MovedTogether? batch)
+    public void EvaluateTriggers(GameEvent gameEvent)
     {
         if (gameEvent == null)
         {
@@ -436,16 +437,21 @@ public class TriggerManager
         // marks the snapshot dirty for the next event but does not affect this
         // iteration (matches the old `_abilities.ToList()` per-call copy).
         var snapshot = AbilitiesSnapshot();
-        var theMove = gameEvent switch
+        var before = gameEvent switch
         {
-            CardMovedEvent moved => moved,
-            PermanentSacrificedEvent sacrifice => sacrifice.Move,
+            CardMovedEvent moved => moved.TriggersBeforeMove,
+            PermanentSacrificedEvent sacrifice => sacrifice.Move?.TriggersBeforeMove,
             _ => null,
         };
-        if (theMove is { FromZone: ZoneType.Battlefield } left && left.ToZone != ZoneType.Battlefield)
-            snapshot = WithLookBack(snapshot, left);
-        if (batch is not null && theMove is not null)
-            snapshot = batch.Seeing(snapshot, theMove, gameEvent is PermanentSacrificedEvent);
+        if (before is { Count: > 0 })
+        {
+            List<ITriggeredAbility>? withdrawn = null;
+            foreach (var ability in before.Keys)
+                if (!_abilities.Contains(ability) && ability.Condition.EventType.IsInstanceOfType(gameEvent)
+                    && ability.Condition.TimingFor(gameEvent) == ZoneTriggerTiming.LookBack)
+                    (withdrawn ??= []).Add(ability);
+            if (withdrawn is not null) snapshot = [.. snapshot, .. withdrawn];
+        }
         // CR 310.11b — a Siege's intrinsic ability comes with its subtype, not with a registration.
         if (gameEvent is CountersRemovedEvent removal && Services.SiegeDefeat.For(removal) is { } defeat)
             snapshot = [.. snapshot, defeat];
@@ -459,7 +465,7 @@ public class TriggerManager
         }
         try
         {
-            EvaluateTriggers(gameEvent, snapshot, anotherTriggering);
+            EvaluateTriggers(gameEvent, snapshot, anotherTriggering, before);
         }
         finally
         {
@@ -467,28 +473,28 @@ public class TriggerManager
         }
     }
 
-    /// <summary>
-    /// CR 603.10a, 603.6c — a leaves-the-battlefield ability looks back in time:
-    /// the abilities its permanent had as it left are asked about this move,
-    /// though an effect that ended with its stay (Undying Malice, a copy effect,
-    /// an Aura or Equipment that fell off) no longer registers them. They
-    /// are the ones its last known information holds
-    /// (<see cref="Cards.PermanentState.GrantedTriggers"/>), and only the ones this
-    /// manager had registered for the permanent. What is still registered is
-    /// asked once, as usual.
-    /// </summary>
-    private ITriggeredAbility[] WithLookBack(ITriggeredAbility[] registered, CardMovedEvent left)
+    private static readonly IReadOnlyDictionary<ITriggeredAbility, TriggerSourceAtMove> NoLookBack =
+        new Dictionary<ITriggeredAbility, TriggerSourceAtMove>();
+
+    /// <summary>CR 603.10a. Read the effective registered abilities and their controllers
+    /// before any member of the event moves. Printed, copied and granted abilities
+    /// all pass the same layer 6 and face checks (CR 613.1f, 707.2).</summary>
+    internal IReadOnlyDictionary<ITriggeredAbility, TriggerSourceAtMove> ReadBeforeMove()
     {
-        if (left.LastKnown is not { GrantedTriggers.Count: > 0 } gone) return registered;
-        List<ITriggeredAbility>? lookedBackAt = null;
-        foreach (var granted in gone.GrantedTriggers)
+        if (_lookBack.Count == 0) return NoLookBack;
+        Dictionary<ITriggeredAbility, TriggerSourceAtMove>? before = null;
+        foreach (var ability in _lookBack)
         {
-            if (!ReferenceEquals(granted.Manager, this)
-                || !ReferenceEquals(granted.Ability.Source, left.Card)
-                || _abilities.Contains(granted.Ability)) continue;
-            (lookedBackAt ??= []).Add(granted.Ability);
+            if (ability is not DelayedTriggeredAbility && ability.Source is ICard card
+                && !ability.ActiveZones.Contains(card.Zone)) continue;
+            if (ability is TriggeredAbility trigger && ability is not DelayedTriggeredAbility && !trigger.IsActiveFace()) continue;
+            if (_sourceSuppressions.Count != 0 && _sourceSuppressions.Any(s => s.Suppressed(ability))) continue;
+
+            var source = ability.Source as ICard;
+            var controller = ability is DelayedTriggeredAbility ? null : source?.Controller ?? source?.Owner;
+            (before ??= new()).Add(ability, new TriggerSourceAtMove((source as Card)?.Ref, controller));
         }
-        return lookedBackAt is null ? registered : [.. registered, .. lookedBackAt];
+        return before ?? NoLookBack;
     }
 
     // CR 603.3b — registered abilities whose trigger condition is another
@@ -525,10 +531,19 @@ public class TriggerManager
     private const int MaxTriggeringDepth = 64;
 
     private void EvaluateTriggers(
-        GameEvent gameEvent, ITriggeredAbility[] snapshot, TriggeredAbilityTriggeredEvent? anotherTriggering)
+        GameEvent gameEvent, ITriggeredAbility[] snapshot, TriggeredAbilityTriggeredEvent? anotherTriggering,
+        IReadOnlyDictionary<ITriggeredAbility, TriggerSourceAtMove>? before)
     {
         foreach (var ability in snapshot)
         {
+            if (!ability.Condition.EventType.IsInstanceOfType(gameEvent)) continue;
+            TriggerSourceAtMove? source = null;
+            if (before is not null && ability.Condition.TimingFor(gameEvent) == ZoneTriggerTiming.LookBack)
+            {
+                if (!before.TryGetValue(ability, out var priorSource)) continue;
+                source = priorSource;
+            }
+
             if (anotherTriggering is not null)
             {
                 // CR 603.3b — "another ability triggering": only an ability
@@ -557,7 +572,9 @@ public class TriggerManager
                 busy?.RestoreFiring(earlierFiring);
                 busy?.RestoreSourceObject(earlierSource);
             }
-            if (!ability.IsTriggered(gameEvent))
+
+            var triggered = ability as TriggeredAbility;
+            if (!(triggered?.IsTriggered(gameEvent, source) ?? ability.IsTriggered(gameEvent)))
             {
                 RestoreEarlier();
                 continue;
@@ -575,13 +592,13 @@ public class TriggerManager
                 continue;
             }
 
-            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability)))
+            if (source is null && _sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability)))
             {
                 RestoreEarlier();
                 continue;
             }
-            (ability as TriggeredAbility)?.NameSourceObject(gameEvent);
-            if (!ability.CanBePutOnStack())
+            triggered?.NameSourceObject(gameEvent, source);
+            if (!(triggered?.CanBePutOnStack(source) ?? ability.CanBePutOnStack()))
             {
                 RestoreEarlier();
                 continue;
@@ -604,7 +621,7 @@ public class TriggerManager
                 RestoreEarlier();
                 firing = copy;
             }
-            Queue(firing);
+            Queue(firing, source);
 
             // CR 603.7 — a one-shot delayed trigger fires exactly once, so it
             // auto-unregisters here. A turn-scoped REPEATING delayed trigger
@@ -986,6 +1003,7 @@ public class TriggerManager
     {
         if (_abilities.Count > 0) _abilitiesDirty = true;
         _abilities.Clear();
+        _lookBack.Clear();
         _onAnotherTriggering = 0;
         foreach (var dropped in _pending.OfType<TriggeredAbility>()) dropped.ForgetQueuedFirings();
         _pending.Clear();
@@ -1014,152 +1032,39 @@ public class TriggerManager
         else if (e is CardsMovedTogetherEvent batch)
             QueueReturns(batch.Moves.Moves);
 
-        // #5293 — the moves of one simultaneous event (CR 603.10a).
+        // Register the arriving objects together, before any entry is read (CR 603.6a).
+        // The before-event snapshot already holds the abilities that look back (CR 603.10a).
         if (e is CardsMovedTogetherEvent together)
         {
-            CloseBatch(together.Moves);
-            EvaluateTriggers(e);
-            return;
+            _batches?.Remove(together.Moves);
         }
-
-        if (e is CardMovedEvent { Simultaneous: { } simultaneous } movedTogether)
+        else if (e is CardMovedEvent moved)
         {
-            EvaluateTriggers(e, OpenBatch(simultaneous));
-            return;
-        }
-
-        // #5344 — a sacrifice is announced inside the event of its move, after
-        // each move of it: still before the abilities of what left are dropped.
-        if (e is PermanentSacrificedEvent { Simultaneous: { } sacrificedTogether })
-        {
-            EvaluateTriggers(e, OpenBatch(sacrificedTogether));
-            return;
-        }
-
-        if (e is CardMovedEvent moved)
-        {
-            // Auto-bind any card with triggered abilities the first time we
-            // see it cross a zone boundary. Without this, cards built by
-            // ScryfallCardFactory never get their oracle-bound triggers
-            // (Ragavan combat-damage Treasure, ETB life gain, etc.) wired
-            // up because nobody calls BindCard explicitly.
-            if (!_boundCards.Contains(moved.Card)
-                && OfEveryFace(moved.Card).Any())
+            if (moved.Simultaneous is not { } batch)
             {
-                _boundCards.Add(moved.Card);
+                RegisterArrival(moved);
             }
-            if (_boundCards.Contains(moved.Card))
+            else if ((_batches ??= new()).Add(batch))
             {
-                // CR 603.10a — a card leaving the battlefield keeps its
-                // battlefield abilities registered for this one event, so its
-                // own leaves-the-battlefield and dies abilities look back
-                // (TriggeredAbility.IsTriggered); they go right after.
-                var lookBack = moved.FromZone == ZoneType.Battlefield && moved.ToZone != ZoneType.Battlefield;
-                var leaving = SyncCardRegistration(moved.Card, deferRemoval: lookBack);
-                EvaluateTriggers(e);
-                // A handler may have put it back already (undying, a flicker):
-                // keep what is active in the zone it is in now.
-                foreach (var ability in leaving)
-                    if (!ability.ActiveZones.Contains(moved.Card.Zone)) RemoveAbility(ability);
-                return;
+                foreach (var move in batch.Moves) RegisterArrival(move);
             }
         }
 
         EvaluateTriggers(e);
     }
 
-    // #5293 — the simultaneous moves being announced (one, unless an
-    // announcement's handler makes another).
-    private List<MovedTogether>? _batches;
+    private HashSet<SimultaneousMoves>? _batches;
 
-    /// <summary>
-    /// CR 603.6, 603.10a — at the first announcement of a simultaneous move,
-    /// every card of it is registered for the zone it is in now, and what a
-    /// card that left had registered stays registered until the whole event
-    /// has been looked at (<see cref="CloseBatch"/>): a Blood Artist dying in a
-    /// sweeper sees every other creature that dies with it, in whichever order
-    /// the deaths are announced.
-    /// </summary>
-    private MovedTogether OpenBatch(SimultaneousMoves moves)
+    private void RegisterArrival(CardMovedEvent move)
     {
-        if (_batches is not null)
+        if (move.RevealedCard is not null)
         {
-            foreach (var open in _batches)
-                if (ReferenceEquals(open.Moves, moves)) return open;
+            foreach (var ability in OfEveryFace(move.DepartedCard)) RemoveAbility(ability);
         }
 
-        var batch = new MovedTogether(moves);
-        foreach (var move in moves.Moves)
-        {
-            var card = move.Card;
-            if (!_boundCards.Contains(card) && OfEveryFace(card).Any()) _boundCards.Add(card);
-            batch.From.TryAdd(card, move.FromZone);
-            if (!_boundCards.Contains(card)) continue;
-            foreach (var ability in SyncCardRegistration(card, deferRemoval: true))
-                batch.Leaving.Add((card, ability));
-        }
-        (_batches ??= new()).Add(batch);
-        return batch;
-    }
-
-    /// <summary>The event has been looked at: what left stops triggering,
-    /// unless it is active where it is now (or a handler put it back).</summary>
-    private void CloseBatch(SimultaneousMoves moves)
-    {
-        if (_batches is null) return;
-        var at = _batches.FindIndex(b => ReferenceEquals(b.Moves, moves));
-        if (at < 0) return;
-        var batch = _batches[at];
-        _batches.RemoveAt(at);
-        foreach (var (card, ability) in batch.Leaving)
-            if (!ability.ActiveZones.Contains(card.Zone)) RemoveAbility(ability);
-    }
-
-    /// <summary>One simultaneous move as the trigger manager sees it.</summary>
-    private sealed class MovedTogether(SimultaneousMoves moves)
-    {
-        public SimultaneousMoves Moves { get; } = moves;
-
-        /// <summary>Where each card of the event was before it.</summary>
-        public Dictionary<ICard, ZoneType> From { get; } = new(ReferenceEqualityComparer.Instance);
-
-        /// <summary>Abilities kept registered until the event is looked at.</summary>
-        public List<(ICard Card, ITriggeredAbility Ability)> Leaving { get; } = new();
-
-        /// <summary>
-        /// CR 603.10a — a permanent leaving the battlefield, and a sacrifice, are
-        /// judged against the game as it was immediately before the event: an
-        /// ability of a card of the event triggers when the card was then in one
-        /// of the ability's zones (a creature dying with it looks back; one
-        /// entering with it was not there). Any other move is judged after the
-        /// event (CR 603.6a): when the card is now in one of them (creatures
-        /// entering together see each other; one that left sees none of them,
-        /// and a card that left a graveyard in it does not see a card entering
-        /// from a graveyard in it: the other moves that look back in time are
-        /// #5364's).
-        /// </summary>
-        public ITriggeredAbility[] Seeing(ITriggeredAbility[] registered, CardMovedEvent move, bool sacrifice)
-        {
-            var lookBack = sacrifice || (move.FromZone == ZoneType.Battlefield && move.ToZone != ZoneType.Battlefield);
-            List<ITriggeredAbility>? kept = null;
-            for (var i = 0; i < registered.Length; i++)
-            {
-                var ability = registered[i];
-                var sees = ability is DelayedTriggeredAbility
-                    || ability.Source is not ICard source || !From.TryGetValue(source, out var from)
-                    || ability.ActiveZones.Contains(lookBack ? from : source.Zone);
-                if (sees)
-                {
-                    kept?.Add(ability);
-                }
-                else if (kept is null)
-                {
-                    kept = new List<ITriggeredAbility>(registered.Length);
-                    for (var j = 0; j < i; j++) kept.Add(registered[j]);
-                }
-            }
-            return kept is null ? registered : kept.ToArray();
-        }
+        var card = move.ArrivedCard;
+        if (!_boundCards.Contains(card) && OfEveryFace(card).Any()) _boundCards.Add(card);
+        if (_boundCards.Contains(card)) SyncCardRegistration(card);
     }
 
     /// <summary>A transforming card's triggered abilities of both faces are
@@ -1168,29 +1073,12 @@ public class TriggerManager
     private static IEnumerable<ITriggeredAbility> OfEveryFace(ICard card) =>
         (card is Card concrete ? concrete.AbilitiesOfEveryFace : card.Abilities).OfType<ITriggeredAbility>();
 
-    private void SyncCardRegistration(ICard card) => SyncCardRegistration(card, deferRemoval: false);
-
-    /// <summary>Register the card's triggered abilities for the zone it is
-    /// in; returns the ones to unregister when <paramref name="deferRemoval"/>
-    /// (otherwise unregisters them).</summary>
-    private List<ITriggeredAbility> SyncCardRegistration(ICard card, bool deferRemoval)
+    private void SyncCardRegistration(ICard card)
     {
-        var deferred = new List<ITriggeredAbility>();
         foreach (var ability in OfEveryFace(card))
         {
-            if (ability.ActiveZones.Contains(card.Zone))
-            {
-                AddAbility(ability);
-            }
-            else if (deferRemoval)
-            {
-                deferred.Add(ability);
-            }
-            else
-            {
-                RemoveAbility(ability);
-            }
+            if (ability.ActiveZones.Contains(card.Zone)) AddAbility(ability);
+            else RemoveAbility(ability);
         }
-        return deferred;
     }
 }

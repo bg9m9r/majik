@@ -236,7 +236,7 @@ public static class WeaponsManufacturingFactory
                 Fx.DealDamageAny(target, MunitionsDamageAmount);
             });
 
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 

@@ -165,7 +165,7 @@ public static class KalitasTraitorOfGhetFactory
         // (mirrors EidolonOfTheGreatRevel's pending-caster pattern).
         var pendingDying = new ICard?[] { null };
 
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             // Battlefield → Graveyard.
             if (e.FromZone != ZoneType.Battlefield) return false;

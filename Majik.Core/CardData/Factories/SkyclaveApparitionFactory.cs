@@ -151,7 +151,7 @@ public static class SkyclaveApparitionFactory
         // Fires whenever Apparition moves OUT of Battlefield (any destination).
         // If no card was exiled (0-target ETB), no token is created.
         // ----------------------------------------------------------------
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, abilitySource)
                       && e.FromZone == ZoneType.Battlefield);
 

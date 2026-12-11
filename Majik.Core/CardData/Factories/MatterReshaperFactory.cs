@@ -143,7 +143,7 @@ public static class MatterReshaperFactory
         // CR 603.10a), stamped on the ability by the condition so a stolen
         // Matter Reshaper reveals its controller's library, not its owner's.
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             if (!ReferenceEquals(e.DepartedCard, abilitySource) || e.FromZone != ZoneType.Battlefield || e.ToZone != ZoneType.Graveyard)
                 return false;

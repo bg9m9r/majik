@@ -144,7 +144,7 @@ public static class BladeOfTheBloodchiefFactory
         // Same Battlefield→Graveyard + creature-type shape as Falkenrath
         // Noble; controller-agnostic ("a creature", no "you control").
         // --------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

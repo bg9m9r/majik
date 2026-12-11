@@ -200,7 +200,7 @@ public static class DisturbingMirthFactory
                 rc.You(abilitySource), // CR 109.5, 603.3a: not the graveyard card's own controller
                 capturedZones));
 
-        var selfSacCondition = new EventTriggerCondition<PermanentSacrificedEvent>(
+        var selfSacCondition = Triggers.OnSacrifice(
             (e, _) => ReferenceEquals(e.SacrificedCard, abilitySource));
 
         var selfSacTrigger = new TriggeredAbility(

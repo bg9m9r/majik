@@ -125,7 +125,7 @@ public static class BloodArtistFactory
         // Blood Artist is itself a creature — one predicate spanning
         // every creature regardless of controller.
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var diesCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {
             if (e.FromZone != ZoneType.Battlefield) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

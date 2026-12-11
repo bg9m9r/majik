@@ -127,7 +127,7 @@ public static class ExperimentalSynthesizerFactory
         //    top card of your library. Until end of turn, you may play that
         //    card."
         // ----------------------------------------------------------------
-        var entersOrLeavesCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var entersOrLeavesCondition = Triggers.OnEntersOrLeavesBattlefield((e, _) =>
         {
             if (!ReferenceEquals(e.Card, abilitySource)) return false;
             // Enters: anything → Battlefield. Leaves: Battlefield → anything.

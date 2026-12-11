@@ -195,13 +195,12 @@ public static class KozilekButcherOfTruthFactory
         // dies trigger (Triggers.OnDies — battlefield→graveyard only) we do
         // NOT gate on FromZone. ActiveZones spans every zone because the
         // card's Zone has already been stamped to Graveyard by ZoneService
-        // before the event publishes (CR 603.6d — the trigger looks back at
-        // the prior game state). Recycles the OWNER's graveyard (no chosen
+        // before the event publishes (CR 603.6c — read the graveyard object).
+        // Recycles the OWNER's graveyard (no chosen
         // target) so there is no TargetRequest.
         // ----------------------------------------------------------------
-        var shuffleCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.ArrivedCard, abilitySource)
-                      && e.ToZone == ZoneType.Graveyard);
+        var shuffleCondition = Triggers.OnPutIntoGraveyardFromAnywhere(
+            (e, a) => ReferenceEquals(e.ArrivedCard, a.Source));
 
         var shuffleEffect = new Effect(
             $"{CardName}: owner shuffles their graveyard into their library",

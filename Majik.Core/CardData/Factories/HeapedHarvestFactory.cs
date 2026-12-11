@@ -150,7 +150,7 @@ public static class HeapedHarvestFactory
         var sacTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<PermanentSacrificedEvent>(
+            condition: Triggers.OnSacrifice(
                 (e, _) => ReferenceEquals(e.SacrificedCard, abilitySource)),
             effects: new IEffect[] { MakeTutorEffect("when you sacrifice it") },
             activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });

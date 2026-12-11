@@ -26,6 +26,7 @@ public sealed class TokenMakersInventoryTests(ITestOutputHelper output)
         ["TokenFactory.CreateCopiesAsync"] = "awaited copy entry through ZoneService; AuraEntryInAGameTests.CopyingATargetTokenYouControlCanChooseARoleAndGiveItsCopyAnotherHost",
         ["TokenFactory.CreateCopiesOfEachAsync"] = "SagaMechanismInAGameTests.DoppelgangsFableCopyEntersWithItsChosenChapter",
         ["TokenFactory.CreateOnBattlefield"] = "same funnel; Grist's Insect (GameMadeTokensInAGameTests.Grist_TheInsectToken_IsPumpedByGiantGrowth)",
+        ["TokenFactory.CreateOnBattlefieldAsync"] = "ZoneServiceLookBackTests.InsidiousRootsSeesACardLeaveTheGraveyardInTheSameEventAndAnEntersWatcherDoesNot",
         ["TokenFactory.CreateEldraziSpawn"] = "GameMadeTokensInAGameTests: Mutagenic Growth, Dismember, Earthshaker Khenra, Bonesplitter, Intangible Virtue, Blood Artist on a Spawn",
         ["TokenFactory.CreateArmy"] = "GameMadeTokensInAGameTests.OrcishBowmasters_TheOrcArmy_IsPumpedByGiantGrowth",
         ["TokenFactory.CreateTreasure"] = "same funnel (noncreature artifact token)",

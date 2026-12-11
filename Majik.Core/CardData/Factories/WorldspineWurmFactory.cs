@@ -157,7 +157,7 @@ public static class WorldspineWurmFactory
         // card.Zone = Graveyard before publishing the event (same posture as
         // Doomed Traveler / Young Wolf).
         // ----------------------------------------------------------------
-        var diesCondition = new EventTriggerCondition<CardMovedEvent>(
+        var diesCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.DepartedCard, abilitySource)
                       && e.FromZone == ZoneType.Battlefield
                       && e.ToZone == ZoneType.Graveyard);
@@ -203,13 +203,12 @@ public static class WorldspineWurmFactory
         // origin zone is unconstrained ("from anywhere"), so unlike the dies
         // trigger we do NOT gate on FromZone. ActiveZones spans every zone
         // because the card's Zone has already been stamped to Graveyard by
-        // ZoneService before the event publishes (CR 603.6d — look-back).
+        // ZoneService before the event publishes (CR 603.6c — read the graveyard object).
         // Unlike Kozilek (which recycles the whole graveyard), this shuffles
         // only the Wurm itself into the OWNER's library.
         // ----------------------------------------------------------------
-        var shuffleCondition = new EventTriggerCondition<CardMovedEvent>(
-            (e, _) => ReferenceEquals(e.ArrivedCard, abilitySource)
-                      && e.ToZone == ZoneType.Graveyard);
+        var shuffleCondition = Triggers.OnPutIntoGraveyardFromAnywhere(
+            (e, a) => ReferenceEquals(e.ArrivedCard, a.Source));
 
         var shuffleEffect = Effect.WithContext(
             $"{CardName}: shuffle it into its owner's library",

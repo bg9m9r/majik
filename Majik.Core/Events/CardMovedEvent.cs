@@ -113,12 +113,11 @@ public class CardMovedEvent : GameEvent
     /// alone.</summary>
     public SimultaneousMoves? Simultaneous { get; internal set; }
 
-    /// <summary>CR 603.10a — a move whose abilities look back in time: a
-    /// permanent leaving the battlefield. (A sacrifice is one too, by its own
-    /// event.) The other moves that look back (leaving a graveyard, a visible
-    /// object put into a hand or a library) are not built: which of them a
-    /// trigger sees depends on what it watches (#5364).</summary>
-    internal bool LooksBack => FromZone == ZoneType.Battlefield && ToZone != ZoneType.Battlefield;
+    /// <summary>Whether the move took a permanent off the battlefield.</summary>
+    internal bool LeavesBattlefield => FromZone == ZoneType.Battlefield && ToZone != ZoneType.Battlefield;
+
+    // CR 603.10a. Every announcement of one event shares its pre-event trigger snapshot.
+    internal IReadOnlyDictionary<Abilities.ITriggeredAbility, Abilities.TriggerSourceAtMove>? TriggersBeforeMove { get; set; }
 
     public PermanentState? LastKnown =>
         Departed is { Zone: ZoneType.Battlefield } && ToZone != ZoneType.Battlefield ? Departed.Status : null;

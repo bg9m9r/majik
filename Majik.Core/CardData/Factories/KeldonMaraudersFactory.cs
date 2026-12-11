@@ -177,7 +177,7 @@ public static class KeldonMaraudersFactory
         // ----------------------------------------------------------------
         var leavesTrigger = BuildDamageTrigger(
             card, owner,
-            new EventTriggerCondition<CardMovedEvent>(
+            Triggers.OnLeavesBattlefield(
                 (e, _) => ReferenceEquals(e.Card, abilitySource)
                           && e.FromZone == ZoneType.Battlefield),
             activeZones: new[]

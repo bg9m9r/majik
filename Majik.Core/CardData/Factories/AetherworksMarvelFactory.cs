@@ -141,7 +141,7 @@ public static class AetherworksMarvelFactory
         // activeZones span Battlefield + Graveyard so the self-death
         // case fires after Marvel has already transitioned.
         // ----------------------------------------------------------------
-        var deathCondition = new EventTriggerCondition<CardMovedEvent>(
+        var deathCondition = Triggers.OnLeavesBattlefield(
             (e, ability) =>
             {
                 if (e.FromZone != ZoneType.Battlefield) return false;

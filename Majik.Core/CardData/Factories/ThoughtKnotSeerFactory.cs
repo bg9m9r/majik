@@ -205,7 +205,7 @@ public static class ThoughtKnotSeerFactory
         // exile — all qualify per CR 603.10c).
         // ----------------------------------------------------------------
         TriggeredAbility? ltb = null;
-        var ltbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var ltbCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.FromZone == ZoneType.Battlefield);
 
         var ltbEffect = new Effect(

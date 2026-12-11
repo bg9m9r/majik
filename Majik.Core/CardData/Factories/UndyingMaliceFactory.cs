@@ -132,7 +132,7 @@ public static class UndyingMaliceFactory
     private static TriggeredAbility BuildDeathTrigger(Permanent source)
     {
         // CR 700.4 — "dies" = Battlefield → Graveyard for this creature.
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.OnLeavesBattlefield((e, _) =>
             ReferenceEquals(e.DepartedCard, source)
             && e.FromZone == ZoneType.Battlefield
             && e.ToZone == ZoneType.Graveyard);

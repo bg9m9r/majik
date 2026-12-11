@@ -17,6 +17,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     private List<IReplacementEffect>? _replacements;
     private bool _active;
     private bool _ownsTokenBuild;
+    private bool _tokenLeftBattlefield;
 
     internal IReadOnlyList<IAbility> Abilities => _abilities;
     internal IReadOnlyList<ContinuousEffect> Effects => _effects;
@@ -50,15 +51,26 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
         if (_abilities.Count == 0) return;
         var triggers = (target.Controller ?? target.Owner)?.Game?.Services.Triggers;
         Add(() => AbilityGrant.Attach(target, _abilities, triggers),
-            () => AbilityGrant.Detach(target, _abilities, triggers));
+            () =>
+            {
+                if (!_tokenLeftBattlefield) AbilityGrant.Detach(target, _abilities, triggers);
+            });
     }
 
-    // Rules 603.10a, 707.2: the token's own built triggers are withdrawn with its
-    // copy effect during departure. Keep the ones it had for that move's look-back.
-    internal IEnumerable<GrantedTrigger>? TokenTriggersOn(Permanent permanent) =>
-        _ownsTokenBuild && _active && ReferenceEquals(target, permanent)
-        && (target.Controller ?? target.Owner)?.Game?.Services.Triggers is { } triggers
-            ? AbilityGrant.RegisteredTriggers(_abilities, triggers) : null;
+    // Rules 111.3, 111.7, 707.2. The token's creation text is intrinsic until
+    // it ceases to exist. An overlay can hide it only on the battlefield.
+    internal static void RestoreTokenText(Permanent token)
+    {
+        if (token.ActiveEffects is not { HasRegisteredCopyEffect: true } service) return;
+        foreach (var effect in On(service, token))
+        {
+            if (effect.Copy is not { _ownsTokenBuild: true } intrinsic) continue;
+            intrinsic._tokenLeftBattlefield = true;
+            if (!intrinsic._active)
+                foreach (var ability in intrinsic._abilities) token.AddAbility(ability);
+            return;
+        }
+    }
 
     internal void Stamp(Timestamp since)
     {

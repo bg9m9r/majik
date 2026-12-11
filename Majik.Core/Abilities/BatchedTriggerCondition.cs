@@ -31,6 +31,8 @@ public sealed class BatchedTriggerCondition : IBatchedTriggerCondition
     }
 
     public Type EventType => _perObject.EventType;
+    ZoneTriggerTiming ITriggerCondition.ZoneTiming => _perObject.ZoneTiming;
+    ZoneTriggerTiming ITriggerCondition.TimingFor(GameEvent e) => _perObject.TimingFor(e);
 
     public bool Matches(GameEvent e, ITriggeredAbility ability) => _perObject.Matches(e, ability);
 

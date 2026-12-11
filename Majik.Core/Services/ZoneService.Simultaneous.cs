@@ -230,7 +230,7 @@ public partial class ZoneService
         beforeCommit?.Invoke();
         if (prepared.Length == 1)
         {
-            if (prepared[0] is { } only) AnnounceTogether([Commit(only)]);
+            if (prepared[0] is { } only) CommitAndAnnounce(only);
         }
         else
         {
@@ -301,7 +301,8 @@ public partial class ZoneService
     /// <summary>CR 603.10a — read before any part of the move.</summary>
     private static MoveLki CaptureLki(ICard card, ZoneType fromZone)
     {
-        var (types, subtypes) = fromZone == ZoneType.Battlefield ? LkiCharacteristics(card) : (null, null);
+        var (types, subtypes) = fromZone is ZoneType.Battlefield or ZoneType.Graveyard
+            ? LkiCharacteristics(card) : (null, null);
         return new MoveLki(
             card.Controller,
             types,
@@ -324,23 +325,43 @@ public partial class ZoneService
     /// <summary>CR 603.6, 603.10a — announce moves made at the same time: each
     /// move, all marked as one event, then the batch itself. One move is
     /// announced as a move of its own.</summary>
-    private void AnnounceTogether(IReadOnlyList<Announcement> announcements)
+    private void AnnounceTogether(IReadOnlyList<Announcement> announcements,
+        IReadOnlyDictionary<ITriggeredAbility, TriggerSourceAtMove>? before)
+    {
+        foreach (var announcement in announcements) announcement.Moved.TriggersBeforeMove = before;
+        try
+        {
+            PublishTogether(announcements);
+        }
+        finally
+        {
+            foreach (var announcement in announcements) announcement.Moved.TriggersBeforeMove = null;
+        }
+    }
+
+    private void PublishTogether(IReadOnlyList<Announcement> announcements)
     {
         if (announcements.Count == 0) return;
 
-        // CR 603.6a, 707.5 — every entrant is on the battlefield with its
-        // current abilities before the first move of this event is announced.
-        // A copy grant made during replacement could not attach in the old zone.
+        // CR 603.6a, 707.5 — reconcile grants once on the new board before any
+        // arrival is read. This also drops temporary copied abilities from
+        // the objects that left, even when the batch has no battlefield entry.
+        ContinuousEffectsService? effects = null;
+        Game.Game? enteredGame = null;
         foreach (var announcement in announcements)
         {
-            if (announcement.Moved is { ToZone: ZoneType.Battlefield, Card: Permanent { ActiveEffects: { } effects } })
+            var move = announcement.Moved;
+            if (move.Card is not Permanent permanent) continue;
+            if (move.ToZone == ZoneType.Battlefield)
             {
-                effects.SyncAbilityGrants();
-                if (announcement.Moved.Card.Controller?.Game is { } game)
-                    Keywords.DayboundNightbound.Reconcile(game);
-                break; // all moves in this batch belong to the same game
+                effects = permanent.ActiveEffects;
+                enteredGame = permanent.Controller?.Game;
+                if (effects is not null) break;
             }
+            else if (Triggers is not null && move.LeavesBattlefield) effects ??= permanent.ActiveEffects;
         }
+        effects?.SyncAbilityGrants();
+        if (enteredGame is not null) Keywords.DayboundNightbound.Reconcile(enteredGame);
 
         // A sacrifice is announced inside the event of its move, so what it
         // looks back at is that event's game before the move (CR 603.10a):
@@ -404,7 +425,7 @@ public partial class ZoneService
             // The first move of a card stands (CR 704.3: a creature that is
             // both a legend-rule loser and destroyed goes once).
             if (!_moving.Add(move.Card)) return;
-            // CR 603.10a — its body and granted triggers as it leaves, before
+            // CR 603.10a — its body as it leaves, before
             // anything of this event has moved (a lord dying with it).
             if (move.From == ZoneType.Battlefield && move.Intent.ToZone != ZoneType.Battlefield)
                 (move.Card as Permanent)?.HoldAsItLeaves();
@@ -431,6 +452,7 @@ public partial class ZoneService
             zones._simultaneous = null;
 
             var made = new List<Announcement>(_moves.Count);
+            IReadOnlyDictionary<ITriggeredAbility, TriggerSourceAtMove>? before;
             var entering = false;
             foreach (var m in _moves) entering |= m.Intent.ToZone == ZoneType.Battlefield;
             // CR 613.7m — objects that enter together are stamped in APNAP order.
@@ -466,6 +488,7 @@ public partial class ZoneService
                 }
                 // Rule 303.4f. Battlefield registrations may inspect a different entrant.
                 // Finish every placement and attachment before releasing entry observers.
+                before = prepared.Count != 0 ? zones.Triggers?.ReadBeforeMove() : null;
                 List<PendingMove>? entries = null;
                 foreach (var move in _moves)
                 {
@@ -483,7 +506,7 @@ public partial class ZoneService
                     }
             }
 
-            zones.AnnounceTogether(made);
+            zones.AnnounceTogether(made, before);
             if (_after is null) return;
             foreach (var after in _after) after();
         }
