@@ -98,7 +98,16 @@ public readonly struct ManaSpendContext
             Costs.PayXLifeAdditionalCost variable => variable.X,
             _ => 0,
         });
-        return this with { Sacrifices = sacrifices.Length == 0 ? null : sacrifices, ReservedLife = life };
+        var reserved = this with { Sacrifices = sacrifices.Length == 0 ? null : sacrifices, ReservedLife = life };
+        // The source may tap and then be sacrificed to this same total cost.
+        // Only a sacrifice removes it from the other sacrifice choices (CR 601.2h).
+        foreach (var part in parts.OfType<Costs.AdditionalCost>())
+        {
+            if (part.Permanent is not { } permanent) continue;
+            if (part.CostType == Costs.AdditionalCostType.Tap) reserved = reserved.Withholding([permanent]);
+            if (part.CostType == Costs.AdditionalCostType.Sacrifice) reserved = reserved.Taking([permanent]);
+        }
+        return reserved;
     }
 
     /// <summary>CR 508.1f, 508.1i — the creatures that tap to attack: they are

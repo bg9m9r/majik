@@ -15,6 +15,122 @@ namespace Majik.Core.Tests.Costs;
 public sealed class RepeatableManaPaymentProbes
 {
     [Fact]
+    public async Task MetalcraftIsCheckedAtEachActivationBeforeAnythingIsPaid()
+    {
+        using var game = new TestGame();
+        var petal = (Permanent)game.Place(game.Alice, "Lotus Petal");
+        var opal = (Permanent)game.Place(game.Alice, "Mox Opal");
+        game.Place(game.Alice, "Ornithopter");
+        var cost = TotalCost.OfMana(ManaCost.Parse("{2}"), ManaSpendContext.None);
+        var context = PaymentContext.For(game.Alice);
+        var refused = Payment.PlanWith(cost, context, [ManaAbilityUse.Of(petal, 0), ManaAbilityUse.Of(opal, 0)]);
+        Payment.Validate(cost, refused, context).IsValid.Should().BeFalse();
+        (await Payment.ExecuteAsync(cost, refused, context, game.Context())).Paid.Should().BeFalse();
+        petal.Zone.Should().Be(ZoneType.Battlefield);
+        opal.IsTapped.Should().BeFalse();
+        game.Alice.ManaPool.Total.Should().Be(0);
+
+        var plan = Payment.PlanFrom(cost, context, [petal, opal]);
+        plan.Activations.Select(a => a.Source).Should().Equal(opal.Ref, petal.Ref);
+        (await Payment.ExecuteAsync(cost, plan, context, game.Context())).Paid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void PayingLifeForAColorRequiresTheArtifactToStillBePresent()
+    {
+        using var game = new TestGame();
+        var petal = game.Place(game.Alice, "Lotus Petal");
+        var spire = game.Place(game.Alice, "Spire of Industry");
+        var abilities = spire.Abilities.OfType<ManaAbility>().ToList();
+        var colored = abilities.FindIndex(a => a.ManaGenerated.Green == 1);
+        var cost = TotalCost.OfMana(ManaCost.Parse("{G}{G}"), ManaSpendContext.None);
+        var context = PaymentContext.For(game.Alice);
+        var green = petal.Abilities.OfType<ManaAbility>().ToList().FindIndex(a => a.ManaGenerated.Green == 1);
+        var petalUse = ManaAbilityUse.Of(petal, green);
+        var spireUse = ManaAbilityUse.Of(spire, colored);
+        Payment.Validate(cost, Payment.PlanWith(cost, context, [petalUse, spireUse]), context).IsValid.Should().BeFalse();
+        Payment.Validate(cost, Payment.PlanWith(cost, context, [spireUse, petalUse]), context).IsValid.Should().BeTrue();
+        abilities.Should().ContainSingle(a => a.ExtraCost == null && a.ManaGenerated == ManaCost.Parse("{C}"));
+    }
+
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(3, false)]
+    public async Task ACountedCreatureStopsProducingManaAfterItIsSacrificed(int demand, bool payable)
+    {
+        using var game = new TestGame();
+        var altar = game.Place(game.Alice, "Phyrexian Altar");
+        var elf = game.Place(game.Alice, "Llanowar Elves");
+        var archdruid = game.Place(game.Alice, "Elvish Archdruid");
+        var cost = TotalCost.OfMana(ManaCost.Parse($"{{{demand}}}"), ManaSpendContext.None);
+        var context = PaymentContext.For(game.Alice);
+        var plan = Payment.PlanWith(cost, context, [
+            ManaAbilityUse.Of(altar, 0) with { CostObjects = [elf] }, ManaAbilityUse.Of(archdruid, 0)]);
+        Payment.Validate(cost, plan, context).IsValid.Should().Be(payable);
+        (await Payment.ExecuteAsync(cost, plan, context, game.Context())).Paid.Should().Be(payable);
+        elf.Zone.Should().Be(payable ? ZoneType.Graveyard : ZoneType.Battlefield);
+        game.Alice.ManaPool.Total.Should().Be(0);
+    }
+
+    [Fact]
+    public void ExertReservesTheLandButLeavesItOnTheBattlefield()
+    {
+        using var game = new TestGame();
+        var arena = (Permanent)game.Place(game.Alice, "Arena of Glory");
+        game.AddMana(game.Alice, "R");
+        var exert = arena.Abilities.OfType<ManaAbility>().Single(a => a.ExtraCost?.Mana != null);
+        var after = ManaPaymentState.Start(game.Alice).Advance(exert, ManaSpendContext.None).Single().After;
+        after.IsUnavailable(arena).Should().BeTrue();
+        var present = ManaRead.Battlefield(arena, cards => cards.Contains(arena));
+        ((ManaRead<bool>)present.Target!).In(after).Should().BeTrue();
+    }
+
+    [Fact]
+    public void ColorsAreReadAfterThePermanentProvidingRedLeaves()
+    {
+        using var game = new TestGame();
+        var cantor = game.Place(game.Alice, "Wild Cantor");
+        var tender = game.Place(game.Alice, "Bloom Tender");
+        var cost = TotalCost.OfMana(ManaCost.Parse("{W}{R}"), ManaSpendContext.None);
+        var context = PaymentContext.For(game.Alice);
+        var white = ManaAbilityUse.Of(cantor, 0);
+        var vivid = ManaAbilityUse.Of(tender, 0);
+        Payment.Validate(cost, Payment.PlanWith(cost, context, [white, vivid]), context).IsValid.Should().BeFalse();
+        Payment.Validate(cost, Payment.PlanWith(cost, context, [vivid, white]), context).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ACallbackOnlyPowerReadMayPrecedeButCannotFollowACounterPayment()
+    {
+        using var game = new TestGame();
+        var marwyn = game.Place(game.Alice, "Marwyn, the Nurturer");
+        var prism = (Permanent)game.Place(game.Alice, "Pentad Prism");
+        prism.Counters.Add(CounterType.Charge, 1);
+        var cost = TotalCost.OfMana(ManaCost.Parse("{2}"), ManaSpendContext.None);
+        var context = PaymentContext.For(game.Alice);
+        var counter = ManaAbilityUse.Of(prism, 0);
+        var power = ManaAbilityUse.Of(marwyn, 0);
+        Payment.Validate(cost, Payment.PlanWith(cost, context, [counter, power]), context).IsValid.Should().BeFalse();
+        Payment.Validate(cost, Payment.PlanWith(cost, context, [power, counter]), context).IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ACounterPaymentCanEnableAPreviouslyUnavailableAbility()
+    {
+        using var game = new TestGame();
+        var source = (Permanent)game.Place(game.Alice, "Gemstone Caverns");
+        source.AddAbility(new ManaAbility(source, game.Alice, ManaCost.Parse("G"), ManaRead.Cost(() => true),
+            ManaAbilityCosts.PlacesCounter(CounterType.Luck, "Put a luck counter on it",
+                _ => source.Counters.Add(CounterType.Luck)), tapsAsCost: false) { OnceEachTurnLine = "Place a counter" });
+        var cost = TotalCost.OfMana(ManaCost.Parse("{G}{W}"), ManaSpendContext.None);
+        var context = PaymentContext.For(game.Alice);
+        var plan = Payment.Propose(cost, context);
+        plan.Should().NotBeNull();
+        (await Payment.ExecuteAsync(cost, plan!, context, game.Context())).Paid.Should().BeTrue();
+        source.Counters.Count(CounterType.Luck).Should().Be(1);
+    }
+
+    [Fact]
     public async Task TheSameCreatureMayTapAndThenSacrificeItselfForMana()
     {
         using var game = new TestGame();
@@ -286,7 +402,7 @@ public sealed class RepeatableManaPaymentProbes
         {
             var cost = new DiscardACardCost();
             source.AddAbility(new ManaAbility(source, game.Alice, ManaCost.Parse(color),
-                () => cost.CanPay(game.Alice), ManaAbilityCosts.Pays(cost), tapsAsCost: false));
+                ManaRead.Cost(() => cost.CanPay(game.Alice)), ManaAbilityCosts.Pays(cost), tapsAsCost: false));
         }
         var first = game.Place(game.Alice, "Forest", ZoneType.Hand);
         Offers(game, "{U}{B}").Should().BeFalse();

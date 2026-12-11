@@ -89,7 +89,7 @@ public static class PlagueMyrFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{C}"),
-            canActivateCheck: () => !abilitySource.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         return card;
     }

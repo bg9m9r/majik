@@ -225,8 +225,8 @@ public static class RoxanneStarfallSavantFactory
                 source: token,
                 controller: controller,
                 manaGenerated: ManaCost.Parse(pip),
-                canActivateCheck: () => !abilitySource.IsTapped
-                                        && abilitySource.Zone == ZoneType.Battlefield));
+                canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped
+                                        && abilitySource.Zone == ZoneType.Battlefield)));
         }
 
         // "When this token enters, it deals 2 damage to any target." CR 603.6a

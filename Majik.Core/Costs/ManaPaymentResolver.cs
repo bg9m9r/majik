@@ -169,7 +169,7 @@ public sealed partial class ManaPaymentResolver
             // #4023 — and through one that costs the last life only then;
             // #3949 — an ability that costs mana is judged before the other
             // sources have made the mana for it.
-            var activatable = options.Where(o => (spend is null || !spend.Value.Withholds(o)) && CouldActivate(o))
+            var activatable = options.Where(o => (spend is null || !spend.Value.Withholds(o)) && CouldActivateInSequence(o))
                 .SelectMany(o => ProjectedManaAbility.For(o, spend, includeFeeders: true, demand: matchCost.MaximumManaPayment))
                 .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer))
                 .ThenBy(CostRank).ToList(); // #4075 — a free ability before one with a cost, the cheapest cost first
@@ -354,7 +354,7 @@ public sealed partial class ManaPaymentResolver
             var all = Payments.Payment.AbilitiesOf(card, _layers);
             bool Allowed(IManaAbility a) => (spend is null || !spend.Value.Withholds(a))
                 && ((!a.CostSacrificesOrDiscards && !CostsLastLife(a, payer)) || alsoAllow?.Invoke(a) == true);
-            var abilities = all.Where(a => Allowed(a) && CouldActivate(a))
+            var abilities = all.Where(a => Allowed(a) && CouldActivateInSequence(a))
                 .SelectMany(a => ProjectedManaAbility.For(a, spend, includeFeeders: true, demand: cost.MaximumManaPayment)).ToList();
             if (abilities.Count == 0) continue;
 
@@ -495,11 +495,15 @@ public sealed partial class ManaPaymentResolver
     // always explores a real option and a success retains its exact witnesses.
     private static int[]? SearchPayment(
         IReadOnlyList<IReadOnlyList<ManaCost>> options, ManaCounts pool, ManaCost cost, bool everySource, int required = -1)
+        => SearchPayment(options.Select(source => source.Select(ManaCounts.Of).ToArray()).ToArray(),
+            pool, cost, everySource, required);
+
+    internal static int[]? SearchPayment(ManaCounts[][] outputs, ManaCounts pool, ManaCost cost,
+        bool everySource = false, int required = -1)
     {
         LastSearchStates = 0;
         var remaining = new Remainder(new ManaCounts(cost.White, cost.Blue, cost.Black, cost.Red, cost.Green, cost.Colorless),
             cost.Generic - cost.Colorless).After(pool);
-        var outputs = options.Select(source => source.Select(ManaCounts.Of).ToArray()).ToArray();
         var count = outputs.Length;
         var capacity = new (ManaCounts Types, int Total, int Largest)[count + 1];
         for (var i = count - 1; i >= 0; i--)

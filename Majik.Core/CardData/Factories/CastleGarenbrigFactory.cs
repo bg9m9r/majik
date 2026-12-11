@@ -147,7 +147,7 @@ public static class CastleGarenbrigFactory
             source: land,
             controller: owner,
             manaGenerated: SixGreen,
-            canActivateCheck: () => !abilitySource.IsTapped,
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped),
             additionalCostPayer: ManaAbilityCosts.PayMana(BigActivationCost)));
 
         return land;

@@ -24,6 +24,7 @@ internal sealed class ManaAvailability
     private readonly Player _payer;
     private readonly PaymentContext _context;
     private List<Source>? _sources;
+    private ManaCounts[][]? _unrestrictedTaps;
 
     public ManaAvailability(PaymentContext context)
     {
@@ -37,16 +38,18 @@ internal sealed class ManaAvailability
     {
         private IReadOnlyList<IManaAbility>? _outputs;
 
+        internal IReadOnlyList<IManaAbility> Outputs(int demand) =>
+            Card.Controller?.Game?.Services.Triggers.HasManaAdded == true
+                ? Abilities.SelectMany(a => ProjectedManaAbility.For(a, null, demand: demand)).ToArray()
+                : _outputs ??= Abilities.SelectMany(a => ProjectedManaAbility.For(a, null)).ToArray();
+
         /// <summary>CR 106.4 — this source with only the abilities whose mana
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
         public Source? For(ManaSpendContext spend, int demand)
         {
             // This snapshot prices all spells at one priority. The firings
             // belong to the board, while spending restrictions belong to a cost.
-            var outputs = Card.Controller?.Game?.Services.Triggers.HasManaAdded == true
-                ? Abilities.SelectMany(a => ProjectedManaAbility.For(a, null, demand: demand)).ToArray()
-                : _outputs ??= Abilities.SelectMany(a => ProjectedManaAbility.For(a, null)).ToArray();
-            var permitted = outputs.Where(a => !spend.Withholds(a)).Select(a => ProjectedManaAbility.ForSpend(a, spend)).ToList();
+            var permitted = Outputs(demand).Where(a => !spend.Withholds(a)).Select(a => ProjectedManaAbility.ForSpend(a, spend)).ToList();
             return permitted.Count == 0 ? null : new Source(Card, permitted);
         }
     }
@@ -61,7 +64,7 @@ internal sealed class ManaAvailability
             try
             {
                 var abilities = Payment.AbilitiesOf(card, _context.Layers)
-                    .Where(ManaPaymentResolver.CouldActivate)
+                    .Where(ManaPaymentResolver.CouldActivateInSequence)
                     // #4115 — a bot does not count a source that costs its last life.
                     .Where(a => !_payer.DeclinesLastLifeFor(a))
                     .ToList();
@@ -134,26 +137,40 @@ internal sealed class ManaAvailability
     /// <summary>
     /// CR 601.2g-h — whether <paramref name="cost"/> can be paid under
     /// <paramref name="spend"/> from the floating pool and the sources, less
-    /// those <paramref name="without"/> (given up for another cost) and the
+    /// <paramref name="excludedSource"/> and the
     /// context's excluded permanent. Coloured and {C} symbols are matched by
     /// the bounded search the payment uses, so a dual land is not spent on the
     /// wrong colour; a Phyrexian symbol is its colour or 2 life (CR 107.4f).
     /// </summary>
     public bool CanPayWithAnySource(ManaCost cost, ManaSpendContext spend, object? subject = null,
-        IReadOnlySet<Permanent>? without = null)
+        ICard? excludedSource = null)
     {
         ArgumentNullException.ThrowIfNull(cost);
         cost = cost.ForPaymentBy(_payer);
-        if (without is { Count: > 0 }) spend = spend.Taking(without.Cast<ICard>().ToArray());
         var pool = _payer.SpendablePool(spend);
         if (spend is { ReservedLife: > 0 } or { Sacrifices: not null }
             && !ManaPaymentState.Start(_payer).CanFinish(spend)) return false;
         if (pool.CanPay(cost)) return true;
+        // Across a hand, unrestricted independent taps have the same outputs for
+        // every spell. A witness from that subset is sufficient; a miss still
+        // uses the complete ordered search, including filters and reserved objects.
+        if (cost.PhyrexianPips.Count == 0 && excludedSource == null && _context.Exclude == null && spend is { Tapped: null, Taken: null, Attacking: null }
+            && _payer.Game?.Services.Triggers.HasManaAdded != true)
+        {
+            _unrestrictedTaps ??= Sources.Select(s => s.Outputs(1)
+                .Where(a => a.TapsAsCost && !a.HasAdditionalCost && !a.CostSacrificesOrDiscards
+                    && !ManaPaymentState.NeedsTracking(a) && ProjectedManaAbility.IsUnrestricted(a))
+                .Select(a => ManaCounts.Of(a.ManaGenerated)).Distinct().ToArray())
+                .Where(group => group.Length != 0).ToArray();
+            if (cost.HybridResolutions().Any(plain =>
+                    ManaPaymentResolver.SearchPayment(_unrestrictedTaps, pool, plain) != null))
+                return true;
+        }
         var sources = Sources
-            .Where(s => !ReferenceEquals(s.Card, _context.Exclude))
+            .Where(s => !ReferenceEquals(s.Card, _context.Exclude) && !ReferenceEquals(s.Card, excludedSource))
             .Select(s => s.For(spend, cost.MaximumManaPayment)).OfType<Source>().ToList();
         var options = sources.Select(s => s.Abilities).ToList();
-        if (!options.Any(ManaPaymentState.CanUseMoreThanOnce))
+        if (!options.Any(g => ManaPaymentState.CanUseMoreThanOnce(g) || g.Any(ManaPaymentState.HasVariableOutput)))
         {
             var capacity = pool.Total + sources.Sum(s => s.Abilities.Max(a => a.ManaGenerated.TotalValue));
             if (capacity < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;

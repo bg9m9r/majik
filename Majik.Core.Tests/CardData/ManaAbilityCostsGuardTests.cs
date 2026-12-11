@@ -48,6 +48,8 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         var misbound = new SortedSet<string>(StringComparer.Ordinal);
         var unbound = new SortedSet<string>(StringComparer.Ordinal);
         var inventory = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var reads = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        var opaqueReads = new SortedSet<string>(StringComparer.Ordinal);
         var callbackOnly = new SortedSet<string>(StringComparer.Ordinal);
         int lines = 0, unbuildable = 0, unparsed = 0;
 
@@ -78,6 +80,18 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             var abilities = card.Abilities.OfType<IManaAbility>().ToList();
 
             var allFaces = card is Card concrete ? concrete.AbilitiesOfEveryFace.OfType<IManaAbility>() : abilities;
+            foreach (var a in allFaces.OfType<ManaAbility>())
+            {
+                if (a.ConditionRead is { } gate) Record($"Condition / {gate.From}");
+                if (a.OutputRead is { } amount) Record($"Output / {amount.From}");
+                void Record(string key)
+                {
+                    if (!reads.TryGetValue(key, out var names)) reads.Add(key, names = new(StringComparer.Ordinal));
+                    names.Add(entity.Name);
+                }
+                if (a.HasOpaqueCondition) opaqueReads.Add($"{entity.Name} | condition");
+                if (a.HasOpaqueOutput) opaqueReads.Add($"{entity.Name} | production");
+            }
             foreach (var a in allFaces.Where(Majik.Core.Payments.ManaPaymentState.IsOpaque))
             {
                 if (a.ExtraCost?.Other is { } note) callbackOnly.Add($"{entity.Name} | {note}");
@@ -126,6 +140,14 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         foreach (var m in misbound) output.WriteLine($"MISBOUND {m}");
         foreach (var u in unbound) output.WriteLine($"UNBOUND {u}");
 
+        foreach (var (key, names) in reads)
+            output.WriteLine($"READ {key} ({names.Count} cards): {string.Join(" | ", names)}");
+        opaqueReads.Should().BeEquivalentTo(new[]
+        {
+            "Crypt of Agadeem | production",
+            "Fellwar Stone | condition", "Helga, Skittish Seer | production", "Marwyn, the Nurturer | production",
+            "Reflecting Pool | condition",
+        }, "every callback-only mana read is inventoried");
         foreach (var entry in callbackOnly) output.WriteLine($"CALLBACK {entry}");
         callbackOnly.Should().BeEquivalentTo(new[]
         {

@@ -1564,7 +1564,7 @@ rule	status	mechanism	owner
 701.42a	implemented	ChooseSurveilCommand; EventPayloadBuilder	
 701.42b	implemented	ChooseSurveilCommand	
 701.42c	not started		
-701.43	proved in a game	ExertAction; KeywordActionFamilies; Permanent; ...	
+701.43	proved in a game	ExertAction; KeywordActionFamilies; ManaPaymentState; ...	
 701.43a	proved in a game	ExertAction; KeywordActionLineFamily; UntapStepRestrictions	
 701.43b	proved in a game	ExertAction; KeywordActionLineFamily; UntapStepRestrictions	
 701.43c	proved in a game	ExertAction	

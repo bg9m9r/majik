@@ -124,7 +124,7 @@ public static class GroveOfTheBurnwillowsFactory
             source: land,
             controller: controller,
             manaGenerated: mana,
-            canActivateCheck: () => !land.IsTapped,
+            canActivateCheck: ManaRead.Cost(() => !land.IsTapped),
             additionalCostPayer: ManaAbilityCosts.WithEffect("Each opponent gains 1 life", _ =>
             {
                 // Explicit resolver wins (legacy tests); else read the live

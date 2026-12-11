@@ -25,6 +25,8 @@ Payment commands echo the option number from the prompt. A distinct number ident
 
 `ManaPaymentResolver` uses the same ordered activation plan for an offer, a payment proposal, a named-source answer and the bot. An occurrence records the chosen ability, mana spent on it, any objects it takes, and the mana it produces. `ManaPaymentState` projects those costs against the resources still available and reserves what the spell itself needs. A tap cost and a sacrifice can use one creature in that order. A second tap or a second sacrifice cannot reuse it. The compact suffix search applies to independent one-use sources. Repeatable and competing sources use the remaining resources and spend restrictions to prune the search.
 
+The transition evaluates each activation condition and output against the state left by earlier activations. It counts surviving permanents and remaining counters, and carries turn limits through the payment. A condition or amount available only as a live callback can run before a resource payment changes the board, hand, life or counters. The pool inventory guard lists these callbacks. A proposed order that loses a prerequisite is refused before the first activation.
+
 A named source may appear more than once in a mana payment. An ability with a chosen sacrifice or discard asks separately for each occurrence before the first one is activated. Auto-pay still leaves those choices to the payer. A life-for-mana permission from a resolving spell lasts until cleanup, and each activation spends the life named on that permission.
 
 ## The offer is the dry run of the stages (CR 117.1; #4604)

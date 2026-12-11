@@ -30,6 +30,17 @@ public class ManaAbility : IManaAbility
     public Player Controller =>
         Source is Cards.Permanent { Zone: Zones.ZoneType.Battlefield, Controller: { } now } ? now : _controller;
 
+    /// <summary>True when the amount is computed by a generator at activation
+    /// (CR 605.1a "Add … for each …") rather than printed.</summary>
+    public bool IsDynamic { get; }
+    internal ManaRead<bool>? ConditionRead => _canActivateCheck?.Target as ManaRead<bool>;
+    internal ManaRead<ManaCost>? OutputRead => _manaGenerator.Target as ManaRead<ManaCost>;
+    internal bool HasOpaqueCondition => ConditionRead == null && !ManaRead.IsCost(_canActivateCheck);
+    internal bool OpaqueConditionHolds() => _canActivateCheck?.Invoke() ?? true;
+    internal bool HasOpaqueOutput => IsDynamic && OutputRead == null;
+    internal bool ReadsPaymentState => HasOpaqueCondition || HasOpaqueOutput
+        || ConditionRead is { From: not ManaReadFrom.FixedChoice } || OutputRead is { From: not ManaReadFrom.FixedChoice };
+
     // Backing field for the inspection seed. For DYNAMIC abilities whose
     // generator is side-effect-FREE (chosen-color lands reading a ColorChoice
     // holder), a live preview generator (_livePreview) recomputes the seed on
@@ -52,10 +63,6 @@ public class ManaAbility : IManaAbility
     /// seed, its generator (Cabal Coffers counts Swamps; the {2} is paid by its
     /// additional-cost payer, not here) (#4126).
     /// </summary>
-    /// <summary>True when the amount is computed by a generator at activation
-    /// (CR 605.1a "Add … for each …") rather than printed.</summary>
-    public bool IsDynamic { get; }
-
     public ManaCost ManaGenerated
     {
         get => _livePreview is not null ? _livePreview() : _manaGenerated;
@@ -393,6 +400,9 @@ public class ManaAbility : IManaAbility
         {
             return false;
         }
+
+        if (ConditionRead != null && TapsAsCost && Source is Cards.Permanent { IsTapped: true })
+            return false;
 
         if (_canActivateCheck != null)
         {

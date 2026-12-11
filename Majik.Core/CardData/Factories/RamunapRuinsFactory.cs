@@ -120,7 +120,7 @@ public static class RamunapRuinsFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("R"),
-            canActivateCheck: () => !abilitySource.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, 1),
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, 1)),
             additionalCostPayer: ManaAbilityCosts.PayLife(1)));
 
         // ----------------------------------------------------------------

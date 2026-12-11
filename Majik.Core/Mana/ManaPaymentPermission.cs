@@ -27,6 +27,6 @@ internal sealed class ManaPaymentPermission : Card
         ChangeOwner(payer);
         ChangeController(payer);
         AddAbility(new ManaAbility(this, payer, output,
-            () => payer.ManaPaymentPermissions.Contains(this), ManaAbilityCosts.PayLife(life), tapsAsCost: false));
+            ManaRead.Cost(() => payer.ManaPaymentPermissions.Contains(this)), ManaAbilityCosts.PayLife(life), tapsAsCost: false));
     }
 }

@@ -216,7 +216,7 @@ Fulminator Mage	1	Activated	cannot tell	activated: never offered while it was on
 Galvanic Blast	1	SpellText	judged by the cast	spell text: judged by the cast	Galvanic Blast deals 2 damage to any target.
 Galvanic Blast	2	SpellText	judged by the cast	spell text: judged by the cast	Metalcraft — Galvanic Blast deals 4 damage instead if you control three or more artifacts.
 Galvanic Discharge	1	SpellText	judged by the cast	spell text: judged by the cast	Choose target creature or planeswalker. You get {E}{E}{E} , then you may pay any amount of {E}. Galvanic Discharge deals that much damage to that permanent.
-Gemstone Caverns	1	Static	cannot tell	no object of its shape; left over: 2 event handlers	If this card is in your opening hand and you're not the starting player, you may begin the game with Gemstone Caverns on the battlefield with a luck counter on it. If you do, exile a card from your hand.
+Gemstone Caverns	1	Static	cannot tell	no object of its shape; left over: 5 unmatched mana, 2 event handlers	If this card is in your opening hand and you're not the starting player, you may begin the game with Gemstone Caverns on the battlefield with a luck counter on it. If you do, exile a card from your hand.
 Gemstone Caverns	2	Mana	present	mana ability	{T}: Add {C}. If Gemstone Caverns has a luck counter on it, instead add one mana of any color.
 Generous Ent	1	Keyword:Reach	present	on the creature in play	Reach
 Generous Ent	2	Triggered	present	triggered ability	When this creature enters, create a Food token.

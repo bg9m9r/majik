@@ -160,7 +160,7 @@ public sealed partial class ManaPaymentResolver
     }
 
     private IReadOnlyList<IManaAbility> ManualAbilities(ICard source, ManaSpendContext? spend, ManaCost cost) =>
-        Payments.Payment.AbilitiesOf(source, _layers).Where(a => (spend is null || !spend.Value.Withholds(a)) && CouldActivate(a))
+        Payments.Payment.AbilitiesOf(source, _layers).Where(a => (spend is null || !spend.Value.Withholds(a)) && CouldActivateInSequence(a))
             .SelectMany(a => ProjectedManaAbility.For(a, spend, includeFeeders: true, demand: cost.MaximumManaPayment)).ToList();
 
     private static List<IManaAbility>? ManualPlan(Player payer, ManaCost cost, IReadOnlyList<IReadOnlyList<IManaAbility>> options,
@@ -231,7 +231,7 @@ public sealed partial class ManaPaymentResolver
     /// a Phyrexian pip can be paid with its colour).</summary>
     private List<IManaAbility> HelpingAbilities(ICard source, ManaCost cost, ManaCounts pool, ManaSpendContext? spend) =>
         Payments.Payment.AbilitiesOf(source, _layers)
-            .Where(a => (spend is null || !spend.Value.Withholds(a)) && CouldActivate(a))
+            .Where(a => (spend is null || !spend.Value.Withholds(a)) && CouldActivateInSequence(a))
             .SelectMany(a => ProjectedManaAbility.For(a, spend, demand: cost.MaximumManaPayment))
             .Where(a => cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated)))
             .ToList();

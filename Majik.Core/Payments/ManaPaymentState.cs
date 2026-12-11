@@ -16,11 +16,16 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
 {
     public ImmutableHashSet<ICard> Tapped { get; private init; } = ImmutableHashSet<ICard>.Empty;
     public ImmutableHashSet<ICard> Unavailable { get; private init; } = ImmutableHashSet<ICard>.Empty;
+    // An opaque cost reserves its source for the whole sequence. Reserve and
+    // removal differ: exerting a land leaves it on the battlefield (CR 701.43).
+    public ImmutableHashSet<ICard> ReservedByOpaqueCost { get; private init; } = ImmutableHashSet<ICard>.Empty;
+    internal bool IsUnavailable(ICard source) => Unavailable.Contains(source) || ReservedByOpaqueCost.Contains(source);
     public ImmutableDictionary<(ICard, CounterType), int> CounterChanges { get; private init; } =
         ImmutableDictionary<(ICard, CounterType), int>.Empty;
     public ImmutableHashSet<(ICard, string)> UsedThisTurn { get; private init; } =
         ImmutableHashSet<(ICard, string)>.Empty;
     public int Damage { get; private init; }
+    public bool HasPaidResource { get; private init; }
 
     public static ManaPaymentState Start(Player payer, ManaPool? pool = null) =>
         new(payer, pool ?? payer.ManaPool, payer.LifeTotal, payer.EnergyCounters);
@@ -89,8 +94,11 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         return turnLimits + (tapless.Any(a => a.CostSacrificesOnlyItsSource || IsOpaque(a)) ? 1 : 0) > 1;
     }
 
+    internal static bool HasVariableOutput(IManaAbility ability) =>
+        BaseAbility(ability) is ManaAbility { OutputRead.From: not ManaReadFrom.FixedChoice };
+
     public static bool NeedsTracking(IManaAbility ability) =>
-        MayRepeat(ability) || IsOpaque(ability)
+        BaseAbility(ability) is ManaAbility { ReadsPaymentState: true } || MayRepeat(ability) || IsOpaque(ability)
         || (ability.CostSacrificesOrDiscards && !ability.CostSacrificesOnlyItsSource)
         || ability.ExtraCost is { Life: > 0 } or { Energy: > 0 } or { Component: not null } or { SacrificesWhenEmpty: true };
 
@@ -104,6 +112,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         if (!CanPayLife(life, keepLastLife && life > 0)) return false;
         if (spend?.Sacrifices is not { Count: > 0 } costs) return true;
         var used = new HashSet<ICard>(Unavailable);
+        used.UnionWith(ReservedByOpaqueCost);
         return Reserve(0);
 
         bool Reserve(int index)
@@ -123,11 +132,16 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
 
     public IEnumerable<(IManaAbility Step, ManaPaymentState After)> Advance(IManaAbility ability,
         ManaSpendContext? spend, IReadOnlyList<ManaUnit>? mana = null, IReadOnlyList<ICard>? objects = null,
-        bool keepLastLife = false, int reservedLife = 0, Func<ICard, object>? equivalent = null)
+        bool keepLastLife = false, int reservedLife = 0, Func<ICard, object>? equivalent = null, int demand = 1)
     {
-        if (ability.Source is not ICard source || Unavailable.Contains(source)) yield break;
+        if (ability.Source is not ICard source || IsUnavailable(source)) yield break;
         var price = ability.ExtraCost;
-        var turnLine = (BaseAbility(ability) as ManaAbility)?.OnceEachTurnLine;
+        var original = BaseAbility(ability) as ManaAbility;
+        if (HasPaidResource && original is { HasOpaqueCondition: true } or { HasOpaqueOutput: true })
+            yield break;
+        if (original is { HasOpaqueCondition: true } && !original.OpaqueConditionHolds()) yield break;
+        if (original?.ConditionRead is { } condition && !condition.In(this)) yield break;
+        var turnLine = original?.OnceEachTurnLine;
         if (turnLine != null && UsedThisTurn.Contains((source, turnLine))) yield break;
         if (ability.TapsAsCost && Tapped.Contains(source)) yield break;
 
@@ -144,6 +158,9 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
             Life = Life - life,
             Energy = Energy - energy,
             Damage = Damage + damage,
+            HasPaidResource = HasPaidResource || life + energy + damage > 0
+                || price is { PlacedCounter: not null } or { RemovedCounter: not null }
+                || ability.CostSacrificesOnlyItsSource || IsOpaque(ability),
             Tapped = ability.TapsAsCost ? Tapped.Add(source) : Tapped,
             UsedThisTurn = turnLine == null ? UsedThisTurn : UsedThisTurn.Add((source, turnLine)),
         };
@@ -162,16 +179,22 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         if (ability.CostSacrificesOnlyItsSource || IsOpaque(ability))
         {
             if (!CanTake(source, spend)) yield break;
-            next = next with { Unavailable = next.Unavailable.Add(source) };
+            next = ability.CostSacrificesOnlyItsSource
+                ? next with { Unavailable = next.Unavailable.Add(source) }
+                : next with { ReservedByOpaqueCost = next.ReservedByOpaqueCost.Add(source) };
         }
 
+        var production = HasPaidResource && original?.OutputRead is { } output
+            ? ProjectedManaAbility.WithProduction(ability, output.In(this), spend, demand)
+                .SelectMany(projected => Payment.ActivateFrom(Pool, projected, mana))
+            : Payment.ActivateFrom(Pool, ability, mana);
         foreach (var (selected, tap) in next.Choices(ability, spend, objects, equivalent))
         {
-            foreach (var (step, pool) in Payment.ActivateFrom(Pool, ability, mana))
+            foreach (var (step, pool) in production)
             {
                 var after = tap
                     ? next with { Pool = pool, Tapped = next.Tapped.Union(selected) }
-                    : next with { Pool = pool, Unavailable = next.Unavailable.Union(selected) };
+                    : next with { Pool = pool, Unavailable = next.Unavailable.Union(selected), HasPaidResource = next.HasPaidResource || selected.Count > 0 };
                 yield return (selected.Count == 0 ? step : ProjectedManaAbility.WithCostObjects(step, selected), after);
             }
         }
@@ -196,7 +219,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         else if (component is ITapChoiceCost tap)
         {
             var eligible = tap.EligibleToTap(Payer)
-                .Where(p => !Unavailable.Contains(p) && !Tapped.Contains(p) && !Reserved(spend?.Tapped, p) && !Reserved(spend?.Attacking, p))
+                .Where(p => !IsUnavailable(p) && !Tapped.Contains(p) && !Reserved(spend?.Tapped, p) && !Reserved(spend?.Attacking, p))
                 .ToList();
             if (tap.Requirement.TotalPower != null)
             {
@@ -215,7 +238,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
     }
 
     private bool CanTake(ICard card, ManaSpendContext? spend) =>
-        !Unavailable.Contains(card) && !Reserved(spend?.Tapped, card) && !Reserved(spend?.Taken, card);
+        !IsUnavailable(card) && !Reserved(spend?.Tapped, card) && !Reserved(spend?.Taken, card);
 
     private static bool Reserved(IReadOnlyCollection<ICard>? cards, ICard card) =>
         cards?.Contains(card, ReferenceEqualityComparer.Instance) == true;

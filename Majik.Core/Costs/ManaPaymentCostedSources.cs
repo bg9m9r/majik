@@ -51,7 +51,7 @@ public sealed partial class ManaPaymentResolver
         if (best != null) return best;
         var filters = options.Any(group => group.Any(a => a.ExtraCost?.Mana is not null));
         if (!ordered && !filters) return null;
-        if (!options.Any(ManaPaymentState.CanUseMoreThanOnce))
+        if (!options.Any(g => ManaPaymentState.CanUseMoreThanOnce(g) || g.Any(ManaPaymentState.HasVariableOutput)))
         {
             // Ignoring activation prices and resource conflicts is an upper
             // bound. If even that cannot pay, ordering cannot help.
@@ -117,6 +117,8 @@ public sealed partial class ManaPaymentResolver
         var tapCosts = groups.SelectMany(g => g.Abilities).Select(a => a.ExtraCost?.Component)
             .OfType<ITapChoiceCost>().Distinct().ToArray();
         var tapEligible = tapCosts.Select(c => c.EligibleToTap(payer).ToHashSet()).ToArray();
+        var readsBoard = groups.Any(g => g.Abilities.Any(a =>
+            ManaPaymentState.BaseAbility(a) is ManaAbility { ReadsPaymentState: true }));
         var equivalent = new Dictionary<ICard, object>();
         var interchangeableTaps = new Dictionary<ICard, (string Name, ManaColor Color, ManaDuration Lasts)>();
         foreach (var (source, abilities, requiredUses) in groups)
@@ -146,7 +148,7 @@ public sealed partial class ManaPaymentResolver
 
         object Equivalence(ICard source)
         {
-            if (source is not Permanent { IsToken: true } token || producers.Contains(source)
+            if (readsBoard || source is not Permanent { IsToken: true } token || producers.Contains(source)
                 || token.Abilities.Any() || tapCosts.Any(tap => tap.Requirement.TotalPower != null))
                 return source;
             if (equivalent.TryGetValue(source, out var key)) return key;
@@ -183,13 +185,14 @@ public sealed partial class ManaPaymentResolver
             foreach (var (source, ability, stillRequired, contributes) in candidates)
             {
                 if (witnessOnly && best != null) break;
-                if (state.Unavailable.Contains(source) || (ability.TapsAsCost && state.Tapped.Contains(source))) continue;
+                if (state.IsUnavailable(source) || (ability.TapsAsCost && state.Tapped.Contains(source))) continue;
                 if (interchangeableTaps.TryGetValue(source, out var tap) && !triedTaps.Add(tap)) continue;
-                if (!contributes && !ProjectedManaAbility.UnitsOf(ability).Any(u => filterSpends.Any(u.CanSpendOn))
+                if (!contributes && !(state.HasPaidResource && ManaPaymentState.HasVariableOutput(ability))
+                    && !ProjectedManaAbility.UnitsOf(ability).Any(u => filterSpends.Any(u.CanSpendOn))
                     && (!stillRequired || manual && !cost.HybridResolutions().Any(plain => Helps(plain, [], Count(opening), ability.ManaGenerated))))
                     continue;
                 foreach (var (step, next) in state.Advance(ability, spend, keepLastLife: keepLastLife,
-                             reservedLife: reservedLife, equivalent: Equivalence))
+                             reservedLife: reservedLife, equivalent: Equivalence, demand: cost.MaximumManaPayment))
                 {
                     // A neutral conversion must change a resource or the
                     // usable pool. Clamping the count also bounds a loop
@@ -226,10 +229,12 @@ public sealed partial class ManaPaymentResolver
         string ResourceKey(ManaPaymentState state)
         {
             var key = new StringBuilder();
-            key.Append(state.Life).Append('/').Append(state.Damage).Append('/').Append(state.Energy).Append(':');
+            key.Append(state.HasPaidResource).Append('/').Append(state.Life).Append('/').Append(state.Damage).Append('/').Append(state.Energy).Append(':');
             foreach (var id in state.Tapped.Select(Ordinal).Order()) key.Append(id).Append(',');
             key.Append(':');
             foreach (var id in state.Unavailable.Select(Ordinal).Order()) key.Append(id).Append(',');
+            key.Append(':');
+            foreach (var id in state.ReservedByOpaqueCost.Select(Ordinal).Order()) key.Append(id).Append(',');
             key.Append(':');
             foreach (var entry in state.CounterChanges.OrderBy(e => Ordinal(e.Key.Item1)).ThenBy(e => e.Key.Item2.Name, StringComparer.Ordinal))
                 key.Append(Ordinal(entry.Key.Item1)).Append('/').Append(entry.Key.Item2.Name).Append('/').Append(entry.Value).Append(',');
@@ -268,6 +273,17 @@ public sealed partial class ManaPaymentResolver
             && !payer.ManaPool.CanPay(cost)
             && !TryAutoSelectSources(payer, cost, out _)
             && TrySelectSourcesAllowing(payer, cost, a => CostsLastLife(a, payer) && !a.CostSacrificesOrDiscards, out _);
+    }
+
+    internal static bool CouldActivateInSequence(IManaAbility ability)
+    {
+        if (ManaPaymentState.BaseAbility(ability) is not ManaAbility { ConditionRead.From: not ManaReadFrom.FixedChoice })
+            return CouldActivate(ability);
+        // A declared condition can become true during payment. Advance tests it
+        // for each occurrence. Intrinsic restrictions still apply to the source.
+        return !Rules.ActivatedAbilityRestrictions.IsManaAbilityRestricted(ability) && !ability.IsUsedUpThisTurn
+            && (!ability.TapsAsCost || ability.Source is Permanent { IsTapped: false }
+                && SummoningSicknessTapGate.CanTapForAbility(ability.Source));
     }
 
     internal static bool CouldActivate(IManaAbility ability)

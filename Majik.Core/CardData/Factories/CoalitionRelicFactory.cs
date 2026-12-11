@@ -126,8 +126,8 @@ public static class CoalitionRelicFactory
                 source: relic,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
-                                        && !abilitySource.IsTapped));
+                canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield
+                                        && !abilitySource.IsTapped)));
         }
 
         // ----------------------------------------------------------------

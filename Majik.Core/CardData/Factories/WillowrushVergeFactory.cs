@@ -55,7 +55,6 @@ public static class WillowrushVergeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land("Willowrush Verge");
-        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -80,22 +79,7 @@ public static class WillowrushVergeFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("G"),
-            canActivateCheck: () =>
-            {
-                // Standard tap-cost gate: source must not already be tapped.
-                // (When canActivateCheck is supplied it replaces the default
-                // !IsTapped check — ManaAbility.CanActivate — so we must
-                // include the tap check explicitly here.)
-                if (abilitySource.IsTapped) return false;
-
-                // CR 605.4 — activation restriction: controller must control
-                // at least one permanent with subtype Forest or Island.
-                // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
-                // with the Forest or Island subtype qualifies.
-                return (abilitySource.Controller ?? owner).Zones.Battlefield.GetCards()
-                    .Any(c => c.HasSubtype(CardSubtype.Forest)
-                           || c.HasSubtype(CardSubtype.Island));
-            }));
+            canActivateCheck: ManaRead.ControlsSubtype(land, CardSubtype.Forest, CardSubtype.Island)));
 
         return land;
     }

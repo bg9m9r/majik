@@ -100,7 +100,7 @@ public static class WallOfRootsFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{G}"),
-            canActivateCheck: static () => true,
+            canActivateCheck: ManaRead.Cost(static () => true),
             additionalCostPayer: ManaAbilityCosts.PlacesCounter(CounterType.MinusZeroMinusOne, "Puts a -0/-1 counter on it", _ =>
                 CountersService.Add(abilitySource, CounterType.MinusZeroMinusOne, 1, byEffect: false)), // a cost (CR 614.16)
             tapsAsCost: false)

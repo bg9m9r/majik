@@ -97,7 +97,7 @@ public class StarCompassTests
         _alice.Zones.Battlefield.AddCard(compass);
         compass.SetZone(ZoneType.Battlefield);
 
-        var forest = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
+        var forest = new Land("Forest", supertypes: [CardSupertype.Basic], subtypes: new[] { CardSubtype.Forest });
         forest.SetOwner(_alice);
         forest.SetController(_alice);
         _alice.Zones.Battlefield.AddCard(forest);
@@ -122,7 +122,7 @@ public class StarCompassTests
         compass.SetZone(ZoneType.Battlefield);
         compass.Tap();
 
-        var island = new Land("Island", subtypes: new[] { CardSubtype.Island });
+        var island = new Land("Island", supertypes: [CardSupertype.Basic], subtypes: new[] { CardSubtype.Island });
         island.SetOwner(_alice);
         island.SetController(_alice);
         _alice.Zones.Battlefield.AddCard(island);
@@ -139,7 +139,7 @@ public class StarCompassTests
         _alice.Zones.Battlefield.AddCard(compass);
         compass.SetZone(ZoneType.Battlefield);
 
-        var forest = new Land("Forest", subtypes: new[] { CardSubtype.Forest });
+        var forest = new Land("Forest", supertypes: [CardSupertype.Basic], subtypes: new[] { CardSubtype.Forest });
         forest.SetOwner(_alice);
         forest.SetController(_alice);
         _alice.Zones.Battlefield.AddCard(forest);

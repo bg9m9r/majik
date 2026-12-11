@@ -362,7 +362,7 @@ public static class Payment
         ArgumentNullException.ThrowIfNull(cost);
         return UnpayablePart(cost, context.Payer) is null
             && mana.CanPayWithAnySource(cost.Match, cost.Spend, cost.Spell ?? subject,
-                context.Exclude is Permanent spent ? new HashSet<Permanent> { spent } : null);
+                context.Exclude);
     }
 
     /// <summary>
@@ -504,7 +504,7 @@ public static class Payment
             if (cost.Spend.Withholds(ability))
                 return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { source },
                     $"{source.Name} is used by another cost of {cost.What}, so it cannot also pay its mana (CR 601.2h).");
-            if (!ManaPaymentResolver.CouldActivate(ability))
+            if (!ManaPaymentResolver.CouldActivateInSequence(ability))
                 return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source },
                     $"{source.Name}'s mana ability cannot be activated now (CR 605.3a).");
             uses.Add((source, ability));
@@ -725,7 +725,7 @@ public static class Payment
         ManaSpendContext? spend, int demand, int reservedLife, Func<ManaPool, T?> accept) where T : struct
     {
         var options = abilities.Select((a, i) => ProjectedManaAbility.For(a, spend, uses[i].Output, includeFeeders: true, demand: demand)
-            .Where(p => uses[i].Choices is not { Count: > 0 } || p is ProjectedManaAbility projected && projected.Bundle.Choices.SequenceEqual(uses[i].Choices!)).ToArray()).ToArray();
+            .ToArray()).ToArray();
         if (options.Any(o => o.Length == 0)) return null;
         var current = new IManaAbility[options.Length];
         return Pick(0, ManaPaymentState.Start(payer));
@@ -736,8 +736,10 @@ public static class Payment
                 return state.CanFinish(spend, reservedLife) && accept(state.Pool) is { } result ? (current, result, state) : null;
             foreach (var option in options[depth])
             foreach (var (step, after) in state.Advance(option, spend, uses[depth].ActivationPayment, uses[depth].CostObjects,
-                         reservedLife: reservedLife))
+                         reservedLife: reservedLife, demand: demand))
             {
+                if (uses[depth].Choices is { Count: > 0 } choices
+                    && (step is not ProjectedManaAbility projection || !projection.Bundle.Choices.SequenceEqual(choices))) continue;
                 current[depth] = step;
                 if (Pick(depth + 1, after) is { } found) return found;
             }
