@@ -83,9 +83,15 @@ public static class BlockingCalls
         var services = (controller.Game ?? throw new InvalidOperationException("Put lore in a TestGame.")).Services;
         services.Triggers.BindCard(source);
         CountersService.Add(source, Majik.Core.Counters.CounterType.Lore, byEffect: false);
-        services.Triggers.PutPendingTriggersOnStack(controller);
-        await services.Resolver.ResolveAllAsync(services.Stack).ConfigureAwait(false);
+        await ResolveQueuedChaptersAsync(controller).ConfigureAwait(false);
         return saga.LoreCounters;
+    }
+
+    public static Task ResolveQueuedChaptersAsync(Player controller)
+    {
+        var services = (controller.Game ?? throw new InvalidOperationException("Resolve chapters in a TestGame.")).Services;
+        services.Triggers.PutPendingTriggersOnStack(controller);
+        return services.Resolver.ResolveAllAsync(services.Stack, AgentRegistry.Get);
     }
 
     public static ICard? Resolve(this WishTutorEffect wish, Player caster) =>

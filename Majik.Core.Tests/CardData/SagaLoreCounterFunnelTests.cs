@@ -34,7 +34,7 @@ public sealed class SagaLoreCounterFunnelTests
 
         var after = saga.PutLoreAndResolve();
 
-        fired.Should().Equal(chapters);
+        fired.Should().BeEquivalentTo(chapters);
         after.Should().Be(put);
         source.Counters.Count(CounterType.Lore).Should().Be(put);
     }

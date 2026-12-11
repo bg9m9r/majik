@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Decisions;
 using Majik.Core.Effects;
 using Majik.Core.Players;
+using Majik.Core.Services;
 
 namespace Majik.Core.CardData.Sagas;
 
@@ -14,8 +15,9 @@ internal sealed class ReadAhead : IAbility
 
     internal static void BindGrant(Permanent source, string? text, int ordinal = 0)
     {
-        if (CardText.LineSplitter.Paragraphs(text).Any(line =>
-            line.EndsWith("Sagas you control have read ahead.", StringComparison.Ordinal))
+        if (text?.Contains("Sagas you control have read ahead.", StringComparison.Ordinal) == true
+            && CardText.LineSplitter.Paragraphs(text).Any(line =>
+                line.EndsWith("Sagas you control have read ahead.", StringComparison.Ordinal))
             && !source.PrintedAbilitiesOnFace(ordinal).OfType<Grant>().Any())
             new Majik.Core.Definitions.FrameBuildContext(source, ordinal).Add(new Grant());
     }
@@ -31,7 +33,8 @@ internal sealed class ReadAhead : IAbility
 
     internal static int FinalChapter(ZoneMoveIntent intent, Permanent saga, Player? controller)
     {
-        var abilities = saga.PrintedAbilitiesOnFace(intent.EnteringFaceOrdinal).ToArray();
+        var abilities = EntryCounters.EnteringCopy(saga)?.Abilities
+            ?? saga.PrintedAbilitiesOnFace(intent.EnteringFaceOrdinal).ToArray();
         return abilities.OfType<ReadAhead>().Any() || IsGranted(controller)
             ? Math.Max(SagaState.FinalChapterOf(abilities),
                 abilities.OfType<UnreadSagaChapter>().Select(c => c.Number).DefaultIfEmpty().Max())

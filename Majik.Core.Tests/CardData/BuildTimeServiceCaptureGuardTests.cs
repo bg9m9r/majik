@@ -76,7 +76,7 @@ public sealed class BuildTimeServiceCaptureGuardTests(ITestOutputHelper output)
         ["PayUnlessCounterRider.cs"] = (1, "Passes the stack to OracleSpellBinder.LiveStack(stack, ctx, ..), which returns the resolving game's (correct; #4187)"),
         ["Proliferate.cs"] = (2, "ProliferateEffect passes its services to Proliferate.RunAsync(ctx, ..), which reads ResolvingGame (correct; #4187)"),
         ["ProwessFactory.cs"] = (1, "The pump registers on the layers service the trigger is bound to (BoundServices identifies a prowess trigger by it); the simulated copy is #4165 (#4187)"),
-        ["SagaBinder.cs"] = (14, "Saga chapter handler (chapter => ..) has no resolution context; the binder receives the live game's services at build, the simulated copy is #4148 (#4165)"),
+        ["SagaBinder.cs"] = (8, "Legacy chapter bodies pass their build-time services to effect helpers (#4165, #3845)"),
         ["SengirVampireFactory.cs"] = (2, "Event subscription made at build on the captured bus (#4165)"),
         ["SleepFactory.cs"] = (1, "Helper: receives the service as a parameter at resolution; its handler unsubscribes from the bus it subscribed on (correct; #4165)"),
         ["SplinterTwinFactory.cs"] = (3, "Granted-ability factory (abilityFactory: bearer => ..) has no resolution context (#4165)"),

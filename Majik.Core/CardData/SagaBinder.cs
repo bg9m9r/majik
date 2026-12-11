@@ -1,9 +1,7 @@
 using Majik.Core.Decisions;
-using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
 using Majik.Core.Costs;
 using Majik.Core.Definitions;
-using Majik.Core.CardData;
 using Majik.Core.CardData.Sagas;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -17,48 +15,7 @@ using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData;
 
-/// <summary>
-/// CR 714 — Saga binder. Detects Saga-subtype permanents, parses the
-/// chapter list from their oracle text ("I —", "II —", "III, IV —",
-/// etc.) to determine the final chapter number, and attaches a
-/// <see cref="SagaState"/> with a generic per-chapter callback.
-///
-/// Per-card chapter effects (hardcoded by card.Name):
-///   - Urza's Saga: I+II → spawn a 0/0 colourless Construct artifact
-///     creature token with "This creature gets +1/+1 for each artifact
-///     you control" (CDA-style P/T effect registered on the supplied
-///     <see cref="ContinuousEffectsService"/> — token is a 0/0 SBA
-///     victim without it). III → search controller's library for an
-///     artifact card with mv ≤ 2, put it onto the battlefield, shuffle
-///     (CR 701.19a / 701.20a). After III resolves, the Saga
-///     self-sacrifices via the generic <see cref="SagaState"/> sacrifice
-///     SBA (CR 714.5 / 704.5r). The Saga is BOTH a Land and an
-///     Enchantment Saga — the primary runtime type is
-///     <see cref="Land"/> (preferred by <c>PickPrimaryType</c>) with
-///     <see cref="CardType.Enchantment"/> added via <c>AddCardType</c>;
-///     the implicit "{T}: Add {C}" mana ability lives on the printed
-///     oracle, so <see cref="OracleManaBinder"/> wires it on the
-///     production load path; the named-card factory wires it inline.
-///   - Fable of the Mirror-Breaker (// Reflection of Kiki-Jiki): I →
-///     spawn a 2/2 red Goblin Shaman token whose attack trigger creates a
-///     Treasure (CR 508.1f / 111.10), wired live when a TriggerManager
-///     is supplied; II → "you MAY discard up to two cards, then draw that many"
-///     (CR 701.7 — the controller's agent picks which cards to discard, or
-///     declines to honour the "you may"; the supplied chooser overrides it);
-///     III → exile this Saga and return it transformed into Reflection of
-///     Kiki-Jiki (CR 714.4 / 712.4) on the same physical card.
-///   - The Legend of Roku (// Avatar Roku): I → exile top 3 of library and
-///     grant a runtime exile-cast on each (Card.GrantRuntimeExileCast) so the
-///     controller may play them; the grant clears at the end of the
-///     controller's NEXT turn (CR 514.2) when an event bus is supplied (same
-///     Cleanup-counting shape as Light Up the Stage). II → add one mana of any
-///     color (chosen via the supplied color chooser; default {R}). III →
-///     exile this Saga and return it transformed into Avatar Roku
-///     (CR 714.4 / 712.4) on the same physical card.
-///   - All other Sagas: chapter callback is a no-op (per-card effect
-///     parsing is a future cut). The state still ticks so SBA
-///     sacrifices the Saga after the final chapter.
-/// </summary>
+/// <summary>CR 714.2. Bind chapter thresholds and available chapter bodies to their printed faces.</summary>
 public static class SagaBinder
 {
     public static bool Bind(
@@ -76,9 +33,12 @@ public static class SagaBinder
         if (card is not Permanent { Owner: { } owner } perm) return false;
 
         var print = perm.PrintedDefinition ?? entity.Print;
-        if (print is null && !CurrentTypes.HasSubtype(perm, CardSubtype.Saga))
+        if (print is null ? !CurrentTypes.HasSubtype(perm, CardSubtype.Saga)
+                : !print.Faces.Any(f => f.Printed.Subtypes.Contains(CardSubtype.Saga)))
         {
-            ReadAhead.BindGrant(perm, entity.OracleText);
+            if (print is null) ReadAhead.BindGrant(perm, entity.OracleText);
+            else for (var i = 0; i < print.Faces.Count; i++)
+                ReadAhead.BindGrant(perm, print.Faces[i].Printed.OracleText, i);
             return false;
         }
 
@@ -98,7 +58,7 @@ public static class SagaBinder
                 continue;
             }
 
-            var resolve = (face?.Name ?? entity.Name) switch
+            var resolve = (face?.Name ?? entity.Name).Split(" // ", 2)[0] switch
             {
                 "Urza's Saga" => MakeUrzasSagaChapterHandler(effects, zones),
                 "Fable of the Mirror-Breaker" => MakeFableChapterHandler(perm, zones, triggers, eventBus, fableRummageChoice),
@@ -192,7 +152,7 @@ public static class SagaBinder
         switch (chapter)
         {
             case 1:
-                FableCreateGoblinToken(controller, zones, triggers);
+                FableCreateGoblinToken(controller, ResolvingGame.Zones(rc, zones), ResolvingGame.Triggers(rc, triggers));
                 break;
             case 2:
                 await FableRummageAsync(controller, rummageChoice).ConfigureAwait(false);
@@ -361,7 +321,7 @@ public static class SagaBinder
         switch (chapter)
         {
             case 1:
-                RokuImpulseExile(controller, n: 3, eventBus);
+                RokuImpulseExile(controller, n: 3, ResolvingGame.EventBus(rc, eventBus));
                 break;
             case 2:
                 var color = colorChoice?.Invoke() ?? ManaColor.Red;
@@ -456,7 +416,7 @@ public static class SagaBinder
     /// controller's library for a basic Plains card (CR 305.6 — Basic supertype
     /// + Land card type + Plains subtype), put it into hand, then shuffle once.
     /// v1 deterministic picker — first matching basic Plains by library order
-    /// (same posture as <see cref="UrzasSagaTutorArtifact"/>). Routes the move
+    /// (same posture as the other Saga tutors). Routes the move
     /// through <see cref="ZoneService.MoveCard"/> when available.</summary>
     private static void EiganjoTutorBasicPlains(Player controller, ZoneService? zones)
     {

@@ -207,7 +207,13 @@ public static class DeckCardBuilder
             LibraryActionReplacement.Bind(built, Entity?.OracleText, replacements);
             AddNoMaximumHandSize(built, Entity);
             LegacyPermanentFaces.Bind(built, replacements, firstReplacement);
-            if (Entity is not null) SagaBinder.Bind(built, Entity, effects, zones, triggers, eventBus);
+            if (Entity is not null)
+            {
+                SagaBinder.Bind(built, Entity, effects, zones, triggers, eventBus);
+                // The shell classifier needs the completed ability set, including Saga chapters.
+                if (Route == Route.Binder && built is Card shellCard && VanillaShellClassifier.IsLikelyVanillaShell(built, Entity))
+                    shellCard.MarkAsVanillaShell();
+            }
             if (Route == Route.FrontFactory && triggers is not null) BindTriggersToZone(built, triggers);
             return FinishSplitCard(built);
         }
@@ -247,18 +253,6 @@ public static class DeckCardBuilder
         shell.SetOwner(owner);
         BindCardAbilities(shell, owner, entity, replacements, effects,
             triggers, zones, eventBus);
-
-        // Stamp IsVanillaShell ONLY on the non-routed binder-chain path. A card
-        // built through its [CardName] factory (the routed return above) is
-        // implemented by definition — its behaviour may live in off-card
-        // effects (continuous / replacement / CDA registered on a live service,
-        // not as card.Abilities), which the classifier cannot see, so stamping
-        // there false-flags cards like Blood Moon / Wild Nacatl / Pithing
-        // Needle. Only lands + factory-less cards reach here, where the card is
-        // fully bound and the classification is authoritative. Uses the same
-        // shared classifier as ScryfallCardFactory.Create.
-        if (entity != null && VanillaShellClassifier.IsLikelyVanillaShell(shell, entity))
-            (shell as Card)?.MarkAsVanillaShell();
 
         return shell;
     }

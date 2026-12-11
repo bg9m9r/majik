@@ -90,6 +90,7 @@ public sealed class LandRouteClassTests(ITestOutputHelper output)
     /// <summary>What kind of ability a printed line of a land is.</summary>
     public static LineKind KindOf(string line)
     {
+        if (Majik.Core.CardText.LineSplitter.IsChapter(line)) return LineKind.Triggered;
         var body = AbilityWord.Replace(line, "");
         if (Keyword.IsMatch(body)) return LineKind.Keyword;
         if (Regex.IsMatch(body, @"^(?:When|Whenever|At)\b")) return LineKind.Triggered;

@@ -19,6 +19,7 @@ public sealed class UrzasSagaFactoryTests
         CurrentTypes.HasType(saga, CardType.Enchantment).Should().BeTrue();
         CurrentTypes.HasType(saga, CardType.Land).Should().BeTrue();
         CurrentTypes.HasSubtype(saga, CardSubtype.Saga).Should().BeTrue();
+        saga.HasSupertype(CardSupertype.Legendary).Should().BeFalse();
         saga.Abilities.OfType<ManaAbility>().Should().BeEmpty();
         saga.SagaState!.FinalChapter.Should().Be(3);
     }

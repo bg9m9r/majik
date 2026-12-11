@@ -234,7 +234,6 @@ public sealed class SagaMechanismInAGameTests
             if (!table.AliceTurn || !table.IsMain || table.StackCount != 0) return null;
             if (!played)
             {
-                // Keep the target in the library regardless of the opening draw.
                 played = true;
                 return new PlayLandCommand(saga.InstanceId);
             }
@@ -288,6 +287,101 @@ public sealed class SagaMechanismInAGameTests
         count.Should().Be(expected);
         chapters.Should().Equal(triggers ? [2] : []);
         saga.Zone.Should().Be(triggers ? ZoneType.Battlefield : ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task CounteringTheFinalChapterLetsTheSagaBeSacrificed()
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: [Fable]),
+            new Seat(Hand: ["Tale's End"], Battlefield: ["Island", "Island"]));
+        var saga = (Permanent)table.In(table.Alice, ZoneType.Battlefield, Fable);
+        var counter = table.In(table.Bob, ZoneType.Hand, "Tale's End");
+        saga.Counters.Add(Majik.Core.Counters.CounterType.Lore, 2);
+
+        await table.RunAsync(_ => null, _ =>
+        {
+            if (counter.Zone != ZoneType.Hand ||
+                table.Facade.LiveStack.Top is not ITriggeredAbility ability || !ReferenceEquals(ability.Source, saga))
+                return null;
+            table.PreferTargets.Add(table.Facade.LiveStack.TopEntryId!.Value);
+            return LiveTable.Cast(counter);
+        });
+
+        table.Problems.Should().BeEmpty();
+        counter.Zone.Should().Be(ZoneType.Graveyard);
+        saga.Zone.Should().Be(ZoneType.Graveyard);
+        saga.MdfcState!.IsBackFace.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task SagaWithoutChapterAbilitiesDoesNotAdvanceOrGetSacrificed()
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: [Fable]), new Seat());
+        var saga = (Permanent)table.In(table.Alice, ZoneType.Battlefield, Fable);
+        saga.Counters.Add(Majik.Core.Counters.CounterType.Lore, 3);
+        table.Facade.ContinuousEffects.Register(Majik.Core.Effects.AbilityEffects.LoseAll(saga));
+
+        await table.RunAsync(_ => null);
+
+        table.Problems.Should().BeEmpty();
+        saga.Zone.Should().Be(ZoneType.Battlefield);
+        saga.SagaState!.LoreCounters.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task MirrormadeEnteringAsFableReceivesLoreAndTriggersAChapter()
+    {
+        var table = LiveTable.Create(new Seat(Hand: ["Mirrormade"],
+            Battlefield: [Fable, "Island", "Island", "Island"]), new Seat());
+        var source = table.In(table.Alice, ZoneType.Battlefield, Fable);
+        var copy = (Permanent)table.In(table.Alice, ZoneType.Hand, "Mirrormade");
+        table.PreferTargets.Add(source.InstanceId);
+        var chapters = WatchChapters(table, copy);
+
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(copy)));
+
+        table.Problems.Should().BeEmpty();
+        copy.SagaState!.LoreCounters.Should().Be(1);
+        chapters.Should().Equal(1);
+    }
+
+    [Fact]
+    public async Task SunTitanReturnsFableFromTheGraveyardWithLore()
+    {
+        const string titan = "Sun Titan";
+        var plains = Enumerable.Repeat("Plains", 6).ToArray();
+        var table = LiveTable.Create(new Seat(Hand: [titan], Battlefield: plains, Graveyard: [Fable]), new Seat());
+        var saga = (Permanent)table.In(table.Alice, ZoneType.Graveyard, Fable);
+        var spell = table.In(table.Alice, ZoneType.Hand, titan);
+        table.PreferTargets.Add(saga.InstanceId);
+        var chapters = WatchChapters(table, saga);
+
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(spell)));
+
+        table.Problems.Should().BeEmpty();
+        saga.Zone.Should().Be(ZoneType.Battlefield);
+        saga.SagaState!.LoreCounters.Should().Be(1);
+        chapters.Should().Equal(1);
+    }
+
+    [Fact]
+    public async Task LoyaltyPaymentUsesThePlaneswalkerAndLeavesLoreOnTheSaga()
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: [Fable, "Heart of Kiran", "Liliana of the Veil"]), new Seat());
+        var saga = (Permanent)table.In(table.Alice, ZoneType.Battlefield, Fable);
+        var liliana = (Planeswalker)table.In(table.Alice, ZoneType.Battlefield, "Liliana of the Veil");
+        var heart = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Heart of Kiran");
+        var start = liliana.Loyalty;
+        table.PreferTargets.Add(saga.InstanceId);
+        var crew = heart.EffectiveAbilities.OfType<ActivatedAbility>()
+            .Single(a => a.Costs.OfType<Majik.Core.Costs.RemoveLoyaltyCounterCost>().Any());
+
+        await table.RunAsync(table.InMain(() => new ActivateAbilityCommand(heart.InstanceId, crew.Id)));
+
+        table.Problems.Should().BeEmpty();
+        liliana.Loyalty.Should().Be(start - 1);
+        saga.SagaState!.LoreCounters.Should().Be(1);
+        saga.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(0);
     }
 
     private static List<int> WatchChapters(LiveTable table, Permanent saga)

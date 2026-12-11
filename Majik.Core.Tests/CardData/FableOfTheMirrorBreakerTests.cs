@@ -80,7 +80,7 @@ public class FableOfTheMirrorBreakerTests
         var fable = (Enchantment)_game.Game.CreateCard(_alice, "Fable of the Mirror-Breaker");
         _zones.MoveCard(fable, ZoneType.Library, ZoneType.Battlefield, _alice);
 
-        fable.SagaState!.PutLoreAndResolve(); // lore 1 → chapter I
+        Majik.TestSupport.Blocking.BlockingCalls.ResolveQueuedChaptersAsync(_alice).Sync(); // chapter I from entry
 
         var tokens = _alice.Zones.Battlefield.GetCards()
             .OfType<Creature>().Where(c => c.IsToken).ToList();
@@ -107,7 +107,6 @@ public class FableOfTheMirrorBreakerTests
 
         // CR 714.2b — chapter I is enqueued as a triggered ability. Drain it
         // onto the stack and resolve to spawn the Goblin token.
-        fable.SagaState!.PutLoreAndResolve();
         var resolver = _game.Services.Resolver;
         triggers.PutPendingTriggersOnStack(_alice);
         while (!stack.IsEmpty) resolver.ResolveTop(stack);
@@ -125,12 +124,9 @@ public class FableOfTheMirrorBreakerTests
 
         while (!stack.IsEmpty) resolver.ResolveTop(stack);
 
-        ExpectedFailure.Because(4706, () =>
-        {
-            _alice.Zones.Battlefield.GetCards()
-                .Count(c => c.HasSubtype(CardSubtype.Treasure))
-                .Should().Be(1, "the Goblin's attack trigger creates a Treasure token");
-        });
+        _alice.Zones.Battlefield.GetCards()
+            .Count(c => c.HasSubtype(CardSubtype.Treasure))
+            .Should().Be(1, "the Goblin's attack trigger creates a Treasure token");
     }
 
     // -----------------------------------------------------------------------
@@ -140,7 +136,8 @@ public class FableOfTheMirrorBreakerTests
     [Fact]
     public void ChapterII_DiscardTwo_DrawsTwo()
     {
-        // A game-built Fable discards two without asking (#4807), which is this answer.
+        _game.Script(_alice).QueueFromHand(cards => cards[0]);
+        _game.Script(_alice).QueueFromHand(cards => cards[0]);
         var fable = (Enchantment)_game.Game.CreateCard(_alice, "Fable of the Mirror-Breaker");
         _zones.MoveCard(fable, ZoneType.Library, ZoneType.Battlefield, _alice);
 
@@ -149,8 +146,8 @@ public class FableOfTheMirrorBreakerTests
         for (var i = 0; i < 5; i++)
             _alice.Zones.Library.AddCard(new Card($"l{i}", ""));
 
-        fable.SagaState!.PutLoreAndResolve(); // I (token, no hand impact)
-        fable.SagaState.PutLoreAndResolve();  // II
+        Majik.TestSupport.Blocking.BlockingCalls.ResolveQueuedChaptersAsync(_alice).Sync(); // chapter I from entry
+        fable.SagaState!.PutLoreAndResolve();  // II
 
         _alice.Zones.Graveyard.GetCards().Count().Should().Be(2);
         _alice.Zones.Hand.GetCards().Count().Should().Be(3, "discarded 2, drew 2");
@@ -160,7 +157,7 @@ public class FableOfTheMirrorBreakerTests
     [Fact]
     public void ChapterII_DiscardZero_DrawsZero()
     {
-        // The "you may" opt-out. A game-built Fable never asks (#4807).
+        _game.Script(_alice).QueueFromHand((ICard?)null);
         var fable = (Enchantment)_game.Game.CreateCard(_alice, "Fable of the Mirror-Breaker");
         _zones.MoveCard(fable, ZoneType.Library, ZoneType.Battlefield, _alice);
 
@@ -169,15 +166,12 @@ public class FableOfTheMirrorBreakerTests
         for (var i = 0; i < 5; i++)
             _alice.Zones.Library.AddCard(new Card($"l{i}", ""));
 
-        fable.SagaState!.PutLoreAndResolve(); // I
-        fable.SagaState.PutLoreAndResolve();  // II
+        Majik.TestSupport.Blocking.BlockingCalls.ResolveQueuedChaptersAsync(_alice).Sync(); // chapter I from entry
+        fable.SagaState!.PutLoreAndResolve();  // II
 
-        ExpectedFailure.Because(4807, () =>
-        {
-            _alice.Zones.Graveyard.GetCards().Should().BeEmpty("discarded nothing");
-            _alice.Zones.Hand.GetCards().Count().Should().Be(3, "no discard, no draw");
-            _alice.Zones.Library.GetCards().Count().Should().Be(5);
-        });
+        _alice.Zones.Graveyard.GetCards().Should().BeEmpty("discarded nothing");
+        _alice.Zones.Hand.GetCards().Count().Should().Be(3, "no discard, no draw");
+        _alice.Zones.Library.GetCards().Count().Should().Be(5);
     }
 
     // -----------------------------------------------------------------------
@@ -189,9 +183,9 @@ public class FableOfTheMirrorBreakerTests
     {
         var fable = (Enchantment)_game.Enter(_alice, "Fable of the Mirror-Breaker");
 
-        fable.SagaState!.PutLoreAndResolve(); // I
-        fable.SagaState.PutLoreAndResolve();  // II
-        fable.SagaState.PutLoreAndResolve();  // III → transform
+        Majik.TestSupport.Blocking.BlockingCalls.ResolveQueuedChaptersAsync(_alice).Sync(); // chapter I from entry
+        fable.SagaState!.PutLoreAndResolve();  // II
+        fable.SagaState!.PutLoreAndResolve();  // III → transform
 
         var reflection = fable;
         _alice.Zones.Exile.GetCards().Should().BeEmpty();

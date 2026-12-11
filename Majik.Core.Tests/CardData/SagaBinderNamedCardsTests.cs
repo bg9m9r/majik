@@ -30,17 +30,7 @@ public class SagaBinderNamedCardsTests
         return (owner, saga);
     }
 
-    private static CardEntity MakeEntity(string name) =>
-        new()
-        {
-            ScryfallId = Guid.NewGuid().ToString(),
-            Name = name,
-            TypeLine = "Enchantment — Saga",
-            OracleText = "",
-            Colors = "",
-            ColorIdentity = "",
-            Keywords = "",
-        };
+    private static CardEntity MakeEntity(string name) => EmbeddedCardRepository.Shared.GetByName(name)!;
 
     [Fact]
     public void Fable_ChapterI_CreatesTwoTwoRedGoblinToken()
@@ -139,21 +129,20 @@ public class SagaBinderNamedCardsTests
     }
 
     [Fact]
-    public void Fable_ChapterII_NoAgentRegistered_DefaultsToDeclineDiscardZero()
+    public void Fable_ChapterII_DecliningLeavesTheHandUntouched()
     {
         var (owner, saga) = MakeSaga(
             "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki");
         SagaBinder.Bind(saga, MakeEntity(saga.Name)).Should().BeTrue();
 
-        // No agent registered and no explicit count override → safe "may"
-        // opt-out: discard 0, draw 0 (never auto-discards the controller's hand).
+        _testGame.Script(owner).QueueFromHand((ICard?)null);
         for (var i = 0; i < 3; i++) owner.Zones.Hand.AddCard(new Card($"h{i}", ""));
         for (var i = 0; i < 5; i++) owner.Zones.Library.AddCard(new Card($"l{i}", ""));
 
         saga.SagaState!.PutLoreAndResolve(); // I
-        saga.SagaState.PutLoreAndResolve();  // II — no agent → decline
+        saga.SagaState.PutLoreAndResolve();  // II — decline
 
-        owner.Zones.Graveyard.GetCards().Should().BeEmpty("no agent → honour 'may' and discard nothing");
+        owner.Zones.Graveyard.GetCards().Should().BeEmpty("decline → honour 'may' and discard nothing");
         owner.Zones.Hand.GetCards().Count().Should().Be(3);
         owner.Zones.Library.GetCards().Count().Should().Be(5);
     }

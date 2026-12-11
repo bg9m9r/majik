@@ -67,7 +67,7 @@ public class SagaProgressionTests
         state.PutLoreAndResolve();
         state.PutLoreAndResolve();
 
-        var sba = new StateBasedActions();
+        var sba = _game.Services.StateBasedActions;
         sba.CheckStateBasedActions(new[] { _alice },
             _alice.Zones.Battlefield.GetCards().ToList());
 

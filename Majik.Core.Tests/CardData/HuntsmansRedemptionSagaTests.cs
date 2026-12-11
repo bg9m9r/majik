@@ -177,8 +177,9 @@ public class HuntsmansRedemptionSagaTests
         owner.Zones.Battlefield.AddCard(mid);
         owner.Zones.Battlefield.AddCard(small);
 
+        _testGame.Script(owner).QueueFromBattlefield((ICard?)null);
         saga.SagaState!.PutLoreAndResolve(); // I
-        saga.SagaState.PutLoreAndResolve();  // II (no creatures sacrificed — no agent)
+        saga.SagaState.PutLoreAndResolve();  // II — decline the sacrifice
         saga.SagaState.PutLoreAndResolve();  // III — pump
 
         var bigChars = effects.Compute(big);

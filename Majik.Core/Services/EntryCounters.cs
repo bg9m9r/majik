@@ -63,7 +63,10 @@ public static class EntryCounters
         var placed = new List<(CounterType Type, int Amount)>();
         var lore = IntrinsicLore(intent, permanent);
         if (lore > 0 && ReadAhead.FinalChapter(intent, permanent, controller) > 0)
+        {
+            CopyGifts.AbandonEntry(permanent);
             throw new NotSupportedException("A read-ahead Saga needs an asynchronous battlefield entry.");
+        }
         foreach (var (type, amount) in Requested(WithIntrinsic(intent, permanent, lore)))
         {
             var add = Intent(permanent, type, amount, controller);
@@ -133,10 +136,15 @@ public static class EntryCounters
     private static int IntrinsicLore(ZoneMoveIntent intent, Permanent permanent)
     {
         if (intent.FromZone == ZoneType.Battlefield || permanent.IsFaceDown) return 0;
+        if (EnteringCopy(permanent)?.ActiveValues?.Spec.Values is { } values)
+            return values.Subtypes.Contains(CardSubtype.Saga) ? 1 : 0;
         return (intent.EnteringFaceOrdinal != permanent.UpFaceOrdinal && permanent.PrintedDefinition is { } print
             ? print.Faces[intent.EnteringFaceOrdinal].Printed.Subtypes.Contains(CardSubtype.Saga)
             : CurrentTypes.HasSubtype(permanent, CardSubtype.Saga)) ? 1 : 0;
     }
+
+    internal static CopyGifts? EnteringCopy(Permanent permanent) => permanent.ActiveEffects is { } effects
+        ? CopyGifts.Latest(effects, permanent, asEntering: true)?.Copy : null;
 
     private static ZoneMoveIntent WithIntrinsic(ZoneMoveIntent intent, Permanent permanent, int lore) =>
         intent.WithExtraCounter(CounterType.Loyalty, IntrinsicLoyalty(intent, permanent))
