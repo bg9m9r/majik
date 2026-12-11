@@ -243,6 +243,7 @@ public static class CopyEffects
         var keywords = source.Abilities.OfType<KeywordAbility>()
             .Where(k => k.Keyword != "AttacksThisCombat" && granted?.Contains(k) != true).ToList();
         var numbers = source.PrintedPowerToughness;
+        var faces = SelectedFaces.Physical(source);
         var printed = new CopySpec(new ObjectCharacteristics
         {
             Name = source.Name,
@@ -264,9 +265,8 @@ public static class CopyEffects
             PowerToughnessModifier = source.PowerToughnessModifier,
             Enchant = source.PrintedSubtypes.Contains(CardSubtype.Aura) && CardData.AuraEnchant.Printed(source) is { } enchant
                 ? "Enchant " + enchant.Description["target ".Length..] : null,
-            Faces = Definitions.SelectedFaces.Physical(source),
-            PrintedDefense = Definitions.SelectedFaces.Physical(source)?.Printed.FirstOrDefault()?.Defense
-                ?? (source as Battle)?.StartingDefense,
+            Faces = faces,
+            PrintedDefense = faces is null ? (source as Battle)?.StartingDefense : faces.Printed.FirstOrDefault()?.Defense,
             BackFaceLoyalty = source is not Planeswalker ? source.UpBackFace?.Loyalty : null,
         };
         var build = source.BackFaceOf?.PrintedBuild ?? source.PrintedBuild;

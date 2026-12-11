@@ -21,7 +21,7 @@ public static partial class TargetCandidateService
         @"^(?:(?:each\s+of\s+)?(?:up\s+to\s+)?(?:any\s+number\s+of|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+)\s+)?(?:(?:another|other)\s+)?(?:targets?\s+)?(?:(?:another|other)\s+)?",
         RegexOptions.CultureInvariant);
 
-    private static readonly string[] PermanentTypeWords = { "artifact", "creature", "enchantment", "land", "planeswalker" };
+    private static readonly string[] PermanentTypeWords = { "artifact", "creature", "enchantment", "land", "planeswalker", "battle" };
 
     private static string Singular(string w) => w.EndsWith('s') && w.Length > 1 ? w[..^1] : w;
 
@@ -58,7 +58,6 @@ public static partial class TargetCandidateService
     /// <item>what follows the noun phrase ("with mana value 3 or less") holds
     /// for all of them, except a keyword rider, which belongs to the word it
     /// follows ("artifact, enchantment, or creature with flying");</item>
-    /// <item>"battle" names a type no object of the engine has.</item>
     /// </list>
     /// Null when the phrase is not such a list: one alternative ("artifact
     /// creature", which is both types at once), or a list that names a player,
@@ -131,8 +130,6 @@ public static partial class TargetCandidateService
         var alternatives = new List<string>();
         for (var i = 0; i < words.Count; i++)
         {
-            // The engine has no battles: the alternative names nothing.
-            if (words[i].Any(w => Singular(w) == "battle")) continue;
             var controller = shared ?? controllers[i];
             var own = keywordTail && i < words.Count - 1 ? string.Empty : tail;
             alternatives.Add("target " + string.Join(' ', words[i])
@@ -217,7 +214,7 @@ public static partial class TargetCandidateService
             .Select(p => ControllerSuffix.Replace(p, string.Empty))
             .Select(p => Word.Matches(p).Select(m => Singular(m.Value)).LastOrDefault() ?? string.Empty)
             .ToList();
-        return heads.Count == 2 && heads.All(h => h is "creature" or "planeswalker" or "player" or "opponent")
+        return heads.Count == 2 && heads.All(h => h is "creature" or "planeswalker" or "battle" or "player" or "opponent")
             ? null
             : $"(not read with a player) {string.Join(" / ", heads)}";
     }

@@ -35,6 +35,7 @@ public sealed record DamageIntent(
 {
     public Permanent? TargetBattle { get; init; }
     internal Permanent? TargetPermanent => TargetCreature ?? TargetPlaneswalker ?? TargetBattle;
+    internal Player? RecipientController => TargetPlayer ?? TargetPermanent?.Controller;
     internal object? Target => (object?)TargetPlayer ?? TargetPermanent;
 
     Player? IReplaceableEvent.AffectedPlayer =>

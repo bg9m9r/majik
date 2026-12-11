@@ -8,6 +8,9 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Effects;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
+using Majik.Core.Targeting;
+using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
@@ -18,13 +21,117 @@ public sealed class SiegeBattlesTests
 {
     private const string Gobakhan = "Invasion of Gobakhan // Lightshield Array";
 
+    [Theory]
+    [InlineData(true, 6)]
+    [InlineData(false, 1)]
+    public async Task LightningBoltTargetsABattleAndGiselaUsesItsController(bool protectsOwnBoard, int defense)
+    {
+        using var game = new TestGame();
+        var siege = (Battle)await game.EnterAsync(game.Alice, "Invasion of Alara // Awaken the Maelstrom");
+        await game.EnterAsync(protectsOwnBoard ? game.Alice : game.Bob, "Gisela, Blade of Goldnight");
+        var bolt = game.Place(game.Bob, "Lightning Bolt", ZoneType.Hand);
+        game.AddMana(game.Bob, "R");
+
+        TargetCandidateService.GatherCandidates("any target", game.Context(), game.Bob).Should().Contain(siege);
+        TargetCandidateService.BuildLegalityPredicate("any target")!(siege).Should().BeTrue();
+        new TargetTypeFilter("any target").AnyTarget().Matches(siege).Should().BeTrue();
+        TargetCandidateService.GatherCandidates("target creature, planeswalker, or battle", game.Context(), game.Bob)
+            .Should().Contain(siege);
+        TargetCandidateService.GatherCandidates("target battle or opponent", game.Context(), game.Bob)
+            .Should().BeEquivalentTo(new object[] { siege, game.Alice });
+        (await game.CastAsync(game.Bob, bolt, siege)).Should().BeTrue();
+        await game.ResolveAsync();
+        siege.Counters.Count(CounterType.Defense).Should().Be(defense);
+    }
+
+    [Fact]
+    public async Task CopyEntersAtPrintedDefenseAndChoosesItsOwnProtector()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        game.Script(game.Alice).QueueChoice(_ => [game.Bob]);
+        var source = (Battle)await game.EnterAsync(game.Alice, Gobakhan);
+        CountersService.Remove(source, CounterType.Defense);
+        game.Script(game.Carol).QueueChoice(_ => [game.Alice]);
+        var context = new ResolutionContext(game.Carol, null, game.Context(), []);
+        var copy = (await TokenFactory.CreateCopiesAsync(source, game.Carol, context)).Single();
+        copy.IsBattle.Should().BeTrue();
+        copy.Counters.Count(CounterType.Defense).Should().Be(3);
+        copy.BattleProtectorId.Should().Be(game.Alice.Id);
+
+        CopyEffects.RegisterCopy(game.Services.Effects, source, copy);
+        source.ChangeController(game.Carol);
+        game.CheckStateBasedActions();
+        source.Counters.Count(CounterType.Defense).Should().Be(2);
+        source.BattleProtectorId.Should().Be(game.Bob.Id);
+    }
+
+    [Fact]
+    public async Task LosingBattleTypeEndsTheAttackAndReturningToThatTypeKeepsTheProtector()
+    {
+        using var game = new TestGame();
+        var siege = (Battle)await game.EnterAsync(game.Alice, Gobakhan);
+        var attacker = game.Place(game.Alice, "Grizzly Bears");
+        var combat = game.Game.BeginCombat(game.Alice);
+        combat.DeclareAttackers([new((Permanent)attacker, siege)]);
+        var effect = CopyEffects.RegisterCopy(game.Services.Effects, siege, (Permanent)attacker);
+        game.CheckStateBasedActions();
+        combat.DefenderOf((Permanent)attacker).Should().BeNull();
+        game.Services.Effects.Unregister(effect);
+        game.CheckStateBasedActions();
+        siege.IsBattle.Should().BeTrue();
+        siege.BattleProtectorId.Should().Be(game.Bob.Id);
+        combat.DefenderOf((Permanent)attacker).Should().BeNull();
+        combat.DefendingPlayerOf((Permanent)attacker).Should().BeSameAs(game.Bob);
+    }
+
+    [Fact]
+    public async Task ZeroDefenseWaitsForItsPendingThenStackedTrigger()
+    {
+        using var game = new TestGame();
+        var siege = (Battle)game.Game.CreateCard(game.Alice, Gobakhan);
+        var enters = new TriggeredAbility(siege, game.Alice, Triggers.OnEnterBattlefieldSelf(siege),
+            activeZones: [ZoneType.Battlefield]);
+        siege.AddAbility(enters);
+        game.Services.Triggers.RegisterTriggeredAbility(enters);
+        await game.EnterAsync(game.Alice, siege);
+        CountersService.RemoveAll(siege, CounterType.Defense);
+        game.CheckStateBasedActions();
+        game.Services.Triggers.PendingCount.Should().Be(1);
+        siege.Zone.Should().Be(ZoneType.Battlefield);
+        game.Services.Triggers.PutPendingTriggersOnStack(game.Alice);
+        game.CheckStateBasedActions();
+        game.Services.Stack.Count.Should().Be(1);
+        siege.Zone.Should().Be(ZoneType.Battlefield);
+        await game.ResolveAsync();
+        siege.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task BanishingLightReturnsSiegeWithNewProtector()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        game.Script(game.Alice).QueueChoice(_ => [game.Bob]);
+        var siege = (Battle)await game.EnterAsync(game.Alice, Gobakhan);
+        game.Script(game.Bob).QueueTargets([siege]);
+        var light = await game.EnterAsync(game.Bob, "Banishing Light");
+        await game.ResolveAsync();
+        siege.Zone.Should().Be(ZoneType.Exile);
+        var disenchant = game.Place(game.Alice, "Disenchant", ZoneType.Hand);
+        game.AddMana(game.Alice, "1W");
+        (await game.CastAsync(game.Alice, disenchant, light)).Should().BeTrue();
+        game.Script(game.Alice).QueueChoice(_ => [game.Carol]);
+        await game.ResolveAsync();
+        siege.Zone.Should().Be(ZoneType.Battlefield);
+        siege.BattleProtectorId.Should().Be(game.Carol.Id);
+    }
+
     [Fact]
     public async Task InFourSeats_TheOwnerAttacksItsSiegeAndAnotherSeat_ProtectorBlocks()
     {
-        using var game = new TestGame(alice: new(Deck: ["Plains"]), carol: new(), dave: new());
+        using var game = new TestGame(alice: new(Deck: ["Plains"]), carol: new(Deck: ["Forest"]), dave: new());
         game.Script(game.Alice).QueueChoice(_ => [game.Carol]);
         var siege = (Battle)await game.EnterAsync(game.Alice, Gobakhan);
-        var blocked = game.Place(game.Alice, new Creature("Blocked attacker", "", 2, 2));
+        var blocked = (Creature)game.Place(game.Alice, "Goblin Guide");
         var through = game.Place(game.Alice, new Creature("Unblocked attacker", "", 1, 2));
         var goesElsewhere = game.Place(game.Alice, new Creature("Other attacker", "", 1, 2));
         var blocker = game.Place(game.Carol, new Creature("Protector's blocker", "", 0, 3));
@@ -43,6 +150,8 @@ public sealed class SiegeBattlesTests
 
         siege.Counters.Count(CounterType.Defense).Should().Be(2);
         thirdDefender.LifeTotal.Should().Be(19);
+        game.Carol.Zones.Hand.GetCards().Should().ContainSingle(card => card.Name == "Forest",
+            "Goblin Guide reveals the protecting seat's land");
         attackEvents.Single(e => ReferenceEquals(e.Attacker, through)).DefendingPlayer.Should().BeSameAs(game.Carol);
         attackEvents.Single(e => ReferenceEquals(e.Attacker, goesElsewhere)).DefendingPlayer.Should().BeSameAs(thirdDefender);
     }

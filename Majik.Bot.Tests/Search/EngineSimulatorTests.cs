@@ -13,6 +13,27 @@ namespace Majik.Bot.Tests.Search;
 public class EngineSimulatorTests
 {
     [Fact]
+    public async Task SiegeKeepsItsDefenseAndProtectorInTheCombatSimulation()
+    {
+        using var game = new TestGame(alice: new(Deck: ["Forest"]), bob: new(Deck: ["Forest"]));
+        var siege = (Battle)await game.EnterAsync(game.Alice, "Invasion of Gobakhan // Lightshield Array");
+        Majik.Core.Services.CountersService.Remove(siege, Majik.Core.Counters.CounterType.Defense);
+        game.Place(game.Alice, "Grizzly Bears");
+        var clone = Majik.Core.Simulation.GameStateCloner.Clone(game.Players);
+        var clonedSiege = (Battle)clone.CardMap[siege.InstanceId];
+        clonedSiege.Counters.Count(Majik.Core.Counters.CounterType.Defense).Should().Be(2);
+        clonedSiege.BattleProtectorId.Should().Be(clone.PlayerMap[game.Bob].Id);
+
+        var root = SimState.Capture(game.Players, game.Alice, turnNumber: 3, phase: PhaseStateType.Combat, searchedSeat: game.Alice);
+        var sim = new EngineSimulator(ArchetypeWeights.ForArchetype("Burn"));
+        var decision = sim.Advance(root, []);
+        decision.Kind.Should().Be(SimDecisionKind.DeclareAttackers);
+        var result = sim.Rollout(root, [decision.LegalMoves.First(m => m.IsAllOutAttack)], depthTurns: 0);
+        double.IsFinite(result).Should().BeTrue();
+        siege.Counters.Count(Majik.Core.Counters.CounterType.Defense).Should().Be(2);
+    }
+
+    [Fact]
     public void Simulator_Advance_GivesAttackDecision_AndRollout_RewardsLethalSwing()
     {
         // Alice: enough power on board to kill Bob if unblocked; Bob: no blockers, low life.
