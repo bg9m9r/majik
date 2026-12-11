@@ -25,7 +25,8 @@ namespace Majik.Core.Definitions;
 public static class DefinitionBuild
 {
     /// <summary>How many printed faces a card of this layout is built with; null for a layout
-    /// the builder has no handler for.</summary>
+    /// the builder has no handler for. Adventure and ModalDfc cards are built with both faces' abilities and are cast as their front
+    /// only (#5484, #5485): DefinitionLayoutGuardTests lets no card be authored in them.</summary>
     internal static int? PrintedFaceCount(Layout layout) => layout switch
     {
         Layout.Normal or Layout.Meld or Layout.Saga or Layout.Class or Layout.Case

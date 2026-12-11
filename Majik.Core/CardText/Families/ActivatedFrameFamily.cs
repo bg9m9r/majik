@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Text.RegularExpressions;
+using Majik.Core.Abilities;
 using Majik.Core.Definitions;
 
 namespace Majik.Core.CardText.Families;
@@ -15,13 +16,18 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
     [GeneratedRegex(@"^(?:(?<word>[A-Z][A-Za-z' ]+?) — )?(?<cost>[^:—]+): (?<effect>[^:]+?)\.$")]
     private static partial Regex Printed();
 
-    /// <summary>The words before a dash that stand for a rule (CR 207.2c, 702): the ability that follows is restricted by it, or is
-    /// not activated from the battlefield. A line that starts with one is not read.</summary>
-    private static readonly System.Collections.Frozen.FrozenSet<string> RulesWords = new[]
+    /// <summary>Ability words (CR 207.2c) and the keywords newer than the engine's list: with the keywords of CR 702
+    /// (<see cref="KeywordNames"/>), the words before a dash that a rule or a printed condition goes with.</summary>
+    private static readonly FrozenSet<string> AbilityWords = new[]
     {
-        "Boast", "Max speed", "Exhaust", "Forecast", "Cohort", "Channel", "Cycling", "Level up", "Equip", "Crew", "Saddle", "Ninjutsu",
-        "Unearth", "Embalm", "Eternalize", "Scavenge", "Transmute", "Reinforce", "Bloodrush", "Landcycling", "Typecycling", "Suspend",
+        "Adamant", "Bloodrush", "Channel", "Cohort", "Corrupted", "Coven", "Delirium", "Domain", "Federation", "Ferocious", "Formidable",
+        "Grandeur", "Hellbent", "Imprint", "Landfall", "Magecraft", "Metalcraft", "Morbid", "Paradox", "Parley", "Power-up", "Radiance",
+        "Raid", "Renew", "Strange new worlds", "Threshold",
     }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>The word before a dash is more than flavor: the ability that follows is restricted by it or is not activated from the
+    /// battlefield, and the line is not read. Any other is a flavor word, which has no rules meaning (CR 207.2d).</summary>
+    internal static bool IsRulesWord(string word) => KeywordNames.TryCanonical(word, out _) || AbilityWords.Contains(word);
 
     public string Id => "frame.activated";
 
@@ -40,7 +46,7 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
     {
         if (Printed().Match(phrase.Text) is not { Success: true } m) return null;
         var word = m.Groups["word"].Success ? m.Groups["word"].Value : null;
-        if (word is not null && RulesWords.Contains(word)) return null;
+        if (word is not null && IsRulesWord(word)) return null;
         var costs = new List<CostDef>();
         foreach (var part in m.Groups["cost"].Value.Split(", "))
         {

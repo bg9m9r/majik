@@ -129,6 +129,36 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         conflicts.Should().BeEmpty();
     }
 
+    /// <summary>The word before a dash is a rule's, a condition's or flavor (CR 207.2c, 207.2d), and only flavor may be read past. A word
+    /// that stands before an activated ability on two cards is a mechanic's until someone has looked at it, so a new set's
+    /// keyword fails here before the frame reads it as decoration.</summary>
+    [Fact]
+    public void AWordBeforeADash_OnTwoCards_IsNotReadAsFlavor()
+    {
+        var words = AbilityCatalog.Pool()
+            .SelectMany(card => PrintedLines.Of(card).Where(l => l.Number > 0)
+                .Select(l => System.Text.RegularExpressions.Regex.Match(l.Text, "^([A-Z][^:—.(]+?) — [^:—\"]+: "))
+                .Where(m => m.Success).Select(m => (Word: m.Groups[1].Value, card.Name)))
+            .GroupBy(w => w.Word, w => w.Name, StringComparer.Ordinal).Where(g => g.Distinct(StringComparer.Ordinal).Count() > 1)
+            .Select(g => g.Key).ToList();
+
+        words.Should().Contain(["Boast", "Exhaust", "Power-up"]);
+        words.Where(w => !Majik.Core.CardText.Families.ActivatedFrameFamily.IsRulesWord(w)).Should().BeEmpty(
+            "a keyword read as a flavor word loses its rule; add it to KeywordNames or to ActivatedFrameFamily's ability words");
+    }
+
+    [Theory]
+    [InlineData("Visit")]    // CR 702.159: a keyword the first list of the frame did not have
+    [InlineData("Boast")]    // CR 702.142
+    [InlineData("Threshold")]
+    public void ALineWithARulesWord_IsNotRead(string word)
+    {
+        var card = new Majik.Core.CardData.CardEntity { Name = "Pilot Probe", TypeLine = "Creature — Probe" };
+
+        Engine.ReadLine<ActivatedAbilityDef>("Shieldwall — {R}: ~ gets +1/+0 until end of turn.", card, out _)!.FlavorWord.Should().Be("Shieldwall");
+        Engine.ReadLine<ActivatedAbilityDef>($"{word} — {{R}}: ~ gets +1/+0 until end of turn.", card, out _).Should().BeNull();
+    }
+
     [Theory]
     [InlineData("{R}: ~ gets +1/+0 until end of turn")]                        // no full stop: not the whole line
     [InlineData("{R}: ~ gets +1/+0 until end of turn. Activate only once each turn.")] // a second sentence is not read
