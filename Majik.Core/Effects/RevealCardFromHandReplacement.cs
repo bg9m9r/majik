@@ -66,6 +66,7 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         _flag = flag ?? throw new ArgumentNullException(nameof(flag));
     }
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
     public object? Tag => this;
 

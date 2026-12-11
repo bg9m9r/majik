@@ -166,10 +166,11 @@ public sealed class ReplacementOrderingTests
             (i, _, _) => new ValueTask<LifeGainIntent?>(i)));
         bus.Register(Rewrite<LifeGainIntent>(i => i with { Amount = i.Amount + 1 }));
 
-        bus.Apply(new LifeGainIntent(_alice, 3))!.Amount.Should().Be(7, "registration order");
+        bus.Apply(new LifeGainIntent(_alice, 3))!.Amount.Should().Be(8,
+            "the affected player chose the second effect before the prompting effect");
 
         ran.Should().Be(1);
-        asked.Should().BeEmpty();
+        AskedOnce(asked, 1);
     }
 
     /// <summary>Replacements whose <c>Replace</c> only rewrites the event, so it

@@ -5,7 +5,23 @@ namespace Majik.Core.Effects;
 /// <summary>A registered replacement whose intent type is known to its implementation.</summary>
 public interface IReplacementEffect
 {
+    /// <summary>The first applicable step of CR 616.1 determines the eligible effects.</summary>
+    ReplacementStep Step => ReplacementStep.Other;
+
+    /// <summary>The card whose own entry ability supplies this effect, if any.</summary>
+    Cards.ICard? EntryAbilitySource => null;
+
     internal IReplacementEffect OnPrintedFace(Cards.Card source, int ordinal);
+}
+
+/// <summary>The precedence of replacement and prevention effects in CR 616.1a–e.</summary>
+public enum ReplacementStep
+{
+    SelfReplacement,
+    IncomingControl,
+    EnterAsCopy,
+    EnterBackFaceUp,
+    Other,
 }
 
 /// <summary>
@@ -122,6 +138,8 @@ public sealed class LambdaReplacement<TIntent> : IReplacementEffect<TIntent>, IR
 
     public bool OneShot { get; }
     public object? Tag { get; }
+    public ReplacementStep Step { get; }
+    public Cards.ICard? EntryAbilitySource { get; }
 
     /// <summary>A replacement with an async body asks a player.</summary>
     public bool RequiresChoice => _replaceAsync is not null;
@@ -142,7 +160,9 @@ public sealed class LambdaReplacement<TIntent> : IReplacementEffect<TIntent>, IR
         bool oneShot = false,
         object? tag = null,
         bool prohibition = false,
-        Majik.Core.Cards.ICard? source = null)
+        Majik.Core.Cards.ICard? source = null,
+        ReplacementStep step = ReplacementStep.Other,
+        Cards.ICard? entryAbilitySource = null)
     {
         _applies = applies ?? throw new ArgumentNullException(nameof(applies));
         _replace = replace ?? throw new ArgumentNullException(nameof(replace));
@@ -150,6 +170,8 @@ public sealed class LambdaReplacement<TIntent> : IReplacementEffect<TIntent>, IR
         Tag = tag;
         IsProhibition = prohibition;
         Source = source;
+        Step = step;
+        EntryAbilitySource = entryAbilitySource;
     }
 
     /// <summary>
@@ -165,11 +187,15 @@ public sealed class LambdaReplacement<TIntent> : IReplacementEffect<TIntent>, IR
         Func<TIntent, IReadOnlyList<object>, TIntent?> replace,
         Func<TIntent, IReadOnlyList<object>, ResolutionContext, ValueTask<TIntent?>> replaceAsync,
         bool oneShot = false,
-        object? tag = null)
+        object? tag = null,
+        ReplacementStep step = ReplacementStep.Other,
+        Cards.ICard? entryAbilitySource = null)
     {
         _applies = applies ?? throw new ArgumentNullException(nameof(applies));
         _replace = replace ?? throw new ArgumentNullException(nameof(replace));
         _replaceAsync = replaceAsync ?? throw new ArgumentNullException(nameof(replaceAsync));
+        Step = step;
+        EntryAbilitySource = entryAbilitySource;
         OneShot = oneShot;
         Tag = tag;
     }

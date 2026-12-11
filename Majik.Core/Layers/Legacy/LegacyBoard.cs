@@ -66,7 +66,22 @@ internal static class LegacyBoard
         Enum.GetValues<ZoneType>().Where(z => z is not (ZoneType.None or ZoneType.Sideboard)).ToArray();
 
     /// <summary>Reads <paramref name="game"/> as it is now. Call inside the game's scope.</summary>
-    public static LegacyCapture Capture(LiveGame game)
+    public static LegacyCapture Capture(LiveGame game) => Capture(game, null);
+
+    /// <summary>CR 614.12. Run the usual layers against the entrant's prospective battlefield object.</summary>
+    internal static ObjectCharacteristics? EntryTypeLine(ZoneMoveIntent move)
+    {
+        if (move.Card is not Permanent permanent || move.ToZone != ZoneType.Battlefield) return null;
+        var game = (move.Controller ?? permanent.Owner)?.Game;
+        if (game is null || !game.Services.Effects.RegisteredEffects.Any(effect =>
+                effect.Layer <= Layer.Type && effect.ChangesCharacteristics))
+            return null;
+
+        var capture = Capture(game, move);
+        return LayerEngine.ComputeTypes(capture.Board, capture.Effects)[permanent.Ref];
+    }
+
+    private static LegacyCapture Capture(LiveGame game, ZoneMoveIntent? entry)
     {
         ArgumentNullException.ThrowIfNull(game);
         var layers = game.Services.Effects;
@@ -88,6 +103,7 @@ internal static class LegacyBoard
                 for (var i = 0; i < cards.Count; i++)
                 {
                     if (cards[i] is not Card card || byRef.ContainsKey(card.Ref)) continue;
+                    if (ReferenceEquals(card, entry?.Card)) continue;
                     var captured = Captured.Of(card, zone, player, layers,
                         zone == ZoneType.Stack && casters.TryGetValue(card.Ref, out var caster) ? caster : null);
                     objects.Add(captured);
@@ -96,13 +112,25 @@ internal static class LegacyBoard
             }
         }
 
+        if (entry?.Card is Permanent entering && (entry.Controller ?? entering.Owner) is { } controller)
+        {
+            var captured = Captured.Of(entering, ZoneType.Battlefield, controller, layers, controller.Ref, entry);
+            objects.Add(captured);
+            byRef.Add(entering.Ref, captured);
+        }
+
         var permanents = objects.Where(o => o.Permanent is not null).ToList();
         var created = new List<ActiveEffect>();
         List<DefinedEffect>? copies = null;
         var opaque = 0;
         foreach (var effect in layers.RegisteredEffects)
         {
-            if (!effect.IsLive()) continue;
+            if (entry is not null && effect.Layer > Layer.Type) continue;
+            var appliesToEntry = ReferenceEquals(effect.StaticAbilityOf, entry?.Card)
+                    && effect.StaticAbilityOf is Permanent { IsFaceDown: false }
+                || effect is DefinedEffect { Copy: not null, Anchor: { } target }
+                    && ReferenceEquals(target, entry?.Card) && !effect.TrackedObjectGone() && effect.IsActive();
+            if (!appliesToEntry && !effect.IsLive()) continue;
             var stamp = effect.Timestamp;
 
             if (!effect.ChangesCharacteristics) continue;
@@ -282,6 +310,7 @@ internal static class LegacyBoard
         public List<AbilityInstance> Abilities { get; }
 
         private List<AbilityInstance>? _copiedStatics;
+        private ZoneMoveIntent? Entry { get; init; }
 
         public void AddStatic(StaticAbilityEffect effect, ContinuousEffectDef def)
         {
@@ -300,7 +329,8 @@ internal static class LegacyBoard
             return new ContinuousEffectDef(copy.Def.Affects, [new LayerPart.Copy(spec)], copy.Def.Duration);
         }
 
-        public static Captured Of(Card card, ZoneType zone, Player holder, ContinuousEffectsService layers, PlayerRef? caster)
+        public static Captured Of(Card card, ZoneType zone, Player holder, ContinuousEffectsService layers, PlayerRef? caster,
+            ZoneMoveIntent? entry = null)
         {
             var owner = (card.Owner ?? holder).Ref;
             var controller = caster ?? (card.Controller ?? card.Owner ?? holder).Ref;
@@ -325,23 +355,25 @@ internal static class LegacyBoard
             // The keywords a grant put on the permanent come from the grant's own
             // effect, with its stamp (CR 613.7), not from what the object has itself.
             var seed = ContinuousEffectsService.SeedPrintedCharacteristics(permanent, layers.GrantedAbilityObjects(permanent));
+            var enteringFace = entry?.EntryFace?.ToCharacteristics();
             var seededCreature = seed as CreatureCharacteristics;
             var printedNumbers = permanent.PrintedPowerToughness;
             var captured = new Captured(card, zone, owner, new ObjectCharacteristics
             {
-                Name = seed.Name,
-                ManaCost = seed.ManaCost,
-                Colors = seed.Colors.ToImmutableHashSet(),
-                Types = seed.Types.ToImmutableHashSet(),
-                Subtypes = seed.Subtypes.ToImmutableHashSet(),
-                Supertypes = seed.Supertypes.ToImmutableHashSet(),
+                Name = enteringFace?.Name ?? seed.Name,
+                ManaCost = enteringFace?.ManaCost ?? seed.ManaCost,
+                Colors = enteringFace?.Colors ?? seed.Colors.ToImmutableHashSet(),
+                Types = enteringFace?.Types ?? seed.Types.ToImmutableHashSet(),
+                Subtypes = enteringFace?.Subtypes ?? seed.Subtypes.ToImmutableHashSet(),
+                Supertypes = enteringFace?.Supertypes ?? seed.Supertypes.ToImmutableHashSet(),
                 Abilities = seed.Keywords.Select(k => AbilityInstance.Printed(new AbilityDef.Keyword(k))).ToImmutableArray(),
-                Power = seededCreature?.Power ?? printedNumbers?.Power,
-                Toughness = seededCreature?.Toughness ?? printedNumbers?.Toughness,
+                Power = enteringFace?.Power ?? seededCreature?.Power ?? printedNumbers?.Power,
+                Toughness = enteringFace?.Toughness ?? seededCreature?.Toughness ?? printedNumbers?.Toughness,
                 Controller = controller,
             })
             {
                 HasCreatureRow = seededCreature is not null,
+                Entry = entry,
             };
 
             // CR 708.2: a face-down permanent has none of its card's abilities.
@@ -359,17 +391,18 @@ internal static class LegacyBoard
                 ? Printed
                 : Printed with { Abilities = Abilities.ToImmutableArray() };
             // CR 613.7d-g: the stamp the game's authority gave the object, in every zone.
-            return new BoardObject(Card.Ref, Owner, Zone, printed, Card.Timestamp)
+            return new BoardObject(Card.Ref, Owner, Zone, printed,
+                Entry is null ? Card.Timestamp : TimestampAuthority.ProspectiveEntry)
             {
                 // CR 613.7c: each kind of counter with the stamp it was last put on with.
-                Counters = permanent is null
+                Counters = permanent is null || Entry is not null
                     ? ImmutableArray<CounterOnObject>.Empty
                     : permanent.Counters.All.Where(c => c.Value > 0)
                         .Select(c => new CounterOnObject(c.Key, c.Value, permanent.Counters.Since(c.Key))).ToImmutableArray(),
-                AttachedTo = onBattlefield ? permanent!.AttachedTo?.Ref : null,
-                Tapped = onBattlefield && permanent!.IsTapped,
+                AttachedTo = onBattlefield && Entry is null ? permanent!.AttachedTo?.Ref : null,
+                Tapped = Entry?.EntersTapped ?? (onBattlefield && permanent!.IsTapped),
                 IsToken = permanent is { IsToken: true },
-                Attacking = onBattlefield && permanent!.IsAttacking(),
+                Attacking = onBattlefield && Entry is null && permanent!.IsAttacking(),
                 FaceDown = onBattlefield && permanent!.IsFaceDown,
             };
         }

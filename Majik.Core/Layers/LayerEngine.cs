@@ -47,6 +47,9 @@ public static class LayerEngine
     public static CharacteristicsView Compute(BoardState board, IReadOnlyList<ActiveEffect> effects) =>
         Compute(board, effects, out _);
 
+    internal static CharacteristicsView ComputeTypes(BoardState board, IReadOnlyList<ActiveEffect> effects) =>
+        new Pass(board, effects).Run(Sublayer.Type);
+
     /// <summary><see cref="Compute(BoardState, IReadOnlyList{ActiveEffect})"/>, with what finding
     /// the order cost (CR 613.8).</summary>
     internal static CharacteristicsView Compute(BoardState board, IReadOnlyList<ActiveEffect> effects, out Work work)
@@ -169,10 +172,11 @@ public static class LayerEngine
 
         public Work Work => new(_pairs, _trials, _dependencies, _loops);
 
-        public CharacteristicsView Run()
+        public CharacteristicsView Run(Sublayer through = Sublayer.PtSwitch)
         {
             foreach (var sublayer in Order)
             {
+                if (sublayer > through) break;
                 // CR 613.4c: counters modify in 7c. Modifications commute, so
                 // their place among the 7c effects does not matter; that they
                 // come before a 7d switch does.
@@ -188,7 +192,7 @@ public static class LayerEngine
                 // The engine's own steps change rows too.
                 _rowsVersion++;
             }
-            SettlePowerToughness();
+            if (through >= Sublayer.PtSwitch) SettlePowerToughness();
             return new CharacteristicsView(_board, (ObjectCharacteristics[])_rows.Clone());
         }
 

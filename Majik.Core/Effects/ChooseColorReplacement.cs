@@ -46,6 +46,7 @@ public sealed class ChooseColorReplacement : IReplacementEffect<ZoneMoveIntent>
         _choice = choice ?? throw new ArgumentNullException(nameof(choice));
     }
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
     public object? Tag => this;
 

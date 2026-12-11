@@ -53,9 +53,19 @@ public sealed record ZoneMoveIntent(
         ? print.Faces[1].Printed : null;
 
     internal bool EntersWithType(Cards.Types.CardType type) =>
-        FlippedHalf?.Types.Contains(type) ?? CurrentTypes.HasType(Card, type);
+        Layers.Legacy.LegacyBoard.EntryTypeLine(this)?.Types.Contains(type) ?? EntryFace?.Types.Contains(type)
+            ?? CurrentTypes.HasType(Card, type);
     internal bool EntersWithSubtype(Cards.Types.CardSubtype type) =>
-        FlippedHalf?.Subtypes.Contains(type) ?? CurrentTypes.HasSubtype(Card, type);
+        Layers.Legacy.LegacyBoard.EntryTypeLine(this)?.Subtypes.Contains(type) ?? EntryFace?.Subtypes.Contains(type)
+            ?? CurrentTypes.HasSubtype(Card, type);
+
+    internal bool EntersWithSupertype(Cards.Types.CardSupertype supertype) =>
+        Layers.Legacy.LegacyBoard.EntryTypeLine(this)?.Supertypes.Contains(supertype)
+            ?? EntryFace?.Supertypes.Contains(supertype) ?? Card.HasSupertype(supertype);
+
+    internal Definitions.PrintedFace? EntryFace => Card is Card
+        { PrintedDefinition: { } print } and not Permanent { IsFaceDown: true }
+            && EnteringFaceOrdinal < print.Faces.Count ? print.Faces[EnteringFaceOrdinal].Printed : null;
 
     // CR 614.12, 712.14a and 702.145b. Read the face the permanent will enter with.
     internal int EnteringFaceOrdinal

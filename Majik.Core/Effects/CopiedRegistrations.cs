@@ -65,6 +65,7 @@ internal sealed class CopiedRegistrations(GameServices services)
         var registrations = new List<(Action Give, Action Take)>();
         var effects = new List<ContinuousEffect>();
         var entries = new List<Cards.BattlefieldRegistrations.Entry>();
+        var copiedReplacements = new List<IReplacementEffect>();
         var found = 0;
         bool Rebound<T>(string what, object? made, out T again)
         {
@@ -86,7 +87,8 @@ internal sealed class CopiedRegistrations(GameServices services)
         var replacements = destination.Services.Replacements;
         foreach (var replacement in services.Replacements.All.Except(_replacementsBefore, ReferenceEqualityComparer.Instance))
         {
-            if (!Rebound($"replacement {replacement.GetType().Name}", replacement, out object again)) continue;
+            if (!Rebound($"replacement {replacement.GetType().Name}", replacement, out IReplacementEffect again)) continue;
+            copiedReplacements.Add(again);
             registrations.Add((() => replacements.RegisterAny(again), () => replacements.UnregisterAny(again)));
         }
 
@@ -113,6 +115,7 @@ internal sealed class CopiedRegistrations(GameServices services)
 
         if (notCarried.Count > 0) return new Outcome(found, 0, notCarried);
 
+        foreach (var replacement in copiedReplacements) gifts.RecordReplacement(replacement);
         foreach (var (give, take) in registrations) gifts.Add(give, take);
         foreach (var entry in entries) gifts.OwnBattlefieldEntry(entry);
         foreach (var effect in effects)
