@@ -539,12 +539,15 @@ public sealed partial class AbilityRun
         {
             var inactive = Source.AbilitiesOfEveryFace.OfType<ConditionalSelfGrant>()
                 .Select(grant => grant.Ability).OfType<ActivatedAbility>()
-                .Where(a => a.Definition is ActivatedAbilityDef { MaxSpeed: true });
+                .Where(a => a.Definition is ActivatedAbilityDef { MaxSpeed: true })
+                .ToList();
             foreach (var ability in inactive)
                 Source.Abilities.Should().NotContain(ability, "CR 702.178a: the source lacks the ability below max speed");
             if (_cardName is null)
                 inactive.Should().ContainSingle("the max speed frame materializes one conditional ability");
             Majik.Core.Keywords.SpeedRules.Change(You, 4);
+            if (_cardName is null)
+                Source.Abilities.Should().Contain(inactive.Single(), "CR 702.178a–b: max speed gives the ability in its working zone");
         }
         Ability = AbilityOf(Source);
         // A phrase that does not say "another" may name the source itself (CR 115.1): it is the target where it matches.
