@@ -56,7 +56,7 @@ public static class SunburstFactory
         ArgumentNullException.ThrowIfNull(source);
         return new EntersWithCountersReplacement(
             source,
-            _ => CurrentTypes.HasType(source, CardType.Creature) ? CounterType.PlusOnePlusOne : CounterType.Charge,
+            intent => intent.EntersWithType(CardType.Creature) ? CounterType.PlusOnePlusOne : CounterType.Charge,
             intent => intent.FromZone == ZoneType.Stack ? (source as Card)?.PendingCastColors?.Distinct().Count() ?? 0 : 0);
     }
 }

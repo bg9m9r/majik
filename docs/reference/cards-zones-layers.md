@@ -4,7 +4,7 @@ The card hierarchy, zones and control, the layer engine, shadow mode and timesta
 
 ## Cards + zones
 
-The replacement bus applies the first eligible step of CR 616.1 and checks every effect again after each application. A complete preview can show that two orders have the same result. A choice that affects the preview leaves the ordering decision with the affected player. An entering object's type line comes from the copy, control, text and type layers on a prospective battlefield row (CR 614.12). The real object stays in its source zone while the replacement is decided.
+The replacement bus applies the first eligible step of CR 616.1 and checks every effect again after each application. A complete preview can show that two orders have the same result. A choice that affects the preview leaves the ordering decision with the affected player. The layer system computes the entering object's battlefield characteristics and which of its own entry abilities it still has (CR 614.12). The real object stays in its source zone while the replacement is decided.
 
 A factory may construct and return a concrete card class. Bind the source of its abilities, battlefield registrations, conditions, effects and target requests as `Permanent` or `ICard`. Rule 707.2 lets another permanent acquire those abilities, including a copier whose exceptions make it a noncreature. Read power, toughness, loyalty and type from the bearer's current characteristics. `FactorySourceCaptureGuardTests` substitutes a plain permanent into every built face's ability and registration graphs. The two `copied-*-other-kind.tsv` guards exercise the game’s concrete copiers and registrations.
 

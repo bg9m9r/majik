@@ -69,19 +69,25 @@ internal static class LegacyBoard
     public static LegacyCapture Capture(LiveGame game) => Capture(game, null);
 
     /// <summary>CR 614.12. Run the usual layers against the entrant's prospective battlefield object.</summary>
-    internal static ObjectCharacteristics? EntryTypeLine(ZoneMoveIntent move)
+    internal static ObjectCharacteristics? EntryCharacteristics(ZoneMoveIntent move, CharacteristicSet reads,
+        ReplacementBus? replacements = null)
     {
         if (move.Card is not Permanent permanent || move.ToZone != ZoneType.Battlefield) return null;
         var game = (move.Controller ?? permanent.Owner)?.Game;
-        if (game is null || !game.Services.Effects.RegisteredEffects.Any(effect =>
-                effect.Layer <= Layer.Type && effect.ChangesCharacteristics))
-            return null;
-
-        var capture = Capture(game, move);
-        return LayerEngine.ComputeTypes(capture.Board, capture.Effects)[permanent.Ref];
+        if (game is null) return null;
+        // Most ordinary entries have no continuous effect writing the requested fields.
+        // If one can write them, run the full pass, including every selector dependency.
+        foreach (var effect in game.Services.Effects.RegisteredEffects)
+        {
+            if (!effect.ChangesCharacteristics) continue;
+            if (effect is IDefinedEffect data && !data.Def.Parts.Any(part => (part.Changes & reads) != 0))
+                continue;
+            return Capture(game, move, replacements).Compute()[permanent.Ref];
+        }
+        return null;
     }
 
-    private static LegacyCapture Capture(LiveGame game, ZoneMoveIntent? entry)
+    private static LegacyCapture Capture(LiveGame game, ZoneMoveIntent? entry, ReplacementBus? replacements = null)
     {
         ArgumentNullException.ThrowIfNull(game);
         var layers = game.Services.Effects;
@@ -115,6 +121,14 @@ internal static class LegacyBoard
         if (entry?.Card is Permanent entering && (entry.Controller ?? entering.Owner) is { } controller)
         {
             var captured = Captured.Of(entering, ZoneType.Battlefield, controller, layers, controller.Ref, entry);
+            if (!entering.IsFaceDown)
+            {
+                var registered = (replacements ?? game.Services.Replacements).All;
+                for (var i = 0; i < registered.Count; i++)
+                    if (registered[i] is IReplacementEffect<ZoneMoveIntent> ability &&
+                        ReferenceEquals(ability.EntryAbilitySource, entering))
+                        captured.AddEntryReplacement(i, ability);
+            }
             objects.Add(captured);
             byRef.Add(entering.Ref, captured);
         }
@@ -125,7 +139,6 @@ internal static class LegacyBoard
         var opaque = 0;
         foreach (var effect in layers.RegisteredEffects)
         {
-            if (entry is not null && effect.Layer > Layer.Type) continue;
             var appliesToEntry = ReferenceEquals(effect.StaticAbilityOf, entry?.Card)
                     && effect.StaticAbilityOf is Permanent { IsFaceDown: false }
                 || effect is DefinedEffect { Copy: not null, Anchor: { } target }
@@ -311,6 +324,15 @@ internal static class LegacyBoard
 
         private List<AbilityInstance>? _copiedStatics;
         private ZoneMoveIntent? Entry { get; init; }
+        private List<(AbilityInstance Ability, IReplacementEffect Effect)>? _entryReplacements;
+
+        public void AddEntryReplacement(int registration, IReplacementEffect effect)
+        {
+            // The pure layer engine carries a value local to this capture. Live registrations stay here.
+            var ability = AbilityInstance.Printed(new AbilityDef.EntryReplacement(registration));
+            Abilities.Add(ability);
+            (_entryReplacements ??= []).Add((ability, effect));
+        }
 
         public void AddStatic(StaticAbilityEffect effect, ContinuousEffectDef def)
         {
@@ -321,10 +343,15 @@ internal static class LegacyBoard
 
         public ContinuousEffectDef DefinitionFor(DefinedEffect copy)
         {
-            if (_copiedStatics is null) return copy.Def;
+            if (_copiedStatics is null && Entry is null) return copy.Def;
             var part = (LayerPart.Copy)copy.Def.Parts[0];
             var values = part.Spec.Values;
-            var abilities = values.Abilities.AddRange(_copiedStatics.Where(a => a.Since == copy.Timestamp));
+            var abilities = values.Abilities;
+            if (_copiedStatics is not null)
+                abilities = abilities.AddRange(_copiedStatics.Where(a => a.Since == copy.Timestamp));
+            if (_entryReplacements is not null && copy.Copy is { } gifts)
+                foreach (var (ability, effect) in _entryReplacements)
+                    if (gifts.Carries(effect)) abilities = abilities.Add(ability);
             var spec = part.Spec with { Values = values with { Abilities = abilities } };
             return new ContinuousEffectDef(copy.Def.Affects, [new LayerPart.Copy(spec)], copy.Def.Duration);
         }
@@ -395,8 +422,10 @@ internal static class LegacyBoard
                 Entry is null ? Card.Timestamp : TimestampAuthority.ProspectiveEntry)
             {
                 // CR 613.7c: each kind of counter with the stamp it was last put on with.
-                Counters = permanent is null || Entry is not null
-                    ? ImmutableArray<CounterOnObject>.Empty
+                Counters = Entry is not null
+                    ? Services.EntryCounters.Requested(Entry)
+                        .Select(c => new CounterOnObject(c.Type, c.Amount, TimestampAuthority.ProspectiveEntry)).ToImmutableArray()
+                    : permanent is null ? ImmutableArray<CounterOnObject>.Empty
                     : permanent.Counters.All.Where(c => c.Value > 0)
                         .Select(c => new CounterOnObject(c.Key, c.Value, permanent.Counters.Since(c.Key))).ToImmutableArray(),
                 AttachedTo = onBattlefield && Entry is null ? permanent!.AttachedTo?.Ref : null,

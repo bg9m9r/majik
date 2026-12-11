@@ -1285,7 +1285,7 @@ rule	status	mechanism	owner
 614.2	not started		
 614.3	not started		
 614.4	not started		
-614.5	proved in a game	CommanderReturnReplacement; IReplacementEffect; LibraryActionReplacement; ...	
+614.5	proved in a game	ReplacementBus; CommanderReturnReplacement; IReplacementEffect; ...	
 614.6	proved in a game	MoxDiamondEntersReplacementEffect; DredgeFactory; Fx; ...	
 614.7	not started		
 614.7a	not started		
@@ -1327,12 +1327,12 @@ rule	status	mechanism	owner
 615.12	proved in a game	ReplacementBus; DamageFunnel; DamageIntent; ...	
 615.12a	not started		
 615.13	not started		
-616.1	proved in a game	ReplacementBus; SpelunkingLandsEnterUntappedEffect; ZoneService; ...	
-616.1a	implemented	OracleTriggeredAbilityBinder; ReplacementStep	#5313; #5318
-616.1b	implemented	ReplacementStep	#5313; #5318
+616.1	proved in a game	ReplacementBus; ZoneService; CommanderReturnReplacement; ...	
+616.1a	implemented	OracleTriggeredAbilityBinder; ReplacementBus; ReplacementStep	#5313; #5318
+616.1b	implemented	ReplacementBus; ReplacementStep	#5313; #5318
 616.1c	proved in a game	DamageDoubleReplacement; DamageHalveRoundedUpReplacement; DamageIncreaseReplacement; ...	
-616.1d	implemented	ReplacementStep	#5313; #5318
-616.1e	implemented	ReplacementStep	#5313; #5318
+616.1d	implemented	DayboundEntry; ReplacementBus; ReplacementStep	#5313; #5318
+616.1e	implemented	ReplacementBus; ReplacementStep	#5313; #5318
 616.1f	implemented	ReplacementBus; CounterAmountReplacement; LibraryActionReplacement	#5313; #5318
 616.1g	not started		#5313; #5318
 616.2	not started		
@@ -2263,7 +2263,7 @@ rule	status	mechanism	owner
 702.144a	not started		
 702.145	proved in a game	TurnDriver; DayNightChangedEvent; DayNightState; ...	
 702.145a	not started		
-702.145b	proved in a game	DayboundNightbound; ZoneMoveIntent	
+702.145b	proved in a game	DayboundEntry; DayboundNightbound; ZoneMoveIntent	
 702.145c	proved in a game	DayboundNightbound; Transforming	
 702.145d	proved in a game	DayboundNightbound	
 702.145e	not started		

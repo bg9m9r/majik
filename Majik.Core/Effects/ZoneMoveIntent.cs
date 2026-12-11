@@ -48,19 +48,20 @@ public sealed record ZoneMoveIntent(
 
     // CR 710.2, 614.12. Only the physical flip card has an alternate half after a zone change.
     internal bool EntersFlipped { get; init; }
+    internal bool EntersTransformed { get; init; }
     internal Definitions.PrintedFace? FlippedHalf => EntersFlipped && ToZone == ZoneType.Battlefield
         && Card is Permanent { PrintedDefinition: { Layout: Definitions.Layout.Flip, Faces.Count: 2 } print }
         ? print.Faces[1].Printed : null;
 
     internal bool EntersWithType(Cards.Types.CardType type) =>
-        Layers.Legacy.LegacyBoard.EntryTypeLine(this)?.Types.Contains(type) ?? EntryFace?.Types.Contains(type)
+        Layers.Legacy.LegacyBoard.EntryCharacteristics(this, Layers.CharacteristicSet.Types)?.Types.Contains(type) ?? EntryFace?.Types.Contains(type)
             ?? CurrentTypes.HasType(Card, type);
     internal bool EntersWithSubtype(Cards.Types.CardSubtype type) =>
-        Layers.Legacy.LegacyBoard.EntryTypeLine(this)?.Subtypes.Contains(type) ?? EntryFace?.Subtypes.Contains(type)
+        Layers.Legacy.LegacyBoard.EntryCharacteristics(this, Layers.CharacteristicSet.Subtypes)?.Subtypes.Contains(type) ?? EntryFace?.Subtypes.Contains(type)
             ?? CurrentTypes.HasSubtype(Card, type);
 
     internal bool EntersWithSupertype(Cards.Types.CardSupertype supertype) =>
-        Layers.Legacy.LegacyBoard.EntryTypeLine(this)?.Supertypes.Contains(supertype)
+        Layers.Legacy.LegacyBoard.EntryCharacteristics(this, Layers.CharacteristicSet.Supertypes)?.Supertypes.Contains(supertype)
             ?? EntryFace?.Supertypes.Contains(supertype) ?? Card.HasSupertype(supertype);
 
     internal Definitions.PrintedFace? EntryFace => Card is Card
@@ -72,12 +73,11 @@ public sealed record ZoneMoveIntent(
     {
         get
         {
-            if (FlippedHalf is not null) return 1;
+            if (FlippedHalf is not null || EntersTransformed) return 1;
             if (Card is not Permanent { IsFaceDown: false, MdfcState: not null } card) return 0;
             if (card.UpFaceOrdinal == 1 || card.CastFace?.Selection == Definitions.FaceSelection.Back)
                 return 1;
-            var designation = (Controller ?? card.Owner)?.Game?.DayNight.Designation;
-            return designation is { } current && Keywords.DayboundNightbound.EntersBackFace(card, current) ? 1 : 0;
+            return 0;
         }
     }
 

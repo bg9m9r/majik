@@ -172,93 +172,103 @@ public sealed class ReplacementBus
     {
         ArgumentNullException.ThrowIfNull(ctx);
         var application = new Application<TIntent>(this, intent);
-        while (application.TryNext(out var current, out var eligible))
+        foreach (var step in application.Steps())
         {
-            var effect = eligible[0];
-            if (eligible.Count > 1)
+            if (step.NeedsOrder)
             {
-                var choices = ChoicesAt(current, application.History, eligible);
-                if (choices.Count > 1 && Affected(current) is { } affected)
-                {
-                    var labels = Labels(choices);
-                    var pick = ctx.DecisionsOf(affected) is { } decisions
-                        ? (await decisions.Ask(new ChooseOption(affected,
-                            new DecisionContext(DecisionReason.ReplacementOrder) { View = ctx.Game },
-                            labels), ctx.Ct).ConfigureAwait(false))[0]
-                        : OrderChooser?.Invoke(affected, labels) ?? 0;
-                    effect = Pick(choices, pick);
-                }
+                var pick = ctx.DecisionsOf(step.Player!) is { } decisions
+                    ? (await decisions.Ask(new ChooseOption(step.Player!,
+                        new DecisionContext(DecisionReason.ReplacementOrder) { View = ctx.Game },
+                        step.Labels), ctx.Ct).ConfigureAwait(false))[0]
+                    : OrderChooser?.Invoke(step.Player!, step.Labels) ?? 0;
+                step.Choose(pick);
             }
-            var next = await effect.ReplaceAsync(current, application.History, ctx).ConfigureAwait(false);
-            application.Applied(effect, next);
+            application.Current = await step.Effect.ReplaceAsync(step.Event, step.History, ctx).ConfigureAwait(false);
         }
-        return application.Result();
+        return application.Current;
     }
 
     private TIntent? Run<TIntent>(TIntent intent, IReadOnlyList<IReplacementEffect<TIntent>>? plan = null,
         bool skipChoices = false, Action<object>? onSkipped = null) where TIntent : class
     {
         var application = new Application<TIntent>(this, intent);
-        while (application.TryNext(out var current, out var eligible))
+        foreach (var step in application.Steps(plan, skipChoices))
         {
-            var effect = eligible[0];
-            if (eligible.Count > 1)
+            if (step.NeedsOrder)
             {
-                if (plan != null) effect = plan.FirstOrDefault(eligible.Contains) ?? effect;
-                else
+                if (skipChoices && step.Event is ZoneMoveIntent { ToZone: Zones.ZoneType.Battlefield } entry)
                 {
-                    var choices = ChoicesAt(current, application.History, eligible);
-                    if (choices.Count > 1 && !skipChoices && OrderChooser is { } choose && Affected(current) is { } affected)
-                        effect = Pick(choices, choose(affected, Labels(choices)));
-                    else if (choices.Count > 0) effect = Pick(choices, 0);
+                    if (entry.Card is Cards.Permanent incoming) CopyGifts.AbandonEntry(incoming);
+                    throw new Events.UnsupportedGameActionException(
+                        $"Ordering replacements for {entry.Card.Name} requires an awaited battlefield entry.");
                 }
+                step.Choose(!skipChoices ? OrderChooser?.Invoke(step.Player!, step.Labels) ?? 0 : 0);
             }
-
-            TIntent? next;
-            if (skipChoices && effect.RequiresChoice && !effect.AsksOnEveryPath)
+            if (skipChoices && step.Effect.RequiresChoice && !step.Effect.AsksOnEveryPath)
             {
-                next = effect.IfNotAsked(current, application.History);
-                onSkipped?.Invoke(effect);
+                application.Current = step.Effect.IfNotAsked(step.Event, step.History);
+                onSkipped?.Invoke(step.Effect);
             }
-            else next = effect.Replace(current, application.History);
-            application.Applied(effect, next);
+            else application.Current = step.Effect.Replace(step.Event, step.History);
         }
-        return application.Result();
+        return application.Current;
     }
 
-    // The same state transition serves synchronous callers, planned mana, and
-    // awaited decisions. CR 616.1f recalculates the first eligible step after each application.
-    private struct Application<TIntent>(ReplacementBus bus, TIntent intent) where TIntent : class
+    // CR 614.5, 616.1a-f. Yield one eligible decision at a time. The caller supplies its
+    // answer and replacement result before eligibility is calculated again.
+    private sealed class Application<TIntent>(ReplacementBus bus, TIntent intent) where TIntent : class
     {
-        private TIntent? _current = intent;
-        private List<object>? _history;
-        private List<object>? _oneShots;
-        private bool _stopped;
+        private List<object>? _applied;
+        private IReadOnlyList<ReplacementChoice<TIntent>> _choices = [];
+        public TIntent? Current { get; set; } = intent;
+        public TIntent Event => Current!;
+        public IReplacementEffect<TIntent> Effect { get; private set; } = null!;
+        public Players.Player? Player => Affected(Event);
+        public bool NeedsOrder => _choices.Count > 1 && Player is not null;
+        public IReadOnlyList<string> Labels => ReplacementBus.Labels(_choices);
+        public IReadOnlyList<object> History => _applied ?? (IReadOnlyList<object>)Array.Empty<object>();
+        public void Choose(int pick) => Effect = Pick(_choices, pick);
 
-        public readonly IReadOnlyList<object> History => _history ?? (IReadOnlyList<object>)Array.Empty<object>();
-
-        public readonly bool TryNext(out TIntent current,
-            [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out List<IReplacementEffect<TIntent>>? eligible)
+        public IEnumerable<Application<TIntent>> Steps(IReadOnlyList<IReplacementEffect<TIntent>>? plan = null,
+            bool skipChoices = false)
         {
-            current = _current!;
-            eligible = !_stopped && _current != null ? bus.ApplicableNow(_current, History) : null;
-            return eligible != null;
+            while (Current is { } current && bus.ApplicableNow(current, History) is { } eligible)
+            {
+                Effect = eligible[0];
+                _choices = [];
+                if (eligible.Count > 1)
+                {
+                    if (plan is not null) Effect = plan.FirstOrDefault(eligible.Contains) ?? Effect;
+                    else _choices = bus.ChoicesAt(current, History, eligible);
+                }
+                var prohibited = Effect.IsProhibition;
+                var before = current as ZoneMoveIntent;
+                var previousCopy = EntryCopy(before);
+                yield return this;
+                if (before?.ToZone == Zones.ZoneType.Battlefield && Current is ZoneMoveIntent after)
+                    VerifyEntryStep(Effect.Step, before, after, previousCopy);
+                if (Effect.OneShot && !(skipChoices && Effect.RequiresChoice && !Effect.AsksOnEveryPath))
+                    bus._effects.Remove(Effect);
+                if (prohibited) yield break;
+                (_applied ??= []).Add(Effect.Tag ?? Effect);
+            }
         }
+    }
 
-        public void Applied(IReplacementEffect<TIntent> effect, TIntent? next)
-        {
-            (_history ??= []).Add(effect.Tag ?? effect);
-            if (effect.OneShot) (_oneShots ??= []).Add(effect);
-            _current = next;
-            _stopped = effect.IsProhibition;
-        }
+    private static CopyGifts? EntryCopy(ZoneMoveIntent? move) =>
+        move is { ToZone: Zones.ZoneType.Battlefield, Card: Cards.Permanent { ActiveEffects.HasRegisteredCopyEffect: true } card }
+            ? CopyGifts.Latest(card.ActiveEffects!, card, asEntering: true)?.Copy : null;
 
-        public readonly TIntent? Result()
-        {
-            if (_oneShots is not null)
-                foreach (var effect in _oneShots) bus._effects.Remove(effect);
-            return _current;
-        }
+    private static void VerifyEntryStep(ReplacementStep step, ZoneMoveIntent before, ZoneMoveIntent after,
+        CopyGifts? previousCopy)
+    {
+        if (after.ToZone != Zones.ZoneType.Battlefield) return;
+        var required = before.Controller != after.Controller ? ReplacementStep.IncomingControl
+            : !ReferenceEquals(previousCopy, EntryCopy(after)) ? ReplacementStep.EnterAsCopy
+            : !before.EntersTransformed && after.EntersTransformed ? ReplacementStep.EnterBackFaceUp
+            : ReplacementStep.Other;
+        if (step > required)
+            throw new InvalidOperationException($"Entry replacement declared {step} but changed the event at {required}.");
     }
 
     private List<IReplacementEffect<TIntent>>? ApplicableNow<TIntent>(TIntent intent, IReadOnlyList<object> history)
@@ -270,15 +280,26 @@ public sealed class ReplacementBus
         var prohibited = false;
         var entering = intent is ZoneMoveIntent { ToZone: Zones.ZoneType.Battlefield } move
             && move.FromZone != Zones.ZoneType.Battlefield ? move.Card as Cards.Permanent : null;
-        var copy = entering is { IsFaceDown: false, ActiveEffects: { } effects }
-            ? CopyGifts.Latest(effects, entering, asEntering: true)?.Copy : null;
+        Layers.ObjectCharacteristics? entrant = null;
+        bool readEntrant = false;
 
-        void Consider(object raw)
+        void Consider(object raw, int registration = -1)
         {
             if (raw is not IReplacementEffect<TIntent> effect || AlreadyApplied(effect, history)
-                || (copy != null && ReferenceEquals(effect.EntryAbilitySource, entering) && !copy.Carries(effect))
                 || (unpreventable && effect is IDamagePrevention) || !effect.Applies(intent, history))
                 return;
+
+            if (entering is not null && ReferenceEquals(effect.EntryAbilitySource, entering))
+            {
+                if (entering.IsFaceDown) return;
+                if (!readEntrant)
+                {
+                    entrant = Layers.Legacy.LegacyBoard.EntryCharacteristics((ZoneMoveIntent)(object)intent,
+                        Layers.CharacteristicSet.Abilities, this);
+                    readEntrant = true;
+                }
+                if (entrant is not null && !entrant.HasEntryAbility(registration)) return;
+            }
 
             if (prohibited && !effect.IsProhibition) return;
             if (effect.IsProhibition ? !prohibited : effect.Step < earliest)
@@ -293,7 +314,8 @@ public sealed class ReplacementBus
         }
 
         if (typeof(TIntent) == typeof(DamageIntent)) Consider(ProtectionDamagePrevention.Instance);
-        foreach (var effect in _effects) Consider(effect);
+        if (entering is { MdfcState: not null }) Consider(Keywords.DayboundEntry.Instance);
+        for (int i = 0; i < _effects.Count; i++) Consider(_effects[i], i);
         return result;
     }
 
@@ -312,8 +334,8 @@ public sealed class ReplacementBus
     /// <summary>
     /// CR 616.1 — the orders the affected player chooses among: one for each
     /// different thing that can happen, best for them first. Fewer than two
-    /// means there is nothing to choose. Empty also when a replacement that
-    /// asks a player applies: it is applied in turn and asks for itself.
+    /// means there is nothing to choose. An effect that asks a question is offered
+    /// by name when its outcome cannot be previewed.
     /// </summary>
     public IReadOnlyList<ReplacementChoice<TIntent>> Choices<TIntent>(TIntent intent) where TIntent : class
     {
@@ -343,7 +365,10 @@ public sealed class ReplacementBus
                     : new ReplacementChoice<TIntent>(SourceName(effect), [effect]);
             }).ToArray();
         }
-        if (outcomes.DistinctBy(outcome => outcome.Key).Count() < 2) return [];
+        // Identical words can describe using up different copies of the same shield.
+        // Only a pure rewrite with the same resulting event proves the choices interchangeable.
+        if (outcomes.DistinctBy(outcome => outcome.Key).Count() < 2 &&
+            orders.All(order => order.Instead.Count == 0 && order.Effects.All(effect => !effect.OneShot))) return [];
 
         // Choose the next effect. A complete preview can describe the result
         // when that choice has only one possible continuation.
@@ -369,10 +394,11 @@ public sealed class ReplacementBus
         var result = order.Result as IReplaceableEvent;
         var text = result?.Outcome ?? initial.CancelledOutcome;
         if (order.Instead.Count > 0) text += $" ({string.Join(", ", order.Instead)})";
-        // Compare the entry instructions without reading the live object's layers.
+        // The label already compares counter amounts by kind. The immutable bag's own
+        // equality is by reference; compare the rest of the event as a value.
         object? detail = order.Result is ZoneMoveIntent move
-            ? (move.FromZone, move.ToZone, move.Controller, move.EntersFlipped, move.WithVoidCounter, move.ExiledWith)
-            : null;
+            ? move with { CountersOnEnter = System.Collections.Immutable.ImmutableDictionary<Counters.CounterType, int>.Empty }
+            : order.Result;
         return ((text, detail), text, result?.Preference ?? initial.CancelledPreference, order);
     }
 
@@ -420,7 +446,7 @@ public sealed class ReplacementBus
         var besides = new List<string>();
         var history = new List<object>(prior);
         var used = prior.Distinct().ToList();
-        var reached = new HashSet<(string Used, TIntent Event)>();
+        var reached = new HashSet<(IReplacementEffect<TIntent>? First, string Used, object? RepeatableLast, TIntent Event)>();
         var complete = true;
 
         string UsedKey() => string.Join(',', history.Select(h => used.IndexOf(h)).Order())
@@ -436,7 +462,8 @@ public sealed class ReplacementBus
                 complete = false;
                 return;
             }
-            if (!reached.Add((UsedKey(), current))) return;
+            var last = path.Count > 0 && path[^1].MayApplyMoreThanOnce ? history[^1] : null;
+            if (!reached.Add((path.Count > 0 ? path[0] : null, UsedKey(), last, current))) return;
             var applicable = ApplicableNow(current, history);
             if (applicable is null)
             {

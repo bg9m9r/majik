@@ -31,18 +31,7 @@ namespace Majik.Core.Effects;
 /// landing — the structural inverse of
 /// <see cref="ThaliaHereticCatharEntersTappedEffect"/>.
 ///
-/// ## Ordering with self-tapping lands (CR 616.1)
-/// A tap-land (Hidden Cataract, a Triome, etc.) carries its own
-/// <see cref="EntersTappedReplacement"/> / <see cref="ShockLandReplacement"/>
-/// that sets <c>EntersTapped = true</c>. When both that effect and this one
-/// apply to the same entry, CR 616.1 lets the affected player choose the
-/// order; the player orders so this "enter untapped" effect applies last,
-/// landing the land untapped (the printed intent of Spelunking). The
-/// <see cref="ReplacementBus"/> currently applies in registration order;
-/// because Spelunking's controller is the affected player and wants the
-/// untapped result, the observable outcome matches the rules outcome the
-/// controller would choose. Same CR 616.1 ordering caveat
-/// <see cref="ThaliaHereticCatharEntersTappedEffect"/> documents.
+/// CR 616.1. When a land also has "enters tapped", its controller chooses which applies last.
 ///
 /// ## Scope (CR 109.5)
 /// One-sided: only lands whose controller IS Spelunking's controller are
@@ -95,19 +84,10 @@ public sealed class SpelunkingLandsEnterUntappedEffect
         // Build the replacement delegate once; reuse across register /
         // unregister cycles so the same object reference is used for both.
         //
-        // CR 616.1 — gating Applies on EntersTapped == true makes this effect
-        // ORDER-INDEPENDENT: it only spends its single per-entry firing
-        // (CR 616.1c) to UNDO a tap. If a self-tapping replacement
-        // (EntersTappedReplacement / ShockLandReplacement) fires first and
-        // sets EntersTapped = true, this effect is still un-fired and the bus
-        // re-runs it afterward to set it back to false — so the land enters
-        // untapped no matter which order the two effects were registered in.
-        // This is the controller-chosen ordering CR 616.1 grants the affected
-        // player, realised deterministically.
+        // CR 616.1. A competing "enters tapped" may be chosen before or after this effect.
         _effect = new LambdaReplacement<ZoneMoveIntent>(
             applies: (intent, _) =>
-                intent.EntersTapped
-                && intent.ToZone == ZoneType.Battlefield
+                intent.ToZone == ZoneType.Battlefield
                 && intent.FromZone != ZoneType.Battlefield
                 && intent.EntersWithType(CardType.Land)
                 && ControlledBySource(intent),
