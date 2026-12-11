@@ -86,8 +86,7 @@ public class Spell : ISpell, IHoldsObjects
     /// CR 601.2c — record the targets announced for this spell: fills
     /// <see cref="ChosenTargets"/> and remembers the slot shape.
     /// <paramref name="rebuildEffects"/> rebuilds the spell's effects for given
-    /// slots (and, for a copy, for the copy's controller). The current effects
-    /// are taken to be built for these targets.
+    /// slots, starting with the announced targets.
     /// </summary>
     internal void SetCastTargets(
         IReadOnlyList<IReadOnlyList<object>> slots,
@@ -97,7 +96,7 @@ public class Spell : ISpell, IHoldsObjects
         foreach (var slot in slots) foreach (var t in slot) ChosenTargets.Add(t);
         _slotSizes = slots.Select(s => s.Count).ToArray();
         _rebuildEffects = rebuildEffects;
-        _effectsBuiltFor = ChosenTargets.ToArray();
+        if (rebuildEffects is not null) BuildEffects(rebuildEffects, slots, ChosenTargets.ToArray());
     }
 
     /// <summary>
@@ -287,7 +286,7 @@ public class Spell : ISpell, IHoldsObjects
         // targetable by this spell (CR 115.4: hexproof, shroud, protection).
         var who = new Majik.Core.Targeting.TargetChooser(
             Controller, Card, SourceIsSpell: true,
-            X: Card is Majik.Core.Cards.Card own ? ObjectViews.Of(own, SourceObject).Cast.PendingCastX : null) { Self = this };
+            X: ChosenX ?? 0) { Self = this };
         game ??= _resolvingIn;
         if (RequestForTarget(index) is { } request)
             return Majik.Core.Targeting.TargetEvaluator.StillLegal(request.Spec, target, game, who) ? target : null;
@@ -326,11 +325,16 @@ public class Spell : ISpell, IHoldsObjects
             slots.Add(current.Skip(at).Take(size).ToArray());
             at += size;
         }
-        var rebuilt = _rebuildEffects(slots, Controller, IsCopy);
+        BuildEffects(_rebuildEffects, slots, current);
+        return current;
+    }
+
+    private void BuildEffects(SpellEffectBuilder build, IReadOnlyList<IReadOnlyList<object>> slots, object[] current)
+    {
+        var rebuilt = build(this, slots);
         _effects.Clear();
         _effects.AddRange(rebuilt);
         _effectsBuiltFor = current;
-        return current;
     }
 
     /// <summary>
@@ -537,6 +541,10 @@ public class Spell : ISpell, IHoldsObjects
     /// </summary>
     public bool IsCopy { get; set; }
 
+    public int? ChosenX { get; init; }
+
+    internal ValueObjects.ManaCost? CopiedManaValueBasis { get; init; }
+
     // Rule 707.10f–g. Capture at copy time, while the announced face is still on the stack.
     internal Majik.Core.Effects.CopyEffects.Snapshot? PermanentCopy { get; init; }
     internal Majik.Core.Events.ICardObservation? CopiedAppearance { get; init; }
@@ -665,7 +673,7 @@ public class Spell : ISpell, IHoldsObjects
         // gates Converge (Prismatic Ending / Bring to Light, CR 202.2).
         var rc = ResolutionContext.For(
             Controller, agent, game, chosen, ct, sourceCard: Card)
-            with { SourceObject = SourceObject };
+            with { SourceObject = SourceObject, ChosenX = ChosenX };
 
         // Resolution logic (Rule 608) — await each effect in order.
         foreach (var effect in _effects)
@@ -682,13 +690,13 @@ public class Spell : ISpell, IHoldsObjects
 
 /// <summary>
 /// Builds a spell's effects for its targets, one list per target slot
-/// (CR 601.2c), acting for <paramref name="controller"/>. A copy
-/// (<paramref name="forCopy"/>, CR 707.10) gets the spell's own effects only:
+/// (CR 601.2c), using the choices and controller of <paramref name="owner"/>.
+/// A copy (CR 707.10) gets the spell's own effects only:
 /// the card's lifecycle clean-ups (alternative cost, buyback, kicker
 /// sentinels) belong to the original, which is still to resolve.
 /// </summary>
 internal delegate IReadOnlyList<IEffect> SpellEffectBuilder(
-    IReadOnlyList<IReadOnlyList<object>> slots, Player controller, bool forCopy);
+    Spell owner, IReadOnlyList<IReadOnlyList<object>> slots);
 
 /// <summary>
 /// CR 608.2b — stands in for a target that became illegal when a spell's

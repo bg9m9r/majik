@@ -284,7 +284,7 @@ public class TameshiRealityArchitectTests
             land.Zone.Should().Be(ZoneType.Hand, "the land was returned to hand by the cost");
 
             // GAP 2 — chosen X + target threaded through resolution.
-            reanimate.SetChosenX(3);
+            reanimate = reanimate.WithAnnouncedX(3);
             reanimate.SetChosenTargets(new[] { new object[] { relic } });
             ContextResolve.Resolve(reanimate, _alice);
 
@@ -315,7 +315,7 @@ public class TameshiRealityArchitectTests
             var bigRelic = MakeGyArtifact(_alice, "{4}"); // mv 4 — illegal at X=3.
 
             var reanimate = ReanimateAbility(tameshi);
-            reanimate.SetChosenX(3);
+            reanimate = reanimate.WithAnnouncedX(3);
             reanimate.SetChosenTargets(new[] { new object[] { bigRelic } });
             ContextResolve.Resolve(reanimate, _alice);
 
@@ -420,7 +420,7 @@ public class TameshiRealityArchitectTests
             bobRelic.SetZone(ZoneType.Graveyard);
 
             var rehomed = ReanimateAbility(tameshi).RebindTo(bearer, _bob);
-            rehomed.SetChosenX(2);
+            rehomed = rehomed.WithAnnouncedX(2);
             rehomed.SetChosenTargets(new[] { new object[] { bobRelic } });
             ContextResolve.Resolve(rehomed, _bob, _bob, _alice);
 
@@ -483,7 +483,7 @@ public class TameshiRealityArchitectTests
             var relic = MakeGyArtifact(_alice, "{2}");
 
             var reanimate = ReanimateAbility(tameshi);
-            reanimate.SetChosenX(2);
+            reanimate = reanimate.WithAnnouncedX(2);
             reanimate.SetChosenTargets(new[] { new object[] { relic } });
             ContextResolve.Resolve(reanimate, _alice, _alice, _bob);
 

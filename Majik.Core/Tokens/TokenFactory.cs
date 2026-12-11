@@ -285,7 +285,7 @@ public static class TokenFactory
         using var entry = PrepareCopy(copy, AsTokenSpec(copy), spell.Controller, zones);
         if (copy.Spec.Faces is { IsRoom: true } doors) entry.Token.SetCastFace(doors.AsSpellFace());
         await entry.Zones.PutNewObjectOntoBattlefieldAsync(entry.Token, spell.Controller, ctx, ZoneType.Stack, false,
-            attachment, static _ => { }).ConfigureAwait(false);
+            attachment, static _ => { }, castX: spell.ChosenX).ConfigureAwait(false);
     }
 
     private sealed record PreparedCopy(Permanent Token, Player Controller, ZoneService Zones, Action Abandon) : IDisposable

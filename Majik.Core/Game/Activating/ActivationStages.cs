@@ -48,6 +48,54 @@ internal static class ActivationTotal
             Of(proposal.Costs, proposal.Activator, source, [[target]]), proposal.Costs, proposal.Payer, mana, source);
     }
 
+    public static IReadOnlyList<int>? TargetValues(ActivationProposal proposal, GameContext game)
+    {
+        var what = proposal.What;
+        var requests = what.TargetRequests
+            .Where(r => r.MinTargets > 0 && TargetCandidateService.ReadsAnnouncedManaValue(r.Description))
+            .ToArray();
+        if (requests.Length == 0) return null;
+
+        // CR 601.2b–c — only changes at a candidate's mana value can make a
+        // mana-value comparison satisfiable. Test those boundaries, not the
+        // integers between them. For “or less”, the first legal value is a
+        // candidate's mana value. For “or more”, the minimum X is also a bound.
+        var chooser = new TargetChooser(proposal.Activator, what.Source);
+        return requests.SelectMany(r => TargetEvaluator.Candidates(r.Spec, game, chooser))
+            .OfType<ICard>().Select(Rules.SpellManaValue.Of)
+            .Append(what.MinimumX).Where(x => x >= what.MinimumX)
+            .Distinct().Order().ToArray();
+    }
+
+    public static bool CanChooseX(ActivationProposal proposal, GameContext game, ManaAvailability mana, int x)
+    {
+        var what = proposal.What;
+        if (x < what.MinimumX || !TargetFeasibility.HasLegalTargets(what.TargetRequests, game, what.Source, announcedX: x))
+            return false;
+
+        var costs = VariableXCostExpansion.Expand(what.Costs, x);
+        var source = what.Source as ICard;
+        return Possible(what, proposal.Activator, game, costs, x)
+            .Any(total => IsPayable(total, costs, proposal.Payer, mana, source));
+    }
+
+    public static int? SuggestedX(ActivationProposal proposal, GameContext game, ManaAvailability mana)
+    {
+        if (TargetValues(proposal, game) is { } values)
+            return values.Reverse().Where(x => CanChooseX(proposal, game, mana, x)).Select(x => (int?)x).FirstOrDefault();
+
+        var least = proposal.What.MinimumX;
+        var most = proposal.What.Costs.OfType<LoyaltyCost>().FirstOrDefault(c => c.Variable)?.MaximumX ?? mana.Potential;
+        if (most < least || !CanChooseX(proposal, game, mana, least)) return null;
+        while (least < most)
+        {
+            var probe = least + (int)(((long)most - least + 1) / 2);
+            if (CanChooseX(proposal, game, mana, probe)) least = probe;
+            else most = probe - 1;
+        }
+        return least;
+    }
+
     private static bool ReadsTargets(IReadOnlyList<ICost> costs) =>
         costs.OfType<ManaCostCost>().Any(c => c.ReadsTargets);
 
@@ -55,16 +103,18 @@ internal static class ActivationTotal
     /// made (CR 601.2c). One total when no cost reads the targets, or there is
     /// no target to try. A cost that does is read per target of the first
     /// request; no ability's cost reads more than that.</summary>
-    public static IEnumerable<TotalCost> Possible(Activatable what, Player activator, GameContext game)
+    public static IEnumerable<TotalCost> Possible(Activatable what, Player activator, GameContext game,
+        IReadOnlyList<ICost>? costs = null, int? x = null)
     {
         var source = what.Source as ICard;
+        costs ??= what.Costs;
         IReadOnlyList<object> legal =
-            what.TargetRequests is [var first, ..] && ReadsTargets(what.Costs)
-                ? TargetEvaluator.Candidates(first.Spec, game, new TargetChooser(activator, what.Source, SourceIsSpell: false))
+            what.TargetRequests is [var first, ..] && ReadsTargets(costs)
+                ? TargetEvaluator.Candidates(first.Spec, game, new TargetChooser(activator, what.Source, X: x))
                 : [];
         return legal.Count == 0
-            ? [Of(what.Costs, activator, source, [])]
-            : legal.Select(target => Of(what.Costs, activator, source, [[target]]));
+            ? [Of(costs, activator, source, [])]
+            : legal.Select(target => Of(costs, activator, source, [[target]]));
     }
 }
 
@@ -108,6 +158,13 @@ internal sealed class ProposeTheAbility : IActivationStage
         // does not use among them, read under the ability's spend context
         // (CR 106.6).
         var source = what.Source as ICard;
+        var targetValues = VariableXCostExpansion.HasVariableX(what.Costs) ? ActivationTotal.TargetValues(proposal, game) : null;
+        if (targetValues is not null || what.MinimumX > 0)
+        {
+            var candidates = targetValues ?? [what.MinimumX];
+            return candidates.Any(x => ActivationTotal.CanChooseX(proposal, game, mana, x)) ? null
+                : new("No legal payable X", $"Cannot activate {what.SourceName}: no value of X has legal targets and a payable cost.");
+        }
         TotalCost? cheapest = null;
         foreach (var priced in ActivationTotal.Possible(what, activator, game))
         {
@@ -136,11 +193,17 @@ internal sealed class AnnounceActivationChoices : IActivationStage
     {
         if (!VariableXCostExpansion.HasVariableX(proposal.Costs) || proposal.What.Source is not ICard source)
             return proposal;
+        var game = context.Game;
+        var mana = new ManaAvailability(proposal.Payer);
         var x = await AgentDecisions.Of(context.Agent).Ask(new ChooseNumber(
-            proposal.Activator, new DecisionContext(DecisionReason.X) { View = context.Game, Source = source }), ct)
-            .ConfigureAwait(false);
-        proposal.What.Announced(x);
-        return proposal with { Costs = VariableXCostExpansion.Expand(proposal.Costs, x) };
+            proposal.Activator, new DecisionContext(DecisionReason.X)
+            {
+                View = game.ForActivationX(() => ActivationTotal.SuggestedX(proposal, game, mana)),
+                Source = source,
+            }), ct).ConfigureAwait(false);
+        if (x < proposal.What.MinimumX)
+            throw new InvalidOperationException($"Cannot activate {proposal.What.SourceName}: X must be at least {proposal.What.MinimumX}.");
+        return proposal with { Costs = VariableXCostExpansion.Expand(proposal.Costs, x), X = x };
     }
 
     /// <summary>The dry run: X may be 0, which 602.2a's check priced.</summary>
@@ -162,13 +225,15 @@ internal sealed class ChooseActivationTargets : IActivationStage
         var chosen = await TargetCollection.CollectAsync(
             proposal.What.TargetRequests, card: null, context.Game, context.Agent, throwOnInsufficient: true, ct,
             labelSource: proposal.What.Source, verb: "activate", chooser: proposal.Activator,
-            payable: ActivationTotal.PayableTargets(proposal, new ManaAvailability(proposal.Payer))).ConfigureAwait(false);
+            payable: ActivationTotal.PayableTargets(proposal, new ManaAvailability(proposal.Payer)),
+            announcedX: proposal.X ?? 0).ConfigureAwait(false);
         proposal.What.Chose(chosen);
         return proposal with { Targets = chosen };
     }
 
     public DryStep<ActivationProposal> DryRun(ActivationProposal proposal, ActivationDryContext context) =>
-        TargetFeasibility.HasLegalTargets(proposal.What.TargetRequests, context.Game, proposal.What.Source)
+        (ActivationTotal.TargetValues(proposal, context.Game) is not null
+            || TargetFeasibility.HasLegalTargets(proposal.What.TargetRequests, context.Game, proposal.What.Source))
             ? proposal
             : new DryStep<ActivationProposal>(proposal, "No legal targets");
 }

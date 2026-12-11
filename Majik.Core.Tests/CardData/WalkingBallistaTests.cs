@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -231,10 +232,10 @@ public class WalkingBallistaTests
         wb.SetController(_alice);
         _alice.Zones.Stack.AddCard(wb);
         wb.SetZone(ZoneType.Stack);
-        wb.SetPendingCastX(3);
+
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(wb, ZoneType.Stack, ZoneType.Battlefield, _alice);
+        zones.EnterFromSpell(wb, _alice, 3);
 
         wb.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "Walking Ballista enters WITH X (=3) +1/+1 counters per CR 614.1d → 3/3");
@@ -288,10 +289,10 @@ public class WalkingBallistaTests
         wb.SetController(_alice);
         _alice.Zones.Stack.AddCard(wb);
         wb.SetZone(ZoneType.Stack);
-        wb.SetPendingCastX(2);
+
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(wb, ZoneType.Stack, ZoneType.Battlefield, _alice);
+        zones.EnterFromSpell(wb, _alice, 2);
 
         wb.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "Hardened Scales (+1 on the ETB +1/+1 intent channel) bumps X (=2) → 3");
@@ -340,10 +341,10 @@ public class WalkingBallistaTests
         ai.SetController(_alice);
         _alice.Zones.Stack.AddCard(ai);
         ai.SetZone(ZoneType.Stack);
-        ai.SetPendingCastX(3);
+
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(ai, ZoneType.Stack, ZoneType.Battlefield, _alice);
+        zones.EnterFromSpell(ai, _alice, 3);
 
         ai.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "the reprint enters with X (=3) +1/+1 counters via the same binder replacement → 3/3");

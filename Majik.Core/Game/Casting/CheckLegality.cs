@@ -34,5 +34,6 @@ internal sealed class CheckLegality : ICastStage
             : Task.FromResult(proposal);
 
     private static string? WhyCantCast(CastProposal proposal) =>
-        Majik.Core.Rules.ActionValidator.WhyCantCast(proposal.Card, proposal.Caster, face: null, proposal.X ?? 0);
+        Majik.Core.Rules.ActionValidator.WhyCantCast(
+            proposal.Card, proposal.Caster, face: null, proposal.X ?? 0, proposal.Alternative);
 }

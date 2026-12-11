@@ -34,7 +34,7 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
         var paymentContext = payment?.Context ?? PaymentContext.For(caster);
 
         // CR 702.51a / 702.66a / 702.126a — what pays part of the locked-in total.
-        var spend = CastSpend.For(card, caster, alternative, proposal.Additional);
+        var spend = CastSpend.For(card, caster, alternative, proposal.Additional, chosenX: proposal.X);
         var parts = await TotalCostPayments.ChooseAsync(
             card, caster, agent, ctx, proposal.Total!.Mana, proposal.Additional, alternative,
             choice => new ManaAvailability(paymentContext)
@@ -93,7 +93,7 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
     {
         var (card, caster, alternative) = (proposal.Card, proposal.Caster, proposal.Alternative);
         var total = proposal.Total!;
-        var spend = CastSpend.For(card, caster, alternative, proposal.Additional);
+        var spend = CastSpend.For(card, caster, alternative, proposal.Additional, chosenX: proposal.X);
         if (Pays(total.Match, spend)) return proposal;
         foreach (var plan in TotalCostPayments.Plans(card, caster, total.Mana, alternative))
         {

@@ -69,7 +69,7 @@ public class SigilOfDistinctionFactoryTests
     public void SigilOfDistinction_EtbEffect_AddsXChargeCounters()
     {
         var sigil = EntersWithCountersHarness.Enter(SigilOfDistinctionFactory.Create(_alice),
-            cast: c => c.SetPendingCastX(3));
+            castX: 3);
 
         sigil.Counters.Count(CounterType.Charge).Should().Be(3,
             "enters with X (=3) charge counters, as it enters (CR 107.3m, 614.1c)");

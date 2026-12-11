@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData.Factories;
@@ -90,14 +91,13 @@ public class HugsGrislyGuardianFactoryTests
     public void Etb_ExilesTopX_AndGrantsPlayToController()
     {
         var hugs = HugsGrislyGuardianFactory.Create(_alice);
-        hugs.SetPendingCastX(3); // X = 3 paid at cast time
 
         var top1 = NewCardInLibrary("Top1", "{R}");
         var top2 = NewCardInLibrary("Top2", "{1}{R}");
         var top3 = NewCardInLibrary("Top3", "{2}{R}");
         var top4 = NewCardInLibrary("Top4", "{3}{R}");
 
-        EtbTrigger(hugs).Resolve();
+        EtbTrigger(hugs).WithCastX(3).Resolve();
 
         _alice.Zones.Exile.GetCards().Should().Contain(new[] { top1, top2, top3 });
         _alice.Zones.Exile.GetCards().Should().NotContain(top4);
@@ -114,12 +114,11 @@ public class HugsGrislyGuardianFactoryTests
     public void Etb_ShallowLibrary_ExilesAvailable_NoExtraGrants()
     {
         var hugs = HugsGrislyGuardianFactory.Create(_alice);
-        hugs.SetPendingCastX(5); // X = 5 but only 2 cards in library
 
         var top1 = NewCardInLibrary("Top1");
         var top2 = NewCardInLibrary("Top2");
 
-        EtbTrigger(hugs).Resolve();
+        EtbTrigger(hugs).WithCastX(5).Resolve();
 
         _alice.Zones.Exile.GetCards().Should().Contain(new[] { top1, top2 });
         _alice.Zones.Library.GetCards().Should().BeEmpty();
@@ -151,11 +150,10 @@ public class HugsGrislyGuardianFactoryTests
     {
         var bus = new EventBus();
         var hugs = HugsGrislyGuardianFactory.Create(_alice, bus, triggers: null);
-        hugs.SetPendingCastX(1);
 
         var top = NewCardInLibrary("Top", "{R}");
 
-        EtbTrigger(hugs).Resolve();
+        EtbTrigger(hugs).WithCastX(1).Resolve();
         top.RuntimeExileCastAllowedCaster.Should().BeSameAs(_alice);
 
         // 1st Cleanup — controller's current turn (Hugs entered this turn).

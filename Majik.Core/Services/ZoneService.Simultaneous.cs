@@ -20,6 +20,10 @@ public readonly record struct ZoneMove(ICard Card, ZoneType To, Player? Controll
 
     /// <summary>CR 701.21a. The move is a sacrifice, which is announced with it.</summary>
     internal bool Sacrificed { get; init; }
+
+    /// <summary>CR 107.3m. The X announced for the spell that becomes this permanent; null
+    /// for every other entry, also a later one of the same card.</summary>
+    internal int? CastX { get; init; }
 }
 
 /// <summary>

@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///   per-creature registration pattern but iterates every player's
 ///   battlefield (resolver-supplied; falls back to controller-only when
 ///   no resolver, same convention as Pernicious Deed). X is read from
-///   <see cref="Card.PendingCastX"/>, stamped by
+///   cast X, stamped by
 ///   <see cref="Majik.Core.Game.SpellCastFlow"/> at cast time. The
 ///   ETB-stamp is consumed after the sweep so a re-entry (blink, copy)
 ///   leaves the new copy with no sweep (X=0), matching the printed
@@ -129,8 +129,8 @@ public static class TheMeathookMassacreFactory
             "The Meathook Massacre — all creatures get -X/-X until end of turn",
             rc =>
             {
-                var x = rc.SourceView(abilitySource).Cast.PendingCastX ?? 0;
-                if (!rc.SourceHasLeft(abilitySource)) abilitySource.ClearPendingCastX();
+                var x = rc.ChosenX ?? 0;
+
                 if (x <= 0) return ValueTask.CompletedTask;
 
                 // "ALL creatures" — every player's battlefield, read from the

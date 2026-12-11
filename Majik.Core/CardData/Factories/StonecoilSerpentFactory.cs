@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   factory adds nothing.
 /// - <b>ETB +1/+1 counters trigger (CR 603.6a / CR 122.1g)</b>: on
 ///   entering the battlefield, places X +1/+1 counters. X is read from
-///   <see cref="Card.PendingCastX"/> (stamped by
+///   cast X (stamped by
 ///   <see cref="Majik.Core.Game.SpellCastFlow"/> after the caster's
 ///   ChooseXAsync), then the stamp is consumed so a non-cast re-entry
 ///   (blink, copy) doesn't reuse it — that entry leaves Stonecoil as a

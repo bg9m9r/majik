@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Linq;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -124,12 +125,12 @@ public class TreasureVaultFactoryTests
     {
         var (zones, _) = BuildEngine();
 
-        var land = TreasureVaultFactory.Create(_alice, treasureXValueProvider: () => 3, zoneService: zones);
+        var land = TreasureVaultFactory.Create(_alice, zoneService: zones);
         _alice.Zones.Battlefield.AddCard(land);
         land.SetZone(ZoneType.Battlefield);
 
         var sac = land.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in sac.Effects) e.Execute();
+        sac.WithAnnouncedX(3).Resolve();
 
         var treasures = _alice.Zones.Battlefield.GetCards()
             .OfType<Artifact>()
@@ -151,12 +152,12 @@ public class TreasureVaultFactoryTests
     {
         var (zones, _) = BuildEngine();
 
-        var land = TreasureVaultFactory.Create(_alice, treasureXValueProvider: () => 0, zoneService: zones);
+        var land = TreasureVaultFactory.Create(_alice, zoneService: zones);
         _alice.Zones.Battlefield.AddCard(land);
         land.SetZone(ZoneType.Battlefield);
 
         var sac = land.Abilities.OfType<ActivatedAbility>().Single();
-        foreach (var e in sac.Effects) e.Execute();
+        sac.WithAnnouncedX(0).Resolve();
 
         _alice.Zones.Battlefield.GetCards()
             .OfType<Artifact>()

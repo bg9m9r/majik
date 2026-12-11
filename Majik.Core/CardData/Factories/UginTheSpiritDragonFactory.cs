@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   pip in the printed mana cost). Each qualifying card is moved to its
 ///   owner's exile zone via raw zone manipulation — same posture as
 ///   <see cref="KarnLiberatedFactory"/>'s -3. X is read off the source's
-///   <see cref="Card.PendingCastX"/> at resolution (stamped by the
+///   cast X at resolution (stamped by the
 ///   activator; mirrors Chalice / Spell Queller's PendingCastX posture for
 ///   X abilities). When no X is stamped the effect snapshots X = 0, which
 ///   still legally exiles 0-cost coloured permanents (CR 202.3b + CR 105).
@@ -62,7 +62,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Loyalty target prompts</b>: <see cref="LoyaltyAbility"/> doesn't
 ///   declare <see cref="TargetRequest"/>s. The +2 picks deterministically
 ///   via the supplied resolver; -X picks the X value from
-///   <see cref="Card.PendingCastX"/>. Agent-driven target / X choice is
+///   cast X. Agent-driven target / X choice is
 ///   the same gap Karn / Liliana have.
 /// - <b>ZoneService routing</b>: -X exile + -10 reanimation use raw zone
 ///   manipulation, so <see cref="Majik.Core.Events.CardMovedEvent"/>
@@ -136,35 +136,18 @@ public static class UginTheSpiritDragonFactory
         // every battlefield off the LIVE ResolutionContext (rc.Game.AllPlayers)
         // at resolution, NOT from a build-time captured resolver (the prod
         // routed single-arg Create leaves any captured resolver null → the
-        // clause used to be INERT in real games; the resolver-null loyalty
-        // deferral fix). X is read off the source's PendingCastX (stamped by
-        // the activator; same posture Chalice / Spell Queller use for X on the
-        // stack). Registered at LoyaltyChange = 0 because the engine models
-        // loyalty costs as flat ints; the effect pays the chosen X loyalty
-        // inline via RemoveLoyalty.
-        ugin.AddAbility(new LoyaltyAbility(ugin, 0 /* -X registered at 0; effect pays "X" loyalty via RemoveLoyalty + reads PendingCastX for the exile mv cap */,
+        ugin.AddAbility(new LoyaltyAbility(ugin, 0,
             new[]
             {
                 Fx.Inline("Exile each coloured permanent with mv ≤ X", rc =>
                 {
-                    // CR 606 — -X loyalty cost is dynamic; the engine models
-                    // loyalty costs as flat ints, so the ability is registered
-                    // at LoyaltyChange = 0 and the RemoveLoyalty for the chosen
-                    // X is applied here, reading PendingCastX off the source
-                    // (the captured planeswalker IS the loyalty ability's
-                    // Source on both the prod and legacy paths).
-                    var x = source.PendingCastX ?? 0;
-                    if (x > 0) source.RemoveTransientLoyalty(Math.Min(x, (source.GetEffectiveLoyalty() ?? 0)));
+                    var x = rc.ChosenX ?? 0;
 
                     // Read every battlefield off the live game context (CR 105 —
                     // colour is determined from the printed mana cost). Snapshot
                     // first to avoid mutating the iterated collection.
                     var players = rc.Game?.AllPlayers;
-                    if (players == null)
-                    {
-                        source.ClearPendingCastX();
-                        return default;
-                    }
+                    if (players == null) return default;
 
                     var toExile = new List<Card>();
                     foreach (var p in ApnapOrdering.PlayersThisTurn(players))
@@ -189,13 +172,9 @@ public static class UginTheSpiritDragonFactory
                         c.SetZone(ZoneType.Exile);
                     }
 
-                    // Clear PendingCastX after the effect consumes it (parallels
-                    // Chalice's clear-on-resolve so a later reactivation doesn't
-                    // see stale state).
-                    source.ClearPendingCastX();
                     return default;
                 }),
-            }));
+            }) { RemovesVariableLoyalty = true });
 
         // -- -10: You gain 7 life, return up to seven permanent cards
         //    from your graveyard to the battlefield, then draw seven

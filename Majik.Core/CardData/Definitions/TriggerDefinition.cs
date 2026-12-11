@@ -479,7 +479,7 @@ public sealed class StateWhenCountersGeTriggerDef : TriggerDefinition
 ///   Zealot shape.</item>
 ///   <item><see cref="MaxManaValue"/> (CR 202.3) — only a spell whose mana
 ///   value is &lt;= this cap (X-spells fold in the stamped chosen-X via
-///   <see cref="Majik.Core.Cards.Card.PendingCastX"/>, else X = 0). Null = no
+///   cast X, else X = 0). Null = no
 ///   cap. The Eidolon of the Great Revel shape (cap 3).</item>
 /// </list>
 /// </para>

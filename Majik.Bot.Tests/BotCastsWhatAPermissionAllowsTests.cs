@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Majik.Core.Cards;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
@@ -81,20 +82,21 @@ public sealed class BotCastsWhatAPermissionAllowsTests
         game.Alice.LifeTotal.Should().Be(lifeAfter);
     }
 
-    // CR 601.2e — with mana for X = 3 the engine refuses the cast (mana value 6,
-    // Lurrus allows 2). The bot does not keep proposing it instead of playing.
+    // CR 601.2b, 601.2e: there is mana for X = 6, but the permission allows
+    // mana value 2 only. The bot chooses the X the cast will accept.
     [Fact]
-    public async Task ARefusedGraveyardCast_DoesNotStopTheBotsTurn()
+    public async Task UnderLurrus_TheBotCastsAnXSpellAtTheLargestXThePermissionAllows()
     {
         using var game = Table("Wastes", "Wastes");
         game.Place(game.Alice, "Lurrus of the Dream-Den");
         for (var i = 0; i < 6; i++) game.Place(game.Alice, "Forest");
-        var ballista = game.Place(game.Alice, "Walking Ballista", ZoneType.Graveyard);
         var bears = game.Place(game.Alice, "Grizzly Bears", ZoneType.Hand);
+        var endless = (Permanent)game.Place(game.Alice, "Endless One", ZoneType.Graveyard);
 
         await game.RunTurnAsync(game.Alice);
 
-        ballista.Zone.Should().Be(ZoneType.Graveyard);
+        endless.Zone.Should().Be(ZoneType.Battlefield);
+        endless.GetEffectivePower().Should().Be(2);
         bears.Zone.Should().Be(ZoneType.Battlefield);
     }
 }

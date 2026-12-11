@@ -280,7 +280,7 @@ public sealed class XSpellsUnderManaValueRestrictionsInAGameTests
             Majik.Bot.BotSeat.Create(t.Facade.Bob, "Burn", seed: 1), refused));
         t.Facade.EventBus.Subscribe<SpellCastEvent>(e =>
         {
-            if (ReferenceEquals(e.Spell.Controller, t.Bob)) announced.Enqueue(((Card)e.Spell.Card).PendingCastX ?? 0);
+            if (ReferenceEquals(e.Spell.Controller, t.Bob)) announced.Enqueue(e.Spell.ChosenX ?? 0);
         });
 
         await t.RunAsync(t.InMain(() => LiveTable.Cast(winnower)), maxTurns: 2);

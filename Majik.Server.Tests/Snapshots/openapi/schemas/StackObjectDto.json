@@ -17,6 +17,15 @@
         }
       ]
     },
+    "chosenX": {
+      "format": "int32",
+      "pattern": "^-?(?:0|[1-9]\\d*)$",
+      "type": [
+        "null",
+        "integer",
+        "string"
+      ]
+    },
     "controllerId": {
       "format": "uuid",
       "type": [

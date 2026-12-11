@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Linq;
 using FluentAssertions;
 using Majik.Core.Abilities;
@@ -147,10 +148,10 @@ public class StonecoilSerpentFactoryTests
         s.SetController(_alice);
         _alice.Zones.Stack.AddCard(s);
         s.SetZone(ZoneType.Stack);
-        s.SetPendingCastX(4);
+
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(s, ZoneType.Stack, ZoneType.Battlefield, _alice);
+        zones.EnterFromSpell(s, _alice, 4);
 
         s.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(4,
             "Stonecoil Serpent enters WITH X (=4) +1/+1 counters per CR 614.1d → 4/4");

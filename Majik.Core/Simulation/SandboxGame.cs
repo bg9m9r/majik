@@ -40,7 +40,7 @@ namespace Majik.Core.Simulation;
 ///     <description>
 ///       <b>Stack abilities are dropped.</b> <see cref="Majik.Core.Stack.Stack.CloneFrom"/>
 ///       drops activated/triggered abilities (closures can't be remapped);
-///       only <see cref="Majik.Core.Spells.Spell"/> objects clone.
+///       cloned spells keep their announced X and carry no effects (#5533).
 ///     </description>
 ///   </item>
 ///   <item>

@@ -335,7 +335,8 @@ public static class CostReduction
     /// <summary>
     /// CR 601.2e — whether no "can't cast" effect forbids the spell once
     /// <paramref name="x"/> is announced for it: a mana-value restriction (Void
-    /// Winnower, Sanctum Prelate) reads the X. The test the cast itself applies.
+    /// Winnower, Sanctum Prelate) reads the X, and so does the permission
+    /// <paramref name="alternative"/> casts it under (Lurrus). The test the cast itself applies.
     /// True for a card with no {X} in its cost: an X asked of it is not part of
     /// casting it.
     /// </summary>
@@ -344,7 +345,7 @@ public static class CostReduction
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(caster);
         return !ManaCost.Parse(card.ManaCost ?? "").HasX
-            || Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, CastFaces.For(card, alternative), x) is null;
+            || Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, CastFaces.For(card, alternative), x, alternative) is null;
     }
 
     /// <summary>
@@ -359,7 +360,7 @@ public static class CostReduction
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(caster);
-        bool Allows(int x) => Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, face: null, x) is null;
+        bool Allows(int x) => Majik.Core.Rules.ActionValidator.WhyCantCast(card, caster, face: null, x, alternative) is null;
 
         // CR 107.3b — a cost may declare X itself (a Shoal): no other choice.
         if (alternative is IAlternativeCostWithX declared) return Allows(declared.X) ? declared.X : null;

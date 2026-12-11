@@ -7,7 +7,7 @@ import re
 
 TABLE = Path("Majik.Core.Analyzers/awaited-entry-sites.tsv")
 WARNING = re.compile(
-    r"^(.*)\((\d+),\d+\): warning MJKB13: .*?\[([0-9A-F]{64}\.\d+)\]"
+    r"^(.*)\((\d+),\d+\): (?:warning|error) MJKB13: .*?\[([0-9A-F]{64}\.\d+)\]"
 )
 LIVE = {
     "CollectedCompany", "Ephemerate", "Flickerwisp", "GoblinEngineer",

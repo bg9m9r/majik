@@ -66,7 +66,7 @@ public static class EngineeredExplosivesFactory
     /// Suitable for shape / dispatcher tests.
     /// </summary>
     public static Artifact Create(Player owner) =>
-        Create(owner, xValueProvider: null, eventBus: null);
+        Create(owner, eventBus: null);
 
     /// <summary>
     /// Effects-aware overload the <b>production</b> <c>GameFacade</c> routed
@@ -78,21 +78,7 @@ public static class EngineeredExplosivesFactory
     /// cost-payer — the seam aristocrat payoffs read.
     /// </summary>
     public static Artifact Create(Player owner, ContinuousEffectsService? effects) =>
-        Create(owner, xValueProvider: null, eventBus: effects?.EventBus);
-
-    /// <summary>
-    /// Construct Engineered Explosives. <paramref name="xValueProvider"/> is
-    /// unused: its Sunburst counters are the enters replacement (#4050). The activated ability scans every player's
-    /// battlefield for nonland permanents with mv = charge count, read from the
-    /// live resolution context (<c>ctx.Game.AllPlayers</c>) at resolution — no
-    /// captured player resolver, so it is correct on both the shape build and
-    /// the routed prod build (mirrors #2551). With no live game context the
-    /// sweep falls back to the controller's battlefield (shape-only paths).
-    /// </summary>
-    public static Artifact Create(
-        Player owner,
-        Func<int>? xValueProvider) =>
-        Create(owner, xValueProvider, eventBus: null);
+        Create(owner, effects?.EventBus);
 
     /// <summary>
     /// Canonical builder. <paramref name="eventBus"/> (when non-null) is
@@ -103,7 +89,6 @@ public static class EngineeredExplosivesFactory
     /// </summary>
     public static Artifact Create(
         Player owner,
-        Func<int>? xValueProvider,
         IEventBus? eventBus)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -167,26 +152,11 @@ public static class EngineeredExplosivesFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
-                foreach (var p in ApnapOrdering.PlayersThisTurn(players))
-                {
-                    // Snapshot — we mutate the battlefield list inside the
-                    // loop. ICard exposes HasType + Zone, but ManaCostValue
-                    // lives on the concrete Card; cast through OfType<Card>
-                    // (every battlefield resident in practice derives from
-                    // Card — same approach UpTheBeanstalk takes).
-                    var victims = p.Zones.Battlefield.GetCards()
-                        .OfType<Card>()
-                        .Where(c => !c.HasType(CardType.Land))
-                        .Where(c => c.ManaCostValue.TotalValue == target)
-                        .ToList();
-
-                    foreach (var v in victims)
-                    {
-                        p.Zones.Battlefield.RemoveCard(v);
-                        p.Zones.Graveyard.AddCard(v);
-                        v.SetZone(ZoneType.Graveyard);
-                    }
-                }
+                var victims = ApnapOrdering.PlayersThisTurn(players).SelectMany(p => p.Zones.Battlefield.GetCards()).OfType<Card>()
+                    .Where(c => !c.HasType(CardType.Land) && c.ManaCostValue.TotalValue == target).ToArray();
+                using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(ctx.Controller ?? owner);
+                foreach (var victim in victims)
+                    Fx.MoveToGraveyard(victim);
 
                 return ValueTask.CompletedTask;
             });

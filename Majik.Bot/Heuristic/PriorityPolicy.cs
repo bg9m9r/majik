@@ -338,7 +338,7 @@ public class PriorityPolicy
             // CR 702.33 — a kicked spell does more; credit the extra mana
             // spent like a bigger spell, so kicking wins when it can be paid.
             PriorityAction.CastSpell cs =>
-                ScoreCastSpell(cs.Card, ctx, self, current)
+                ScoreCastSpell(cs.Card, cs.AlternativeCost, ctx, self, current)
                 + (cs.AdditionalCosts?.OfType<Majik.Core.Costs.KickerAdditionalCost>()
                     .Sum(k => _weights.Tempo * k.KickerCost.TotalValue) ?? 0),
 
@@ -362,7 +362,7 @@ public class PriorityPolicy
     /// WARN + bus event) so the bot's -CMC penalty surfaces in diagnostics,
     /// then delegates to <see cref="ProjectCastDelta"/>.
     /// </summary>
-    private double ScoreCastSpell(ICard card, GameContext ctx, Player self, double current)
+    private double ScoreCastSpell(ICard card, Majik.Core.Costs.IAlternativeCost? alternative, GameContext ctx, Player self, double current)
     {
         if (card.IsVanillaShell)
             _vanillaTracker?.Notice(card, self, "castable-spell enumeration");
@@ -372,9 +372,9 @@ public class PriorityPolicy
         // Whether casting it now wastes the card (a permanent that does nothing
         // at X = 0, with X = 0 the X it would have) is XCastRule's one
         // decision: scored below passing, so the bot waits for X >= 1.
-        if (Majik.Bot.Search.XCastRule.WastesTheCard(ctx, self, card))
+        if (Majik.Bot.Search.XCastRule.WastesTheCard(ctx, self, card, alternative))
             return current - (Math.Abs(ProjectCastDelta(card)) + 1);
-        var x = Majik.Bot.Search.XCastRule.ChooseX(ctx, self, card);
+        var x = Majik.Bot.Search.XCastRule.ChooseX(ctx, self, card, alternative);
         return current + ProjectCastDelta(card) + XBodyDelta(card, x);
     }
 

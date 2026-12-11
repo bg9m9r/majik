@@ -93,7 +93,7 @@ public class ChaliceOfTheVoidTests
     {
         // SpellCastFlow stamps PendingCastX = X right after ChooseXAsync.
         var chalice = EntersWithCountersHarness.Enter((Artifact)_game.Game.CreateCard(_alice, "Chalice of the Void"),
-            cast: c => c.SetPendingCastX(2));
+            castX: 2);
 
         chalice.Counters.Count(CounterType.Charge).Should().Be(2,
             "Chalice enters with X (=2) charge counters (CR 107.3m, 614.1c) — as it enters, no trigger");
@@ -106,7 +106,7 @@ public class ChaliceOfTheVoidTests
     {
         // CR 107.3m — X is 0 for an object that isn't entering as the resolving spell.
         var chalice = EntersWithCountersHarness.Enter((Artifact)_game.Game.CreateCard(_alice, "Chalice of the Void"),
-            cast: c => c.SetPendingCastX(2), from: ZoneType.Graveyard);
+            from: ZoneType.Graveyard, castX: 2);
 
         chalice.Counters.Count(CounterType.Charge).Should().Be(0);
     }
@@ -135,7 +135,7 @@ public class ChaliceOfTheVoidTests
 
         await _flow.CastAsync(_alice, chalice, definition, agent, ctx);
 
-        chalice.PendingCastX.Should().Be(3,
+        ((Majik.Core.Spells.Spell)_stack.Top!).ChosenX.Should().Be(3,
             "SpellCastFlow stamps the chosen X on the card for ETB consumption");
 
         // Resolve the spell (lands on battlefield via StackResolver).
@@ -285,8 +285,7 @@ public class ChaliceOfTheVoidTests
         xspell.SetController(_bob);
         _game.Place(_bob, xspell, ZoneType.Stack);
         // SpellCastFlow would stamp PendingCastX = 2 (X=2 → printed 1 + 2 = 3).
-        xspell.SetPendingCastX(2);
-        var spell = new Majik.Core.Spells.Spell(xspell, _bob);
+        var spell = new Majik.Core.Spells.Spell(xspell, _bob) { ChosenX = 2 };
         _stack.Push(spell);
         _bus.Publish(new SpellCastEvent(spell));
 

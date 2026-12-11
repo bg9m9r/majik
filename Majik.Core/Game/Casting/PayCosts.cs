@@ -40,7 +40,7 @@ internal sealed class PayCosts : PayCostsStage<CastProposal, CastStageContext>, 
             && card.RuntimeExileCastIsMadness
             && ReferenceEquals(card.RuntimeExileCastAllowedCaster, proposal.Caster))
         {
-            card.MarkCastForMadness(proposal.X);
+            card.MarkCastForMadness();
         }
         else
         {

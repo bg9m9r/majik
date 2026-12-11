@@ -646,7 +646,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// slot, as the objects they are now, and whether it resolves at all.</summary>
     private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game) =>
         Majik.Core.Targeting.TargetEvaluator.Recheck(
-            TargetRequests, _held, game, new Majik.Core.Targeting.TargetChooser(Controller, Source as ICard) { ThatPlayer = TriggeringPlayer });
+            TargetRequests, _held, game, new Majik.Core.Targeting.TargetChooser(Controller, Source as ICard, X: Firing.CastX ?? 0) { ThatPlayer = TriggeringPlayer });
 
     /// <summary>
     /// CR 700.2d / CR 603.3 — store the mode index(es) chosen by the
@@ -701,6 +701,12 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         // attacking two players give two firings with two defending players.
         Firing = Firing with
         {
+            CastX = e switch
+            {
+                Domain.DomainEvents.SpellCastEvent cast => cast.Spell.ChosenX,
+                CardMovedEvent { ToZone: ZoneType.Battlefield } entry when ReferenceEquals(entry.Card, Source) => entry.CastX,
+                _ => null,
+            },
             TargetingEntry = (e as Domain.DomainEvents.TargetsChosenEvent)?.TargetingEntry,
             Attack = e is Domain.DomainEvents.CreatureAttacksEvent attack ? TriggeringAttack.Of(attack) : null,
         };
@@ -768,6 +774,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
                 SourceObject = SourceObject,
                 SourceTransformsWhenTriggered = _sourceTransformCount,
                 CopyEffect = CopyEffect,
+                ChosenX = Firing.CastX,
                 ChosenModes = _chosenModes,
                 DamageDivision = _chosenDamageDivision,
             };

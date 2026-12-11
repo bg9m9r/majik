@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Costs;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
@@ -15,7 +16,7 @@ namespace Majik.Bot.Search;
 /// <list type="bullet">
 ///   <item>The largest X is <see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>:
 ///   the total with X, every tax, reduction and minimum (Trinisphere), that
-///   the bot's mana can pay, among the X no "can't cast" effect forbids
+///   the bot's mana can pay, among the X no "can't cast" effect or permission forbids
 ///   (<see cref="Majik.Core.Costs.CostReduction.IsXAllowed"/>, CR 601.2e).</item>
 ///   <item>A spell that says its X must be a certain value to do anything
 ///   (Disrupting Shoal) takes the largest such X it can pay.</item>
@@ -37,8 +38,10 @@ internal static class XCastRule
     public static bool HasX(ICard card) => ManaCost.Parse(card.ManaCost ?? "").HasX;
 
     /// <summary>The largest X whose total cost the bot can pay now; 0 when none.</summary>
-    public static int LargestAffordableX(GameContext ctx, Player self, ICard card)
+    /// <param name="alternative">The way it is cast; null: the cast in progress's, if any.</param>
+    public static int LargestAffordableX(GameContext ctx, Player self, ICard card, IAlternativeCost? alternative = null)
     {
+        alternative = WayWithX(ctx, card, alternative);
         var layers = self.Zones.Battlefield.GetCards().OfType<Permanent>()
             .Select(p => p.ActiveEffects).FirstOrDefault(e => e != null);
         var upTo = Majik.Core.Api.PriorityLegalActions.PotentialMana(self, layers);
@@ -48,18 +51,29 @@ internal static class XCastRule
                 card, self, ctx.AllPlayers,
                 // #4259 / CR 106.4: only mana this spell may be paid with (Eldrazi
                 // Temple's {C}{C} pays no Walking Ballista).
-                cost => BotPlayerAgent.CanPay(self, cost, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, self)), upTo) ?? 0;
+                cost => BotPlayerAgent.CanPay(self, cost, Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, self)), upTo, alternative) ?? 0;
         }
         catch (InvalidOperationException) { return 0; }
     }
 
     /// <summary>The X the bot chooses when it casts <paramref name="card"/>.</summary>
-    public static int ChooseX(GameContext ctx, Player self, ICard card)
+    /// <param name="alternative">The way it is cast; null: the cast in progress's, if any.</param>
+    public static int ChooseX(GameContext ctx, Player self, ICard card, IAlternativeCost? alternative = null)
     {
+        alternative = WayWithX(ctx, card, alternative);
+        bool Allowed(int x) => CostReduction.IsXAllowed(card, self, x, alternative);
         if (XDoesNothing(ctx, self, card)) return 0;
-        var largest = LargestAffordableX(ctx, self, card);
+        var largest = LargestAffordableX(ctx, self, card, alternative);
+        // CR 702.44a. Paying more colorless mana cannot add a sunburst counter.
+        if (largest > 0 && card is Permanent permanent && Majik.Core.Combat.CombatAbilities.HasKeyword(permanent, "Sunburst")
+            && Allowed(0))
+        {
+            var spend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, self);
+            if (!Majik.Core.CardData.ColorChoice.ChoosableColors.Any(color => BotPlayerAgent.CanPay(self, ManaCost.OneOf(color), spend)))
+                return 0;
+        }
         if (ManaValueLockX.IsManaValueLock(card))
-            return ManaValueLockX.Choose(ctx, self, largest, x => Majik.Core.Costs.CostReduction.IsXAllowed(card, self, x));
+            return ManaValueLockX.Choose(ctx, self, largest, Allowed);
         // A spell that says what its X must be to do anything (Disrupting
         // Shoal: the mana value of the spell it counters) takes the largest
         // such X it can pay; with none, the largest, and EmptySpellRule keeps
@@ -70,7 +84,7 @@ internal static class XCastRule
             for (var x = largest - 1; x >= 0; x--)
             {
                 if (definition.WouldChange(new SpellEmptinessProbe(ctx, self, x))
-                    && Majik.Core.Costs.CostReduction.IsXAllowed(card, self, x)) return x;
+                    && Allowed(x)) return x;
             }
         }
         return largest;
@@ -81,10 +95,17 @@ internal static class XCastRule
     /// waste the card: it is a permanent that does nothing at X = 0 and the X
     /// the bot would choose is 0.
     /// </summary>
-    public static bool WastesTheCard(GameContext ctx, Player self, ICard card)
+    public static bool WastesTheCard(GameContext ctx, Player self, ICard card, IAlternativeCost? alternative = null)
     {
         if (!HasX(card) || !DoesNothingAtZero(ctx, self, card)) return false;
-        return ChooseX(ctx, self, card) == 0;
+        return ChooseX(ctx, self, card, alternative) == 0;
+    }
+
+    // A cost with no {X} takes no choice of X (CR 107.3b), so it sizes none.
+    private static IAlternativeCost? WayWithX(GameContext ctx, ICard card, IAlternativeCost? alternative)
+    {
+        alternative ??= ctx.Stack.BeingCast.LastOrDefault(c => ReferenceEquals(c.Card, card))?.Alternative;
+        return alternative is { AlternativeManaCost.HasX: true } ? alternative : null;
     }
 
     private static bool XDoesNothing(GameContext ctx, Player self, ICard card) =>

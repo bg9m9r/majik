@@ -163,7 +163,7 @@ public sealed class BotPlayerAgent : IPlayerAgent, IEntryDecisionAgent
             TargetPoolDefaults.WithoutSacrificed(request, _sacrificedByActivation)), ct);
 
     public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)
-        => WrapAsync(() => PickXForSource(ctx, source), ct);
+        => WrapAsync(() => ctx.SuggestedActivationX ?? PickXForSource(ctx, source), ct);
 
     /// <summary>
     /// GAP 2 — X policy. SPELLS keep the legacy <see cref="IBotStrategy.PickX"/>

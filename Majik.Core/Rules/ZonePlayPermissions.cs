@@ -24,6 +24,12 @@ public sealed record ZonePlayPermission
     /// <summary>Which nonland cards may be cast from there; null when none.</summary>
     public Func<ICard, bool>? Spells { get; init; }
 
+    /// <summary>A mana-value ceiling on the permitted spell (CR 601.2e, 202.3e).</summary>
+    internal int? MaximumSpellManaValue { get; init; }
+
+    internal bool AllowsSpell(ICard card, int x = 0) => Spells?.Invoke(card) == true
+        && (MaximumSpellManaValue is not int limit || SpellManaValue.With(card, x) <= limit);
+
     /// <summary>"As long as ...": the permission holds only while this does.</summary>
     public Func<Player, bool>? While { get; init; }
 
@@ -211,6 +217,8 @@ public static class ZonePlayPermissions
             throw new NotSupportedException("A once-each-turn permission is honoured for casts from a graveyard only.");
         if (permission.AdditionalLife != 0 && !graveyard)
             throw new NotSupportedException("Additional life is honoured for casts from a graveyard only.");
+        if (permission.MaximumSpellManaValue is not null && !graveyard)
+            throw new NotSupportedException("A mana-value ceiling is judged with the announced X for casts from a graveyard only.");
         if (permission.InsteadOfManaCost is not null && graveyard)
             throw new NotSupportedException("A replacing cost is honoured for casts from the library only.");
     }

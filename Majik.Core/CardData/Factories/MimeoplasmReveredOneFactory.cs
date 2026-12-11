@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   enters with three +1/+1 counters on it for each creature card exiled this
 ///   way." Modeled as a self ETB <see cref="TriggeredAbility"/> over
 ///   <see cref="Triggers.OnEnterBattlefieldSelf"/> whose resolution reads the
-///   cast-time X off <see cref="Card.PendingCastX"/> (stamped by
+///   cast-time X off cast X (stamped by
 ///   <see cref="Majik.Core.Game.SpellCastFlow"/> after <c>ChooseXAsync</c>),
 ///   prompts the controller's <see cref="IPlayerAgent"/> to exile up to X
 ///   creature cards from their own graveyard (a
@@ -249,8 +249,7 @@ public static class MimeoplasmReveredOneFactory
 
         // Cast-time X (CR 614.1c reads the value chosen as the spell was cast).
         // Snapshot then clear so a non-cast re-entry doesn't reuse a stale X.
-        var x = ctx.SourceView(card).Cast.PendingCastX ?? 0;
-        card.ClearPendingCastX();
+        var x = ctx.ChosenX ?? 0;
 
         var chosen = await ChooseCreatureCardsToExileAsync(ctx, controller, x)
             .ConfigureAwait(false);

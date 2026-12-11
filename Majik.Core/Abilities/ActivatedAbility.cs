@@ -10,7 +10,7 @@ using Majik.Core.Targeting;
 namespace Majik.Core.Abilities;
 
 /// <summary>
-/// Represents an activated ability on the stack.
+/// An activated ability and its rules text. Each activation creates a separate stack object.
 /// </summary>
 public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 {
@@ -23,13 +23,6 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     // construction time; chosen targets are stored after the activating
     // player's agent responds during ActivationPipeline
     // (_held, below: each as the object it was when chosen).
-
-    // GAP 2 (per-activation variable-X ledger) — the X chosen by the
-    // activating player's agent during ActivationPipeline / the TurnDriver
-    // dispatcher. Null = no {X} in cost / not yet chosen. Reset per activation
-    // (mirror the chosen targets) so a re-activation that doesn't choose X cannot
-    // reuse a stale value.
-    private int? _chosenX;
 
     // CR 601.2d / CR 119.4 — deferred divide-damage announcement for a
     // "deals N damage divided as you choose among …" ACTIVATED / loyalty
@@ -229,18 +222,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// </summary>
     public IReadOnlyList<IReadOnlyList<object>> ChosenTargets => _held.Chosen;
 
-    /// <summary>
-    /// GAP 2 — the X chosen by the activating player's agent for a variable-X
-    /// ({X}-cost) activated ability. Parallel to <see cref="ChosenTargets"/>:
-    /// populated by <see cref="SetChosenX"/> during activation
-    /// (<see cref="Majik.Core.Game.Activating.ActivationPipeline"/> + the live
-    /// <c>TurnDriver</c> dispatcher), then surfaced to resolution effects via
-    /// <see cref="ResolutionContext.ChosenX"/>. Null when the cost has no {X}
-    /// or the agent has not yet chosen — effects treat null as 0
-    /// (<c>ChosenX ?? 0</c>). Reset per activation so a stale value can't leak
-    /// into a later re-activation.
-    /// </summary>
-    public int? ChosenX => _chosenX;
+    internal int MinimumX { get; init; }
 
     /// <summary>
     /// CR 601.2d / CR 119.4 — the "deals N damage divided as you choose among …"
@@ -516,6 +498,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
         {
             Label = Label,
             KeywordName = KeywordName,
+            MinimumX = MinimumX,
             ActivatedFrom = ActivatedFrom,
             OnceEachTurn = OnceEachTurn,
             TimesEachTurn = TimesEachTurn,
@@ -525,6 +508,28 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
             Definition = Definition,
         };
+
+    /// <summary>CR 707.10 — a copy has the original activation's choices and effects.</summary>
+    internal StackActivation CopyOnStack(Player controller)
+    {
+        var copy = new StackActivation(Source, controller, Targets, effects: Effects,
+            targetRequests: TargetRequests, damageDivision: DamageDivision)
+        {
+            ChosenX = (this as StackActivation)?.ChosenX,
+            ActivatedFromId = ActivatedFromId,
+            SourceObject = SourceObject,
+            SourceTransformsWhenActivated = SourceTransformsWhenActivated,
+            CostSacrifice = CostSacrifice,
+            CostReturn = CostReturn,
+            GrantedFrom = GrantedFrom,
+            Label = Label,
+            KeywordName = KeywordName,
+            RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
+            _held = _held,
+            _chosenDamageDivision = _chosenDamageDivision,
+        };
+        return copy;
+    }
 
     /// <summary>
     /// Store the targets chosen by the activating player's agent. Called by
@@ -542,8 +547,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// this ability holds now, for an activation that is reversed.</summary>
     internal Action RestoreChoicesAsNow()
     {
-        var (held, x, division) = (_held, _chosenX, _chosenDamageDivision);
-        return () => (_held, _chosenX, _chosenDamageDivision) = (held, x, division);
+        var (held, division) = (_held, _chosenDamageDivision);
+        return () => (_held, _chosenDamageDivision) = (held, division);
     }
 
     // CR 400.7 — each chosen target as the object it was when chosen.
@@ -561,18 +566,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// illegal it does not resolve; otherwise it acts on the legal ones only.
     /// </summary>
     private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game) =>
-        TargetEvaluator.Recheck(TargetRequests, _held, game, new TargetChooser(Controller, Source));
-
-    /// <summary>
-    /// GAP 2 — record the X chosen for this activation (CR 601.2e analogue for
-    /// activated abilities). Called by the activation flow after the agent's
-    /// <see cref="Players.Agents.IPlayerAgent.ChooseXAsync"/> response, before
-    /// mana payment. The {X} in the mana cost is expanded to X generic at
-    /// payment time (shared with the spell path via
-    /// <see cref="ValueObjects.ManaCost.AddGenericCost"/>); this value is what
-    /// the resolution effect reads.
-    /// </summary>
-    public void SetChosenX(int x) => _chosenX = x;
+        TargetEvaluator.Recheck(TargetRequests, _held, game, new TargetChooser(Controller, Source, X: (this as StackActivation)?.ChosenX ?? 0));
 
     /// <summary>
     /// CR 601.2d / CR 119.4 — record the per-target damage division announced by
@@ -609,7 +603,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
         // context (CR 113.7) rather than capturing a specific permanent.
         var rc = ResolutionContext.For(
             Controller, agent, game, _held.Chosen, ct, source: Source as Cards.Permanent,
-            chosenX: _chosenX)
+            chosenX: (this as StackActivation)?.ChosenX)
             with
             {
                 // CR 601.2d / CR 119.4 — thread the agent-announced per-target
@@ -656,4 +650,17 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
     }
+}
+
+/// <summary>CR 602.2a–b. The ability put on the stack has its own announcement choices.</summary>
+internal sealed class StackActivation(
+    object source, Player controller, IEnumerable<ITarget>? targets = null,
+    IEnumerable<ICost>? costs = null, IEnumerable<IEffect>? effects = null,
+    IEnumerable<TargetRequest>? targetRequests = null, bool sorcerySpeed = false,
+    Func<bool>? canActivateCheck = null, Func<GameContext, bool>? canActivateCheckCtx = null,
+    DamageDivisionSpec? damageDivision = null)
+    : ActivatedAbility(source, controller, targets, costs, effects, targetRequests, sorcerySpeed,
+        canActivateCheck, canActivateCheckCtx: canActivateCheckCtx, damageDivision: damageDivision)
+{
+    public int? ChosenX { get; init; }
 }

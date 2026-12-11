@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -135,10 +136,10 @@ public class TheGooseMotherFactoryTests
         c.SetController(_alice);
         _alice.Zones.Stack.AddCard(c);
         c.SetZone(ZoneType.Stack);
-        c.SetPendingCastX(4);
+
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(c, ZoneType.Stack, ZoneType.Battlefield, _alice);
+        zones.EnterFromSpell(c, _alice, 4);
 
         c.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(4,
             "The Goose Mother enters WITH X (=4) +1/+1 counters per CR 614.1d");
@@ -180,11 +181,10 @@ public class TheGooseMotherFactoryTests
         var c = TheGooseMotherFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(c);
         c.SetZone(ZoneType.Battlefield);
-        c.SetPendingCastX(x);
 
         var foodEtb = c.Abilities.OfType<TriggeredAbility>()
             .First(t => t.Effects.Any(e => e.Description.Contains("Food")));
-        foreach (var e in foodEtb.Effects) e.Execute();
+        foodEtb.WithCastX(x).Resolve();
 
         FoodTokens().Should().HaveCount(expectedFood,
             $"create half X (={x}) Food tokens, rounded up (CR 111.10)");

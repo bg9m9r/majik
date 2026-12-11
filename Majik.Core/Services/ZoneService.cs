@@ -155,7 +155,17 @@ public partial class ZoneService
     /// </summary>
     public ValueTask MoveCardAsync(
         ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
-        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null, AuraEntry? auraEntry = null, bool entersFlipped = false)
+        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null, AuraEntry? auraEntry = null, bool entersFlipped = false) =>
+        MoveCardAsync(card, fromZone, toZone, ctx, controller, entersTapped, entersWith, auraEntry, entersFlipped, castX: null);
+
+    internal ValueTask MoveResolvedSpellAsync(Spells.ISpell spell, ZoneType destination, ResolutionContext ctx, AuraEntry? attachment) =>
+        MoveCardAsync(spell.Card, spell.Card.Zone, destination, ctx,
+            destination == ZoneType.Battlefield ? spell.Controller : null, false, null, attachment, false,
+            destination == ZoneType.Battlefield ? spell.ChosenX : null);
+
+    private ValueTask MoveCardAsync(
+        ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
+        Player? controller, bool entersTapped, (CounterType Type, int Amount)? entersWith, AuraEntry? auraEntry, bool entersFlipped, int? castX)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
@@ -164,6 +174,7 @@ public partial class ZoneService
             EntersWith = entersWith,
             AuraEntry = auraEntry,
             EntersFlipped = entersFlipped,
+            CastX = castX,
         }, fromZone);
         return intent is null ? ValueTask.CompletedTask : MoveTogetherAsync([new(intent)], ctx);
     }
@@ -178,6 +189,7 @@ public partial class ZoneService
             EntersFlipped = move.EntersFlipped,
             AuraEntry = move.AuraEntry,
             Sacrificed = move.Sacrificed,
+            CastX = move.CastX,
         };
         return move.EntersWith is { } counters ? intent.WithExtraCounter(counters.Type, counters.Amount) : intent;
     }
@@ -674,9 +686,9 @@ public partial class ZoneService
     }
 
     internal ValueTask PutNewObjectOntoBattlefieldAsync(Card obj, Player controller, ResolutionContext ctx,
-        ZoneType from, bool entersTapped, AuraEntry? auraEntry, Action<Permanent> onEntered) =>
+        ZoneType from, bool entersTapped, AuraEntry? auraEntry, Action<Permanent> onEntered, int? castX = null) =>
         NewObjectEntry(obj, controller, from, entersTapped, 0, auraEntry) is { } intent
-            ? MoveTogetherAsync([new(intent, ((Zone)controller.Zones.Battlefield, null), onEntered)], ctx)
+            ? MoveTogetherAsync([new(intent with { CastX = castX }, ((Zone)controller.Zones.Battlefield, null), onEntered)], ctx)
             : ValueTask.CompletedTask;
 
     /// <summary>Rule 111.1. New objects created by one instruction enter as one event.</summary>
@@ -1017,6 +1029,7 @@ public partial class ZoneService
             LkiCardTypes = lki.Types,
             LkiSubtypes = lki.Subtypes,
             Departure = lki.Departure,
+            CastX = finalToZone == ZoneType.Battlefield ? intent.CastX : null,
             Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, finalToZone),
             Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
             LeftFaceDown = lki.LeftFaceDown,

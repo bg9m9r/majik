@@ -8,13 +8,7 @@ using Creature = Majik.Core.Cards.Creature;
 namespace Majik.Core.Tests.Abilities;
 
 /// <summary>
-/// GAP 2 — per-activation variable-X ledger on <see cref="ActivatedAbility"/>.
-/// <see cref="ActivatedAbility.ChosenX"/> mirrors the
-/// <see cref="ActivatedAbility.ChosenTargets"/> lifecycle: null until the
-/// activating player's agent chooses an X during activation, then read by the
-/// resolution effect (via <see cref="ResolutionContext.ChosenX"/>). Reset per
-/// activation — a re-activation that doesn't choose X must not reuse a stale
-/// value.
+/// CR 602.2b — the activation owns X and passes it to its resolving effects.
 /// </summary>
 public class ActivatedAbilityChosenXTests
 {
@@ -30,25 +24,32 @@ public class ActivatedAbilityChosenXTests
     [Fact]
     public void ChosenX_DefaultsToNull()
     {
-        Build().ChosenX.Should().BeNull("no X chosen until SetChosenX is called");
+        new StackActivation(Build().Source, _alice).ChosenX.Should().BeNull();
     }
 
     [Fact]
-    public void SetChosenX_SetGetRoundTrip()
+    public void AStackActivationCannotBecomeAPrintedAbility()
     {
-        var ability = Build();
-        ability.SetChosenX(3);
-        ability.ChosenX.Should().Be(3);
+        var gardens = _game.Place(_alice, "The Mycosynth Gardens");
+        var printed = gardens.Abilities.OfType<ActivatedAbility>().Single(a => a is not IManaAbility);
+        var stackObject = printed.WithAnnouncedX(2);
+        var attach = () => gardens.AddAbility(stackObject);
+        attach.Should().Throw<ArgumentException>();
+        gardens.Abilities.Should().NotContain(stackObject);
+        var attachToFace = () => gardens.AddBackFaceAbility(stackObject);
+        attachToFace.Should().Throw<ArgumentException>();
+        gardens.HasAbilitiesOnFace(1).Should().BeFalse();
     }
 
     [Fact]
-    public void SetChosenX_Overwrites_PerActivation()
+    public void DifferentActivationsKeepTheirOwnChoice()
     {
-        var ability = Build();
-        ability.SetChosenX(3);
-        ability.SetChosenX(5);
-        ability.ChosenX.Should().Be(5,
-            "a fresh activation overwrites the previously chosen X");
+        var printed = Build();
+        var first = printed.WithAnnouncedX(3);
+        var second = printed.WithAnnouncedX(5);
+
+        ((StackActivation)first).ChosenX.Should().Be(3);
+        ((StackActivation)second).ChosenX.Should().Be(5);
     }
 
     [Fact]
@@ -61,9 +62,8 @@ public class ActivatedAbilityChosenXTests
             seenX = rc.ChosenX;
             return System.Threading.Tasks.ValueTask.CompletedTask;
         });
-        var ability = new ActivatedAbility(
-            source: src, controller: _alice, effects: new[] { effect });
-        ability.SetChosenX(4);
+        var ability = new StackActivation(
+            source: src, controller: _alice, effects: new[] { effect }) { ChosenX = 4 };
 
         await ability.ResolveAsync(agent: null, game: null);
 
