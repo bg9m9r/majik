@@ -21,9 +21,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>ETB trigger (CR 603.6a)</b> — an <c>etb_self</c> trigger firing
 ///   <c>surveil_self 1</c>.
 /// - <b>Dies trigger (CR 603.6c / 700.4)</b> — a <c>dies_self</c> trigger firing
-///   <c>surveil_self 1</c>. The runtime supplies the Graveyard active zone for
-///   <c>dies_self</c> so the trigger remains observable after ZoneService stamps
-///   <c>card.Zone = Graveyard</c> before publishing the CardMovedEvent.
+///   <c>surveil_self 1</c>. The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///
 /// The engine has no OR'd-condition object (see
 /// <see cref="StitchersSupplierFactory"/>), so "enters or dies" is modelled as

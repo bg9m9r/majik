@@ -260,9 +260,9 @@ public class EnduringCourageFactoryTests : IDisposable
     // trigger is also active in the graveyard (so it survives the death move).
     private static TriggeredAbility EnterTrigger(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>()
-            .Single(t => !t.ActiveZones.Contains(ZoneType.Graveyard));
+            .Single(t => t.Condition.ZoneTiming == ZoneTriggerTiming.Ordinary);
 
     private static TriggeredAbility DiesTrigger(Creature c) =>
         c.Abilities.OfType<TriggeredAbility>()
-            .Single(t => t.ActiveZones.Contains(ZoneType.Graveyard));
+            .Single(t => t.Condition.ZoneTiming == ZoneTriggerTiming.LookBack);
 }

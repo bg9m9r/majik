@@ -197,10 +197,7 @@ public static class SedgemoorWitchFactory
         Permanent abilitySource = token;
 
         // CR 603.6c / 700.4 — "When this token dies, you gain 1 life."
-        // "Dies" = Battlefield → Graveyard (CR 700.4). Active zones include
-        // Graveyard so the trigger is still observable after ZoneService stamps
-        // card.Zone = Graveyard before publishing the CardMovedEvent (same
-        // posture as Doomed Traveler / Aven Fisher).
+        // "Dies" = Battlefield → Graveyard (CR 700.4). The ability triggers from the battlefield immediately before the move (CR 603.10a).
         var diesEffect = Effect.WithContext(
             "Pest dies: you gain 1 life",
             rc =>
@@ -214,7 +211,7 @@ public static class SedgemoorWitchFactory
             controller: controller,
             condition: Triggers.OnDies(token),
             effects: new IEffect[] { diesEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         token.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

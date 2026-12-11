@@ -68,9 +68,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Self-trigger / active-zone posture
 ///
-/// Because the trigger reads "ANOTHER creature" it never fires on the
-/// Prankster's own death, so — unlike the self-naming Blood Artist / Falkenrath
-/// Noble — it does NOT need to remain active in the graveyard. ActiveZones is
+/// The ability sees another creature die even if the Prankster dies with it (CR 603.10a). ActiveZones is
 /// Battlefield only (CR 603.6a — the trigger is live only while the Prankster is
 /// on the battlefield).
 ///
@@ -163,9 +161,7 @@ public static class SpitefulPranksterFactory
         // "ANOTHER creature" excludes Spiteful Prankster itself (reference
         // inequality on the moved card). Damage routes through
         // Fx.DealDamageAny so a planeswalker target converts to loyalty
-        // removal (CR 306.8). ActiveZones is Battlefield only — the trigger
-        // never reads the Prankster's own death, so it needs no graveyard
-        // active zone (contrast Blood Artist / Falkenrath Noble).
+        // removal (CR 306.8). The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var diesCondition = Triggers.OnLeavesBattlefield((e, _) =>
         {

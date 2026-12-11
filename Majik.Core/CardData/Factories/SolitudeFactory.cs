@@ -94,7 +94,7 @@ public static class SolitudeFactory
         // creature's controller life equal to its power.
         // ----------------------------------------------------------------
         TriggeredAbility? exileTrigger = null;
-        var exileCondition = new EventTriggerCondition<CardMovedEvent>(
+        var exileCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var exileEffect = new Effect(

@@ -185,5 +185,5 @@ public class LembasFactoryTests
     // The ETB trigger is battlefield-only; the LTB trigger is active in
     // Battlefield + Graveyard. Disambiguate by active zones.
     private static bool IsEtb(TriggeredAbility t) =>
-        !t.ActiveZones.Contains(ZoneType.Graveyard);
+        t.Condition.ZoneTiming == ZoneTriggerTiming.Ordinary;
 }

@@ -144,7 +144,7 @@ public static class GildedGooseFactory
         //   "When this creature enters, create a Food token."
         // No targets — pure token-creation. Same wiring as Twin-Silk Spider.
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(

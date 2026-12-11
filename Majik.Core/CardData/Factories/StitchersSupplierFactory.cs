@@ -22,11 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///   controller's library via <see cref="MillAction.Apply"/>.
 /// - <b>Dies trigger (CR 603.6c, Rule 700.4)</b> — fires on
 ///   <see cref="Triggers.OnDies"/>; mills 3 from the controller's
-///   library. Active zones include <see cref="ZoneType.Graveyard"/> so
-///   the trigger remains observable after ZoneService stamps
-///   <c>card.Zone = Graveyard</c> before publishing the
-///   <see cref="Majik.Core.Domain.DomainEvents.CardMovedEvent"/> —
-///   same pattern Young Wolf / Undying uses.
+///   library. The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///
 /// ## Mill semantics (CR 701.13)
 /// Both triggers call <see cref="MillAction.Apply"/> with N=3. If the
@@ -127,15 +123,13 @@ public static class StitchersSupplierFactory
         triggers?.RegisterTriggeredAbility(etbTrigger);
 
         // Dies trigger (CR 603.6c, Rule 700.4) — "When this creature
-        // dies, mill three cards." Active on Battlefield + Graveyard
-        // because ZoneService stamps Zone = Graveyard BEFORE publishing
-        // the CardMovedEvent (mirrors Young Wolf / Undying).
+        // dies, mill three cards." The ability triggers from the battlefield immediately before the move (CR 603.10a).
         var diesTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { BuildMillEffect($"{CardName} dies: mill {MillCount}") },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

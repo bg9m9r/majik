@@ -137,7 +137,7 @@ public static class PrizedAmalgamFactory
         // entered from your graveyard or you cast it from your graveyard".
         // Any creature, either player's control; the origin is the shared
         // class check. (The old shape fired on any creature you control.)
-        var anotherCreatureEtbCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var anotherCreatureEtbCondition = Triggers.AfterZoneChange((e, _) =>
             e.Card.HasType(CardType.Creature)
             && !ReferenceEquals(e.Card, abilitySource)
             && Triggers.EnteredFromYourGraveyardOrCastFromIt(e, owner));

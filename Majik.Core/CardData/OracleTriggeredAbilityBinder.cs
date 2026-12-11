@@ -533,7 +533,7 @@ public static class OracleTriggeredAbilityBinder
 
             valakutTrigger = new TriggeredAbility(
                 source, ctrl,
-                new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((e, _) =>
+                Triggers.AfterZoneChange((e, _) =>
                 {
                     if (e.ToZone != ZoneType.Battlefield) return false;
                     if (!CurrentTypes.HasSubtype(e.Card, CardSubtype.Mountain)) return false;
@@ -802,7 +802,7 @@ public static class OracleTriggeredAbilityBinder
             if (!BuildEffects(effectText, ctrl, source).Any()) continue;
             yield return new TriggeredAbility(
                 source, ctrl,
-                new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((e, _) =>
+                Triggers.AfterZoneChange((e, _) =>
                     ReferenceEquals(e.Card, source)
                     && e.ToZone == ZoneType.Battlefield
                     && source is Permanent p && !p.IsTapped),
@@ -923,7 +923,6 @@ public static class OracleTriggeredAbilityBinder
             effect = ForTheController(effectText, source, allPlayers);
         }
         return new TriggeredAbility(source, controller, Triggers.OnDies(source), effects: [effect],
-            activeZones: DestroyTargetLand.IsMatch(effectText) ? [ZoneType.Battlefield, ZoneType.Graveyard] : null,
             targetRequests: LineTargets(effectText, source, controller));
     }
 

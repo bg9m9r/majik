@@ -58,8 +58,7 @@ public class FlagstonesOfTrokairFactoryTests
 
         var triggers = land.Abilities.OfType<TriggeredAbility>().ToList();
         triggers.Should().HaveCount(1, "the only trigger is the LTB tutor");
-        triggers[0].ActiveZones.Should().Contain(ZoneType.Graveyard,
-            "the trigger looks back from the graveyard after the land leaves play");
+        triggers[0].ActiveZones.Should().NotContain(ZoneType.Graveyard);
         triggers[0].TargetRequests.Should().BeEmpty(
             "the search is a library search, not a targeted ability");
     }

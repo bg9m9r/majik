@@ -14,24 +14,31 @@ namespace Majik.Core.Abilities;
 /// </summary>
 public static class Triggers
 {
+    /// <summary>CR 603.2, 603.6a. Evaluate this predicate after all objects have moved.</summary>
+    public static ITriggerCondition AfterZoneChange(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
+        new EventTriggerCondition<CardMovedEvent>(matches, ZoneTriggerTiming.Ordinary);
+
+    private static ITriggerCondition BeforeZoneChange(Func<CardMovedEvent, bool> eligible,
+        Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
+        new EventTriggerCondition<CardMovedEvent>((e, a) => eligible(e) && matches(e, a),
+            ZoneTriggerTiming.LookBack, e => eligible(e) ? ZoneTriggerTiming.LookBack : ZoneTriggerTiming.Inapplicable);
+
     /// <summary>CR 603.10a. The source and the departing permanent are read before the move.</summary>
     public static ITriggerCondition OnLeavesBattlefield(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
-        new EventTriggerCondition<CardMovedEvent>((e, a) => e.LeavesBattlefield && matches(e, a), ZoneTriggerTiming.LookBack);
+        BeforeZoneChange(e => e.LeavesBattlefield, matches);
 
     /// <summary>CR 603.10a. Includes cards leaving a graveyard for the battlefield.</summary>
     public static ITriggerCondition OnLeavesGraveyard(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
-        new EventTriggerCondition<CardMovedEvent>((e, a) => e.FromZone == ZoneType.Graveyard
-            && e.ToZone != ZoneType.Graveyard && matches(e, a), ZoneTriggerTiming.LookBack);
+        BeforeZoneChange(e => e.FromZone == ZoneType.Graveyard && e.ToZone != ZoneType.Graveyard, matches);
 
     internal static ITriggerCondition OnLeavesBattlefieldOrGraveyard(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
-        new EventTriggerCondition<CardMovedEvent>((e, a) => (e.LeavesBattlefield
-            || e.FromZone == ZoneType.Graveyard && e.ToZone != ZoneType.Graveyard) && matches(e, a), ZoneTriggerTiming.LookBack);
+        BeforeZoneChange(e => e.LeavesBattlefield || e.FromZone == ZoneType.Graveyard && e.ToZone != ZoneType.Graveyard, matches);
 
     /// <summary>CR 603.10a, 400.2. Face-down objects on the battlefield or stack are still visible.</summary>
     public static ITriggerCondition OnVisibleObjectPutIntoHandOrLibrary(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
-        new EventTriggerCondition<CardMovedEvent>((e, a) => e.ToZone is ZoneType.Hand or ZoneType.Library
+        BeforeZoneChange(e => e.ToZone is ZoneType.Hand or ZoneType.Library
             && (e.FromZone is ZoneType.Battlefield or ZoneType.Graveyard or ZoneType.Stack or ZoneType.Command
-                || e.FromZone == ZoneType.Exile && !e.LeftFaceDownExile) && matches(e, a), ZoneTriggerTiming.LookBack);
+                || e.FromZone == ZoneType.Exile && !e.LeftFaceDownExile), matches);
 
     /// <summary>CR 603.6c. The predicate reads <see cref="CardMovedEvent.ArrivedCard"/> in the graveyard.</summary>
     public static ITriggerCondition OnPutIntoGraveyardFromAnywhere(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
@@ -72,7 +79,7 @@ public static class Triggers
             throw new ArgumentNullException(nameof(source));
         }
 
-        return new EventTriggerCondition<CardMovedEvent>(
+        return Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, source) && e.ToZone == ZoneType.Battlefield);
     }
 
@@ -81,7 +88,7 @@ public static class Triggers
     /// </summary>
     public static ITriggerCondition OnAnyCreatureEntersBattlefield()
     {
-        return new EventTriggerCondition<CardMovedEvent>(
+        return Triggers.AfterZoneChange(
             (e, _) => e.ToZone == ZoneType.Battlefield && CurrentTypes.HasType(e.Card, CardType.Creature));
     }
 
@@ -113,7 +120,7 @@ public static class Triggers
     public static ITriggerCondition OnAnotherCreatureYouControlEnters(
         Player controller, ICard self)
     {
-        return new EventTriggerCondition<CardMovedEvent>(
+        return Triggers.AfterZoneChange(
             (e, _) => e.ToZone == ZoneType.Battlefield
                    && CurrentTypes.HasType(e.Card, CardType.Creature)
                    && !ReferenceEquals(e.Card, self)
@@ -306,7 +313,7 @@ public static class Triggers
     /// </summary>
     public static ITriggerCondition OnLandEntersUnderControl(Player controller)
     {
-        return new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        return Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && CurrentTypes.HasType(e.Card, CardType.Land)
             && ReferenceEquals(e.Card.Controller, controller));
@@ -322,7 +329,7 @@ public static class Triggers
     /// </summary>
     public static ITriggerCondition OnArtifactYouControlEnters(Player controller)
     {
-        return new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        return Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && CurrentTypes.HasType(e.Card, CardType.Artifact)
             && ReferenceEquals(e.Card.Controller, controller));

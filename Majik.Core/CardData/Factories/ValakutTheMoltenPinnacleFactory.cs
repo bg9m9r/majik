@@ -162,7 +162,7 @@ public static class ValakutTheMoltenPinnacleFactory
         trigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>((e, _) =>
+            condition: Triggers.AfterZoneChange((e, _) =>
             {
                 if (e.ToZone != ZoneType.Battlefield) return false;
                 if (!e.Card.HasSubtype(CardSubtype.Mountain)) return false;

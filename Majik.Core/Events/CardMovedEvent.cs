@@ -19,7 +19,7 @@ public class CardMovedEvent : GameEvent
     public ICard Card { get; }
 
     internal ICardObservation? Departure { get; init; }
-    internal ICardObservation? Arrival { get; init; }
+    internal ICardObservation? Arrival { get; set; }
 
     /// <summary>
     /// The zone the card moved from.
@@ -100,14 +100,15 @@ public class CardMovedEvent : GameEvent
     /// existed on the battlefield or the stack: the record
     /// <see cref="Majik.Core.Game.Game.LastKnown"/> gives for its ref. Null when
     /// the move left neither through the zone service.</summary>
-    public ObjectSnapshot? Departed { get; init; }
+    public ObjectSnapshot? Departed { get => _departed; init => _departed = value; }
+    private ObjectSnapshot? _departed;
 
-    /// <summary>CR 603.10a — the permanent as it last existed on the
-    /// battlefield (counters, damage, status, attachments, power and
-    /// toughness); null when the move was not a battlefield exit through the
-    /// zone service. The card itself has none of this any more (CR 400.7), so a
-    /// leaves / dies condition reads it here: "whenever equipped creature dies"
-    /// finds its Equipment in <c>LastKnown.Attachments</c>.</summary>
+    internal void CompleteDeparture()
+    {
+        if (DepartedCard is Card card && DepartingObject is { } ended)
+            _departed = card.Memory?.Of(ended);
+    }
+
     /// <summary>#5293 — set when this move was one of several made at the same
     /// time (CR 704.3, 603.10a): the event they share. Null for a move made
     /// alone.</summary>
@@ -116,16 +117,46 @@ public class CardMovedEvent : GameEvent
     /// <summary>Whether the move took a permanent off the battlefield.</summary>
     internal bool LeavesBattlefield => FromZone == ZoneType.Battlefield && ToZone != ZoneType.Battlefield;
 
-    // CR 603.10a. Every announcement of one event shares its pre-event trigger snapshot.
-    internal IReadOnlyDictionary<Abilities.ITriggeredAbility, Abilities.TriggerSourceAtMove>? TriggersBeforeMove { get; set; }
+    // CR 603.10a. The same occurrence is matched before the move and published after it.
+    internal ObjectRef? DepartingObject { get; init; }
+    internal PermanentSacrificedEvent? Sacrifice { get; set; }
+    internal Abilities.TriggerManager? MatchedBy { get; set; }
+    internal List<Abilities.TriggerMatch>? Matches { get; set; }
 
+    // CR 603.7b, 400.2. Preserve hidden information when describing an occurrence.
+    internal string OccurrenceLabel(Player chooser)
+    {
+        var publicOrigin = FromZone is ZoneType.Battlefield or ZoneType.Graveyard or ZoneType.Stack or ZoneType.Command
+            || FromZone == ZoneType.Exile && !LeftFaceDownExile;
+        var publicDestination = ToZone is ZoneType.Graveyard or ZoneType.Battlefield or ZoneType.Stack or ZoneType.Command
+            || ToZone == ZoneType.Exile && ArrivedCard is Card { IsExiledFaceDown: false };
+        var ownHand = ReferenceEquals(ArrivedCard.Owner, chooser) && (FromZone == ZoneType.Hand || ToZone == ZoneType.Hand);
+        var name = publicDestination ? ArrivedCard.Name :
+            (publicOrigin || ownHand) && LeftFaceDown is null ? DepartedCard.Name : "Card";
+        // The public destination's position distinguishes identically named cards.
+        var destination = ToZone.ToString();
+        if ((publicDestination || ownHand && ToZone == ZoneType.Hand) && ArrivedCard is Card { HeldBy: { } held })
+        {
+            var position = held.GetCards().TakeWhile(c => !ReferenceEquals(c, ArrivedCard)).Count() + 1;
+            destination += $" #{position}";
+        }
+        return $"{name} ({(LkiController ?? DepartedCard.Owner)?.Name}, {FromZone} to {destination})";
+    }
+
+    /// <summary>CR 603.10a — the permanent as it last existed on the
+    /// battlefield (counters, damage, status, attachments, power and
+    /// toughness); null when the move was not a battlefield exit through the
+    /// zone service. The card itself has none of this any more (CR 400.7), so a
+    /// leaves / dies condition reads it here: "whenever equipped creature dies"
+    /// finds its Equipment in <c>LastKnown.Attachments</c>.</summary>
     public PermanentState? LastKnown =>
-        Departed is { Zone: ZoneType.Battlefield } && ToZone != ZoneType.Battlefield ? Departed.Status : null;
+        Departed is { Zone: ZoneType.Battlefield } && ToZone != ZoneType.Battlefield ? Departed.Status :
+        LeavesBattlefield && DepartedCard is Permanent live && DepartingObject == live.Ref ? live.LiveState : null;
 
     /// <summary>CR 603.10a — for a move off the battlefield, the permanent that
     /// left (<see cref="Departed"/>; the card's last one for an event no zone
     /// service published). Null when the card has not left the battlefield.</summary>
-    internal ObjectRef? ObjectThatLeft => Departed?.Ref ?? LatestPermanentOfCard?.Ref;
+    internal ObjectRef? ObjectThatLeft => Departed?.Ref ?? (LeavesBattlefield ? DepartingObject : null) ?? LatestPermanentOfCard?.Ref;
 
     private ObjectSnapshot? LatestPermanentOfCard =>
         Card is Card moved ? moved.Memory?.LatestPermanent(moved.Ref.CardId) : null;
@@ -134,8 +165,10 @@ public class CardMovedEvent : GameEvent
     /// <paramref name="attachment"/> attached to the moved permanent as it left?
     /// By the time the move is announced the two are no longer linked.</summary>
     public bool LeftWithAttached(Permanent attachment) =>
-        (LastKnown ?? LatestPermanentOfCard?.Status)?.Attachments.Contains(attachment)
-        ?? ReferenceEquals(attachment.AttachedTo, Card);
+        DepartedCard is Permanent live && DepartingObject == live.Ref
+            ? ReferenceEquals(attachment.AttachedTo, live)
+            : (LastKnown ?? LatestPermanentOfCard?.Status)?.Attachments.Contains(attachment)
+                ?? ReferenceEquals(attachment.AttachedTo, DepartedCard);
 
     /// <summary>"Dies" and leaves-the-battlefield abilities (CR 603.6c, 700.4):
     /// was the object this type when it left the battlefield? Anything else, and a

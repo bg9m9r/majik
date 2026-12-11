@@ -108,6 +108,6 @@ public static class HeartfireHeroFactory
             controller: owner,
             condition: condition,
             effects: new IEffect[] { damage },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
     }
 }

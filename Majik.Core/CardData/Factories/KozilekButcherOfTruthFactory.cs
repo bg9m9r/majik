@@ -60,10 +60,7 @@ namespace Majik.Core.CardData.Factories;
 ///   filtered to <c>e.Card == card &amp;&amp; e.ToZone == Graveyard</c>. The
 ///   "from anywhere" clause means the origin zone is unconstrained — unlike a
 ///   plain dies trigger (<see cref="Triggers.OnDies"/>, battlefield-only) it
-///   matches a graveyard arrival from any zone, so <c>activeZones</c> spans
-///   every zone (the card's <see cref="ICard.Zone"/> has already been stamped
-///   to Graveyard by <see cref="ZoneService"/> before the event publishes;
-///   CR 603.6d — the trigger "looks back in time" at the prior game state).
+///   matches a graveyard arrival from any zone (CR 603.6c).
 ///   On resolution the owner shuffles their graveyard into their library
 ///   (CR 701.20): every graveyard card is moved to the library, then
 ///   <see cref="LibraryShuffle.ShuffleLibrary"/> shuffles + emits the
@@ -193,9 +190,7 @@ public static class KozilekButcherOfTruthFactory
         // CardMovedEvent filtered to ToZone == Graveyard for this card; the
         // origin zone is unconstrained ("from anywhere"), so unlike a plain
         // dies trigger (Triggers.OnDies — battlefield→graveyard only) we do
-        // NOT gate on FromZone. ActiveZones spans every zone because the
-        // card's Zone has already been stamped to Graveyard by ZoneService
-        // before the event publishes (CR 603.6c — read the graveyard object).
+        // NOT gate on FromZone. The ability triggers in the graveyard after the move (CR 603.6c).
         // Recycles the OWNER's graveyard (no chosen
         // target) so there is no TargetRequest.
         // ----------------------------------------------------------------
@@ -227,15 +222,8 @@ public static class KozilekButcherOfTruthFactory
             controller: owner,
             condition: shuffleCondition,
             effects: new IEffect[] { shuffleEffect },
-            // "from anywhere" — the card's Zone is Graveyard at fire time,
-            // but list every zone so the active-zone guard never suppresses a
-            // legitimate graveyard arrival regardless of origin.
-            activeZones: new[]
-            {
-                ZoneType.Library, ZoneType.Hand, ZoneType.Battlefield,
-                ZoneType.Graveyard, ZoneType.Exile, ZoneType.Stack,
-                ZoneType.Command,
-            });
+            // The shuffle ability triggers in the graveyard after the move (CR 603.6c).
+            activeZones: [ZoneType.Graveyard]);
 
         card.AddAbility(shuffleTrigger);
         triggers?.RegisterTriggeredAbility(shuffleTrigger);

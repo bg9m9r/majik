@@ -161,7 +161,7 @@ public static class GoldveinHydraFactory
             // CR 603.10c — a self-naming dies trigger remains observable from
             // the graveyard so the Hydra's OWN death still resolves the
             // Treasures (same posture as HangarbackWalkerFactory's dies trigger).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

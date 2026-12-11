@@ -84,7 +84,7 @@ public static class EnduranceFactory
         // shuffles.
         // ----------------------------------------------------------------
         TriggeredAbility? shuffleTrigger = null;
-        var shuffleCondition = new EventTriggerCondition<CardMovedEvent>(
+        var shuffleCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var shuffleEffect = new Effect(

@@ -120,7 +120,7 @@ public static class GenesisChamberFactory
         // resolve effect to read.
         Player? enteringController = null;
 
-        var entersCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var entersCondition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!e.Card.HasType(CardType.Creature)) return false;

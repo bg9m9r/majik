@@ -41,10 +41,8 @@ namespace Majik.Core.CardData.Factories;
 ///   side; lifegain ALWAYS fires).
 ///
 /// ## Notes
-/// - <b>Self-trigger</b>: Noble's own death triggers its ability
-///   (CR 603.6c — self-naming dies trigger reads LKI just before
-///   leaving the battlefield). v1 keeps activeZones at Battlefield +
-///   Graveyard so the self-death case still resolves correctly.
+/// - The ability sees its own death and other qualifying creatures dying
+///   at the same time, from the battlefield (CR 603.10a).
 /// - <b>Targeting</b>: "target player" is a single-player target
 ///   (CR 115.1); resolver lambda supplies the picked player.
 /// - <b>Identical body math to Blood Artist's trigger</b>: differs only
@@ -149,7 +147,7 @@ public static class FalkenrathNobleFactory
             // the graveyard so Noble's OWN death still resolves the
             // drain/gain.
             interveningIf: null,
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            activeZones: [ZoneType.Battlefield],
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.Player(), BotIntent.Burn, bringsItsPool: true),

@@ -30,19 +30,18 @@ public sealed class ZoneTriggerConditions : Rewrite
             if (name?.TypeArgumentList.Arguments.SingleOrDefault() is not { } eventType
                 || arguments?.Arguments.Count != 1 || arguments.Arguments[0].Expression is not LambdaExpressionSyntax predicate)
                 continue;
-            if (file.RelativePath.EndsWith("/Triggers.cs", StringComparison.Ordinal)) continue;
 
             var typeName = eventType.ToString().Split('.')[^1];
             var builder = typeName switch
             {
                 "PermanentSacrificedEvent" => "OnSacrifice",
-                "CardMovedEvent" => DepartureBuilder(predicate),
+                "CardMovedEvent" => DepartureBuilder(predicate) ?? AfterMove(predicate),
                 _ => null,
             };
             if (builder is null)
             {
-                if (typeName == "CardMovedEvent" && predicate.ToString().Contains("e.FromZone", StringComparison.Ordinal))
-                    file.Skipped(node, "source-zone test does not establish a departure");
+                if (typeName == "CardMovedEvent")
+                    file.Skipped(node, "choose timing from the printed trigger condition");
                 continue;
             }
 
@@ -57,6 +56,11 @@ public sealed class ZoneTriggerConditions : Rewrite
         }
     }
 
+    private static string? AfterMove(LambdaExpressionSyntax predicate) =>
+        predicate.DescendantNodes().OfType<BinaryExpressionSyntax>().Any(test =>
+            test.IsKind(SyntaxKind.EqualsExpression) && test.Left.ToString() == "e.ToZone"
+            && test.Right.ToString() == "ZoneType.Battlefield") ? "AfterZoneChange" : null;
+
     private static string? DepartureBuilder(LambdaExpressionSyntax predicate)
     {
         var tests = predicate.DescendantNodes().OfType<BinaryExpressionSyntax>().ToArray();
@@ -65,6 +69,8 @@ public sealed class ZoneTriggerConditions : Rewrite
         if (battlefield && tests.Any(test => test.IsKind(SyntaxKind.EqualsExpression)
             && test.Left.ToString() == "e.ToZone" && test.Right.ToString() == "ZoneType.Battlefield"))
             return "OnEntersOrLeavesBattlefield";
+        if (!battlefield && tests.Any(test => test.Left.ToString() == "e.ToZone"
+            && test.Right.ToString() == "ZoneType.Battlefield")) return null;
         if (battlefield && graveyard) return "OnLeavesBattlefieldOrGraveyard";
         if (battlefield) return "OnLeavesBattlefield";
         return graveyard ? "OnLeavesGraveyard" : null;

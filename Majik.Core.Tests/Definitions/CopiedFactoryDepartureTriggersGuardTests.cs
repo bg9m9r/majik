@@ -17,6 +17,43 @@ namespace Majik.Core.Tests.Definitions;
 [Trait("Category", "Guard")]
 public sealed class CopiedFactoryDepartureTriggersGuardTests(ITestOutputHelper output)
 {
+    private sealed class UnclassifiedMove : ITriggerCondition
+    {
+        public Type EventType => typeof(CardMovedEvent);
+        public bool Matches(GameEvent occurrence, ITriggeredAbility ability) => true;
+    }
+
+    [Fact]
+    public void AZoneChangeWatcherMustDeclareItsTiming()
+    {
+        using var game = new TestGame();
+        var source = game.Place(game.Alice, "Forest");
+        Assert.Throws<InvalidOperationException>(() => new EventTriggerCondition<CardMovedEvent>((_, _) => true));
+        Assert.Throws<InvalidOperationException>(() => new TriggeredAbility(source, game.Alice, new UnclassifiedMove()));
+    }
+
+    // CR 113.6, 603.6c, 603.10a. Another nontoken creature of the watcher's owner dies.
+    // Bridge explicitly functions in the graveyard. The other four function on the battlefield.
+    [Theory]
+    [InlineData("Aetherworks Marvel", 1, 0)]
+    [InlineData("Blood Artist", 1, 0)]
+    [InlineData("Zulaport Cutthroat", 1, 0)]
+    [InlineData("Falkenrath Noble", 1, 0)]
+    [InlineData("Bridge from Below", 0, 1)]
+    public void WatchersOfOtherObjectsFunctionInTheirPrintedZone(string name, int battlefield, int graveyard)
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        var onField = game.Place(game.Carol, name);
+        var inGrave = game.Place(game.Carol, name, ZoneType.Graveyard);
+        var inHand = game.Place(game.Carol, name, ZoneType.Hand);
+        var other = (Permanent)game.Place(game.Carol, "Grizzly Bears");
+        var fired = game.Record<TriggeredAbilityTriggeredEvent>();
+        game.Leave(other, ZoneType.Graveyard);
+        fired.Count(f => ReferenceEquals(f.Ability.Source, onField)).Should().Be(battlefield);
+        fired.Count(f => ReferenceEquals(f.Ability.Source, inGrave)).Should().Be(graveyard);
+        fired.Count(f => ReferenceEquals(f.Ability.Source, inHand)).Should().Be(0);
+    }
+
     [Theory]
     [InlineData(ZoneType.Graveyard, false)]
     [InlineData(ZoneType.Graveyard, true)]
@@ -40,6 +77,16 @@ public sealed class CopiedFactoryDepartureTriggersGuardTests(ITestOutputHelper o
             {
                 if (!donor.Abilities.OfType<ITriggeredAbility>().Any(t => t.Condition.EventType == typeof(CardMovedEvent)
                     || sacrifice && t.Condition.EventType == typeof(PermanentSacrificedEvent))) continue;
+
+                // CR 113.6. Bridge from Below and Curious Cadaver explicitly watch
+                // from the graveyard. The other factory departure abilities function
+                // on the battlefield, even when their source leaves with the object.
+                var functionalZone = face is "Bridge from Below" or "Curious Cadaver"
+                    ? ZoneType.Graveyard : ZoneType.Battlefield;
+                foreach (var watcher in donor.Abilities.OfType<ITriggeredAbility>()
+                    .Where(t => t.Condition.ZoneTiming == ZoneTriggerTiming.LookBack))
+                    if (!watcher.ActiveZones.SetEquals([functionalZone]))
+                        mismatches.Add($"{face}: expected a departure watcher only in {functionalZone}, got {string.Join(", ", watcher.ActiveZones)}");
 
                 // Give the printed control the same token characteristics as the copy.
                 // Check both against the scenario's expectation, including zero.

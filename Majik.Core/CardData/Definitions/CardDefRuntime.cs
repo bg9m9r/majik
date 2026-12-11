@@ -1128,7 +1128,7 @@ public static class CardDefRuntime
         var youControlOnly = def.YouControlOnly;
         var includeSelf = def.IncludeSelf;
         var subtype = ParseOptionalSubtype(def.Subtype);
-        return new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((e, _) =>
+        return Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (!CurrentTypes.HasType(e.Card, CardType.Creature)) return false;

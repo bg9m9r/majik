@@ -164,7 +164,7 @@ public static class PashalikMonsFactory
             effects: new IEffect[] { pingEffect },
             // CR 603.6c — keep active in the graveyard so Mons' OWN death
             // still resolves the ping.
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard },
+            activeZones: [ZoneType.Battlefield],
             targetRequests: new[]
             {
                 TargetRequest.For(TargetSpec.AnyTarget()),

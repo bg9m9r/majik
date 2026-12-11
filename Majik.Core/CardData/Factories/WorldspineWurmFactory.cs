@@ -61,15 +61,8 @@ namespace Majik.Core.CardData.Factories;
 ///   but narrowed to the single card rather than the whole graveyard.
 ///
 /// ## Active zones
-/// - Dies trigger: Battlefield + Graveyard — <see cref="ZoneService"/> stamps
-///   <c>card.Zone = Graveyard</c> before publishing the
-///   <see cref="CardMovedEvent"/>, so the trigger must still be observable in
-///   the Graveyard zone at evaluation time (same posture as Doomed Traveler /
-///   Aven Fisher / Young Wolf).
-/// - Shuffle trigger: every zone — "from anywhere" means the prior zone is
-///   irrelevant and the card's Zone is already Graveyard at fire time, so we
-///   list every zone so the active-zone guard never suppresses a legitimate
-///   graveyard arrival (mirrors Kozilek).
+/// - The ability triggers from the battlefield immediately before the move (CR 603.10a).
+/// - The shuffle ability triggers in the graveyard after the move (CR 603.6c).
 ///
 /// ## Wiring overloads
 /// - <see cref="Create(Player)"/> — shape only. Trample marker + both
@@ -153,9 +146,7 @@ public static class WorldspineWurmFactory
         //    tokens with trample."
         // "Dies" = Battlefield → Graveyard (CR 700.4), so we gate the
         // CardMovedEvent on FromZone == Battlefield && ToZone == Graveyard.
-        // Active in Battlefield + Graveyard because ZoneService stamps
-        // card.Zone = Graveyard before publishing the event (same posture as
-        // Doomed Traveler / Young Wolf).
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var diesCondition = Triggers.OnLeavesBattlefield(
             (e, _) => ReferenceEquals(e.DepartedCard, abilitySource)
@@ -190,7 +181,7 @@ public static class WorldspineWurmFactory
             controller: owner,
             condition: diesCondition,
             effects: new IEffect[] { diesEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);
@@ -201,9 +192,7 @@ public static class WorldspineWurmFactory
         //    shuffle it into its owner's library."
         // CardMovedEvent filtered to ToZone == Graveyard for this card; the
         // origin zone is unconstrained ("from anywhere"), so unlike the dies
-        // trigger we do NOT gate on FromZone. ActiveZones spans every zone
-        // because the card's Zone has already been stamped to Graveyard by
-        // ZoneService before the event publishes (CR 603.6c — read the graveyard object).
+        // trigger we do NOT gate on FromZone. The ability triggers in the graveyard after the move (CR 603.6c).
         // Unlike Kozilek (which recycles the whole graveyard), this shuffles
         // only the Wurm itself into the OWNER's library.
         // ----------------------------------------------------------------
@@ -235,14 +224,8 @@ public static class WorldspineWurmFactory
             controller: owner,
             condition: shuffleCondition,
             effects: new IEffect[] { shuffleEffect },
-            // "from anywhere" — list every zone so the active-zone guard never
-            // suppresses a legitimate graveyard arrival regardless of origin.
-            activeZones: new[]
-            {
-                ZoneType.Library, ZoneType.Hand, ZoneType.Battlefield,
-                ZoneType.Graveyard, ZoneType.Exile, ZoneType.Stack,
-                ZoneType.Command,
-            });
+            // The shuffle ability triggers in the graveyard after the move (CR 603.6c).
+            activeZones: [ZoneType.Graveyard]);
 
         card.AddAbility(shuffleTrigger);
         triggers?.RegisterTriggeredAbility(shuffleTrigger);

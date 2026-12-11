@@ -1,0 +1,181 @@
+using FluentAssertions;
+using Majik.Core.Abilities;
+using Majik.Core.Cards;
+using Majik.Core.Domain.DomainEvents;
+using Majik.Core.Events;
+using Majik.Core.Effects;
+using Majik.Core.Tokens;
+using Majik.Core.Zones;
+using Majik.TestSupport;
+using Xunit;
+
+namespace Majik.Core.Tests.Effects;
+
+[Trait("Category", "Guard")]
+public sealed class ZoneChangeTimingGamesTests
+{
+    [Fact]
+    public void OneShotDelayedAbilityTriggersOnceWhenTwoCreaturesLeaveTogether()
+    {
+        using var game = new TestGame();
+        var source = game.Place(game.Alice, "Forest");
+        var first = game.Place(game.Alice, "Grizzly Bears");
+        var second = game.Place(game.Bob, "Grizzly Bears");
+        var watched = About.Watching(first, second);
+        var delayed = new DelayedTriggeredAbility(source, game.Alice,
+            Triggers.OnDies(watched), watched);
+        game.Services.Triggers.RegisterDelayed(delayed);
+        game.Script(game.Alice).QueueMode(1);
+        var fired = game.Record<TriggeredAbilityTriggeredEvent>();
+        using (game.Services.Zones.Simultaneously())
+        {
+            game.Services.Zones.MoveCardTo(first, ZoneType.Graveyard);
+            game.Services.Zones.MoveCardTo(second, ZoneType.Graveyard);
+        }
+        var occurrence = fired.Should().ContainSingle(f => ReferenceEquals(f.Ability.Source, source)).Which;
+        occurrence.TriggeringEvent.Should().BeOfType<CardMovedEvent>().Which.DepartedCard.Should().BeSameAs(second);
+        game.Services.Triggers.IsRegistered(delayed).Should().BeFalse();
+    }
+
+    [Fact]
+    public void AGraveyardMarvelCannotWatchTheBattlefield()
+    {
+        using var game = new TestGame();
+        var marvel = game.Place(game.Alice, "Aetherworks Marvel", ZoneType.Graveyard);
+        var bear = game.Place(game.Alice, "Grizzly Bears");
+        var fired = game.Record<TriggeredAbilityTriggeredEvent>();
+        game.Leave((Permanent)bear, ZoneType.Graveyard);
+        fired.Count(f => ReferenceEquals(f.Ability.Source, marvel)).Should().Be(0);
+    }
+
+    [Fact]
+    public void RestInPeaceExilesTheStolenWorldspineTokenWithoutEitherTrigger()
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        game.Place(game.Bob, "Rest in Peace");
+        var wurm = (Permanent)game.Place(game.Bob, "Worldspine Wurm");
+        var token = TokenFactory.CreateCopies(wurm, game.Alice).Single();
+        token.SetController(game.Players[2]);
+        var observer = game.Place(game.Bob, "Forest");
+        var exile = new TriggeredAbility(observer, game.Bob, Triggers.OnLeavesBattlefield((move, _) =>
+            ReferenceEquals(move.DepartedCard, token) && token.Zone == ZoneType.Battlefield && move.ToZone == ZoneType.Exile));
+        game.Services.Triggers.RegisterTriggeredAbility(exile);
+        var moves = game.Record<CardMovedEvent>();
+        var fired = game.Record<TriggeredAbilityTriggeredEvent>();
+        game.Leave(token, ZoneType.Graveyard);
+        fired.Should().ContainSingle(f => ReferenceEquals(f.Ability, exile));
+        moves.Where(m => ReferenceEquals(m.DepartedCard, token)).Select(m => m.ToZone).Should().Equal(ZoneType.Exile);
+        fired.Count(f => ReferenceEquals(f.Ability.Source, token)).Should().Be(0);
+    }
+
+    [Fact]
+    public void ALaterReplacementChangesWhoControlsTheFirstDeparture()
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        var first = game.Place(game.Alice, "Grizzly Bears");
+        var second = game.Place(game.Bob, "Forest");
+        var marvel = game.Place(game.Carol, "Aetherworks Marvel");
+        game.Services.Replacements.Register(new LambdaReplacement<ZoneMoveIntent>(
+            (intent, _) => ReferenceEquals(intent.Card, second) && intent.ToZone == ZoneType.Graveyard,
+            (intent, _) =>
+            {
+                first.SetController(game.Carol);
+                return intent with { ToZone = ZoneType.Exile };
+            }));
+        var fired = game.Record<TriggeredAbilityTriggeredEvent>();
+
+        using (game.Services.Zones.Simultaneously())
+        {
+            game.Services.Zones.MoveCardTo(first, ZoneType.Graveyard);
+            game.Services.Zones.MoveCardTo(second, ZoneType.Graveyard);
+        }
+
+        var occurrence = fired.Should().ContainSingle(f => ReferenceEquals(f.Ability.Source, marvel)).Which;
+        var departure = occurrence.TriggeringEvent.Should().BeOfType<CardMovedEvent>().Which;
+        departure.DepartedCard.Should().BeSameAs(first);
+        departure.LkiController.Should().BeSameAs(game.Carol);
+        second.Zone.Should().Be(ZoneType.Exile);
+    }
+
+    [Fact]
+    public void PeltCollectorComparesBothCreaturesBeforeTheElfLordDies()
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        var player = game.Players[2];
+        var lord = (Permanent)game.Place(player, "Elvish Archdruid");
+        var bear = (Permanent)game.Place(player, "Grizzly Bears");
+        var collector = (Permanent)game.Place(player, "Pelt Collector");
+        collector.GetEffectivePower().Should().Be(2);
+        bear.GetEffectivePower().Should().Be(2);
+        var fired = game.Record<TriggeredAbilityTriggeredEvent>();
+
+        using (game.Services.Zones.Simultaneously())
+        {
+            game.Services.Zones.MoveCardTo(lord, ZoneType.Graveyard);
+            game.Services.Zones.MoveCardTo(bear, ZoneType.Graveyard);
+        }
+
+        collector.GetEffectivePower().Should().Be(1);
+        fired.Where(f => ReferenceEquals(f.Ability.Source, collector) &&
+            f.TriggeringEvent is CardMovedEvent move && ReferenceEquals(move.DepartedCard, bear))
+            .Should().BeEmpty("both creatures had power two immediately before the event (CR 603.10a)");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InterveningIfReadsTheBoostedCreatureBeforeItDiesAndChecksAgainAtResolution(bool removeWitness)
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        var source = game.Place(game.Bob, "Forest");
+        var lord = game.Place(game.Carol, "Elvish Archdruid");
+        var elf = (Permanent)game.Place(game.Carol, "Llanowar Elves");
+        var witness = game.Place(game.Bob, "Island");
+        int resolutions = 0;
+        var watcher = new TriggeredAbility(source, game.Bob,
+            Triggers.OnLeavesBattlefield((move, ability) =>
+            {
+                if (!ReferenceEquals(move.DepartedCard, elf)) return false;
+                ((TriggeredAbility)ability).SetTriggeringObject(elf, elf.Ref);
+                return true;
+            }), effects: [new Effect("Record the firing", () => resolutions++)],
+            interveningIfFor: firing => firing.TriggeringObject is { } named
+                && ObjectViews.CreatureBodyOf(named.Card, named.Object).Power == 2
+                && witness.Zone == ZoneType.Battlefield);
+        game.Services.Triggers.RegisterTriggeredAbility(watcher);
+        var fired = game.Record<TriggeredAbilityTriggeredEvent>();
+        var before = elf.Ref;
+
+        using (game.Services.Zones.Simultaneously())
+        {
+            game.Services.Zones.MoveCardTo(lord, ZoneType.Graveyard);
+            game.Services.Zones.MoveCardTo(elf, ZoneType.Graveyard);
+        }
+        fired.Should().ContainSingle(f => ReferenceEquals(f.Ability.Source, source));
+        watcher.TriggeringObject!.Object.Should().Be(before);
+        if (removeWitness) game.Services.Zones.MoveCardTo(witness, ZoneType.Graveyard);
+        await game.ResolveAsync();
+        resolutions.Should().Be(removeWitness ? 0 : 1);
+    }
+
+    [Fact]
+    public void AStolenBloodArtistSeesEachCreatureThatDiesWithItForItsLastController()
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        var artist = (Permanent)game.Place(game.Alice, "Blood Artist");
+        artist.SetController(game.Carol);
+        var other = game.Place(game.Bob, "Grizzly Bears");
+        var source = artist.Ref;
+        var fired = game.Record<TriggeredAbilityTriggeredEvent>();
+        using (game.Services.Zones.Simultaneously())
+        {
+            game.Services.Zones.MoveCardTo(artist, ZoneType.Graveyard);
+            game.Services.Zones.MoveCardTo(other, ZoneType.Graveyard);
+        }
+
+        var matches = fired.Where(f => ReferenceEquals(f.Ability.Source, artist)).ToArray();
+        matches.Select(f => ((CardMovedEvent)f.TriggeringEvent).DepartedCard).Should().Equal(artist, other);
+        matches.Should().OnlyContain(f => f.Ability.Controller == game.Carol);
+        matches.Select(f => ((TriggeredAbility)f.Ability).SourceObject).Should().OnlyContain(o => o == source);
+    }
+}

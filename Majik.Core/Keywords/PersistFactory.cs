@@ -38,10 +38,7 @@ namespace Majik.Core.Keywords;
 ///        replacement bus rewrites (none today; placeholder symmetry with
 ///        Undying / Modular) apply.
 ///
-/// <c>activeZones</c> is <c>{Battlefield, Graveyard}</c> so the trigger
-/// survives the death zone-move (ZoneService sets the card's zone before
-/// publishing the event, so a Battlefield-only ActiveZones would not match
-/// at evaluation time).
+/// The ability triggers from the battlefield immediately before the move (CR 603.10a).
 /// </summary>
 public static class PersistFactory
 {
@@ -116,7 +113,7 @@ public static class PersistFactory
             condition: Triggers.OnDies(source),
             effects: new IEffect[] { effect },
             interveningIfFor: firing => firing.SourceView(source).Status.Counters.Count(CounterType.MinusOneMinusOne) == 0,
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard }) { KeywordName = "Persist" };
+            activeZones: [ZoneType.Battlefield]) { KeywordName = "Persist" };
 
         source.AddAbility(deathTrigger);
         return deathTrigger;

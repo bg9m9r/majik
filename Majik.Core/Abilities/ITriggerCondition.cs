@@ -7,6 +7,7 @@ internal enum ZoneTriggerTiming
     Ordinary,
     LookBack,
     Arrival,
+    Inapplicable,
 }
 
 /// <summary>
@@ -20,7 +21,14 @@ public interface ITriggerCondition
     /// </summary>
     Type EventType { get; }
 
-    internal ZoneTriggerTiming ZoneTiming => ZoneTriggerTiming.Ordinary;
+    internal ZoneTriggerTiming ZoneTiming => DefaultTiming(EventType);
+
+    internal static ZoneTriggerTiming DefaultTiming(Type eventType)
+    {
+        if (typeof(CardMovedEvent).IsAssignableFrom(eventType) || typeof(PermanentSacrificedEvent).IsAssignableFrom(eventType))
+            throw new InvalidOperationException("A zone-change condition requires an explicit timing builder (CR 603.10a).");
+        return ZoneTriggerTiming.Ordinary;
+    }
 
     internal ZoneTriggerTiming TimingFor(GameEvent e) => ZoneTiming;
 

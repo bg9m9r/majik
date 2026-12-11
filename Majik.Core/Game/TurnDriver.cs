@@ -179,6 +179,8 @@ public sealed class TurnDriver
         _zoneService = zoneService ?? throw new ArgumentNullException(nameof(zoneService));
         _triggerManager = triggerManager ?? throw new ArgumentNullException(nameof(triggerManager));
         _triggerManager.ReturnView = ContextFor;
+        _triggerManager.ChooseOccurrence = (player, options) => ChooseOption(player, options,
+            Decisions.DecisionReason.TriggerOccurrence, "Choose the occurrence that caused the delayed ability to trigger.");
         _stackResolver = stackResolver ?? throw new ArgumentNullException(nameof(stackResolver));
         _sba = stateBasedActions ?? throw new ArgumentNullException(nameof(stateBasedActions));
         _priorityManager = priorityManager ?? throw new ArgumentNullException(nameof(priorityManager));
@@ -205,11 +207,14 @@ public sealed class TurnDriver
     // CR 616.1 — counters are put from synchronous code (effects, costs,
     // damage), so the engine's thread waits for the answer.
     private int ChooseReplacementOrder(Player affected, IReadOnlyList<string> orders) =>
+        ChooseOption(affected, orders, Decisions.DecisionReason.ReplacementOrder, "");
+
+    private int ChooseOption(Player affected, IReadOnlyList<string> orders, Decisions.DecisionReason reason, string prompt) =>
         _agents.TryGetValue(affected, out var agent)
             ? WaitFor(ct => Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
                 new Majik.Core.Decisions.ChooseOption(
                     affected,
-                    new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.ReplacementOrder)
+                    new Majik.Core.Decisions.DecisionContext(reason, prompt)
                     {
                         View = new GameContext(affected, _players, _activePlayerForStepEvents ?? affected,
                             _currentTurnNumber, _currentPhase, _stack),

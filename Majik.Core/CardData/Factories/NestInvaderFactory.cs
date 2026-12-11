@@ -111,7 +111,7 @@ public static class NestInvaderFactory
         // No targets — pure token-creation. Condition is the standard
         // self-scoped battlefield-entry shape (same as Eldrazi Skyspawner).
         // ----------------------------------------------------------------
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbEffect = Effect.WithContext(

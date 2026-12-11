@@ -35,12 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   places it on the stack automatically (mirrors StitchersSupplierFactory's
 ///   two-arg pattern).
 ///
-/// ## Active zones
-/// The dies trigger includes <see cref="ZoneType.Graveyard"/> in its active
-/// zones because <see cref="ZoneService"/> stamps <c>card.Zone = Graveyard</c>
-/// before publishing the <see cref="Majik.Core.Domain.DomainEvents.CardMovedEvent"/>
-/// — the trigger must still be observable at evaluation time (same posture
-/// as Stitcher's Supplier, Young Wolf / Undying, Voice of Resurgence).
+/// The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///
 /// ## Deferred (v1)
 /// - "You may" decision: v1 auto-accepts (draws unconditionally). A future
@@ -90,9 +85,7 @@ public static class AvenFisherFactory
         card.AddAbility(new KeywordAbility("Flying", card, owner));
 
         // CR 603.6c / 700.4 — "When this creature dies, you may draw a card."
-        // "Dies" = Battlefield → Graveyard (CR 700.4). Active zones include
-        // Graveyard so the trigger is still observable after ZoneService
-        // stamps card.Zone = Graveyard before publishing the CardMovedEvent.
+        // "Dies" = Battlefield → Graveyard (CR 700.4). The ability triggers from the battlefield immediately before the move (CR 603.10a).
         var diesEffect = Effect.WithContext(
             $"{CardName} dies: draw a card (you may — v1 auto-accepts)",
             rc =>
@@ -110,11 +103,8 @@ public static class AvenFisherFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            // Battlefield + Graveyard: ZoneService stamps zone BEFORE the
-            // CardMovedEvent fires, so the trigger must be active in both
-            // zones to evaluate correctly (mirrors Stitcher's Supplier /
-            // Young Wolf / Voice of Resurgence).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

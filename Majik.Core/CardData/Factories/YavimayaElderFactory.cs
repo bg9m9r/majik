@@ -36,11 +36,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Dies trigger</b> (CR 603.6c / 700.4): "When this creature dies, you
 ///   may search your library for up to two basic land cards, reveal them, put
 ///   them into your hand, then shuffle." Wired as a
-///   <see cref="TriggeredAbility"/> over <see cref="Triggers.OnDies"/> with
-///   active zones {Battlefield, Graveyard} — ZoneService stamps
-///   card.Zone = Graveyard before publishing the move event, so the trigger
-///   must remain observable in the graveyard (same posture as Doomed
-///   Traveler / Aven Fisher / Wurmcoil Engine). On resolve it tutors up to
+///   <see cref="TriggeredAbility"/> over <see cref="Triggers.OnDies"/> on the battlefield (CR 603.10a). On resolve it tutors up to
 ///   two basic land cards (CR 305.6 — Basic supertype + Land card type) to
 ///   the controller's HAND, consulting the agent twice (each pick may decline;
 ///   "up to two" permits 0..2; "you may" makes the whole search optional, so
@@ -147,11 +143,8 @@ public static class YavimayaElderFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            // Battlefield + Graveyard: ZoneService stamps zone BEFORE the
-            // CardMovedEvent fires, so the trigger must be active in both
-            // zones to evaluate correctly (mirrors Doomed Traveler / Aven
-            // Fisher / Wurmcoil Engine pattern).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

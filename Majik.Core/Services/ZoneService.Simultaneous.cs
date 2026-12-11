@@ -79,7 +79,6 @@ public partial class ZoneService
         ICard Card,
         ZoneType From,
         ZoneMoveIntent Intent,
-        MoveLki Lki,
         IReadOnlyCollection<Player>? FaceDownLookers,
         (Zone Zone, int? Index)? Direct,
         Action<Permanent>? OnEntered,
@@ -97,9 +96,9 @@ public partial class ZoneService
     /// CR 704.3, 603.10a — until the returned scope is disposed, every move made
     /// through this service (<see cref="MoveCard"/>, <see cref="MoveCardTo"/>,
     /// <see cref="MoveCardAsync"/>, <see cref="ExileFaceDown"/>) is part of one
-    /// event: it is offered to the replacement effects and its last known
-    /// information is read at once, and it is made and announced with the others
-    /// when the scope ends. A card already moving in the scope is not moved again
+    /// event. Each move is offered to replacement effects. When the scope ends,
+    /// last known information for every accepted move is read from the same board
+    /// before any of them are made and announced. A card already moving in the scope is not moved again
     /// (the first move stands). A scope opened inside another joins it. Battlefield entries by direct
     /// add or token creation participate in the same event.
     /// </summary>
@@ -227,14 +226,14 @@ public partial class ZoneService
             }
         }
 
-        beforeCommit?.Invoke();
         if (prepared.Length == 1)
         {
-            if (prepared[0] is { } only) CommitAndAnnounce(only);
+            if (prepared[0] is { } only) CommitAndAnnounce(only, beforeCommit);
+            else beforeCommit?.Invoke();
         }
         else
         {
-            using var together = new SimultaneousScope(this, awaited: true);
+            using var together = new SimultaneousScope(this, awaited: true, beforeCommit);
             _simultaneous = together;
             foreach (var entry in prepared)
                 if (entry is { } ready) together.Add(ready);
@@ -322,24 +321,48 @@ public partial class ZoneService
             ? new PermanentSacrificedEvent(moved, sacrificing, lki.WasToken)
             : null;
 
-    /// <summary>CR 603.6, 603.10a — announce moves made at the same time: each
-    /// move, all marked as one event, then the batch itself. One move is
-    /// announced as a move of its own.</summary>
-    private void AnnounceTogether(IReadOnlyList<Announcement> announcements,
-        IReadOnlyDictionary<ITriggeredAbility, TriggerSourceAtMove>? before)
+    private static Announcement Occurrence(PendingMove move) =>
+        Occurrence(move.Card, move.From, move.Intent.ToZone, move.Intent);
+
+    private static Announcement Occurrence(ICard card, ZoneType from, ZoneType to,
+        ZoneMoveIntent? intent = null)
     {
-        foreach (var announcement in announcements) announcement.Moved.TriggersBeforeMove = before;
-        try
+        var lki = CaptureLki(card, from);
+        var moved = new CardMovedEvent(card, from, to, lki.Controller, lki.LeftFaceDownExile)
         {
-            PublishTogether(announcements);
-        }
-        finally
-        {
-            foreach (var announcement in announcements) announcement.Moved.TriggersBeforeMove = null;
-        }
+            Departure = lki.Departure,
+            DepartingObject = (card as Card)?.Ref,
+            RevealedCard = intent is not null && from != to
+                && (card is ManifestedCreature { IsFaceDown: true } && from == ZoneType.Battlefield
+                    || card is Card { BackFaceOf: not null } && to is not (ZoneType.Battlefield or ZoneType.Stack))
+                ? StandsFor(card) : null,
+            LkiCardTypes = lki.Types,
+            LkiSubtypes = lki.Subtypes,
+            LeftFaceDown = lki.LeftFaceDown,
+            CastX = to == ZoneType.Battlefield ? intent?.CastX : null,
+        };
+        var sacrifice = intent is null ? null : SacrificeOf(intent, from, card, lki);
+        if (sacrifice is not null) sacrifice.Move = moved;
+        moved.Sacrifice = sacrifice;
+        return new Announcement(moved, [], sacrifice);
     }
 
-    private void PublishTogether(IReadOnlyList<Announcement> announcements)
+    // CR 603.10a. All replacements, refusals and attachment choices have settled.
+    private void MatchDepartures(IReadOnlyList<Announcement> announcements)
+    {
+        if (announcements.Count == 0) return;
+        if (announcements.Count > 1 || announcements[0].Sacrifice is not null)
+        {
+            var moves = new CardMovedEvent[announcements.Count];
+            for (int i = 0; i < moves.Length; i++) moves[i] = announcements[i].Moved;
+            var batch = new SimultaneousMoves(moves);
+            foreach (var move in moves) move.Simultaneous = batch;
+            Triggers?.MatchDepartures(moves);
+        }
+        else if (Triggers is { } triggers) triggers.MatchDepartures([announcements[0].Moved]);
+    }
+
+    private void AnnounceTogether(IReadOnlyList<Announcement> announcements)
     {
         if (announcements.Count == 0) return;
 
@@ -363,37 +386,44 @@ public partial class ZoneService
         effects?.SyncAbilityGrants();
         if (enteredGame is not null) Keywords.DayboundNightbound.Reconcile(enteredGame);
 
-        // A sacrifice is announced inside the event of its move, so what it
-        // looks back at is that event's game before the move (CR 603.10a):
-        // alone it is an event of one.
-        if (announcements.Count == 1 && announcements[0].Sacrifice is null)
+        // CR 603.6a/c. Every arrival and its grants exist before the first
+        // ordinary predicate runs. Publish each retained match with its actual move.
+        if (Triggers is { } triggers)
         {
-            Announce(announcements[0]);
-            return;
+            foreach (var occurrence in announcements) triggers.RegisterArrival(occurrence.Moved);
+            foreach (var occurrence in announcements) triggers.MatchArrivals(occurrence.Moved, occurrence.Sacrifice);
+            triggers.ChooseDelayedOccurrences(announcements[0].Moved);
         }
 
-        var moved = new CardMovedEvent[announcements.Count];
-        for (var i = 0; i < moved.Length; i++) moved[i] = announcements[i].Moved;
-        var batch = new SimultaneousMoves(moved);
-        foreach (var e in moved) e.Simultaneous = batch;
-        foreach (var announcement in announcements) Announce(announcement);
-        // CR 701.21a — each sacrifice, after every move of the event has been
-        // announced and before the event is closed, so the abilities of the
-        // permanents that left (a Mayhem Devil sacrificed with the rest) still
-        // look back at it.
-        foreach (var announcement in announcements)
+        try
         {
-            if (announcement.Sacrifice is not { } sacrifice) continue;
-            sacrifice.Move = announcement.Moved;
-            _eventBus?.Publish(sacrifice);
+            foreach (var announcement in announcements) Announce(announcement);
+            // CR 701.21a — each sacrifice, after every move of the event has been
+            // announced and before the event is closed, so the abilities of the
+            // permanents that left (a Mayhem Devil sacrificed with the rest) still
+            // look back at it.
+            foreach (var announcement in announcements)
+            {
+                if (announcement.Sacrifice is not { } sacrifice) continue;
+                _eventBus?.Publish(sacrifice);
+            }
+            if (announcements[0].Moved.Simultaneous is { } batch)
+                _eventBus?.Publish(new CardsMovedTogetherEvent(batch));
         }
-        _eventBus?.Publish(new CardsMovedTogetherEvent(batch));
+        finally
+        {
+            foreach (var announcement in announcements)
+            {
+                announcement.Moved.Matches = null;
+                announcement.Moved.MatchedBy = null;
+            }
+        }
     }
 
     /// <summary>The moves of one simultaneous event, made when it is disposed.</summary>
     // Its moves are all awaited (prepared before it opened) or all synchronous, never both:
     // a synchronous move would not be in the choices the awaited ones were prepared with.
-    private sealed class SimultaneousScope(ZoneService zones, bool awaited) : IDisposable
+    private sealed class SimultaneousScope(ZoneService zones, bool awaited, Action? beforeCommit = null) : IDisposable
     {
         private readonly List<PendingMove> _moves = new();
         private readonly HashSet<ICard> _moving = new(ReferenceEqualityComparer.Instance);
@@ -452,7 +482,6 @@ public partial class ZoneService
             zones._simultaneous = null;
 
             var made = new List<Announcement>(_moves.Count);
-            IReadOnlyDictionary<ITriggeredAbility, TriggerSourceAtMove>? before;
             var entering = false;
             foreach (var m in _moves) entering |= m.Intent.ToZone == ZoneType.Battlefield;
             // CR 613.7m — objects that enter together are stamped in APNAP order.
@@ -488,14 +517,19 @@ public partial class ZoneService
                 }
                 // Rule 303.4f. Battlefield registrations may inspect a different entrant.
                 // Finish every placement and attachment before releasing entry observers.
-                before = prepared.Count != 0 ? zones.Triggers?.ReadBeforeMove() : null;
+                foreach (var move in _moves)
+                    if (prepared.TryGetValue(move.Card, out var ready)) made.Add(Occurrence(ready.Move));
+                zones.MatchDepartures(made);
+                beforeCommit?.Invoke();
+                int index = 0;
                 List<PendingMove>? entries = null;
                 foreach (var move in _moves)
                 {
                     if (!prepared.TryGetValue(move.Card, out var ready)) continue;
                     var enters = ready.Move.Intent.ToZone == ZoneType.Battlefield
                         && move.From != ZoneType.Battlefield && move.Card is Card;
-                    made.Add(zones.Commit(ready, deferEntryNotification: enters));
+                    made[index] = zones.Commit(ready, made[index], deferEntryNotification: enters);
+                    index++;
                     if (enters) (entries ??= []).Add(ready.Move);
                 }
                 if (entries is not null)
@@ -506,7 +540,7 @@ public partial class ZoneService
                     }
             }
 
-            zones.AnnounceTogether(made, before);
+            zones.AnnounceTogether(made);
             if (_after is null) return;
             foreach (var after in _after) after();
         }

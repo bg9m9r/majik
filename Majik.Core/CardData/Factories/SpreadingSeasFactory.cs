@@ -108,7 +108,7 @@ public static class SpreadingSeasFactory
         }
 
         // ETB draw trigger: "When this Aura enters, draw a card."
-        var drawCondition = new EventTriggerCondition<CardMovedEvent>(
+        var drawCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var drawEffect = new Effect(

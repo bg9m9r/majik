@@ -132,7 +132,7 @@ public static class SamwiseGamgeeFactory
         // the printed "nontoken" filter (CR 111.1 — a token is a Permanent
         // with IsToken set; exclude it).
         // ----------------------------------------------------------------
-        var foodTriggerCondition = new EventTriggerCondition<CardMovedEvent>(
+        var foodTriggerCondition = Triggers.AfterZoneChange(
             (e, _) =>
             {
                 if (e.ToZone != ZoneType.Battlefield) return false;

@@ -39,9 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///   When <paramref name="triggers"/> is supplied, the trigger is
 ///   registered with TriggerManager; otherwise the trigger is attached
 ///   to the card shape only (suitable for unit tests invoking the effect
-///   directly). The activeZones include Battlefield + Graveyard so the
-///   trigger still matches after ZoneService stamps Zone = Graveyard
-///   before publishing the event.
+///   directly). The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>"You may" prompt for {B} payment</b>: v1 auto-accepts payment when
@@ -175,10 +173,7 @@ public static class NihilSpellbombFactory
         // Fires on a Battlefield → Graveyard CardMovedEvent matching
         // this specific card. v1 auto-pays {B} when the controller's
         // mana pool can cover it; draws one card on success.
-        // activeZones includes both Battlefield and Graveyard so the
-        // trigger is still evaluated after ZoneService stamps the card's
-        // zone to Graveyard before publishing (mirrors WurmcoilEngine /
-        // Undying pattern).
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var diesEffect = new Effect(
             "Nihil Spellbomb: may pay {B} to draw a card",
@@ -202,10 +197,8 @@ public static class NihilSpellbombFactory
             controller: owner,
             condition: Triggers.OnDies(spellbomb),
             effects: new IEffect[] { diesEffect },
-            // activeZones: Battlefield + Graveyard so the trigger still
-            // matches after ZoneService stamps Zone = Graveyard before
-            // publishing (mirrors Wurmcoil Engine / Undying pattern).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield]);
 
         spellbomb.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

@@ -70,8 +70,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>Dies → return as an enchantment (CR 603.4, 603.10a, 205.1a, 613.1d)</b>:
 ///   a <see cref="TriggeredAbility"/> over <see cref="Triggers.OnDiesAsACreature"/>,
-///   which reads the type the card had as it left, with
-///   <c>activeZones = {Battlefield, Graveyard}</c>. On resolution the card
+///   which reads the type the card had immediately before it left (CR 603.10a). On resolution the card
 ///   returns under its owner's control and <see cref="TypeEffects.NotACreature"/>
 ///   is registered on the object it returned as: it ends when that object leaves
 ///   (CR 400.7), and a death as an enchantment returns nothing.
@@ -159,7 +158,7 @@ public static class EnduringInnocenceFactory
         // resolution so an unresolved trigger leaving the stack doesn't lock
         // the ability for the turn.
         // ----------------------------------------------------------------
-        var drawCondition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
+        var drawCondition = new BatchedTriggerCondition(Triggers.AfterZoneChange((e, _) =>
         {
             if (firedThisTurn) return false;
             if (e.ToZone != ZoneType.Battlefield) return false;
@@ -168,7 +167,7 @@ public static class EnduringInnocenceFactory
             if (ReferenceEquals(e.Card, abilitySource)) return false; // CR 109.5 — "other"
             if (e.Card is not Creature entering) return false;
             return entering.BasePower <= MaxTriggeringPower;
-        });
+        }));
 
         var drawTrigger = new TriggeredAbility(
             source: card,
@@ -218,7 +217,7 @@ public static class EnduringInnocenceFactory
                             ReturnAsEnchantment(abilitySource, ResolvingGame.Zones(rc, zoneService), ResolvingGame.Effects(rc, continuousEffects));
                     }),
             },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);
 

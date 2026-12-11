@@ -1,1 +1,1 @@
-source-zone test does not establish a departure
+choose timing from the printed trigger condition

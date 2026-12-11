@@ -161,7 +161,7 @@ public static class GlaringFleshrakerFactory
         // Epicure shape). The self-made Eldrazi Spawn tokens are colorless
         // creatures, so they feed this trigger.
         // ----------------------------------------------------------------
-        var colorlessEntersCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var colorlessEntersCondition = Triggers.AfterZoneChange((e, _) =>
             e.ToZone == ZoneType.Battlefield
             && e.Card.HasType(CardType.Creature)
             && !ReferenceEquals(e.Card, abilitySource)

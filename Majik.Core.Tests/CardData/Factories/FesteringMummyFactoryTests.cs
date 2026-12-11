@@ -83,7 +83,7 @@ public class FesteringMummyFactoryTests
     }
 
     [Fact]
-    public void FesteringMummy_DiesTrigger_ActiveZones_IncludeBattlefieldAndGraveyard()
+    public void FesteringMummy_DiesTrigger_FunctionsOnTheBattlefield()
     {
         // The trigger source is Festering Mummy itself; at resolution time its
         // zone is Graveyard (it just died). active-zones must include Graveyard
@@ -93,7 +93,7 @@ public class FesteringMummyFactoryTests
         var trigger = c.Abilities.OfType<TriggeredAbility>().Single();
 
         trigger.ActiveZones.Should().Contain(ZoneType.Battlefield);
-        trigger.ActiveZones.Should().Contain(ZoneType.Graveyard);
+        trigger.ActiveZones.Should().NotContain(ZoneType.Graveyard);
     }
 
     // -------------------------------------------------------------------------

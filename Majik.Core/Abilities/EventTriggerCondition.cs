@@ -19,7 +19,7 @@ public sealed class EventTriggerCondition<TEvent> : ITriggerCondition
         _timingFor is not null && e is TEvent typed ? _timingFor(typed) : _timing;
 
     public EventTriggerCondition(Func<TEvent, ITriggeredAbility, bool> predicate)
-        : this(predicate, ZoneTriggerTiming.Ordinary)
+        : this(predicate, ITriggerCondition.DefaultTiming(typeof(TEvent)))
     {
     }
 

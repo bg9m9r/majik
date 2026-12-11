@@ -69,7 +69,7 @@ public sealed class ZoneServiceLookBackTests
         var leaver = _game.Place(Alice, "Memnite", ZoneType.Graveyard);
         var stayer = _game.Place(Alice, "Ornithopter", ZoneType.Graveyard);
         var entering = _game.Place(Alice, "Grizzly Bears", ZoneType.Graveyard);
-        var entersFromAGraveyard = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var entersFromAGraveyard = Triggers.AfterZoneChange((e, _) =>
             e.FromZone == ZoneType.Graveyard && e.ToZone == ZoneType.Battlefield && ReferenceEquals(e.Card, entering));
         var leaverSees = Watcher(leaver, entersFromAGraveyard, ZoneType.Graveyard);
         var stayerSees = Watcher(stayer, entersFromAGraveyard, ZoneType.Graveyard);

@@ -54,7 +54,7 @@ public class PutridGoblinTests
         persist.TargetRequests.Should().BeEmpty("Persist declares no targets");
         // Persist trigger has Graveyard in ActiveZones (Undying-shape) so it
         // survives the death zone-move.
-        persist.ActiveZones.Should().Contain(ZoneType.Graveyard);
+        persist.ActiveZones.Should().NotContain(ZoneType.Graveyard);
 
         // The "Persist" keyword marker is present for inspectors / tooltips.
         goblin.Abilities.OfType<KeywordAbility>()

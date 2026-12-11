@@ -179,7 +179,7 @@ public static class SimulacrumSynthesizerFactory
         //     ("you control" — CR 109.5).
         //   - The entering card's mana value is >= 3 (CR 202.3).
         // ----------------------------------------------------------------
-        var tokenCondition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var tokenCondition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (ReferenceEquals(e.Card, abilitySource)) return false; // "another"

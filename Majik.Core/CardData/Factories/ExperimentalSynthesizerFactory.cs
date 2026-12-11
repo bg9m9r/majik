@@ -43,11 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (<see cref="Card.GrantRuntimeExileCast"/>) so the controller may play
 ///   it until end of turn (CR 118.9) — the same impulse-draw primitive as
 ///   <see cref="EmberheartChallengerFactory"/> / <see cref="LightUpTheStageFactory"/>,
-///   with an "until end of turn" duration (a single Cleanup, CR 514.2). The
-///   trigger stays active in the graveyard (<see cref="ZoneType.Graveyard"/>)
-///   so the LEAVES half still resolves after the artifact is gone — same
-///   posture as <see cref="PashalikMonsFactory"/>'s self-dies trigger
-///   (CR 603.6d — leaves-the-battlefield triggers look back in time).
+///   with an "until end of turn" duration (a single Cleanup, CR 514.2). The leave is matched on the battlefield (CR 603.10a).
 /// - <b>{2}{R}, Sacrifice this artifact: create a 2/2 white Samurai token
 ///   with vigilance. Activate only as a sorcery.</b> — one
 ///   <see cref="ActivatedAbility"/> (CR 602.1) with a
@@ -176,7 +172,7 @@ public static class ExperimentalSynthesizerFactory
             // CR 603.6d — keep active in the graveyard so the LEAVES half
             // still resolves after the artifact has left the battlefield
             // (e.g. sacrificed to its own activated ability).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(entersOrLeavesTrigger);
         triggers?.RegisterTriggeredAbility(entersOrLeavesTrigger);

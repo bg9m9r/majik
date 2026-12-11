@@ -52,10 +52,7 @@ namespace Majik.Core.CardData.Factories;
 ///       (printed "an opponent controls"). Matches by Controller, not
 ///       Owner, so Threaten / Act of Treason-style temporary control
 ///       changes route correctly per CR 109.5.
-///   ActiveZones = {Battlefield, Graveyard} so the trigger still matches
-///   after <see cref="ZoneService"/> has stamped the card's Zone =
-///   Graveyard before publishing the <see cref="CardMovedEvent"/>
-///   (mirrors the Wurmcoil Engine / Matter Reshaper posture).
+///   The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///
 /// - <b>Resolution</b>: exile the just-died creature (move from its
 ///   owner's graveyard to its owner's exile zone) and create a 2/2
@@ -153,18 +150,8 @@ public static class KalitasTraitorOfGhetFactory
         // resolve body re-routes the card to exile and creates the
         // Zombie under Kalitas's controller.
         //
-        // ActiveZones = {Battlefield, Graveyard} — mirrors the
-        // Matter Reshaper / Wurmcoil posture; the trigger's zone-guard
-        // must still match after ZoneService has stamped Zone =
-        // Graveyard before publishing the CardMovedEvent (CR 603.6d
-        // "looks back").
+        // The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
-        // Capture the dying card for the resolve body so we can re-route
-        // it from graveyard → exile after the trigger goes on the stack.
-        // Boxed in a single-element array so the closure can rebind it
-        // (mirrors EidolonOfTheGreatRevel's pending-caster pattern).
-        var pendingDying = new ICard?[] { null };
-
         var diesCondition = Triggers.OnLeavesBattlefield((e, ability) =>
         {
             // Battlefield → Graveyard.
@@ -183,7 +170,7 @@ public static class KalitasTraitorOfGhetFactory
             if (ReferenceEquals(e.DepartedCard, abilitySource)) return false; // not an opponent's creature
             if (ReferenceEquals(e.LkiController, Triggers.You(ability, owner))) return false; // CR 603.2, 109.5, 603.10a
 
-            pendingDying[0] = e.ArrivedCard;
+            if (e.ArrivedCard is Card named) (ability as TriggeredAbility)?.SetTriggeringObject(named);
             return true;
         });
 
@@ -192,8 +179,7 @@ public static class KalitasTraitorOfGhetFactory
             rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
-                var dying = pendingDying[0];
-                pendingDying[0] = null;
+                var dying = rc.TriggeringObject?.Card;
 
                 // Exile step — gate on the card still being in its
                 // owner's graveyard (CR 608.2 — "do as much as you can").
@@ -201,7 +187,7 @@ public static class KalitasTraitorOfGhetFactory
                 {
                     var dyingOwner = dying.Owner;
                     if (dyingOwner != null
-                        && dying.Zone == ZoneType.Graveyard
+                        && rc.TriggeringCardIsStillThatCard(dying, ZoneType.Graveyard)
                         && dyingOwner.Zones.Graveyard.GetCards().Contains(dying))
                     {
                         if (zoneServiceInPlay != null)
@@ -239,13 +225,13 @@ public static class KalitasTraitorOfGhetFactory
             controller: owner,
             condition: diesCondition,
             effects: new IEffect[] { diesEffect },
-            // ActiveZones = Battlefield + Graveyard (Wurmcoil posture).
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
             // Kalitas itself lives on the battlefield; the trigger
             // observes opponent-creature deaths so the source's own
             // zone state isn't directly tested, but the wider zone set
             // keeps the registration consistent with the rest of the
             // dies-trigger family (Matter Reshaper, Wurmcoil Engine).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

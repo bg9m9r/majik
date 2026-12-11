@@ -272,6 +272,7 @@ public static class ThievesGuildEnforcerFactory
         /// attack arm is checked in <see cref="Matches"/> regardless.
         /// </summary>
         public Type EventType => typeof(CardMovedEvent);
+        ZoneTriggerTiming ITriggerCondition.ZoneTiming => ZoneTriggerTiming.Ordinary;
 
         public bool Matches(GameEvent e, ITriggeredAbility ability)
         {

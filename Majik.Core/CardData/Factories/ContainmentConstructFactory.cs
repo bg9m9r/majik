@@ -152,7 +152,7 @@ public static class ContainmentConstructFactory
         // ----------------------------------------------------------------
         ICard? capturedDiscard = null;
 
-        var discardCondition = new EventTriggerCondition<CardMovedEvent>((e, ability) =>
+        var discardCondition = Triggers.AfterZoneChange((e, ability) =>
         {
             if (e.FromZone != ZoneType.Hand) return false;
             if (e.ToZone != ZoneType.Graveyard) return false;

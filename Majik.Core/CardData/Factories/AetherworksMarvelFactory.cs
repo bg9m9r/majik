@@ -57,10 +57,7 @@ namespace Majik.Core.CardData.Factories;
 ///   the trigger fires once (LKI controller match), nets the controller
 ///   one final energy, then Marvel sits in the graveyard inert. Same
 ///   posture as Bridge from Below's self-inclusive trigger.
-/// - The trigger's <c>activeZones</c> spans Battlefield + Graveyard so
-///   the self-death case still fires after Marvel has already moved
-///   (mirrors <see cref="NihilSpellbombFactory"/>'s sacrifice trigger
-///   reading from the graveyard).
+/// - The ability triggers from the battlefield immediately before the move (CR 603.10a).
 ///
 /// ## Deferred (v1 gaps)
 ///
@@ -137,9 +134,7 @@ public static class AetherworksMarvelFactory
         //   - Card.Controller == Marvel's controller (CR 603.10b — LKI
         //     at the moment of the zone change)
         //
-        // Includes Marvel's own death (no "another" rider). The
-        // activeZones span Battlefield + Graveyard so the self-death
-        // case fires after Marvel has already transitioned.
+        // Includes Marvel's own death (no "another" rider). The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var deathCondition = Triggers.OnLeavesBattlefield(
             (e, ability) =>
@@ -166,7 +161,7 @@ public static class AetherworksMarvelFactory
             controller: owner,
             condition: deathCondition,
             effects: new IEffect[] { deathEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(deathTrigger);
 

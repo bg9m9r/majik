@@ -92,7 +92,7 @@ public static class UpTheBeanstalkFactory
         }
 
         // Trigger 1: "When Up the Beanstalk enters, draw a card." (CR 603.6a)
-        var etbCondition = new EventTriggerCondition<CardMovedEvent>(
+        var etbCondition = Triggers.AfterZoneChange(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
         var etbDrawEffect = new Effect(

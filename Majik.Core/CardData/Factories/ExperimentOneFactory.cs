@@ -164,7 +164,7 @@ public static class ExperimentOneFactory
         var evolveTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
-            condition: new EventTriggerCondition<CardMovedEvent>(static (e, ability) =>
+            condition: Triggers.AfterZoneChange(static (e, ability) =>
             {
                 if (ability is not TriggeredAbility { Source: Permanent source } trigger
                     || e.ToZone != ZoneType.Battlefield || e.ArrivedCard is not Permanent entering

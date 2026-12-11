@@ -147,16 +147,14 @@ public static class CarrotCakeFactory
         // Sacrifice trigger (CR 603.1 / CR 701.16) — "and when you sacrifice
         // it, create a 1/1 white Rabbit creature token and scry 1."
         // Fires on a PermanentSacrificedEvent for THIS card sacrificed by its
-        // controller. ActiveZones is Graveyard because by the time the event
-        // publishes the Cake has already left the battlefield for the graveyard
-        // (CR 701.16a) — the trigger must still be registered to observe it.
+        // controller. The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var sacTrigger = new TriggeredAbility(
             source: card,
             controller: owner,
             condition: OnYouSacrificeThis(card),
             effects: new IEffect[] { BuildEnterOrSacrificeEffect(card, zoneService) },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
         card.AddAbility(sacTrigger);
         triggers?.RegisterTriggeredAbility(sacTrigger);
 

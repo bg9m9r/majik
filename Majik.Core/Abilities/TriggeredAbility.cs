@@ -494,6 +494,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         Source = source ?? throw new ArgumentNullException(nameof(source));
         _builtFor = controller ?? throw new ArgumentNullException(nameof(controller));
         Condition = condition ?? throw new ArgumentNullException(nameof(condition));
+        _ = Condition.ZoneTiming; // Reject an unclassified zone-change condition at construction.
         ActiveWhen = activeWhen;
 
         // PLAN 08 — per-game deterministic id. Reseeded from the ambient

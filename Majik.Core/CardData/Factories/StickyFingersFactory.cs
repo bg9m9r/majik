@@ -226,7 +226,7 @@ public static class StickyFingersFactory
             // the bearer's move event fires) and Graveyard (self-death edge —
             // the aura may already be heading to the graveyard with its bearer).
             effects: new IEffect[] { drawEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

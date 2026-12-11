@@ -190,9 +190,7 @@ public static class UnstoppableSlasherFactory
             condition: condition,
             effects: new IEffect[] { returnEffect },
             interveningIfFor: firing => !firing.SourceView(card).Status.Counters.HasAny,
-            // {Battlefield, Graveyard} so SyncCardRegistration keeps the trigger
-            // registered after the move and IsTriggered's zone-guard passes with
-            // the creature in the graveyard (same posture as UndyingFactory).
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            // The ability triggers from the battlefield immediately before the move (CR 603.10a).
+            activeZones: [ZoneType.Battlefield]);
     }
 }

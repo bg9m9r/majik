@@ -97,9 +97,7 @@ public static class ConclaveMentorFactory
         // ----------------------------------------------------------------
         // Dies triggered ability — CR 603.6c / 700.4.
         //   "When this creature dies, you gain life equal to its power."
-        // Power is read as the trigger resolves (CR 603.10a). Active in
-        // Battlefield + Graveyard: ZoneService stamps the zone before
-        // publishing the CardMovedEvent (mirrors Filigree Familiar).
+        // Power is read as the trigger resolves (CR 603.10a). The ability triggers from the battlefield immediately before the move (CR 603.10a).
         // ----------------------------------------------------------------
         var diesEffect = Effect.WithContext(
             $"{CardName} dies: gain life equal to its power",
@@ -118,7 +116,7 @@ public static class ConclaveMentorFactory
             controller: owner,
             condition: Triggers.OnDies(card),
             effects: new IEffect[] { diesEffect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
 
         card.AddAbility(diesTrigger);
         triggers?.RegisterTriggeredAbility(diesTrigger);

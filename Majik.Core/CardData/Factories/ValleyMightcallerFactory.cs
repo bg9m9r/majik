@@ -113,7 +113,7 @@ public static class ValleyMightcallerFactory
         //   * the entering card is a creature with one of the four subtypes,
         //   * its controller is this card's controller ("you control"),
         //   * it is NOT Mightcaller herself ("another").
-        var condition = new EventTriggerCondition<CardMovedEvent>((e, _) =>
+        var condition = Triggers.AfterZoneChange((e, _) =>
         {
             if (e.ToZone != ZoneType.Battlefield) return false;
             if (ReferenceEquals(e.Card, card)) return false; // "another"

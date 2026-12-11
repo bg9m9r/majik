@@ -64,9 +64,7 @@ namespace Majik.Core.CardData.Factories;
 ///         <see cref="Majik.Core.Effects.AbilityEffects"/> grant on the target creature's
 ///         <see cref="Creature.ActiveEffects"/> that adds a
 ///         <see cref="TriggeredAbility"/> over <see cref="Triggers.OnDies"/>
-///         (the same Battlefield → Graveyard self condition +
-///         <c>activeZones = {Battlefield, Graveyard}</c> shape proven by
-///         <see cref="Majik.Core.Keywords.PersistFactory"/>). On the
+///         (the same Battlefield → Graveyard self condition, CR 603.10a). On the
 ///         trigger's resolution the creature is returned from the graveyard
 ///         to the battlefield <b>tapped</b> under its owner's control
 ///         (CR 701.20 — not a -1/-1 counter, so it is NOT Persist).</item>
@@ -80,8 +78,7 @@ namespace Majik.Core.CardData.Factories;
 /// control" trigger with no counter — so the grant uses
 /// <see cref="Majik.Core.Effects.AbilityEffects"/> grant (expiresAtEndOfTurn) rather than
 /// <see cref="Majik.Core.Keywords.PersistFactory"/>, but reuses Persist's
-/// validated death-trigger wiring (OnDies + {Battlefield, Graveyard}
-/// active zones so the trigger survives the death zone-move).
+/// validated death-trigger wiring (OnDies).
 ///
 /// ## Deferred (v1 gaps)
 ///
@@ -98,7 +95,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## References
 ///
 /// - <see cref="Majik.Core.Keywords.PersistFactory"/> — the death-trigger
-///   wiring this factory mirrors (OnDies + dual active zones + graveyard →
+///   wiring this factory mirrors (OnDies and a graveyard →
 ///   battlefield return body).
 /// - <see cref="ApostlesBlessingFactory"/> — EOT <see cref="Majik.Core.Effects.AbilityEffects"/> grant
 ///   registered on a target creature's <see cref="Creature.ActiveEffects"/>.
@@ -244,10 +241,7 @@ public static class MalakirRebirthFactory
     ///
     /// Mirrors <see cref="Majik.Core.Keywords.PersistFactory"/>'s validated
     /// death-trigger shape: <see cref="Triggers.OnDies"/> (Battlefield →
-    /// Graveyard self) with <c>activeZones = {Battlefield, Graveyard}</c> so
-    /// the trigger survives the death zone-move (ZoneService sets the card's
-    /// zone before publishing the event, so a Battlefield-only active-zone
-    /// set would not match at evaluation time).
+    /// Graveyard self), matched before the move (CR 603.10a).
     ///
     /// Differences from Persist (CR 702.79): no -1/-1 counter, returns under
     /// the OWNER's control (CR 109.5 / the printed "its owner's control"),
@@ -284,7 +278,7 @@ public static class MalakirRebirthFactory
             controller: controller,
             condition: Triggers.OnDies(creature),
             effects: new IEffect[] { effect },
-            activeZones: new[] { ZoneType.Battlefield, ZoneType.Graveyard });
+            activeZones: [ZoneType.Battlefield]);
     }
 
     /// <summary>

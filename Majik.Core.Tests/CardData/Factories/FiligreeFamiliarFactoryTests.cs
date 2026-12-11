@@ -114,5 +114,5 @@ public class FiligreeFamiliarFactoryTests
     // The ETB trigger is the one active in Battlefield only; the dies trigger
     // is active in Battlefield + Graveyard. Disambiguate by active zones.
     private static bool IsEtb(TriggeredAbility t) =>
-        !t.ActiveZones.Contains(ZoneType.Graveyard);
+        t.Condition.ZoneTiming == ZoneTriggerTiming.Ordinary;
 }

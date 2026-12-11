@@ -168,14 +168,14 @@ public static class CaretakersTalentFactory
         // ----------------------------------------------------------------
         var firedThisTurn = false;
 
-        var drawCondition = BatchedTriggerCondition.On<CardMovedEvent>((e, _) =>
+        var drawCondition = new BatchedTriggerCondition(Triggers.AfterZoneChange((e, _) =>
         {
             if (firedThisTurn) return false;                         // CR 603.2c — once each turn
             if (e.ToZone != ZoneType.Battlefield) return false;     // entering the battlefield
             if (e.Card is not Permanent perm || !perm.IsToken) return false; // CR 111 — a token
             // CR 603.1 "you control" — the post-ETB controller is the correct read.
             return ReferenceEquals(e.Card.Controller, abilitySource.Controller ?? owner);
-        });
+        }));
 
         var drawTrigger = new TriggeredAbility(
             source: card,

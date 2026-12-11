@@ -31,6 +31,7 @@ public class TriggerManager
 {
     private readonly HashSet<ITriggeredAbility> _abilities = new();
     private readonly HashSet<ITriggeredAbility> _lookBack = new();
+    private ITriggeredAbility[]? _lookBackSnapshot;
 
     /// <summary>Registered triggered abilities (the card-build double-registration
     /// guard compares counts, #3654 stage 1).</summary>
@@ -92,6 +93,7 @@ public class TriggerManager
     {
         _stack = stack ?? throw new ArgumentNullException(nameof(stack));
         _eventBus = eventBus;
+        if (eventBus is EventBus bus) bus.ZoneTriggers = this;
 
         if (_eventBus != null)
         {
@@ -159,9 +161,10 @@ public class TriggerManager
     /// <summary>Add to the registered set, marking the snapshot dirty if membership changed.</summary>
     private void AddAbility(ITriggeredAbility ability)
     {
+        var timing = ability.Condition.ZoneTiming;
         if (!_abilities.Add(ability)) return;
         _abilitiesDirty = true;
-        if (ability.Condition.ZoneTiming == ZoneTriggerTiming.LookBack) _lookBack.Add(ability);
+        if (timing == ZoneTriggerTiming.LookBack && _lookBack.Add(ability)) _lookBackSnapshot = null;
         if (ability.Condition is IAbilityTriggeredCondition) _onAnotherTriggering++;
     }
 
@@ -171,7 +174,7 @@ public class TriggerManager
         if (_abilities.Remove(ability))
         {
             _abilitiesDirty = true;
-            if (ability.Condition.ZoneTiming == ZoneTriggerTiming.LookBack) _lookBack.Remove(ability);
+            if (_lookBack.Remove(ability)) _lookBackSnapshot = null;
             if (ability.Condition is IAbilityTriggeredCondition) _onAnotherTriggering--;
             return true;
         }
@@ -377,7 +380,7 @@ public class TriggerManager
     /// already: that is on its way to the stack and does not depend on its source.
     /// A leaves-the-battlefield ability still looks back at the move that took its
     /// bearer away, through the bearer's last known information
-    /// (<see cref="WithLookBack"/>).
+    /// before the event (CR 603.10a).
     /// </summary>
     internal void RetireTriggeredAbility(ITriggeredAbility ability) => RemoveAbility(ability);
 
@@ -433,25 +436,15 @@ public class TriggerManager
             return;
         }
 
-        // Capture the snapshot BEFORE the loop. A mid-loop register/unregister
-        // marks the snapshot dirty for the next event but does not affect this
-        // iteration (matches the old `_abilities.ToList()` per-call copy).
-        var snapshot = AbilitiesSnapshot();
-        var before = gameEvent switch
+        var move = gameEvent is PermanentSacrificedEvent sacrifice ? sacrifice.Move : gameEvent as CardMovedEvent;
+        if (move is not null && ReferenceEquals(move.MatchedBy, this))
         {
-            CardMovedEvent moved => moved.TriggersBeforeMove,
-            PermanentSacrificedEvent sacrifice => sacrifice.Move?.TriggersBeforeMove,
-            _ => null,
-        };
-        if (before is { Count: > 0 })
-        {
-            List<ITriggeredAbility>? withdrawn = null;
-            foreach (var ability in before.Keys)
-                if (!_abilities.Contains(ability) && ability.Condition.EventType.IsInstanceOfType(gameEvent)
-                    && ability.Condition.TimingFor(gameEvent) == ZoneTriggerTiming.LookBack)
-                    (withdrawn ??= []).Add(ability);
-            if (withdrawn is not null) snapshot = [.. snapshot, .. withdrawn];
+            if (move.Matches is { } matches)
+                foreach (var match in matches)
+                    if (ReferenceEquals(match.Event, gameEvent)) PublishMatch(match, zoneMatch: true);
+            return;
         }
+        var snapshot = AbilitiesSnapshot();
         // CR 310.11b — a Siege's intrinsic ability comes with its subtype, not with a registration.
         if (gameEvent is CountersRemovedEvent removal && Services.SiegeDefeat.For(removal) is { } defeat)
             snapshot = [.. snapshot, defeat];
@@ -465,7 +458,7 @@ public class TriggerManager
         }
         try
         {
-            EvaluateTriggers(gameEvent, snapshot, anotherTriggering, before);
+            EvaluateTriggers(gameEvent, snapshot, anotherTriggering);
         }
         finally
         {
@@ -473,28 +466,81 @@ public class TriggerManager
         }
     }
 
-    private static readonly IReadOnlyDictionary<ITriggeredAbility, TriggerSourceAtMove> NoLookBack =
-        new Dictionary<ITriggeredAbility, TriggerSourceAtMove>();
-
-    /// <summary>CR 603.10a. Read the effective registered abilities and their controllers
-    /// before any member of the event moves. Printed, copied and granted abilities
-    /// all pass the same layer 6 and face checks (CR 613.1f, 707.2).</summary>
-    internal IReadOnlyDictionary<ITriggeredAbility, TriggerSourceAtMove> ReadBeforeMove()
+    // CR 603.10a. Inspect the indexed listeners once per simultaneous event.
+    internal void MatchDepartures(ReadOnlySpan<CardMovedEvent> moves)
     {
-        if (_lookBack.Count == 0) return NoLookBack;
-        Dictionary<ITriggeredAbility, TriggerSourceAtMove>? before = null;
-        foreach (var ability in _lookBack)
+        if (_lookBack.Count == 0) return;
+        foreach (var ability in _lookBackSnapshot ??= _lookBack.ToArray())
         {
             if (ability is not DelayedTriggeredAbility && ability.Source is ICard card
                 && !ability.ActiveZones.Contains(card.Zone)) continue;
             if (ability is TriggeredAbility trigger && ability is not DelayedTriggeredAbility && !trigger.IsActiveFace()) continue;
-            if (_sourceSuppressions.Count != 0 && _sourceSuppressions.Any(s => s.Suppressed(ability))) continue;
-
             var source = ability.Source as ICard;
-            var controller = ability is DelayedTriggeredAbility ? null : source?.Controller ?? source?.Owner;
-            (before ??= new()).Add(ability, new TriggerSourceAtMove((source as Card)?.Ref, controller));
+            var controller = ability is DelayedTriggeredAbility ? ability.Controller : source?.Controller ?? source?.Owner;
+            var stamp = new TriggerSourceAtMove((source as Card)?.Ref, controller);
+            foreach (var move in moves)
+            {
+                var occurrence = ability.Condition.EventType == typeof(PermanentSacrificedEvent) ? (GameEvent?)move.Sacrifice : move;
+                if (occurrence is null || ability.Condition.TimingFor(occurrence) != ZoneTriggerTiming.LookBack) continue;
+                if (Match(ability, occurrence, stamp) is { } match) (move.Matches ??= []).Add(match);
+            }
         }
-        return before ?? NoLookBack;
+    }
+
+    internal void MatchArrivals(CardMovedEvent move, PermanentSacrificedEvent? sacrifice)
+    {
+        move.MatchedBy = this;
+        var snapshot = AbilitiesSnapshot();
+        MatchAfter(move);
+        if (sacrifice is not null) MatchAfter(sacrifice);
+
+        void MatchAfter(GameEvent occurrence)
+        {
+            foreach (var ability in snapshot)
+                if (ability.Condition.EventType.IsInstanceOfType(occurrence)
+                    && ability.Condition.TimingFor(occurrence) is ZoneTriggerTiming.Ordinary or ZoneTriggerTiming.Arrival
+                    && Match(ability, occurrence, null) is { } match)
+                    (move.Matches ??= []).Add(match);
+        }
+    }
+
+    internal Func<Player, IReadOnlyList<string>, int>? ChooseOccurrence { get; set; }
+
+    // CR 603.7b. Retain exactly the chosen occurrence, including the values its
+    // predicate read. Repeating delayed abilities still fire for every occurrence.
+    internal void ChooseDelayedOccurrences(CardMovedEvent first)
+    {
+        if (first.Simultaneous is not { } batch)
+        {
+            if (first.Matches is { } matches)
+                foreach (var match in matches)
+                    if (match.Ability is DelayedTriggeredAbility and not RepeatingDelayedTriggeredAbility)
+                        RemoveAbility(match.Ability);
+            return;
+        }
+        Dictionary<DelayedTriggeredAbility, List<(CardMovedEvent Move, TriggerMatch Match)>>? choices = null;
+        foreach (var move in batch.Moves)
+        {
+            if (move.Matches is null) continue;
+            foreach (var match in move.Matches)
+            {
+                if (match.Ability is not DelayedTriggeredAbility delayed || delayed is RepeatingDelayedTriggeredAbility) continue;
+                choices ??= [];
+                if (!choices.TryGetValue(delayed, out var occurrences)) choices.Add(delayed, occurrences = []);
+                occurrences.Add((move, match));
+            }
+        }
+        if (choices is null) return;
+        foreach (var (delayed, occurrences) in choices)
+        {
+            RemoveAbility(delayed);
+            if (occurrences.Count < 2) continue;
+            var controller = delayed.Controller;
+            var labels = occurrences.Select(o => o.Move.OccurrenceLabel(controller)).ToArray();
+            var chosen = ChooseOccurrence?.Invoke(controller, labels) ?? 0;
+            for (int i = 0; i < occurrences.Count; i++)
+                if (i != chosen) occurrences[i].Move.Matches!.Remove(occurrences[i].Match);
+        }
     }
 
     // CR 603.3b — registered abilities whose trigger condition is another
@@ -531,19 +577,11 @@ public class TriggerManager
     private const int MaxTriggeringDepth = 64;
 
     private void EvaluateTriggers(
-        GameEvent gameEvent, ITriggeredAbility[] snapshot, TriggeredAbilityTriggeredEvent? anotherTriggering,
-        IReadOnlyDictionary<ITriggeredAbility, TriggerSourceAtMove>? before)
+        GameEvent gameEvent, ITriggeredAbility[] snapshot, TriggeredAbilityTriggeredEvent? anotherTriggering)
     {
         foreach (var ability in snapshot)
         {
             if (!ability.Condition.EventType.IsInstanceOfType(gameEvent)) continue;
-            TriggerSourceAtMove? source = null;
-            if (before is not null && ability.Condition.TimingFor(gameEvent) == ZoneTriggerTiming.LookBack)
-            {
-                if (!before.TryGetValue(ability, out var priorSource)) continue;
-                source = priorSource;
-            }
-
             if (anotherTriggering is not null)
             {
                 // CR 603.3b — "another ability triggering": only an ability
@@ -557,85 +595,50 @@ public class TriggerManager
                 }
             }
 
-            // #4130 — an ability that triggers again while an earlier firing
-            // is still pending or on the stack goes on the stack as its own
-            // object (CR 603.3, 113.7a), so the earlier firing keeps its
-            // targets and triggering player.
-            var busy = ability is TriggeredAbility registered && IsUnresolved(registered)
-                ? (TriggeredAbility)ability : null;
-            var earlierFiring = busy?.Firing ?? default;
-            var earlierSource = busy?.SourceObject;
-            // The earlier firing's "that player" / "it" / source object, put back
-            // when this event does not become a firing of the registered object.
-            void RestoreEarlier()
-            {
-                busy?.RestoreFiring(earlierFiring);
-                busy?.RestoreSourceObject(earlierSource);
-            }
-
-            var triggered = ability as TriggeredAbility;
-            if (!(triggered?.IsTriggered(gameEvent, source) ?? ability.IsTriggered(gameEvent)))
-            {
-                RestoreEarlier();
-                continue;
-            }
-
-            // CR 614 / Torpor Orb — while CreatureEtbTriggerSuppressionCount > 0,
-            // triggered abilities whose trigger event is a creature entering the
-            // battlefield are suppressed (Rule 603.3).
-            if (CreatureEtbTriggerSuppressionCount > 0
-                && gameEvent is CardMovedEvent moved
-                && moved.ToZone == ZoneType.Battlefield
-                && CurrentTypes.HasType(moved.Card, CardType.Creature))
-            {
-                RestoreEarlier();
-                continue;
-            }
-
-            if (source is null && _sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability)))
-            {
-                RestoreEarlier();
-                continue;
-            }
-            triggered?.NameSourceObject(gameEvent, source);
-            if (!(triggered?.CanBePutOnStack(source) ?? ability.CanBePutOnStack()))
-            {
-                RestoreEarlier();
-                continue;
-            }
-
-            // CR 603.2c — "whenever one or more ...": a firing already waiting
-            // for priority covers every further object of the same event.
-            if (ability is TriggeredAbility batched
-                && batched.Condition is IBatchedTriggerCondition
-                && _pending.Any(p => p is TriggeredAbility pf && pf.IsFiringOf(batched)))
-            {
-                RestoreEarlier();
-                continue;
-            }
-
-            ITriggeredAbility firing = ability;
-            if (busy is not null)
-            {
-                var copy = busy.NewFiring();
-                RestoreEarlier();
-                firing = copy;
-            }
-            Queue(firing, source);
-
-            // CR 603.7 — a one-shot delayed trigger fires exactly once, so it
-            // auto-unregisters here. A turn-scoped REPEATING delayed trigger
-            // (CR 603.7e) STAYS registered and fires again every time its event
-            // recurs; it is torn down only at end-of-turn cleanup via
-            // ExpireTurnScopedDelayedTriggers.
-            if (ability is DelayedTriggeredAbility
-                and not RepeatingDelayedTriggeredAbility)
-            {
-                RemoveAbility(ability);
-            }
-
-            _eventBus?.Publish(new TriggeredAbilityTriggeredEvent(firing, gameEvent));
+            if (Match(ability, gameEvent, null) is { } match) PublishMatch(match);
         }
+    }
+
+    private TriggerMatch? Match(ITriggeredAbility ability, GameEvent occurrence, TriggerSourceAtMove? before)
+    {
+        var trigger = ability as TriggeredAbility;
+        var previous = trigger?.Firing ?? default;
+        var previousObject = trigger?.SourceObject;
+        try
+        {
+            if (_sourceSuppressions.Count != 0 && _sourceSuppressions.Any(s => s.Suppressed(ability))) return null;
+            if (!(trigger?.IsTriggered(occurrence, before) ?? ability.IsTriggered(occurrence))) return null;
+            if (before is null && CreatureEtbTriggerSuppressionCount > 0
+                && occurrence is CardMovedEvent { ToZone: ZoneType.Battlefield } moved
+                && CurrentTypes.HasType(moved.Card, CardType.Creature)) return null;
+            trigger?.NameSourceObject(occurrence, before);
+            if (!(trigger?.CanBePutOnStack(before) ?? ability.CanBePutOnStack())) return null;
+            return new TriggerMatch(ability, occurrence, trigger?.Firing ?? default,
+                new TriggerSourceAtMove(trigger?.SourceObject, before?.Controller ?? trigger?.ControllerNow()));
+        }
+        finally
+        {
+            trigger?.RestoreFiring(previous);
+            trigger?.RestoreSourceObject(previousObject);
+        }
+    }
+
+    private void PublishMatch(TriggerMatch match, bool zoneMatch = false)
+    {
+        var ability = match.Ability;
+        ITriggeredAbility firing = ability;
+        if (ability is TriggeredAbility registered)
+        {
+            if (registered.Condition is IBatchedTriggerCondition
+                && _pending.Any(p => p is TriggeredAbility pending && pending.IsFiringOf(registered))) return;
+            var trigger = IsUnresolved(registered) ? registered.NewFiring() : registered;
+            trigger.RestoreFiring(match.Values);
+            trigger.RestoreSourceObject(match.Source.Object);
+            firing = trigger;
+        }
+        Queue(firing, match.Source);
+        if (!zoneMatch && ability is DelayedTriggeredAbility and not RepeatingDelayedTriggeredAbility) RemoveAbility(ability);
+        _eventBus?.Publish(new TriggeredAbilityTriggeredEvent(firing, match.Event));
     }
 
     /// <summary>#4130 — the ability (or a firing of it) is pending or on the stack.</summary>
@@ -1004,6 +1007,7 @@ public class TriggerManager
         if (_abilities.Count > 0) _abilitiesDirty = true;
         _abilities.Clear();
         _lookBack.Clear();
+        _lookBackSnapshot = null;
         _onAnotherTriggering = 0;
         foreach (var dropped in _pending.OfType<TriggeredAbility>()) dropped.ForgetQueuedFirings();
         _pending.Clear();
@@ -1038,7 +1042,7 @@ public class TriggerManager
         {
             _batches?.Remove(together.Moves);
         }
-        else if (e is CardMovedEvent moved)
+        else if (e is CardMovedEvent moved && !ReferenceEquals(moved.MatchedBy, this))
         {
             if (moved.Simultaneous is not { } batch)
             {
@@ -1055,7 +1059,7 @@ public class TriggerManager
 
     private HashSet<SimultaneousMoves>? _batches;
 
-    private void RegisterArrival(CardMovedEvent move)
+    internal void RegisterArrival(CardMovedEvent move)
     {
         if (move.RevealedCard is not null)
         {
