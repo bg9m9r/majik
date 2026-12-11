@@ -138,13 +138,7 @@ public static class HydroidKrasisFactory
         //   "When you cast this spell, you gain half X life and draw half X
         //    cards. Round down each time."
         // floor(X / 2) = X / 2 in integer arithmetic (CR 107.16 — round DOWN).
-        // Reads the cast-time X off Card.PendingCastX (stamped by the
-        // dispatcher's X-fold, PR #2652). Snapshot once at first fire so a
-        // later non-cast re-entry can't pick up a stale value, and do NOT clear
-        // the stamp — the EntersWithCountersBinder still needs it to read the
-        // same X for the ETB counters when Hydroid enters (this trigger
-        // resolves first, above the creature spell on the stack).
-        // ----------------------------------------------------------------
+        // X is the triggering spell's own.
         var castEffect = Effect.WithContext(
             $"{CardName}: gain half X life and draw half X cards, round down (CR 601.2i)",
             rc =>

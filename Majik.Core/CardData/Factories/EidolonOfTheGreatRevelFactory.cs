@@ -101,9 +101,7 @@ public static class EidolonOfTheGreatRevelFactory
             var caster = e.Spell.Controller;
             if (caster is null) return false;
 
-            // CR 202.3 — mana value of the spell. Reads the printed mana
-            // cost on the card. X-spells: if the cast flow stamped the
-            // chosen X via SetPendingCastX, fold it in; otherwise X = 0.
+            // CR 202.3 — mana value of the spell, with the X announced for it.
             var mv = Majik.Core.Rules.SpellManaValue.Of(e.Spell);
 
             if (mv > 3) return false;

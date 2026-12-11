@@ -115,8 +115,7 @@ public static class EndlessOneFactory
         // (DeckCardBuilder APPROACH B) the binder runs in
         // OverlayAdditiveBinders against the live ReplacementBus, matches
         // Endless One's oracle text ("enters with X +1/+1 counters on it"),
-        // reads the chosen X off Card.PendingCastX (stamped by SpellCastFlow
-        // after ChooseXAsync), and stamps ZoneMoveIntent.PlusOneCountersOnEnter
+        // reads the resolving spell's X off the move (CR 107.3m), and stamps ZoneMoveIntent.PlusOneCountersOnEnter
         // so the permanent enters WITH the counters (no transient 0/0 window).
         // Hardened Scales / Doubling Season compose on that same ETB intent
         // channel (CR 614).

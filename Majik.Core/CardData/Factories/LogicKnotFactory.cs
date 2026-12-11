@@ -27,9 +27,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="SpellCastFlow"/>. Bot discovery via
 ///   <see cref="Majik.Core.Players.Agents.DelveAltCostProbe"/>.
 /// - <b>Variable X</b>: <see cref="SpellDefinition.HasVariableX"/> is true
-///   so <see cref="SpellCastFlow"/> prompts for an X choice and stamps it
-///   onto the card via <see cref="Card.SetPendingCastX"/>. The chosen X
-///   also flows into <see cref="ChosenSpellParams.X"/>.
+///   so <see cref="SpellCastFlow"/> prompts for an X choice, which the
+///   effect reads from <see cref="ChosenSpellParams.X"/>.
 /// - <b>Counter unless pay {X}</b>: mirrors the Mana Leak / Mystical Dispute
 ///   shape, with the pay-cost generic side equal to the chosen X. At
 ///   resolution the target spell's controller is auto-prompted for {X};
@@ -94,8 +93,7 @@ public static class LogicKnotFactory
                 var raw = p.Targets[0][0];
                 var resolved = targetResolver(raw);
                 // CR 107.3 — X in costs equals the value the caster
-                // chose. Read from ChosenSpellParams.X; fall back to
-                // the card's PendingCastX stamp for hand-built params.
+                // chose. Read from ChosenSpellParams.X.
                 var xChoice = p.X ?? 0;
                 return new IEffect[]
                 {
