@@ -874,8 +874,9 @@ public sealed partial class GameFacade : IDisposable
     /// leave the next time the game checks its state (before a player would
     /// receive priority), by the same procedure as a loss (CR 800.4a), and the
     /// <see cref="PlayerLostEvent"/> is published then. The returned task
-    /// completes once they have left; while another player's prompt is pending
-    /// that is after that player has answered.</para>
+    /// completes after their departure and its immediate returns. A pending entry
+    /// prompt may be interrupted so the game can take up the concession and ask
+    /// a surviving seat again against the updated battlefield.</para>
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="playerId"/> is not a seat of this game.</exception>
     public async Task ConcedeAsync(Guid playerId)
