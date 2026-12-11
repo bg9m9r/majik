@@ -21,17 +21,10 @@ Wind Walk — {8}: Up to two target creatures each get +2/+2 and gain flying unt
 {1}{W}: Target Bird creature gains banding until end of turn.	1	Granted keyword reader refused banding	#5450
 {1}{W}: Target nonattacking, nonblocking creature gets +0/+2 until end of turn.	1	Subject reader refused Target nonattacking, nonblocking creature	#5457
 {2}, Sacrifice another creature or an enchantment: ~ gains first strike until end of turn.	1	Cost reader refused Sacrifice another creature or an enchantment	#5468
-{2}, {T}: All creatures get +2/+2 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
 {2}, {T}: Target commander gains lifelink until end of turn.	1	Subject reader refused Target commander	#5457
-{2}, {T}: Target creature gets +0/+2 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
-{2}, {T}: Target creature gets +0/+3 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
-{2}, {T}: Target creature gets +1/+1 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
-{2}, {T}: Target creature you control gets +2/-2 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
 {2}: Target creature gains banding until end of turn.	1	Granted keyword reader refused banding	#5450
 {2}{R}: Another target creature with an art sticker on it gets +2/+0 and gains menace until end of turn.	1	Subject reader refused Another target creature with an art sticker on it	#5457
 {2}{U}: Another target creature with a name sticker on it gains flying until end of turn.	1	Subject reader refused Another target creature with a name sticker on it	#5457
-{3}, {T}: Target creature gets +1/-1 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
-{3}, {T}: Target creature gets +2/+0 for as long as ~ remains tapped.	1	Duration reader refused for as long as this artifact remains tapped	#5453
 {3}: Attacking creatures banded with ~ gain trample until end of turn.	1	Subject reader refused Attacking creatures banded with this creature	#5456
 {3}: ~ gains banding until end of turn.	1	Granted keyword reader refused banding	#5450
 {3}{B}{R}, Sacrifice a suspected creature: Target creature gets -5/-5 until end of turn.	1	Cost reader refused Sacrifice a suspected creature	#5468

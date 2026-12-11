@@ -823,17 +823,26 @@ public class Permanent : Card
     /// </summary>
     public void Untap()
     {
+        SetUntapped();
+        ActiveEffects?.EndFailedDurations();
+        AnnounceUntapped();
+    }
+
+    internal void SetUntapped()
+    {
         if (!State.IsTapped)
         {
             throw new InvalidOperationException("Permanent is not tapped");
         }
 
         State.IsTapped = false;
-        // CR 613 — see Tap(): tap state gates some continuous effects.
+        // CR 611.2b: a real untap ends durations before observers read the board.
         ActiveEffects?.BumpGeneration();
+    }
+
+    internal void AnnounceUntapped() =>
         Majik.Core.Events.EventBusRegistry.Get(Controller)
             ?.Publish(new Majik.Core.Domain.DomainEvents.PermanentUntappedEvent(this));
-    }
 
     /// <summary>CR 701.31 — it is monstrous. A property of the object on the
     /// battlefield: a creature that returns is not monstrous.</summary>

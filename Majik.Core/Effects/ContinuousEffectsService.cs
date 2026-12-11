@@ -2,6 +2,7 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Events;
+using Majik.Core.Layers;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -231,6 +232,9 @@ public sealed partial class ContinuousEffectsService
             try { Prune(); }
             finally { _pruning = false; }
         }
+
+        // A simultaneous move is one change to the battlefield (CR 603.10a).
+        if (_powerDurations != 0 && e is not CardMovedEvent { Simultaneous: not null }) EndFailedDurations();
     }
 
     private bool _pruning;
@@ -254,6 +258,11 @@ public sealed partial class ContinuousEffectsService
     {
         _generation++;
         _boardRevision++;
+    }
+
+    private void EndFailedPowerDurations()
+    {
+        if (_powerDurations != 0) EndFailedDurations();
     }
 
     internal void PoolChanged()
@@ -335,10 +344,66 @@ public sealed partial class ContinuousEffectsService
         finally { _registeringCopy = previous; }
     }
 
+    private int _conditionalEffects;
+    private int _powerDurations;
+    private bool _readingDurationConditions;
+
+    // A simulation installs the registrations of an already-existing board.
+    // Power conditions cannot be judged until the whole board is installed.
+    internal bool RestoringSimulationEffects { private get; set; }
+    private bool _hasOptionalUntaps;
+    private bool _endingConditionalEffects;
+
+    internal bool PreventsUntapDuringStep(Permanent target) =>
+        _conditionalEffects != 0 && _effects.Any(e =>
+            DefinedEffects.RuleOf(e) is RuleChange.CantUntapDuringStep && e.IsLive() && e.AppliesTo(target));
+
+    internal bool MayRemainTapped(Permanent target) =>
+        _hasOptionalUntaps && !target.HasLostItsOwnAbilities && _effects.Any(e =>
+            DefinedEffects.RuleOf(e) is RuleChange.MayRemainTapped && e.IsLive() && e.AppliesTo(target));
+
+    /// <summary>CR 611.2b: settle after a real change, before priority or SBAs.
+    /// A control teardown can make more durations fail.</summary>
+    internal void EndFailedDurations()
+    {
+        if (_conditionalEffects == 0 || _readingDurationConditions || RestoringSimulationEffects) return;
+        _readingDurationConditions = true;
+        try
+        {
+            for (var i = 0; i < _effects.Count; i++)
+                if (_effects[i] is DefinedEffect { Condition: { } duration }) duration.Observe();
+        }
+        finally { _readingDurationConditions = false; }
+        if (_endingConditionalEffects) return;
+        _endingConditionalEffects = true;
+        try
+        {
+            while (_conditionalEffects != 0
+                && Drop(static e => e is DefinedEffect { Condition.Ended: true }) != 0)
+            {
+                // Expiration can change control and end another effect.
+            }
+        }
+        finally { _endingConditionalEffects = false; }
+    }
+
+    private void CountDuration(BoundDuration duration, int change)
+    {
+        _conditionalEffects += change;
+        if (duration.ReadsPower) _powerDurations += change;
+    }
+
     public void Register(ContinuousEffect effect)
     {
         if (effect == null) throw new ArgumentNullException(nameof(effect));
+        if (effect is DefinedEffect { Condition: { } duration })
+        {
+            // CR 611.2b: a duration that failed before applying does nothing.
+            if (!RestoringSimulationEffects && !duration.Holds(checkPower: true)) return;
+            CountDuration(duration, 1);
+        }
         if (effect is IDefinedEffect defined && defined.Def.ManaRead.ReadsPool) _hadPoolReader = true;
+        if (DefinedEffects.RuleOf(effect) is RuleChange.MayRemainTapped) _hasOptionalUntaps = true;
         _registeringCopy?.StampStaticAbility(effect);
         // CR 514.2 — stamp the registration turn so a controller-keyed "until
         // your next turn" effect can survive its own creation turn's untap and
@@ -376,7 +441,8 @@ public sealed partial class ContinuousEffectsService
         // CR 613 — log-only surface for the portal action log. Public info
         // (battlefield), no per-viewer masking. Null bus (sim / unit
         // construction) → silently skipped.
-        _eventBus?.Publish(new ContinuousEffectAddedEvent(effect));
+        if (_eventBus is { } bus) bus.Publish(new ContinuousEffectAddedEvent(effect));
+        else EndFailedPowerDurations();
     }
 
     /// <summary>
@@ -402,12 +468,14 @@ public sealed partial class ContinuousEffectsService
         if (_effects.Remove(effect))
         {
             _abilityTakers.Remove(effect);
+            if (effect is DefinedEffect { Condition: { } duration }) CountDuration(duration, -1);
             effect.OnExpired();
             // Log-only removal surface — only when an effect was actually
             // dropped (no spurious line for unregistering an unknown effect).
             _eventBus?.Publish(new ContinuousEffectRemovedEvent(effect));
         }
         BumpGeneration();
+        if (_eventBus is null) EndFailedPowerDurations();
     }
 
     /// <summary>
@@ -1103,6 +1171,11 @@ public sealed partial class ContinuousEffectsService
         if (_effects.Contains(effect)) return;
         _effects.Add(effect);
         NoteAbilityTaker(effect);
+        if (effect is DefinedEffect { Condition: { } duration })
+        {
+            duration.Resume();
+            CountDuration(duration, 1);
+        }
         if (effect is DefinedEffect { Control: { } control } defined) control.Resume(defined);
         BumpGeneration();
     }
@@ -1121,6 +1194,7 @@ public sealed partial class ContinuousEffectsService
             if (!ended(e)) return false;
             dropped.Add(e);
             _abilityTakers.Remove(e);
+            if (e is DefinedEffect { Condition: { } duration }) CountDuration(duration, -1);
             return true;
         });
         EndedSince?.AddRange(dropped);

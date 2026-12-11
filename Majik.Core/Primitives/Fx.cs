@@ -959,14 +959,28 @@ public static class Fx
     public static bool Untap(Permanent permanent)
     {
         ArgumentNullException.ThrowIfNull(permanent);
-        if (!permanent.IsTapped || !HasTappedStatus(permanent)) return false;
-        if (permanent.Counters.Count(CounterType.Stun) > 0)
-        {
-            RemoveCounter(permanent, CounterType.Stun);
-            return false;
-        }
+        if (!WouldUntap(permanent)) return false;
         permanent.Untap();
         return true;
+    }
+
+    /// <summary>CR 502.3: commit the selected untaps together, then finish
+    /// durations and announce the changes. Stun counters replace their own untaps.</summary>
+    internal static void UntapTogether(List<Permanent> chosen, ContinuousEffectsService? effects)
+    {
+        chosen.RemoveAll(static permanent => !WouldUntap(permanent));
+        foreach (var permanent in chosen) permanent.SetUntapped();
+        if (effects is not null) effects.EndFailedDurations();
+        else foreach (var permanent in chosen) permanent.ActiveEffects?.EndFailedDurations();
+        foreach (var permanent in chosen) permanent.AnnounceUntapped();
+    }
+
+    private static bool WouldUntap(Permanent permanent)
+    {
+        if (!permanent.IsTapped || !HasTappedStatus(permanent)) return false;
+        if (permanent.Counters.Count(CounterType.Stun) == 0) return true;
+        RemoveCounter(permanent, CounterType.Stun);
+        return false;
     }
 
     // CR 110.5d — a card in one of these zones is neither tapped nor untapped.

@@ -62,3 +62,7 @@ replacements settle what enters and before its counters, so every awaited produc
 asks. A synchronous entry (the MJKB13 list) throws in a game with two or more
 opponents. "Permanent card" is `CurrentTypes.IsPermanentCard`, which includes Battle
 (CR 110.4); a guard refuses a hand-written list.
+
+## Durations tied to game state
+
+CR 611.2b durations bind the source or affected object as it exists at resolution (CR 400.7). The resolving ability's controller is "you" (CR 109.5), including for a stack copy that uses the same source (CR 707.10b). Use a conditional duration on the existing layer or rules effect. The service refuses a false condition at registration and retires an active effect as soon as its condition fails. Keeping a source tapped preserves its durations. Under CR 502.3, the untap step determines which permanents untap before any of them untaps.

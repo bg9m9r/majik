@@ -128,6 +128,16 @@ public static class RuleEffects
         _ => throw new ArgumentOutOfRangeException(nameof(restriction), restriction, null),
     };
 
+    /// <summary>CR 502.3: the permanent does not untap during its controller's untap step.</summary>
+    public static DefinedEffect PreventUntapWhile(Permanent target, ICard? source, Player you,
+        DurationDef.Conditional condition) =>
+        new(Definition(Selector.Source, new RuleChange.CantUntapDuringStep(), condition), Layer.Rules,
+            target, you, durationSource: source) { Rule = new RuleBinding() };
+
+    /// <summary>CR 502.3: the controller can leave this permanent tapped.</summary>
+    public static DefinedStaticEffect MayRemainTapped(Permanent source) =>
+        Static(source, new RuleChange.MayRemainTapped(), new RuleBinding());
+
     private static DefinedEffect Lasting(Action remove, DurationDef duration) =>
         new(Definition(Selector.Permanents(), new RuleChange.Lasting(), duration), Layer.Rules, anchor: null)
         {

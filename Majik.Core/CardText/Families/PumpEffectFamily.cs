@@ -8,7 +8,7 @@ namespace Majik.Core.CardText.Families;
 public sealed class PumpEffectFamily : INodeFamily<EffectDef.ModifyPt>
 {
     private static readonly System.Text.RegularExpressions.Regex Printed = EffectPhrases.Compile(
-        $@"^(?<s>[^.]+?) (?<v>gets?) (?<p>{EffectPhrases.Pt})/(?<t>{EffectPhrases.Pt}) (?<d>until end of turn)$");
+        $@"^(?<s>[^.]+?) (?<v>gets?) (?<p>{EffectPhrases.Pt})/(?<t>{EffectPhrases.Pt}) (?<d>{EffectPhrases.DurationWords})$");
 
     public string Id => "effect.pump";
 

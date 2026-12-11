@@ -583,6 +583,42 @@ public sealed class UntilEndOfTurnCells
 
 [ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
 [Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
+public sealed class ConditionalDurationCells
+{
+    private const string F = "duration.conditional";
+    private static readonly ConditionalDurationProof Proof = new();
+
+    [Fact]
+    [ProvesFamily(F, Scenario.Baseline)]
+    public Task Baseline_EveryReadingDoesWhatItSays() => NodeCells.Baseline(Proof);
+
+    [Fact]
+    [ProvesFamily(F, Scenario.ControlChange)]
+    public Task ControlChange_YouIsTheControllerOfTheAbility_NotTheOwner() => NodeCells.Under(Proof, Variant.ControlChange);
+
+    [Fact]
+    [ProvesFamily(F, Scenario.LastKnownInformation)]
+    public async Task LastKnownInformation_TheSourceAndTheTargetsLeaveBeforeItResolves()
+    {
+        await NodeCells.Under(Proof, Variant.SourceLeaves);
+        await NodeCells.Under(Proof, Variant.TargetLeaves);
+    }
+
+    [Fact]
+    [ProvesFamily(F, Scenario.Replacement)]
+    public Task Replacement_TheDurationStillEndsOnARealUntap() => NodeCells.Under(Proof, Variant.Replaced);
+
+    [Fact]
+    [ProvesFamily(F, Scenario.ThreeSeats)]
+    public Task ThreeSeats_TheControllerSitsThird_AndNoOtherSeatChanges() => NodeCells.Under(Proof, Variant.ThreeSeats);
+
+    [Fact]
+    [ProvesFamily(F, Scenario.Copy)]
+    public Task Copy_ACopyOfThePermanentDoesItForItsController() => NodeCells.Copied(Proof);
+}
+
+[ExpectsRefusedAnswer(typeof(Majik.Core.Decisions.ChooseTargets))]
+[Trait("NotAGuard", "plays the generated games of a family; the family guards check the family")]
 public sealed class GrantedKeywordCells
 {
     private const string F = "keyword.granted";

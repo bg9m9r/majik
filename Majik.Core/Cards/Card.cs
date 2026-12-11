@@ -379,7 +379,11 @@ public partial class Card : ICard
         }
         // CR 613 — control-scoped lords/anthems ("creatures you control")
         // re-evaluate when control changes; invalidate the shared cache.
-        if (this is Permanent p) p.ActiveEffects?.BumpGeneration();
+        if (this is Permanent p && p.ActiveEffects is { } effects)
+        {
+            effects.BumpGeneration();
+            if (!ReferenceEquals(previous, controller)) effects.EndFailedDurations();
+        }
     }
 
     /// <summary>
