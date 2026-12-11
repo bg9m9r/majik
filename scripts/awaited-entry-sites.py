@@ -1,12 +1,13 @@
 """Seed the synchronous entry inventory from an EntryBaselineReport build."""
 import argparse
+from functools import lru_cache
 from pathlib import Path
 import re
 
 
 TABLE = Path("Majik.Core.Analyzers/awaited-entry-sites.tsv")
 WARNING = re.compile(
-    r"^(.*)\(\d+,\d+\): warning MJKB13: .*?\[([0-9A-F]{64}\.\d+)\]"
+    r"^(.*)\((\d+),\d+\): warning MJKB13: .*?\[([0-9A-F]{64}\.\d+)\]"
 )
 LIVE = {
     "CollectedCompany", "Ephemerate", "Flickerwisp", "GoblinEngineer",
@@ -15,9 +16,9 @@ LIVE = {
 SPECIAL = re.compile(r"Tapped|Token|Aura|FaceDown|Manifest|Ninjutsu|Pregame|OpeningHand")
 
 
-def rows(text):
-    return {line.split("\t", 1)[0]: line for line in text.splitlines()
-            if line and not line.startswith("#")}
+@lru_cache(maxsize=None)
+def source_lines(file):
+    return file.read_text(encoding="utf-8-sig").splitlines()
 
 
 def entry(file, line):
@@ -30,16 +31,15 @@ def entry(file, line):
 
 
 def regenerate(report):
-    current = rows(TABLE.read_text(encoding="utf-8"))
     generated = {}
     for message in report.read_text(encoding="utf-8-sig", errors="replace").splitlines():
         match = WARNING.match(message)
         if match is None:
             continue
-        path, site = match.groups()
+        path, line, site = match.groups()
         relative = Path(path).resolve().relative_to(Path.cwd())
-        owner, reason = entry(relative, message)
-        generated[site] = current.get(site, f"{site}\t{owner}\t{reason} ({relative.as_posix()})")
+        owner, reason = entry(relative, source_lines(relative)[int(line) - 1])
+        generated[site] = f"{site}\t{owner}\t{reason} ({relative.as_posix()})"
     if not generated:
         raise SystemExit("No MJKB13 sites found. Build with EntryBaselineReport=true and keep the diagnostics.")
     TABLE.write_text("# Site fingerprint\tOwner item\tReason\n"
