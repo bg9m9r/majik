@@ -5,8 +5,10 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Combat;
 using Majik.Core.Counters;
+using Majik.Core.Effects;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
+using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -184,6 +186,123 @@ public sealed class SiegeEntryProducersTests
         siege.Controller.Should().BeSameAs(game.Alice);
         siege.BattleProtectorId.Should().Be(game.Carol.Id);
         siege.Counters.Count(CounterType.Defense).Should().Be(3);
+    }
+
+    // CR 800.4a, 614.12. The question is asked again of the players still in the game.
+    [Fact]
+    public async Task TheChosenProtectorConcedesDuringTheQuestion_TheControllerChoosesAgain()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        var dave = game.Players[3];
+        game.Script(game.Alice).QueueChoice(offer =>
+        {
+            _ = game.Game.ConcedeWhenNextChecked(game.Carol);
+            return [game.Carol];
+        });
+        var offered = new List<object>();
+        game.Script(game.Alice).QueueChoice(candidates =>
+        {
+            offered.AddRange(candidates);
+            return [dave];
+        });
+
+        var siege = (Battle)await game.EnterAsync(game.Alice, Gobakhan);
+
+        game.Carol.HasLost.Should().BeTrue();
+        offered.Should().BeEquivalentTo(new object[] { game.Bob, dave });
+        siege.Zone.Should().Be(ZoneType.Battlefield);
+        siege.BattleProtectorId.Should().Be(dave.Id);
+        siege.Counters.Count(CounterType.Defense).Should().Be(3);
+    }
+
+    // Two Sieges return as one event. Carol was the answer for the first and leaves while
+    // the second is asked: that answer is no longer legal, and the second one's is kept.
+    [Fact]
+    public async Task AKeptAnswerNamingAPlayerWhoLeftIsAskedAgain()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        var dave = game.Players[3];
+        var first = game.Place(game.Alice, Gobakhan, ZoneType.Graveyard);
+        var second = game.Place(game.Alice, Gobakhan, ZoneType.Graveyard);
+        game.Script(game.Alice).QueueChoice(_ => [game.Carol]);
+        game.Script(game.Alice).QueueChoice(offer =>
+        {
+            _ = game.Game.ConcedeWhenNextChecked(game.Carol);
+            return [game.Bob];
+        });
+        // Asked again: the first Siege (Carol is gone), then the second, whose answer was never given.
+        game.Script(game.Alice).QueueChoice(_ => [dave]);
+        game.Script(game.Alice).QueueChoice(_ => [game.Bob]);
+
+        await ZoneService.PutOntoBattlefieldAsync(
+            [new ZoneMove(first, ZoneType.Battlefield, game.Alice), new ZoneMove(second, ZoneType.Battlefield, game.Alice)],
+            new ResolutionContext(game.Alice, null, game.Context(), []));
+
+        ((Battle)first).BattleProtectorId.Should().Be(dave.Id);
+        ((Battle)second).BattleProtectorId.Should().Be(game.Bob.Id);
+    }
+
+    [Fact]
+    public async Task TheEnteringControllerConcedesDuringTheQuestion_NothingEnters()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        game.Script(game.Alice).QueueChoice(offer =>
+        {
+            _ = game.Game.ConcedeWhenNextChecked(game.Alice);
+            return [game.Carol];
+        });
+        var card = game.Place(game.Alice, Gobakhan, ZoneType.Hand);
+
+        await ZoneService.PutOntoBattlefieldAsync(card, game.Alice, new ResolutionContext(game.Alice, null, game.Context(), []));
+
+        game.Alice.HasLost.Should().BeTrue();
+        card.Zone.Should().NotBe(ZoneType.Battlefield);
+        game.CheckStateBasedActions();
+        game.Players.SelectMany(p => p.Zones.Battlefield.GetCards()).Should().NotContain(card);
+    }
+
+    // CR 704.5w, 704.3: the replacement is chosen by the state-based action, once the
+    // Siege that came back during the same departure has its defense.
+    [Fact]
+    public async Task AProtectorWhoConcedesAfterEntryIsReplaced_AndTheSiegeKeepsItsDefense()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        var dave = game.Players[3];
+        ChooseCarol(game);
+        var siege = (Battle)await game.EnterAsync(game.Alice, Gobakhan);
+
+        _ = game.Game.ConcedeWhenNextChecked(game.Carol);
+        game.Script(game.Alice).QueueChoice(_ => [dave]);
+        game.CheckStateBasedActions();
+
+        game.Carol.HasLost.Should().BeTrue();
+        siege.Zone.Should().Be(ZoneType.Battlefield);
+        siege.BattleProtectorId.Should().Be(dave.Id);
+        siege.Counters.Count(CounterType.Defense).Should().Be(3);
+    }
+
+    // CR 704.5f, 610.3. A state-based action takes the permanent holding the Siege, so the
+    // Siege returns in the middle of the check. The next pass reads the battlefield again:
+    // it has its defense and its new protector and stays.
+    [Fact]
+    public async Task ReturnedByAStateBasedAction_TheSiegeEntersBeforeTheNextPassReadsIt()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        var siege = await OnBattlefield(game);
+        game.Script(game.Bob).QueueTargets([siege]);
+        var light = (Permanent)await game.EnterAsync(game.Bob, "Banishing Light");
+        await game.ResolveAsync();
+        siege.Zone.Should().Be(ZoneType.Exile);
+        game.Services.Effects.Register(TypeEffects.AddType(light, CardType.Creature));
+        game.Services.Effects.Register(PtEffects.AnimatedBasePt(light, 0, 0, untilEndOfTurn: false));
+        ChooseCarol(game);
+
+        await game.ResolveAsync();
+
+        light.Zone.Should().Be(ZoneType.Graveyard);
+        siege.Zone.Should().Be(ZoneType.Battlefield);
+        ((Battle)siege).BattleProtectorId.Should().Be(game.Carol.Id);
+        ((Battle)siege).Counters.Count(CounterType.Defense).Should().Be(3);
     }
 
     private static void ChooseCarol(TestGame game) => game.Script(game.Alice).QueueChoice(_ => [game.Carol]);

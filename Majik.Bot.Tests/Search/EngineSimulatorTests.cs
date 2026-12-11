@@ -33,6 +33,30 @@ public class EngineSimulatorTests
         siege.Counters.Count(Majik.Core.Counters.CounterType.Defense).Should().Be(2);
     }
 
+    // CR 310.11a. A bot answers the protector question itself in a four-seat game, and the
+    // simulation's copy keeps that seat and not merely the first opponent.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InFourSeats_ABotChoosesAProtector_AndACopyKeepsIt(bool search)
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        game.SetAgent(game.Alice, search ? new SearchAgent(game.Alice) : new BotPlayerAgent(game.Alice, new BotConfig("Burn")));
+
+        var siege = (Battle)await game.EnterAsync(game.Alice, "Invasion of Gobakhan // Lightshield Array");
+
+        var protector = game.Players.Single(p => p.Id == siege.BattleProtectorId);
+        protector.Should().NotBeSameAs(game.Alice);
+
+        siege.ChangeController(game.Bob);
+        game.Script(game.Bob).QueueChoice(_ => [game.Carol]);
+        game.CheckStateBasedActions();
+        var clone = Majik.Core.Simulation.GameStateCloner.Clone(game.Players);
+        var cloned = (Battle)clone.CardMap[siege.InstanceId];
+        cloned.BattleProtectorId.Should().Be(siege.BattleProtectorId);
+        cloned.Counters.Count(Majik.Core.Counters.CounterType.Defense).Should().Be(3);
+    }
+
     [Fact]
     public void Simulator_Advance_GivesAttackDecision_AndRollout_RewardsLethalSwing()
     {
