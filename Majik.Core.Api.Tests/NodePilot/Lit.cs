@@ -11,6 +11,10 @@ namespace Majik.Core.Api.Tests.NodePilot;
 public sealed record Traits
 {
     public CardType Type { get; init; } = CardType.Creature;
+
+    /// <summary>A word asked for <see cref="Type"/>. Until one does, the object is a creature for want of a word, and "artifact" makes it
+    /// an artifact that is no creature.</summary>
+    public bool TypeAsked { get; init; }
     public IReadOnlySet<CardType> Extra { get; init; } = new HashSet<CardType>();
     public IReadOnlySet<ManaColor> Colors { get; init; } = new HashSet<ManaColor>();
     public IReadOnlySet<CardSubtype> Subtypes { get; init; } = new HashSet<CardSubtype>();
@@ -62,7 +66,8 @@ public abstract record Lit
         public override bool Eval(Traits t) => t.Is(Type);
 
         public override Traits Satisfy(Traits t) =>
-            t.Is(Type) ? t
+            !t.TypeAsked ? t with { Type = Type, TypeAsked = true }
+            : t.Is(Type) ? t
             : t.Type == CardType.Creature || Type == CardType.Creature
                 ? Type == CardType.Creature ? t with { Type = Type, Extra = With(t.Extra, t.Type) } : t with { Extra = With(t.Extra, Type) }
                 : t with { Type = Type };
@@ -257,7 +262,11 @@ public sealed record Dnf(IReadOnlyList<IReadOnlyList<Signed>> Alternatives)
         {
             var t = alternative.Where(l => l != word).Aggregate(start, (acc, l) => l.Satisfy(acc));
             t = word.Violate(t);
-            // The miss must miss only this word: every other alternative must also reject it.
+            // The miss must miss only this word: every other alternative must also reject it. "Creature or artifact" is missed by neither.
+            if (Eval(t) && word is { Positive: true, Lit: Lit.OfType })
+                t = new[] { CardType.Enchantment, CardType.Land, CardType.Artifact, CardType.Creature }
+                    .Select(type => t with { Type = type, Extra = new HashSet<CardType>(), TypeAsked = true })
+                    .FirstOrDefault(other => !Eval(other) && alternative.All(l => l == word || l.Eval(other))) ?? t;
             if (!Eval(t)) yield return (word.Lit.GetType().Name + (word.Positive ? "" : " (negated)"), t);
         }
     }
@@ -428,6 +437,7 @@ public static partial class TargetWords
         if (word == "blocking") return new Signed(new Lit.IsBlocking(), true);
         if (ColorWords.Contains(word)) return new Signed(new Lit.OfColor(Enum.Parse<ManaColor>(word, ignoreCase: true)), true);
         if (word == "legendary") return new Signed(new Lit.OfSupertype(CardSupertype.Legendary), true);
+        if (word == "snow") return new Signed(new Lit.OfSupertype(CardSupertype.Snow), true);
         if (word == "colorless") return new Signed(new Lit.Colorless(), true);
         if (word.StartsWith("non-", StringComparison.Ordinal) && SubtypeOf(word[4..]) is { } negated) return new Signed(new Lit.OfSubtype(negated), false);
         if (SubtypeOf(word) is { } subtype) return new Signed(new Lit.OfSubtype(subtype), true);

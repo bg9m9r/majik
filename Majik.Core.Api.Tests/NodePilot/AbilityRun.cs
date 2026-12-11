@@ -123,9 +123,10 @@ public sealed partial class AbilityRun
 
     /// <summary>Arrange the objects and resources of <paramref name="tree"/> in <paramref name="scene"/> (a scene of three seats for
     /// <see cref="Variant.ThreeSeats"/>). Nothing is paid and no source is there yet: <see cref="Play"/> puts it in.</summary>
-    public static AbilityRun Arrange(Scene scene, ActivatedAbilityDef tree, Variant variant = Variant.Plain)
+    public static AbilityRun Arrange(Scene scene, ActivatedAbilityDef tree, Variant variant = Variant.Plain, int manaChoice = 0, bool theyAttack = false)
     {
-        var run = new AbilityRun(scene, variant);
+        // Whose creatures attack (CR 506.2: one player's): "attacking creatures you control" has its near miss when they are another's.
+        var run = new AbilityRun(scene, variant) { ManaChoice = manaChoice, _theyAttack = theyAttack };
         scene.Facts[Key] = run;
         run.ArrangeTree(tree);
         return run;
@@ -164,6 +165,7 @@ public sealed partial class AbilityRun
         _targetWitness = bearer;
     }
 
+    private bool _noLegalTarget;
     private Permanent? _targetWitness;
     private ActivatedAbilityDef? _playedTree;
     private string? _cardName;
@@ -264,6 +266,16 @@ public sealed partial class AbilityRun
     {
         var words = TargetWords.Read(spec.Description);
         var matches = MakeMatches(words);
+        if (_theyAttack && matches.Count == 0)
+        {
+            // "Target attacking Elf you control" while another player attacks: no object is a legal target, theirs least of all.
+            var theirs = MakeMisses(words);
+            _noLegalTarget = true;
+            _targetMisses.AddRange(theirs);
+            _chosen.Add(theirs.First(m => m.Traits is { Attacking: true, Mine: false }).Object);
+            return;
+        }
+
         // The object the controller chooses: theirs when the phrase allows it.
         var chosen = matches.FirstOrDefault(m => m.Traits.Mine) is { Object: not null } mine ? mine : matches[0];
         _chosen.Add(chosen.Object);
@@ -297,8 +309,11 @@ public sealed partial class AbilityRun
     private List<(Permanent Object, Traits Traits)> MakeMisses(Dnf words)
     {
         var made = new List<(Permanent, Traits)>();
-        foreach (var (_, traits) in words.NearMisses(new Traits()))
+        foreach (var (_, miss) in words.NearMisses(new Traits()))
         {
+            // A creature type on a permanent that is no creature: a kindred one (CR 205.3m, 308.2).
+            var traits = !miss.Is(CardType.Creature) && miss.Subtypes.Any(CreatureTypes.IsCreatureType) || !miss.Is(CardType.Creature) && miss.SharesHost
+                ? miss with { Extra = new HashSet<CardType>(miss.Extra) { CardType.Kindred } } : miss;
             // "Another": the source itself is the near miss (see TailorSource); nothing to build.
             if (traits.IsSource || !Consistent(traits)) continue;
             made.Add((Zoo.Make(traits), traits));
@@ -308,13 +323,16 @@ public sealed partial class AbilityRun
     }
 
     // One player attacks in a combat (CR 506.2): the objects that must be attacking are one controller's.
+    private bool _theyAttack;
+
     private bool Consistent(Traits traits)
     {
-        // Only a creature attacks or blocks (CR 506.4, 508.1a), and the zoo's tokens are creature tokens.
-        if ((traits.Attacking || traits.Blocking || traits.Token) && !traits.Is(CardType.Creature)) return false;
-        // A creature type is the subtype of a creature (CR 205.3d).
-        if (!traits.Is(CardType.Creature) && traits.Subtypes.Any(CreatureTypes.IsCreatureType)) return false;
+        // Only a creature attacks or blocks (CR 506.4, 508.1a).
+        if ((traits.Attacking || traits.Blocking) && !traits.Is(CardType.Creature)) return false;
+        // A creature type is the subtype of a creature or of a kindred permanent (CR 205.3d, 205.3m).
+        if (!traits.Is(CardType.Creature) && !traits.Is(CardType.Kindred) && traits.Subtypes.Any(CreatureTypes.IsCreatureType)) return false;
         if (!traits.Attacking) return true;
+        if (_theyAttack && traits.Mine) return false;
         var attackers = Zoo.All.Where(o => o.Traits.Attacking).Select(o => o.Traits.Mine).Distinct().ToList();
         return attackers.Count == 0 || attackers[0] == traits.Mine;
     }
@@ -333,7 +351,7 @@ public sealed partial class AbilityRun
         {
             if (!alternative.Any(l => l.Lit is Lit.IsSource && !l.Positive)) continue;
             var rest = alternative.Where(l => l.Lit is not Lit.IsSource).ToList();
-            var traits = Dnf.Build(rest, SourceTraits) with { IsSource = true, Mine = true };
+            var traits = Dnf.Build(rest, SourceTraits with { TypeAsked = true }) with { IsSource = true, Mine = true };
             if (rest.All(l => l.Eval(traits)) && traits.Type == CardType.Creature) SourceTraits = traits;
             else continue;
             return;
@@ -401,29 +419,23 @@ public sealed partial class AbilityRun
         // CR 601.2g, 602.2b: the payment can use mana abilities as well as the pool.
         var sources = UntappedManaSources();
         foreach (var source in sources) source.Tap();
+        // CR 107.4f, 119.4: life pays a Phyrexian symbol, and a player with 1 life cannot pay 2.
+        var life = _lifeCanPay && You.LifeTotal > 1 ? You.LifeTotal - 1 : 0;
+        if (life > 0) You.LoseLife(life);
         try { await Refused(why, targets); }
-        finally { foreach (var source in sources.Where(p => p.IsTapped)) source.Untap(); }
-    }
-
-    [GeneratedRegex(@"\{([^}]+)\}")]
-    private static partial Regex SymbolPattern();
-
-    /// <summary>The mana of a cost as single units: generic mana as units of one, a hybrid symbol paid with its first colour, X as the announced X.</summary>
-    private List<string> Units(string cost)
-    {
-        var units = new List<string>();
-        foreach (Match m in SymbolPattern().Matches(cost))
+        finally
         {
-            var s = m.Groups[1].Value;
-            if (s == "X") units.AddRange(Enumerable.Repeat("C", X));
-            else if (int.TryParse(s, out var n)) units.AddRange(Enumerable.Repeat("C", n));
-            else units.Add(int.TryParse(s.Split('/')[0], out var k) ? string.Concat(Enumerable.Repeat("C", k)) : s.Split('/')[0]);
+            foreach (var source in sources.Where(p => p.IsTapped)) source.Untap();
+            if (life > 0) You.GainLife(life);
         }
-
-        return units;
     }
 
-    private static string Braced(IEnumerable<string> units) => string.Concat(units.Select(u => $"{{{u}}}"));
+    /// <summary>Which way each mana symbol with more than one is paid (the halves of a hybrid symbol, the life of a Phyrexian one; CR 107.4e-f).</summary>
+    internal int ManaChoice { get; init; }
+
+    private int _lifePaid;
+
+    private bool _lifeCanPay => _tree.Costs.OfType<CostDef.Mana>().Any(m => m.Cost.Contains("/P}", StringComparison.Ordinal));
 
     private CostPlan PlanCost(CostDef cost)
     {
@@ -431,21 +443,26 @@ public sealed partial class AbilityRun
         {
             case CostDef.Mana mana:
             {
-                var units = Units(mana.Cost);
+                var (units, life) = ManaPayment.Pay(mana.Cost, X, ManaChoice);
+                _lifePaid += life;
                 var added = 0;
-                // One unit short: the last one is what is missing.
-                return new CostPlan(cost, true,
-                    units.Count == 0 ? [] : [("one mana short", () => { Game.AddMana(You, Braced(units[..^1])); added = units.Count - 1; }, () => { })],
+                // As much mana as the cost takes, and one symbol's is of a kind it does not name (CR 107.4); then one unit short.
+                var shorts = ManaPayment.OfTheWrongKind(mana.Cost, X)
+                    .Select(w => (w.Why, (Action)(() => ManaPayment.Add(Game, You, w.Pool)), (Action)(() => You.EmptyManaPool())))
+                    .ToList();
+                if (units.Count > 0)
+                    shorts.Add(("one mana short", () => { ManaPayment.Add(Game, You, units.SkipLast(1)); added = units.Count - 1; }, () => { }));
+                return new CostPlan(cost, true, shorts,
                     () =>
                     {
                         if (units.Count <= added) return;
-                        if (added == units.Count - 1 && !_tree.Costs.Any(c => c is CostDef.TapSelf)
+                        if (added == units.Count - 1 && !units.Any(u => u.Snow) && !_tree.Costs.Any(c => c is CostDef.TapSelf)
                             && new Costs.ManaPaymentResolver(Game.Services.Effects).TryAutoSelectSources(You,
-                                ValueObjects.ManaCost.Parse(Braced(units)), out var payment,
+                                ValueObjects.ManaCost.Parse(string.Concat(units.Select(u => $"{{{u.Mana}}}"))), out var payment,
                                 exclude: null, spend: Mana.ManaSpendContext.ForAbilityCost(Source))
                             && payment.Sources.Count != 0)
                             _manaWitness = payment.Sources;
-                        else Game.AddMana(You, Braced(units[added..]));
+                        else ManaPayment.Add(Game, You, units.Skip(added));
                         added = units.Count;
                     });
             }
@@ -470,7 +487,8 @@ public sealed partial class AbilityRun
                 _sacrificeYours[sacrifice] = yours;
                 // Short only while nothing on the battlefield is something to sacrifice (the source itself may be one).
                 return new CostPlan(cost, true, [("nothing the cost names to sacrifice", () => { }, () => { })],
-                    () => _sacrificeMatches[sacrifice] = MakeMatches(yours),
+                    // Two of each: the engine asks, so what it offers is compared with every object the cost names.
+                    () => _sacrificeMatches[sacrifice] = [.. MakeMatches(yours), .. MakeMatches(yours)],
                     () => !Universe.Any(u => u.Object.Zone == ZoneType.Battlefield && yours.Eval(u.Traits)));
             }
 
@@ -518,6 +536,13 @@ public sealed partial class AbilityRun
         var targets = _chosen.Cast<object>().ToArray();
         await PayAndRefuse(targets);
         Zoo.Fight();
+        if (_noLegalTarget)
+        {
+            foreach (var (miss, traits) in _targetMisses)
+                (await Attempt(miss)).Should().BeFalse($"{miss.Name} is no legal target while another player attacks (CR 115.1) [{Describe(traits)}]");
+            return;
+        }
+
         if (_targetWitness is not null)
         {
             var spec = ((ActivatedAbility)Ability).TargetRequests.Single().Spec;
@@ -587,9 +612,17 @@ public sealed partial class AbilityRun
 
         var builder = CardDefinition.Creature(SourceName, cost, traits.Power, traits.Toughness).WithSubtypes([.. traits.Subtypes]);
         foreach (var supertype in traits.Supertypes) builder = builder.WithSupertype(supertype);
+        foreach (var type in traits.Extra) builder = builder.WithType(type);
+        if (traits.Keyword is { } keyword) builder = builder.WithKeyword(char.ToUpperInvariant(keyword[0]) + keyword[1..]);
         var original = (Creature)DefinitionBuild.Build(builder.WithAbility(tree).Build(), Owner);
         game.Place(Owner, original);
         original.ClearSummoningSickness();
+        if (traits.Counters.Count > 0)
+        {
+            // Its power and toughness are those the traits say, the counters taken off what it is built with (as in the zoo).
+            throw new InvalidOperationException("no reading of the pilot asks \"another\" of a permanent with counters");
+        }
+
         if (Variant == Variant.Copy)
         {
             Source = CopyOf(original);

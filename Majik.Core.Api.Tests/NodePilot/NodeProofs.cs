@@ -37,8 +37,23 @@ public sealed class ManaCostProof : TreeProof<CostDef.Mana>
 
     public override ActivatedAbilityDef Wrap(CostDef.Mana node) => Ability([node], [], PumpThis);
 
+    /// <summary>Each other way to pay the cost: the second half of a hybrid symbol, the life of a Phyrexian one (CR 107.4e-f). One
+    /// game cannot tell {W/U} from {W}.</summary>
+    protected override IEnumerable<Func<Majik.Core.Api.Tests.Families.Scene, AbilityRun>> FurtherGames(CostDef.Mana reading) =>
+        Enumerable.Range(1, ManaPayment.Choices(reading.Cost) - 1)
+            .Select(choice => (Func<Majik.Core.Api.Tests.Families.Scene, AbilityRun>)(other => AbilityRun.Arrange(other, Wrap(reading), manaChoice: choice)));
+
     public override IEnumerable<CostDef.Mana> Mutations(CostDef.Mana node)
     {
+        // Each symbol that asks for a kind of mana, asking for any; and each symbol with more than one way, with one of them.
+        foreach (var symbol in ManaPayment.Symbols(node.Cost).Distinct().Where(s => s != "X" && !int.TryParse(s, out _)))
+        {
+            yield return new(node.Cost.Replace($"{{{symbol}}}", "{1}", StringComparison.Ordinal));
+            if (symbol.Contains('/'))
+                foreach (var part in symbol.Split('/').Where(part => part != "P"))
+                    yield return new(node.Cost.Replace($"{{{symbol}}}", $"{{{part}}}", StringComparison.Ordinal));
+        }
+
         yield return new(node.Cost + "{1}");
         var first = node.Cost.IndexOf('}') + 1;
         yield return new(node.Cost == "{0}" ? "{1}" : first >= node.Cost.Length ? "{0}" : node.Cost[first..]);
@@ -72,6 +87,7 @@ public sealed class SacrificeCostProof : TreeProof<CostDef.Sacrifice>
     public override IEnumerable<CostDef.Sacrifice> Mutations(CostDef.Sacrifice node)
     {
         if (!Equals(node.Filter, ObjectFilter.Any)) yield return new(ObjectFilter.Any, node.Count, node.Noun);
+        foreach (var filter in WithoutAWord(node.Filter)) yield return new(filter, node.Count, node.Noun);
         yield return new(node.Filter, node.Count + 1, node.Noun);
         yield return new(node.Filter, node.Count, "a thing");
     }
@@ -97,11 +113,15 @@ public sealed class TargetPhraseProof : TreeProof<TargetSpec>
     public override ActivatedAbilityDef Wrap(TargetSpec node) =>
         Ability([Pay], [node], PumpOf(new Affected.Target(0), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
 
-    public override void Arrange(TargetSpec node, Majik.Core.Api.Tests.Families.Scene scene)
+    protected override void ArrangeMain(TargetSpec node, Majik.Core.Api.Tests.Families.Scene scene)
     {
         var run = AbilityRun.Arrange(scene, Wrap(node));
         run.UseMatchingTargetAsBearer();
     }
+
+    // "Target attacking Elf" has its match whoever attacks; with "you control" another player's attackers are its near miss.
+    protected override IEnumerable<Func<Majik.Core.Api.Tests.Families.Scene, AbilityRun>> FurtherGames(TargetSpec reading) =>
+        TheirAttack(reading, ((ZoneSelector)reading.Filter).Filter);
 
     public override IEnumerable<TargetSpec> Mutations(TargetSpec node)
     {
@@ -109,6 +129,7 @@ public sealed class TargetPhraseProof : TreeProof<TargetSpec>
         yield return node with { Min = 0 };
         yield return node with { Max = 2 };
         yield return node with { Filter = Selector.Permanents(ObjectFilter.Is(CardType.Land)) };
+        foreach (var filter in WithoutAWord(((ZoneSelector)node.Filter).Filter)) yield return node with { Filter = Selector.Permanents(filter) };
         // A rules-only mutation must change what the game accepts on its own.
         yield return node with { Rules = node.Rules with { NotItsSource = !node.Rules.NotItsSource } };
         yield return node with { Description = player.Description };
@@ -148,12 +169,18 @@ public sealed class AffectedGroupProof : TreeProof<Affected.Each>
 {
     public override string FamilyId => "affected.group";
 
-    public override ActivatedAbilityDef Wrap(Affected.Each node) => Around(PumpOf(node, new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
+    // Power and toughness show nothing on a permanent that is no creature (CR 208.3), a keyword does: the two together show
+    // every permanent the group holds.
+    public override ActivatedAbilityDef Wrap(Affected.Each node) => Around(PumpAndMark(node));
+
+    protected override IEnumerable<Func<Majik.Core.Api.Tests.Families.Scene, AbilityRun>> FurtherGames(Affected.Each reading) =>
+        TheirAttack(reading, ((ZoneSelector)reading.Filter).Filter);
 
     public override IEnumerable<Affected.Each> Mutations(Affected.Each node)
     {
         yield return new(Selector.Permanents(ObjectFilter.Is(CardType.Land)));
         yield return new(Selector.Permanents(!((ZoneSelector)node.Filter).Filter));
+        foreach (var filter in WithoutAWord(((ZoneSelector)node.Filter).Filter)) yield return new(Selector.Permanents(filter));
     }
 }
 
@@ -162,12 +189,15 @@ public sealed class PermanentNounProof : TreeProof<ObjectFilter>
     public override string FamilyId => "filter.permanent-noun";
 
     public override ActivatedAbilityDef Wrap(ObjectFilter node) =>
-        Ability([Pay], [], PumpOf(new Affected.Each(Selector.Permanents(node)), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
+        Ability([Pay], [], PumpAndMark(new Affected.Each(Selector.Permanents(node))));
+
+    protected override IEnumerable<Func<Majik.Core.Api.Tests.Families.Scene, AbilityRun>> FurtherGames(ObjectFilter reading) => TheirAttack(reading, reading);
 
     public override IEnumerable<ObjectFilter> Mutations(ObjectFilter node)
     {
         if (!Equals(node, ObjectFilter.Is(CardType.Land))) yield return ObjectFilter.Is(CardType.Land);
         yield return !node;
+        foreach (var filter in WithoutAWord(node)) yield return filter;
     }
 }
 

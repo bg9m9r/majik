@@ -105,9 +105,46 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
 
     public abstract IEnumerable<TNode> Mutations(TNode node);
 
-    public virtual void Arrange(TNode node, Scene scene) => AbilityRun.Arrange(scene, Wrap(node));
+    private const string Reading = "tree-proof-reading";
 
-    public Task Play(TNode node, Scene scene) => AbilityRun.Of(scene).Play(Wrap(node));
+    public void Arrange(TNode node, Scene scene)
+    {
+        scene.Facts[Reading] = node;
+        ArrangeMain(node, scene);
+    }
+
+    /// <summary>The scene of the reading's own game.</summary>
+    protected virtual void ArrangeMain(TNode node, Scene scene) => AbilityRun.Arrange(scene, Wrap(node));
+
+    /// <summary>What one game cannot show of <paramref name="reading"/>: each is arranged in a scene of its own and played beside the
+    /// reading's own game (the other half of a hybrid symbol, the other player's attack).</summary>
+    protected virtual IEnumerable<Func<Scene, AbilityRun>> FurtherGames(TNode reading) => [];
+
+    public async Task Play(TNode node, Scene scene)
+    {
+        foreach (var arrange in FurtherGames((TNode)scene.Facts[Reading]!))
+        {
+            using var other = new Scene();
+            var run = arrange(other);
+            await run.Play(Wrap(node));
+            run.Check();
+        }
+
+        await AbilityRun.Of(scene).Play(Wrap(node));
+    }
+
+    /// <summary>One player's creatures attack in a combat (CR 506.2), so a group of attacking creatures is played twice: yours
+    /// attack in the reading's own game, and another player's in this one.</summary>
+    protected IEnumerable<Func<Scene, AbilityRun>> TheirAttack(TNode reading, ObjectFilter filter) =>
+        HasTerm(filter, f => f is ObjectFilter.IsAttackingNow) ? [other => AbilityRun.Arrange(other, Wrap(reading), theyAttack: true)] : [];
+
+    private static bool HasTerm(ObjectFilter filter, Func<ObjectFilter, bool> holds) => holds(filter) || filter switch
+    {
+        ObjectFilter.And(var a, var b) => HasTerm(a, holds) || HasTerm(b, holds),
+        ObjectFilter.Or(var a, var b) => HasTerm(a, holds) || HasTerm(b, holds),
+        ObjectFilter.Not(var a) => HasTerm(a, holds),
+        _ => false,
+    };
 
     public void Check(TNode node, Scene scene, Snapshot before, Snapshot after) => AbilityRun.Of(scene).Check();
 
@@ -119,6 +156,11 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
         new(who, power, toughness, DurationDef.UntilEndOfTurn);
 
     protected static EffectDef.ModifyPt PumpThis => PumpOf(new Affected.ThisObject(), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1));
+
+    /// <summary>+1/+1 and a keyword no filter of the pilot asks for.</summary>
+    protected static EffectDef.Sequence PumpAndMark(Affected who) => new(Seq.Of<EffectDef>(
+        PumpOf(who, new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)),
+        new EffectDef.GrantKeywords(who, Seq.Of(new AbilityDef.Keyword("Wither")), DurationDef.UntilEndOfTurn)));
 
     protected static ActivatedAbilityDef Ability(IEnumerable<CostDef> costs, IEnumerable<TargetSpec> targets, EffectDef effect) =>
         new(new Seq<CostDef>(costs), new Seq<TargetSpec>(targets), effect, TimingDef.AnyTime);
@@ -175,6 +217,37 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
                 break;
         }
     }
+
+    /// <summary>The filter with one of its words left out, for each word: "creatures you control" without "you control", one
+    /// alternative of an "or". A filter whose proof passes without a word does not prove that word (4.10). A word that the rest
+    /// of the filter already says is no mutant: "permanent", and "creature" beside attacking, blocking or a power (only a creature
+    /// attacks, blocks or has power; CR 208.3, 508.1a, 509.1a).</summary>
+    protected static IEnumerable<ObjectFilter> WithoutAWord(ObjectFilter filter)
+    {
+        var terms = Conjuncts(filter).ToList();
+        bool Implied(ObjectFilter term) => term is ObjectFilter.AnyObject
+            || term.Equals(ObjectFilter.Is(Majik.Core.Cards.Types.CardType.Creature))
+                && terms.Any(t => t is ObjectFilter.IsAttackingNow or ObjectFilter.Blocking or ObjectFilter.PowerCompared or ObjectFilter.ExactPt
+                    || t.Equals(ObjectFilter.Attacking | new ObjectFilter.Blocking()));
+        for (var i = 0; i < terms.Count; i++)
+        {
+            var others = terms.Where((_, j) => j != i).ToList();
+            if (terms.Count > 1 && !Implied(terms[i])) yield return others.Aggregate((a, b) => a & b);
+            IEnumerable<ObjectFilter> weaker = terms[i] switch
+            {
+                // "Enchanted creature and other creatures that share a type with it": a host with a type shares one with itself, so the
+                // host's own place in the group shows only on one with none (NodeRuleTests).
+                ObjectFilter.Or(ObjectFilter.IsTheAttachedHost a, var b) => [a, .. WithoutAWord(b).Select(m => a | m)],
+                ObjectFilter.Or(var a, var b) => [a, b, .. WithoutAWord(a).Select(m => m | b), .. WithoutAWord(b).Select(m => a | m)],
+                ObjectFilter.Not(var inner) => [inner],
+                _ => [],
+            };
+            foreach (var term in weaker) yield return others.Aggregate(term, (a, b) => a & b);
+        }
+    }
+
+    private static IEnumerable<ObjectFilter> Conjuncts(ObjectFilter filter) =>
+        filter is ObjectFilter.And(var a, var b) ? Conjuncts(a).Concat(Conjuncts(b)) : [filter];
 
     protected static QuantityDef Bumped(QuantityDef q) => q switch
     {

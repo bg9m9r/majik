@@ -7,7 +7,7 @@ public abstract partial record EffectDef
 {
     /// <summary>"Gains flying and first strike until end of turn": a layer 6 effect for each
     /// keyword, in printed order (CR 613.1f), that ends in cleanup (CR 514.2).</summary>
-    public sealed record GrantKeywords : EffectDef
+    public sealed record GrantKeywords : EffectDef, IChangesAGroup
     {
         public GrantKeywords(Affected who, Seq<AbilityDef.Keyword> keywords, DurationDef duration)
         {
@@ -32,12 +32,16 @@ public abstract partial record EffectDef
 
         internal override Cards.BotIntent Intent => Cards.BotIntent.Buff | Cards.BotIntent.CombatTrick;
 
-        internal override ValueTask Resolve(EffectContext context)
+        internal override ValueTask Resolve(EffectContext context) => Change(context, Who.Resolve(context));
+
+        ValueTask IChangesAGroup.Change(EffectContext context, IReadOnlyList<object> group) => Change(context, group);
+
+        private ValueTask Change(EffectContext context, IReadOnlyList<object> group)
         {
             // The one duration built (CR 514.2, 611.2a): a node that holds another is not played as if it held this one.
             if (!Equals(Duration, DurationDef.UntilEndOfTurn))
                 throw new NotSupportedException($"A {Duration.GetType().Name} change is not built: only until end of turn.");
-            foreach (var affected in Who.Resolve(context))
+            foreach (var affected in group)
             {
                 if (Affecting.Permanent(affected, Who) is not { } creature) continue;
                 foreach (var keyword in Keywords)

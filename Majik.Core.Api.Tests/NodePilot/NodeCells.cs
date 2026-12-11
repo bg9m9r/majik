@@ -30,14 +30,15 @@ public static class NodeCells
         if (variant == Variant.TargetLeaves && frames.Count == 0) return;
         frames.Should().NotBeEmpty($"the family has frames to play under {variant}");
         var failures = new List<string>();
-        foreach (var tree in frames)
+        // Every way to pay a hybrid or a Phyrexian symbol is played (CR 107.4e-f).
+        foreach (var (tree, choice) in frames.SelectMany(f => Enumerable.Range(0, ManaPayment.Choices(string.Concat(f.Costs.OfType<CostDef.Mana>().Select(c => c.Cost)))).Select(c => (f, c))))
         {
             try
             {
                 using var scene = new Scene(variant == Variant.ThreeSeats ? 3 : 2);
                 TestGame game = scene.Game;
                 game.Players.Should().HaveCount(variant == Variant.ThreeSeats ? 3 : 2, "the seats of the scenario");
-                var run = AbilityRun.Arrange(scene, tree, variant);
+                var run = AbilityRun.Arrange(scene, tree, variant, choice);
                 await run.Play(tree);
                 run.Check();
             }

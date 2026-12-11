@@ -1,3 +1,4 @@
+using FluentAssertions;
 using Majik.Core.Api.Tests.Families;
 using Xunit;
 
@@ -30,6 +31,30 @@ public sealed class NodeRuleTests
         var copy = Assert.Single(Majik.Core.Tokens.TokenFactory.CreateCopies(aura, game.Bob, 1, game.Services.Zones));
         Assert.Same(newHost, copy.AttachedTo);
         Assert.Same(host, aura.AttachedTo);
+    }
+
+    /// <summary>"Enchanted creature and other creatures that share a creature type with it": the enchanted creature is one of them
+    /// whether or not it has a creature type (an animated land has none).</summary>
+    [Fact]
+    public async Task TheEnchantedCreature_IsInItsOwnGroup_WithNoCreatureType_CR303_4()
+    {
+        using var scene = new Scene();
+        var game = scene.Game;
+        game.SetTurn(game.Alice);
+        var line = PilotSlice.Lines.Single(l => l.Card.Name == "Crown of Vigor");
+        var tree = Majik.Core.CardText.Grammar.Engine.ReadLine<Majik.Core.Definitions.ActivatedAbilityDef>(line.Printed, line.Card, out _)!;
+        var typeless = game.Place(game.Alice, new Majik.Core.Cards.Creature("Typeless", "{1}", 2, 9));
+        var other = game.Place(game.Alice, new Majik.Core.Cards.Creature("Another typeless", "{1}", 2, 9));
+        var aura = (Majik.Core.Cards.Permanent)Majik.Core.Definitions.DefinitionBuild.Build(
+            Majik.Core.Definitions.CardDefinition.Enchantment(line.Card.Name, "").WithSubtypes(Majik.Core.Cards.Types.CardSubtype.Aura).WithAbility(tree).Build(), game.Alice);
+        game.Place(game.Alice, aura);
+        aura.AttachTo(typeless);
+
+        Assert.True(await game.ActivateAsync(game.Alice, aura.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>().Single()));
+        await game.ResolveAsync();
+
+        (typeless.GetEffectivePower(), typeless.GetEffectiveToughness()).Should().Be((3, 10));
+        (other.GetEffectivePower(), other.GetEffectiveToughness()).Should().Be((2, 9), "it shares no creature type with the enchanted creature");
     }
 
     [Fact]

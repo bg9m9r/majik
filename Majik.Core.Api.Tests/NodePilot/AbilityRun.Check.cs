@@ -6,7 +6,7 @@ using Majik.Core.Zones;
 namespace Majik.Core.Api.Tests.NodePilot;
 
 /// <summary>What an object was before the ability: its power and toughness, and whether it had each keyword the ability grants.</summary>
-public sealed record ObjectBefore(int Power, int Toughness, IReadOnlyDictionary<string, bool> Keywords)
+public sealed record ObjectBefore(int Power, int Toughness, IReadOnlyDictionary<string, bool> Keywords, string Rest)
 {
     /// <summary>Whether the object has the keyword now: protection is an ability object that the protection rules read (CR 702.16), the rest are read by name.</summary>
     internal static bool Has(Permanent o, string keyword) =>
@@ -15,8 +15,14 @@ public sealed record ObjectBefore(int Power, int Toughness, IReadOnlyDictionary<
                 && string.Equals(p.Quality, keyword["protection from ".Length..], StringComparison.OrdinalIgnoreCase))
             : o.HasEffectiveKeyword(keyword);
 
+    /// <summary>What no node of the pilot changes on a permanent: who controls it, its name, colours, types and counters.</summary>
+    internal static string RestOf(Permanent o) =>
+        $"{o.Controller?.Name}:{o.GetEffectiveName()} colors={string.Join('+', o.GetEffectiveColors().Order())} types={string.Join('+', o.CardTypes.Order())} " +
+        $"creature={o.IsEffectivelyCreature()} subtypes={string.Join('+', o.GetEffectiveSubtypes().Order())} supertypes={string.Join('+', o.GetEffectiveSupertypes().Order())} " +
+        $"counters={string.Join('+', o.Counters.All.Where(c => c.Value > 0).Select(c => $"{c.Value} {c.Key}").Order(StringComparer.Ordinal))}";
+
     internal static ObjectBefore Of(Permanent o, IEnumerable<string> keywords) =>
-        new(o.GetEffectivePower(), o.GetEffectiveToughness(), keywords.Distinct().ToDictionary(k => k, k => Has(o, k)));
+        new(o.GetEffectivePower(), o.GetEffectiveToughness(), keywords.Distinct().ToDictionary(k => k, k => Has(o, k)), RestOf(o));
 }
 
 public sealed partial class AbilityRun
@@ -45,6 +51,7 @@ public sealed partial class AbilityRun
     /// step done to exactly the objects it names, nothing else changed, and the effects ended as the turn ends.</summary>
     public void Check()
     {
+        if (_noLegalTarget) return; // refused in Play: nothing was activated
         Violations.Should().BeEmpty("the engine offers what the tree allows, and no more");
         if (_cardName is null)
         {
@@ -140,13 +147,25 @@ public sealed partial class AbilityRun
             }
         }
 
+        // Nothing leaves but what was paid, what the scenario took and a creature whose toughness is 0 (CR 704.5f).
+        var paid = _sacrificeMatches.Values.SelectMany(m => m).Select(m => m.Object).Where(o => o.Zone != ZoneType.Battlefield).ToHashSet();
+        if (_costs.Any(c => c.Cost is CostDef.SacrificeSelf)) paid.Add(Source);
+        foreach (var o in Universe.Select(u => u.Object).Where(o => !_left.Contains(o) && !paid.Contains(o)))
+        {
+            var dies = o.IsEffectivelyCreature() && _before[o].Toughness + deltas.GetValueOrDefault(o).Toughness <= 0;
+            o.Zone.Should().Be(dies ? Gone : ZoneType.Battlefield, $"{o.Name}: the ability moves nothing");
+        }
+
         var objects = Universe.Concat(_late).Where(u => u.Object.Zone == ZoneType.Battlefield && !_left.Contains(u.Object)).Select(u => u.Object).ToList();
         foreach (var o in objects)
         {
             var before = _before[o];
             var (dp, dt) = deltas.GetValueOrDefault(o);
+            // CR 208.3: a permanent that is no creature has no power or toughness to change; the keywords show that it was affected.
+            if (!o.IsEffectivelyCreature()) (dp, dt) = (0, 0);
             o.GetEffectivePower().Should().Be(before.Power + dp, $"{o.Name}: power as the ability affects exactly the objects it names");
             o.GetEffectiveToughness().Should().Be(before.Toughness + dt, $"{o.Name}: toughness");
+            ObjectBefore.RestOf(o).Should().Be(before.Rest, $"{o.Name}: the ability changes power, toughness and keywords and nothing else");
             foreach (var keyword in Granted)
                 ObjectBefore.Has(o, keyword).Should().Be(before.Keywords[keyword] || granted.GetValueOrDefault(o)?.Contains(keyword, StringComparer.OrdinalIgnoreCase) == true,
                     $"{o.Name}: {keyword} is there exactly when the ability gave it");
@@ -167,6 +186,10 @@ public sealed partial class AbilityRun
     private void CheckOthers()
     {
         var after = Scene.Snapshot();
+        // CR 119.4, 107.4f: the only life the ability takes is what its cost says.
+        var yours = Game.Players.ToList().IndexOf(You);
+        after[yours].Life.Should().Be(_snapshot![yours].Life - _lifePaid, "its controller pays what the cost says and no other life");
+        after[yours].Library.Should().Be(_snapshot[yours].Library, "its controller draws nothing");
         for (var i = 0; i < after.Seats.Count; i++)
         {
             if (ReferenceEquals(Game.Players[i], You)) continue;

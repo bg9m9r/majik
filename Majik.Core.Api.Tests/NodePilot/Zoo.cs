@@ -44,7 +44,12 @@ public sealed class Zoo(Scene scene, Func<bool, Player> seat, bool exchangeOwner
         var (power, toughness) = (traits.Power - plus + minus, traits.Toughness - plus + minus);
         var cost = string.Concat(Colors.Where(traits.Colors.Contains).Select(c => $"{{{Symbol(c)}}}"));
         Permanent made;
-        if (traits.Token)
+        if (traits.Token && !traits.Is(CardType.Creature))
+        {
+            // The token that is no creature (CR 111.10): a Clue.
+            made = TokenFactory.CreateClue(controller, game.Services.Zones);
+        }
+        else if (traits.Token)
         {
             made = TokenFactory.CreateOnBattlefield(
                 new TokenFactory.TokenSpec(name, power, toughness, subtypes, traits.Keyword is null ? null : [Capitalise(traits.Keyword)],
