@@ -55,6 +55,7 @@ internal static partial class PrintedTransformCreatureFaces
     {
         Name = face.Name,
         TypeLine = face.TypeLine ?? "Creature",
+        OracleText = face.OracleText,
     };
 
     internal static CardDefinition Read(CardDefinition print) =>
@@ -103,6 +104,7 @@ internal static partial class PrintedTransformCreatureFaces
                 new EffectDef.TransformSelf(), TimingDef.AnyTime), line);
         if (tap is not null) return new TapTransform(tap.Text, line);
         if (LifeThreshold(text) is { } life) return new EndStepTransform(life, line);
+        if (CardText.Families.AffectedLinkedFamily.ReadSetter(line, printed) is { } setter) return setter;
         if (!text.Contains(':')) return null;
         if (Grammar.Engine.ReadLine<ActivatedAbilityDef>(line, printed, out _) is { } activation)
             return new PrintedActivation(activation, line);

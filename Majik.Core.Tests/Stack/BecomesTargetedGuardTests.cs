@@ -28,7 +28,7 @@ public sealed class BecomesTargetedGuardTests
     /// targets, a cast's, a copy's, a redirect's, or the list itself. A redirect
     /// through <c>Spell.TryRedirectTarget</c> is <c>RedirectTarget</c>'s.</summary>
     private static readonly Regex WritesTargets = new(
-        @"(?<!Try)\b(SetChosenTargets|SetCastTargets|SetCopyTargetSlots|CopyTargetsFrom|KeepTargetsOf|RedirectTarget)\("
+        @"(?<!Try)\b(SetChosenTargets|SetCastTargets|SetCopyTargetSlots|CopyTargetsFrom|KeepTargetsOf|RedirectTarget|TryReplaceHeldTarget)\("
         + @"|\bAnnouncedTargets\s*=[^=>]"
         + @"|\bChosenTargets(\[[^\]]*\]\s*=[^=]|\.(Add|Clear|Insert|Remove|RemoveAt)\()",
         RegexOptions.Compiled);
@@ -39,7 +39,8 @@ public sealed class BecomesTargetedGuardTests
     private static readonly Dictionary<string, (int Count, string Why)> TargetWriters = new(StringComparer.Ordinal)
     {
         ["Majik.Core/Spells/Spell.cs"] = (9, "the spell's own setters; RedirectTarget, the one target change, announces through OntoTheStack.TargetsChanged (CR 115.7)"),
-        ["Majik.Core/Abilities/ActivatedAbility.cs"] = (2, "the ability's own setters"),
+        ["Majik.Core/Abilities/ActivatedAbility.cs"] = (3, "the ability's own setters"),
+        ["Majik.Core/Stack/OntoTheStack.cs"] = (2, "a copy's replacement is chosen before Put; an existing activation's change is announced by TargetsChanged"),
         ["Majik.Core/Abilities/TriggeredAbility.cs"] = (1, "the ability's own setter"),
         ["Majik.Core/Game/Activating/Activatable.cs"] = (3, "the activation's targets, set before BecomeActivated puts the ability on through OntoTheStack.Put (CR 602.2b)"),
         ["Majik.Core/Game/Casting/BecomeCast.cs"] = (1, "the cast's targets, set before it puts the spell on through OntoTheStack.Put (CR 601.2c)"),

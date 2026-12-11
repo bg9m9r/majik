@@ -107,7 +107,18 @@ public sealed partial class AbilityRun
 
     private async Task PlaceOccurrence(Permanent source)
     {
-        if (_host is not null && source.GetEffectiveSubtypes().Contains(CardSubtype.Aura))
+        if (_linkedCreature is { } linked)
+        {
+            var choice = ReferenceEquals(Owner, You) ? linked : Game.Place(Owner, "Grizzly Bears", Zones.ZoneType.Battlefield);
+            if (!ReferenceEquals(choice, linked))
+            {
+                _linkedCreature = (Permanent)choice;
+                _others.Add((_linkedCreature, TraitsOf(_linkedCreature) with { Mine = false }));
+            }
+            Game.Script(Owner).QueueChoice(_ => [choice]);
+            await Game.EnterAsync(Owner, source);
+        }
+        else if (_host is not null && source.GetEffectiveSubtypes().Contains(CardSubtype.Aura))
         {
             Game.Services.Zones.PutNewObjectOntoBattlefield(source, Owner, auraEntry: AuraEntry.AttachedTo(_host));
             source.AttachedTo.Should().BeSameAs(_host, "the Aura enters attached to the legal host (CR 303.4f)");
@@ -191,10 +202,23 @@ public sealed partial class AbilityRun
                 await Game.ResolveAsync();
                 Game.SetTurn(Active);
             }
+            else if (print.Layout == Layout.Transform)
+            {
+                // The game proves the back-face activation. Use the transform action
+                // to arrange its face when the front has no supported transform frame.
+                Transforming.Transform(new ResolutionContext(controller, null, Game.Context(controller), []), source);
+            }
         }
 
         if (source.Zone != Zones.ZoneType.Battlefield || source.GetEffectiveName() != requested)
+        {
+            // A legacy build with no transform state and no back-face activation
+            // has no comparison route for this line.
+            if (_cardName is not null && print.Layout == Layout.Transform && source.MdfcState is null
+                && !source.PrintedAbilitiesOnFace(1).OfType<ActivatedAbility>().Any())
+                BoundActivationCount = 0;
             throw new InvalidOperationException($"The battlefield object remains {source.GetEffectiveName()} ({source.Zone}); the printed {print.Layout} instruction did not present {requested}.");
+        }
     }
 
     private static (int Min, int Max) Bounds(LineSection section)

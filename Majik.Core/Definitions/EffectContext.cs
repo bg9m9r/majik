@@ -49,11 +49,13 @@ public sealed class EffectContext
     /// when the spell or ability was put on the stack, or null (CR 608.2b).</summary>
     public object? Target(int slot)
     {
-        var chosen = _resolution.ChosenTargets;
-        if (slot < 0 || slot >= chosen.Count) return null;
-        var picks = chosen[slot];
+        var picks = Targets(slot);
         return picks.Count == 0 ? null : picks[0];
     }
+
+    /// <summary>Every still-legal object chosen for one occurrence of "target" (CR 608.2b).</summary>
+    public IReadOnlyList<object> Targets(int slot) =>
+        slot >= 0 && slot < _resolution.ChosenTargets.Count ? _resolution.ChosenTargets[slot] : [];
 
     /// <summary>CR 107.3 — the X announced for the ability; zero when there is none.</summary>
     public int X => _resolution.ChosenX ?? 0;

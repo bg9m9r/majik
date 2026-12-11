@@ -62,6 +62,12 @@ public sealed partial class AbilityRun
 
     private readonly List<CostPlan> _costs = [];
     private readonly List<Permanent> _chosen = [];
+    private readonly Dictionary<int, IReadOnlyList<Permanent>> _extraTargets = [];
+    private Permanent? _linkedCreature;
+
+    private IEnumerable<Permanent> Picks(int slot, object? first) =>
+        (first is Permanent permanent ? new[] { permanent } : Array.Empty<Permanent>())
+            .Concat(_extraTargets.GetValueOrDefault(slot) ?? []);
     private readonly List<(Permanent Object, Traits Traits)> _misses = [];
     private readonly List<(Permanent Object, Traits Traits)> _targetMisses = [];
     private readonly List<(Permanent Object, Traits Traits)> _others = [];
@@ -194,6 +200,13 @@ public sealed partial class AbilityRun
             Zoo.Make(traits with { Mine = false }); // A different creature sharing the new host's type.
             Game.Script(You).QueueFromPile(chosenHost);
         }
+        if (_linkedCreature is not null)
+        {
+            // A copy makes its own choice as it enters (CR 607.2d, 707.2).
+            _linkedCreature = Zoo.Make(new Traits { Mine = true });
+            var pick = _linkedCreature;
+            Game.Script(You).QueueChoice(_ => [pick]);
+        }
         var copy = TokenFactory.CreateCopies(original, You, 1, Game.Services.Zones).Single();
         copy.IsToken.Should().BeTrue("the ability is exercised on a real token copy");
         copy.Controller.Should().BeSameAs(You);
@@ -249,6 +262,8 @@ public sealed partial class AbilityRun
         _tree = tree;
         foreach (var spec in tree.Targets) PlanTarget(spec);
         foreach (var step in Steps(tree.Effect)) PlanStep(step);
+        if (_steps.Any(step => step.Who is Affected.Linked))
+            _linkedCreature = Zoo.Make(new Traits { Mine = true });
         foreach (var cost in tree.Costs) _costs.Add(PlanCost(cost));
         TailorSource(tree);
         // What the source is attached to: the permanent that "enchanted creature" and "equipped creature" name (CR 303.4, 301.5).
@@ -284,7 +299,13 @@ public sealed partial class AbilityRun
         _chosen.Add(chosen.Object);
         // A second object the phrase names, for the attempt to give two targets where it asks for one.
         if (!chosen.Traits.AttackingAlone)
-            _secondChoice[_chosen.Count - 1] = matches.FirstOrDefault(m => !ReferenceEquals(m.Object, chosen.Object)).Object ?? Zoo.Make(chosen.Traits);
+        {
+            var slot = _chosen.Count - 1;
+            var total = spec.Max == int.MaxValue ? 3 : spec.Max;
+            var extra = Enumerable.Range(1, total - 1).Select(_ => Zoo.Make(chosen.Traits)).ToList();
+            if (extra.Count > 0) _extraTargets[slot] = extra;
+            _secondChoice[slot] = matches.FirstOrDefault(m => !ReferenceEquals(m.Object, chosen.Object)).Object ?? Zoo.Make(chosen.Traits);
+        }
         var misses = MakeMisses(words);
         _misses.AddRange(misses);
         _targetMisses.AddRange(misses);
@@ -533,12 +554,13 @@ public sealed partial class AbilityRun
         if (Variant == Variant.Replaced && _lifeCanPay) DoubleTheLifeYouLose();
         if (_occurrence is { } line)
             Source = await BuildOccurrence(line, tree);
-        else BuildSource(tree);
+        else await BuildSource(tree);
         if (_occurrence?.Section.Kind == CardText.SectionKind.LevelBand) ExerciseBand();
         Ability = AbilityOf(Source);
         // A phrase that does not say "another" may name the source itself (CR 115.1): it is the target where it matches.
         for (var slot = 0; slot < _tree.Targets.Count; slot++)
-            if (Variant != Variant.TargetLeaves && !_tree.Costs.Any(c => c is CostDef.SacrificeSelf) && TargetWords.Read(_tree.Targets[slot].Description).Eval(SourceTraits)
+            if (_tree.Targets[slot].Max == 1 && Variant != Variant.TargetLeaves && !_tree.Costs.Any(c => c is CostDef.SacrificeSelf)
+                && TargetWords.Read(_tree.Targets[slot].Description).Eval(SourceTraits)
                 && !_steps.Any(s => s.Effect is EffectDef.ModifyPt { Who: Affected.Target } pump
                     && SourceTraits.Toughness + Eval(pump.Toughness, X) <= 0)) _chosen[slot] = Source;
 
@@ -578,7 +600,7 @@ public sealed partial class AbilityRun
         game.Script(You).DiscardQueuedAnswers();
         if (UsesX(tree)) game.Script(You).QueueX(X);
         QueueChoices();
-        var accepted = await game.ActivateAsync(You, Ability, targets);
+        var accepted = await ActivateWithPicks(targets);
         accepted.Should().BeTrue($"the ability is activated with everything it needs; battlefield: {string.Join(", ", Game.Players.SelectMany(p => p.Zones.Battlefield.GetCards().Select(c => $"{p.Name}:{c.Name}:{(c as Permanent)?.Controller?.Name}:{string.Join('/', c.CardTypes)}")))}; pool {You.ManaPool}; chosen {string.Join(',', _chosen.Select(c => c.Name))}");
 
         foreach (var source in _manaWitness.OfType<Permanent>())
@@ -587,7 +609,7 @@ public sealed partial class AbilityRun
         // Between the activation and the resolution (CR 608.2b, 113.7a).
         if (Variant == Variant.SourceLeaves && Source.Zone == ZoneType.Battlefield) { ScenarioKit.Leave(game, Source); _left.Add(Source); }
         if (Variant == Variant.TargetLeaves)
-            foreach (var target in _chosen)
+            foreach (var target in _chosen.SelectMany((chosen, slot) => Picks(slot, chosen)).Distinct())
             {
                 if (game.Game.Commanders.IsCommander(target)) game.Script(target.Owner!).QueueYesNo(false);
                 ScenarioKit.Leave(game, target);
@@ -601,7 +623,7 @@ public sealed partial class AbilityRun
     private bool UsesX(ActivatedAbilityDef tree) =>
         tree.Costs.OfType<CostDef.Mana>().Any(m => m.Cost.Contains("{X}", StringComparison.Ordinal));
 
-    private void BuildSource(ActivatedAbilityDef tree)
+    private async Task BuildSource(ActivatedAbilityDef tree)
     {
         var game = Game;
         if (_buildSource is not null)
@@ -640,8 +662,12 @@ public sealed partial class AbilityRun
         foreach (var supertype in traits.Supertypes) builder = builder.WithSupertype(supertype);
         foreach (var type in traits.Extra) builder = builder.WithType(type);
         if (traits.Keyword is { } keyword) builder = builder.WithKeyword(char.ToUpperInvariant(keyword[0]) + keyword[1..]);
+        if (_linkedCreature is not null)
+            builder.WithAbility(new AsEntersChoiceDef(ChoiceSlot.Creature,
+                ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl & ObjectFilter.Other, "Choose another creature you control."));
         var original = (Creature)DefinitionBuild.Build(builder.WithAbility(tree).Build(), Owner);
-        game.Place(Owner, original);
+        if (_linkedCreature is not null) await PlaceOccurrence(original);
+        else game.Place(Owner, original);
         original.ClearSummoningSickness();
         if (traits.Counters.Count > 0)
         {
@@ -743,10 +769,15 @@ public sealed partial class AbilityRun
 
     private IEnumerable<(string Why, IReadOnlyList<object> Answer)> TargetCountAnswers()
     {
-        yield return ("no target", []);
         for (var slot = 0; slot < _tree.Targets.Count; slot++)
-            if (_tree.Targets[slot].Max == 1 && _secondChoice.GetValueOrDefault(slot) is { } second)
-                yield return ($"two targets for target {slot + 1}", [_chosen[slot], second]);
+        {
+            var spec = _tree.Targets[slot];
+            if (spec.Min > 0) yield return ("no target", []);
+            if (spec.Max > 1 && spec.Min <= 2)
+                yield return ("the same target twice", [_chosen[slot], _chosen[slot]]);
+            if (spec.Max != int.MaxValue && _secondChoice.GetValueOrDefault(slot) is { } second)
+                yield return ($"too many targets for target {slot + 1}", [.. Picks(slot, _chosen[slot]), second]);
+        }
     }
 
     private readonly Dictionary<int, Permanent> _secondChoice = [];
@@ -785,9 +816,17 @@ public sealed partial class AbilityRun
         var script = Game.Script(You);
         script.DiscardQueuedAnswers();
         if (UsesX(_tree)) script.QueueX(X);
-        var accepted = await Game.ActivateAsync(You, Ability, targets);
+        var accepted = await ActivateWithPicks(targets);
         script.DiscardQueuedAnswers();
         return accepted;
+    }
+
+    private Task<bool> ActivateWithPicks(object[] firstPicks)
+    {
+        var script = Game.Script(You);
+        for (var slot = 0; slot < firstPicks.Length; slot++)
+            script.QueueTargets([.. Picks(slot, firstPicks[slot])]);
+        return Game.ActAsync(You, new PriorityAction.ActivateAbility(Ability, []));
     }
 
     private async Task Refused(string why, object[] targets)
@@ -842,8 +881,10 @@ public sealed partial class AbilityRun
                 Affected.ThisObject => alive.Where(u => ReferenceEquals(u.Object, Source)).Select(u => u.Object),
                 Affected.Target target => _tree.Targets.Count > 0 && Variant != Variant.TargetLeaves
                     && !(Variant == Variant.SourceLeaves && _sourceMustBeBlocked)
-                    ? alive.Where(u => ReferenceEquals(u.Object, _chosen[target.Slot])).Select(u => u.Object)
+                    ? alive.Where(u => Picks(target.Slot, _chosen[target.Slot]).Contains(u.Object)
+                        || target.JoinedSource is not null && ReferenceEquals(u.Object, Source)).Select(u => u.Object)
                     : [],
+                Affected.Linked => alive.Where(u => ReferenceEquals(u.Object, _linkedCreature)).Select(u => u.Object),
                 Affected.Each each => alive.Where(u => Dnf.Of(((ZoneSelector)each.Filter).Filter).Eval(u.Traits with { IsHost = ReferenceEquals(u.Object, activationHost), SharesHost = activationHost is not null && u.Object.GetEffectiveSubtypes().Intersect(activationHost.GetEffectiveSubtypes()).Any(CreatureTypes.IsCreatureType) })).Select(u => u.Object),
                 // What the source is attached to as the ability resolves, and when the source has left, what it was attached to (CR 608.2h).
                 Affected.AttachedHost => alive.Where(u => ReferenceEquals(u.Object, activationHost)).Select(u => u.Object),

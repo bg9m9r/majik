@@ -166,11 +166,13 @@ public class Spell : ISpell, IHoldsObjects
     public void RedirectTarget(int index, object newTarget)
     {
         ArgumentNullException.ThrowIfNull(newTarget);
+        var alreadyTargeted = ChosenTargets.Any(target => StackEntry.SameTarget(target, newTarget));
         // Taken as the object it is now (CR 400.7).
         ChosenTargets[index] = newTarget;
         // CR 115.7, 601.2c — the new target becomes a target of this spell
         // (ward, "becomes the target of"; #5300).
-        Majik.Core.Stack.OntoTheStack.TargetsChanged(Controller?.Game?.Services.EventBus, this, [newTarget]);
+        if (!alreadyTargeted)
+            Majik.Core.Stack.OntoTheStack.TargetsChanged(Controller?.Game?.Services.EventBus, this, [newTarget]);
     }
 
     /// <summary>
@@ -200,8 +202,19 @@ public class Spell : ISpell, IHoldsObjects
         // requirement, by the one evaluation (TargetEvaluator) the cast offered
         // the old one from and the CR 608.2b recheck reads.
         var who = new Majik.Core.Targeting.TargetChooser(Controller, Card) { Self = this };
-        if (RequestForTarget(index) is { } request)
-            return Majik.Core.Targeting.TargetEvaluator.StillLegal(request.Spec, newTarget, game is null ? null : AsController(game), who);
+        if (RequestForTarget(index) is { } request && AnnouncedTargets is { } slots)
+        {
+            var withinSlot = index;
+            for (var slot = 0; slot < slots.Count; slot++)
+            {
+                var picks = slots[slot];
+                if (withinSlot < picks.Count)
+                    return TargetEvaluator.CanReplace(request.Spec, picks, withinSlot, newTarget,
+                            game is null ? null : AsController(game), who)
+                        && TargetCollection.AllowsRelatedReplacement(RetargetRequests!, slots, slot, withinSlot, newTarget);
+                withinSlot -= picks.Count;
+            }
+        }
         return Majik.Core.Targeting.TargetCandidateService.IsTargetableBy(newTarget, Controller, Card);
     }
 

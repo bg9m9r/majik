@@ -538,10 +538,39 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// </summary>
     public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen) => _held = HeldTargets.Take(chosen);
 
+    // A retained target that has left does not become a target again when a
+    // copy is announced (CR 400.7, 707.10c). Legality of the remaining objects
+    // is a separate check made at resolution.
+    internal IReadOnlyList<object> CurrentHeldTargets() =>
+        _held.Slots.SelectMany(slot => slot.Select(target => target.Current)).OfType<object>().ToArray();
+
     /// <summary>CR 602.2b / 400.7 — the object an activation puts on the stack
     /// has the targets chosen for it, each as the object it was when chosen
     /// (before the costs were paid).</summary>
     internal void KeepTargetsOf(ActivatedAbility activated) => _held = activated._held;
+
+    // CR 115.7 and 707.10c: change one chosen position, leaving every other identity
+    // intact (including one that is now illegal). The stack announces the change.
+    internal bool TryReplaceHeldTarget(int slot, int index, object replacement, GameContext game)
+    {
+        if ((uint)slot >= (uint)_held.Chosen.Count || (uint)slot >= (uint)TargetRequests.Count) return false;
+        var request = TargetRequests[slot];
+        var who = new TargetChooser(Controller, Source, X: (this as StackActivation)?.ChosenX ?? 0)
+            { SourceObject = SourceObject, Self = this };
+        var current = _held.Slots[slot].Select(target => target.Current ?? target).ToArray();
+        if (!TargetEvaluator.CanReplace(request.Spec, current, index, replacement, game.AsSeenBy(Controller), who))
+            return false;
+        if (!TargetCollection.AllowsRelatedReplacement(TargetRequests, _held.Chosen, slot, index, replacement))
+            return false;
+        if (DamageDivision?.TargetSlotIndex == slot && _chosenDamageDivision is { } division)
+        {
+            var previous = _held.Chosen[slot][index];
+            _chosenDamageDivision = division.Select(share => ReferenceEquals(share.Target, previous)
+                ? share with { Target = replacement } : share).ToArray();
+        }
+        _held = _held.Replace(slot, index, replacement);
+        return true;
+    }
 
     /// <summary>CR 732.1 — an action that puts back the targets, X and division
     /// this ability holds now, for an activation that is reversed.</summary>

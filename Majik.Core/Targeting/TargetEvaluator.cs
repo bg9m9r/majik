@@ -155,6 +155,18 @@ public static class TargetEvaluator
         return game is null ? Admits(spec, target, chooser) : IsCandidate(spec, target, game, chooser);
     }
 
+    /// <summary>CR 115.3, 115.7 — one replacement in a target group must satisfy its
+    /// requirement and leave the group's other choices distinct. Unchanged picks can be illegal.</summary>
+    internal static bool CanReplace(TargetSpec spec, IReadOnlyList<object> picks, int index,
+        object replacement, GameContext? game, TargetChooser chooser)
+    {
+        if ((uint)index >= (uint)picks.Count || picks.Any(pick => Stack.StackEntry.SameTarget(pick, replacement)))
+            return false;
+        if (!StillLegal(spec, replacement, game, chooser)) return false;
+        var proposed = picks.Select((pick, i) => i == index ? replacement : pick).ToArray();
+        return ReferenceEquals(Decisions.ChooseTargets.TogetherLegal(proposed, spec.Description), proposed);
+    }
+
     /// <summary>
     /// The dry run for one requirement (CR 601.2c, 602.2b): at least
     /// <see cref="TargetSpec.Min"/> candidates exist. "Up to" needs none.

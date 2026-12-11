@@ -364,7 +364,7 @@ public static partial class TargetWords
 {
     private static readonly string[] ColorWords = ["white", "blue", "black", "red", "green"];
 
-    [GeneratedRegex(@"^(?<another>another )?target (?<body>.+)$")]
+    [GeneratedRegex(@"^(?:(?:up to )?(?:one|two|three|four|five) |any number of )?(?<another>another |other )?target (?<body>.+)$")]
     private static partial Regex Printed();
 
     [GeneratedRegex(@" with power (?<n>\d+) or (?<dir>greater|less)$")]
@@ -376,7 +376,7 @@ public static partial class TargetWords
     public static Dnf Read(string phrase)
     {
         if (Printed().Match(phrase) is not { Success: true } m) throw new InvalidOperationException($"\"{phrase}\" is no target phrase.");
-        var body = m.Groups["body"].Value;
+        var body = Regex.Replace(m.Groups["body"].Value, @"\bcreatures\b", "creature");
         var always = new List<Signed>();
         if (m.Groups["another"].Success) always.Add(new Signed(new Lit.IsSource(), false));
 

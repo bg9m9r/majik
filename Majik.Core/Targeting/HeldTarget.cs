@@ -104,6 +104,22 @@ public sealed class HeldTargets
             (IReadOnlyList<HeldTarget>)(slot ?? []).Where(t => t is not null).Select(HeldTarget.Take).ToArray()).ToArray();
     }
 
+    private HeldTargets(IReadOnlyList<IReadOnlyList<HeldTarget>> slots)
+    {
+        _slots = slots;
+        Chosen = slots.Select(slot => (IReadOnlyList<object>)slot.Select(t => t.Chosen).ToArray()).ToArray();
+    }
+
+    /// <summary>CR 115.7, 400.7 — take only the new target as a new choice.</summary>
+    internal HeldTargets Replace(int slot, int index, object target)
+    {
+        var slots = _slots.ToArray();
+        var changed = slots[slot].ToArray();
+        changed[index] = HeldTarget.Take(target);
+        slots[slot] = changed;
+        return new HeldTargets(slots);
+    }
+
     /// <summary>No target chosen.</summary>
     public static HeldTargets None { get; } = new(Array.Empty<IReadOnlyList<object>>());
 
