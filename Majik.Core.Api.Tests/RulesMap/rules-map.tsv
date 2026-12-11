@@ -2297,8 +2297,8 @@ rule	status	mechanism	owner
 702.154b	not started		
 702.154c	not started		
 702.154d	not started		
-702.155	implemented	ReadAhead	
-702.155a	implemented	SagaChapter	
+702.155	implemented	ReadAhead; ReadAheadDef	
+702.155a	proved in a game	SagaChapter	
 702.155b	not started		
 702.155c	not started		
 702.156	cited elsewhere		
@@ -2680,10 +2680,10 @@ rule	status	mechanism	owner
 713.8e	not started		
 713.9	not started		
 714.1	not started		
-714.2	implemented	LineKind; LineSplitter; OracleManaBinder; ...	#5312
-714.2a	not started		#5312
+714.2	implemented	ChapterDef; LineKind; LineSplitter; ...	#5312
+714.2a	implemented	ChapterDef	#5312
 714.2b	proved in a game	CountersService; LoreCounterOnSagaTemplate; SagaChapter; ...	
-714.2c	not started		#5312
+714.2c	implemented	ChapterDef	#5312
 714.3	not started		#5312
 714.4	proved in a game	SbaContext; TriggerManager	
 714.5	proved in a game	SagaBinder	

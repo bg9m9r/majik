@@ -1783,7 +1783,7 @@ rank	unit	kind	completes	share	cards	lines	owner	unit text
 1782	node:c73bb98385b7	candidate node	0	673.913	4100	5187		cost: {T}
 1783	node:23e7a6bb6292	candidate node	0	578.446	3683	3725		trigger: When this <F> enters
 1784	node:082e8c50a67e	candidate node	0	522.956	2920	3148		filter: this creature
-1785	node:a9a4d04a7f36	candidate node	0	495.717	3381	3575		filter: cards
+1785	node:a9a4d04a7f36	candidate node	0	495.745	3381	3575		filter: cards
 1786	node:c7107845600d	candidate node	0	380.871	2503	2577		duration: this turn
 1787	node:2a3ea9344456	candidate node	0	347.926	2208	2290		filter: spell
 1788	node:4b72217fc2ea	candidate node	0	324.161	2386	2464		filter: player
@@ -1813,7 +1813,7 @@ rank	unit	kind	completes	share	cards	lines	owner	unit text
 1812	node:5a6670c60897	candidate node	0	98.239	634	638		trigger: Whenever this <F> attacks
 1813	node:0cb8ad44a9ef	candidate node	0	97.337	558	558		effect: <F> enters tapped
 1814	node:df6e696f65ac	candidate node	0	95.366	508	510		trigger: When this <F> dies
-1815	node:4960a4a3ed6f	candidate node	0	95.255	778	792		filter: discard
+1815	node:4960a4a3ed6f	candidate node	0	95.283	778	792		filter: discard
 1816	node:590efa8c7861	candidate node	0	95.007	596	647		filter: equipped creature
 1817	node:ae046c986fa5	candidate node	0	94.558	641	651		granted keyword: flying
 1818	node:ca09fbf3dff5	candidate node	0	92.783	586	589		keyword: Equip {M}
@@ -1826,7 +1826,7 @@ rank	unit	kind	completes	share	cards	lines	owner	unit text
 1825	node:c72c49f0a97b	candidate node	0	70.869	486	508		filter: each opponent
 1826	node:b00505219c59	candidate node	0	68.477	440	443		filter: each player
 1827	node:88b3958b60e0	candidate node	0	67.857	284	285		effect: ~ deals N damage to target <F>
-1828	node:9b3241c178f7	candidate node	0	66.442	393	398		effect: Draw N <F>
+1828	node:9b3241c178f7	candidate node	0	66.470	393	398		effect: Draw N <F>
 1829	node:5b88e19afb94	candidate node	0	63.478	367	368		effect: Put a +N/+N counter on this <F>
 1830	node:45dc19b852a0	candidate node	0	63.475	436	470		trigger: Whenever you cast a <F>
 1831	node:ecffb1823240	candidate node	0	62.326	445	455		filter: target opponent
@@ -1919,7 +1919,7 @@ rank	unit	kind	completes	share	cards	lines	owner	unit text
 1918	node:196959a565d0	candidate node	0	25.659	162	162		effect: <F> gets +N/+N <QTY>
 1919	node:e174604026ee	candidate node	0	25.279	139	142		effect: <F> deals N damage to any target
 1920	node:8bf6ea2f472f	candidate node	0	24.771	120	122		effect: Add {G}
-1921	node:3007c26598be	candidate node	0	24.731	236	617		chapter: chapter
+1921	node:3007c26598be	candidate node	0	24.759	236	617		chapter: chapter
 1922	node:cd7e14df094b	candidate node	0	24.350	91	92		effect: ~ deals N damage to each <F>
 1923	node:1de6806f755b	candidate node	0	24.252	213	213		effect: It gains <KW> <DUR>
 1924	node:86c28f8274f5	candidate node	0	24.145	119	122		filter: all creatures
@@ -2037,7 +2037,7 @@ rank	unit	kind	completes	share	cards	lines	owner	unit text
 2036	node:b61e21bf3e28	candidate node	0	13.559	78	78		effect: As an additional cost to cast this <F>, sacrifice a <F>
 2037	node:65f599e4d291	candidate node	0	13.493	74	76		effect: <F> get +N/+N <DUR>
 2038	node:d3d67f4974f7	candidate node	0	13.448	42	42		effect: Put target <F> on top of its owner's library
-2039	node:469c6f367c4b	candidate node	0	13.362	59	60		effect: Return up to N target <F> from your graveyard to your hand
+2039	node:469c6f367c4b	candidate node	0	13.390	59	60		effect: Return up to N target <F> from your graveyard to your hand
 2040	node:ed4aadfcbed8	candidate node	0	13.316	66	66		effect: Tap up to N target <F>
 2041	node:5710c4e6132e	candidate node	0	13.144	95	95		effect: Sacrifice this <F>
 2042	node:78bcdfabcfce	candidate node	0	13.107	99	99		effect: Choose target <F>
@@ -2392,9 +2392,9 @@ rank	unit	kind	completes	share	cards	lines	owner	unit text
 2391	node:e9a2973cfbdf	candidate node	0	5.553	36	36		filter: sorcery card
 2392	node:eb1c1c9a0dc1	candidate node	0	5.542	20	20		effect: It explores
 2393	node:00ba28408f90	candidate node	0	5.531	43	44		filter: planeswalker you control
-2394	node:451985ec99c8	candidate node	0	5.511	34	34		keyword: Mutate {M}
-2395	row:d74ffdfcc913	candidate row	0	5.500	11	11	unowned	Conspire
-2396	node:9e2375bcac06	candidate node	0	5.492	41	41		effect: <F> N <F>
+2394	node:9e2375bcac06	candidate node	0	5.520	41	41		effect: <F> N <F>
+2395	node:451985ec99c8	candidate node	0	5.511	34	34		keyword: Mutate {M}
+2396	row:d74ffdfcc913	candidate row	0	5.500	11	11	unowned	Conspire
 2397	node:278e17a35ce5	candidate node	0	5.492	31	31		effect: Destroy that <F>
 2398	node:a1d1cb316788	candidate node	0	5.488	35	35		effect: It gets +N/+N <DUR> <QTY>
 2399	node:e41de8b0d530	candidate node	0	5.487	24	24		trigger: When this <F> enters or dies
@@ -6153,304 +6153,304 @@ rank	unit	kind	completes	share	cards	lines	owner	unit text
 6152	node:2875a7012d20	candidate node	0	0.682	7	7		effect: Exile the top <F> of your library face down
 6153	node:438224d0b680	candidate node	0	0.681	6	6		filter: blue illusion creature token
 6154	node:1efd7ceeec7b	candidate node	0	0.681	4	4		condition: it's equipped
-6155	node:382e3be2e5f7	candidate node	0	0.681	4	4		filter: creatures you control with power n or greater
-6156	node:fbbc13aad5ad	candidate node	0	0.680	6	6		effect: <F> becomes a copy of that <F> <DUR>
-6157	node:722b7fe7f140	candidate node	0	0.680	4	4		effect: <F> gets +N/+N and doesn't untap during its controller's untap step
-6158	node:a1a1f1d51d29	candidate node	0	0.679	8	8		duration: for as long as you control this Saga
-6159	node:d33f2292dcdb	candidate node	0	0.679	5	5		filter: non-zombie creature
-6160	node:8ad3f6b23083	candidate node	0	0.678	7	7		effect: Choose N that hasn't been chosen <DUR> —
-6161	node:1f8d85e380ec	candidate node	0	0.678	4	4		filter: artifact or creature card with mana value n or less
-6162	node:dcae39d0ae60	candidate node	0	0.678	4	4		effect: You may put any number of <F> with mana value X or less from among them onto the battlefield
-6163	node:1c14fcf51a1c	candidate node	0	0.677	5	5		effect: Activate only if a <F> died <DUR>
-6164	node:60b1b1f89579	candidate node	0	0.677	5	5		effect: Activate only if you have no <F> in hand
-6165	node:f8da8527d57d	candidate node	0	0.676	7	7		trigger: When this <F> deals combat damage to a <F>
-6166	node:7f6f0e1f9696	candidate node	0	0.676	4	4		effect: Spells you cast of the chosen type cost {M} less to cast
-6167	node:c9e30cbd7849	candidate node	0	0.676	4	4		quantity: for each Zubera that died <DUR>
-6168	node:d00856c759a4	candidate node	0	0.676	4	4		effect: Put a charge counter on target <F>
-6169	node:9cd42aaffe8b	candidate node	0	0.676	3	3		effect: You control target <F> during that <F>'s next turn
-6170	node:d6935cb55e7e	candidate node	0	0.676	3	3		filter: blue faerie dragon creature token with flying
-6171	node:9e83a02a9cfe	candidate node	0	0.675	7	7		cost: Remove a counter from this <F>
-6172	node:7cbe69b84067	candidate node	0	0.675	6	6		condition: evidence was collected
-6173	node:e01def8f180e	candidate node	0	0.675	6	6		effect: If <COND>, draw <F> <QTY>
-6174	node:5d222576def6	candidate node	0	0.675	5	5		quantity: equal to your devotion to black
-6175	node:4c1b533c2d0c	candidate node	0	0.675	4	4		filter: red creature you control
-6176	node:6307525b8667	candidate node	0	0.675	4	4		effect: Put N +N/+N counters on another target <F>
-6177	node:6d958d25702c	candidate node	0	0.674	4	4		filter: dragon creature card
-6178	node:0c8f8062a8f5	candidate node	0	0.673	6	6		effect: You may return this <F> from your graveyard to the battlefield
-6179	node:ec9410e9b791	candidate node	0	0.672	5	5		effect: <F> is a <F> with base power and toughness N/N in addition to its other types
-6180	node:5ae674d72842	candidate node	0	0.671	7	7		condition: they discard a <F>
-6181	node:58120caf96e2	candidate node	0	0.671	5	5		effect: Destroy up to N other target <F>
-6182	node:b4e40968ae6f	candidate node	0	0.671	5	5		quantity: equal to the number of +N/+N counters on this <F>
-6183	node:89598cf0338f	candidate node	0	0.671	4	4		effect: If <COND>, add {C}{C} instead
-6184	node:ffb22558eff1	candidate node	0	0.671	4	4		effect: Return those <F> to the battlefield under their owner's control
-6185	node:ded9ff9d35b3	candidate node	0	0.670	5	5		effect: You choose a <F> from it and exile that <F>
-6186	node:eabf96554c7c	candidate node	0	0.669	7	7		effect: Each mode must target a different <F>
-6187	node:a6401687de73	candidate node	0	0.667	5	6		filter: green cat creature token
-6188	node:cf946eb427a4	candidate node	0	0.667	5	5		effect: As this <F> enters, choose a <F>
-6189	node:282e5abbb468	candidate node	0	0.667	4	4		filter: blue or black spell
-6190	node:41b6e302295c	candidate node	0	0.667	4	4		condition: their controller pays {X} <QTY>
-6191	node:8fa531ed0503	candidate node	0	0.667	4	4		effect: Once during each of your turns, you may cast a <F> from your graveyard
-6192	node:ae2636409a92	candidate node	0	0.667	4	4		effect: As long as <COND>, this <F> gets +N/+N, is black, and has "{M}, {T}: Destroy target <F>."
-6193	node:e5f1e8d14257	candidate node	0	0.667	4	4		effect: <F> has base power and toughness N/N <DUR> and gains <KW> <DUR>
-6194	node:0b941b6e073f	candidate node	0	0.667	3	3		condition: a source an <F> controls would deal damage to you
-6195	node:3970ac7c1073	candidate node	0	0.667	3	3		effect: Spells with the chosen name can't be cast
-6196	node:3b008abd01ab	candidate node	0	0.667	3	3		effect: You may have target <F> lose N life
-6197	node:a32599d0b809	candidate node	0	0.667	3	3		effect: ~ is the chosen color
-6198	node:ae76ba80c475	candidate node	0	0.667	3	3		filter: attacking creature with flying
-6199	node:d8e39733dd85	candidate node	0	0.667	3	3		effect: If <COND>, choose a color before the game begins
-6200	row:96b67a452004	candidate row	0	0.667	3	3	unowned	[mode] Target player draws a card and loses N life.
-6201	node:0813457de373	candidate node	0	0.667	2	2		effect: All Slivers have "{M}: Regenerate this <F>."
-6202	node:101ac7a174b3	candidate node	0	0.667	2	2		effect: <F> deals N damage to any target and N damage to itself
-6203	node:1be5939043c2	candidate node	0	0.667	2	2		effect: Put a +N/+N counter on target <F> and untap it
-6204	node:1f8490186aff	candidate node	0	0.667	2	2		effect: You lose N life if you don't control a Demon
-6205	node:23bc89da2d62	candidate node	0	0.667	2	2		effect: <F> is a Swamp in addition to its <F> types
-6206	node:2c500a961d95	candidate node	0	0.667	2	2		effect: <F> becomes the color or colors of your choice
-6207	node:2df5c6e2372c	candidate node	0	0.667	2	2		filter: artifacts and creatures your opponents control
-6208	node:3032a1be209e	candidate node	0	0.667	2	2		effect: Destroy N target nonblack <F>
-6209	node:34a9681c3f7f	candidate node	0	0.667	2	3		effect: Double the amount of each type of unspent mana you have
-6210	node:3570d2c910d3	candidate node	0	0.667	2	2		effect: Add N mana in any combination of {M} and/or {M}
-6211	node:4a087ea474cb	candidate node	0	0.667	2	2		effect: Until end of turn, <F> gain "{T}: <F> deals N damage to any target."
-6212	node:4a47062e788e	candidate node	0	0.667	2	2		effect: Put a +N/+N counter on her
-6213	node:540f5d7f40cb	candidate node	0	0.667	2	2		effect: Prevent all damage that would be dealt to you and <F> <DUR>
-6214	node:692b035db971	candidate node	0	0.667	2	2		filter: creatures with horsemanship
-6215	node:7d34295b39a9	candidate node	0	0.667	2	2		effect: <F> sacrifices a <F> of their choice with flying
-6216	node:813d454349d0	candidate node	0	0.667	2	2		trigger: Whenever a Beast you control enters
-6217	node:8274138e211f	candidate node	0	0.667	2	2		effect: Spend only mana produced by <F> to cast this <F>
-6218	node:86467bf4e517	candidate node	0	0.667	2	2		effect: <F> becomes colorless
-6219	node:8c363b4b0378	candidate node	0	0.667	2	2		effect: Prevent all damage that this <F> would deal to <F>
-6220	node:8c9fbacd7326	candidate node	0	0.667	2	2		effect: <F> attacks or blocks each combat if able
-6221	node:a7edf0c6c072	candidate node	0	0.667	2	2		condition: its controller has ~ deal N damage to them
-6222	node:b4133f55e339	candidate node	0	0.667	2	2		effect: For each <F>, gain control of up to N target <F>
-6223	node:be82e4a0b6ad	candidate node	0	0.667	2	2		filter: creature you don't control with mana value n or less
-6224	node:c8f8310f8bd7	candidate node	0	0.667	2	2		effect: Creatures with flying your <F> control get -N/-N
-6225	node:cadf547c39c9	candidate node	0	0.667	2	2		effect: Until end of turn, target <F> gains "{T}: Return target <F> to its owner's hand."
-6226	node:cba52cb463f9	candidate node	0	0.667	2	2		effect: <F> and <F> cost {M} more to cast
-6227	node:d55983a28e46	candidate node	0	0.667	2	2		effect: You may reveal an <F> from outside the game and put it into your hand
-6228	node:d63e56424919	candidate node	0	0.667	2	2		effect: Return target <F> and all <F> attached to it to their owners' hands
-6229	node:d8ec71b3831a	candidate node	0	0.667	2	2		effect: Search your library for up to N <F> with different names, reveal them, put them into your hand
-6230	node:db88138285e7	candidate node	0	0.667	2	2		effect: You lose N life and add {B}
-6231	node:e2090534ee7e	candidate node	0	0.667	2	2		effect: Its owner gains N life
-6232	node:e25827fd1547	candidate node	0	0.667	2	2		effect: Put a +N/+N counter on another target Vampire you control
-6233	node:e471ef7db718	candidate node	0	0.667	2	2		filter: artifact you don't control
-6234	node:eba441ff1729	candidate node	0	0.667	2	2		filter: red or green spell
-6235	node:fe6915ea1421	candidate node	0	0.667	2	2		filter: green ooze creature tokens
-6236	node:ff898fe69c8a	candidate node	0	0.667	2	2		effect: Create X X/X <F>
-6237	row:03bcf2c562f1	candidate row	0	0.667	2	3	unowned	−N: Create a N/N green Beast creature token.
-6238	row:054954241518	candidate row	0	0.667	2	3	unowned	{M}, {T}, Remove a charge counter from this Vehicle: Draw a card. Then if there are no charge counters on this Vehicle, create a Treasure token and a N/N colorless Pilot creature token with "This token crews Vehicles as though its power were N greater."
-6239	row:06eca710f9ee	candidate row	0	0.667	2	2	unowned	When this creature enters, if it was kicked with its {M} kicker, target player discards N cards.
-6240	row:0807b0ea3ad8	candidate row	0	0.667	2	3	unowned	~ has hexproof as long as it's untapped.
-6241	row:0819e55e6fde	candidate row	0	0.667	2	3	unowned	+N: Untap N target lands.
-6242	row:094f8e8ce19e	candidate row	0	0.667	2	2	unowned	Equipped creature gets +N/+N and has indestructible.
-6243	row:09a0ce474828	candidate row	0	0.667	2	2	unowned	Vivid — This spell costs {M} less to cast for each color among permanents you control.
-6244	row:0b5f2550bb21	candidate row	0	0.667	2	2	unowned	When this creature dies, return it to the battlefield under its owner's control at the beginning of the next end step and you skip your next draw step.
-6245	row:0c0ea4f2051a	candidate row	0	0.667	2	2	unowned	Flip a coin. If you win the flip, target creature gets +N/+N until end of turn.
-6246	row:10ea129d5e91	candidate row	0	0.667	2	2	unowned	Whenever a creature you control enters, you may attach this Equipment to it.
-6247	row:113cc5a5cc37	candidate row	0	0.667	2	2	unowned	When this creature leaves the battlefield, return all cards exiled with it to the battlefield under their owners' control.
-6248	row:12d033032cde	candidate row	0	0.667	2	2	unowned	Whenever this creature attacks while saddled, it gets +N/+N until end of turn.
-6249	row:1319fbc96c15	candidate row	0	0.667	2	3	unowned	−N: ~ deals N damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.
-6250	row:133f3b29bb6e	candidate row	0	0.667	2	2	unowned	You may cast instant and sorcery spells from the top of your library.
-6251	row:15a24f2fafb4	candidate row	0	0.667	2	2	unowned	+N: You gain N life for each creature you control.
-6252	row:18bd65905dd8	candidate row	0	0.667	2	2	unowned	This enchantment enters with N +N/+N counters on it.
-6253	row:18fc073b2087	candidate row	0	0.667	2	3	unowned	Whenever ~ deals combat damage to a player, look at the top N cards of your library. Put N of them into your hand and the rest on the bottom of your library in any order.
-6254	row:1a5922519870	candidate row	0	0.667	2	2	unowned	This land enters tapped unless you control an Island.
-6255	row:1b9a5008feda	candidate row	0	0.667	2	2	unowned	−N: ~ deals N damage to any target.
-6256	row:1be70d3abacd	candidate row	0	0.667	2	3	unowned	When you cast this spell, exile N target permanents.
-6257	row:1ef215990372	candidate row	0	0.667	2	2	unowned	−N: Sorin deals N damage to any target. You gain N life.
-6258	row:1f6e7e9b5e69	candidate row	0	0.667	2	2	unowned	Enchant Swamp
-6259	row:1f6fd4ccae2f	candidate row	0	0.667	2	2	unowned	+N: You may discard a card. If you do, draw a card.
-6260	row:2047ade1d52b	candidate row	0	0.667	2	3	unowned	When ~ enters, gain control of target creature or planeswalker for as long as you control ~.
-6261	row:20bae67d5c09	candidate row	0	0.667	2	3	unowned	This Vehicle enters with N charge counters on it.
-6262	row:247c5eef2b38	candidate row	0	0.667	2	3	unowned	Whenever you cast a Cat spell, create a N/N white Dog creature token.
-6263	row:248fd51a7070	candidate row	0	0.667	2	2	unowned	Whenever this creature deals combat damage to a player, you get that many {E} .
-6264	row:24c87f07382c	candidate row	0	0.667	2	2	unowned	Whenever you cast your second spell each turn, investigate.
-6265	row:26a2f942176e	candidate row	0	0.667	2	2	unowned	When this creature enters, exile a card from a graveyard.
-6266	row:2d46de3410d4	candidate row	0	0.667	2	2	unowned	Enchanted creature has ward {M}.
-6267	row:2e4ecbbbad14	candidate row	0	0.667	2	2	unowned	{M}: This creature deals N damage to each other creature with flying.
-6268	row:2eec34c926dd	candidate row	0	0.667	2	2	unowned	[mode] Return target artifact or creature card with mana value N or less from your graveyard to the battlefield.
-6269	row:2efbf5eba8eb	candidate row	0	0.667	2	3	unowned	Whenever you cast a creature spell, draw a card, then you may put a land card from your hand onto the battlefield.
-6270	row:2fbfef94b577	candidate row	0	0.667	2	2	unowned	When this Spacecraft enters, draw a card.
-6271	row:30090802844b	candidate row	0	0.667	2	2	unowned	{M}: This creature can't be blocked this turn except by creatures with haste.
-6272	row:37ac3d0cc572	candidate row	0	0.667	2	2	unowned	Whenever equipped creature deals combat damage to a player, that player loses half their life, rounded up.
-6273	row:383f00498b53	candidate row	0	0.667	2	2	unowned	{M}: Target creature becomes blue until end of turn.
-6274	row:3972501e95ab	candidate row	0	0.667	2	2	unowned	Equipped creature has haste.
-6275	row:3bc1fc93c8fd	candidate row	0	0.667	2	2	unowned	I — Surveil N.
-6276	row:3bf2a1251de0	candidate row	0	0.667	2	3	unowned	{M}: Radha gets +X/+X until end of turn, where X is the number of lands you control.
-6277	row:3cc18a5f7260	candidate row	0	0.667	2	2	unowned	When this creature enters, draw N cards.
-6278	row:420431913244	candidate row	0	0.667	2	2	unowned	Equipped creature has vigilance.
-6279	row:4297821198cc	candidate row	0	0.667	2	2	unowned	Whenever you cast an instant or sorcery spell, untap this creature.
-6280	row:443c57f8fc2a	candidate row	0	0.667	2	2	unowned	[mode] This creature gains haste until end of turn.
-6281	row:47f726a05158	candidate row	0	0.667	2	2	unowned	{M}: Exile this creature.
-6282	row:48c32782a715	candidate row	0	0.667	2	2	unowned	At the beginning of combat on your turn, flip a coin until you lose a flip.
-6283	row:498870c6768b	candidate row	0	0.667	2	2	unowned	Creature spells you cast have convoke.
-6284	row:49ff1302714d	candidate row	0	0.667	2	2	unowned	This land enters tapped unless you control a Plains.
-6285	row:4c6502f99003	candidate row	0	0.667	2	3	unowned	−N: Put all creature cards from all graveyards onto the battlefield under your control.
-6286	row:4d76db62c05c	candidate row	0	0.667	2	2	unowned	{M}, {T}: Add N mana in any combination of colors.
-6287	row:5130087341e4	candidate row	0	0.667	2	2	unowned	As long as enchanted permanent is a Vehicle, it's a creature in addition to its other types.
-6288	row:51393eaddaa0	candidate row	0	0.667	2	2	unowned	[mode] Put target creature on top of its owner's library.
-6289	row:51ec1a779850	candidate row	0	0.667	2	2	unowned	When this Equipment enters, create a N/N white Ally creature token, then attach this Equipment to it.
-6290	row:522fe3c130c3	candidate row	0	0.667	2	2	unowned	{M}, Remove a +N/+N counter from this creature: Regenerate this creature.
-6291	row:5256c391c2d5	candidate row	0	0.667	2	2	unowned	You may look at cards exiled with this creature.
-6292	row:533556e7f4ed	candidate row	0	0.667	2	3	unowned	−N: Search your library for a card, then shuffle and put that card on top.
-6293	row:540e72c0d3b8	candidate row	0	0.667	2	3	unowned	+N: Each player draws a card.
-6294	row:55b5da4c4a29	candidate row	0	0.667	2	3	unowned	{M}, {T}: Rin and Seri deals damage to any target equal to the number of Dogs you control. You gain life equal to the number of Cats you control.
-6295	row:55c0117bdba1	candidate row	0	0.667	2	2	unowned	Craft with creature {M}
-6296	row:56d229e7a76b	candidate row	0	0.667	2	2	unowned	[mode] Return target artifact or enchantment card from your graveyard to your hand.
-6297	row:57723e02e46a	candidate row	0	0.667	2	2	unowned	When this creature enters, it deals N damage to each creature your opponents control.
-6298	row:5773cf19dcc4	candidate row	0	0.667	2	3	unowned	During your turn, Radha has first strike.
-6299	row:5b8f9463d0ba	candidate row	0	0.667	2	3	unowned	Sacrifice another creature: Untap Grimgrin and put a +N/+N counter on it.
-6300	row:5dd0ddc91017	candidate row	0	0.667	2	2	unowned	−N: Put a +N/+N counter on each creature you control and a loyalty counter on each other planeswalker you control.
-6301	row:5e925ff91980	candidate row	0	0.667	2	2	unowned	{M}, Discard a card: This creature gains indestructible until end of turn. Tap it.
-6302	row:5f31fef683db	candidate row	0	0.667	2	2	unowned	[mode] Exile target creature or planeswalker.
-6303	row:5f63d1f7861a	candidate row	0	0.667	2	2	unowned	Whenever you play a card, draw a card.
-6304	row:5fcd5b8ce5d8	candidate row	0	0.667	2	2	unowned	Sacrifice a Saproling: You gain N life.
-6305	row:5ff8d2ec490b	candidate row	0	0.667	2	2	unowned	[mode] Look at the top N cards of your library, then put them back in any order.
-6306	row:6382978ec18f	candidate row	0	0.667	2	2	unowned	Other Dwarves you control get +N/+N.
-6307	row:6414b1fcd83f	candidate row	0	0.667	2	2	unowned	−N: Gain control of all creatures until end of turn. Untap them. They gain haste until end of turn.
-6308	row:652149da5dbd	candidate row	0	0.667	2	2	unowned	Creatures with flying don't untap during their controllers' untap steps.
-6309	row:65f00770fb00	candidate row	0	0.667	2	2	unowned	Whenever this creature deals combat damage to a player or battle, draw a card.
-6310	row:6948cbf653c2	candidate row	0	0.667	2	2	unowned	When this Aura enters, enchanted creature fights up to N target creature an opponent controls.
-6311	row:6a326074bd0d	candidate row	0	0.667	2	2	unowned	{M}: This land becomes a N/N Assembly-Worker artifact creature until end of turn. It's still a land.
-6312	row:6f131476099d	candidate row	0	0.667	2	3	unowned	+N: Target player discards a card.
-6313	row:710743e185a5	candidate row	0	0.667	2	2	unowned	As this land enters, you may reveal an Elemental card from your hand. If you don't, this land enters tapped.
-6314	row:717bb47896f9	candidate row	0	0.667	2	2	unowned	−N: Create a N/N red Dragon creature token with flying.
-6315	row:71926ac8f947	candidate row	0	0.667	2	2	unowned	Each opponent can cast spells only any time they could cast a sorcery.
-6316	row:7222e2bc3cc1	candidate row	0	0.667	2	2	unowned	I — This Saga deals N damage to target creature an opponent controls.
-6317	row:747ada383244	candidate row	0	0.667	2	3	unowned	Whenever Ulamog attacks, defending player exiles the top N cards of their library.
-6318	row:75adbf0ce12a	candidate row	0	0.667	2	2	unowned	{T}: Add {C}{R}.
-6319	row:7767505ce7a2	candidate row	0	0.667	2	2	unowned	II — Draw N cards.
-6320	row:77a08738be45	candidate row	0	0.667	2	3	unowned	−N: Put a +N/+N counter on each creature you control. Those creatures gain vigilance until end of turn.
-6321	row:7a06a7be01b9	candidate row	0	0.667	2	2	unowned	II — Scry N.
-6322	row:7a7d6025ebf3	candidate row	0	0.667	2	2	unowned	Whenever equipped creature attacks, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle.
-6323	row:7a8552682817	candidate row	0	0.667	2	3	unowned	Creatures you control also get +N/+N and have double strike as long as you control N or more creatures.
-6324	row:7ab85672cb18	candidate row	0	0.667	2	2	unowned	Enchant Forest
-6325	row:7b5e427a7108	candidate row	0	0.667	2	2	unowned	{M}, {T}: Copy target activated or triggered ability you control. You may choose new targets for the copy.
-6326	row:7db15e97edf0	candidate row	0	0.667	2	3	unowned	You may look at the top card of your library any time, and you may play lands from the top of your library.
-6327	row:7e0e6a553bf7	candidate row	0	0.667	2	2	unowned	[mode] Untap target permanent.
-6328	row:7f6e24e01e41	candidate row	0	0.667	2	3	unowned	+N: ~ deals N damage to target player or planeswalker.
-6329	row:8205cdd2f0e0	candidate row	0	0.667	2	2	unowned	Equipped creature gets +N/+N and has vigilance and trample.
-6330	row:82a9510a3dcb	candidate row	0	0.667	2	2	unowned	{M}, Sacrifice a land: You gain N life.
-6331	row:83db3b0ea717	candidate row	0	0.667	2	2	unowned	At the beginning of your end step, draw a card.
-6332	row:84b02d6c8b41	candidate row	0	0.667	2	2	unowned	Whenever you surveil, put a +N/+N counter on this creature.
-6333	row:84c6df011513	candidate row	0	0.667	2	2	unowned	Whenever this creature deals combat damage to a player, that player discards that many cards.
-6334	row:8630be900c9a	candidate row	0	0.667	2	3	unowned	Grimgrin enters tapped and doesn't untap during your untap step.
-6335	row:86a0591a628e	candidate row	0	0.667	2	2	unowned	III — Return target creature card from your graveyard to your hand.
-6336	row:874e9d0dd129	candidate row	0	0.667	2	2	unowned	+N: Put a +N/+N counter on each of up to N target creatures.
-6337	row:894d322aa85a	candidate row	0	0.667	2	3	unowned	−N: Target player mills N cards.
-6338	row:89c7e8473010	candidate row	0	0.667	2	3	unowned	−X: ~ deals X damage to target creature.
-6339	row:89f869f13268	candidate row	0	0.667	2	2	unowned	Kicker {X}
-6340	row:8b20d3f7a34b	candidate row	0	0.667	2	3	unowned	Creatures you control get +N/+N and have vigilance as long as you control N or more creatures.
-6341	row:8ef367b4e2bb	candidate row	0	0.667	2	2	unowned	II — Mill N cards.
-6342	row:917bc04c8eee	candidate row	0	0.667	2	2	unowned	−N: When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.
-6343	row:917d8796f003	candidate row	0	0.667	2	2	unowned	This creature enters tapped with N stun counters on it.
-6344	row:93817b73e174	candidate row	0	0.667	2	2	unowned	III — Target creature you control gains double strike until end of turn.
-6345	row:95bb9eb82c8b	candidate row	0	0.667	2	2	unowned	[mode] Destroy target creature that was dealt damage this turn.
-6346	row:973ec189e4df	candidate row	0	0.667	2	2	unowned	Whenever equipped creature dies, if it was a Human, create a N/N white Spirit creature token with flying.
-6347	row:993cec4891fd	candidate row	0	0.667	2	2	unowned	When this Aura enters, you may pay {M}. If you do, tap enchanted permanent.
-6348	row:99cac46dc18b	candidate row	0	0.667	2	2	unowned	When this Aura enters, exile target nonland permanent an opponent controls until this Aura leaves the battlefield.
-6349	row:9a4c169563a7	candidate row	0	0.667	2	2	unowned	When this land enters, target creature gets +N/+N until end of turn.
-6350	row:9b0cf2e73fd5	candidate row	0	0.667	2	2	unowned	When this enchantment is put into a graveyard from the battlefield, scry N.
-6351	row:9b19e6244611	candidate row	0	0.667	2	2	unowned	This creature has protection from the chosen color.
-6352	row:9b65bca5ab90	candidate row	0	0.667	2	3	unowned	Whenever this Vehicle attacks or blocks, you may draw a card. If you do, discard a card.
-6353	row:9b973e4da4fe	candidate row	0	0.667	2	2	unowned	Equipped creature has shroud.
-6354	row:9d3a61c8afc6	candidate row	0	0.667	2	2	unowned	When this creature enters, it deals damage equal to its power to target creature with flying an opponent controls.
-6355	row:9e7f47817874	candidate row	0	0.667	2	2	#5337	Equip commander {M}
-6356	row:a3e3a066c4b0	candidate row	0	0.667	2	2	unowned	When this artifact enters, you get {E}{E} .
-6357	row:a3f4837632b3	candidate row	0	0.667	2	2	unowned	This land enters tapped unless you control a Forest.
-6358	row:a63777d24733	candidate row	0	0.667	2	2	unowned	When this Equipment enters, create a N/N white Soldier creature token, then attach this Equipment to it.
-6359	row:a82eb074b0e1	candidate row	0	0.667	2	2	unowned	{M}: Turn this creature face down.
-6360	row:a895774f0f22	candidate row	0	0.667	2	2	unowned	When this creature enters, destroy target nonartifact, nonblack creature.
-6361	row:aa441d9cb5ed	candidate row	0	0.667	2	2	#4890	Landfall — Whenever a land you control enters, you may have target land you control become a N/N Elemental creature with haste until end of turn. It's still a land.
-6362	row:ab123f8bd337	candidate row	0	0.667	2	2	unowned	Enchant non-Wall creature
-6363	row:ad08eefed987	candidate row	0	0.667	2	2	unowned	I — Create N N/N white Ally creature tokens.
-6364	row:ae3b1105623f	candidate row	0	0.667	2	2	unowned	When this enchantment leaves the battlefield, each player returns to the battlefield all cards they own exiled with it.
-6365	row:b13f9b2184cd	candidate row	0	0.667	2	2	unowned	Bloodthirst X
-6366	row:b317fb31a45e	candidate row	0	0.667	2	2	unowned	When this creature leaves the battlefield, draw a card for each +N/+N counter on it.
-6367	row:b3dec28c4348	candidate row	0	0.667	2	2	unowned	−N: Create N N/N red Dragon creature tokens with flying.
-6368	row:b4dc67f6c742	candidate row	0	0.667	2	2	unowned	The "legend rule" doesn't apply to permanents you control.
-6369	row:bafcee97b72e	candidate row	0	0.667	2	2	unowned	Whenever equipped creature deals combat damage to a player, create a Treasure token.
-6370	row:bb5ecda801b2	candidate row	0	0.667	2	2	unowned	Whenever you discard a card, exile that card from your graveyard.
-6371	row:bbf958716954	candidate row	0	0.667	2	2	unowned	At the beginning of each end step, if you gained N or more life this turn, create a N/N white Angel creature token with flying and vigilance.
-6372	row:bcc0a11bb05a	candidate row	0	0.667	2	2	unowned	~'s power and toughness are each equal to the life paid as it entered.
-6373	row:bdedfd7af830	candidate row	0	0.667	2	2	unowned	When this Aura enters, untap enchanted creature.
-6374	row:bf13222bfbc7	candidate row	0	0.667	2	2	unowned	N+ | Flying, trample
-6375	row:bfce2a80edec	candidate row	0	0.667	2	2	unowned	~ must be blocked if able.
-6376	row:c0a17b857ecb	candidate row	0	0.667	2	2	unowned	[class level N] Spells you cast from anywhere other than your hand cost {M} less to cast.
-6377	row:c1003d8fa26f	candidate row	0	0.667	2	2	unowned	Target unblocked attacking creature becomes blocked.
-6378	row:c1552c0b9d70	candidate row	0	0.667	2	3	unowned	When ~ enters, it deals N damage divided as you choose among any number of target creatures and/or planeswalkers your opponents control.
-6379	row:c1c68a4febd9	candidate row	0	0.667	2	2	unowned	[mode] Exile target creature you control, then return it to the battlefield under its owner's control.
-6380	row:c49213ee6c3a	candidate row	0	0.667	2	2	unowned	Partner—Father & son
-6381	row:c4d7839c7b6b	candidate row	0	0.667	2	3	unowned	−N: Target player draws a card.
-6382	row:c61891469a96	candidate row	0	0.667	2	2	unowned	I — Each opponent sacrifices a nontoken creature of their choice.
-6383	row:c6f8162a5bc9	candidate row	0	0.667	2	2	unowned	[mode] Target creature gains haste until end of turn.
-6384	row:c8a19017caca	candidate row	0	0.667	2	2	unowned	{T}: Add {C}{U}.
-6385	row:cc2a68ce5d0a	candidate row	0	0.667	2	2	unowned	{M}, Discard a card: Put a +N/+N counter on this creature.
-6386	row:ce10ee5f0162	candidate row	0	0.667	2	2	unowned	{M}: Return this Equipment to its owner's hand.
-6387	row:d0549ac166d6	candidate row	0	0.667	2	2	unowned	{M}, {T}, Tap an untapped creature you control: Create a Food token.
-6388	row:d10469ad3a51	candidate row	0	0.667	2	2	unowned	−N: Search your library for any number of Dragon creature cards, put them onto the battlefield, then shuffle.
-6389	row:d2a842a5ad1c	candidate row	0	0.667	2	3	unowned	−N: Create a white Avatar creature token. It has "This token's power and toughness are each equal to your life total."
-6390	row:d3d8c58c2bc0	candidate row	0	0.667	2	2	unowned	This creature can't attack if defending player controls an untapped creature with power N or greater.
-6391	row:d5009bf64dee	candidate row	0	0.667	2	2	unowned	When this enchantment enters, return target creature card from your graveyard to your hand.
-6392	row:d6a4555b9fda	candidate row	0	0.667	2	3	unowned	Creatures you control also get +N/+N and have trample as long as you control N or more creatures.
-6393	row:d70adf2303cb	candidate row	0	0.667	2	2	unowned	−N: Destroy target creature. Draw a card.
-6394	row:d7c0b9d52d19	candidate row	0	0.667	2	2	unowned	If enchanted land would be destroyed, instead sacrifice this Aura and that land gains indestructible until end of turn.
-6395	row:da5586992428	candidate row	0	0.667	2	2	unowned	[mode] Create a N/N white Soldier creature token.
-6396	row:da8224eb8155	candidate row	0	0.667	2	2	unowned	[mode] Regenerate each creature you control.
-6397	row:dd6a851d2f88	candidate row	0	0.667	2	2	unowned	[mode] Put a +N/+N counter on each of up to N target creatures.
-6398	row:ddd513a01e31	candidate row	0	0.667	2	2	unowned	[mode] Creatures you control gain lifelink until end of turn.
-6399	row:de95263e69e7	candidate row	0	0.667	2	2	unowned	{M}: Dragons you control get +N/+N until end of turn.
-6400	row:e010bf071586	candidate row	0	0.667	2	2	unowned	When you cast or cycle ~, create a N/N colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
-6401	row:e2f2b477f472	candidate row	0	0.667	2	2	unowned	Attacking creatures you control have deathtouch.
-6402	row:e31b9ade4b38	candidate row	0	0.667	2	2	unowned	Whenever this creature deals combat damage to a player, put that many +N/+N counters on it.
-6403	row:e3e4dd41b431	candidate row	0	0.667	2	3	unowned	Whenever Grimgrin attacks, destroy target creature defending player controls, then put a +N/+N counter on Grimgrin.
-6404	row:e6728cdf2ef4	candidate row	0	0.667	2	3	unowned	Whenever you cast a Dog spell, create a N/N green Cat creature token.
-6405	row:e74be5d2ece9	candidate row	0	0.667	2	2	unowned	II — Create a Food token.
-6406	row:e8470b16db24	candidate row	0	0.667	2	2	unowned	+N: Chandra deals N damage to each opponent.
-6407	row:e8a3f8acdd99	candidate row	0	0.667	2	2	unowned	−N: You gain N life.
-6408	row:e99a611eaf94	candidate row	0	0.667	2	2	unowned	[mode] Exile up to N target cards from a single graveyard.
-6409	row:f08a512539b8	candidate row	0	0.667	2	2	unowned	Your opponents can't cast spells with the chosen name.
-6410	row:f5a325c85b9b	candidate row	0	0.667	2	2	unowned	When this creature leaves the battlefield, that player gains N life.
-6411	row:f66fbeaec1d9	candidate row	0	0.667	2	2	unowned	Entwine—Sacrifice N lands.
-6412	row:fa5434747346	candidate row	0	0.667	2	2	unowned	Exhaust — {M}: This Vehicle becomes an artifact creature. Put a +N/+N counter on it.
-6413	row:fb56521c31d1	candidate row	0	0.667	2	2	unowned	Whenever this creature becomes the target of a spell or ability an opponent controls, you may draw a card.
-6414	row:fcce36b326c7	candidate row	0	0.667	2	2	unowned	When this creature enters, target player loses N life.
-6415	row:fcef25fdbe7e	candidate row	0	0.667	2	2	unowned	Equipped creature doesn't untap during its controller's untap step.
-6416	node:64bf79438240	candidate node	0	0.665	9	9		trigger: Whenever this <F> enters or transforms into ~
-6417	node:1fa881d64d8c	candidate node	0	0.665	7	8		duration: for as long as this Saga remains on the battlefield
-6418	node:70cd6c9a3a1f	candidate node	0	0.665	5	5		effect: You may copy that <F>
-6419	node:f431a8ce5abf	candidate node	0	0.664	5	5		condition: a <F> or ability an <F> controls causes you to discard this <F>
-6420	node:1c9fddd12505	candidate node	0	0.663	6	6		effect: Choose an <F> at random
-6421	node:e8fb24006f6e	candidate node	0	0.663	6	6		trigger: Whenever you sacrifice a Food
-6422	node:abb9a8c4f36a	candidate node	0	0.663	5	5		effect: Tap another target <F>
-6423	node:da2a60ecd276	candidate node	0	0.663	5	5		filter: return enchanted creature
-6424	node:74b843675a2f	candidate node	0	0.661	5	5		cost: Reveal X <F> from your hand
-6425	node:921fe588898c	candidate node	0	0.661	4	4		filter: creatures you control with defender
-6426	node:9a784ac8ff18	candidate node	0	0.661	4	4		filter: other tapped creatures you control
-6427	node:e1fd86229e89	candidate node	0	0.661	4	4		effect: Put any number of <F> from your hand onto the battlefield
-6428	node:ecba7b9fcb87	candidate node	0	0.660	7	7		effect: If <COND>, exile it
-6429	node:7224aa368a50	candidate node	0	0.660	5	5		effect: When you do, exile target <F>
-6430	node:07ad40d1648f	candidate node	0	0.660	4	4		filter: enchant nonland permanent
-6431	node:72877c4b4407	candidate node	0	0.660	4	4		filter: other vampire creatures you control
-6432	node:cc64d04f5613	candidate node	0	0.659	6	6		filter: creature card you own
-6433	node:32caa13d525a	candidate node	0	0.658	5	5		effect: If <COND>, this <F> deals N damage to that <F>
-6434	node:43502a6ff457	candidate node	0	0.658	5	5		trigger: Whenever an <F> casts an <F>
-6435	node:01d29c9a3bd1	candidate node	0	0.658	4	4		effect: <F> deals X damage to that <F>, where X is N minus the number of <F> in their hand
-6436	node:1c31dd37adb8	candidate node	0	0.658	4	4		effect: You lose <QTY> life
-6437	node:8a65492b23c9	candidate node	0	0.658	4	4		effect: Destroy it at the beginning of the next end step
-6438	node:da2380cd4e6b	candidate node	0	0.658	4	4		trigger: When this <F> enters from a graveyard
-6439	node:f1360e5666e3	candidate node	0	0.658	4	4		condition: a triggered ability of a <F> triggers
-6440	node:4db4617d5696	candidate node	0	0.658	3	3		filter: nonblack creatures
-6441	node:56cf878e3435	candidate node	0	0.658	3	3		effect: Create X tapped N/N <F>
-6442	node:d5a759698b78	candidate node	0	0.657	6	6		condition: that <F> has the chosen name
-6443	node:e5030ebf9557	candidate node	0	0.657	6	6		quantity: equal to that <F>'s mana value to target <F>
-6444	node:ac4e881d41a9	candidate node	0	0.657	5	6		granted keyword: prowess
-6445	node:97c4161d27ad	candidate node	0	0.656	5	5		effect: You get {E}
-6446	node:53e89f91cbc8	candidate node	0	0.655	6	6		granted keyword: protection from green
-6447	node:e9343d699cd6	candidate node	0	0.655	3	3		effect: Roll N N-sided dice
-6448	node:6e2fd98e83b2	candidate node	0	0.654	5	5		condition: you revealed a <F> or controlled a Dragon as you cast this <F>
-6449	node:c0b1dbf3158e	candidate node	0	0.654	4	4		effect: Spells you cast from your graveyard cost {M} less to cast
-6450	node:358638093717	candidate node	0	0.653	6	6		trigger: Whenever a <F> is put into your graveyard from anywhere
-6451	node:d0d2221e9e7e	candidate node	0	0.653	5	5		effect: <F> chooses N <F> they control
-6452	node:2a1b973d56d7	candidate node	0	0.653	4	4		filter: artifact, instant, or sorcery card
+6155	node:2a1b973d56d7	candidate node	0	0.681	4	4		filter: artifact, instant, or sorcery card
+6156	node:382e3be2e5f7	candidate node	0	0.681	4	4		filter: creatures you control with power n or greater
+6157	node:fbbc13aad5ad	candidate node	0	0.680	6	6		effect: <F> becomes a copy of that <F> <DUR>
+6158	node:722b7fe7f140	candidate node	0	0.680	4	4		effect: <F> gets +N/+N and doesn't untap during its controller's untap step
+6159	node:a1a1f1d51d29	candidate node	0	0.679	8	8		duration: for as long as you control this Saga
+6160	node:d33f2292dcdb	candidate node	0	0.679	5	5		filter: non-zombie creature
+6161	node:8ad3f6b23083	candidate node	0	0.678	7	7		effect: Choose N that hasn't been chosen <DUR> —
+6162	node:1f8d85e380ec	candidate node	0	0.678	4	4		filter: artifact or creature card with mana value n or less
+6163	node:dcae39d0ae60	candidate node	0	0.678	4	4		effect: You may put any number of <F> with mana value X or less from among them onto the battlefield
+6164	node:1c14fcf51a1c	candidate node	0	0.677	5	5		effect: Activate only if a <F> died <DUR>
+6165	node:60b1b1f89579	candidate node	0	0.677	5	5		effect: Activate only if you have no <F> in hand
+6166	node:f8da8527d57d	candidate node	0	0.676	7	7		trigger: When this <F> deals combat damage to a <F>
+6167	node:7f6f0e1f9696	candidate node	0	0.676	4	4		effect: Spells you cast of the chosen type cost {M} less to cast
+6168	node:c9e30cbd7849	candidate node	0	0.676	4	4		quantity: for each Zubera that died <DUR>
+6169	node:d00856c759a4	candidate node	0	0.676	4	4		effect: Put a charge counter on target <F>
+6170	node:9cd42aaffe8b	candidate node	0	0.676	3	3		effect: You control target <F> during that <F>'s next turn
+6171	node:d6935cb55e7e	candidate node	0	0.676	3	3		filter: blue faerie dragon creature token with flying
+6172	node:9e83a02a9cfe	candidate node	0	0.675	7	7		cost: Remove a counter from this <F>
+6173	node:7cbe69b84067	candidate node	0	0.675	6	6		condition: evidence was collected
+6174	node:e01def8f180e	candidate node	0	0.675	6	6		effect: If <COND>, draw <F> <QTY>
+6175	node:5d222576def6	candidate node	0	0.675	5	5		quantity: equal to your devotion to black
+6176	node:4c1b533c2d0c	candidate node	0	0.675	4	4		filter: red creature you control
+6177	node:6307525b8667	candidate node	0	0.675	4	4		effect: Put N +N/+N counters on another target <F>
+6178	node:6d958d25702c	candidate node	0	0.674	4	4		filter: dragon creature card
+6179	node:0c8f8062a8f5	candidate node	0	0.673	6	6		effect: You may return this <F> from your graveyard to the battlefield
+6180	node:ec9410e9b791	candidate node	0	0.672	5	5		effect: <F> is a <F> with base power and toughness N/N in addition to its other types
+6181	node:5ae674d72842	candidate node	0	0.671	7	7		condition: they discard a <F>
+6182	node:58120caf96e2	candidate node	0	0.671	5	5		effect: Destroy up to N other target <F>
+6183	node:b4e40968ae6f	candidate node	0	0.671	5	5		quantity: equal to the number of +N/+N counters on this <F>
+6184	node:89598cf0338f	candidate node	0	0.671	4	4		effect: If <COND>, add {C}{C} instead
+6185	node:ffb22558eff1	candidate node	0	0.671	4	4		effect: Return those <F> to the battlefield under their owner's control
+6186	node:ded9ff9d35b3	candidate node	0	0.670	5	5		effect: You choose a <F> from it and exile that <F>
+6187	node:eabf96554c7c	candidate node	0	0.669	7	7		effect: Each mode must target a different <F>
+6188	node:a6401687de73	candidate node	0	0.667	5	6		filter: green cat creature token
+6189	node:cf946eb427a4	candidate node	0	0.667	5	5		effect: As this <F> enters, choose a <F>
+6190	node:282e5abbb468	candidate node	0	0.667	4	4		filter: blue or black spell
+6191	node:41b6e302295c	candidate node	0	0.667	4	4		condition: their controller pays {X} <QTY>
+6192	node:8fa531ed0503	candidate node	0	0.667	4	4		effect: Once during each of your turns, you may cast a <F> from your graveyard
+6193	node:ae2636409a92	candidate node	0	0.667	4	4		effect: As long as <COND>, this <F> gets +N/+N, is black, and has "{M}, {T}: Destroy target <F>."
+6194	node:e5f1e8d14257	candidate node	0	0.667	4	4		effect: <F> has base power and toughness N/N <DUR> and gains <KW> <DUR>
+6195	node:0b941b6e073f	candidate node	0	0.667	3	3		condition: a source an <F> controls would deal damage to you
+6196	node:3970ac7c1073	candidate node	0	0.667	3	3		effect: Spells with the chosen name can't be cast
+6197	node:3b008abd01ab	candidate node	0	0.667	3	3		effect: You may have target <F> lose N life
+6198	node:a32599d0b809	candidate node	0	0.667	3	3		effect: ~ is the chosen color
+6199	node:ae76ba80c475	candidate node	0	0.667	3	3		filter: attacking creature with flying
+6200	node:d8e39733dd85	candidate node	0	0.667	3	3		effect: If <COND>, choose a color before the game begins
+6201	row:96b67a452004	candidate row	0	0.667	3	3	unowned	[mode] Target player draws a card and loses N life.
+6202	node:0813457de373	candidate node	0	0.667	2	2		effect: All Slivers have "{M}: Regenerate this <F>."
+6203	node:101ac7a174b3	candidate node	0	0.667	2	2		effect: <F> deals N damage to any target and N damage to itself
+6204	node:1be5939043c2	candidate node	0	0.667	2	2		effect: Put a +N/+N counter on target <F> and untap it
+6205	node:1f8490186aff	candidate node	0	0.667	2	2		effect: You lose N life if you don't control a Demon
+6206	node:23bc89da2d62	candidate node	0	0.667	2	2		effect: <F> is a Swamp in addition to its <F> types
+6207	node:2c500a961d95	candidate node	0	0.667	2	2		effect: <F> becomes the color or colors of your choice
+6208	node:2df5c6e2372c	candidate node	0	0.667	2	2		filter: artifacts and creatures your opponents control
+6209	node:3032a1be209e	candidate node	0	0.667	2	2		effect: Destroy N target nonblack <F>
+6210	node:34a9681c3f7f	candidate node	0	0.667	2	3		effect: Double the amount of each type of unspent mana you have
+6211	node:3570d2c910d3	candidate node	0	0.667	2	2		effect: Add N mana in any combination of {M} and/or {M}
+6212	node:4a087ea474cb	candidate node	0	0.667	2	2		effect: Until end of turn, <F> gain "{T}: <F> deals N damage to any target."
+6213	node:4a47062e788e	candidate node	0	0.667	2	2		effect: Put a +N/+N counter on her
+6214	node:540f5d7f40cb	candidate node	0	0.667	2	2		effect: Prevent all damage that would be dealt to you and <F> <DUR>
+6215	node:692b035db971	candidate node	0	0.667	2	2		filter: creatures with horsemanship
+6216	node:7d34295b39a9	candidate node	0	0.667	2	2		effect: <F> sacrifices a <F> of their choice with flying
+6217	node:813d454349d0	candidate node	0	0.667	2	2		trigger: Whenever a Beast you control enters
+6218	node:8274138e211f	candidate node	0	0.667	2	2		effect: Spend only mana produced by <F> to cast this <F>
+6219	node:86467bf4e517	candidate node	0	0.667	2	2		effect: <F> becomes colorless
+6220	node:8c363b4b0378	candidate node	0	0.667	2	2		effect: Prevent all damage that this <F> would deal to <F>
+6221	node:8c9fbacd7326	candidate node	0	0.667	2	2		effect: <F> attacks or blocks each combat if able
+6222	node:a7edf0c6c072	candidate node	0	0.667	2	2		condition: its controller has ~ deal N damage to them
+6223	node:b4133f55e339	candidate node	0	0.667	2	2		effect: For each <F>, gain control of up to N target <F>
+6224	node:be82e4a0b6ad	candidate node	0	0.667	2	2		filter: creature you don't control with mana value n or less
+6225	node:c8f8310f8bd7	candidate node	0	0.667	2	2		effect: Creatures with flying your <F> control get -N/-N
+6226	node:cadf547c39c9	candidate node	0	0.667	2	2		effect: Until end of turn, target <F> gains "{T}: Return target <F> to its owner's hand."
+6227	node:cba52cb463f9	candidate node	0	0.667	2	2		effect: <F> and <F> cost {M} more to cast
+6228	node:d55983a28e46	candidate node	0	0.667	2	2		effect: You may reveal an <F> from outside the game and put it into your hand
+6229	node:d63e56424919	candidate node	0	0.667	2	2		effect: Return target <F> and all <F> attached to it to their owners' hands
+6230	node:d8ec71b3831a	candidate node	0	0.667	2	2		effect: Search your library for up to N <F> with different names, reveal them, put them into your hand
+6231	node:db88138285e7	candidate node	0	0.667	2	2		effect: You lose N life and add {B}
+6232	node:e2090534ee7e	candidate node	0	0.667	2	2		effect: Its owner gains N life
+6233	node:e25827fd1547	candidate node	0	0.667	2	2		effect: Put a +N/+N counter on another target Vampire you control
+6234	node:e471ef7db718	candidate node	0	0.667	2	2		filter: artifact you don't control
+6235	node:eba441ff1729	candidate node	0	0.667	2	2		filter: red or green spell
+6236	node:fe6915ea1421	candidate node	0	0.667	2	2		filter: green ooze creature tokens
+6237	node:ff898fe69c8a	candidate node	0	0.667	2	2		effect: Create X X/X <F>
+6238	row:03bcf2c562f1	candidate row	0	0.667	2	3	unowned	−N: Create a N/N green Beast creature token.
+6239	row:054954241518	candidate row	0	0.667	2	3	unowned	{M}, {T}, Remove a charge counter from this Vehicle: Draw a card. Then if there are no charge counters on this Vehicle, create a Treasure token and a N/N colorless Pilot creature token with "This token crews Vehicles as though its power were N greater."
+6240	row:06eca710f9ee	candidate row	0	0.667	2	2	unowned	When this creature enters, if it was kicked with its {M} kicker, target player discards N cards.
+6241	row:0807b0ea3ad8	candidate row	0	0.667	2	3	unowned	~ has hexproof as long as it's untapped.
+6242	row:0819e55e6fde	candidate row	0	0.667	2	3	unowned	+N: Untap N target lands.
+6243	row:094f8e8ce19e	candidate row	0	0.667	2	2	unowned	Equipped creature gets +N/+N and has indestructible.
+6244	row:09a0ce474828	candidate row	0	0.667	2	2	unowned	Vivid — This spell costs {M} less to cast for each color among permanents you control.
+6245	row:0b5f2550bb21	candidate row	0	0.667	2	2	unowned	When this creature dies, return it to the battlefield under its owner's control at the beginning of the next end step and you skip your next draw step.
+6246	row:0c0ea4f2051a	candidate row	0	0.667	2	2	unowned	Flip a coin. If you win the flip, target creature gets +N/+N until end of turn.
+6247	row:10ea129d5e91	candidate row	0	0.667	2	2	unowned	Whenever a creature you control enters, you may attach this Equipment to it.
+6248	row:113cc5a5cc37	candidate row	0	0.667	2	2	unowned	When this creature leaves the battlefield, return all cards exiled with it to the battlefield under their owners' control.
+6249	row:12d033032cde	candidate row	0	0.667	2	2	unowned	Whenever this creature attacks while saddled, it gets +N/+N until end of turn.
+6250	row:1319fbc96c15	candidate row	0	0.667	2	3	unowned	−N: ~ deals N damage to target player or planeswalker and each creature that player or that planeswalker's controller controls.
+6251	row:133f3b29bb6e	candidate row	0	0.667	2	2	unowned	You may cast instant and sorcery spells from the top of your library.
+6252	row:15a24f2fafb4	candidate row	0	0.667	2	2	unowned	+N: You gain N life for each creature you control.
+6253	row:18bd65905dd8	candidate row	0	0.667	2	2	unowned	This enchantment enters with N +N/+N counters on it.
+6254	row:18fc073b2087	candidate row	0	0.667	2	3	unowned	Whenever ~ deals combat damage to a player, look at the top N cards of your library. Put N of them into your hand and the rest on the bottom of your library in any order.
+6255	row:1a5922519870	candidate row	0	0.667	2	2	unowned	This land enters tapped unless you control an Island.
+6256	row:1b9a5008feda	candidate row	0	0.667	2	2	unowned	−N: ~ deals N damage to any target.
+6257	row:1be70d3abacd	candidate row	0	0.667	2	3	unowned	When you cast this spell, exile N target permanents.
+6258	row:1ef215990372	candidate row	0	0.667	2	2	unowned	−N: Sorin deals N damage to any target. You gain N life.
+6259	row:1f6e7e9b5e69	candidate row	0	0.667	2	2	unowned	Enchant Swamp
+6260	row:1f6fd4ccae2f	candidate row	0	0.667	2	2	unowned	+N: You may discard a card. If you do, draw a card.
+6261	row:2047ade1d52b	candidate row	0	0.667	2	3	unowned	When ~ enters, gain control of target creature or planeswalker for as long as you control ~.
+6262	row:20bae67d5c09	candidate row	0	0.667	2	3	unowned	This Vehicle enters with N charge counters on it.
+6263	row:247c5eef2b38	candidate row	0	0.667	2	3	unowned	Whenever you cast a Cat spell, create a N/N white Dog creature token.
+6264	row:248fd51a7070	candidate row	0	0.667	2	2	unowned	Whenever this creature deals combat damage to a player, you get that many {E} .
+6265	row:24c87f07382c	candidate row	0	0.667	2	2	unowned	Whenever you cast your second spell each turn, investigate.
+6266	row:26a2f942176e	candidate row	0	0.667	2	2	unowned	When this creature enters, exile a card from a graveyard.
+6267	row:2d46de3410d4	candidate row	0	0.667	2	2	unowned	Enchanted creature has ward {M}.
+6268	row:2e4ecbbbad14	candidate row	0	0.667	2	2	unowned	{M}: This creature deals N damage to each other creature with flying.
+6269	row:2eec34c926dd	candidate row	0	0.667	2	2	unowned	[mode] Return target artifact or creature card with mana value N or less from your graveyard to the battlefield.
+6270	row:2efbf5eba8eb	candidate row	0	0.667	2	3	unowned	Whenever you cast a creature spell, draw a card, then you may put a land card from your hand onto the battlefield.
+6271	row:2fbfef94b577	candidate row	0	0.667	2	2	unowned	When this Spacecraft enters, draw a card.
+6272	row:30090802844b	candidate row	0	0.667	2	2	unowned	{M}: This creature can't be blocked this turn except by creatures with haste.
+6273	row:37ac3d0cc572	candidate row	0	0.667	2	2	unowned	Whenever equipped creature deals combat damage to a player, that player loses half their life, rounded up.
+6274	row:383f00498b53	candidate row	0	0.667	2	2	unowned	{M}: Target creature becomes blue until end of turn.
+6275	row:3972501e95ab	candidate row	0	0.667	2	2	unowned	Equipped creature has haste.
+6276	row:3bc1fc93c8fd	candidate row	0	0.667	2	2	unowned	I — Surveil N.
+6277	row:3bf2a1251de0	candidate row	0	0.667	2	3	unowned	{M}: Radha gets +X/+X until end of turn, where X is the number of lands you control.
+6278	row:3cc18a5f7260	candidate row	0	0.667	2	2	unowned	When this creature enters, draw N cards.
+6279	row:420431913244	candidate row	0	0.667	2	2	unowned	Equipped creature has vigilance.
+6280	row:4297821198cc	candidate row	0	0.667	2	2	unowned	Whenever you cast an instant or sorcery spell, untap this creature.
+6281	row:443c57f8fc2a	candidate row	0	0.667	2	2	unowned	[mode] This creature gains haste until end of turn.
+6282	row:47f726a05158	candidate row	0	0.667	2	2	unowned	{M}: Exile this creature.
+6283	row:48c32782a715	candidate row	0	0.667	2	2	unowned	At the beginning of combat on your turn, flip a coin until you lose a flip.
+6284	row:498870c6768b	candidate row	0	0.667	2	2	unowned	Creature spells you cast have convoke.
+6285	row:49ff1302714d	candidate row	0	0.667	2	2	unowned	This land enters tapped unless you control a Plains.
+6286	row:4c6502f99003	candidate row	0	0.667	2	3	unowned	−N: Put all creature cards from all graveyards onto the battlefield under your control.
+6287	row:4d76db62c05c	candidate row	0	0.667	2	2	unowned	{M}, {T}: Add N mana in any combination of colors.
+6288	row:5130087341e4	candidate row	0	0.667	2	2	unowned	As long as enchanted permanent is a Vehicle, it's a creature in addition to its other types.
+6289	row:51393eaddaa0	candidate row	0	0.667	2	2	unowned	[mode] Put target creature on top of its owner's library.
+6290	row:51ec1a779850	candidate row	0	0.667	2	2	unowned	When this Equipment enters, create a N/N white Ally creature token, then attach this Equipment to it.
+6291	row:522fe3c130c3	candidate row	0	0.667	2	2	unowned	{M}, Remove a +N/+N counter from this creature: Regenerate this creature.
+6292	row:5256c391c2d5	candidate row	0	0.667	2	2	unowned	You may look at cards exiled with this creature.
+6293	row:533556e7f4ed	candidate row	0	0.667	2	3	unowned	−N: Search your library for a card, then shuffle and put that card on top.
+6294	row:540e72c0d3b8	candidate row	0	0.667	2	3	unowned	+N: Each player draws a card.
+6295	row:55b5da4c4a29	candidate row	0	0.667	2	3	unowned	{M}, {T}: Rin and Seri deals damage to any target equal to the number of Dogs you control. You gain life equal to the number of Cats you control.
+6296	row:55c0117bdba1	candidate row	0	0.667	2	2	unowned	Craft with creature {M}
+6297	row:56d229e7a76b	candidate row	0	0.667	2	2	unowned	[mode] Return target artifact or enchantment card from your graveyard to your hand.
+6298	row:57723e02e46a	candidate row	0	0.667	2	2	unowned	When this creature enters, it deals N damage to each creature your opponents control.
+6299	row:5773cf19dcc4	candidate row	0	0.667	2	3	unowned	During your turn, Radha has first strike.
+6300	row:5b8f9463d0ba	candidate row	0	0.667	2	3	unowned	Sacrifice another creature: Untap Grimgrin and put a +N/+N counter on it.
+6301	row:5dd0ddc91017	candidate row	0	0.667	2	2	unowned	−N: Put a +N/+N counter on each creature you control and a loyalty counter on each other planeswalker you control.
+6302	row:5e925ff91980	candidate row	0	0.667	2	2	unowned	{M}, Discard a card: This creature gains indestructible until end of turn. Tap it.
+6303	row:5f31fef683db	candidate row	0	0.667	2	2	unowned	[mode] Exile target creature or planeswalker.
+6304	row:5f63d1f7861a	candidate row	0	0.667	2	2	unowned	Whenever you play a card, draw a card.
+6305	row:5fcd5b8ce5d8	candidate row	0	0.667	2	2	unowned	Sacrifice a Saproling: You gain N life.
+6306	row:5ff8d2ec490b	candidate row	0	0.667	2	2	unowned	[mode] Look at the top N cards of your library, then put them back in any order.
+6307	row:6382978ec18f	candidate row	0	0.667	2	2	unowned	Other Dwarves you control get +N/+N.
+6308	row:6414b1fcd83f	candidate row	0	0.667	2	2	unowned	−N: Gain control of all creatures until end of turn. Untap them. They gain haste until end of turn.
+6309	row:652149da5dbd	candidate row	0	0.667	2	2	unowned	Creatures with flying don't untap during their controllers' untap steps.
+6310	row:65f00770fb00	candidate row	0	0.667	2	2	unowned	Whenever this creature deals combat damage to a player or battle, draw a card.
+6311	row:6948cbf653c2	candidate row	0	0.667	2	2	unowned	When this Aura enters, enchanted creature fights up to N target creature an opponent controls.
+6312	row:6a326074bd0d	candidate row	0	0.667	2	2	unowned	{M}: This land becomes a N/N Assembly-Worker artifact creature until end of turn. It's still a land.
+6313	row:6f131476099d	candidate row	0	0.667	2	3	unowned	+N: Target player discards a card.
+6314	row:710743e185a5	candidate row	0	0.667	2	2	unowned	As this land enters, you may reveal an Elemental card from your hand. If you don't, this land enters tapped.
+6315	row:717bb47896f9	candidate row	0	0.667	2	2	unowned	−N: Create a N/N red Dragon creature token with flying.
+6316	row:71926ac8f947	candidate row	0	0.667	2	2	unowned	Each opponent can cast spells only any time they could cast a sorcery.
+6317	row:7222e2bc3cc1	candidate row	0	0.667	2	2	unowned	I — This Saga deals N damage to target creature an opponent controls.
+6318	row:747ada383244	candidate row	0	0.667	2	3	unowned	Whenever Ulamog attacks, defending player exiles the top N cards of their library.
+6319	row:75adbf0ce12a	candidate row	0	0.667	2	2	unowned	{T}: Add {C}{R}.
+6320	row:7767505ce7a2	candidate row	0	0.667	2	2	unowned	II — Draw N cards.
+6321	row:77a08738be45	candidate row	0	0.667	2	3	unowned	−N: Put a +N/+N counter on each creature you control. Those creatures gain vigilance until end of turn.
+6322	row:7a06a7be01b9	candidate row	0	0.667	2	2	unowned	II — Scry N.
+6323	row:7a7d6025ebf3	candidate row	0	0.667	2	2	unowned	Whenever equipped creature attacks, you may search your library for a basic land card, put it onto the battlefield tapped, then shuffle.
+6324	row:7a8552682817	candidate row	0	0.667	2	3	unowned	Creatures you control also get +N/+N and have double strike as long as you control N or more creatures.
+6325	row:7ab85672cb18	candidate row	0	0.667	2	2	unowned	Enchant Forest
+6326	row:7b5e427a7108	candidate row	0	0.667	2	2	unowned	{M}, {T}: Copy target activated or triggered ability you control. You may choose new targets for the copy.
+6327	row:7db15e97edf0	candidate row	0	0.667	2	3	unowned	You may look at the top card of your library any time, and you may play lands from the top of your library.
+6328	row:7e0e6a553bf7	candidate row	0	0.667	2	2	unowned	[mode] Untap target permanent.
+6329	row:7f6e24e01e41	candidate row	0	0.667	2	3	unowned	+N: ~ deals N damage to target player or planeswalker.
+6330	row:8205cdd2f0e0	candidate row	0	0.667	2	2	unowned	Equipped creature gets +N/+N and has vigilance and trample.
+6331	row:82a9510a3dcb	candidate row	0	0.667	2	2	unowned	{M}, Sacrifice a land: You gain N life.
+6332	row:83db3b0ea717	candidate row	0	0.667	2	2	unowned	At the beginning of your end step, draw a card.
+6333	row:84b02d6c8b41	candidate row	0	0.667	2	2	unowned	Whenever you surveil, put a +N/+N counter on this creature.
+6334	row:84c6df011513	candidate row	0	0.667	2	2	unowned	Whenever this creature deals combat damage to a player, that player discards that many cards.
+6335	row:8630be900c9a	candidate row	0	0.667	2	3	unowned	Grimgrin enters tapped and doesn't untap during your untap step.
+6336	row:86a0591a628e	candidate row	0	0.667	2	2	unowned	III — Return target creature card from your graveyard to your hand.
+6337	row:874e9d0dd129	candidate row	0	0.667	2	2	unowned	+N: Put a +N/+N counter on each of up to N target creatures.
+6338	row:894d322aa85a	candidate row	0	0.667	2	3	unowned	−N: Target player mills N cards.
+6339	row:89c7e8473010	candidate row	0	0.667	2	3	unowned	−X: ~ deals X damage to target creature.
+6340	row:89f869f13268	candidate row	0	0.667	2	2	unowned	Kicker {X}
+6341	row:8b20d3f7a34b	candidate row	0	0.667	2	3	unowned	Creatures you control get +N/+N and have vigilance as long as you control N or more creatures.
+6342	row:8ef367b4e2bb	candidate row	0	0.667	2	2	unowned	II — Mill N cards.
+6343	row:917bc04c8eee	candidate row	0	0.667	2	2	unowned	−N: When you next cast an instant or sorcery spell this turn, copy that spell. You may choose new targets for the copy.
+6344	row:917d8796f003	candidate row	0	0.667	2	2	unowned	This creature enters tapped with N stun counters on it.
+6345	row:93817b73e174	candidate row	0	0.667	2	2	unowned	III — Target creature you control gains double strike until end of turn.
+6346	row:95bb9eb82c8b	candidate row	0	0.667	2	2	unowned	[mode] Destroy target creature that was dealt damage this turn.
+6347	row:973ec189e4df	candidate row	0	0.667	2	2	unowned	Whenever equipped creature dies, if it was a Human, create a N/N white Spirit creature token with flying.
+6348	row:993cec4891fd	candidate row	0	0.667	2	2	unowned	When this Aura enters, you may pay {M}. If you do, tap enchanted permanent.
+6349	row:99cac46dc18b	candidate row	0	0.667	2	2	unowned	When this Aura enters, exile target nonland permanent an opponent controls until this Aura leaves the battlefield.
+6350	row:9a4c169563a7	candidate row	0	0.667	2	2	unowned	When this land enters, target creature gets +N/+N until end of turn.
+6351	row:9b0cf2e73fd5	candidate row	0	0.667	2	2	unowned	When this enchantment is put into a graveyard from the battlefield, scry N.
+6352	row:9b19e6244611	candidate row	0	0.667	2	2	unowned	This creature has protection from the chosen color.
+6353	row:9b65bca5ab90	candidate row	0	0.667	2	3	unowned	Whenever this Vehicle attacks or blocks, you may draw a card. If you do, discard a card.
+6354	row:9b973e4da4fe	candidate row	0	0.667	2	2	unowned	Equipped creature has shroud.
+6355	row:9d3a61c8afc6	candidate row	0	0.667	2	2	unowned	When this creature enters, it deals damage equal to its power to target creature with flying an opponent controls.
+6356	row:9e7f47817874	candidate row	0	0.667	2	2	#5337	Equip commander {M}
+6357	row:a3e3a066c4b0	candidate row	0	0.667	2	2	unowned	When this artifact enters, you get {E}{E} .
+6358	row:a3f4837632b3	candidate row	0	0.667	2	2	unowned	This land enters tapped unless you control a Forest.
+6359	row:a63777d24733	candidate row	0	0.667	2	2	unowned	When this Equipment enters, create a N/N white Soldier creature token, then attach this Equipment to it.
+6360	row:a82eb074b0e1	candidate row	0	0.667	2	2	unowned	{M}: Turn this creature face down.
+6361	row:a895774f0f22	candidate row	0	0.667	2	2	unowned	When this creature enters, destroy target nonartifact, nonblack creature.
+6362	row:aa441d9cb5ed	candidate row	0	0.667	2	2	#4890	Landfall — Whenever a land you control enters, you may have target land you control become a N/N Elemental creature with haste until end of turn. It's still a land.
+6363	row:ab123f8bd337	candidate row	0	0.667	2	2	unowned	Enchant non-Wall creature
+6364	row:ad08eefed987	candidate row	0	0.667	2	2	unowned	I — Create N N/N white Ally creature tokens.
+6365	row:ae3b1105623f	candidate row	0	0.667	2	2	unowned	When this enchantment leaves the battlefield, each player returns to the battlefield all cards they own exiled with it.
+6366	row:b13f9b2184cd	candidate row	0	0.667	2	2	unowned	Bloodthirst X
+6367	row:b317fb31a45e	candidate row	0	0.667	2	2	unowned	When this creature leaves the battlefield, draw a card for each +N/+N counter on it.
+6368	row:b3dec28c4348	candidate row	0	0.667	2	2	unowned	−N: Create N N/N red Dragon creature tokens with flying.
+6369	row:b4dc67f6c742	candidate row	0	0.667	2	2	unowned	The "legend rule" doesn't apply to permanents you control.
+6370	row:bafcee97b72e	candidate row	0	0.667	2	2	unowned	Whenever equipped creature deals combat damage to a player, create a Treasure token.
+6371	row:bb5ecda801b2	candidate row	0	0.667	2	2	unowned	Whenever you discard a card, exile that card from your graveyard.
+6372	row:bbf958716954	candidate row	0	0.667	2	2	unowned	At the beginning of each end step, if you gained N or more life this turn, create a N/N white Angel creature token with flying and vigilance.
+6373	row:bcc0a11bb05a	candidate row	0	0.667	2	2	unowned	~'s power and toughness are each equal to the life paid as it entered.
+6374	row:bdedfd7af830	candidate row	0	0.667	2	2	unowned	When this Aura enters, untap enchanted creature.
+6375	row:bf13222bfbc7	candidate row	0	0.667	2	2	unowned	N+ | Flying, trample
+6376	row:bfce2a80edec	candidate row	0	0.667	2	2	unowned	~ must be blocked if able.
+6377	row:c0a17b857ecb	candidate row	0	0.667	2	2	unowned	[class level N] Spells you cast from anywhere other than your hand cost {M} less to cast.
+6378	row:c1003d8fa26f	candidate row	0	0.667	2	2	unowned	Target unblocked attacking creature becomes blocked.
+6379	row:c1552c0b9d70	candidate row	0	0.667	2	3	unowned	When ~ enters, it deals N damage divided as you choose among any number of target creatures and/or planeswalkers your opponents control.
+6380	row:c1c68a4febd9	candidate row	0	0.667	2	2	unowned	[mode] Exile target creature you control, then return it to the battlefield under its owner's control.
+6381	row:c49213ee6c3a	candidate row	0	0.667	2	2	unowned	Partner—Father & son
+6382	row:c4d7839c7b6b	candidate row	0	0.667	2	3	unowned	−N: Target player draws a card.
+6383	row:c61891469a96	candidate row	0	0.667	2	2	unowned	I — Each opponent sacrifices a nontoken creature of their choice.
+6384	row:c6f8162a5bc9	candidate row	0	0.667	2	2	unowned	[mode] Target creature gains haste until end of turn.
+6385	row:c8a19017caca	candidate row	0	0.667	2	2	unowned	{T}: Add {C}{U}.
+6386	row:cc2a68ce5d0a	candidate row	0	0.667	2	2	unowned	{M}, Discard a card: Put a +N/+N counter on this creature.
+6387	row:ce10ee5f0162	candidate row	0	0.667	2	2	unowned	{M}: Return this Equipment to its owner's hand.
+6388	row:d0549ac166d6	candidate row	0	0.667	2	2	unowned	{M}, {T}, Tap an untapped creature you control: Create a Food token.
+6389	row:d10469ad3a51	candidate row	0	0.667	2	2	unowned	−N: Search your library for any number of Dragon creature cards, put them onto the battlefield, then shuffle.
+6390	row:d2a842a5ad1c	candidate row	0	0.667	2	3	unowned	−N: Create a white Avatar creature token. It has "This token's power and toughness are each equal to your life total."
+6391	row:d3d8c58c2bc0	candidate row	0	0.667	2	2	unowned	This creature can't attack if defending player controls an untapped creature with power N or greater.
+6392	row:d5009bf64dee	candidate row	0	0.667	2	2	unowned	When this enchantment enters, return target creature card from your graveyard to your hand.
+6393	row:d6a4555b9fda	candidate row	0	0.667	2	3	unowned	Creatures you control also get +N/+N and have trample as long as you control N or more creatures.
+6394	row:d70adf2303cb	candidate row	0	0.667	2	2	unowned	−N: Destroy target creature. Draw a card.
+6395	row:d7c0b9d52d19	candidate row	0	0.667	2	2	unowned	If enchanted land would be destroyed, instead sacrifice this Aura and that land gains indestructible until end of turn.
+6396	row:da5586992428	candidate row	0	0.667	2	2	unowned	[mode] Create a N/N white Soldier creature token.
+6397	row:da8224eb8155	candidate row	0	0.667	2	2	unowned	[mode] Regenerate each creature you control.
+6398	row:dd6a851d2f88	candidate row	0	0.667	2	2	unowned	[mode] Put a +N/+N counter on each of up to N target creatures.
+6399	row:ddd513a01e31	candidate row	0	0.667	2	2	unowned	[mode] Creatures you control gain lifelink until end of turn.
+6400	row:de95263e69e7	candidate row	0	0.667	2	2	unowned	{M}: Dragons you control get +N/+N until end of turn.
+6401	row:e010bf071586	candidate row	0	0.667	2	2	unowned	When you cast or cycle ~, create a N/N colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."
+6402	row:e2f2b477f472	candidate row	0	0.667	2	2	unowned	Attacking creatures you control have deathtouch.
+6403	row:e31b9ade4b38	candidate row	0	0.667	2	2	unowned	Whenever this creature deals combat damage to a player, put that many +N/+N counters on it.
+6404	row:e3e4dd41b431	candidate row	0	0.667	2	3	unowned	Whenever Grimgrin attacks, destroy target creature defending player controls, then put a +N/+N counter on Grimgrin.
+6405	row:e6728cdf2ef4	candidate row	0	0.667	2	3	unowned	Whenever you cast a Dog spell, create a N/N green Cat creature token.
+6406	row:e74be5d2ece9	candidate row	0	0.667	2	2	unowned	II — Create a Food token.
+6407	row:e8470b16db24	candidate row	0	0.667	2	2	unowned	+N: Chandra deals N damage to each opponent.
+6408	row:e8a3f8acdd99	candidate row	0	0.667	2	2	unowned	−N: You gain N life.
+6409	row:e99a611eaf94	candidate row	0	0.667	2	2	unowned	[mode] Exile up to N target cards from a single graveyard.
+6410	row:f08a512539b8	candidate row	0	0.667	2	2	unowned	Your opponents can't cast spells with the chosen name.
+6411	row:f5a325c85b9b	candidate row	0	0.667	2	2	unowned	When this creature leaves the battlefield, that player gains N life.
+6412	row:f66fbeaec1d9	candidate row	0	0.667	2	2	unowned	Entwine—Sacrifice N lands.
+6413	row:fa5434747346	candidate row	0	0.667	2	2	unowned	Exhaust — {M}: This Vehicle becomes an artifact creature. Put a +N/+N counter on it.
+6414	row:fb56521c31d1	candidate row	0	0.667	2	2	unowned	Whenever this creature becomes the target of a spell or ability an opponent controls, you may draw a card.
+6415	row:fcce36b326c7	candidate row	0	0.667	2	2	unowned	When this creature enters, target player loses N life.
+6416	row:fcef25fdbe7e	candidate row	0	0.667	2	2	unowned	Equipped creature doesn't untap during its controller's untap step.
+6417	node:64bf79438240	candidate node	0	0.665	9	9		trigger: Whenever this <F> enters or transforms into ~
+6418	node:1fa881d64d8c	candidate node	0	0.665	7	8		duration: for as long as this Saga remains on the battlefield
+6419	node:70cd6c9a3a1f	candidate node	0	0.665	5	5		effect: You may copy that <F>
+6420	node:f431a8ce5abf	candidate node	0	0.664	5	5		condition: a <F> or ability an <F> controls causes you to discard this <F>
+6421	node:1c9fddd12505	candidate node	0	0.663	6	6		effect: Choose an <F> at random
+6422	node:e8fb24006f6e	candidate node	0	0.663	6	6		trigger: Whenever you sacrifice a Food
+6423	node:abb9a8c4f36a	candidate node	0	0.663	5	5		effect: Tap another target <F>
+6424	node:da2a60ecd276	candidate node	0	0.663	5	5		filter: return enchanted creature
+6425	node:74b843675a2f	candidate node	0	0.661	5	5		cost: Reveal X <F> from your hand
+6426	node:921fe588898c	candidate node	0	0.661	4	4		filter: creatures you control with defender
+6427	node:9a784ac8ff18	candidate node	0	0.661	4	4		filter: other tapped creatures you control
+6428	node:e1fd86229e89	candidate node	0	0.661	4	4		effect: Put any number of <F> from your hand onto the battlefield
+6429	node:ecba7b9fcb87	candidate node	0	0.660	7	7		effect: If <COND>, exile it
+6430	node:7224aa368a50	candidate node	0	0.660	5	5		effect: When you do, exile target <F>
+6431	node:07ad40d1648f	candidate node	0	0.660	4	4		filter: enchant nonland permanent
+6432	node:72877c4b4407	candidate node	0	0.660	4	4		filter: other vampire creatures you control
+6433	node:cc64d04f5613	candidate node	0	0.659	6	6		filter: creature card you own
+6434	node:32caa13d525a	candidate node	0	0.658	5	5		effect: If <COND>, this <F> deals N damage to that <F>
+6435	node:43502a6ff457	candidate node	0	0.658	5	5		trigger: Whenever an <F> casts an <F>
+6436	node:01d29c9a3bd1	candidate node	0	0.658	4	4		effect: <F> deals X damage to that <F>, where X is N minus the number of <F> in their hand
+6437	node:1c31dd37adb8	candidate node	0	0.658	4	4		effect: You lose <QTY> life
+6438	node:8a65492b23c9	candidate node	0	0.658	4	4		effect: Destroy it at the beginning of the next end step
+6439	node:da2380cd4e6b	candidate node	0	0.658	4	4		trigger: When this <F> enters from a graveyard
+6440	node:f1360e5666e3	candidate node	0	0.658	4	4		condition: a triggered ability of a <F> triggers
+6441	node:4db4617d5696	candidate node	0	0.658	3	3		filter: nonblack creatures
+6442	node:56cf878e3435	candidate node	0	0.658	3	3		effect: Create X tapped N/N <F>
+6443	node:d5a759698b78	candidate node	0	0.657	6	6		condition: that <F> has the chosen name
+6444	node:e5030ebf9557	candidate node	0	0.657	6	6		quantity: equal to that <F>'s mana value to target <F>
+6445	node:ac4e881d41a9	candidate node	0	0.657	5	6		granted keyword: prowess
+6446	node:97c4161d27ad	candidate node	0	0.656	5	5		effect: You get {E}
+6447	node:53e89f91cbc8	candidate node	0	0.655	6	6		granted keyword: protection from green
+6448	node:e9343d699cd6	candidate node	0	0.655	3	3		effect: Roll N N-sided dice
+6449	node:6e2fd98e83b2	candidate node	0	0.654	5	5		condition: you revealed a <F> or controlled a Dragon as you cast this <F>
+6450	node:c0b1dbf3158e	candidate node	0	0.654	4	4		effect: Spells you cast from your graveyard cost {M} less to cast
+6451	node:358638093717	candidate node	0	0.653	6	6		trigger: Whenever a <F> is put into your graveyard from anywhere
+6452	node:d0d2221e9e7e	candidate node	0	0.653	5	5		effect: <F> chooses N <F> they control
 6453	node:5f2f1738558b	candidate node	0	0.653	4	4		filter: target soldier creature
 6454	node:23740a867bed	candidate node	0	0.652	6	6		effect: Put those <F> onto the battlefield
 6455	node:ecca0cf70ce6	candidate node	0	0.652	6	6		condition: N or more <F> died <DUR>
@@ -8854,443 +8854,443 @@ rank	unit	kind	completes	share	cards	lines	owner	unit text
 8853	node:09b7f6a2d3c5	candidate node	0	0.311	2	2		effect: Exile all <F> target <F> controls
 8854	node:116d8519db42	candidate node	0	0.311	2	2		condition: you controlled it
 8855	node:120092e2edd6	candidate node	0	0.311	2	2		effect: Spend this mana only to cast kicked <F>
-8856	node:20b5bf41a76c	candidate node	0	0.311	2	2		condition: you exile the top <F> of your graveyard
-8857	node:255f3b55cef2	candidate node	0	0.311	2	2		quantity: equal to the number of Vampires you control
-8858	node:28952c2638f3	candidate node	0	0.311	2	2		quantity: equal to the number of +N/+N counters on it
-8859	node:2aff4a034f38	candidate node	0	0.311	2	2		trigger: When a <F> casts a <F>
-8860	node:2edc57605920	candidate node	0	0.311	2	2		effect: You may attach target <F> to target <F>
-8861	node:35b6fd8aa179	candidate node	0	0.311	2	2		filter: blue merfolk wizard creature tokens
-8862	node:3d3c9387b1b4	candidate node	0	0.311	2	2		filter: spell you don't control
-8863	node:3fa282bfdb43	candidate node	0	0.311	2	2		trigger: When Hapatra enters
-8864	node:45b79b83e2b7	candidate node	0	0.311	2	2		effect: Put X +N/+N counters on target <F>, where X is that <F>'s mana value
-8865	node:4b898bdd5b54	candidate node	0	0.311	2	2		condition: they sacrifice a <F> of their choice
-8866	node:50298913835a	candidate node	0	0.311	2	2		effect: Other Humans you control get +N/+N
-8867	node:546c1e66fb60	candidate node	0	0.311	2	2		keyword: Bloodthirst X
-8868	node:57f49725f29d	candidate node	0	0.311	2	2		effect: Its controller adds an additional N mana of the chosen color
-8869	node:5a08c17139b9	candidate node	0	0.311	2	2		trigger: Whenever this <F> attacks the <F> with the most life or tied for most life
-8870	node:6193feb8dfb2	candidate node	0	0.311	2	2		effect: Put a -N/-N counter on another target <F>
-8871	node:65169ba09dc9	candidate node	0	0.311	2	2		cost: Tap N untapped Birds you control
-8872	node:7706c1939b84	candidate node	0	0.311	2	2		condition: you control a Mountain or a Forest
-8873	node:772a59f61ca1	candidate node	0	0.311	2	2		effect: You gain X life and draw X <F>, where X is the number of <F>
-8874	node:7c118670a810	candidate node	0	0.311	2	2		filter: black fungus creature tokens
-8875	node:7f81788b2778	candidate node	0	0.311	2	2		filter: red spawn creature token
-8876	node:87d398aded0f	candidate node	0	0.311	2	2		effect: <F> draws N additional <F>
-8877	node:8c36a49e23d6	candidate node	0	0.311	2	2		filter: each permanent card
-8878	node:8f5f46efc5d6	candidate node	0	0.311	2	2		effect: <F> exiles all <F> from their hand face down
-8879	node:9fecafdcb11c	candidate node	0	0.311	2	2		effect: Until end of turn, damage that would reduce your life total to less than N reduces it to N instead
-8880	node:a7b3207bf685	candidate node	0	0.311	2	2		condition: you control a Zombie
-8881	node:b43b4d530ee2	candidate node	0	0.311	2	2		quantity: for each Desert you control
-8882	node:b5e4eb6d1eae	candidate node	0	0.311	2	2		condition: it has N or more oil counters on it
-8883	node:c37a1b5119eb	candidate node	0	0.311	2	2		effect: They each deal damage <QTY>
-8884	node:c5de0f4f6cd5	candidate node	0	0.311	2	2		effect: If <COND>, it deals <QTY> damage minus N to that <F> instead
-8885	node:d999930bb126	candidate node	0	0.311	2	2		filter: red warrior creature token
-8886	node:e9a0debd2c8b	candidate node	0	0.311	2	2		effect: Sacrifice N <F>
-8887	node:f1f6e8bfe810	candidate node	0	0.311	2	2		effect: If <COND>, ~ deals <QTY> damage to the source's controller
-8888	node:f5a90ab3ed9e	candidate node	0	0.311	2	2		effect: You may have target <F> block it <DUR> if able
-8889	node:f6c1e4443a05	candidate node	0	0.311	2	2		effect: <F> exiles the top X <F> of their library
-8890	node:b289ecaf238e	candidate node	0	0.310	4	4		condition: it's on the battlefield
-8891	node:232ffb2abc84	candidate node	0	0.310	3	3		effect: Then you may discard a <F>
-8892	node:c83b6225ab47	candidate node	0	0.310	3	3		effect: Up to N target <F> gains <KW> <DUR>
-8893	node:0470bc9ecd3e	candidate node	0	0.310	2	2		quantity: for each <F> attached to it and has <KW>
-8894	node:06d75b1a2f5c	candidate node	0	0.310	2	2		trigger: Whenever you attack with N or more Elves
-8895	node:0a5b232e3713	candidate node	0	0.310	2	2		effect: Dragons you control have <KW>
-8896	node:0f64280a682e	candidate node	0	0.310	2	2		filter: green treefolk creature token
-8897	node:0fd7b56693b6	candidate node	0	0.310	2	2		condition: an <F> is destroyed this way
-8898	node:13792f61055d	candidate node	0	0.310	2	2		condition: it hasn't dealt damage yet
-8899	node:1505b932dda6	candidate node	0	0.310	2	2		effect: <F> who does draws N <F>
-8900	node:16db0b2eba17	candidate node	0	0.310	2	2		trigger: Whenever you put a sticker on this <F>
-8901	node:17eccf4c2491	candidate node	0	0.310	2	2		effect: Draw a <F> if it was attacking
-8902	node:19347ad7bcb3	candidate node	0	0.310	2	2		effect: Search target <F>'s library for a <F> and put that <F> onto the battlefield under your control
-8903	node:1c0e1a084005	candidate node	0	0.310	2	2		filter: wall creature
-8904	node:1d10b43f4fc1	candidate node	0	0.310	2	3		effect: Destroy the <F>
-8905	node:1db0b25509c5	candidate node	0	0.310	2	3		effect: N—N | ~ deals N damage to each <F>
-8906	node:1dfca5cbf1f1	candidate node	0	0.310	2	2		effect: Exile it unless <COND>
-8907	node:1f72b8990458	candidate node	0	0.310	2	2		effect: If <COND>, you may attach an <F> to it
-8908	node:21ffb3a3c62f	candidate node	0	0.310	2	2		filter: green treefolk creature
-8909	node:2209c4a23e7e	candidate node	0	0.310	2	2		effect: If <COND>, instead counter target <F>
-8910	node:257640a3a363	candidate node	0	0.310	2	2		keyword: Entwine—Sacrifice N <F>.
-8911	node:27797ff847bb	candidate node	0	0.310	2	2		filter: green and white elf knight creature token with vigilance
-8912	node:2822c6cdaf7b	candidate node	0	0.310	2	2		effect: During your turn, ~ has <KW>
-8913	node:2fd9d26d1ac9	candidate node	0	0.310	2	2		condition: you put a counter on a <F> <DUR>
-8914	node:36a67d498a9d	candidate node	0	0.310	2	2		effect: Activate only during any upkeep step
-8915	node:3a9b0fc3c6b2	candidate node	0	0.310	2	2		effect: Put a loyalty counter on target <F>
-8916	node:3b2273d0b7ab	candidate node	0	0.310	2	2		filter: soldier creatures
-8917	node:42cc32acf5ef	candidate node	0	0.310	2	2		effect: <F> may shuffle their hand and graveyard into their library
-8918	node:48d03a5220b3	candidate node	0	0.310	2	2		quantity: equal to that damage from your hand onto the battlefield
-8919	node:54097c6306ec	candidate node	0	0.310	2	2		effect: Attach up to N target <F> to target <F>
-8920	node:546bdffe3398	candidate node	0	0.310	2	2		quantity: equal to the revealed <F>'s mana value
-8921	node:5b7c784ff4fb	candidate node	0	0.310	2	2		trigger: Whenever you place a sticker
-8922	node:5d28060c838c	candidate node	0	0.310	2	2		quantity: equal to the number of +N/+N counters removed this way
-8923	node:5e7b6213d3f0	candidate node	0	0.310	2	2		effect: As an additional cost to cast this <F>, waterbend {M}
-8924	node:608c47faf58e	candidate node	0	0.310	2	2		effect: <F> gets +N/+N and assigns combat damage <QTY>
-8925	node:631ec73781a4	candidate node	0	0.310	2	3		filter: white cat soldier creature token with vigilance
-8926	node:66d1f8f6006b	candidate node	0	0.310	2	2		effect: <F> gets +N/+N and has "Whenever this <F> attacks, create a <F>."
-8927	node:66db8d86d0af	candidate node	0	0.310	2	2		condition: N or more <F> are attacking
-8928	node:6742ec9a4f39	candidate node	0	0.310	2	2		effect: Prevent all combat damage that would be dealt to and dealt by it <DUR>
-8929	node:72cae9e392b5	candidate node	0	0.310	2	2		effect: Put the chosen <F> into your graveyard and the rest into your hand
-8930	node:749e91d40d56	candidate node	0	0.310	2	2		trigger: Whenever Narset attacks
-8931	node:765d89acff84	candidate node	0	0.310	2	2		filter: permanent or card
-8932	node:76a9dfbeaad8	candidate node	0	0.310	2	2		effect: Put the <F> in your hand on the bottom of your library in any order
-8933	node:7a4b4a02ecc7	candidate node	0	0.310	2	2		condition: you control N or more Attractions
-8934	node:7ec05cf90790	candidate node	0	0.310	2	2		effect: Investigate once <QTY>
-8935	node:8561a2fa68d6	candidate node	0	0.310	2	2		quantity: for each time this <F> was kicked
-8936	node:86d4c64f2f6a	candidate node	0	0.310	2	2		filter: colorless construct artifact creature token with flying named ballistic boulder that's tapped and attacking
-8937	node:8884e2bc8451	candidate node	0	0.310	2	2		effect: If <COND>, sacrifice it at the beginning of the next end step
-8938	node:8fdf0f8bbf3b	candidate node	0	0.310	2	2		condition: that <F> is a Zombie
-8939	node:905dd6153ec5	candidate node	0	0.310	2	2		condition: this <F> was cast from anywhere other than your hand
-8940	node:90d324c87e51	candidate node	0	0.310	2	2		condition: you return another <F> to its owner's hand
-8941	node:9305952c246f	candidate node	0	0.310	2	2		effect: <F> gains <KW> color of its controller's choice <DUR>
-8942	node:95937436d593	candidate node	0	0.310	2	2		effect: If <COND>, you may sacrifice a <F> rather than pay this <F>'s mana cost
-8943	node:95fb50cff708	candidate node	0	0.310	2	2		effect: For each odd result, create a N/N <F>
-8944	node:98faf757f061	candidate node	0	0.310	2	2		effect: <F> enters with X +N/+N counters on it, where X is the highest number you noted for <F>
-8945	node:9c7be9aac569	candidate node	0	0.310	2	2		condition: it's an art sticker
-8946	node:9eaad0f76ed1	candidate node	0	0.310	2	2		filter: goblin cards
-8947	node:9ed5eab70bb4	candidate node	0	0.310	2	2		effect: If <COND>, prevent that damage and remove a +N/+N counter from it
-8948	node:a19714ccf669	candidate node	0	0.310	2	2		effect: Roll X N-sided dice
-8949	node:a1bd41c9f45a	candidate node	0	0.310	2	2		filter: card named mu yanling
-8950	node:a455f246d002	candidate node	0	0.310	2	2		filter: nonbasic land card
-8951	node:ad10d42107ee	candidate node	0	0.310	2	2		trigger: Whenever a <F> blocks <DUR>
-8952	node:aec35f77b11c	candidate node	0	0.310	2	2		effect: <F> has "{T}: <F> deals damage <QTY>."
-8953	node:af5c5196966c	candidate node	0	0.310	2	2		effect: Activate only if you attacked <DUR>
-8954	node:af5d167c3f3a	candidate node	0	0.310	2	2		effect: During the draft, you may turn this <F> face down
-8955	node:b07fcc377669	candidate node	0	0.310	2	2		effect: Otherwise, each <F> loses N life
-8956	node:b2631afd69de	candidate node	0	0.310	2	2		filter: white zombie creature token
-8957	node:bca6908ef671	candidate node	0	0.310	2	2		effect: Until end of turn, this <F> gets +N/+N <QTY>
-8958	node:be89e1497a33	candidate node	0	0.310	2	2		quantity: for each charge counter on ~
-8959	node:cac718289d7e	candidate node	0	0.310	2	2		filter: other creatures you control of the chosen type
-8960	node:cad4a7f78d96	candidate node	0	0.310	2	2		effect: Return that <F> to the battlefield under your control at the beginning of the next end step
-8961	node:cb201a60fa44	candidate node	0	0.310	2	2		filter: this planeswalker
-8962	node:cd1cadd10170	candidate node	0	0.310	2	2		trigger: Whenever you tap this <F> for mana
-8963	node:cd7802b9fa7d	candidate node	0	0.310	2	2		trigger: Whenever you gain or lose life during your turn
-8964	node:d08060a6ce25	candidate node	0	0.310	2	2		trigger: Whenever a Dragon you control becomes the target of a <F> or ability an <F> controls
-8965	node:d2633671caa9	candidate node	0	0.310	2	2		filter: green and white wolf creature token
-8966	node:d2af0bd55983	candidate node	0	0.310	2	2		effect: Copy this <F>
-8967	node:d36513b5c56c	candidate node	0	0.310	2	2		cost: Exile another <F> from your graveyard
-8968	node:d4a13201230a	candidate node	0	0.310	2	2		filter: blue bird creature token with flying named storm crow
-8969	node:d4bb1ac1cb77	candidate node	0	0.310	2	2		trigger: Whenever an <F> gains life
-8970	node:d5e2263ba548	candidate node	0	0.310	2	2		effect: If <COND>, put <QTY> plus N of each of those kinds of counters on that <F> instead
-8971	node:d6c2a8618359	candidate node	0	0.310	2	2		effect: You draw a <F> at the beginning of the next turn's upkeep
-8972	node:d88539c2ed01	candidate node	0	0.310	2	2		effect: If <COND>, return it to its owner's hand instead
-8973	node:db10c5caaf85	candidate node	0	0.310	2	2		filter: spells with mana value n or less
-8974	node:db4312e37521	candidate node	0	0.310	2	2		effect: Then the Ring tempts you
-8975	node:dc975084a20c	candidate node	0	0.310	2	2		filter: blue illusion villain creature token
-8976	node:dcf65392b5c8	candidate node	0	0.310	2	2		effect: Put those counters on target <F>
-8977	node:e03a5003d711	candidate node	0	0.310	2	2		effect: Put its counters on up to N target <F>
-8978	node:e50e521e6193	candidate node	0	0.310	2	2		filter: face-down creatures
-8979	node:e650511f52c9	candidate node	0	0.310	2	2		effect: If <COND>, increase or decrease the result by N
-8980	node:e6955ad87dd1	candidate node	0	0.310	2	2		effect: You may have target <F> get +N/+N and gain <KW> <DUR>
-8981	node:ea53b15d1164	candidate node	0	0.310	2	2		filter: red creature cards
-8982	node:ea70fd74b927	candidate node	0	0.310	2	2		effect: Choose target <F> in your graveyard that was put there from the battlefield <DUR>
-8983	node:ecff57e1d70a	candidate node	0	0.310	2	3		cost: Tap an untapped Zombie you control
-8984	node:ed4e23bb5946	candidate node	0	0.310	2	2		cost: Remove all +N/+N counters from this <F>
-8985	node:ee84c2ec4ceb	candidate node	0	0.310	2	2		filter: card named gideon
-8986	node:f2bd467be8b2	candidate node	0	0.310	2	2		effect: Put the chosen <F> into your hand and the rest on the bottom of your library in a random order
-8987	node:f2ec67f57ed8	candidate node	0	0.310	2	2		filter: white tribble creature tokens
-8988	node:f371f56dd32f	candidate node	0	0.310	2	2		effect: If <COND>, target <F> mills N <F>
-8989	node:f4c4a58435a0	candidate node	0	0.310	2	2		effect: Thopters you control have <KW>
-8990	node:f4c5bdfc74ff	candidate node	0	0.310	2	2		effect: You gain N life and create a <F>
-8991	node:f5457f3ba25e	candidate node	0	0.310	2	2		effect: Artifacts your <F> control enter tapped
-8992	node:f565efc7a70a	candidate node	0	0.310	2	2		effect: Double its power and toughness <DUR>
-8993	node:f7274c60a707	candidate node	0	0.310	2	2		effect: You may cast an <F> with mana value X or less from among them without paying its mana cost
-8994	node:f8e73a9b18da	candidate node	0	0.310	2	2		condition: a Hero enters this way
-8995	node:fc34cc7e8804	candidate node	0	0.310	2	2		filter: bird creatures
-8996	node:fc7580365988	candidate node	0	0.310	2	2		quantity: for each -N/-N counter on this <F>
-8997	node:ff2df2a7e031	candidate node	0	0.310	2	2		effect: Create a N/N <F> and type
-8998	node:424f8f9be7e7	candidate node	0	0.309	4	4		effect: This ability can't cause the total number of +N/+N counters on this <F> to be greater than N
-8999	node:a6829c1471d5	candidate node	0	0.309	4	4		effect: Put up to X +N/+N counters on this <F>
-9000	node:6acf7c8004ef	candidate node	0	0.309	3	3		effect: For each <F> revealed this way, you create a N/N <F>
-9001	node:ba5e175b5308	candidate node	0	0.309	2	3		condition: you would create a <F>
-9002	node:48ec9aac1422	candidate node	0	0.308	3	3		effect: Search your library for a <F>, exile it face down
-9003	node:b9cf649ecc73	candidate node	0	0.308	3	3		effect: Search its controller's graveyard, hand, and library for any number of <F> with the same name as that <F> and exile them
-9004	node:1548d1971dfb	candidate node	0	0.307	3	3		effect: ~ deals N damage to that <F> <QTY>
-9005	node:25005e5b3091	candidate node	0	0.307	3	3		trigger: Whenever you tap an <F>
-9006	node:8e0bc8935df4	candidate node	0	0.307	3	3		filter: untapped creature an opponent controls
-9007	node:e7a1eab63fd6	candidate node	0	0.307	3	3		cost: Reveal the <F> you chose
-9008	node:8e0c52d14cd1	candidate node	0	0.306	4	4		quantity: for each <F> and <F> you've cast <DUR>
-9009	node:2c85a204065e	candidate node	0	0.306	3	3		effect: Return it to the battlefield
-9010	node:5036847b8298	candidate node	0	0.306	3	3		effect: You may attach this <F> to that <F>
-9011	node:db6227f0a225	candidate node	0	0.306	3	3		quantity: equal to its power to any other target
-9012	node:c332f1748e7f	candidate node	0	0.305	4	4		effect: As an additional cost to cast this <F>, you may sacrifice any number of <F>
-9013	node:0f37a3fbc7f1	candidate node	0	0.305	3	3		effect: Sacrifice <QTY> <F>
-9014	node:14f9c3e05156	candidate node	0	0.305	3	3		effect: Until end of turn, you may cast that <F> without paying its mana cost
-9015	node:ac6552e99173	candidate node	0	0.305	3	3		filter: shrine card
-9016	node:fc9c6e372365	candidate node	0	0.305	3	3		effect: If <COND>, create a number of <F> <QTY>
-9017	node:03bb3841bc0f	candidate node	0	0.303	3	3		quantity: equal to the number of <F> you've drawn <DUR>
-9018	node:ffe9dd5e1a09	candidate node	0	0.303	3	3		effect: Create a N/N <F> that's all colors
-9019	node:06ba46f68030	candidate node	0	0.302	3	3		effect: Then this <F> deals damage <QTY>
-9020	node:25c78769f00e	candidate node	0	0.302	3	3		effect: Its controller draws N <F>
-9021	node:43d1ce880310	candidate node	0	0.302	3	3		condition: the exiled <F> is a <F>
-9022	node:47c59857d14a	candidate node	0	0.302	3	3		effect: Exile up to N target <F> from an <F>'s graveyard
-9023	node:5d6f006187b3	candidate node	0	0.302	3	3		effect: If <COND>, another target <F> gains <KW> <DUR>
-9024	node:a6764fe3783b	candidate node	0	0.302	3	3		quantity: for each modified <F>
-9025	node:c62f19ab83ba	candidate node	0	0.302	3	3		effect: You may cast that <F> <DUR>, and mana of any type can be spent to cast that <F>
-9026	node:d1d937b4a7aa	candidate node	0	0.302	3	3		filter: spells with mana value n or greater
-9027	node:dddf7588bb3f	candidate node	0	0.302	3	3		filter: vampire spell
-9028	node:3a49eb5d403c	candidate node	0	0.300	3	3		cost: Remove N counters from this <F>
-9029	node:7371ecf7f741	candidate node	0	0.300	3	3		condition: the discarded <F> was a <F>
-9030	node:c993d46a2b3f	candidate node	0	0.300	3	3		effect: When you do, return target <F> from your graveyard to the battlefield tapped
-9031	node:d0bbd729cc06	candidate node	0	0.300	3	3		effect: It becomes a N/N <F> in addition to its other types
-9032	node:131ee32e1c25	candidate node	0	0.300	2	2		filter: red kobold creature token named kobolds of kher keep
-9033	node:160d51598856	candidate node	0	0.300	2	2		cost: N+ | {T}
-9034	node:1887adb69ced	candidate node	0	0.300	2	3		effect: <F> blocking it gets -N/-N <DUR>
-9035	node:1edde50144fa	candidate node	0	0.300	2	2		effect: Put N of them onto the battlefield tapped and the other into your hand
-9036	node:21d557b547ed	candidate node	0	0.300	2	2		quantity: for each <F> on the battlefield with flying
-9037	node:24c1608bbd76	candidate node	0	0.300	2	2		filter: colorless equipment artifact token named axe with "equipped creature gets +n/+n" and equip {m}
-9038	node:2625918b92fd	candidate node	0	0.300	2	2		filter: elemental spell
-9039	node:2b8f3aa0989e	candidate node	0	0.300	2	2		filter: red phyrexian goblin creature tokens
-9040	node:304fb9f62a08	candidate node	0	0.300	2	2		effect: Exile all <F> from your hand face down
-9041	node:369ef0bbf021	candidate node	0	0.300	2	2		effect: Look at the top N <F> of your library and separate them into a face-down pile and a face-up pile
-9042	node:40f05199db3a	candidate node	0	0.300	2	2		keyword: Enchant Forest
-9043	node:410bcbc70541	candidate node	0	0.300	2	2		effect: If <COND>, effects from <F>
-9044	node:551cc949dbd8	candidate node	0	0.300	2	2		condition: you control another Elf
-9045	node:5d16b0d38d6e	candidate node	0	0.300	2	2		effect: Activate only during your upkeep and only once each turn
-9046	node:66224ec69ce0	candidate node	0	0.300	2	2		effect: <F> gets +N/+N, has <KW>, and is an Angel in addition to its other types
-9047	node:6cb2ef48c8f7	candidate node	0	0.300	2	2		effect: It can't block <DUR>
-9048	node:6f8cd60f1c75	candidate node	0	0.300	2	2		condition: you control a Forest or a Plains
-9049	node:74980f55a7fd	candidate node	0	0.300	2	2		effect: Creatures you control gain that ability <DUR>
-9050	node:766453f080c7	candidate node	0	0.300	2	2		effect: When you do, target <F> gets -N/-N <DUR>
-9051	node:86e0603bd089	candidate node	0	0.300	2	2		effect: Goblins and Orcs you control gain <KW> <DUR>
-9052	node:900fa1d9d9ba	candidate node	0	0.300	2	3		trigger: Whenever a <F> attacks with N or more <F>
-9053	node:96851ad364ca	candidate node	0	0.300	2	2		quantity: equal to the number of counters removed this way
-9054	node:9cc6a675ec27	candidate node	0	0.300	2	2		effect: Creatures don't untap during their controllers' untap steps
-9055	node:9e5e87d77bd9	candidate node	0	0.300	2	2		keyword: Enchant Mountain
-9056	node:aa09905af029	candidate node	0	0.300	2	2		effect: Create a <F> attached to up to N other target <F>
-9057	node:b0700e6075a2	candidate node	0	0.300	2	2		effect: Search your library for a <F> with mana value X or less, reveal it, put it into your hand
-9058	node:b458d7a30911	candidate node	0	0.300	2	2		condition: this <F> is in a graveyard
-9059	node:b969e970a812	candidate node	0	0.300	2	2		condition: a <F> enters this way
-9060	node:bcafe515e4c2	candidate node	0	0.300	2	2		keyword: Enchant nonblack <F>
-9061	node:c5a79f879d79	candidate node	0	0.300	2	2		effect: <F> may put N +N/+N counters on a <F> they control
-9062	node:cc920c247520	candidate node	0	0.300	2	2		filter: aura and/or equipment cards
-9063	node:cfc95d29f768	candidate node	0	0.300	2	2		filter: all lands you control
-9064	node:e18ea8c09fc7	candidate node	0	0.300	2	2		effect: You gain N life, draw N <F>
-9065	node:e9083a63020e	candidate node	0	0.300	2	2		filter: spacecraft spell
-9066	node:f1dd0b1af89d	candidate node	0	0.300	2	2		effect: <F> are <F> in addition to their other types and have "<F> gets +N/+N" and equip {M}
-9067	node:f3e99cdd2cb9	candidate node	0	0.300	2	2		filter: instant or sorcery card with mana value n
-9068	node:f5dc49a20da2	candidate node	0	0.300	2	2		trigger: When this <F> has <KW>
-9069	node:f63b102b7084	candidate node	0	0.300	2	3		filter: red soldier creature token with haste
-9070	node:f67280f25cdb	candidate node	0	0.300	2	2		effect: If <COND>, discover N
-9071	node:f78b9a4c97c1	candidate node	0	0.300	2	2		condition: you control a Swamp or a Mountain
-9072	node:fdab2b94271d	candidate node	0	0.300	2	2		trigger: Whenever you activate an ability of a <F>
-9073	node:0f6a4b781592	candidate node	0	0.299	3	3		trigger: Whenever N or more <F> are milled
-9074	node:117ce37e66bf	candidate node	0	0.299	3	3		condition: this <F> is a <F>
-9075	node:3019a0ea9c37	candidate node	0	0.299	3	3		quantity: equal to the discarded <F>'s mana value
-9076	node:5823abb24806	candidate node	0	0.298	3	3		filter: green hippo creature token
-9077	node:0f2690fdb042	candidate node	0	0.296	3	3		effect: ~ can't be blocked
-9078	node:1c734c79b1f8	candidate node	0	0.296	3	3		effect: Exile the <F> at the beginning of the next end step
-9079	node:51887c9d36b5	candidate node	0	0.296	3	3		effect: <F> and <F> in your graveyard gains <KW>back <DUR>
-9080	node:e4fd33494d7e	candidate node	0	0.296	3	3		effect: You may reveal your hand
-9081	node:06308485e420	candidate node	0	0.294	3	3		trigger: Whenever a <F> dealt damage by <F> <DUR> dies
-9082	node:11fe55e30578	candidate node	0	0.294	3	3		filter: instant or sorcery spell with mana value n or greater
-9083	node:60124ab2a717	candidate node	0	0.294	3	3		effect: For each <F>, exile up to N target <F>
-9084	node:6e4323414ddf	candidate node	0	0.294	3	3		effect: Add X mana in any combination of colors
-9085	node:7fa40b8bcf60	candidate node	0	0.294	3	3		condition: the <F> doesn't
-9086	node:c3243163db36	candidate node	0	0.294	3	3		quantity: equal to the number of <F> exiled this way
-9087	node:d747e23b4521	candidate node	0	0.294	3	3		effect: Only your <F> may activate this ability
-9088	node:1c78bf96daa3	candidate node	0	0.293	3	3		effect: Put N of them into your graveyard
-9089	node:1e760314740b	candidate node	0	0.293	3	3		effect: You get an emblem with "Creatures you control get +N/+N and have <KW>."
-9090	node:4e4ba962ccf7	candidate node	0	0.293	3	3		condition: no mana was spent to cast it
-9091	node:4ffba7117b2b	candidate node	0	0.293	3	3		filter: wizard creature
-9092	node:8cae484ca5af	candidate node	0	0.293	3	3		effect: If <COND>, put it onto the battlefield under your control
-9093	node:afb65d144bac	candidate node	0	0.293	3	3		condition: you control at least N <F>
-9094	node:f1a80eb35666	candidate node	0	0.293	2	2		trigger: When you draw your third <F> in a turn
-9095	node:b4c2786d3d0d	candidate node	0	0.292	4	4		effect: Chandra deals N damage to each <F>
-9096	node:2b1466bdfd6a	candidate node	0	0.292	3	3		effect: At the beginning of the next end step, return that <F> to the battlefield under its owner's control
-9097	node:3c80447ea0af	candidate node	0	0.292	3	4		effect: N—N | Create a N/N <F>
-9098	node:817c3d5cea85	candidate node	0	0.292	3	3		filter: green or white creature card
-9099	node:93ca42db4ac2	candidate node	0	0.292	3	3		effect: Reveal the top <F> of your library and put it into your hand
-9100	node:0056e258115d	candidate node	0	0.292	2	2		quantity: equal to your devotion to blue
-9101	node:00dc90d31512	candidate node	0	0.292	2	2		effect: Choose up to N
-9102	node:03ccf73a4fd1	candidate node	0	0.292	2	2		filter: target merfolk creature
-9103	node:0406a6e164bf	candidate node	0	0.292	2	2		effect: As an additional cost to cast this <F>, sacrifice any number of <F>
-9104	node:05685cd5d50d	candidate node	0	0.292	2	2		quantity: for each kind of counter among <F>
-9105	node:0e4e4db66367	candidate node	0	0.292	2	2		effect: You may reselect which <F> target <F> is attacking
-9106	node:1831007d13bd	candidate node	0	0.292	2	2		filter: green tyranid creature tokens
-9107	node:193f775c3bc6	candidate node	0	0.292	2	2		effect: If <COND>, gain control of target <F>
-9108	node:1a085badf729	candidate node	0	0.292	2	2		effect: Create a N/N <F> that's tapped and attacking <QTY>
-9109	node:1cfca06815f9	candidate node	0	0.292	2	2		condition: they pay {M} before that step
-9110	node:275ab8d3f34b	candidate node	0	0.292	2	2		condition: you control another Hero
-9111	node:27ff5eb51e26	candidate node	0	0.292	2	2		quantity: equal to the <F>'s power
-9112	node:2814e8d34dc0	candidate node	0	0.292	2	2		effect: Put a trample counter on target <F>
-9113	node:2e60adea1a72	candidate node	0	0.292	2	2		effect: Move a counter from target <F> onto a second target <F>
-9114	node:3111427c8ac7	candidate node	0	0.292	2	2		effect: If <COND>, ~ deals damage to that <F>'s controller <QTY>
-9115	node:32ed08128fa5	candidate node	0	0.292	2	2		effect: You and that <F> each draw N <F>
-9116	node:363575440f3f	candidate node	0	0.292	2	2		effect: Loses N life
-9117	node:39f0a22059ce	candidate node	0	0.292	2	2		effect: A deck can have up to N <F>
-9118	node:419e9e2c7cc2	candidate node	0	0.292	2	2		effect: <F> gets -X/-X <DUR>, where X is the number of <F> revealed this way
-9119	node:466146d3189f	candidate node	0	0.292	2	2		condition: a triggered ability of another <F> triggers
-9120	node:495f7f13f4d3	candidate node	0	0.292	2	2		effect: <F> puts all <F> revealed this way into their graveyard
-9121	node:5076209e2ae6	candidate node	0	0.292	2	2		trigger: Whenever you sacrifice N or more <F>
-9122	node:52e2a0312d32	candidate node	0	0.292	2	2		cost: Sacrifice an Elf
-9123	node:5696426e97e5	candidate node	0	0.292	2	2		effect: If <COND>, that <F> gains no life instead
-9124	node:57f691077996	candidate node	0	0.292	2	2		effect: Create a <F> that's a copy of <F>
-9125	node:5dd786228c0c	candidate node	0	0.292	2	2		effect: You may put an <F> from among the <F> milled this way into your hand
-9126	node:629f19e569c3	candidate node	0	0.292	2	2		filter: black or green permanent
-9127	node:678181427380	candidate node	0	0.292	2	2		effect: ~ deals damage to you <QTY>
-9128	node:68d2ff130292	candidate node	0	0.292	2	2		trigger: Whenever another <F> Dragon you control enters
-9129	node:6bd5102548c1	candidate node	0	0.292	2	2		effect: As long as <COND>, this <F> has all activated abilities of that <F>
-9130	node:6ffbc2e22e47	candidate node	0	0.292	2	2		effect: <F> with counters on them have <KW>
-9131	node:70bfdb7ae6ad	candidate node	0	0.292	2	2		condition: you control an <F> or a Swamp
-9132	node:84fc14f4862b	candidate node	0	0.292	2	2		trigger: Whenever a <F> draws a <F>
-9133	node:85be27a10203	candidate node	0	0.292	2	2		effect: If <COND>, put N +N/+N counters on each <F> instead
-9134	node:86c563130f61	candidate node	0	0.292	2	2		filter: other artifact creature you control
-9135	node:8a4a14f7821b	candidate node	0	0.292	2	2		effect: As long as <COND>, it gets +N/+N and can't be blocked
-9136	node:8ccd1ce6886d	candidate node	0	0.292	2	2		effect: <F> reveals N <F> from their hand and you choose N of them
-9137	node:8f86cd9641b6	candidate node	0	0.292	2	2		effect: This Room deals N damage to target <F>
-9138	node:930b96f10b51	candidate node	0	0.292	2	2		effect: <F> gets +X/+X <DUR>, where X is the number of <F> revealed this way
-9139	node:97ca380f439a	candidate node	0	0.292	2	2		effect: <F> loses X life and you gain X life, where X is its power
-9140	node:9ad97311dcac	candidate node	0	0.292	2	2		effect: If <COND>, return another target <F> from your graveyard to your hand
-9141	node:9d1c241a8d23	candidate node	0	0.292	2	2		effect: As long as <COND>, it has "{T}: <F> deals N damage to target <F>."
-9142	node:9d3a035b3e6e	candidate node	0	0.292	2	2		trigger: Whenever another <F> enters while this <F> has a -N/-N counter on it
-9143	node:9df715faad21	candidate node	0	0.292	2	2		condition: it isn't being declared as an attacker
-9144	node:a23d986831f8	candidate node	0	0.292	2	2		filter: all cards
-9145	node:a35464f712f9	candidate node	0	0.292	2	2		effect: <F> can't be blocked unless <COND>
-9146	node:a6417066a370	candidate node	0	0.292	2	2		quantity: for each {M} spent to cast this <F>
-9147	node:a8bfa24bd652	candidate node	0	0.292	2	2		effect: You may spend mana as though it were mana of any color to activate those abilities
-9148	node:afce1b7aca80	candidate node	0	0.292	2	2		effect: Counter all <F>
-9149	node:b3de94de9dae	candidate node	0	0.292	2	2		effect: Destroy this <F> at the beginning of the next end step
-9150	node:b8928a1ba28c	candidate node	0	0.292	2	2		trigger: Whenever a <F> or ability you control counters a <F>
-9151	node:bb690363a752	candidate node	0	0.292	2	2		effect: Golems you control have <KW>
-9152	node:ca278ae8b341	candidate node	0	0.292	2	3		quantity: equal to the number of <F> types among <F> in your graveyard and its toughness is equal to that number plus N
-9153	node:ca5c68e96441	candidate node	0	0.292	2	2		trigger: Whenever you attack with your commander
-9154	node:ce6b3d2b4672	candidate node	0	0.292	2	2		quantity: equal to its power and you gain life equal to its toughness
-9155	node:d5ac05ff87e6	candidate node	0	0.292	2	2		filter: card named vraska
-9156	node:d8f460e6c255	candidate node	0	0.292	2	2		condition: you sacrifice another <F>
-9157	node:d928bce7c2c1	candidate node	0	0.292	2	2		trigger: Whenever you roll a die
-9158	node:e048b8106a73	candidate node	0	0.292	2	2		effect: <F> gains your choice of flying, vigilance, or lifelink <DUR>
-9159	node:ec40fa0d8b52	candidate node	0	0.292	2	2		condition: it's blocking
-9160	node:f0290fe6396e	candidate node	0	0.292	2	2		effect: Draw N <F> and create a N/N <F>
-9161	node:f75fb626adc7	candidate node	0	0.292	2	2		effect: If <COND>, it enters with a finality counter on it
-9162	node:f8a57094d569	candidate node	0	0.292	2	2		effect: Counter target <F> or ability that targets a <F>
-9163	node:fa6cd4c8e3ac	candidate node	0	0.292	2	2		duration: for as long as this Aura remains on the battlefield
-9164	node:fd3388ced434	candidate node	0	0.292	2	2		keyword: Kicker {X}
-9165	node:285858c0067b	candidate node	0	0.291	3	3		condition: this <F> entered <DUR>
-9166	node:70cbbc8f2418	candidate node	0	0.291	3	3		effect: As long as <COND>, <F> has <KW>
-9167	node:011fb010b52e	candidate node	0	0.291	2	2		effect: Put the exiled <F> not cast this way on the bottom of your library in a random order
-9168	node:0133335f7fe2	candidate node	0	0.291	2	2		filter: creature you control named ~
-9169	node:06ed827ee7ff	candidate node	0	0.291	2	2		filter: artifact, creature, enchantment
-9170	node:07eeec9e3621	candidate node	0	0.291	2	2		effect: If <COND>, this <F> becomes a copy of that <F>, except it has this ability
-9171	node:1f60295be30a	candidate node	0	0.291	2	2		condition: this <F> is suspected
-9172	node:21b17be451cb	candidate node	0	0.291	2	2		filter: green dinosaur creature token
-9173	node:2b73f29e20c4	candidate node	0	0.291	2	2		condition: an <F> controls a Human
-9174	node:2e848206ee46	candidate node	0	0.291	2	2		condition: a <F> would begin an extra turn
-9175	node:2eb1553b2630	candidate node	0	0.291	2	2		filter: black zombie berserker creature token
-9176	node:340b755978af	candidate node	0	0.291	2	2		filter: giant spell
-9177	node:3d367b0481ec	candidate node	0	0.291	2	2		cost: Untap a <F>
-9178	node:40182e235d0c	candidate node	0	0.291	2	2		trigger: Whenever an <F> draws a <F> except the first N they draw in each of their draw steps
-9179	node:5d32c5599fd8	candidate node	0	0.291	2	2		effect: You may counter target <F>
-9180	node:63dc40c45430	candidate node	0	0.291	2	2		condition: a graveyard has N or more <F> in it
-9181	node:6a16997ffc6f	candidate node	0	0.291	2	2		filter: artifacts that player controls
-9182	node:860e6d86d535	candidate node	0	0.291	2	2		effect: Manifest those <F>
-9183	node:9a8bbb5d2090	candidate node	0	0.291	2	2		keyword: Kicker—Return a <F> to its owner's hand.
-9184	node:9f11264432f3	candidate node	0	0.291	2	2		effect: Until the beginning of your next upkeep, you may play that <F>
-9185	node:ab71c624800e	candidate node	0	0.291	2	2		filter: non-horror creatures
-9186	node:dccb3c6324eb	candidate node	0	0.291	2	2		effect: Humans you control get +N/+N
-9187	node:ff69721f1b73	candidate node	0	0.291	2	2		quantity: for each Vampire you control
-9188	node:14d945d08571	candidate node	0	0.289	3	3		filter: black thrull creature tokens
-9189	node:63bd79a6b487	candidate node	0	0.289	3	3		effect: <F> discards a <F> and loses N life
-9190	node:9437b2fa4cfd	candidate node	0	0.289	3	3		trigger: Whenever you play a <F> from exile or cast a <F> from exile
-9191	node:cd122526963e	candidate node	0	0.289	3	3		effect: Shuffle the rest into your library
-9192	node:06e1d92e945e	candidate node	0	0.288	3	3		effect: They don't untap during their controller's next untap step
-9193	node:3b670778839b	candidate node	0	0.288	3	3		effect: <F> sacrifices half the <F> they control of their choice, rounded down
-9194	node:cf81e7e3261d	candidate node	0	0.288	3	3		effect: Put a flood counter on target <F>
-9195	node:09d9a881d8bc	candidate node	0	0.286	2	6		effect: Creatures you control also get +N/+N and have <KW> as long as <COND>
-9196	node:0b4ffee4f6ad	candidate node	0	0.286	2	2		filter: forest or island card
-9197	node:0e299573a4c2	candidate node	0	0.286	2	2		trigger: Whenever a <F> <F> controls enters
-9198	node:0e7e03f465e0	candidate node	0	0.286	2	2		effect: Put those <F> onto the battlefield and the rest on the bottom of your library in a random order
-9199	node:0f051fb28e98	candidate node	0	0.286	2	2		filter: that mount or vehicle
-9200	node:0fb057674d91	candidate node	0	0.286	2	2		effect: You may cast this <F> from your graveyard by discarding N <F> in addition to paying its other costs
-9201	node:15de112b4b69	candidate node	0	0.286	2	2		effect: Then that <F>'s controller may pay {M}
-9202	node:162b64afcdb1	candidate node	0	0.286	2	2		effect: If <COND>, create a N/N <F>."
-9203	node:17552ba79549	candidate node	0	0.286	2	2		trigger: Whenever this <F> saddles a Mount or crews a <F> during your main phase
-9204	node:1a246e698e34	candidate node	0	0.286	2	2		condition: an <F>
-9205	node:1e34fb18a40f	candidate node	0	0.286	2	2		effect: <F> deals damage to that <F>'s controller <QTY>
-9206	node:2691ded46408	candidate node	0	0.286	2	2		filter: land or nonland
-9207	node:2c45e612c1a3	candidate node	0	0.286	2	2		filter: red klingon warrior creature tokens with haste
-9208	node:31f186953279	candidate node	0	0.286	2	2		effect: <F> sacrifices that <F>
-9209	node:36cfe66cb474	candidate node	0	0.286	2	2		condition: that <F> has N or more <F> in hand
-9210	node:38df24425c8b	candidate node	0	0.286	2	2		filter: black demon creature token named plaguebearer of nurgle
-9211	node:3af1831e8d05	candidate node	0	0.286	2	2		filter: mountain or plains card
-9212	node:3bd4a3e7437b	candidate node	0	0.286	2	2		effect: If <COND>, instead return N target <F> from your graveyard to your hand
-9213	node:3ef8830666ba	candidate node	0	0.286	2	2		effect: <F> has <KW> during your turn
-9214	node:40e0e1753f25	candidate node	0	0.286	2	2		effect: You may cast this <F> from your graveyard by discarding a <F> in addition to paying its other costs
-9215	node:4390c634b6eb	candidate node	0	0.286	2	2		effect: If <COND>, you may instead choose <F> and reveal <F> from the top of your library until you reveal a <F> of the chosen kind
-9216	node:460d030f8b70	candidate node	0	0.286	2	2		trigger: Whenever a <F> wins a coin flip
-9217	node:470778c082d9	candidate node	0	0.286	2	2		trigger: Whenever Lightning deals combat damage to a <F>
-9218	node:53865e37ff4a	candidate node	0	0.286	2	2		effect: If <COND>, create an N/N <F>
-9219	node:56485d4d910a	candidate node	0	0.286	2	2		effect: Creatures you control gain <KW> and get +X/+X <DUR>, where X is the number of <F>
-9220	node:5c4d29e29f53	candidate node	0	0.286	2	2		effect: <F> may have it deal N damage to them
-9221	node:5c823fa18d26	candidate node	0	0.286	2	2		quantity: equal to the revealed <F>'s power
-9222	node:60dc2e207de9	candidate node	0	0.286	2	2		condition: this <F> dealt damage to an <F> <DUR>
-9223	node:6c8af0242158	candidate node	0	0.286	2	2		effect: Eternalize—{M}, <F> a <F>
-9224	node:6cb1f09b4c34	candidate node	0	0.286	2	2		filter: untapped creature with power n or greater
-9225	node:6e4611cafc6c	candidate node	0	0.286	2	2		trigger: <F> draws a <F>
-9226	node:70ad67cb8313	candidate node	0	0.286	2	2		effect: Then create a number of <F> <QTY>
-9227	node:76511e0df509	candidate node	0	0.286	2	2		effect: It deals N damage to any target and N damage to you
-9228	node:7ec7540440b3	candidate node	0	0.286	2	2		effect: As an additional cost to cast this <F>, you may sacrifice any number of Spirits
-9229	node:81c6118e0a69	candidate node	0	0.286	2	2		filter: food artifacts
-9230	node:82110f053774	candidate node	0	0.286	2	2		effect: Search your library for up to N <F>, reveal them, put N onto the battlefield tapped and the other into your hand
-9231	node:8326021f5a6b	candidate node	0	0.286	2	2		filter: blue tyranid gargoyle creature token with flying
-9232	node:8336f34db219	candidate node	0	0.286	2	2		filter: island or mountain card
-9233	node:88714d30eb1a	candidate node	0	0.286	2	2		effect: You may put a <F> with mana value X from your hand onto the battlefield
-9234	node:8ced47673d84	candidate node	0	0.286	2	2		effect: Once each turn, you may pay {M} rather than pay the mana cost for a <F> you cast from exile
-9235	node:8d7bf172859b	candidate node	0	0.286	2	2		effect: <F> has persist as long as <COND>
-9236	node:8dbe6a17b211	candidate node	0	0.286	2	2		effect: <F> can be attached only to a <F>
-9237	node:8e287084bdcb	candidate node	0	0.286	2	2		effect: It gets an additional +N/+N and has <KW> as long as <COND>
-9238	node:9255ae332d85	candidate node	0	0.286	2	2		effect: You may cast it from your graveyard as an Adventure <DUR>
-9239	node:9500c836dae2	candidate node	0	0.286	2	2		filter: junk tokens
-9240	node:957b2dbad89e	candidate node	0	0.286	2	2		effect: You can't choose an <F> as this <F>'s target as you cast it
-9241	node:9d70b3f2508d	candidate node	0	0.286	2	2		filter: multicolored instant or sorcery spell
-9242	node:a530c587be59	candidate node	0	0.286	2	2		effect: It loses all abilities <DUR>
-9243	node:a8492f2ecf27	candidate node	0	0.286	2	2		effect: You may copy that ability
-9244	node:a95ce606964c	candidate node	0	0.286	2	2		condition: any <F> controls a <F>
-9245	node:b5e3b17932fb	candidate node	0	0.286	2	2		keyword: {X}{M}, <F> this <F>: It deals X damage to each <F>.
-9246	node:ba25cfc9cd45	candidate node	0	0.286	2	2		effect: If <COND>, it deals N damage to each <F> and each <F> instead
-9247	node:bcca06e39ebf	candidate node	0	0.286	2	2		effect: The next <F> you cast <DUR> has storm
-9248	node:c07deac085f8	candidate node	0	0.286	2	2		filter: white reflection creature token
-9249	node:c096df05e306	candidate node	0	0.286	2	2		condition: that <F> is snow
-9250	node:c201309a012e	candidate node	0	0.286	2	2		effect: <F> with a counter on it has <KW>
-9251	node:c5f617a08040	candidate node	0	0.286	2	2		effect: Exile a <F>
-9252	node:c81e14385d65	candidate node	0	0.286	2	2		effect: <F> deals N damage divided as you choose among N or N targets
-9253	node:c84ca6e4af86	candidate node	0	0.286	2	2		effect: Search your library for a <F> with the same name as that <F>, reveal it, put it into your hand
-9254	node:cb8a53d1e924	candidate node	0	0.286	2	2		effect: Search your library for N <F> and reveal them
-9255	node:d6f06146c953	candidate node	0	0.286	2	2		filter: plains or swamp card
-9256	node:dc451473f301	candidate node	0	0.286	2	2		trigger: Whenever a <F> with power <QTY>
-9257	node:dcdcbdea5cdb	candidate node	0	0.286	2	2		quantity: equal to the <F>'s mana value
-9258	node:e0ca01b366f2	candidate node	0	0.286	2	2		filter: other creatures that player controls
-9259	node:e30f27d06b7d	candidate node	0	0.286	2	2		effect: <F> gets +N/+N and has "{M}: <F> gains <KW> <DUR>."
-9260	node:e514de320c17	candidate node	0	0.286	2	3		trigger: Whenever Etali attacks
-9261	node:e8e4e4ce8999	candidate node	0	0.286	2	3		effect: Create N N/N <F> and vigilance that are attacking
-9262	node:eb841ca2e42d	candidate node	0	0.286	2	2		effect: Destroy up to X target <F>, where X is the number of verse counters on this <F>
-9263	node:ed772b2f6e60	candidate node	0	0.286	2	2		condition: a source would deal damage to this <F>
-9264	node:edb6379fd2d3	candidate node	0	0.286	2	2		quantity: for each <F> and has <KW>
-9265	node:ef36a4c85625	candidate node	0	0.286	2	2		effect: If <COND>, counter that <F> instead
-9266	node:ef959f2c1d26	candidate node	0	0.286	2	2		filter: swamp or forest card
-9267	node:f0ba741fff5b	candidate node	0	0.286	2	2		quantity: equal to the number of age counters on this <F>
-9268	node:f10831a81591	candidate node	0	0.286	2	2		condition: it attacked <DUR>
-9269	node:f7a43ec5e4e5	candidate node	0	0.286	2	2		effect: Otherwise, tap it
-9270	node:034668ead72d	candidate node	0	0.285	3	3		effect: Put a +N/+N counter on a <F>
-9271	node:1bb4d7ffc305	candidate node	0	0.285	3	3		effect: Exile another target <F> <DUR>
-9272	node:1bb80be83e1f	candidate node	0	0.285	3	3		quantity: for each <F> but don't own
-9273	node:2e209c2be3e1	candidate node	0	0.285	3	3		filter: artifact, instant
-9274	node:40f93ed6e773	candidate node	0	0.285	3	3		condition: your life total is less than or <QTY>
-9275	node:424fa52a6746	candidate node	0	0.285	3	3		condition: an <F> is revealed this way
-9276	node:4e8d220229c8	candidate node	0	0.285	3	3		quantity: equal to the life that <F> lost <DUR>
-9277	node:581ea843fc40	candidate node	0	0.285	3	3		effect: <F> enters with N wish counters on it
-9278	node:5dc0cffd7114	candidate node	0	0.285	3	3		quantity: for each <F> drawn this way
-9279	node:6224ad4bf9ad	candidate node	0	0.285	3	3		cost: Remove a wish counter from this <F>
-9280	node:afb193f030ae	candidate node	0	0.285	3	5		filter: untapped tokens you control
-9281	node:d5f077b2d1d9	candidate node	0	0.285	3	3		effect: Turn the exiled <F> face up
-9282	node:e30499b4782f	candidate node	0	0.285	3	3		filter: other planeswalker you control
-9283	node:3124095d7597	candidate node	0	0.283	3	3		condition: you discard a <F> this way
-9284	node:33812c7e1424	candidate node	0	0.283	3	3		trigger: When Teyo enters
-9285	node:6747d9becbfe	candidate node	0	0.283	3	3		effect: Put a plague counter on this <F>
-9286	node:7d692ff3a889	candidate node	0	0.283	3	3		filter: sacrifice enchanted creature
-9287	node:98c0ef0a3e8c	candidate node	0	0.283	3	3		effect: You and target <F> each create a <F>
-9288	node:f9548be17292	candidate node	0	0.283	3	3		effect: Destroy another target <F>
-9289	node:0132863ef608	candidate node	0	0.283	2	2		filter: non-swamp land
-9290	node:03a98be7dff7	candidate node	0	0.283	2	2		filter: nonbasic land defending player controls
-9291	node:1ffafba0a9e3	candidate node	0	0.283	2	2		effect: Choose up to N target <F> in graveyards
-9292	node:59733980f8c6	candidate node	0	0.283	2	2		effect: The owners of those <F> shuffle them into their libraries
+8856	node:1ffafba0a9e3	candidate node	0	0.311	2	2		effect: Choose up to N target <F> in graveyards
+8857	node:20b5bf41a76c	candidate node	0	0.311	2	2		condition: you exile the top <F> of your graveyard
+8858	node:255f3b55cef2	candidate node	0	0.311	2	2		quantity: equal to the number of Vampires you control
+8859	node:28952c2638f3	candidate node	0	0.311	2	2		quantity: equal to the number of +N/+N counters on it
+8860	node:2aff4a034f38	candidate node	0	0.311	2	2		trigger: When a <F> casts a <F>
+8861	node:2edc57605920	candidate node	0	0.311	2	2		effect: You may attach target <F> to target <F>
+8862	node:35b6fd8aa179	candidate node	0	0.311	2	2		filter: blue merfolk wizard creature tokens
+8863	node:3d3c9387b1b4	candidate node	0	0.311	2	2		filter: spell you don't control
+8864	node:3fa282bfdb43	candidate node	0	0.311	2	2		trigger: When Hapatra enters
+8865	node:45b79b83e2b7	candidate node	0	0.311	2	2		effect: Put X +N/+N counters on target <F>, where X is that <F>'s mana value
+8866	node:4b898bdd5b54	candidate node	0	0.311	2	2		condition: they sacrifice a <F> of their choice
+8867	node:50298913835a	candidate node	0	0.311	2	2		effect: Other Humans you control get +N/+N
+8868	node:546c1e66fb60	candidate node	0	0.311	2	2		keyword: Bloodthirst X
+8869	node:57f49725f29d	candidate node	0	0.311	2	2		effect: Its controller adds an additional N mana of the chosen color
+8870	node:59733980f8c6	candidate node	0	0.311	2	2		effect: The owners of those <F> shuffle them into their libraries
+8871	node:5a08c17139b9	candidate node	0	0.311	2	2		trigger: Whenever this <F> attacks the <F> with the most life or tied for most life
+8872	node:6193feb8dfb2	candidate node	0	0.311	2	2		effect: Put a -N/-N counter on another target <F>
+8873	node:65169ba09dc9	candidate node	0	0.311	2	2		cost: Tap N untapped Birds you control
+8874	node:7706c1939b84	candidate node	0	0.311	2	2		condition: you control a Mountain or a Forest
+8875	node:772a59f61ca1	candidate node	0	0.311	2	2		effect: You gain X life and draw X <F>, where X is the number of <F>
+8876	node:7c118670a810	candidate node	0	0.311	2	2		filter: black fungus creature tokens
+8877	node:7f81788b2778	candidate node	0	0.311	2	2		filter: red spawn creature token
+8878	node:87d398aded0f	candidate node	0	0.311	2	2		effect: <F> draws N additional <F>
+8879	node:8c36a49e23d6	candidate node	0	0.311	2	2		filter: each permanent card
+8880	node:8f5f46efc5d6	candidate node	0	0.311	2	2		effect: <F> exiles all <F> from their hand face down
+8881	node:9fecafdcb11c	candidate node	0	0.311	2	2		effect: Until end of turn, damage that would reduce your life total to less than N reduces it to N instead
+8882	node:a7b3207bf685	candidate node	0	0.311	2	2		condition: you control a Zombie
+8883	node:b43b4d530ee2	candidate node	0	0.311	2	2		quantity: for each Desert you control
+8884	node:b5e4eb6d1eae	candidate node	0	0.311	2	2		condition: it has N or more oil counters on it
+8885	node:c37a1b5119eb	candidate node	0	0.311	2	2		effect: They each deal damage <QTY>
+8886	node:c5de0f4f6cd5	candidate node	0	0.311	2	2		effect: If <COND>, it deals <QTY> damage minus N to that <F> instead
+8887	node:d999930bb126	candidate node	0	0.311	2	2		filter: red warrior creature token
+8888	node:e9a0debd2c8b	candidate node	0	0.311	2	2		effect: Sacrifice N <F>
+8889	node:f1f6e8bfe810	candidate node	0	0.311	2	2		effect: If <COND>, ~ deals <QTY> damage to the source's controller
+8890	node:f5a90ab3ed9e	candidate node	0	0.311	2	2		effect: You may have target <F> block it <DUR> if able
+8891	node:f6c1e4443a05	candidate node	0	0.311	2	2		effect: <F> exiles the top X <F> of their library
+8892	node:b289ecaf238e	candidate node	0	0.310	4	4		condition: it's on the battlefield
+8893	node:232ffb2abc84	candidate node	0	0.310	3	3		effect: Then you may discard a <F>
+8894	node:c83b6225ab47	candidate node	0	0.310	3	3		effect: Up to N target <F> gains <KW> <DUR>
+8895	node:0470bc9ecd3e	candidate node	0	0.310	2	2		quantity: for each <F> attached to it and has <KW>
+8896	node:06d75b1a2f5c	candidate node	0	0.310	2	2		trigger: Whenever you attack with N or more Elves
+8897	node:0a5b232e3713	candidate node	0	0.310	2	2		effect: Dragons you control have <KW>
+8898	node:0f64280a682e	candidate node	0	0.310	2	2		filter: green treefolk creature token
+8899	node:0fd7b56693b6	candidate node	0	0.310	2	2		condition: an <F> is destroyed this way
+8900	node:13792f61055d	candidate node	0	0.310	2	2		condition: it hasn't dealt damage yet
+8901	node:1505b932dda6	candidate node	0	0.310	2	2		effect: <F> who does draws N <F>
+8902	node:16db0b2eba17	candidate node	0	0.310	2	2		trigger: Whenever you put a sticker on this <F>
+8903	node:17eccf4c2491	candidate node	0	0.310	2	2		effect: Draw a <F> if it was attacking
+8904	node:19347ad7bcb3	candidate node	0	0.310	2	2		effect: Search target <F>'s library for a <F> and put that <F> onto the battlefield under your control
+8905	node:1c0e1a084005	candidate node	0	0.310	2	2		filter: wall creature
+8906	node:1d10b43f4fc1	candidate node	0	0.310	2	3		effect: Destroy the <F>
+8907	node:1db0b25509c5	candidate node	0	0.310	2	3		effect: N—N | ~ deals N damage to each <F>
+8908	node:1dfca5cbf1f1	candidate node	0	0.310	2	2		effect: Exile it unless <COND>
+8909	node:1f72b8990458	candidate node	0	0.310	2	2		effect: If <COND>, you may attach an <F> to it
+8910	node:21ffb3a3c62f	candidate node	0	0.310	2	2		filter: green treefolk creature
+8911	node:2209c4a23e7e	candidate node	0	0.310	2	2		effect: If <COND>, instead counter target <F>
+8912	node:257640a3a363	candidate node	0	0.310	2	2		keyword: Entwine—Sacrifice N <F>.
+8913	node:27797ff847bb	candidate node	0	0.310	2	2		filter: green and white elf knight creature token with vigilance
+8914	node:2822c6cdaf7b	candidate node	0	0.310	2	2		effect: During your turn, ~ has <KW>
+8915	node:2fd9d26d1ac9	candidate node	0	0.310	2	2		condition: you put a counter on a <F> <DUR>
+8916	node:36a67d498a9d	candidate node	0	0.310	2	2		effect: Activate only during any upkeep step
+8917	node:3a9b0fc3c6b2	candidate node	0	0.310	2	2		effect: Put a loyalty counter on target <F>
+8918	node:3b2273d0b7ab	candidate node	0	0.310	2	2		filter: soldier creatures
+8919	node:42cc32acf5ef	candidate node	0	0.310	2	2		effect: <F> may shuffle their hand and graveyard into their library
+8920	node:48d03a5220b3	candidate node	0	0.310	2	2		quantity: equal to that damage from your hand onto the battlefield
+8921	node:54097c6306ec	candidate node	0	0.310	2	2		effect: Attach up to N target <F> to target <F>
+8922	node:546bdffe3398	candidate node	0	0.310	2	2		quantity: equal to the revealed <F>'s mana value
+8923	node:5b7c784ff4fb	candidate node	0	0.310	2	2		trigger: Whenever you place a sticker
+8924	node:5d28060c838c	candidate node	0	0.310	2	2		quantity: equal to the number of +N/+N counters removed this way
+8925	node:5e7b6213d3f0	candidate node	0	0.310	2	2		effect: As an additional cost to cast this <F>, waterbend {M}
+8926	node:608c47faf58e	candidate node	0	0.310	2	2		effect: <F> gets +N/+N and assigns combat damage <QTY>
+8927	node:631ec73781a4	candidate node	0	0.310	2	3		filter: white cat soldier creature token with vigilance
+8928	node:66d1f8f6006b	candidate node	0	0.310	2	2		effect: <F> gets +N/+N and has "Whenever this <F> attacks, create a <F>."
+8929	node:66db8d86d0af	candidate node	0	0.310	2	2		condition: N or more <F> are attacking
+8930	node:6742ec9a4f39	candidate node	0	0.310	2	2		effect: Prevent all combat damage that would be dealt to and dealt by it <DUR>
+8931	node:72cae9e392b5	candidate node	0	0.310	2	2		effect: Put the chosen <F> into your graveyard and the rest into your hand
+8932	node:749e91d40d56	candidate node	0	0.310	2	2		trigger: Whenever Narset attacks
+8933	node:765d89acff84	candidate node	0	0.310	2	2		filter: permanent or card
+8934	node:76a9dfbeaad8	candidate node	0	0.310	2	2		effect: Put the <F> in your hand on the bottom of your library in any order
+8935	node:7a4b4a02ecc7	candidate node	0	0.310	2	2		condition: you control N or more Attractions
+8936	node:7ec05cf90790	candidate node	0	0.310	2	2		effect: Investigate once <QTY>
+8937	node:8561a2fa68d6	candidate node	0	0.310	2	2		quantity: for each time this <F> was kicked
+8938	node:86d4c64f2f6a	candidate node	0	0.310	2	2		filter: colorless construct artifact creature token with flying named ballistic boulder that's tapped and attacking
+8939	node:8884e2bc8451	candidate node	0	0.310	2	2		effect: If <COND>, sacrifice it at the beginning of the next end step
+8940	node:8fdf0f8bbf3b	candidate node	0	0.310	2	2		condition: that <F> is a Zombie
+8941	node:905dd6153ec5	candidate node	0	0.310	2	2		condition: this <F> was cast from anywhere other than your hand
+8942	node:90d324c87e51	candidate node	0	0.310	2	2		condition: you return another <F> to its owner's hand
+8943	node:9305952c246f	candidate node	0	0.310	2	2		effect: <F> gains <KW> color of its controller's choice <DUR>
+8944	node:95937436d593	candidate node	0	0.310	2	2		effect: If <COND>, you may sacrifice a <F> rather than pay this <F>'s mana cost
+8945	node:95fb50cff708	candidate node	0	0.310	2	2		effect: For each odd result, create a N/N <F>
+8946	node:98faf757f061	candidate node	0	0.310	2	2		effect: <F> enters with X +N/+N counters on it, where X is the highest number you noted for <F>
+8947	node:9c7be9aac569	candidate node	0	0.310	2	2		condition: it's an art sticker
+8948	node:9eaad0f76ed1	candidate node	0	0.310	2	2		filter: goblin cards
+8949	node:9ed5eab70bb4	candidate node	0	0.310	2	2		effect: If <COND>, prevent that damage and remove a +N/+N counter from it
+8950	node:a19714ccf669	candidate node	0	0.310	2	2		effect: Roll X N-sided dice
+8951	node:a1bd41c9f45a	candidate node	0	0.310	2	2		filter: card named mu yanling
+8952	node:a455f246d002	candidate node	0	0.310	2	2		filter: nonbasic land card
+8953	node:ad10d42107ee	candidate node	0	0.310	2	2		trigger: Whenever a <F> blocks <DUR>
+8954	node:aec35f77b11c	candidate node	0	0.310	2	2		effect: <F> has "{T}: <F> deals damage <QTY>."
+8955	node:af5c5196966c	candidate node	0	0.310	2	2		effect: Activate only if you attacked <DUR>
+8956	node:af5d167c3f3a	candidate node	0	0.310	2	2		effect: During the draft, you may turn this <F> face down
+8957	node:b07fcc377669	candidate node	0	0.310	2	2		effect: Otherwise, each <F> loses N life
+8958	node:b2631afd69de	candidate node	0	0.310	2	2		filter: white zombie creature token
+8959	node:bca6908ef671	candidate node	0	0.310	2	2		effect: Until end of turn, this <F> gets +N/+N <QTY>
+8960	node:be89e1497a33	candidate node	0	0.310	2	2		quantity: for each charge counter on ~
+8961	node:cac718289d7e	candidate node	0	0.310	2	2		filter: other creatures you control of the chosen type
+8962	node:cad4a7f78d96	candidate node	0	0.310	2	2		effect: Return that <F> to the battlefield under your control at the beginning of the next end step
+8963	node:cb201a60fa44	candidate node	0	0.310	2	2		filter: this planeswalker
+8964	node:cd1cadd10170	candidate node	0	0.310	2	2		trigger: Whenever you tap this <F> for mana
+8965	node:cd7802b9fa7d	candidate node	0	0.310	2	2		trigger: Whenever you gain or lose life during your turn
+8966	node:d08060a6ce25	candidate node	0	0.310	2	2		trigger: Whenever a Dragon you control becomes the target of a <F> or ability an <F> controls
+8967	node:d2633671caa9	candidate node	0	0.310	2	2		filter: green and white wolf creature token
+8968	node:d2af0bd55983	candidate node	0	0.310	2	2		effect: Copy this <F>
+8969	node:d36513b5c56c	candidate node	0	0.310	2	2		cost: Exile another <F> from your graveyard
+8970	node:d4a13201230a	candidate node	0	0.310	2	2		filter: blue bird creature token with flying named storm crow
+8971	node:d4bb1ac1cb77	candidate node	0	0.310	2	2		trigger: Whenever an <F> gains life
+8972	node:d5e2263ba548	candidate node	0	0.310	2	2		effect: If <COND>, put <QTY> plus N of each of those kinds of counters on that <F> instead
+8973	node:d6c2a8618359	candidate node	0	0.310	2	2		effect: You draw a <F> at the beginning of the next turn's upkeep
+8974	node:d88539c2ed01	candidate node	0	0.310	2	2		effect: If <COND>, return it to its owner's hand instead
+8975	node:db10c5caaf85	candidate node	0	0.310	2	2		filter: spells with mana value n or less
+8976	node:db4312e37521	candidate node	0	0.310	2	2		effect: Then the Ring tempts you
+8977	node:dc975084a20c	candidate node	0	0.310	2	2		filter: blue illusion villain creature token
+8978	node:dcf65392b5c8	candidate node	0	0.310	2	2		effect: Put those counters on target <F>
+8979	node:e03a5003d711	candidate node	0	0.310	2	2		effect: Put its counters on up to N target <F>
+8980	node:e50e521e6193	candidate node	0	0.310	2	2		filter: face-down creatures
+8981	node:e650511f52c9	candidate node	0	0.310	2	2		effect: If <COND>, increase or decrease the result by N
+8982	node:e6955ad87dd1	candidate node	0	0.310	2	2		effect: You may have target <F> get +N/+N and gain <KW> <DUR>
+8983	node:ea53b15d1164	candidate node	0	0.310	2	2		filter: red creature cards
+8984	node:ea70fd74b927	candidate node	0	0.310	2	2		effect: Choose target <F> in your graveyard that was put there from the battlefield <DUR>
+8985	node:ecff57e1d70a	candidate node	0	0.310	2	3		cost: Tap an untapped Zombie you control
+8986	node:ed4e23bb5946	candidate node	0	0.310	2	2		cost: Remove all +N/+N counters from this <F>
+8987	node:ee84c2ec4ceb	candidate node	0	0.310	2	2		filter: card named gideon
+8988	node:f2bd467be8b2	candidate node	0	0.310	2	2		effect: Put the chosen <F> into your hand and the rest on the bottom of your library in a random order
+8989	node:f2ec67f57ed8	candidate node	0	0.310	2	2		filter: white tribble creature tokens
+8990	node:f371f56dd32f	candidate node	0	0.310	2	2		effect: If <COND>, target <F> mills N <F>
+8991	node:f4c4a58435a0	candidate node	0	0.310	2	2		effect: Thopters you control have <KW>
+8992	node:f4c5bdfc74ff	candidate node	0	0.310	2	2		effect: You gain N life and create a <F>
+8993	node:f5457f3ba25e	candidate node	0	0.310	2	2		effect: Artifacts your <F> control enter tapped
+8994	node:f565efc7a70a	candidate node	0	0.310	2	2		effect: Double its power and toughness <DUR>
+8995	node:f7274c60a707	candidate node	0	0.310	2	2		effect: You may cast an <F> with mana value X or less from among them without paying its mana cost
+8996	node:f8e73a9b18da	candidate node	0	0.310	2	2		condition: a Hero enters this way
+8997	node:fc34cc7e8804	candidate node	0	0.310	2	2		filter: bird creatures
+8998	node:fc7580365988	candidate node	0	0.310	2	2		quantity: for each -N/-N counter on this <F>
+8999	node:ff2df2a7e031	candidate node	0	0.310	2	2		effect: Create a N/N <F> and type
+9000	node:424f8f9be7e7	candidate node	0	0.309	4	4		effect: This ability can't cause the total number of +N/+N counters on this <F> to be greater than N
+9001	node:a6829c1471d5	candidate node	0	0.309	4	4		effect: Put up to X +N/+N counters on this <F>
+9002	node:6acf7c8004ef	candidate node	0	0.309	3	3		effect: For each <F> revealed this way, you create a N/N <F>
+9003	node:ba5e175b5308	candidate node	0	0.309	2	3		condition: you would create a <F>
+9004	node:48ec9aac1422	candidate node	0	0.308	3	3		effect: Search your library for a <F>, exile it face down
+9005	node:b9cf649ecc73	candidate node	0	0.308	3	3		effect: Search its controller's graveyard, hand, and library for any number of <F> with the same name as that <F> and exile them
+9006	node:1548d1971dfb	candidate node	0	0.307	3	3		effect: ~ deals N damage to that <F> <QTY>
+9007	node:25005e5b3091	candidate node	0	0.307	3	3		trigger: Whenever you tap an <F>
+9008	node:8e0bc8935df4	candidate node	0	0.307	3	3		filter: untapped creature an opponent controls
+9009	node:e7a1eab63fd6	candidate node	0	0.307	3	3		cost: Reveal the <F> you chose
+9010	node:8e0c52d14cd1	candidate node	0	0.306	4	4		quantity: for each <F> and <F> you've cast <DUR>
+9011	node:2c85a204065e	candidate node	0	0.306	3	3		effect: Return it to the battlefield
+9012	node:5036847b8298	candidate node	0	0.306	3	3		effect: You may attach this <F> to that <F>
+9013	node:db6227f0a225	candidate node	0	0.306	3	3		quantity: equal to its power to any other target
+9014	node:c332f1748e7f	candidate node	0	0.305	4	4		effect: As an additional cost to cast this <F>, you may sacrifice any number of <F>
+9015	node:0f37a3fbc7f1	candidate node	0	0.305	3	3		effect: Sacrifice <QTY> <F>
+9016	node:14f9c3e05156	candidate node	0	0.305	3	3		effect: Until end of turn, you may cast that <F> without paying its mana cost
+9017	node:ac6552e99173	candidate node	0	0.305	3	3		filter: shrine card
+9018	node:fc9c6e372365	candidate node	0	0.305	3	3		effect: If <COND>, create a number of <F> <QTY>
+9019	node:03bb3841bc0f	candidate node	0	0.303	3	3		quantity: equal to the number of <F> you've drawn <DUR>
+9020	node:ffe9dd5e1a09	candidate node	0	0.303	3	3		effect: Create a N/N <F> that's all colors
+9021	node:06ba46f68030	candidate node	0	0.302	3	3		effect: Then this <F> deals damage <QTY>
+9022	node:25c78769f00e	candidate node	0	0.302	3	3		effect: Its controller draws N <F>
+9023	node:43d1ce880310	candidate node	0	0.302	3	3		condition: the exiled <F> is a <F>
+9024	node:47c59857d14a	candidate node	0	0.302	3	3		effect: Exile up to N target <F> from an <F>'s graveyard
+9025	node:5d6f006187b3	candidate node	0	0.302	3	3		effect: If <COND>, another target <F> gains <KW> <DUR>
+9026	node:a6764fe3783b	candidate node	0	0.302	3	3		quantity: for each modified <F>
+9027	node:c62f19ab83ba	candidate node	0	0.302	3	3		effect: You may cast that <F> <DUR>, and mana of any type can be spent to cast that <F>
+9028	node:d1d937b4a7aa	candidate node	0	0.302	3	3		filter: spells with mana value n or greater
+9029	node:dddf7588bb3f	candidate node	0	0.302	3	3		filter: vampire spell
+9030	node:3a49eb5d403c	candidate node	0	0.300	3	3		cost: Remove N counters from this <F>
+9031	node:7371ecf7f741	candidate node	0	0.300	3	3		condition: the discarded <F> was a <F>
+9032	node:c993d46a2b3f	candidate node	0	0.300	3	3		effect: When you do, return target <F> from your graveyard to the battlefield tapped
+9033	node:d0bbd729cc06	candidate node	0	0.300	3	3		effect: It becomes a N/N <F> in addition to its other types
+9034	node:131ee32e1c25	candidate node	0	0.300	2	2		filter: red kobold creature token named kobolds of kher keep
+9035	node:160d51598856	candidate node	0	0.300	2	2		cost: N+ | {T}
+9036	node:1887adb69ced	candidate node	0	0.300	2	3		effect: <F> blocking it gets -N/-N <DUR>
+9037	node:1edde50144fa	candidate node	0	0.300	2	2		effect: Put N of them onto the battlefield tapped and the other into your hand
+9038	node:21d557b547ed	candidate node	0	0.300	2	2		quantity: for each <F> on the battlefield with flying
+9039	node:24c1608bbd76	candidate node	0	0.300	2	2		filter: colorless equipment artifact token named axe with "equipped creature gets +n/+n" and equip {m}
+9040	node:2625918b92fd	candidate node	0	0.300	2	2		filter: elemental spell
+9041	node:2b8f3aa0989e	candidate node	0	0.300	2	2		filter: red phyrexian goblin creature tokens
+9042	node:304fb9f62a08	candidate node	0	0.300	2	2		effect: Exile all <F> from your hand face down
+9043	node:369ef0bbf021	candidate node	0	0.300	2	2		effect: Look at the top N <F> of your library and separate them into a face-down pile and a face-up pile
+9044	node:40f05199db3a	candidate node	0	0.300	2	2		keyword: Enchant Forest
+9045	node:410bcbc70541	candidate node	0	0.300	2	2		effect: If <COND>, effects from <F>
+9046	node:551cc949dbd8	candidate node	0	0.300	2	2		condition: you control another Elf
+9047	node:5d16b0d38d6e	candidate node	0	0.300	2	2		effect: Activate only during your upkeep and only once each turn
+9048	node:66224ec69ce0	candidate node	0	0.300	2	2		effect: <F> gets +N/+N, has <KW>, and is an Angel in addition to its other types
+9049	node:6cb2ef48c8f7	candidate node	0	0.300	2	2		effect: It can't block <DUR>
+9050	node:6f8cd60f1c75	candidate node	0	0.300	2	2		condition: you control a Forest or a Plains
+9051	node:74980f55a7fd	candidate node	0	0.300	2	2		effect: Creatures you control gain that ability <DUR>
+9052	node:766453f080c7	candidate node	0	0.300	2	2		effect: When you do, target <F> gets -N/-N <DUR>
+9053	node:86e0603bd089	candidate node	0	0.300	2	2		effect: Goblins and Orcs you control gain <KW> <DUR>
+9054	node:900fa1d9d9ba	candidate node	0	0.300	2	3		trigger: Whenever a <F> attacks with N or more <F>
+9055	node:96851ad364ca	candidate node	0	0.300	2	2		quantity: equal to the number of counters removed this way
+9056	node:9cc6a675ec27	candidate node	0	0.300	2	2		effect: Creatures don't untap during their controllers' untap steps
+9057	node:9e5e87d77bd9	candidate node	0	0.300	2	2		keyword: Enchant Mountain
+9058	node:aa09905af029	candidate node	0	0.300	2	2		effect: Create a <F> attached to up to N other target <F>
+9059	node:b0700e6075a2	candidate node	0	0.300	2	2		effect: Search your library for a <F> with mana value X or less, reveal it, put it into your hand
+9060	node:b458d7a30911	candidate node	0	0.300	2	2		condition: this <F> is in a graveyard
+9061	node:b969e970a812	candidate node	0	0.300	2	2		condition: a <F> enters this way
+9062	node:bcafe515e4c2	candidate node	0	0.300	2	2		keyword: Enchant nonblack <F>
+9063	node:c5a79f879d79	candidate node	0	0.300	2	2		effect: <F> may put N +N/+N counters on a <F> they control
+9064	node:cc920c247520	candidate node	0	0.300	2	2		filter: aura and/or equipment cards
+9065	node:cfc95d29f768	candidate node	0	0.300	2	2		filter: all lands you control
+9066	node:e18ea8c09fc7	candidate node	0	0.300	2	2		effect: You gain N life, draw N <F>
+9067	node:e9083a63020e	candidate node	0	0.300	2	2		filter: spacecraft spell
+9068	node:f1dd0b1af89d	candidate node	0	0.300	2	2		effect: <F> are <F> in addition to their other types and have "<F> gets +N/+N" and equip {M}
+9069	node:f3e99cdd2cb9	candidate node	0	0.300	2	2		filter: instant or sorcery card with mana value n
+9070	node:f5dc49a20da2	candidate node	0	0.300	2	2		trigger: When this <F> has <KW>
+9071	node:f63b102b7084	candidate node	0	0.300	2	3		filter: red soldier creature token with haste
+9072	node:f67280f25cdb	candidate node	0	0.300	2	2		effect: If <COND>, discover N
+9073	node:f78b9a4c97c1	candidate node	0	0.300	2	2		condition: you control a Swamp or a Mountain
+9074	node:fdab2b94271d	candidate node	0	0.300	2	2		trigger: Whenever you activate an ability of a <F>
+9075	node:0f6a4b781592	candidate node	0	0.299	3	3		trigger: Whenever N or more <F> are milled
+9076	node:117ce37e66bf	candidate node	0	0.299	3	3		condition: this <F> is a <F>
+9077	node:3019a0ea9c37	candidate node	0	0.299	3	3		quantity: equal to the discarded <F>'s mana value
+9078	node:5823abb24806	candidate node	0	0.298	3	3		filter: green hippo creature token
+9079	node:0f2690fdb042	candidate node	0	0.296	3	3		effect: ~ can't be blocked
+9080	node:1c734c79b1f8	candidate node	0	0.296	3	3		effect: Exile the <F> at the beginning of the next end step
+9081	node:51887c9d36b5	candidate node	0	0.296	3	3		effect: <F> and <F> in your graveyard gains <KW>back <DUR>
+9082	node:e4fd33494d7e	candidate node	0	0.296	3	3		effect: You may reveal your hand
+9083	node:06308485e420	candidate node	0	0.294	3	3		trigger: Whenever a <F> dealt damage by <F> <DUR> dies
+9084	node:11fe55e30578	candidate node	0	0.294	3	3		filter: instant or sorcery spell with mana value n or greater
+9085	node:60124ab2a717	candidate node	0	0.294	3	3		effect: For each <F>, exile up to N target <F>
+9086	node:6e4323414ddf	candidate node	0	0.294	3	3		effect: Add X mana in any combination of colors
+9087	node:7fa40b8bcf60	candidate node	0	0.294	3	3		condition: the <F> doesn't
+9088	node:c3243163db36	candidate node	0	0.294	3	3		quantity: equal to the number of <F> exiled this way
+9089	node:d747e23b4521	candidate node	0	0.294	3	3		effect: Only your <F> may activate this ability
+9090	node:1c78bf96daa3	candidate node	0	0.293	3	3		effect: Put N of them into your graveyard
+9091	node:1e760314740b	candidate node	0	0.293	3	3		effect: You get an emblem with "Creatures you control get +N/+N and have <KW>."
+9092	node:4e4ba962ccf7	candidate node	0	0.293	3	3		condition: no mana was spent to cast it
+9093	node:4ffba7117b2b	candidate node	0	0.293	3	3		filter: wizard creature
+9094	node:8cae484ca5af	candidate node	0	0.293	3	3		effect: If <COND>, put it onto the battlefield under your control
+9095	node:afb65d144bac	candidate node	0	0.293	3	3		condition: you control at least N <F>
+9096	node:f1a80eb35666	candidate node	0	0.293	2	2		trigger: When you draw your third <F> in a turn
+9097	node:b4c2786d3d0d	candidate node	0	0.292	4	4		effect: Chandra deals N damage to each <F>
+9098	node:2b1466bdfd6a	candidate node	0	0.292	3	3		effect: At the beginning of the next end step, return that <F> to the battlefield under its owner's control
+9099	node:3c80447ea0af	candidate node	0	0.292	3	4		effect: N—N | Create a N/N <F>
+9100	node:817c3d5cea85	candidate node	0	0.292	3	3		filter: green or white creature card
+9101	node:93ca42db4ac2	candidate node	0	0.292	3	3		effect: Reveal the top <F> of your library and put it into your hand
+9102	node:0056e258115d	candidate node	0	0.292	2	2		quantity: equal to your devotion to blue
+9103	node:00dc90d31512	candidate node	0	0.292	2	2		effect: Choose up to N
+9104	node:03ccf73a4fd1	candidate node	0	0.292	2	2		filter: target merfolk creature
+9105	node:0406a6e164bf	candidate node	0	0.292	2	2		effect: As an additional cost to cast this <F>, sacrifice any number of <F>
+9106	node:05685cd5d50d	candidate node	0	0.292	2	2		quantity: for each kind of counter among <F>
+9107	node:0e4e4db66367	candidate node	0	0.292	2	2		effect: You may reselect which <F> target <F> is attacking
+9108	node:1831007d13bd	candidate node	0	0.292	2	2		filter: green tyranid creature tokens
+9109	node:193f775c3bc6	candidate node	0	0.292	2	2		effect: If <COND>, gain control of target <F>
+9110	node:1a085badf729	candidate node	0	0.292	2	2		effect: Create a N/N <F> that's tapped and attacking <QTY>
+9111	node:1cfca06815f9	candidate node	0	0.292	2	2		condition: they pay {M} before that step
+9112	node:275ab8d3f34b	candidate node	0	0.292	2	2		condition: you control another Hero
+9113	node:27ff5eb51e26	candidate node	0	0.292	2	2		quantity: equal to the <F>'s power
+9114	node:2814e8d34dc0	candidate node	0	0.292	2	2		effect: Put a trample counter on target <F>
+9115	node:2e60adea1a72	candidate node	0	0.292	2	2		effect: Move a counter from target <F> onto a second target <F>
+9116	node:3111427c8ac7	candidate node	0	0.292	2	2		effect: If <COND>, ~ deals damage to that <F>'s controller <QTY>
+9117	node:32ed08128fa5	candidate node	0	0.292	2	2		effect: You and that <F> each draw N <F>
+9118	node:363575440f3f	candidate node	0	0.292	2	2		effect: Loses N life
+9119	node:39f0a22059ce	candidate node	0	0.292	2	2		effect: A deck can have up to N <F>
+9120	node:419e9e2c7cc2	candidate node	0	0.292	2	2		effect: <F> gets -X/-X <DUR>, where X is the number of <F> revealed this way
+9121	node:466146d3189f	candidate node	0	0.292	2	2		condition: a triggered ability of another <F> triggers
+9122	node:495f7f13f4d3	candidate node	0	0.292	2	2		effect: <F> puts all <F> revealed this way into their graveyard
+9123	node:5076209e2ae6	candidate node	0	0.292	2	2		trigger: Whenever you sacrifice N or more <F>
+9124	node:52e2a0312d32	candidate node	0	0.292	2	2		cost: Sacrifice an Elf
+9125	node:5696426e97e5	candidate node	0	0.292	2	2		effect: If <COND>, that <F> gains no life instead
+9126	node:57f691077996	candidate node	0	0.292	2	2		effect: Create a <F> that's a copy of <F>
+9127	node:5dd786228c0c	candidate node	0	0.292	2	2		effect: You may put an <F> from among the <F> milled this way into your hand
+9128	node:629f19e569c3	candidate node	0	0.292	2	2		filter: black or green permanent
+9129	node:678181427380	candidate node	0	0.292	2	2		effect: ~ deals damage to you <QTY>
+9130	node:68d2ff130292	candidate node	0	0.292	2	2		trigger: Whenever another <F> Dragon you control enters
+9131	node:6bd5102548c1	candidate node	0	0.292	2	2		effect: As long as <COND>, this <F> has all activated abilities of that <F>
+9132	node:6ffbc2e22e47	candidate node	0	0.292	2	2		effect: <F> with counters on them have <KW>
+9133	node:70bfdb7ae6ad	candidate node	0	0.292	2	2		condition: you control an <F> or a Swamp
+9134	node:84fc14f4862b	candidate node	0	0.292	2	2		trigger: Whenever a <F> draws a <F>
+9135	node:85be27a10203	candidate node	0	0.292	2	2		effect: If <COND>, put N +N/+N counters on each <F> instead
+9136	node:86c563130f61	candidate node	0	0.292	2	2		filter: other artifact creature you control
+9137	node:8a4a14f7821b	candidate node	0	0.292	2	2		effect: As long as <COND>, it gets +N/+N and can't be blocked
+9138	node:8ccd1ce6886d	candidate node	0	0.292	2	2		effect: <F> reveals N <F> from their hand and you choose N of them
+9139	node:8f86cd9641b6	candidate node	0	0.292	2	2		effect: This Room deals N damage to target <F>
+9140	node:930b96f10b51	candidate node	0	0.292	2	2		effect: <F> gets +X/+X <DUR>, where X is the number of <F> revealed this way
+9141	node:97ca380f439a	candidate node	0	0.292	2	2		effect: <F> loses X life and you gain X life, where X is its power
+9142	node:9ad97311dcac	candidate node	0	0.292	2	2		effect: If <COND>, return another target <F> from your graveyard to your hand
+9143	node:9d1c241a8d23	candidate node	0	0.292	2	2		effect: As long as <COND>, it has "{T}: <F> deals N damage to target <F>."
+9144	node:9d3a035b3e6e	candidate node	0	0.292	2	2		trigger: Whenever another <F> enters while this <F> has a -N/-N counter on it
+9145	node:9df715faad21	candidate node	0	0.292	2	2		condition: it isn't being declared as an attacker
+9146	node:a23d986831f8	candidate node	0	0.292	2	2		filter: all cards
+9147	node:a35464f712f9	candidate node	0	0.292	2	2		effect: <F> can't be blocked unless <COND>
+9148	node:a6417066a370	candidate node	0	0.292	2	2		quantity: for each {M} spent to cast this <F>
+9149	node:a8bfa24bd652	candidate node	0	0.292	2	2		effect: You may spend mana as though it were mana of any color to activate those abilities
+9150	node:afce1b7aca80	candidate node	0	0.292	2	2		effect: Counter all <F>
+9151	node:b3de94de9dae	candidate node	0	0.292	2	2		effect: Destroy this <F> at the beginning of the next end step
+9152	node:b8928a1ba28c	candidate node	0	0.292	2	2		trigger: Whenever a <F> or ability you control counters a <F>
+9153	node:bb690363a752	candidate node	0	0.292	2	2		effect: Golems you control have <KW>
+9154	node:ca278ae8b341	candidate node	0	0.292	2	3		quantity: equal to the number of <F> types among <F> in your graveyard and its toughness is equal to that number plus N
+9155	node:ca5c68e96441	candidate node	0	0.292	2	2		trigger: Whenever you attack with your commander
+9156	node:ce6b3d2b4672	candidate node	0	0.292	2	2		quantity: equal to its power and you gain life equal to its toughness
+9157	node:d5ac05ff87e6	candidate node	0	0.292	2	2		filter: card named vraska
+9158	node:d8f460e6c255	candidate node	0	0.292	2	2		condition: you sacrifice another <F>
+9159	node:d928bce7c2c1	candidate node	0	0.292	2	2		trigger: Whenever you roll a die
+9160	node:e048b8106a73	candidate node	0	0.292	2	2		effect: <F> gains your choice of flying, vigilance, or lifelink <DUR>
+9161	node:ec40fa0d8b52	candidate node	0	0.292	2	2		condition: it's blocking
+9162	node:f0290fe6396e	candidate node	0	0.292	2	2		effect: Draw N <F> and create a N/N <F>
+9163	node:f75fb626adc7	candidate node	0	0.292	2	2		effect: If <COND>, it enters with a finality counter on it
+9164	node:f8a57094d569	candidate node	0	0.292	2	2		effect: Counter target <F> or ability that targets a <F>
+9165	node:fa6cd4c8e3ac	candidate node	0	0.292	2	2		duration: for as long as this Aura remains on the battlefield
+9166	node:fd3388ced434	candidate node	0	0.292	2	2		keyword: Kicker {X}
+9167	node:285858c0067b	candidate node	0	0.291	3	3		condition: this <F> entered <DUR>
+9168	node:70cbbc8f2418	candidate node	0	0.291	3	3		effect: As long as <COND>, <F> has <KW>
+9169	node:011fb010b52e	candidate node	0	0.291	2	2		effect: Put the exiled <F> not cast this way on the bottom of your library in a random order
+9170	node:0133335f7fe2	candidate node	0	0.291	2	2		filter: creature you control named ~
+9171	node:06ed827ee7ff	candidate node	0	0.291	2	2		filter: artifact, creature, enchantment
+9172	node:07eeec9e3621	candidate node	0	0.291	2	2		effect: If <COND>, this <F> becomes a copy of that <F>, except it has this ability
+9173	node:1f60295be30a	candidate node	0	0.291	2	2		condition: this <F> is suspected
+9174	node:21b17be451cb	candidate node	0	0.291	2	2		filter: green dinosaur creature token
+9175	node:2b73f29e20c4	candidate node	0	0.291	2	2		condition: an <F> controls a Human
+9176	node:2e848206ee46	candidate node	0	0.291	2	2		condition: a <F> would begin an extra turn
+9177	node:2eb1553b2630	candidate node	0	0.291	2	2		filter: black zombie berserker creature token
+9178	node:340b755978af	candidate node	0	0.291	2	2		filter: giant spell
+9179	node:3d367b0481ec	candidate node	0	0.291	2	2		cost: Untap a <F>
+9180	node:40182e235d0c	candidate node	0	0.291	2	2		trigger: Whenever an <F> draws a <F> except the first N they draw in each of their draw steps
+9181	node:5d32c5599fd8	candidate node	0	0.291	2	2		effect: You may counter target <F>
+9182	node:63dc40c45430	candidate node	0	0.291	2	2		condition: a graveyard has N or more <F> in it
+9183	node:6a16997ffc6f	candidate node	0	0.291	2	2		filter: artifacts that player controls
+9184	node:860e6d86d535	candidate node	0	0.291	2	2		effect: Manifest those <F>
+9185	node:9a8bbb5d2090	candidate node	0	0.291	2	2		keyword: Kicker—Return a <F> to its owner's hand.
+9186	node:9f11264432f3	candidate node	0	0.291	2	2		effect: Until the beginning of your next upkeep, you may play that <F>
+9187	node:ab71c624800e	candidate node	0	0.291	2	2		filter: non-horror creatures
+9188	node:dccb3c6324eb	candidate node	0	0.291	2	2		effect: Humans you control get +N/+N
+9189	node:ff69721f1b73	candidate node	0	0.291	2	2		quantity: for each Vampire you control
+9190	node:14d945d08571	candidate node	0	0.289	3	3		filter: black thrull creature tokens
+9191	node:63bd79a6b487	candidate node	0	0.289	3	3		effect: <F> discards a <F> and loses N life
+9192	node:9437b2fa4cfd	candidate node	0	0.289	3	3		trigger: Whenever you play a <F> from exile or cast a <F> from exile
+9193	node:cd122526963e	candidate node	0	0.289	3	3		effect: Shuffle the rest into your library
+9194	node:06e1d92e945e	candidate node	0	0.288	3	3		effect: They don't untap during their controller's next untap step
+9195	node:3b670778839b	candidate node	0	0.288	3	3		effect: <F> sacrifices half the <F> they control of their choice, rounded down
+9196	node:cf81e7e3261d	candidate node	0	0.288	3	3		effect: Put a flood counter on target <F>
+9197	node:09d9a881d8bc	candidate node	0	0.286	2	6		effect: Creatures you control also get +N/+N and have <KW> as long as <COND>
+9198	node:0b4ffee4f6ad	candidate node	0	0.286	2	2		filter: forest or island card
+9199	node:0e299573a4c2	candidate node	0	0.286	2	2		trigger: Whenever a <F> <F> controls enters
+9200	node:0e7e03f465e0	candidate node	0	0.286	2	2		effect: Put those <F> onto the battlefield and the rest on the bottom of your library in a random order
+9201	node:0f051fb28e98	candidate node	0	0.286	2	2		filter: that mount or vehicle
+9202	node:0fb057674d91	candidate node	0	0.286	2	2		effect: You may cast this <F> from your graveyard by discarding N <F> in addition to paying its other costs
+9203	node:15de112b4b69	candidate node	0	0.286	2	2		effect: Then that <F>'s controller may pay {M}
+9204	node:162b64afcdb1	candidate node	0	0.286	2	2		effect: If <COND>, create a N/N <F>."
+9205	node:17552ba79549	candidate node	0	0.286	2	2		trigger: Whenever this <F> saddles a Mount or crews a <F> during your main phase
+9206	node:1a246e698e34	candidate node	0	0.286	2	2		condition: an <F>
+9207	node:1e34fb18a40f	candidate node	0	0.286	2	2		effect: <F> deals damage to that <F>'s controller <QTY>
+9208	node:2691ded46408	candidate node	0	0.286	2	2		filter: land or nonland
+9209	node:2c45e612c1a3	candidate node	0	0.286	2	2		filter: red klingon warrior creature tokens with haste
+9210	node:31f186953279	candidate node	0	0.286	2	2		effect: <F> sacrifices that <F>
+9211	node:36cfe66cb474	candidate node	0	0.286	2	2		condition: that <F> has N or more <F> in hand
+9212	node:38df24425c8b	candidate node	0	0.286	2	2		filter: black demon creature token named plaguebearer of nurgle
+9213	node:3af1831e8d05	candidate node	0	0.286	2	2		filter: mountain or plains card
+9214	node:3bd4a3e7437b	candidate node	0	0.286	2	2		effect: If <COND>, instead return N target <F> from your graveyard to your hand
+9215	node:3ef8830666ba	candidate node	0	0.286	2	2		effect: <F> has <KW> during your turn
+9216	node:40e0e1753f25	candidate node	0	0.286	2	2		effect: You may cast this <F> from your graveyard by discarding a <F> in addition to paying its other costs
+9217	node:4390c634b6eb	candidate node	0	0.286	2	2		effect: If <COND>, you may instead choose <F> and reveal <F> from the top of your library until you reveal a <F> of the chosen kind
+9218	node:460d030f8b70	candidate node	0	0.286	2	2		trigger: Whenever a <F> wins a coin flip
+9219	node:470778c082d9	candidate node	0	0.286	2	2		trigger: Whenever Lightning deals combat damage to a <F>
+9220	node:53865e37ff4a	candidate node	0	0.286	2	2		effect: If <COND>, create an N/N <F>
+9221	node:56485d4d910a	candidate node	0	0.286	2	2		effect: Creatures you control gain <KW> and get +X/+X <DUR>, where X is the number of <F>
+9222	node:5c4d29e29f53	candidate node	0	0.286	2	2		effect: <F> may have it deal N damage to them
+9223	node:5c823fa18d26	candidate node	0	0.286	2	2		quantity: equal to the revealed <F>'s power
+9224	node:60dc2e207de9	candidate node	0	0.286	2	2		condition: this <F> dealt damage to an <F> <DUR>
+9225	node:6c8af0242158	candidate node	0	0.286	2	2		effect: Eternalize—{M}, <F> a <F>
+9226	node:6cb1f09b4c34	candidate node	0	0.286	2	2		filter: untapped creature with power n or greater
+9227	node:6e4611cafc6c	candidate node	0	0.286	2	2		trigger: <F> draws a <F>
+9228	node:70ad67cb8313	candidate node	0	0.286	2	2		effect: Then create a number of <F> <QTY>
+9229	node:76511e0df509	candidate node	0	0.286	2	2		effect: It deals N damage to any target and N damage to you
+9230	node:7ec7540440b3	candidate node	0	0.286	2	2		effect: As an additional cost to cast this <F>, you may sacrifice any number of Spirits
+9231	node:81c6118e0a69	candidate node	0	0.286	2	2		filter: food artifacts
+9232	node:82110f053774	candidate node	0	0.286	2	2		effect: Search your library for up to N <F>, reveal them, put N onto the battlefield tapped and the other into your hand
+9233	node:8326021f5a6b	candidate node	0	0.286	2	2		filter: blue tyranid gargoyle creature token with flying
+9234	node:8336f34db219	candidate node	0	0.286	2	2		filter: island or mountain card
+9235	node:88714d30eb1a	candidate node	0	0.286	2	2		effect: You may put a <F> with mana value X from your hand onto the battlefield
+9236	node:8ced47673d84	candidate node	0	0.286	2	2		effect: Once each turn, you may pay {M} rather than pay the mana cost for a <F> you cast from exile
+9237	node:8d7bf172859b	candidate node	0	0.286	2	2		effect: <F> has persist as long as <COND>
+9238	node:8dbe6a17b211	candidate node	0	0.286	2	2		effect: <F> can be attached only to a <F>
+9239	node:8e287084bdcb	candidate node	0	0.286	2	2		effect: It gets an additional +N/+N and has <KW> as long as <COND>
+9240	node:9255ae332d85	candidate node	0	0.286	2	2		effect: You may cast it from your graveyard as an Adventure <DUR>
+9241	node:9500c836dae2	candidate node	0	0.286	2	2		filter: junk tokens
+9242	node:957b2dbad89e	candidate node	0	0.286	2	2		effect: You can't choose an <F> as this <F>'s target as you cast it
+9243	node:9d70b3f2508d	candidate node	0	0.286	2	2		filter: multicolored instant or sorcery spell
+9244	node:a530c587be59	candidate node	0	0.286	2	2		effect: It loses all abilities <DUR>
+9245	node:a8492f2ecf27	candidate node	0	0.286	2	2		effect: You may copy that ability
+9246	node:a95ce606964c	candidate node	0	0.286	2	2		condition: any <F> controls a <F>
+9247	node:b5e3b17932fb	candidate node	0	0.286	2	2		keyword: {X}{M}, <F> this <F>: It deals X damage to each <F>.
+9248	node:ba25cfc9cd45	candidate node	0	0.286	2	2		effect: If <COND>, it deals N damage to each <F> and each <F> instead
+9249	node:bcca06e39ebf	candidate node	0	0.286	2	2		effect: The next <F> you cast <DUR> has storm
+9250	node:c07deac085f8	candidate node	0	0.286	2	2		filter: white reflection creature token
+9251	node:c096df05e306	candidate node	0	0.286	2	2		condition: that <F> is snow
+9252	node:c201309a012e	candidate node	0	0.286	2	2		effect: <F> with a counter on it has <KW>
+9253	node:c5f617a08040	candidate node	0	0.286	2	2		effect: Exile a <F>
+9254	node:c81e14385d65	candidate node	0	0.286	2	2		effect: <F> deals N damage divided as you choose among N or N targets
+9255	node:c84ca6e4af86	candidate node	0	0.286	2	2		effect: Search your library for a <F> with the same name as that <F>, reveal it, put it into your hand
+9256	node:cb8a53d1e924	candidate node	0	0.286	2	2		effect: Search your library for N <F> and reveal them
+9257	node:d6f06146c953	candidate node	0	0.286	2	2		filter: plains or swamp card
+9258	node:dc451473f301	candidate node	0	0.286	2	2		trigger: Whenever a <F> with power <QTY>
+9259	node:dcdcbdea5cdb	candidate node	0	0.286	2	2		quantity: equal to the <F>'s mana value
+9260	node:e0ca01b366f2	candidate node	0	0.286	2	2		filter: other creatures that player controls
+9261	node:e30f27d06b7d	candidate node	0	0.286	2	2		effect: <F> gets +N/+N and has "{M}: <F> gains <KW> <DUR>."
+9262	node:e514de320c17	candidate node	0	0.286	2	3		trigger: Whenever Etali attacks
+9263	node:e8e4e4ce8999	candidate node	0	0.286	2	3		effect: Create N N/N <F> and vigilance that are attacking
+9264	node:eb841ca2e42d	candidate node	0	0.286	2	2		effect: Destroy up to X target <F>, where X is the number of verse counters on this <F>
+9265	node:ed772b2f6e60	candidate node	0	0.286	2	2		condition: a source would deal damage to this <F>
+9266	node:edb6379fd2d3	candidate node	0	0.286	2	2		quantity: for each <F> and has <KW>
+9267	node:ef36a4c85625	candidate node	0	0.286	2	2		effect: If <COND>, counter that <F> instead
+9268	node:ef959f2c1d26	candidate node	0	0.286	2	2		filter: swamp or forest card
+9269	node:f0ba741fff5b	candidate node	0	0.286	2	2		quantity: equal to the number of age counters on this <F>
+9270	node:f10831a81591	candidate node	0	0.286	2	2		condition: it attacked <DUR>
+9271	node:f7a43ec5e4e5	candidate node	0	0.286	2	2		effect: Otherwise, tap it
+9272	node:034668ead72d	candidate node	0	0.285	3	3		effect: Put a +N/+N counter on a <F>
+9273	node:1bb4d7ffc305	candidate node	0	0.285	3	3		effect: Exile another target <F> <DUR>
+9274	node:1bb80be83e1f	candidate node	0	0.285	3	3		quantity: for each <F> but don't own
+9275	node:2e209c2be3e1	candidate node	0	0.285	3	3		filter: artifact, instant
+9276	node:40f93ed6e773	candidate node	0	0.285	3	3		condition: your life total is less than or <QTY>
+9277	node:424fa52a6746	candidate node	0	0.285	3	3		condition: an <F> is revealed this way
+9278	node:4e8d220229c8	candidate node	0	0.285	3	3		quantity: equal to the life that <F> lost <DUR>
+9279	node:581ea843fc40	candidate node	0	0.285	3	3		effect: <F> enters with N wish counters on it
+9280	node:5dc0cffd7114	candidate node	0	0.285	3	3		quantity: for each <F> drawn this way
+9281	node:6224ad4bf9ad	candidate node	0	0.285	3	3		cost: Remove a wish counter from this <F>
+9282	node:afb193f030ae	candidate node	0	0.285	3	5		filter: untapped tokens you control
+9283	node:d5f077b2d1d9	candidate node	0	0.285	3	3		effect: Turn the exiled <F> face up
+9284	node:e30499b4782f	candidate node	0	0.285	3	3		filter: other planeswalker you control
+9285	node:3124095d7597	candidate node	0	0.283	3	3		condition: you discard a <F> this way
+9286	node:33812c7e1424	candidate node	0	0.283	3	3		trigger: When Teyo enters
+9287	node:6747d9becbfe	candidate node	0	0.283	3	3		effect: Put a plague counter on this <F>
+9288	node:7d692ff3a889	candidate node	0	0.283	3	3		filter: sacrifice enchanted creature
+9289	node:98c0ef0a3e8c	candidate node	0	0.283	3	3		effect: You and target <F> each create a <F>
+9290	node:f9548be17292	candidate node	0	0.283	3	3		effect: Destroy another target <F>
+9291	node:0132863ef608	candidate node	0	0.283	2	2		filter: non-swamp land
+9292	node:03a98be7dff7	candidate node	0	0.283	2	2		filter: nonbasic land defending player controls
 9293	node:6446c3b3d13c	candidate node	0	0.283	2	2		filter: red and white goblin soldier creature tokens
 9294	node:7377ceb6071d	candidate node	0	0.283	2	2		filter: mounts and/or vehicles
 9295	node:98acb2e49d68	candidate node	0	0.283	2	2		condition: this <F> would deal combat damage to a <F>
