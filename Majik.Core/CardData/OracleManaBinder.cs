@@ -595,8 +595,7 @@ public static class OracleManaBinder
                     source: permanent,
                     controller: controller,
                     manaGenerated: produced,
-                    canActivateCheck: () => !permanent.IsTapped
-                        && (permanent.Controller ?? controller).ManaPool.CanPay(cost),
+                    canActivateCheck: () => !permanent.IsTapped,
                     additionalCostPayer: ManaAbilityCosts.PayMana(cost)));
             }
         }

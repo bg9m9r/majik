@@ -875,7 +875,7 @@ public static class OracleTriggeredAbilityBinder
             yield return new TriggeredAbility(
                 source, ctrl,
                 new EventTriggerCondition<Majik.Core.Events.ManaAbilityActivatedEvent>(
-                    (e, _) => ReferenceEquals(e.Source, source)),
+                    (e, _) => e.TappedForMana && ReferenceEquals(e.Source, source)),
                 effects: new IEffect[]
                 {
                     new Effect(

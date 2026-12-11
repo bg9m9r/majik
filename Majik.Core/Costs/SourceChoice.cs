@@ -16,6 +16,8 @@ namespace Majik.Core.Costs;
 /// selects them.</param>
 internal sealed record SourceChoice(IReadOnlyList<ICard> Sources)
 {
+    internal IReadOnlyList<Abilities.IManaAbility>? Steps { get; init; }
+
     public static readonly SourceChoice Empty = new(Array.Empty<ICard>());
 
     /// <summary>The colours of the Phyrexian symbols paid with 2 life each;

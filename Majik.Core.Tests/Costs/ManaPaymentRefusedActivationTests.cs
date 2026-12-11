@@ -1,3 +1,4 @@
+using Majik.TestSupport.Blocking;
 using FluentAssertions;
 using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
@@ -43,7 +44,7 @@ public sealed class ManaPaymentRefusedActivationTests
         var cost = TotalCost.Of([new ManaCostCost("{W}{U}")], alice, ManaSpendContext.ForAbilityCost(null));
         var context = new PaymentContext(alice);
 
-        var ok = Payment.Execute(cost, Payment.PlanFrom(cost, context, new ICard[] { signet }), context).Paid;
+        var ok = Payment.ExecuteAsync(cost, Payment.PlanFrom(cost, context, new ICard[] { signet }), context).Sync().Paid;
 
         ok.Should().BeFalse();
         signet.IsTapped.Should().BeFalse();

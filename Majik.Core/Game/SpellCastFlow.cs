@@ -119,7 +119,7 @@ public sealed class SpellCastFlow
         var tax = TotalCost.OfMana(ValueObjects.ManaCost.Parse("{3}"), Mana.ManaSpendContext.None, what: card.Name);
         var taxContext = PaymentContextFor(caster, _eventBus);
         var receipt = agent is null
-            ? Payment.Propose(tax, taxContext) is { } proposed ? Payment.Execute(tax, proposed, taxContext) : null
+            ? Payment.Propose(tax, taxContext) is { } proposed ? await Payment.ExecuteAsync(tax, proposed, taxContext, ctx, ct).ConfigureAwait(false) : null
             : await Payment.PayAsync(tax, taxContext, card, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, ct).ConfigureAwait(false);
         if (receipt is not { Paid: true })
         {

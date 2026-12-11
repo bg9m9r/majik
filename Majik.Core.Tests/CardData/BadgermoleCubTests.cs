@@ -176,13 +176,8 @@ public class BadgermoleCubTests
 
         activator.ActivateManaAbility(manaAbility, _alice);
 
-        // The druid's own {G} is in the pool immediately; the trigger is
-        // pending (CR 605.3 — the dork's ability doesn't use the stack).
-        _alice.ManaPool.Green.Should().Be(1, "the dork's own {G}");
-        triggers.PendingCount.Should().Be(1);
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
         _alice.ManaPool.Green.Should().Be(2,
             "Badgermole Cub adds an additional {G} (CR 605.1b)");
@@ -261,12 +256,8 @@ public class BadgermoleCubTests
 
         activator.ActivateManaAbility(manaAbility, _alice);
 
-        _alice.ManaPool.Green.Should().Be(1, "the forest's own {G}");
-        triggers.PendingCount.Should().Be(1,
-            "an earthbent land is a creature via Layer-4 grant, so the trigger fires");
-
-        triggers.PutPendingTriggersOnStack(_alice);
-        stack.Pop()!.Resolve();
+        triggers.PendingCount.Should().Be(0);
+        stack.IsEmpty.Should().BeTrue();
 
         _alice.ManaPool.Green.Should().Be(2,
             "Badgermole Cub adds an additional {G} when you tap an animated creature-land for mana");
@@ -277,7 +268,7 @@ public class BadgermoleCubTests
         var bus = _game.Services.EventBus;
         var stack = _game.Services.Stack;
         var triggers = _game.Services.Triggers;
-        var activator = new ManaAbilityActivator(bus);
+        var activator = new ManaAbilityActivator(bus, triggers);
         return (bus, stack, triggers, activator);
     }
 

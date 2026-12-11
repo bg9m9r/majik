@@ -1,0 +1,5 @@
+card	line	proved by	text
+False Dawn	hash	a45a716eb1dc1103	
+False Dawn	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{1}{W} Sorcery
+False Dawn	1	TriggeredManaAbilitiesInAGameTests.FalseDawnResolvesThroughTheFacadeAndRecolorsTheNextForest	Until end of turn, spells and abilities you control that would add colored mana instead add that much white mana. Until end of turn, you may spend white mana as though it were mana of any color.
+False Dawn	2	TriggeredManaAbilitiesInAGameTests.FalseDawnResolvesThroughTheFacadeAndRecolorsTheNextForest	Draw a card.

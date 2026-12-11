@@ -174,14 +174,13 @@ public sealed class RestrictedManaAndCostedSourcesInAGameTests(ITestOutputHelper
     }
 
     [Fact]
-    public async Task WastesStarAndSignet_ForMindStone_ListWastesAndSignet_AndNamingThemPays()
+    public async Task WastesStarAndSignet_ForMindStone_CanChainAllThree()
     {
-        // {2}: Wastes feeds the Signet ({B}{R}) and that pays. All three
-        // together cannot pay (the Star and the Signet both need the one
-        // Wastes), and the Star with the Wastes makes one mana.
+        // {2}: the Star can filter the Wastes mana before the Signet is activated.
         var t = LiveTable.Create(new Seat(Hand: new[] { "Mind Stone" },
             Battlefield: new[] { "Wastes", "Chromatic Star", "Rakdos Signet" }), new Seat());
         var stone = t.In(t.Alice, ZoneType.Hand, "Mind Stone");
+        var star = t.In(t.Alice, ZoneType.Battlefield, "Chromatic Star");
         var wastes = t.In(t.Alice, ZoneType.Battlefield, "Wastes");
         var signet = t.In(t.Alice, ZoneType.Battlefield, "Rakdos Signet");
         t.ManaAnswer = p => new ChooseManaCommand(p.ManaPayment!.PayableSources!.Select(s => s.PermanentId).ToList());
@@ -189,9 +188,10 @@ public sealed class RestrictedManaAndCostedSourcesInAGameTests(ITestOutputHelper
         await t.RunAsync(t.InMain(() => LiveTable.Cast(stone)), maxTurns: 1);
 
         ManaPrompt(t).PayableSources!.Select(s => s.PermanentId)
-            .Should().BeEquivalentTo(new[] { wastes.InstanceId, signet.InstanceId });
+            .Should().BeEquivalentTo(new[] { wastes.InstanceId, star.InstanceId, signet.InstanceId });
         stone.Zone.Should().Be(ZoneType.Battlefield, "the listed sources pay {2}: " + string.Join("; ", t.Problems));
-        t.In(t.Alice, ZoneType.Battlefield, "Chromatic Star").Should().NotBeNull("the Star was not used");
+        star.Zone.Should().Be(ZoneType.Graveyard);
+        t.Alice.ManaPool.IsEmpty.Should().BeTrue();
     }
 
     /// <summary>

@@ -1,0 +1,5 @@
+card	line	proved by	text
+Market Festival	hash	09cabf5f7f445941	
+Market Festival	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{3}{G} Enchantment — Aura
+Market Festival	1	TriggeredManaAbilitiesInAGameTests.MarketFestivalOffersMixedOutputToTheLandsController	Enchant land
+Market Festival	2	TriggeredManaAbilitiesInAGameTests.MarketFestivalOffersMixedOutputToTheLandsController	Whenever enchanted land is tapped for mana, its controller adds an additional two mana in any combination of colors.

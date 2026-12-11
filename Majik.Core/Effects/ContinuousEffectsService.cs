@@ -247,7 +247,22 @@ public sealed class ContinuousEffectsService
     /// generation. Called by every mutator that can change a computed
     /// characteristic (see the INVARIANT note on the cache fields).
     /// </summary>
-    internal void BumpGeneration() => _generation++;
+    private long _boardRevision;
+    private bool _hadPoolReader;
+
+    internal void BumpGeneration()
+    {
+        _generation++;
+        _boardRevision++;
+    }
+
+    internal void PoolChanged()
+    {
+        if (_hadPoolReader) _generation++;
+    }
+
+    internal long? ManaReaderRevision => _hadPoolReader && _effects.Any(e =>
+        e is IDefinedEffect { Def.ManaRead.ReadsPool: true } && e.IsActive()) ? _boardRevision : null;
 
     /// <summary>The cache generation: it moves with every invalidation, so a
     /// watcher knows whether any answer can have changed since it last asked.</summary>
@@ -294,7 +309,7 @@ public sealed class ContinuousEffectsService
         _cache.Clear();
         _ptCache.Clear();
         _typesCache.Clear();
-        _generation++;
+        BumpGeneration();
     }
 
     /// <summary>
@@ -323,6 +338,7 @@ public sealed class ContinuousEffectsService
     public void Register(ContinuousEffect effect)
     {
         if (effect == null) throw new ArgumentNullException(nameof(effect));
+        if (effect is IDefinedEffect defined && defined.Def.ManaRead.ReadsPool) _hadPoolReader = true;
         _registeringCopy?.StampStaticAbility(effect);
         // CR 514.2 — stamp the registration turn so a controller-keyed "until
         // your next turn" effect can survive its own creation turn's untap and
