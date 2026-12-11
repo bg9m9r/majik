@@ -81,6 +81,10 @@ public sealed class TimestampAuthority
     /// <summary>The one place a stamp is made.</summary>
     private Timestamp Next() => new(_clock().NextOrder());
 
+    // CR 614.12 and 613.7d. The entrant would have a later timestamp than
+    // anything already on the battlefield. This stamp never enters the game.
+    internal static Timestamp ProspectiveEntry => new(long.MaxValue);
+
     /// <summary>CR 613.7a — the stamp of the effect of a static ability: the
     /// later of the stamp of the object it is on and the stamp of the effect
     /// that gave the object the ability (none for an ability of its own).</summary>

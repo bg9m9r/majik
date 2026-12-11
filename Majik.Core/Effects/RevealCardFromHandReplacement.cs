@@ -1,39 +1,14 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
-using Majik.Core.Players.Agents;
+using Majik.Core.Players;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Effects;
 
 /// <summary>
-/// CR 614.10 — "as this enters, you may reveal a [subtype] card from your hand"
-/// replacement (Temple of the Dragon Queen — "you may reveal a Dragon card from
-/// your hand"). Watches the permanent's own ETB <see cref="ZoneMoveIntent"/> and,
-/// on the async production path, prompts the controller's
-/// <see cref="IPlayerAgent"/> via
-/// <see cref="IPlayerAgent.ChooseRevealCardFromHandAsync"/> when the controller
-/// holds a matching card, stamping the result onto the shared
-/// <see cref="RevealedFromHandFlag"/> that the paired
-/// <see cref="ConditionalEntersTappedReplacement"/> reads.
-///
-/// <para>
-/// This replacement never transforms the intent (it doesn't tap, doesn't cancel)
-/// — it purely records "a [subtype] card was revealed this way" as a side effect
-/// and passes the intent through unchanged, so it composes cleanly with the
-/// enters-tapped chain. It must be registered <em>before</em> the conditional
-/// tapped replacement so the flag is stamped first (CR 614.10 — the reveal is
-/// part of the same "as this enters" event the tapped clause checks). Mirrors
-/// <see cref="ChooseColorReplacement"/>'s side-effect-only, prompt-on-async-only
-/// shape.
-/// </para>
-///
-/// <para>
-/// The synchronous <see cref="Replace"/> path (shape-only / no
-/// <see cref="ResolutionContext"/> to prompt on) leaves the flag at its default
-/// <see langword="false"/> — no card was revealed "this way", so the gating
-/// condition falls back to its other half ("or you control a [subtype]").
-/// </para>
+/// CR 614.1c, 614.10. The reveal choice and its "if you don't" instruction
+/// are one replacement. Another replacement cannot be inserted between them.
 /// </summary>
 public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveIntent>
 {
@@ -47,8 +22,7 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
     /// (Temple of the Dragon Queen → <see cref="CardSubtype.Dragon"/>).</param>
     /// <param name="matchLabel">Human-readable label for the prompt ("a Dragon
     /// card").</param>
-    /// <param name="flag">Shared holder stamped when a matching card is revealed,
-    /// read by the paired <see cref="ConditionalEntersTappedReplacement"/>.</param>
+    /// <param name="flag">Records whether a matching card was revealed during this entry.</param>
     public RevealCardFromHandReplacement(
         ICard card, CardSubtype subtype, string matchLabel, RevealedFromHandFlag flag)
         : this(card, new[] { subtype }, matchLabel, flag)
@@ -66,6 +40,17 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         _flag = flag ?? throw new ArgumentNullException(nameof(flag));
     }
 
+    internal Func<Player, ICard, bool>? UntappedWithoutReveal { get; init; }
+
+    private ZoneMoveIntent Finish(ZoneMoveIntent intent)
+    {
+        if (UntappedWithoutReveal is null || _flag.Revealed) return intent;
+        var controller = intent.Controller ?? _card.Owner;
+        return controller is not null && UntappedWithoutReveal(controller, _card)
+            ? intent : intent with { EntersTapped = true };
+    }
+
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
     public object? Tag => this;
 
@@ -81,12 +66,12 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
     /// Synchronous path — no <see cref="ResolutionContext"/> to prompt on. A
     /// player choice must be <c>await</c>ed, never bridged sync-over-async, so
     /// the prompt lives exclusively on <see cref="ReplaceAsync"/>. Here the flag
-    /// keeps its default <see langword="false"/>; the intent passes through.
+    /// records no reveal and the conditional tapped instruction applies.
     /// </summary>
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
     {
         _flag.Reset();
-        return intent;
+        return Finish(intent);
     }
 
     /// <summary>#4710 — not asked: no card was revealed for this entry.</summary>
@@ -98,7 +83,7 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
     /// reveal choice never blocks a thread-pool thread. Only prompts when the
     /// controller actually holds a matching card (CR 614.10 — "you may reveal a
     /// [subtype] card from your hand"; no prompt when there's nothing to reveal).
-    /// Stamps the flag on a "yes" and passes the intent through unchanged.
+    /// Records the answer before applying the conditional tapped instruction.
     /// </summary>
     public async ValueTask<ZoneMoveIntent?> ReplaceAsync(
         ZoneMoveIntent intent, IReadOnlyList<object> history, ResolutionContext ctx)
@@ -106,10 +91,10 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         // A reveal counts only for this entry (CR 400.7).
         _flag.Reset();
         var controller = intent.Controller ?? _card.Owner;
-        if (controller is null) return intent;
+        if (controller is null) return Finish(intent);
 
         var decisions = ctx.DecisionsOf(controller);
-        if (decisions is null) return intent;
+        if (decisions is null) return Finish(intent);
 
         // Engine pre-filters the hand to the matching cards (CR 614.10 — the
         // reveal is from the controller's hand; exclude this card, which is
@@ -117,7 +102,7 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
         var matching = controller.Zones.Hand.GetCards()
             .Where(c => !ReferenceEquals(c, _card) && _subtypes.Any(x => CurrentTypes.HasSubtype(c, x)))
             .ToList();
-        if (matching.Count == 0) return intent;
+        if (matching.Count == 0) return Finish(intent);
 
         try
         {
@@ -138,12 +123,13 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
                     new Majik.Core.Events.CardRevealedEvent(revealed, controller, ZoneType.Hand, _matchLabel));
             }
         }
+        catch (OperationCanceledException) { throw; }
         catch
         {
             // Defensive: any agent fault → treat as "not revealed".
         }
 
-        return intent;
+        return Finish(intent);
     }
 }
 
@@ -151,9 +137,7 @@ public sealed class RevealCardFromHandReplacement : IReplacementEffect<ZoneMoveI
 /// "As this land enters, you may reveal a [subtype] card from your hand. If
 /// you don't, this land enters tapped." (CR 614.1c, 614.10): the reveal lands
 /// (Gilt-Leaf Palace, Port Town, Ancient Amphitheater and the rest). The
-/// reveal is the controller's choice, asked of their seat; it is registered
-/// before the tapped half, which reads only whether a card was revealed for
-/// this entry.
+/// controller decides whether to reveal before this replacement returns the modified entry.
 /// </summary>
 public static class RevealOrEntersTapped
 {
@@ -161,8 +145,9 @@ public static class RevealOrEntersTapped
     {
         ArgumentNullException.ThrowIfNull(bus);
         ArgumentNullException.ThrowIfNull(land);
-        var flag = new RevealedFromHandFlag();
-        bus.Register(new RevealCardFromHandReplacement(land, subtypes, matchLabel, flag));
-        bus.Register(new ConditionalEntersTappedReplacement(land, entersUntappedIf: (_, _) => flag.Revealed));
+        bus.Register(new RevealCardFromHandReplacement(land, subtypes, matchLabel, new RevealedFromHandFlag())
+        {
+            UntappedWithoutReveal = static (_, _) => false,
+        });
     }
 }

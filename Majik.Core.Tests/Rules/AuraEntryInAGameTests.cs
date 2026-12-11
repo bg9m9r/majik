@@ -141,7 +141,8 @@ public sealed class AuraEntryInAGameTests
         var second = game.Place(game.Bob, "Slippery Bogle");
         var aura = (Permanent)game.Place(game.Carol, "Cartouche of Solidarity", ZoneType.Hand);
         game.Services.Replacements.Register(new LambdaReplacement<ZoneMoveIntent>(
-            (move, _) => move.Card == aura, (move, _) => move with { Controller = game.Bob }));
+            (move, _) => move.Card == aura, (move, _) => move with { Controller = game.Bob },
+            step: ReplacementStep.IncomingControl));
         var asked = 0;
         game.Script(game.Bob).QueueFromPile(options =>
         {

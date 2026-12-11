@@ -103,7 +103,7 @@ public sealed class MoxDiamondEntersReplacementEffect
             // async on a human's think-time.
             replaceAsync: (intent, _, ctx) => ResolveReplacementAsync(intent, ctx),
             oneShot: false,
-            tag: this);
+            tag: this, entryAbilitySource: _source);
     }
 
     /// <summary>Whether the replacement is currently registered on the bus.</summary>

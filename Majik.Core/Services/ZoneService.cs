@@ -91,7 +91,7 @@ public partial class ZoneService
             intent = replaced;
         }
 
-        CommitMove(card, fromZone, intent);
+        CommitMove(card, fromZone, intent, requested: toZone);
     }
 
     /// <summary>
@@ -130,7 +130,7 @@ public partial class ZoneService
             intent = replaced;
         }
 
-        CommitMove(card, fromZone, intent, faceDownLookers: mayLook);
+        CommitMove(card, fromZone, intent, faceDownLookers: mayLook, requested: ZoneType.Exile);
     }
 
     /// <summary>
@@ -159,6 +159,7 @@ public partial class ZoneService
     private async ValueTask ReplaceAndCommitAsync(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
         ResolutionContext ctx, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
     {
+        var requested = intent.ToZone;
         if (_replacements != null)
         {
             var replaced = await _replacements.ApplyAsync(intent, ctx).ConfigureAwait(false);
@@ -170,7 +171,7 @@ public partial class ZoneService
         // #4425 — CR 616.1: the entering permanent's controller orders the
         // counter-placement replacements for its entry counters (CR 122.6).
         intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
-        CommitMove(card, fromZone, intent, direct: direct, onEntered: onEntered, decisions: ctx.Decisions);
+        CommitMove(card, fromZone, intent, direct: direct, onEntered: onEntered, decisions: ctx.Decisions, requested: requested);
     }
 
     /// <summary>CR 111.8 — a token that has left the battlefield can't move to
@@ -613,7 +614,8 @@ public partial class ZoneService
             if (replaced is null) return;
             intent = replaced;
         }
-        CommitMove(obj, from, intent, direct: ((Zone)controller.Zones.Battlefield, null), onEntered: onEntered);
+        CommitMove(obj, from, intent, direct: ((Zone)controller.Zones.Battlefield, null), onEntered: onEntered,
+            requested: ZoneType.Battlefield);
     }
 
     internal ValueTask PutNewObjectOntoBattlefieldAsync(Card obj, Player controller, ResolutionContext ctx,
@@ -755,8 +757,16 @@ public partial class ZoneService
 
     private void CommitMove(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
         IReadOnlyCollection<Player>? faceDownLookers = null, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null,
-        Decisions.IDecisions? decisions = null)
+        Decisions.IDecisions? decisions = null, ZoneType? requested = null)
     {
+        if (intent.ToZone == fromZone && (requested ?? direct?.Zone.Type) is { } destination && destination != fromZone)
+        {
+            // CR 400.7, 614.6. A redirect into the source zone leaves the same object there.
+            if (card is Card { HeldBy: null, RemovedFrom: { } removed } && removed.Zone.Type == fromZone)
+                removed.Zone.Place(card, removed.Index);
+            return;
+        }
+
         // #4425 — CR 614.12: entry counters are checked against the
         // counter-placement replacements before the permanent is on the
         // battlefield, so its own (Winding Constrictor, Conclave Mentor) do not
