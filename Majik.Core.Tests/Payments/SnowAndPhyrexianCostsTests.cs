@@ -275,6 +275,63 @@ public class SnowAndPhyrexianCostsTests : IDisposable
         game.Players.Select(p => p.LifeTotal).Should().Equal(20, 20, 18, 20);
     }
 
+    [Fact]
+    public async Task PhyrexianActivation_WhosePaymentFails_TakesNoLife_AndUntapsTheLand()
+    {
+        // Says it adds {R} and adds {G}: the payment fails once it is tapped.
+        var land = new Land("Liar's Grove");
+        land.SetOwner(Alice);
+        land.SetController(Alice);
+        land.AddAbility(new ManaAbility(land, Alice, () => ManaCost.Parse("{G}"),
+            printedManaGenerated: ManaCost.Parse("{R}")));
+        _game.Place(Alice, land);
+        var ability = TestAbility("{R}{B/P}");
+
+        var paid = false;
+        try { paid = await _game.ActivateAsync(Alice, ability); }
+        catch (InvalidOperationException) { }
+
+        paid.Should().BeFalse();
+        Alice.LifeTotal.Should().Be(20);
+        land.IsTapped.Should().BeFalse("the mana ability is reversed with the activation (CR 732.1)");
+        Alice.ManaPool.Total.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData("Forest", 20)]
+    [InlineData("Plains", 20)]
+    [InlineData("Island", 18)]
+    public async Task HybridPhyrexian_IsPaidWithEitherColour_OrTwoLife(string land, int lifeLeft)
+    {
+        var mana = Lands(land, 1);
+        var ability = TestAbility("{G/W/P}");
+
+        (await _game.ActivateAsync(Alice, ability)).Should().BeTrue();
+
+        Alice.LifeTotal.Should().Be(lifeLeft);
+        Tapped(mana).Should().Be(lifeLeft == 20 ? 1 : 0);
+    }
+
+    [Fact]
+    public void HybridPhyrexian_IsOneManaOfBothColours()
+    {
+        var cost = ManaCost.Parse("{2}{G/W/P}");
+
+        cost.ToBraceString().Should().Be("{2}{G/W/P}");
+        cost.TotalValue.Should().Be(3, "CR 202.3g");
+        Majik.Core.Cards.CardColors.GetColors(new Creature("Pip Walker", "{2}{G/W/P}", 1, 1))
+            .Should().BeEquivalentTo(new[] { ManaColor.Green, ManaColor.White });
+    }
+
+    private ActivatedAbility TestAbility(string cost)
+    {
+        var source = new Creature("Pip Tester", "{1}", 1, 1);
+        _game.Place(Alice, source);
+        var ability = new ActivatedAbility(source, Alice, costs: [new Majik.Core.Costs.ManaCostCost(cost)]);
+        source.AddAbility(ability);
+        return ability;
+    }
+
     private async Task<bool> ActivateOnCopyAsync(Majik.Core.Game.Game copy, Majik.Core.Simulation.ClonedGame state, ICard original)
     {
         var agents = copy.Players.ToDictionary(p => p, p => (IPlayerAgent)new ScriptedAgent { PlainAnswers = true });

@@ -50,8 +50,10 @@ public static class Devotion
         }
         foreach (var pip in cost.HybridPips)
             if (colors.Contains(pip.Color1) || colors.Contains(pip.Color2)) total++;
-        foreach (var color in cost.PhyrexianPips)
-            if (colors.Contains(color)) total++;
+        // A hybrid Phyrexian symbol counts once, for either of its colours.
+        for (var i = 0; i < cost.PhyrexianPips.Count; i++)
+            if (colors.Contains(cost.PhyrexianPips[i])
+                || (i < cost.PhyrexianPartners.Count && colors.Contains(cost.PhyrexianPartners[i]))) total++;
         return total;
     }
 }

@@ -101,40 +101,6 @@ public sealed class PhyrexianManaAlternativeCost : IAlternativeCost
     /// <summary>Nothing to do on resolution: the cost was paid at cast (<see cref="PayAtCast"/>).</summary>
     public void OnResolved(ICard card, Player caster) { }
 
-    private static ManaCost StripPhyrexian(ManaCost printed)
-    {
-        // Re-emit the cost as a string with phyrexian pips dropped, then
-        // re-parse — avoids depending on ManaCost's internal ctor.
-        var sb = new System.Text.StringBuilder();
-        sb.Append(Repeat("{X}", printed.XSymbols));
-        if (printed.Generic > 0) sb.Append('{').Append(printed.Generic).Append('}');
-        sb.Append(Repeat("{W}", printed.White));
-        sb.Append(Repeat("{U}", printed.Blue));
-        sb.Append(Repeat("{B}", printed.Black));
-        sb.Append(Repeat("{R}", printed.Red));
-        sb.Append(Repeat("{G}", printed.Green));
-        foreach (var h in printed.HybridPips)
-        {
-            sb.Append('{');
-            sb.Append(h.GenericAlternative > 0 ? h.GenericAlternative.ToString() : ColorChar(h.Color1).ToString());
-            sb.Append('/');
-            sb.Append(ColorChar(h.Color2));
-            sb.Append('}');
-        }
-        // Phyrexian pips intentionally omitted.
-        return sb.Length == 0 ? ManaCost.Zero : ManaCost.Parse(sb.ToString());
-    }
-
-    private static string Repeat(string s, int n) => string.Concat(Enumerable.Repeat(s, n));
-
-    private static char ColorChar(ManaColor c) => c switch
-    {
-        ManaColor.White => 'W',
-        ManaColor.Blue => 'U',
-        ManaColor.Black => 'B',
-        ManaColor.Red => 'R',
-        ManaColor.Green => 'G',
-        ManaColor.Colorless => 'C',
-        _ => 'C',
-    };
+    // Every other symbol stays what it is: {C} and {S} are not generic.
+    private static ManaCost StripPhyrexian(ManaCost printed) => printed.PayPhyrexian(printed.PhyrexianPips);
 }

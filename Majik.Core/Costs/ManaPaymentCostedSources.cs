@@ -28,7 +28,7 @@ public sealed partial class ManaPaymentResolver
             return FindOrderedPayment(opening, options, cost, spend, everySource, required, manual, keepLastLife, reservedLife);
         var ordered = HasSharedResources(options, spend);
         var counts = spend is { } context ? opening.CountsFor(context) : opening.Counts;
-        bool Direct(IManaAbility a) => !manual || cost.HybridResolutions().Any(plain => Helps(plain, [], counts, ProjectedManaAbility.CountsOf(a)));
+        bool Direct(IManaAbility a) => !manual || cost.HybridResolutions().Any(plain => Helps(plain, counts, ProjectedManaAbility.CountsOf(a)));
         var free = options.Select(group => (IReadOnlyList<IManaAbility>)group.Where(a =>
             a.ExtraCost?.Mana is null && a is not ProjectedManaAbility { ManaGenerated.IsZero: true } && Direct(a)
             && (!ordered || a.TapsAsCost && !a.CostSacrificesOnlyItsSource && !ManaPaymentState.NeedsTracking(a)))
@@ -177,7 +177,7 @@ public sealed partial class ManaPaymentResolver
             // trying every subset of the other lands that could also feed it.
             var candidates = groups.SelectMany(group => group.Abilities.Select(ability =>
             {
-                var contributes = !pays && cost.HybridResolutions().Any(plain => Helps(plain, [], counts, ProjectedManaAbility.CountsOf(ability)));
+                var contributes = !pays && cost.HybridResolutions().Any(plain => Helps(plain, counts, ProjectedManaAbility.CountsOf(ability)));
                 return (group.Source, Ability: ability, Required: pending[group.Source] > 0, Contributes: contributes);
             })).OrderByDescending(step => step.Required).ThenByDescending(step => step.Contributes)
                 .ThenByDescending(step => step.Ability.ExtraCost?.Mana != null).ToList();
@@ -189,7 +189,7 @@ public sealed partial class ManaPaymentResolver
                 if (interchangeableTaps.TryGetValue(source, out var tap) && !triedTaps.Add(tap)) continue;
                 if (!contributes && !(state.HasPaidResource && ManaPaymentState.HasVariableOutput(ability))
                     && !ProjectedManaAbility.UnitsOf(ability).Any(u => filterSpends.Any(u.CanSpendOn))
-                    && (!stillRequired || manual && !cost.HybridResolutions().Any(plain => Helps(plain, [], Count(opening), ProjectedManaAbility.CountsOf(ability)))))
+                    && (!stillRequired || manual && !cost.HybridResolutions().Any(plain => Helps(plain, Count(opening), ProjectedManaAbility.CountsOf(ability)))))
                     continue;
                 foreach (var (step, next) in state.Advance(ability, spend, keepLastLife: keepLastLife,
                              reservedLife: reservedLife, equivalent: Equivalence, demand: cost.MaximumManaPayment))
@@ -221,7 +221,7 @@ public sealed partial class ManaPaymentResolver
                 if (path.Skip(i + 1).OfType<ProjectedManaAbility>().Any(p => p.ActivationPayment?.Any(output.Contains) == true))
                     continue;
                 var usable = ManaPool.CountOf(output.Where(u => spend is null || u.CanSpendOn(spend.Value)));
-                if (usable.IsEmpty || !cost.HybridResolutions().Any(plain => Helps(plain, [], counts, usable))) return false;
+                if (usable.IsEmpty || !cost.HybridResolutions().Any(plain => Helps(plain, counts, usable))) return false;
             }
             return true;
         }

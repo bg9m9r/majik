@@ -20,7 +20,6 @@ public sealed class OnePipRuleGuardTests
         ["Majik.Core/ValueObjects/ManaCost.cs"] = (26, "copying the cost for a spend-as-though permission and the cost itself: parsing, mana value, combining, reducing, paying X (each {X} symbol), display, the resolutions, what produced mana leaves of a resolved cost (#3949), paying its Phyrexian pips and keeping a minimum for them (#3885)"),
         ["Majik.Core/Game/Devotion.cs"] = (1, "a hybrid symbol counts toward devotion (CR 700.5): counted, not paid"),
         ["Majik.Core/Cards/CardColors.cs"] = (1, "a card's colours include its hybrid pips' colours (CR 202.2d)"),
-        ["Majik.Core/Costs/PhyrexianManaAlternativeCost.cs"] = (1, "rebuilds the printed cost without its Phyrexian pips"),
     };
 
     private static readonly Regex Read = new(@"\.HybridPips\b|\bHybridPips\b");

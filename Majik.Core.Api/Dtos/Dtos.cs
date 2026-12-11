@@ -1007,7 +1007,9 @@ public sealed record UnitAssignmentDto(string Unit, string Pays);
 /// (CR 106.6); null: anything.</param>
 /// <param name="Rider">What happens when it is spent, when something does
 /// ("that spell can't be countered"); null: nothing.</param>
-public sealed record ManaUnitDto(string Key, string Mana, Guid? SourceId, int Floating, string? Restriction, string? Rider);
+/// <param name="Snow">A snow source made it, so it can pay {S} (CR 107.4h).</param>
+public sealed record ManaUnitDto(string Key, string Mana, Guid? SourceId, int Floating, string? Restriction, string? Rider,
+    bool Snow = false);
 
 /// <summary>A mana ability the player could activate for a payment prompt's
 /// cost (CR 605.3a): a plan names it by permanent and number.</summary>
