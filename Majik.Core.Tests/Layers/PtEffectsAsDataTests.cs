@@ -7,6 +7,7 @@ using Majik.Core.Counters;
 using Majik.Core.Effects;
 using Majik.Core.Layers;
 using Majik.Core.Layers.Legacy;
+using Majik.Core.Players.Agents;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
@@ -39,6 +40,7 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.Token,
         ObjectFilter.Tapped,
         ObjectFilter.Attacking,
+        ObjectFilter.BandedWithSource,
         new ObjectFilter.Blocking(),
         new ObjectFilter.IsAttackingAlone(),
         new ObjectFilter.BlocksSource(),
@@ -80,8 +82,10 @@ public sealed class PtEffectsAsDataTests
         Quantity.Of(10) - Quantity.CountersOnSource(CounterType.Charge),
     ];
 
-    [Fact]
-    public void EveryFilterAndQuantity_ReadsTheSameFromTheGameAsFromTheView()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryFilterAndQuantity_ReadsTheSameFromTheGameAsFromTheView(bool withBand)
     {
         using var game = new TestGame();
         var elf = game.Place(game.Alice, Creature("Elf", CardSubtype.Elf));
@@ -98,12 +102,21 @@ public sealed class PtEffectsAsDataTests
         game.Place(game.Alice, Creature("Dead", CardSubtype.Elf), ZoneType.Graveyard);
         game.SetTurn(game.Alice);
         other.Tap();
-        LiveAttack.Declare(game.Alice, game.Bob, elf);
+        if (withBand)
+            LiveAttack.Begin(game.Alice).DeclareAttackers([
+                new AttackerDeclaration(elf, game.Bob) { Band = 1 },
+                new AttackerDeclaration(other, game.Bob) { Band = 1 },
+            ]);
+        else
+            LiveAttack.Declare(game.Alice, game.Bob, elf);
         LiveAttack.Block(theirs, elf);
 
         using var scope = game.Game.EnterScope();
         var capture = LegacyBoard.Capture(game.Game);
         var view = capture.Compute();
+        var fromElf = new EffectScope(view, elf.Ref, game.Alice.Ref);
+        Selector.Permanents(ObjectFilter.BandedWithSource).Select(fromElf)
+            .Should().Equal(withBand ? [other.Ref] : []);
         Permanent[] permanents = [elf, other, theirs, token, source, aura];
 
         foreach (var bearer in new Permanent[] { source, elf })
