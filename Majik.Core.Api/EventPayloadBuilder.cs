@@ -335,7 +335,7 @@ public static class EventPayloadBuilder
         {
             PermanentFaceChanged => true,
             CardMovedEvent x => (x.Departure is not null || x.Arrival is not null) && (IsHiddenZone(x.FromZone) || IsHiddenZone(x.ToZone))
-                || BothZonesHidden(x.FromZone, x.ToZone) || x.LeftFaceDown is not null
+                || BothZonesHidden(x.FromZone, x.ToZone) || x is { LeftFaceDown: not null, RevealedCard: null }
                 || x.LeftFaceDownExile || x.ArrivedCard is Card { IsExiledFaceDown: true },
             CardDrawnEvent => true, // library → hand: always both hidden
             // Library-bound cards are shown only to the surveilling player.

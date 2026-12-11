@@ -5,6 +5,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
+using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -392,13 +393,17 @@ public class ThreeSeatAnOpponentNotYetTests
         _game.SetTurn(Carol, StepStateType.PreCombatMain, 2);
         _game.AddMana(Carol, "2WW");
 
+        var moves = _game.Record<CardMovedEvent>();
         (await _game.CastAsync(Carol, wrath)).Should().BeTrue();
         await _game.ResolveAsync();
 
+        foreach (var opponent in Opponents) each[opponent].Zone.Should().Be(ZoneType.Exile);
+
+        // The current trigger eventually exiles both cards. A replacement prevents
+        // those creatures from dying in the first place (#3930).
         ExpectedFailure.Because(3930, () =>
-        {
-            foreach (var opponent in Opponents) each[opponent].Zone.Should().Be(ZoneType.Exile);
-        });
+            moves.Should().NotContain(m => m.ToZone == ZoneType.Graveyard
+                && (ReferenceEquals(m.Card, each[Bob]) || ReferenceEquals(m.Card, each[Carol]))));
     }
 
     // ── Spells the engine refuses for another reason ────────────────────
