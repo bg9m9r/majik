@@ -51,6 +51,31 @@ public sealed class Cr613AbilityEffectsInAGameTests
         KeywordsOf(after!).Should().BeEmpty("the effect does not depend on its source staying (CR 611.2a)");
     }
 
+    /// <summary>#5543: the card the client is shown lists no ability the permanent has lost, and
+    /// lists them again once the effect is over (CR 613.1f, 514.2).</summary>
+    [Fact]
+    public async Task Rule613_1f_TheClientIsShownNoAbilityTheTrickstersTargetHasLost()
+    {
+        var t = LiveTable.Create(new Seat(Battlefield: ["Mother of Runes", "Wastes"]), BobWithTrickster);
+        var mother = t.In(t.Alice, ZoneType.Battlefield, "Mother of Runes");
+        CardSnapshotDto? before = null, after = null, nextTurn = null;
+        await t.RunAsync(
+            p =>
+            {
+                if (!Look.Ready(t, p) || t.StackCount > 0) return null;
+                if (!((Permanent)mother).IsTapped) before ??= Look.At(t, mother);
+                else if (t.AliceTurn) after ??= Look.At(t, mother);
+                if (after is not null && t.BobHadATurn) nextTurn ??= Look.At(t, mother);
+                return null;
+            },
+            BobTricksters(t, () => mother, () => before is not null), maxTurns: 3);
+
+        t.Problems.Should().BeEmpty();
+        before!.Abilities.Should().Contain(a => a.Kind == "Activated");
+        after!.Abilities.Should().BeEmpty();
+        nextTurn!.Abilities.Should().Contain(a => a.Kind == "Activated");
+    }
+
     /// <summary>Stoic Sphinx has hexproof as long as its controller has not cast a spell
     /// this turn (CR 601).</summary>
     [Fact]

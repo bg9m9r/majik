@@ -1386,7 +1386,7 @@ public sealed partial class ContinuousEffectsService
     public bool LosesRulesTextAbilities(Permanent permanent)
     {
         ArgumentNullException.ThrowIfNull(permanent);
-        foreach (var e in _effects)
+        foreach (var e in _abilityTakers)
         {
             if (e is not IDefinedEffect data || !SetsLandTypes(data.Def)) continue;
             if (!e.IsLive() || !e.AppliesTo(permanent)) continue;

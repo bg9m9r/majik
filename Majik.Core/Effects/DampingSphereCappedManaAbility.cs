@@ -117,4 +117,11 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
 
 /// <summary>"If a land is tapped for two or more mana, it produces {C} instead of any other type and
 /// amount." The static ability on Damping Sphere: it caps while a permanent has it.</summary>
-internal sealed class DampingSphereLandAbility : Majik.Core.Abilities.IAbility;
+internal sealed class DampingSphereLandAbility(Permanent source) : Majik.Core.Abilities.IStaticAbility
+{
+    public object Source => source;
+    public Player Controller => source.Controller ?? source.Owner!;
+    public string Description => "If a land is tapped for two or more mana, it produces {C} instead.";
+    public bool IsActive() => source.Zone == Majik.Core.Zones.ZoneType.Battlefield;
+    public void ApplyEffect() { } // read by EffectiveManaAbilities
+}

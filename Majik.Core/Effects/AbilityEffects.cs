@@ -106,12 +106,21 @@ public static class AbilityEffects
     /// <summary>"Enchanted/equipped permanent loses all abilities", and with
     /// <paramref name="andHas"/> "… and has [ability]" ("loses all other abilities"):
     /// one effect, so the ability it gives is not one it takes (CR 613.7).</summary>
-    public static DefinedStaticEffect AttachedLosesAll(Permanent source, GrantedAbility? andHas = null)
+    public static DefinedStaticEffect AttachedLosesAll(Permanent source, GrantedAbility? andHas = null) =>
+        TakesAll(source, Selector.AttachedTo, andHas);
+
+    /// <summary>"[Permanents] lose all abilities" (Humility), and with <paramref name="andHas"/>
+    /// "… and have [ability]".</summary>
+    public static DefinedStaticEffect PermanentsLoseAll(
+        Permanent source, ObjectFilter affected, GrantedAbility? andHas = null) =>
+        TakesAll(source, Selector.Permanents(affected), andHas);
+
+    private static DefinedStaticEffect TakesAll(Permanent source, Selector affects, GrantedAbility? andHas)
     {
         var removes = new LayerPart.Abilities(AbilityChange.RemoveAll);
-        if (andHas is null) return Static(source, Selector.AttachedTo, removes);
+        if (andHas is null) return Static(source, affects, removes);
         var grant = new AbilityGrant(andHas);
-        return new(ContinuousEffectDef.Of(Selector.AttachedTo, removes, Added(grant)),
+        return new(ContinuousEffectDef.Of(affects, removes, Added(grant)),
             Layer.Abilities, Required(source), grant: grant);
     }
 

@@ -189,6 +189,7 @@ public sealed class PermanentState
         copy.AttachmentList = new();
         // Ability objects of the live game's triggers: a copy of the game keeps none.
         copy.GrantedTriggers = [];
+        copy.LostAbilities = null;
         return copy;
     }
 

@@ -79,10 +79,15 @@ public static class EffectiveManaAbilities
         if (layers == null)
             return permanent.Abilities.OfType<IManaAbility>().ToList();
 
+        // CR 613.1f — what the permanent has lost, asked of the service its types are read from.
+        var loss = layers.LossOf(permanent);
+        List<IManaAbility> Listed() =>
+            permanent.Abilities.OfType<IManaAbility>().Where(a => loss?.Takes(a) != true).ToList();
+
         // Only lands are subject to the CR 305.6 retyping override. And a permanent that has
         // lost all abilities has no mana ability a land type gives either (CR 613.1f, 613.1d).
-        if (!CurrentTypes.HasType(permanent, CardType.Land) || permanent.CurrentAbilityLoss()?.RemovesAll == true)
-            return permanent.Abilities.OfType<IManaAbility>().ToList();
+        if (!CurrentTypes.HasType(permanent, CardType.Land) || loss?.RemovesAll == true)
+            return Listed();
 
         // The printed side of the comparison: CR 305.6 gives a mana ability
         // for a basic land type the land has now and does not print.
@@ -101,7 +106,7 @@ public static class EffectiveManaAbilities
             return effective
                 .Where(BasicLandManaColors.IsBasicLandSubtype)
                 .Select(st => (IManaAbility)BuildBasicMana(permanent, holder, st))
-                .Concat(permanent.Abilities.OfType<IManaAbility>()) // only granted ones are left
+                .Concat(Listed()) // only granted ones are left
                 .ToList();
         }
 
@@ -115,7 +120,7 @@ public static class EffectiveManaAbilities
             .ToList();
 
         if (newlyAcquiredBasics.Count == 0)
-            return permanent.Abilities.OfType<IManaAbility>().ToList();
+            return Listed();
 
         // CR 305.6 vs 305.7 — additive (Urborg/Yavimaya) keeps printed
         // abilities and adds new basic mana; replacement (Blood Moon /
@@ -139,7 +144,7 @@ public static class EffectiveManaAbilities
         {
             // CR 305.7 — printed abilities preserved, basic mana for the
             // newly granted subtype added on top.
-            return permanent.Abilities.OfType<IManaAbility>()
+            return Listed()
                 .Concat(synthesized)
                 .ToList();
         }

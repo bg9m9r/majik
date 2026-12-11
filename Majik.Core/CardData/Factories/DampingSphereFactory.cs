@@ -93,7 +93,7 @@ public static class DampingSphereFactory
         card.SetController(owner);
 
         // Rider 1: read by EffectiveManaAbilities while the permanent has it.
-        card.AddAbility(new DampingSphereLandAbility());
+        card.AddAbility(new DampingSphereLandAbility(card));
 
         // Rider 2 — "Each spell a player casts costs {1} more to cast for
         // each other spell that player has cast this turn." The cost rider

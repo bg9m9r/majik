@@ -2,6 +2,8 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
+using Majik.Core.Targeting;
 using Majik.Core.Counters;
 using Majik.Core.Definitions;
 using Majik.Core.Effects;
@@ -394,6 +396,35 @@ public sealed class LostAbilitiesInAGameTests
         using (game.Game.EnterScope()) aura.Unattach();
         Texts(ballista).Should().Contain("from the sword").And.NotContain("the effect's own");
         ballista.Abilities.OfType<ActivatedAbility>().Should().HaveCount(3);
+    }
+
+    /// <summary>CR 611.3a: "creatures lose all abilities" reaches a creature as it enters, so it has no
+    /// enters ability either, and an animated land, and no noncreature.</summary>
+    [Fact]
+    public async Task AGroupEffect_TakesTheAbilitiesOfEveryPermanentItPicks_AsTheyEnterToo()
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var humility = await Enter(game, "Glorious Anthem", copy: false);
+        var ingot = await Enter(game, "Darksteel Ingot", copy: false);
+        var arbor = await Enter(game, "Dryad Arbor", copy: false);
+        var effect = AbilityEffects.PermanentsLoseAll(humility, ObjectFilter.Is(CardType.Creature));
+        using (game.Game.EnterScope()) game.Services.Effects.Register(effect);
+        var life = game.Alice.LifeTotal;
+
+        var warden = (Permanent)await game.EnterAsync(game.Alice, "Soul Warden");
+        var finks = (Permanent)await game.EnterAsync(game.Alice, "Kitchen Finks");
+        await game.ResolveAsync();
+
+        game.Alice.LifeTotal.Should().Be(life, "neither the Warden nor the Finks has its enters ability");
+        warden.Abilities.Should().BeEmpty();
+        finks.Abilities.Should().BeEmpty();
+        Mana(game, arbor).Should().BeEmpty("a land that is a creature");
+        Mana(game, ingot).Should().NotBeEmpty("an artifact that is no creature");
+
+        game.Leave(humility, ZoneType.Graveyard);
+        warden.Abilities.Should().NotBeEmpty();
+        Mana(game, arbor).Should().NotBeEmpty();
     }
 
     // ---- CR 305.7

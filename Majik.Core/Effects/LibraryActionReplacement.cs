@@ -9,7 +9,7 @@ namespace Majik.Core.Effects;
 /// <summary>CR 614.1a, 614.5, 616.1f. Each printed ability supplies a separate
 /// replacement. Applicability follows the source's controller as the action resolves.</summary>
 internal sealed class LibraryActionReplacement(Permanent source, ReplacementBus builtWith, LibraryOperation from, LibraryOperation to,
-    int addCount = 0, int optionalExtraSeen = 0) : IAbility, IReplacementEffect<LibraryActionIntent>, IReplacementSource
+    int addCount = 0, int optionalExtraSeen = 0) : IStaticAbility, IReplacementEffect<LibraryActionIntent>, IReplacementSource
 {
     public ICard Source => source;
     public bool OneShot => false;
@@ -32,6 +32,12 @@ internal sealed class LibraryActionReplacement(Permanent source, ReplacementBus 
             .ConfigureAwait(false);
         return yes ? intent with { ExtraSeen = intent.ExtraSeen + optionalExtraSeen } : intent;
     }
+
+    object IStaticAbility.Source => source;
+    Majik.Core.Players.Player IStaticAbility.Controller => source.Controller ?? source.Owner!;
+    string IStaticAbility.Description => $"{from} replacement";
+    bool IStaticAbility.IsActive() => source.Zone == ZoneType.Battlefield;
+    void IStaticAbility.ApplyEffect() { } // applied by the replacement bus
 
     private bool IsSameLineAs(LibraryActionReplacement other) => Line == other.Line;
 
