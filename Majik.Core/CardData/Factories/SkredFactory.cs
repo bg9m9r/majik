@@ -69,8 +69,8 @@ public static class SkredFactory
     {
         if (controller == null) return 0;
         return controller.Zones.Battlefield.GetCards()
-            .OfType<Card>()
-            .Count(c => c.HasSupertype(CardSupertype.Snow));
+            .OfType<Permanent>()
+            .Count(p => p.HasEffectiveSupertype(CardSupertype.Snow));
     }
 
     /// <summary>

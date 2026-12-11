@@ -87,12 +87,12 @@ public sealed class ImproviseAltCostProbe : IAlternativeCostProbe
         var printed = ManaCost.Parse(card.ManaCost ?? string.Empty);
         // CR 702.127 — improvise reduces ONLY generic pips. If the spell
         // has none, nothing to do.
-        if (printed.Generic <= 0) yield break;
+        if (printed.PlainGeneric <= 0) yield break;
 
         var pool = ImproviseAdditionalCost.AvailableArtifacts(caster);
         if (pool.Count == 0) yield break;
 
-        var max = Math.Min(printed.Generic, pool.Count);
+        var max = Math.Min(printed.PlainGeneric, pool.Count);
         var chosen = _chooser(pool, max);
         if (chosen == null || chosen.Count == 0) yield break;
 
@@ -163,7 +163,7 @@ public sealed class ImproviseAlternativeCost : IPaysPartOfTotalCost
 
     /// <summary>CR 702.127a — each tapped artifact pays for {1} of the total.</summary>
     public ManaCost PayPartOf(ManaCost total) =>
-        total.WithGeneric(total.Generic - Math.Min(AdditionalCost.ReductionAmount, total.Generic));
+        total.WithGeneric(total.Generic - Math.Min(AdditionalCost.ReductionAmount, total.PlainGeneric));
 
     public string Description =>
         $"Improvise — tap {AdditionalCost.ReductionAmount} artifact(s), pay {AlternativeManaCost}";
@@ -178,7 +178,7 @@ public sealed class ImproviseAlternativeCost : IPaysPartOfTotalCost
 
         // CR 702.127 — only generic pips reduce; colored portion is
         // preserved. Mirrors DelveAlternativeCost.ctor.
-        var reduction = Math.Min(AdditionalCost.ReductionAmount, printedCost.Generic);
+        var reduction = Math.Min(AdditionalCost.ReductionAmount, printedCost.PlainGeneric);
         AlternativeManaCost = printedCost.WithGeneric(printedCost.Generic - reduction);
     }
 

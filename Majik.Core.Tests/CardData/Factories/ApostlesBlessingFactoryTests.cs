@@ -20,8 +20,6 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// Covers:
 /// - Identity (name, type, cost, colour) + Phyrexian keyword marker.
 /// - <see cref="NamedCardFactory"/> dispatch.
-/// - <see cref="ApostlesBlessingFactory.PhyrexianAlternativeCost"/>:
-///   mana-only path = <c>{1}</c>, life cost = 2.
 /// - <see cref="SpellDefinition"/> shape: 1..1 target.
 /// - <see cref="ApostlesBlessingFactory.Resolve"/> on a creature target:
 ///   <see cref="ProtectionAbility"/> attached via the
@@ -52,12 +50,6 @@ public class ApostlesBlessingFactoryTests
         card.Abilities.OfType<KeywordAbility>()
             .Any(k => k.Keyword.Equals("Phyrexian", System.StringComparison.OrdinalIgnoreCase))
             .Should().BeTrue();
-    }
-    [Fact]
-    public void PhyrexianAlternativeCost_OneLifePip_TwoLife()
-    {
-        var alt = ApostlesBlessingFactory.PhyrexianAlternativeCost();
-        alt.LifeCost.Should().Be(2);
     }
 
     [Fact]

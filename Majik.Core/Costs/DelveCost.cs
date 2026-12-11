@@ -84,7 +84,7 @@ public sealed class DelveCost : IPaysPartOfTotal
 
         // CR 702.66 — delve only reduces generic mana, capped by the
         // generic count of the spell's printed cost.
-        if (Chosen.Count > printedCost.Generic) return false;
+        if (Chosen.Count > printedCost.PlainGeneric) return false;
 
         // Each chosen card must currently sit in the caster's graveyard
         // and be owned by the caster (CR 702.66 — "a card from your

@@ -25,10 +25,8 @@ namespace Majik.Core.CardData.Factories;
 /// - Instant card with printed mana cost <c>{1}{W}</c> (the mana-only
 ///   portion of the single phyrexian <c>{W/P}</c> pip). CR 107.4f —
 ///   each phyrexian pip may be paid with the matching colour OR 2 life.
-/// - Phyrexian alt cost (the {W/P} pip paid as 2 life):
-///   AlternativeManaCost = <c>{1}</c>, LifeCost = 2. Surfaced via
-///   <see cref="PhyrexianAlternativeCost"/> — mirrors
-///   <see cref="DismemberFactory.PhyrexianAlternativeCost"/>.
+/// - Phyrexian mana (CR 107.4f): each {W/P} is paid with its colour or 2 life, the
+///   player's choice as for any cost.
 /// - Structural Phyrexian mana marker via <see cref="KeywordAbility"/>
 ///   ("Phyrexian"), same shape as Dismember / Surgical Extraction.
 /// - <see cref="BuildSpellDefinition"/> wires a 1..1 "target artifact or
@@ -74,11 +72,6 @@ namespace Majik.Core.CardData.Factories;
 ///   path — same posture as <see cref="ColossusHammerFactory"/>'s
 ///   v1-only-creatures gate. A future
 ///   <c>Permanent.ActiveEffects</c> rollout will close this.
-/// - <b>Per-pip phyrexian selectivity</b>: the printed single phyrexian
-///   pip on Apostle's Blessing collapses to "pay {W}" XOR "pay 2 life",
-///   so the all-life path's
-///   <see cref="PhyrexianManaAlternativeCost"/> is sufficient. (No
-///   intermediate two-pip selectivity issue as on Dismember.)
 /// </summary>
 [CardName("Apostle's Blessing")]
 public static class ApostlesBlessingFactory
@@ -88,8 +81,7 @@ public static class ApostlesBlessingFactory
     /// <summary>
     /// The printed mana cost, Phyrexian pips kept (CR 107.4f): each is paid with
     /// mana of its colour or 2 life when the spell is cast (ManaPaymentResolver,
-    /// #3885). <see cref="PhyrexianAlternativeCost"/> is the all-life payment
-    /// as a separate cost, used only by unit tests.
+    /// #3885).
     /// </summary>
     public const string PrintedManaCost = "{1}{W/P}";
 
@@ -131,16 +123,6 @@ public static class ApostlesBlessingFactory
 
         return card;
     }
-
-    /// <summary>
-    /// Returns a <see cref="PhyrexianManaAlternativeCost"/> for the
-    /// single <c>{W/P}</c> pip: AlternativeManaCost = <c>{1}</c>,
-    /// LifeCost = 2 (one phyrexian pip = 2 life). Callers that want the
-    /// 2-life all-phyrexian cast supply this as <c>alternativeCost</c>
-    /// to <see cref="SpellCastFlow.CastAsync"/>.
-    /// </summary>
-    public static PhyrexianManaAlternativeCost PhyrexianAlternativeCost()
-        => PhyrexianManaAlternativeCost.ForPrintedCost(ManaCost.Parse("{1}{W/P}"));
 
     /// <summary>
     /// The live cast path's definition (<see cref="Majik.Core.CardData.NamedSpellDefinitions"/>):

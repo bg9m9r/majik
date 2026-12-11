@@ -70,7 +70,7 @@ public sealed class DelveAltCostProbe : IAlternativeCostProbe
         var printed = ManaCost.Parse(card.ManaCost ?? string.Empty);
         // CR 702.66 — delve reduces ONLY generic pips. If the spell has none,
         // nothing to do.
-        if (printed.Generic <= 0) yield break;
+        if (printed.PlainGeneric <= 0) yield break;
 
         // Graveyard pool excludes the spell itself (defensive — the spell is
         // in hand, but other code paths could route it through later).
@@ -79,7 +79,7 @@ public sealed class DelveAltCostProbe : IAlternativeCostProbe
             .ToList();
         if (yard.Count == 0) yield break;
 
-        var max = Math.Min(printed.Generic, yard.Count);
+        var max = Math.Min(printed.PlainGeneric, yard.Count);
         var chosen = _chooser(yard, max);
         if (chosen == null || chosen.Count == 0) yield break;
 

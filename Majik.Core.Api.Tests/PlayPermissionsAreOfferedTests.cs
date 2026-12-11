@@ -129,7 +129,7 @@ public class PlayPermissionsAreOfferedTests
         typeof(ExileColoredCardAlternativeCost), typeof(ExileTwoColoredCardsAlternativeCost),
         typeof(FlashAlternativeCost), typeof(FuseAlternativeCost), typeof(MiracleAlternativeCost),
         typeof(OverloadAlternativeCost), typeof(PayLifeIfControlSwampAlternativeCost),
-        typeof(PayManaIfThirteenCreaturesAlternativeCost), typeof(PhyrexianManaAlternativeCost),
+        typeof(PayManaIfThirteenCreaturesAlternativeCost),
         typeof(PitchAlternativeCost), typeof(PitchAndDiscardAlternativeCost), typeof(PrintedAlternativeCost),
         typeof(SpectacleAlternativeCost), typeof(SplitCardCastCost),
         typeof(SurgeAlternativeCost), typeof(SuspendAlternativeCost), typeof(ExileGreenMVXAlternativeCost),

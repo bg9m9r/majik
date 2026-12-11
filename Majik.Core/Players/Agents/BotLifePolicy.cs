@@ -106,7 +106,6 @@ public static class BotLifePolicy
 
     private static int AlternativeLife(PriorityAction.CastSpell c) => c.AlternativeCost switch
     {
-        PhyrexianManaAlternativeCost p => p.LifeCost,
         PayLifeIfControlSwampAlternativeCost s => s.LifeAmount,
         PrintedAlternativeCost printed => printed.Spec.Life,
         PayLifeEqualToManaValueAlternativeCost => PayLifeEqualToManaValueAlternativeCost.LifeAmountFor(c.Card),

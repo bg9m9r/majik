@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using FluentAssertions;
+using Majik.Core.CardData;
 using Majik.Core.Costs;
 using Majik.Core.Payments;
 using Majik.Core.Players;
@@ -71,12 +72,51 @@ public sealed class SnowIsNotGenericGuardTests
         reduced.ToBraceString().Should().Be("{S}{S}");
     }
 
+    /// <summary>#5227 — the parser once dropped {G/W/P}, so that part of the
+    /// cost was free. Every symbol a card of the pool prints in its mana cost
+    /// is kept and counts toward its mana value (CR 202.3).</summary>
     [Fact]
-    public void ThePhyrexianAlternativeCost_KeepsTheOtherSymbols()
+    public void EveryManaCostInThePool_KeepsEverySymbol()
     {
-        var alternative = PhyrexianManaAlternativeCost.ForPrintedCost(ManaCost.Parse("{1}{C}{S}{B/P}"));
+        var symbol = new Regex(@"\{[^}]+\}");
+        var costs = EmbeddedCardRepository.Shared.Search(q: null, implementedOnly: false, limit: int.MaxValue)
+            .SelectMany(row => (row.ManaCost ?? "").Split("//"))
+            .Select(text => text.Trim()).Where(text => text.Length > 0).Distinct().ToList();
 
-        alternative.AlternativeManaCost.ToBraceString().Should().Be("{1}{C}{S}");
+        costs.Should().Contain(text => text.Contains("/W/P}")).And.Contain(text => text.Contains("{S}"));
+        costs.Where(text => !Symbols(text).SequenceEqual(Symbols(ManaCost.Parse(text).ToBraceString())))
+            .Should().BeEmpty("a symbol the parser drops is not paid for");
+
+        IEnumerable<string> Symbols(string text) =>
+            symbol.Matches(text).Select(m => m.Value).Where(v => v != "{0}").Order(StringComparer.Ordinal);
+    }
+
+    /// <summary>CR 702.66a, 702.126a — delve and improvise pay generic mana
+    /// only, so they are never offered for {C} or {S}.</summary>
+    [Fact]
+    public void Delve_IsOfferedForTheGenericManaOnly()
+    {
+        using var game = new TestGame();
+        var yard = Enumerable.Range(0, 3).Select(_ => (Majik.Core.Cards.ICard)game.Place(game.Alice, "Forest", Majik.Core.Zones.ZoneType.Graveyard)).ToList();
+        var spell = game.Place(game.Alice, "Dismember", Majik.Core.Zones.ZoneType.Hand);
+        var cost = ManaCost.Parse("{1}{C}{S}{U}");
+
+        new DelveCost(spell, yard.Take(1).ToList()).CanPay(game.Alice, cost).Should().BeTrue();
+        new DelveCost(spell, yard.Take(2).ToList()).CanPay(game.Alice, cost).Should().BeFalse("{C} and {S} aren't generic mana");
+    }
+
+    [Fact]
+    public void EverySnowPermanentInThePool_IsASnowSource()
+    {
+        using var game = new TestGame();
+        var snow = EmbeddedCardRepository.Shared.Search(q: null, implementedOnly: false, limit: int.MaxValue)
+            .Where(row => row.TypeLine.Split("//")[0].Split('—')[0].Split(' ').Contains("Snow")
+                && !row.TypeLine.Contains("Instant") && !row.TypeLine.Contains("Sorcery"))
+            .Select(row => row.Name).ToList();
+
+        snow.Should().NotBeEmpty();
+        snow.Where(name => !Majik.Core.Mana.ManaUnit.IsSnowSource(game.Place(game.Alice, name)))
+            .Should().BeEmpty("a snow permanent's mana pays {S} (CR 107.4h, 205.4g)");
     }
 
     [Fact]

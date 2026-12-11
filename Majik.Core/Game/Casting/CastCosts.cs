@@ -188,17 +188,8 @@ internal static class CastCosts
             DiscardedThisTurnAlternativeCost discarded => concrete.PrintedDiscardedThisTurnCost is { } text
                 && discarded.AlternativeManaCost.Equals(ManaCost.Parse(text))
                 && game.TurnState?.DiscardsByPlayer(caster) > 0,
-            // CR 107.4f — the card's own Phyrexian symbols paid with life.
-            PhyrexianManaAlternativeCost phyrexian => IsPhyrexianPriceOf(concrete, phyrexian),
             _ => false,
         };
-    }
-
-    private static bool IsPhyrexianPriceOf(Card card, PhyrexianManaAlternativeCost proposed)
-    {
-        if (card.ManaCost?.Contains("/P", StringComparison.OrdinalIgnoreCase) != true) return false;
-        var own = PhyrexianManaAlternativeCost.ForPrintedCost(ManaCost.Parse(card.ManaCost));
-        return own.LifeCost == proposed.LifeCost && own.AlternativeManaCost.Equals(proposed.AlternativeManaCost);
     }
 
     // CR 118.8 — the optional additional costs a player may announce.

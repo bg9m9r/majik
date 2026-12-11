@@ -21,7 +21,7 @@ public static class SnowfallFactory
         card.AddAbility(new TappedForManaAbility(card, owner,
             static (_, production) => production.Source is Permanent land
                 && CurrentTypes.HasType(land, CardType.Land) && CurrentTypes.HasSubtype(land, CardSubtype.Island),
-            static (_, production) => production.Source is Permanent land && land.HasSupertype(CardSupertype.Snow)
+            static (_, production) => ManaUnit.IsSnowSource(production.Source)
                 ? SnowIslandOutputs : IslandOutputs,
             restriction: SpendRestriction.CumulativeUpkeepOnly));
         return card;

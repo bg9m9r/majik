@@ -275,21 +275,23 @@ public readonly record struct ManaCounts(int White, int Blue, int Black, int Red
             total[i] -= taken;
             wanted -= taken;
         }
-        // The generic part: mana that is not snow mana first, colorless first.
+        // The generic part: colorless mana first (a colour is worth more than
+        // snow), then the colours; of each, snow mana last.
         var generic = cost.PlainGeneric;
-        for (var pass = 0; pass < 2; pass++)
-        {
-            for (var i = 0; i < total.Length; i++)
-            {
-                var taken = Math.Min(generic, pass == 0 ? total[i] - snow[i] : total[i]);
-                total[i] -= taken;
-                snow[i] = Math.Min(snow[i], total[i]);
-                generic -= taken;
-            }
-        }
+        Take(total, snow, 0, snowToo: true);
+        for (var i = 1; i < total.Length; i++) Take(total, snow, i, snowToo: false);
+        for (var i = 1; i < total.Length; i++) Take(total, snow, i, snowToo: true);
         var left = new ManaCounts(total[1], total[2], total[3], total[4], total[5], total[0]);
         for (var i = 0; i < total.Length; i++) left = left.WithSnow(Types[i], snow[i]);
         return left;
+
+        void Take(Span<int> total, Span<int> snow, int type, bool snowToo)
+        {
+            var taken = Math.Min(generic, snowToo ? total[type] : total[type] - snow[type]);
+            total[type] -= taken;
+            snow[type] = Math.Min(snow[type], total[type]);
+            generic -= taken;
+        }
     }
 
     public override string ToString()

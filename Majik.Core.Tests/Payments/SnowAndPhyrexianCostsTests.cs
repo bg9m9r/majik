@@ -121,6 +121,49 @@ public class SnowAndPhyrexianCostsTests : IDisposable
         Alice.ManaPool.Units.Should().ContainSingle().Which.Snow.Should().BeTrue("a cost without {S} spends the other mana first");
     }
 
+    // A spend that says nothing keeps a colour before it keeps snow.
+    [Fact]
+    public async Task GenericCost_SpendsColorlessSnowMana_BeforeAColour()
+    {
+        var sheets = Lands("Scrying Sheets", 1)[0];
+        var forest = Lands("Forest", 1)[0];
+        TapForMana(sheets);
+        TapForMana(forest);
+        var ornament = _game.Place(Alice, "Expedition Map", ZoneType.Hand);
+
+        (await _game.CastAsync(Alice, ornament)).Should().BeTrue();
+
+        Alice.ManaPool.Units.Should().ContainSingle().Which.Color.Should().Be(ManaColor.Green);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SnowMana_IsWhatItsSourceWas_AsItMadeTheMana(bool snowWhenTapped)
+    {
+        var bastion = TappedPermanent("Frostwalk Bastion");
+        var land = Lands(snowWhenTapped ? "Snow-Covered Forest" : "Forest", 1)[0];
+        TapForMana(land);
+        TapForMana(Lands("Forest", 1)[0]);
+        _game.Services.Effects.Register(new SnowChange((Permanent)land, snow: !snowWhenTapped));
+        Majik.Core.Mana.ManaUnit.IsSnowSource(land).Should().Be(!snowWhenTapped, "the land has changed since");
+
+        (await _game.ActivateAsync(Alice, Ability(bastion))).Should().Be(snowWhenTapped, "CR 106.3, 107.4h");
+    }
+
+    private sealed class SnowChange(Permanent land, bool snow) : ContinuousEffect
+    {
+        public override Layer Layer => Layer.Type;
+        public override bool AppliesTo(Creature creature) => false;
+        public override bool AppliesTo(Permanent permanent) => ReferenceEquals(permanent, land);
+        public override void Apply(CreatureCharacteristics chars) => Apply((PermanentCharacteristics)chars);
+        public override void Apply(PermanentCharacteristics chars)
+        {
+            if (snow) chars.Supertypes.Add(Majik.Core.Cards.Types.CardSupertype.Snow);
+            else chars.Supertypes.Remove(Majik.Core.Cards.Types.CardSupertype.Snow);
+        }
+    }
+
     [Fact]
     public async Task SnowCreature_IsASnowSource()
     {
@@ -249,6 +292,24 @@ public class SnowAndPhyrexianCostsTests : IDisposable
         (await _game.ActivateAsync(Alice, Ability(eater))).Should().BeFalse("life is paid only if there is enough (CR 119.4)");
 
         Alice.LifeTotal.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task PhyrexianActivation_WithExactlyTwoLife_IsThePlayersToPay_NeverProposed()
+    {
+        var eater = _game.Place(Alice, "Immolating Souleater");
+        Alice.LoseLife(18);
+        PaymentAnswer? proposed = null;
+        _game.Script(Alice).QueueMana(r =>
+        {
+            r.AutoPayAvailable.Should().BeFalse("the engine never proposes the last life");
+            return proposed = PaymentAnswer.Of(r.PlanWith([], [ManaColor.Red]));
+        });
+
+        (await _game.ActivateAsync(Alice, Ability(eater))).Should().BeTrue("life equal to the life total can be paid (CR 119.4)");
+
+        proposed.Should().NotBeNull();
+        Alice.LifeTotal.Should().Be(0);
     }
 
     [Fact]
