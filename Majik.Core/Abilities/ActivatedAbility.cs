@@ -24,13 +24,6 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     // player's agent responds during ActivationPipeline
     // (_held, below: each as the object it was when chosen).
 
-    // GAP 2 (per-activation variable-X ledger) — the X chosen by the
-    // activating player's agent during ActivationPipeline / the TurnDriver
-    // dispatcher. Null = no {X} in cost / not yet chosen. Reset per activation
-    // (mirror the chosen targets) so a re-activation that doesn't choose X cannot
-    // reuse a stale value.
-    private int? _chosenX;
-
     // CR 601.2d / CR 119.4 — deferred divide-damage announcement for a
     // "deals N damage divided as you choose among …" ACTIVATED / loyalty
     // ability (the activated-ability analogue of the trigger path's
@@ -229,18 +222,10 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// </summary>
     public IReadOnlyList<IReadOnlyList<object>> ChosenTargets => _held.Chosen;
 
-    /// <summary>
-    /// GAP 2 — the X chosen by the activating player's agent for a variable-X
-    /// ({X}-cost) activated ability. Parallel to <see cref="ChosenTargets"/>:
-    /// populated by <see cref="SetChosenX"/> during activation
-    /// (<see cref="Majik.Core.Game.Activating.ActivationPipeline"/> + the live
-    /// <c>TurnDriver</c> dispatcher), then surfaced to resolution effects via
-    /// <see cref="ResolutionContext.ChosenX"/>. Null when the cost has no {X}
-    /// or the agent has not yet chosen — effects treat null as 0
-    /// (<c>ChosenX ?? 0</c>). Reset per activation so a stale value can't leak
-    /// into a later re-activation.
-    /// </summary>
-    public int? ChosenX => _chosenX;
+    /// <summary>The X announced for this activation on the stack (CR 602.2b).</summary>
+    public int? ChosenX { get; internal init; }
+
+    internal int MinimumX { get; init; }
 
     /// <summary>
     /// CR 601.2d / CR 119.4 — the "deals N damage divided as you choose among …"
@@ -516,6 +501,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
         {
             Label = Label,
             KeywordName = KeywordName,
+            MinimumX = MinimumX,
             ActivatedFrom = ActivatedFrom,
             OnceEachTurn = OnceEachTurn,
             TimesEachTurn = TimesEachTurn,
@@ -525,6 +511,45 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
             Definition = Definition,
         };
+
+    /// <summary>CR 707.10 — a copy has the original activation's choices and effects.</summary>
+    internal ActivatedAbility CopyOnStack(Player controller)
+    {
+        var copy = new ActivatedAbility(Source, controller, Targets, effects: Effects,
+            targetRequests: TargetRequests, damageDivision: DamageDivision)
+        {
+            ChosenX = ChosenX,
+            ActivatedFromId = ActivatedFromId,
+            SourceObject = SourceObject,
+            SourceTransformsWhenActivated = SourceTransformsWhenActivated,
+            CostSacrifice = CostSacrifice,
+            CostReturn = CostReturn,
+            GrantedFrom = GrantedFrom,
+            Label = Label,
+            KeywordName = KeywordName,
+            RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
+            _held = _held,
+            _chosenDamageDivision = _chosenDamageDivision,
+        };
+        return copy;
+    }
+
+    // Simulation stack entries carry choices and identity. As with simulated
+    // spells, do not carry effect closures that refer to live game objects.
+    internal ActivatedAbility SimulatedOnStack(object source, Player controller, IReadOnlyList<IReadOnlyList<object>> targets)
+    {
+        var copy = new ActivatedAbility(source, controller, Game.Activating.ActivationProposal.Wrapped(targets))
+        {
+            Id = Id,
+            ChosenX = ChosenX,
+            ActivatedFromId = ActivatedFromId,
+            SourceObject = SourceObject,
+            Label = Label,
+            KeywordName = KeywordName,
+        };
+        copy.SetChosenTargets(targets);
+        return copy;
+    }
 
     /// <summary>
     /// Store the targets chosen by the activating player's agent. Called by
@@ -542,8 +567,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// this ability holds now, for an activation that is reversed.</summary>
     internal Action RestoreChoicesAsNow()
     {
-        var (held, x, division) = (_held, _chosenX, _chosenDamageDivision);
-        return () => (_held, _chosenX, _chosenDamageDivision) = (held, x, division);
+        var (held, division) = (_held, _chosenDamageDivision);
+        return () => (_held, _chosenDamageDivision) = (held, division);
     }
 
     // CR 400.7 — each chosen target as the object it was when chosen.
@@ -561,18 +586,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// illegal it does not resolve; otherwise it acts on the legal ones only.
     /// </summary>
     private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game) =>
-        TargetEvaluator.Recheck(TargetRequests, _held, game, new TargetChooser(Controller, Source));
-
-    /// <summary>
-    /// GAP 2 — record the X chosen for this activation (CR 601.2e analogue for
-    /// activated abilities). Called by the activation flow after the agent's
-    /// <see cref="Players.Agents.IPlayerAgent.ChooseXAsync"/> response, before
-    /// mana payment. The {X} in the mana cost is expanded to X generic at
-    /// payment time (shared with the spell path via
-    /// <see cref="ValueObjects.ManaCost.AddGenericCost"/>); this value is what
-    /// the resolution effect reads.
-    /// </summary>
-    public void SetChosenX(int x) => _chosenX = x;
+        TargetEvaluator.Recheck(TargetRequests, _held, game, new TargetChooser(Controller, Source, X: ChosenX ?? 0));
 
     /// <summary>
     /// CR 601.2d / CR 119.4 — record the per-target damage division announced by
@@ -609,7 +623,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
         // context (CR 113.7) rather than capturing a specific permanent.
         var rc = ResolutionContext.For(
             Controller, agent, game, _held.Chosen, ct, source: Source as Cards.Permanent,
-            chosenX: _chosenX)
+            chosenX: ChosenX)
             with
             {
                 // CR 601.2d / CR 119.4 — thread the agent-announced per-target

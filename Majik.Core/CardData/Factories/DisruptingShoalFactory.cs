@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///   mana value) and a single 1..1 "target spell" <see cref="TargetRequest"/>.
 ///   On resolution the target's mana value is sampled (printed
 ///   <see cref="Card.ManaCostValue"/> + the target spell's own chosen
-///   <see cref="Card.PendingCastX"/>, CR 202.3) and the spell is countered iff
+///   cast X, CR 202.3) and the spell is countered iff
 ///   that value equals the declared X. A target whose mana value differs from X
 ///   is still a legal target ("if its mana value is X" is a condition of the
 ///   effect, not the target): nothing is countered and the spell stays on the stack.
@@ -144,8 +144,7 @@ public static class DisruptingShoalFactory
                         // CR 202.3 — sample mana value at resolution time
                         // (printed mv + the target's own chosen X). Mirrors
                         // Disdainful Stroke / Spell Snare.
-                        var castCard = spell.Card;
-                        var manaValue = Majik.Core.Rules.SpellManaValue.Of(castCard);
+                        var manaValue = Majik.Core.Rules.SpellManaValue.Of(spell);
 
                         // CR 608.2b — illegal target at resolution (mv != X) →
                         // effect does nothing for that target.

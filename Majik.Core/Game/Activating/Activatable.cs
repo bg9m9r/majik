@@ -30,6 +30,8 @@ internal abstract class Activatable
     /// <summary>The activation cost as printed (CR 602.1a).</summary>
     public abstract IReadOnlyList<ICost> Costs { get; }
 
+    public virtual int MinimumX => 0;
+
     public abstract IReadOnlyList<TargetRequest> TargetRequests { get; }
 
     public abstract DamageDivisionSpec? DamageDivision { get; }
@@ -43,8 +45,6 @@ internal abstract class Activatable
     public virtual void KeepChoices(ProposalJournal journal) { }
 
     public virtual void Chose(IReadOnlyList<IReadOnlyList<object>> targets) { }
-
-    public virtual void Announced(int x) { }
 
     public virtual void Divided(IReadOnlyList<DamageAllocation> division) { }
 
@@ -67,6 +67,8 @@ internal abstract class Activatable
         public override object Source => ability.Source;
 
         public override IReadOnlyList<ICost> Costs => ability.Costs;
+
+        public override int MinimumX => _concrete?.MinimumX ?? 0;
 
         public override IReadOnlyList<TargetRequest> TargetRequests =>
             _concrete?.TargetRequests ?? Array.Empty<TargetRequest>();
@@ -101,7 +103,6 @@ internal abstract class Activatable
             if (targets.Count > 0) _concrete?.SetChosenTargets(targets);
         }
 
-        public override void Announced(int x) => _concrete?.SetChosenX(x);
 
         public override void Divided(IReadOnlyList<DamageAllocation> division) =>
             _concrete?.SetChosenDamageDivision(division);
@@ -128,6 +129,7 @@ internal abstract class Activatable
             {
                 Label = _concrete?.Label,
                 KeywordName = _concrete?.KeywordName,
+                ChosenX = proposal.X,
             };
             // CR 701.27f — how often its source had transformed as it went on the stack.
             onStack.SourceTransformsWhenActivated = (ability.Source as Card)?.MdfcState?.TransformCount;
@@ -137,7 +139,6 @@ internal abstract class Activatable
             // CR 602.2b / 400.7 — the targets as the objects they were when
             // chosen, which was before the costs were paid.
             if (_concrete is { ChosenTargets.Count: > 0 }) onStack.KeepTargetsOf(_concrete);
-            if (_concrete?.ChosenX is { } x) onStack.SetChosenX(x);
             if (_concrete?.ChosenDamageDivision is { } division) onStack.SetChosenDamageDivision(division);
             onStack.SetActivatedFrom(ability.Id);
             if (_concrete?.GrantedFrom is { } grantedFrom) onStack.MarkGrantedFrom(grantedFrom);
@@ -196,6 +197,7 @@ internal abstract class Activatable
                 damageDivision: ability.DamageDivision)
             {
                 RaisedLoyaltyAsCost = ability.LoyaltyChange > 0,
+                ChosenX = proposal.X,
             };
             if (proposal.Targets.Count > 0) onStack.SetChosenTargets(proposal.Targets);
             if (proposal.Division is { } division) onStack.SetChosenDamageDivision(division);

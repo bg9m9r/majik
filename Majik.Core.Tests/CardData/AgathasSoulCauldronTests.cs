@@ -3325,7 +3325,7 @@ public class AgathasSoulCauldronTests
         // Resolve the re-homed sweep for X = 2 through the ability path so
         // ResolutionContext.Source = the bearer and the victim set is the
         // BEARER's. A live game over [alice, bob] supplies the sweep scope.
-        sweep.SetChosenX(2);
+        sweep = sweep.WithAnnouncedX(2);
         var game = new Majik.Core.Game.GameContext(
             self: alice,
             allPlayers: new[] { alice, bob },
@@ -3372,7 +3372,7 @@ public class AgathasSoulCauldronTests
         bus.Publish(new Majik.Core.Domain.DomainEvents.CombatDamageDealtEvent(
             hellkite, bob, amount: 3));
 
-        sweep.SetChosenX(2);
+        sweep = sweep.WithAnnouncedX(2);
         var game = new Majik.Core.Game.GameContext(
             self: alice,
             allPlayers: new[] { alice, bob },

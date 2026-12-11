@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///       subtype. Printed Land + Mountain + Swamp stays (CR 613.1c).
 ///     - Layer 7b (<see cref="LavaclawReachesBecomesPTEffect"/>) — set-base
 ///       P/T <c>X/X</c>, with the X sampled at resolution from the
-///       caller-supplied <paramref name="xValueProvider"/>. Same v1
+///       caller-supplied the announced X. Same v1
 ///       approximation Engineered Explosives / Pernicious Deed use: the
 ///       engine has no live per-activation X ledger, so X comes from a
 ///       wired provider (returns 0 on the single-arg shape-only path).
@@ -63,7 +63,7 @@ namespace Majik.Core.CardData.Factories;
 ///   colour-set primitive yet.
 /// - <b>Combat math through Compute</b>: same gap as every other manland.
 /// - <b>X-payment provenance</b>: the engine has no live X ledger;
-///   callers wire <paramref name="xValueProvider"/> to whatever signal
+///   callers wire the announced X to whatever signal
 ///   they have. Single-arg dispatcher path returns 0 (animated body is
 ///   0/0 — dies to SBAs immediately, matching the legal-but-pointless
 ///   X=0 activation).
@@ -80,7 +80,7 @@ public static class LavaclawReachesFactory
     /// xValueProvider defaults to <c>() => 0</c> (X = 0 at resolution).
     /// </summary>
     public static Land Create(Player owner) =>
-        Create(owner, effects: null, replacements: null, xValueProvider: null);
+        Create(owner, effects: null, replacements: null);
 
     /// <summary>
     /// Construct Lavaclaw Reaches.
@@ -90,14 +90,10 @@ public static class LavaclawReachesFactory
     /// Layer 7b registration of the animate ability. May be null.</param>
     /// <param name="replacements">Replacement bus for the always-enters-
     /// tapped restriction (CR 614.1c). May be null.</param>
-    /// <param name="xValueProvider">Callback supplying X at resolution
-    /// time. Mirrors Pernicious Deed / Engineered Explosives — the engine
-    /// has no live X-payment ledger yet. Null defaults to <c>() => 0</c>.</param>
     public static Land Create(
         Player owner,
         ContinuousEffectsService? effects,
-        ReplacementBus? replacements,
-        Func<int>? xValueProvider)
+        ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -145,7 +141,7 @@ public static class LavaclawReachesFactory
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 if (effectsInPlay == null) return; // no service wired — shape-only path
 
-                var x = xValueProvider?.Invoke() ?? 0;
+                var x = rc.ChosenX ?? 0;
 
                 // Layer 4 — add Creature + Elemental subtype. Printed
                 // Land + Mountain + Swamp stay.

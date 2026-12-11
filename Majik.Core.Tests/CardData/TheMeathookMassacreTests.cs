@@ -105,7 +105,6 @@ public class TheMeathookMassacreTests
             triggers: null);
 
         // Simulate SpellCastFlow stamping X=2 at cast time.
-        massacre.SetPendingCastX(2);
 
         // Place Massacre on the battlefield and resolve the ETB trigger.
         _alice.Zones.Battlefield.AddCard(massacre);
@@ -113,7 +112,7 @@ public class TheMeathookMassacreTests
 
         var triggers = massacre.Abilities.OfType<TriggeredAbility>().ToList();
         var etbTrigger = triggers.Single(t => t.Condition is EventTriggerCondition<CardMovedEvent>
-            && t.IsTriggered(new CardMovedEvent(massacre, ZoneType.Stack, ZoneType.Battlefield)));
+            && t.IsTriggered(new CardMovedEvent(massacre, ZoneType.Stack, ZoneType.Battlefield) { CastX = 2 }));
 
         // Resolve through a live game so the ETB sweep reads ALL players'
         // battlefields off the context (resolver-null bug-class fix).
@@ -125,9 +124,6 @@ public class TheMeathookMassacreTests
         giant.Power.Should().Be(1, "Hill Giant starts 3/3, gets -2/-2 ⇒ 1/1");
         giant.Toughness.Should().Be(1);
 
-        // PendingCastX consumed so a re-entry won't re-sweep.
-        massacre.PendingCastX.Should().BeNull(
-            "the ETB effect clears PendingCastX so blink/copy can't reuse it");
     }
 
     [Fact]

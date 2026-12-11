@@ -52,17 +52,12 @@ namespace Majik.Core.CardData.Factories;
 ///       on the animated body.
 ///     - Layer 7b (<see cref="Majik.Core.Effects.PtEffects.AnimatedBasePt"/>) — set-base
 ///       P/T <c>X/X</c>, with the X sampled at resolution from the
-///       caller-supplied <paramref name="xValueProvider"/>. Same posture as
+///       caller-supplied the announced X. Same posture as
 ///       <see cref="LavaclawReachesFactory"/> — the engine has no live
 ///       per-activation X ledger, so X comes from a wired provider.
 ///   Both effects carry <see cref="ContinuousEffect.ExpiresAtEndOfTurn"/>
 ///   = true so the cleanup-step expiry (CR 514.2) lifts the animation.
-/// - <b>"X can't be 0" rider (CR 107.1b)</b> — the sampled X is clamped to
-///   a minimum of 1 before being recorded as the animated body, mirroring
-///   the printed restriction that the activation is illegal at X = 0. The
-///   engine has no activation-time X validator yet, so the clamp enforces
-///   the only observable consequence (the body is never 0/0, so it never
-///   dies to the SBA for 0 toughness as a degenerate free activation).
+/// - <b>"X can't be 0"</b> is enforced when X is announced (CR 601.2b, 602.2b).
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Green colour identity of the animated form</b> — same gap as the
@@ -75,10 +70,6 @@ namespace Majik.Core.CardData.Factories;
 ///   upgrades to a <see cref="CreatureCharacteristics"/> row when Layer 4
 ///   grants <see cref="CardType.Creature"/>, the X/X doesn't surface for
 ///   combat resolution.
-/// - <b>X-payment provenance</b>: the engine has no live X ledger; callers
-///   wire <paramref name="xValueProvider"/> to whatever signal they have.
-///   Single-arg dispatcher path returns 0, which the "X can't be 0" clamp
-///   raises to a minimal 1/1 animated body.
 /// - <b>Activation gate / sorcery-speed</b>: none — the animate ability is
 ///   instant-speed per oracle, no restriction needed.
 /// </summary>
@@ -104,7 +95,7 @@ public static class LairOfTheHydraFactory
     /// This is the overload <see cref="NamedCardFactory"/> dispatches to.
     /// </summary>
     public static Land Create(Player owner) =>
-        Create(owner, effects: null, replacements: null, xValueProvider: null);
+        Create(owner, effects: null, replacements: null);
 
     /// <summary>
     /// Construct Lair of the Hydra.
@@ -117,15 +108,10 @@ public static class LairOfTheHydraFactory
     /// "enters tapped if you control two or more other lands" rider
     /// (CR 614.1c). May be null — the land enters untapped unconditionally
     /// in that posture.</param>
-    /// <param name="xValueProvider">Callback supplying X at resolution time.
-    /// Mirrors <see cref="LavaclawReachesFactory"/> — the engine has no live
-    /// X-payment ledger yet. Null defaults to <c>() =&gt; 0</c>; the sampled
-    /// value is clamped to <see cref="MinX"/> ("X can't be 0").</param>
     public static Land Create(
         Player owner,
         ContinuousEffectsService? effects,
-        ReplacementBus? replacements,
-        Func<int>? xValueProvider)
+        ReplacementBus? replacements)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -157,8 +143,7 @@ public static class LairOfTheHydraFactory
         //
         // CR 602 — ordinary activated ability (uses the stack). Cost =
         // {X}{G}. Resolution registers Layer 4 + Layer 7b continuous
-        // effects flagged ExpiresAtEndOfTurn. X is sampled from the wired
-        // provider and clamped to MinX (CR 107.1b — "X can't be 0").
+        // effects flagged ExpiresAtEndOfTurn. The activation enforces the printed minimum X.
         // ----------------------------------------------------------------
         var animateEffect = new Effect(
             $"{CardName}: becomes an X/X green Hydra creature until EOT (still a land)",
@@ -167,14 +152,7 @@ public static class LairOfTheHydraFactory
                 var effectsInPlay = ResolvingGame.Effects(ctx, effects);
                 if (effectsInPlay == null) return ValueTask.CompletedTask; // shape-only path
 
-                // GAP 2 — X comes from the per-activation ledger
-                // (ResolutionContext.ChosenX, threaded by ActivatedAbility.
-                // ResolveAsync). The xValueProvider closure is kept ONLY as an
-                // optional override for shape/unit tests; when supplied it wins,
-                // otherwise prod reads the chosen X (was always 0 before GAP 2).
-                // "X can't be 0" (CR 107.1b) clamps the body to a minimum 1/1.
-                var rawX = xValueProvider?.Invoke() ?? ctx.ChosenX ?? 0;
-                var x = Math.Max(MinX, rawX);
+                var x = ctx.ChosenX ?? 0;
 
                 // Layer 4 — add Creature type + Hydra subtype. No printed
                 // keywords on the animated body. Printed Land type stays
@@ -192,7 +170,7 @@ public static class LairOfTheHydraFactory
             source: land,
             controller: owner,
             costs: new ICost[] { new ManaCostCost("{X}{G}") },
-            effects: new IEffect[] { animateEffect }));
+            effects: new IEffect[] { animateEffect }) { MinimumX = MinX });
 
         return land;
     }

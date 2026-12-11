@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -106,7 +107,7 @@ public class KessigWolfRunFactoryTests
     {
         var effects = new ContinuousEffectsService();
         var land = KessigWolfRunFactory.Create(
-            _alice, effects: effects, xValueProvider: () => 3);
+            _alice, effects: effects);
         land.SetZone(ZoneType.Battlefield);
 
         var target = new Creature("Grizzly Bears", "", 2, 2, null, null)
@@ -119,7 +120,7 @@ public class KessigWolfRunFactoryTests
 
         var pump = KessigWolfRunFactory.GetPumpAbility(land);
         pump.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
-        pump.Resolve();
+        pump.WithAnnouncedX(3).Resolve();
 
         // +X/+0 (power-only) and a Trample grant, both registered on the target.
         GetRegisteredEffects(effects).PumpsUntilEndOfTurn()
@@ -147,7 +148,7 @@ public class KessigWolfRunFactoryTests
         // +0/+0 is recorded only as the trample grant; no power change.
         var effects = new ContinuousEffectsService();
         var land = KessigWolfRunFactory.Create(
-            _alice, effects: effects, xValueProvider: () => 0);
+            _alice, effects: effects);
         land.SetZone(ZoneType.Battlefield);
 
         var target = new Creature("Grizzly Bears", "", 2, 2, null, null)
@@ -160,7 +161,7 @@ public class KessigWolfRunFactoryTests
 
         var pump = KessigWolfRunFactory.GetPumpAbility(land);
         pump.SetChosenTargets(new IReadOnlyList<object>[] { new object[] { target } });
-        pump.Resolve();
+        pump.WithAnnouncedX(0).Resolve();
 
         var chars = effects.Compute(target);
         chars.Power.Should().Be(2, "X=0 → +0/+0, power unchanged");
@@ -171,12 +172,12 @@ public class KessigWolfRunFactoryTests
     public void PumpAbility_NoTarget_NoOp_DoesNotThrow()
     {
         var effects = new ContinuousEffectsService();
-        var land = KessigWolfRunFactory.Create(_alice, effects: effects, xValueProvider: () => 2);
+        var land = KessigWolfRunFactory.Create(_alice, effects: effects);
         land.SetZone(ZoneType.Battlefield);
 
         var pump = KessigWolfRunFactory.GetPumpAbility(land);
         // No chosen target — resolving must not throw and registers nothing.
-        var resolve = () => pump.Resolve();
+        var resolve = () => pump.WithAnnouncedX(2).Resolve();
         resolve.Should().NotThrow();
 
         GetRegisteredEffects(effects).PumpsUntilEndOfTurn()

@@ -1,0 +1,223 @@
+# Card<TAB>parameter<TAB>reason. Inventory from #4100. Rows only shrink; remove with the old factories (#4631).
+Adaptive Automaton	typeChooser	Legacy factory overload retained until #4631.
+Aether Channeler	mode	Legacy factory overload retained until #4631.
+Agatha's Soul Cauldron	allPlayersProvider	The effects-aware overload passes the game roster.
+Agatha's Soul Cauldron	oracleLookup	Legacy factory overload retained until #4631.
+Ajani, Caller of the Pride	minusThreeTargetResolver	Legacy factory overload retained until #4631.
+Ajani, Caller of the Pride	plusOneTargetResolver	Legacy factory overload retained until #4631.
+Amped Raptor	chooseSpell	Legacy factory overload retained until #4631.
+Amped Raptor	onEtbResolved	Legacy factory overload retained until #4631.
+Anointed Peacekeeper	nameSelector	Legacy factory overload retained until #4631.
+Archon of Cruelty	targetAgent	Legacy factory overload retained until #4631.
+Archon of Emeria	allPlayersResolver	Legacy factory overload retained until #4631.
+Ardent Plea	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Ardent Plea	onCascadeResolved	Legacy factory overload retained until #4631.
+Ardent Plea	willCast	Legacy factory overload retained until #4631.
+Atarka, World Render	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Augur of Bolas	choosePick	Legacy factory overload retained until #4631.
+Augur of Bolas	onEtbResolved	Legacy factory overload retained until #4631.
+Bane of Bala Ged	agentSelector	Legacy factory overload retained until #4631.
+Banner of Kinship	typeChooser	Legacy factory overload retained until #4631.
+Bellowing Crier	agent	Legacy factory overload retained until #4631.
+Bituminous Blast	onCascadeResolved	Legacy factory overload retained until #4631.
+Bituminous Blast	willCast	Legacy factory overload retained until #4631.
+Blood Artist	targetResolver	Legacy factory overload retained until #4631.
+Bloodbraid Elf	onCascadeResolved	Legacy factory overload retained until #4631.
+Bloodbraid Elf	willCast	Legacy factory overload retained until #4631.
+Bloodbraid Marauder	onCascadeResolved	Legacy factory overload retained until #4631.
+Bloodbraid Marauder	willCast	Legacy factory overload retained until #4631.
+Bloodrage Vampire	opponentResolver	The context build passes opponents from game services.
+Boromir, Warden of the Tower	allPlayersResolver	Legacy factory overload retained until #4631.
+Boromir, Warden of the Tower	ringBearerChooser	Legacy factory overload retained until #4631.
+Boseiju, Who Endures	opponentsResolver	Legacy factory overload retained until #4631.
+Brain Freeze	turnState	Legacy factory overload retained until #4631.
+Burglar Rat	opponentAgent	Legacy factory overload retained until #4631.
+Cabal Therapist	targetResolver	Legacy factory overload retained until #4631.
+Cackling Prowler	turnStateResolver	Legacy factory overload retained until #4631.
+Cathedral of War	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Cavern of Souls	typeChooser	Legacy factory overload retained until #4631.
+Chandra, Torch of Defiance	anyTargetResolver	Legacy factory overload retained until #4631.
+Chandra, Torch of Defiance	targetCreatureResolver	Legacy factory overload retained until #4631.
+Charming Prince	mode	Legacy factory overload retained until #4631.
+Chromatic Lantern	allPlayersProvider	Legacy factory overload retained until #4631.
+Cloud Key	typeChooser	Legacy factory overload retained until #4631.
+Coalition Relic	colorSelector	Legacy factory overload retained until #4631.
+Coldsteel Heart	chosenColor	Legacy factory overload retained until #4631.
+Conspiracy Theorist	payAndDiscard	Legacy factory overload retained until #4631.
+Creeping Chill	agent	Legacy factory overload retained until #4631.
+Crossroads Village	chosenColor	Legacy factory overload retained until #4631.
+Crumbling Vestige	colorPicker	Legacy factory overload retained until #4631.
+Damping Sphere	turnState	Legacy factory overload retained until #4631.
+Darksteel Reactor	opponents	Legacy factory overload retained until #4631.
+Defense Grid	activePlayer	Legacy factory overload retained until #4631.
+Demonic Dread	onCascadeResolved	Legacy factory overload retained until #4631.
+Demonic Dread	willCast	Legacy factory overload retained until #4631.
+Destiny Spinner	targetLandResolver	Legacy factory overload retained until #4631.
+Diamond Mare	chosenColor	Legacy factory overload retained until #4631.
+Drannith Magistrate	opponentResolver	Legacy factory overload retained until #4631.
+Dress Down	creaturePoolSource	Legacy factory overload retained until #4631.
+Dwynen, Gilt-Leaf Daen	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Eidolon of Rhetoric	allPlayersResolver	Legacy factory overload retained until #4631.
+Emperor of Bones	agent	Legacy factory overload retained until #4631.
+Empty the Warrens	turnState	Legacy factory overload retained until #4631.
+Emrakul, the Aeons Torn	agentSelector	Legacy factory overload retained until #4631.
+Enduring Vitality	allPlayersProvider	Legacy factory overload retained until #4631.
+Engineered Plague	typeChooser	Legacy factory overload retained until #4631.
+Esika's Chariot	copyTargetPicker	Legacy factory overload retained until #4631.
+Esper Sentinel	opponentAgentSelector	Legacy factory overload retained until #4631.
+Etali, Primal Storm	chooseSpells	Legacy factory overload retained until #4631.
+Etali, Primal Storm	onAttackResolved	Legacy factory overload retained until #4631.
+Ethersworn Canonist	allPlayersResolver	Legacy factory overload retained until #4631.
+Exotic Orchard	allPlayersResolver	Legacy factory overload retained until #4631.
+Fable of the Mirror-Breaker	rummageChoice	Legacy factory overload retained until #4631.
+Fable of the Mirror-Breaker // Reflection of Kiki-Jiki	rummageChoice	Legacy factory overload retained until #4631.
+Falkenrath Noble	targetResolver	Legacy factory overload retained until #4631.
+Fanatic of the Harrowing	agent	Legacy factory overload retained until #4631.
+Fellwar Stone	allPlayersResolver	Legacy factory overload retained until #4631.
+Fertile Ground	colorPicker	Legacy factory overload retained until #4631.
+Festering Mummy	agent	Legacy factory overload retained until #4631.
+Fury	distribute	Legacy factory overload retained until #4631.
+Galvanic Relay	turnState	Legacy factory overload retained until #4631.
+Glint-Nest Crane	choosePick	Legacy factory overload retained until #4631.
+Glint-Nest Crane	onEtbResolved	Legacy factory overload retained until #4631.
+Glissa Sunslayer	mode	Legacy factory overload retained until #4631.
+Goblin Piledriver	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Goblin Rabblemaster	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Goblin Wardriver	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Gorehorn Minotaurs	opponentResolver	The context build passes opponents from game services.
+Grapeshot	turnState	Legacy factory overload retained until #4631.
+Graveyard Trespasser	players	Legacy factory overload retained until #4631.
+Grist, the Hunger Tide	destroyTargetResolver	Legacy factory overload retained until #4631.
+Grist, the Hunger Tide	sacrificeResolver	Legacy factory overload retained until #4631.
+Grove of the Burnwillows	opponentResolver	Legacy factory overload retained until #4631.
+Hero of Bladehold	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Hivespine Wolverine	mode	Legacy factory overload retained until #4631.
+Hollow Marauder	opponentAgent	Legacy factory overload retained until #4631.
+Hollow One	turnState	Legacy factory overload retained until #4631.
+Honored Crop-Captain	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Ice-Fang Coatl	battlefieldSnowSource	Legacy factory overload retained until #4631.
+Ignoble Hierarch	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Inferno Titan	distribute	Legacy factory overload retained until #4631.
+Inti, Seneschal of the Sun	attackTargetResolver	Legacy factory overload retained until #4631.
+Inti, Seneschal of the Sun	mayDiscard	Legacy factory overload retained until #4631.
+Isochron Scepter	spellDefinitionLookup	Legacy factory overload retained until #4631.
+It That Betrays	agentSelector	Legacy factory overload retained until #4631.
+Izzet Staticaster	allCreaturesResolver	Legacy factory overload retained until #4631.
+Jace, the Mind Sculptor	targetCreatureResolver	Legacy factory overload retained until #4631.
+Jace, the Mind Sculptor	targetPlayerResolver	Legacy factory overload retained until #4631.
+Kaito, Bane of Nightmares	isControllersTurn	Legacy factory overload retained until #4631.
+Kaito, Bane of Nightmares	tapTargetResolver	Legacy factory overload retained until #4631.
+Karn Liberated	targetResolver	Legacy factory overload retained until #4631.
+Karn, the Great Creator	battlefieldResolver	Legacy factory overload retained until #4631.
+Karn, the Great Creator	wishSelector	Legacy factory overload retained until #4631.
+Kataki, War's Wage	membershipProvider	The effects-aware overload reads the game roster.
+Ketramose, the New Dawn	exileCardCount	Legacy factory overload retained until #4631.
+Ketramose, the New Dawn	isControllersTurn	Legacy factory overload retained until #4631.
+Knight of Autumn	mode	Legacy factory overload retained until #4631.
+Koth of the Hammer	targetMountainResolver	Legacy factory overload retained until #4631.
+Kozilek, Butcher of Truth	agentSelector	Legacy factory overload retained until #4631.
+Kroxa, Titan of Death's Hunger	opponentAgent	Legacy factory overload retained until #4631.
+Kutzil's Flanker	mode	Legacy factory overload retained until #4631.
+Laboratory Maniac	opponents	The context build passes the game roster.
+Legion Warboss	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Liliana of the Veil	agentSelector	Legacy factory overload retained until #4631.
+Liliana, the Last Hope	targetCreatureResolver	Legacy factory overload retained until #4631.
+Llanowar Loamspeaker	targetLandResolver	Legacy factory overload retained until #4631.
+Lotus Cobra	colorPicker	Legacy factory overload retained until #4631.
+Mana Crypt	coinLoses	Legacy factory overload retained until #4631.
+Marshal of the Lost	targetResolver	Legacy factory overload retained until #4631.
+Mask of Memory	discardPick	Legacy factory overload retained until #4631.
+Mask of Memory	mayDraw	Legacy factory overload retained until #4631.
+Metallic Mimic	typeChooser	Legacy factory overload retained until #4631.
+Mindslaver	mindControlSink	Legacy factory overload retained until #4631.
+Mirrex	colorPicker	Legacy factory overload retained until #4631.
+Mishra's Research Desk	agent	Legacy factory overload retained until #4631.
+Most Valuable Slayer	attackTargetResolver	Legacy factory overload retained until #4631.
+Mox Diamond	agentSelector	Legacy factory overload retained until #4631.
+Mystic Sanctuary	islandCountProvider	Factory-direct test of the Island count. Graveyard return is tracked in #4797.
+Nahiri, the Harbinger	targetResolver	Legacy factory overload retained until #4631.
+Narcomoeba	agent	Legacy factory overload retained until #4631.
+Narnam Renegade	turnStateResolver	Legacy factory overload retained until #4631.
+Narset, Parter of Veils	opponentResolver	Legacy factory overload retained until #4631.
+Necropede	agent	Legacy factory overload retained until #4631.
+Noble Hierarch	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Nykthos, Shrine to Nyx	chosenColor	Legacy factory overload retained until #4631.
+Oko, Thief of Crowns	battlefieldResolver	Legacy factory overload retained until #4631.
+Ovalchase Daredevil	agent	Legacy factory overload retained until #4631.
+Overlord of the Balemurk	returnSelector	Legacy factory overload retained until #4631.
+Painful Quandary	agentSelector	Legacy factory overload retained until #4631.
+Patchwork Banner	typeChooser	Legacy factory overload retained until #4631.
+Pawpatch Recruit	counterRecipientResolver	Legacy factory overload retained until #4631.
+Peculiar Lighthouse	allPlayersProvider	The context build passes the game roster.
+Phyrexian Revoker	nameSelector	Legacy factory overload retained until #4631.
+Pithing Needle	nameSelector	Legacy factory overload retained until #4631.
+Plague Engineer	typeChooser	Legacy factory overload retained until #4631.
+Plaguecrafter	agent	Legacy factory overload retained until #4631.
+Priest of Forgotten Gods	sacrificeAgent	Legacy factory overload retained until #4631.
+Primeval Titan	selector	Legacy factory overload retained until #4631.
+Prized Amalgam	registerAtBuild	The context build passes false and registers on the game route.
+Ral, Monsoon Mage // Ral, Leyline Prodigy	coinLoses	Legacy factory overload retained until #4631.
+Renegade Rallier	turnStateResolver	Legacy factory overload retained until #4631.
+Rotting Regisaur	agent	Legacy factory overload retained until #4631.
+Saheeli, Sublime Artificer	copySourceResolver	Legacy factory overload retained until #4631.
+Saheeli, Sublime Artificer	copyTargetResolver	Legacy factory overload retained until #4631.
+Sanctum Prelate	chosenNumber	Legacy factory overload retained until #4631.
+Sanguine Evangelist	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Scrapwork Mutt	agent	Legacy factory overload retained until #4631.
+Secluded Courtyard	typeChooser	Legacy factory overload retained until #4631.
+Sejiri Steppe	colorPicker	Legacy factory overload retained until #4631.
+Setessan Champion	agent	Legacy factory overload retained until #4631.
+Shardless Agent	onCascadeResolved	Legacy factory overload retained until #4631.
+Shardless Agent	willCast	Legacy factory overload retained until #4631.
+Shimmerdrift Vale	chosenColor	Legacy factory overload retained until #4631.
+Skullcap Snail	targetAgent	Legacy factory overload retained until #4631.
+Sliver Legion	allPlayersResolver	Legacy factory overload retained until #4631.
+Sneak Attack	agent	Legacy factory overload retained until #4631.
+Sorcerous Spyglass	nameSelector	Legacy factory overload retained until #4631.
+Sorin, Imperious Bloodlord	anyTargetResolver	Legacy factory overload retained until #4631.
+Sorin, Imperious Bloodlord	handVampireResolver	Legacy factory overload retained until #4631.
+Sorin, Imperious Bloodlord	ownCreatureResolver	Legacy factory overload retained until #4631.
+Sorin, Imperious Bloodlord	sacrificeVampireResolver	Legacy factory overload retained until #4631.
+Spell Queller	onExiledCardReleased	Legacy factory overload retained until #4631.
+Spirit of the Labyrinth	playerResolver	Legacy factory overload retained until #4631.
+Spiteful Prankster	isControllersTurn	Legacy factory overload retained until #4631.
+Spiteful Prankster	targetResolver	Legacy factory overload retained until #4631.
+Spymaster's Vault	turnState	Factory-direct test seam. The game reads turn history during resolution.
+Squee, Goblin Nabob	agent	Legacy factory overload retained until #4631.
+Stormscale Scion	turnState	Legacy factory overload retained until #4631.
+Sublime Archangel	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Subterranean Schooner	explorerPicker	Legacy factory overload retained until #4631.
+Suncleanser	mode	Legacy factory overload retained until #4631.
+Sundering Titan	allPlayers	Legacy factory overload retained until #4631.
+Sunken Citadel	chosenColor	Legacy factory overload retained until #4631.
+Sword of the Meek	agent	Legacy factory overload retained until #4631.
+Tasigur, the Golden Fang	allPlayersResolver	Legacy factory overload retained until #4631.
+Tasigur, the Golden Fang	opponentChooser	Legacy factory overload retained until #4631.
+Teferi, Time Raveler	opponentResolver	Legacy factory overload retained until #4631.
+Teferi, Time Raveler	targetResolver	The context build passes the game battlefield view.
+Temple of the Dragon Queen	chosenColor	Legacy factory overload retained until #4631.
+Temple of the Dragon Queen	revealedDragon	Legacy factory overload retained until #4631.
+Tendrils of Agony	turnState	Legacy factory overload retained until #4631.
+Tezzeret, Agent of Bolas	targetArtifactResolver	Legacy factory overload retained until #4631.
+Tezzeret, Agent of Bolas	targetPlayerResolver	Legacy factory overload retained until #4631.
+The Legend of Roku	colorChoice	Legacy factory overload retained until #4631.
+The Wandering Emperor	targetResolver	Legacy factory overload retained until #4631.
+Thieves' Guild Enforcer	allPlayersResolver	The effects-aware overload reads the game roster.
+Thought-Knot Seer	agentSelector	Legacy factory overload retained until #4631.
+Three Tree City	chosenColor	Legacy factory overload retained until #4631.
+Three Tree City	chosenCreatureType	Legacy factory overload retained until #4631.
+Ugin, Eye of the Storms	colouredPermanentResolver	Legacy factory overload retained until #4631.
+Ugin, the Spirit Dragon	anyTargetResolver	Legacy factory overload retained until #4631.
+Ulamog's Crusher	agentSelector	Legacy factory overload retained until #4631.
+Uncharted Haven	chosenColor	Legacy factory overload retained until #4631.
+Unclaimed Territory	typeChooser	Legacy factory overload retained until #4631.
+Utopia Sprawl	chosenColor	Legacy factory overload retained until #4631.
+Vengevine	agent	Legacy factory overload retained until #4631.
+Violent Outburst	onCascadeResolved	Legacy factory overload retained until #4631.
+Violent Outburst	willCast	Legacy factory overload retained until #4631.
+Vivien Reid	targetResolver	Legacy factory overload retained until #4631.
+Vivien, Champion of the Wilds	targetResolver	Legacy factory overload retained until #4631.
+Void Winnower	opponentResolver	Legacy factory overload retained until #4631.
+Werewolf Pack Leader	attackingCreaturesSource	Legacy factory overload retained until #4631.
+Witch Enchanter	opponents	Legacy factory overload retained until #4631.
+Yorion, Sky Nomad	pickPermanents	Legacy factory overload retained until #4631.

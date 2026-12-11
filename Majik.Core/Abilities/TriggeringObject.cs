@@ -43,4 +43,4 @@ public sealed record TriggeringAttack(Player? DefendingPlayer, object Attacked, 
 /// setter on <see cref="TriggeredAbility"/> and a property of the context.
 /// </summary>
 internal readonly record struct TriggerFiring(
-    Player? Player, TriggeringObject? Object, int? Amount, TriggeringAttack? Attack = null, Stack.IStackObject? TargetingEntry = null);
+    Player? Player, TriggeringObject? Object, int? Amount, TriggeringAttack? Attack = null, Stack.IStackObject? TargetingEntry = null, int? CastX = null);

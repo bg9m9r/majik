@@ -29,7 +29,7 @@ namespace Majik.Core.CardData.Factories;
 ///   On resolution, the chosen target (an <see cref="ISpell"/> on the stack
 ///   selected by the caller via <see cref="TriggeredAbility.SetChosenTargets"/>)
 ///   is validated: still on the stack, mana value ≤ 4 (CR 202.3b — includes
-///   the chosen X via <see cref="Card.PendingCastX"/>, matching Chalice of the
+///   the chosen X via cast X, matching Chalice of the
 ///   Void / Spell Snare). If legal, the spell is removed from the stack via
 ///   <see cref="OracleSpellBinder.RemoveFromStack"/> and the underlying card
 ///   is moved to its owner's <see cref="ZoneType.Exile"/> zone. The exiled
@@ -164,7 +164,7 @@ public static class SpellQuellerFactory
 
                 // CR 202.3b — mana value = printed + chosen X. Spell Snare
                 // / Chalice of the Void use the same shape.
-                var manaValue = Majik.Core.Rules.SpellManaValue.Of(targetCard);
+                var manaValue = Majik.Core.Rules.SpellManaValue.Of(spell);
                 if (manaValue > MaxTargetManaValue) return;
 
                 // CR 701.21 — exile is a zone change: the spell leaves the

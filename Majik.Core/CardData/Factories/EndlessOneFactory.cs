@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 ///   coloured pips).
 /// - <b>ETB +1/+1 counters trigger (CR 603.6a / CR 122.1g)</b>: on
 ///   entering the battlefield, places X <see cref="CounterType.PlusOnePlusOne"/>
-///   counters on Endless One. X is read from <see cref="Card.PendingCastX"/>,
+///   counters on Endless One. X is read from cast X,
 ///   stamped by <see cref="Majik.Core.Game.SpellCastFlow"/> at cast time
 ///   right after the caster's <c>ChooseXAsync</c>. The stamp is consumed
 ///   (cleared) so a later non-cast battlefield entry (blink, copy)

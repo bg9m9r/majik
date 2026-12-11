@@ -252,8 +252,7 @@ public class StackResolver
                 && CurrentTypes.HasSubtype(aura, Cards.Types.CardSubtype.Aura)
                 ? AuraEntry.AttachedTo(spell is Spells.Spell targeted ? targeted.ChosenTargets.FirstOrDefault() : aura.Enchanted)
                 : null;
-            await _zoneService.MoveCardAsync(card, card.Zone, destinationZone, ctx,
-                destinationZone == ZoneType.Battlefield ? spell.Controller : null, auraEntry: attachment)
+            await _zoneService.MoveResolvedSpellAsync(spell, destinationZone, ctx, attachment)
                 .ConfigureAwait(false);
         }
         else

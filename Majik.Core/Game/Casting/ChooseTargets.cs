@@ -29,7 +29,7 @@ internal sealed class ChooseTargets : ICastStage
             inProgress is null ? null : slots => inProgress.Targets = slots;
         var targets = await CollectTargetsAsync(
             proposal.Definition, proposal.Card, context.Game, context.Agent, proposal.Modes, ct, progress,
-            PayableTargets(proposal, context));
+            PayableTargets(proposal, context), proposal.X ?? 0);
         if (inProgress is not null) inProgress.Targets = targets.ToArray();
         return proposal with { Targets = targets };
     }
@@ -40,13 +40,13 @@ internal sealed class ChooseTargets : ICastStage
     public DryStep<CastProposal> DryRun(CastProposal proposal, CastDryContext context)
     {
         var (card, definition) = (proposal.Card, proposal.Definition);
-        if (Targeting.TargetFeasibility.HasLegalTargets(definition, context.Game, card)) return proposal;
+        if (Targeting.TargetFeasibility.HasLegalTargets(definition, context.Game, card, proposal.X)) return proposal;
         if (card is IGiftClause && card is Card { HasGiftPromised: false } gift)
         {
             gift.SetHasGiftPromised(true);
             try
             {
-                if (Targeting.TargetFeasibility.HasLegalTargets(definition, context.Game, card)) return proposal;
+                if (Targeting.TargetFeasibility.HasLegalTargets(definition, context.Game, card, proposal.X)) return proposal;
             }
             finally
             {
@@ -65,7 +65,7 @@ internal sealed class ChooseTargets : ICastStage
             || !TargetPricedCost.Applies(card, proposal.Definition)
             || proposal.Definition.TargetRequests[0].MaxTargets != 1) return null;
         var mana = new ManaAvailability(proposal.Payment!.Context);
-        var spend = CastSpend.For(card, proposal.Caster, proposal.Alternative);
+        var spend = CastSpend.For(card, proposal.Caster, proposal.Alternative, chosenX: proposal.X);
         return target => TargetPricedCost.With(card, [target], () => mana.CanPayWithAnySource(
             CostReduction.TotalCost(card, proposal.Caster, context.Game.AllPlayers, proposal.Alternative,
                 proposal.Additional, xValue: proposal.X),
@@ -98,7 +98,8 @@ internal sealed class ChooseTargets : ICastStage
         SpellDefinition definition, ICard card, GameContext ctx, IPlayerAgent agent,
         IReadOnlyList<int> chosenModes, CancellationToken ct,
         Action<IReadOnlyList<IReadOnlyList<object>>>? progress = null,
-        Func<object, bool>? payable = null)
+        Func<object, bool>? payable = null,
+        int announcedX = 0)
     {
         // CR 700.2d / CR 601.2c — mode-aware target collection for SPARSE
         // modal spells: the targeted modes are a SUBSET of the printed modes
@@ -147,7 +148,7 @@ internal sealed class ChooseTargets : ICastStage
                     new[] { request.AsChosenMode() },
                     card, ctx, agent, throwOnInsufficient: true, ct,
                     requirementOffset: request.MaxTargets > 0 ? sparseAsked++ : sparseAsked,
-                    requirementTotal: sparseTotal);
+                    requirementTotal: sparseTotal, announcedX: announcedX);
                 perModeSparse[slotIdx] = oneSlot.Count > 0 ? oneSlot[0] : Array.Empty<object>();
                 progress?.Invoke(perModeSparse.ToArray());
             }
@@ -189,7 +190,7 @@ internal sealed class ChooseTargets : ICastStage
                     new[] { definition.TargetRequests[i].AsChosenMode() },
                     card, ctx, agent, throwOnInsufficient: true, ct,
                     requirementOffset: definition.TargetRequests[i].MaxTargets > 0 ? alignedAsked++ : alignedAsked,
-                    requirementTotal: alignedTotal);
+                    requirementTotal: alignedTotal, announcedX: announcedX);
                 perMode.Add(oneSlot.Count > 0 ? oneSlot[0] : Array.Empty<object>());
                 progress?.Invoke(perMode.ToArray());
             }
@@ -212,7 +213,7 @@ internal sealed class ChooseTargets : ICastStage
             throwOnInsufficient: true,
             ct,
             progress,
-            payable: payable);
+            payable: payable, announcedX: announcedX);
 
         // CR 601.2f — stamp the freshly-picked targets onto the card so any
         // cost-reduction ability on the card itself can read them during cost

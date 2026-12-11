@@ -34,21 +34,15 @@ public class ActivatedAbilityChosenXTests
     }
 
     [Fact]
-    public void SetChosenX_SetGetRoundTrip()
+    public void DifferentActivationsKeepTheirOwnChoice()
     {
-        var ability = Build();
-        ability.SetChosenX(3);
-        ability.ChosenX.Should().Be(3);
-    }
+        var printed = Build();
+        var first = printed.WithAnnouncedX(3);
+        var second = printed.WithAnnouncedX(5);
 
-    [Fact]
-    public void SetChosenX_Overwrites_PerActivation()
-    {
-        var ability = Build();
-        ability.SetChosenX(3);
-        ability.SetChosenX(5);
-        ability.ChosenX.Should().Be(5,
-            "a fresh activation overwrites the previously chosen X");
+        printed.ChosenX.Should().BeNull();
+        first.ChosenX.Should().Be(3);
+        second.ChosenX.Should().Be(5);
     }
 
     [Fact]
@@ -62,8 +56,7 @@ public class ActivatedAbilityChosenXTests
             return System.Threading.Tasks.ValueTask.CompletedTask;
         });
         var ability = new ActivatedAbility(
-            source: src, controller: _alice, effects: new[] { effect });
-        ability.SetChosenX(4);
+            source: src, controller: _alice, effects: new[] { effect }) { ChosenX = 4 };
 
         await ability.ResolveAsync(agent: null, game: null);
 

@@ -23,17 +23,9 @@ namespace Majik.Core.Game;
 /// </summary>
 public static class SpellX
 {
-    /// <summary>
-    /// Implemented permanents with {X} in their cost whose X has no effect in
-    /// the engine yet: X is asked and paid, and nothing reads it. A bot pays
-    /// X = 0 for them. Exact and shrink-only (XCostClassTests).
-    /// <list type="bullet">
-    ///   <item>Engineered Explosives: sunburst (CR 702.44) counts no colours
-    ///   yet, so it enters with no charge counters whatever is paid (#4048).</item>
-    /// </list>
-    /// </summary>
+    /// <summary>Implemented permanents whose X has no effect yet (shrink-only).</summary>
     public static readonly IReadOnlySet<string> PermanentsWhoseXDoesNothing =
-        new HashSet<string>(StringComparer.Ordinal) { "Engineered Explosives" };
+        new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>Whether the caster announces X for this cast (CR 601.2b).</summary>
     public static bool IsAnnounced(SpellDefinition? definition, ManaCost costBeingPaid)
@@ -54,6 +46,6 @@ public static class SpellX
         // CR 107.3b — an alternative cost that includes X (a Shoal's "exile a
         // card with mana value X") declares X itself.
         if (alternativeCost is Majik.Core.Costs.IAlternativeCostWithX withX) return withX.X;
-        return definition is { HasVariableX: true } && ManaCost.Parse(card.ManaCost ?? "").HasX ? 0 : null;
+        return ManaCost.Parse(card.ManaCost ?? "").HasX ? 0 : null;
     }
 }

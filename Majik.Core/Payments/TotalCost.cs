@@ -122,7 +122,7 @@ public sealed record TotalCost
             ManaToPay = TotalCostPayments.Remaining(mana, parts),
             Additional = (additional ?? []).ToImmutableArray(),
             Alternative = alternative,
-            Spend = CastSpend.For(card, caster, alternative, parts),
+            Spend = CastSpend.For(card, caster, alternative, parts, chosenX: x),
             SpendAsAnyColor = spendAsAnyColor,
             Spell = card,
             What = card.Name,

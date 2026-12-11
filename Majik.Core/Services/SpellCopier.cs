@@ -155,6 +155,7 @@ public static class SpellCopier
             effects: spell.Effects)
         {
             IsCopy = true,
+            ChosenX = spell.ChosenX,
             CopiedAppearance = spell.CopiedAppearance ?? spell.Controller.Game?.ObserveCard?.Invoke(spell.Card, Zones.ZoneType.Stack),
             PermanentCopy = spell.IsCopy ? spell.PermanentCopy : (spell.Card is Cards.Permanent permanent
                 && !Cards.CurrentTypes.HasType(permanent, Cards.Types.CardType.Instant)
@@ -226,7 +227,7 @@ public static class SpellCopier
             // #4601 — the copy's candidates: the requirement's spec evaluated for
             // the copy's controller (TargetEvaluator, CR 115.4).
             IReadOnlyList<object> candidates = TargetEvaluator.Candidates(
-                request.Spec, asController, new TargetChooser(copy.Controller, copy.Card));
+                request.Spec, asController, new TargetChooser(copy.Controller, copy.Card, X: copy.ChosenX ?? 0));
             // CR 601.2c — "another target": not one chosen for the slot it differs from.
             if (request.DistinctFromRequest is { } other && other >= 0 && other < slots.Count)
                 candidates = candidates.Where(c => !slots[other].Any(t => ReferenceEquals(t, c))).ToList();

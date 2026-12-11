@@ -102,7 +102,7 @@ public sealed class ActivationInAGameTests : IDisposable
 
         (await _game.ActivateAsync(Alice, ability)).Should().BeTrue();
 
-        ability.ChosenX.Should().Be(3);
+        ability.ChosenX.Should().BeNull("the printed ability is reusable");
         ((ActivatedAbility)Stack.Top!).ChosenX.Should().Be(3);
         Alice.ManaPool.IsEmpty.Should().BeTrue("{1} and {3} for X");
     }

@@ -161,12 +161,12 @@ public class UginTheSpiritDragonFactoryTests
         _alice.Zones.Battlefield.AddCard(ugin);
         ugin.SetZone(ZoneType.Battlefield);
 
-        ugin.SetPendingCastX(3);
+
 
         var minusX = ugin.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == 0);
         // -X reads every battlefield off the live ResolutionContext.
-        ActivateWithContext(minusX, _alice, _alice, _bob);
+        ActivateVariableWithContext(minusX, 3, _alice, _alice, _bob);
 
         _bob.Zones.Exile.GetCards().Should().Contain(redGoblin);
         _bob.Zones.Exile.GetCards().Should().Contain(greenBeast);
@@ -179,7 +179,6 @@ public class UginTheSpiritDragonFactoryTests
         _bob.Zones.Battlefield.GetCards().Should().Contain(colourlessGolem);
 
         ugin.Loyalty.Should().Be(4, "7 - 3 = 4 (X loyalty paid inline by the effect)");
-        ugin.PendingCastX.Should().BeNull("PendingCastX is consumed and cleared on resolve");
     }
 
     [Fact]
@@ -201,11 +200,11 @@ public class UginTheSpiritDragonFactoryTests
         _alice.Zones.Battlefield.AddCard(ugin);
         ugin.SetZone(ZoneType.Battlefield);
 
-        ugin.SetPendingCastX(0);
+
 
         var minusX = ugin.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == 0);
-        ActivateWithContext(minusX, _alice, _alice, _bob);
+        ActivateVariableWithContext(minusX, 0, _alice, _alice, _bob);
 
         _bob.Zones.Battlefield.GetCards().Should().Contain(redOne,
             "X = 0 < mv 1 — red one-drop is not exiled");
@@ -316,11 +315,11 @@ public class UginTheSpiritDragonFactoryTests
         var ugin = (Planeswalker)NamedCardFactory.Create("Ugin, the Spirit Dragon", _alice);
         _alice.Zones.Battlefield.AddCard(ugin);
         ugin.SetZone(ZoneType.Battlefield);
-        ugin.SetPendingCastX(2);
+
 
         var minusX = ugin.Abilities.OfType<LoyaltyAbility>()
             .Single(a => a.LoyaltyChange == 0);
-        ActivateWithContext(minusX, _alice, _alice, _bob);
+        ActivateVariableWithContext(minusX, 2, _alice, _alice, _bob);
 
         _bob.Zones.Exile.GetCards().Should().Contain(redGoblin,
             "the prod single-arg build's -X reads players off rc.Game — no longer inert");
@@ -341,4 +340,12 @@ public class UginTheSpiritDragonFactoryTests
         card.Owner.Should().Be(_alice);
         card.Abilities.OfType<LoyaltyAbility>().Should().HaveCount(3);
     }
+
+    private static void ActivateVariableWithContext(LoyaltyAbility ability, int x, Player controller, params Player[] players)
+    {
+        ability.PayLoyaltyCost(x);
+        var activation = new ActivatedAbility(ability.Source, controller, effects: ability.Effects) { ChosenX = x };
+        Majik.Core.Tests.Helpers.ContextResolve.Resolve(activation, controller, players);
+    }
+
 }

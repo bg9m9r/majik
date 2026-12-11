@@ -136,7 +136,6 @@ internal sealed class ObjectState
 /// <see cref="Card"/> property of the same name.</summary>
 internal sealed class CastStamps
 {
-    public int? PendingCastX;
     public IReadOnlyList<ManaColor>? PendingCastColors;
     public IReadOnlyDictionary<ManaColor, int>? PendingCastColorCounts;
     public int TotalManaSpentThisCast;

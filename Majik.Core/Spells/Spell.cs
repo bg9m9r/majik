@@ -287,7 +287,7 @@ public class Spell : ISpell, IHoldsObjects
         // targetable by this spell (CR 115.4: hexproof, shroud, protection).
         var who = new Majik.Core.Targeting.TargetChooser(
             Controller, Card, SourceIsSpell: true,
-            X: Card is Majik.Core.Cards.Card own ? ObjectViews.Of(own, SourceObject).Cast.PendingCastX : null) { Self = this };
+            X: ChosenX ?? 0) { Self = this };
         game ??= _resolvingIn;
         if (RequestForTarget(index) is { } request)
             return Majik.Core.Targeting.TargetEvaluator.StillLegal(request.Spec, target, game, who) ? target : null;
@@ -537,6 +537,8 @@ public class Spell : ISpell, IHoldsObjects
     /// </summary>
     public bool IsCopy { get; set; }
 
+    public int? ChosenX { get; init; }
+
     // Rule 707.10f–g. Capture at copy time, while the announced face is still on the stack.
     internal Majik.Core.Effects.CopyEffects.Snapshot? PermanentCopy { get; init; }
     internal Majik.Core.Events.ICardObservation? CopiedAppearance { get; init; }
@@ -665,7 +667,7 @@ public class Spell : ISpell, IHoldsObjects
         // gates Converge (Prismatic Ending / Bring to Light, CR 202.2).
         var rc = ResolutionContext.For(
             Controller, agent, game, chosen, ct, sourceCard: Card)
-            with { SourceObject = SourceObject };
+            with { SourceObject = SourceObject, ChosenX = ChosenX };
 
         // Resolution logic (Rule 608) — await each effect in order.
         foreach (var effect in _effects)

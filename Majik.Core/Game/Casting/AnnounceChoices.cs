@@ -75,7 +75,6 @@ internal sealed class AnnounceChoices : ICastStage
 
         var x = proposal.FixedX
             ?? await PromptForXAsync(definition, card, caster, ctx, agent, alternative, additional, ct);
-        if (x is { } stamped && card is Card concrete) concrete.SetPendingCastX(stamped);
 
         // CR 119.4 — an additional cost sized by X ("pay X life") learns X now.
         foreach (var variable in additional.OfType<IVariableXAdditionalCost>())
@@ -111,10 +110,12 @@ internal sealed class AnnounceChoices : ICastStage
         if (WhyCantPay(additional, caster, card) is { } unpayable) return new(proposal, unpayable);
         if (WhyNoMode(definition, card, context.Game, out _) is { } modeless) return new(proposal, modeless);
         var least = CostReduction.LeastAllowedX(card, caster, alternative) ?? 0;
+        var cost = CostReduction.TotalCost(card, caster, context.Game.AllPlayers, alternative, additional);
         return proposal with
         {
             Additional = additional.ToImmutableList(),
-            X = (alternative as IAlternativeCostWithX)?.X ?? (least > 0 ? least : null),
+            X = proposal.FixedX ?? (alternative as IAlternativeCostWithX)?.X ?? (least > 0 ? least
+                : SpellX.IsAnnounced(definition, cost) ? null : SpellX.Unannounced(definition, card, alternative)),
         };
     }
 

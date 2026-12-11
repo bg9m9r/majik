@@ -54,7 +54,10 @@ internal sealed class BecomeCast : ICastStage
         }
 
         var spell = new Spells.Spell(card, caster,
-            effects: AppendCleanupEffects(effects, card, caster, alternative, additional));
+            effects: AppendCleanupEffects(effects, card, caster, alternative, additional))
+        {
+            ChosenX = proposal.X,
+        };
         // Fuse uses the mode selector internally to track the spell's halves.
         if (alternative is not SplitCardCastCost { Fused: true })
             spell.ModalPlay = ModalResolutionTrace.Capture(card, caster, definition.Modes.Count, proposal.Modes);

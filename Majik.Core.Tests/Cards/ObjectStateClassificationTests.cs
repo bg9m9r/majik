@@ -419,14 +419,12 @@ public class ObjectStateClassificationTests
         var bear = Bear();
         bear.SetZone(ZoneType.Hand);
         bear.SetZone(ZoneType.Graveyard);
-        bear.SetPendingCastX(3);
         bear.GrantRuntimeFlashback(ManaCost.Parse("{1}"));
         bear.GrantRuntimeEscape(ManaCost.Parse("{1}"), 3);
         bear.SetWasCast(true);
 
         bear.SetZone(ZoneType.Hand);
 
-        bear.PendingCastX.Should().BeNull();
         bear.RuntimeFlashbackCost.Should().BeNull();
         bear.RuntimeEscapeCost.Should().BeNull();
         bear.WasCast.Should().BeFalse();
@@ -448,7 +446,6 @@ public class ObjectStateClassificationTests
 
         alice.Zones.Exile.RemoveCard(bear);
         bear.SetZone(ZoneType.Stack);
-        bear.SetPendingCastX(2);
         bear.SetWasKicked(true);
         bear.SetZone(ZoneType.Exile);
         alice.Zones.Exile.AddCard(bear);
@@ -457,7 +454,6 @@ public class ObjectStateClassificationTests
         bear.IsExiledFaceDown.Should().BeTrue();
         bear.FaceDownExileLookers.Should().Equal(alice);
         bear.RuntimeExileCastAllowedCaster.Should().BeSameAs(alice);
-        bear.PendingCastX.Should().BeNull();
         bear.WasKicked.Should().BeFalse();
         ObjectViews.Of(bear, null).Cast.WasKicked.Should().BeFalse("the attempt never happened");
     }

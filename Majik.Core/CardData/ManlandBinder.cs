@@ -493,8 +493,8 @@ public static class ManlandBinder
                 return ValueTask.CompletedTask;
             }
 
-            var p = capturedIsX ? Math.Max(1, ctx.ChosenX ?? 0) : fixedPower;
-            var t = capturedIsX ? Math.Max(1, ctx.ChosenX ?? 0) : fixedToughness;
+            var p = capturedIsX ? ctx.ChosenX ?? 0 : fixedPower;
+            var t = capturedIsX ? ctx.ChosenX ?? 0 : fixedToughness;
 
             ResolvingGame.Effects(ctx, effects).Register(TypeEffects.Animation(
                 abilitySource,
@@ -562,7 +562,10 @@ public static class ManlandBinder
             source: land,
             controller: controller,
             costs: costs,
-            effects: new IEffect[] { animateEffect }));
+            effects: new IEffect[] { animateEffect })
+        {
+            MinimumX = capturedIsX && text.Contains("X can't be 0", StringComparison.Ordinal) ? 1 : 0,
+        });
 
         // Restless cycle attack trigger (non-targeted subset only).
         BindAttackTrigger(land, text, controller, effects, triggers);

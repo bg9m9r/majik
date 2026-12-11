@@ -10,7 +10,9 @@ namespace Majik.Core.Rules;
 /// </summary>
 public static class SpellManaValue
 {
-    public static int Of(ICard card) => With(card, (card as Card)?.PendingCastX ?? 0);
+    public static int Of(ICard card) => With(card, 0);
+
+    public static int Of(Spells.ISpell spell) => With(spell.Card, spell.ChosenX ?? 0);
 
     /// <summary>The mana value with X taken as <paramref name="x"/>, whatever
     /// the card still carries from an earlier cast.</summary>

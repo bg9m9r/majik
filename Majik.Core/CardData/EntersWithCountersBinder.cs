@@ -134,7 +134,7 @@ public static class EntersWithCountersBinder
                 replacements.Register(new EntersWithCountersReplacement(
                     card,
                     _ => kind,
-                    intent => intent.FromZone == ZoneType.Stack ? self?.PendingCastX ?? 0 : 0));
+                    intent => intent.CastX ?? 0));
                 bound = true;
                 continue;
             }

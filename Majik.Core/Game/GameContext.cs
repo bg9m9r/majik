@@ -92,6 +92,18 @@ public sealed class GameContext
     /// </summary>
     public Player? ActivatingPlayer { get; private set; }
 
+    private Func<int?>? _suggestedActivationX;
+
+    /// <summary>A payable X for the activation being announced, if this view is asking for X.</summary>
+    public int? SuggestedActivationX => _suggestedActivationX?.Invoke();
+
+    internal GameContext ForActivationX(Func<int?> suggest)
+    {
+        var view = (GameContext)MemberwiseClone();
+        view._suggestedActivationX = suggest;
+        return view;
+    }
+
     /// <summary>Marks <paramref name="activator"/> as announcing an activation
     /// until the returned scope is disposed (see <see cref="ActivatingPlayer"/>).</summary>
     /// <summary>CR 508.1 — the attack declaration <see cref="Self"/> is being

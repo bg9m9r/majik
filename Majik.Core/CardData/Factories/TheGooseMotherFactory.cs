@@ -47,7 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 ///   <item><b>ETB +1/+1 counters trigger (CR 603.6a / CR 122.1g)</b> — "The
 ///   Goose Mother enters with X +1/+1 counters on it." On entering the
-///   battlefield, reads X from <see cref="Card.PendingCastX"/> (stamped by
+///   battlefield, reads X from cast X (stamped by
 ///   <see cref="Majik.Core.Game.SpellCastFlow"/> right after the caster's
 ///   <c>ChooseXAsync</c>) and places that many +1/+1 counters via
 ///   <see cref="CountersService.Add"/> (so Hardened Scales / Doubling Season
@@ -59,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///   Mother enters, create half X Food tokens, rounded up." A SECOND ETB
 ///   trigger (distinct from the counters trigger — they are two separate
 ///   printed abilities). On resolve, reads the same X that was on
-///   <see cref="Card.PendingCastX"/> (snapshotted into a closure-local at
+///   cast X (snapshotted into a closure-local at
 ///   build time via a shared X-reader so trigger-ordering between the two
 ///   ETB abilities doesn't matter — see the <c>xAtEntry</c> note below) and
 ///   mints ceil(X / 2) Food tokens through <see cref="TokenFactory.CreateFood"/>.
@@ -97,7 +97,7 @@ namespace Majik.Core.CardData.Factories;
 /// <list type="bullet">
 ///   <item><b>X read from PendingCastX, snapshotted at first-fire</b>: both
 ///   ETB abilities read the same cast-time X. The counters trigger consumes
-///   (clears) <see cref="Card.PendingCastX"/>, so the Food trigger captures X
+///   (clears) cast X, so the Food trigger captures X
 ///   into a shared closure-local (<c>xAtEntry</c>) on whichever ETB ability
 ///   resolves first — independent of trigger ordering (CR 603.3b — the
 ///   controller orders simultaneous triggers, either order is correct here).</item>
@@ -207,14 +207,14 @@ public static class TheGooseMotherFactory
             rc =>
             {
                 // CR 400.7d / 608.2h — the X of the spell this Goose was.
-                var x = rc.SourceView(abilitySource).Cast.PendingCastX ?? 0;
+                var x = rc.ChosenX ?? 0;
                 var foodCount = (x + 1) / 2; // ceil(X / 2)
                 var controller = rc.You(abilitySource);
                 for (var i = 0; i < foodCount; i++)
                 {
                     TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zones));
                 }
-                if (!rc.SourceHasLeft(abilitySource)) abilitySource.ClearPendingCastX();
+
             });
 
         var foodTrigger = new TriggeredAbility(

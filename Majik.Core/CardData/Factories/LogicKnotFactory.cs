@@ -51,7 +51,7 @@ public static class LogicKnotFactory
 
     /// <summary>
     /// Printed mana cost. The {X} is collected at cast time and contributes
-    /// to MV via <see cref="Card.PendingCastX"/> / <see cref="ChosenSpellParams.X"/>.
+    /// to MV via cast X / <see cref="ChosenSpellParams.X"/>.
     /// </summary>
     public const string PrintedManaCost = "{X}{U}{U}";
 
@@ -69,7 +69,7 @@ public static class LogicKnotFactory
     /// Build the "counter target spell unless its controller pays {X}"
     /// SpellDefinition. X is read from <see cref="ChosenSpellParams.X"/>
     /// (preferred) and falls back to the card's
-    /// <see cref="Card.PendingCastX"/> for paths that hand-build the
+    /// cast X for paths that hand-build the
     /// params without the X field set.
     /// </summary>
     /// <param name="targetResolver">Resolves the raw target token chosen
@@ -104,11 +104,6 @@ public static class LogicKnotFactory
                         if (stack == null || resolved is not ISpell spell) return;
 
                         var x = xChoice;
-                        if (x == 0 && spell.Card is Card concrete
-                            && ObjectViews.Of(concrete, (spell as Majik.Core.Spells.Spell)?.SourceObject).Cast.PendingCastX is { } stamped)
-                        {
-                            x = stamped;
-                        }
 
                         var unlessCost = ManaCost.Zero.AddGenericCost(x);
 

@@ -6,14 +6,25 @@ namespace Majik.Core.Tests.Rules;
 /// <summary>
 /// #4118 — a spell's mana value on the stack counts each X as announced
 /// (CR 202.3e): {X}{X} with X = 1 is 2. It is computed in one place,
-/// <see cref="Majik.Core.Rules.SpellManaValue"/>. This scan fails on any other
-/// engine source that reads <c>PendingCastX</c> within four lines of a
-/// <c>.TotalValue</c> mana value: such code adds X once, whatever the number
-/// of X symbols.
+/// <see cref="Majik.Core.Rules.SpellManaValue"/>. A guard also bans the legacy
+/// card stamp and mutable activation setter.
 /// </summary>
 [Trait("Category", "Guard")]
 public sealed class SpellManaValueScanTests
 {
+    [Fact]
+    public void AnnouncedXCannotBeWrittenToACardOrPrintedAbility()
+    {
+        var core = CoreRoot();
+        var offenders = Directory.EnumerateFiles(core, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !Path.GetRelativePath(core, file).StartsWith("obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                && !Path.GetRelativePath(core, file).StartsWith("bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .Where(file => File.ReadLines(file).Any(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)
+                && (line.Contains("PendingCastX", StringComparison.Ordinal) || line.Contains("SetChosenX(", StringComparison.Ordinal))))
+            .Select(file => Path.GetRelativePath(core, file));
+        offenders.Should().BeEmpty("only a proposal or a stack object owns the announced choice");
+    }
+
     [Fact]
     public void OnlySpellManaValue_AddsTheAnnouncedXToAManaValue()
     {
@@ -27,9 +38,9 @@ public sealed class SpellManaValueScanTests
             var lines = File.ReadAllLines(file).Select(l => l.TrimStart().StartsWith("//", StringComparison.Ordinal) ? "" : l).ToArray();
             for (var i = 0; i < lines.Length; i++)
             {
-                if (!lines[i].Contains("PendingCastX", StringComparison.Ordinal)) continue;
-                var window = lines.Skip(Math.Max(0, i - 4)).Take(9);
-                if (window.Any(l => l.Contains(".TotalValue", StringComparison.Ordinal))) offenders.Add($"{rel}:{i + 1}");
+                if (lines[i].Contains("XSymbols", StringComparison.Ordinal)
+                    && lines[i].Contains(".TotalValue", StringComparison.Ordinal))
+                    offenders.Add($"{rel}:{i + 1}");
             }
         }
         offenders.Should().BeEmpty("a spell's mana value with X is SpellManaValue.Of (CR 202.3e)");

@@ -47,8 +47,7 @@ namespace Majik.Core.CardData.Factories;
 ///   creature" <see cref="TargetRequest"/>. On resolution it registers, against
 ///   the chosen creature's own <see cref="Creature.ActiveEffects"/>:
 ///     - A Layer 7c <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/> of <c>+X/+0</c>
-///       (power only — toughness is unchanged), where X is sampled from the
-///       wired <paramref name="xValueProvider"/> at resolution. X = 0 is a
+///       (power only — toughness is unchanged), using the announced X. X = 0 is a
 ///       legal activation (no "X can't be 0" rider on this card), in which case
 ///       the +0/+0 pump is a no-op for P/T but the trample grant still applies.
 ///     - A Layer 6 <see cref="AbilityEffects.GrantUntilEndOfTurn"/> granting
@@ -60,12 +59,6 @@ namespace Majik.Core.CardData.Factories;
 ///   documented no-op (no throw). Same defence-in-depth posture as
 ///   <see cref="BlinkmothNexusFactory"/>.
 ///
-/// ## Deferred (v1 gaps)
-/// - <b>X-payment provenance</b>: the engine has no live per-activation X
-///   ledger, so X comes from a caller-wired <paramref name="xValueProvider"/>
-///   (same posture as <see cref="LairOfTheHydraFactory"/> /
-///   <see cref="LavaclawReachesFactory"/>). The single-arg dispatcher path
-///   defaults X to 0 — a legal activation that still grants trample.
 /// </summary>
 [CardName("Kessig Wolf Run")]
 public static class KessigWolfRunFactory
@@ -89,7 +82,7 @@ public static class KessigWolfRunFactory
     /// dispatches to.
     /// </summary>
     public static Land Create(Player owner) =>
-        Create(owner, effects: null, xValueProvider: null);
+        Create(owner, effects: null);
 
     /// <summary>
     /// Construct Kessig Wolf Run.
@@ -99,13 +92,9 @@ public static class KessigWolfRunFactory
     /// itself (it registers against the chosen target creature's own
     /// <see cref="Creature.ActiveEffects"/>), but accepted for parity with the
     /// utility-land family and forward-compatibility. May be null.</param>
-    /// <param name="xValueProvider">Callback supplying X at resolution time.
-    /// Mirrors <see cref="LairOfTheHydraFactory"/> — the engine has no live
-    /// X-payment ledger yet. Null defaults to <c>() =&gt; 0</c>.</param>
     public static Land Create(
         Player owner,
-        ContinuousEffectsService? effects,
-        Func<int>? xValueProvider)
+        ContinuousEffectsService? effects)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -125,17 +114,14 @@ public static class KessigWolfRunFactory
         // Layer 6 Trample grant on the chosen creature, both flagged
         // ExpiresAtEndOfTurn (CR 514.2). X is sampled from the wired provider.
         // ----------------------------------------------------------------
-        ActivatedAbility? pumpAbility = null;
-        var pumpEffect = new Effect(
+        var pumpEffect = Effect.WithContext(
             $"{CardName}: target creature gets +X/+0 and gains trample until end of turn",
-            () =>
+            ctx =>
             {
-                if (pumpAbility == null) return;
-                if (pumpAbility.ChosenTargets.Count == 0) return;
-                if (pumpAbility.ChosenTargets[0].Count == 0) return;
+                if (ctx.ChosenTargets is not [[Permanent creature]]) return;
 
                 // CR 608.2b — non-Creature / illegal target → no-op.
-                if (pumpAbility.ChosenTargets[0][0] is not Permanent creature || !creature.IsEffectivelyCreature()) return;
+                if (!creature.IsEffectivelyCreature()) return;
 
                 // Defence-in-depth: target left the battlefield → no-op.
                 if (creature.Zone != ZoneType.Battlefield) return;
@@ -147,7 +133,7 @@ public static class KessigWolfRunFactory
                 // X sampled at resolution. X = 0 is legal (no "X can't be 0"
                 // rider); the +0/+0 pump is then a P/T no-op while trample is
                 // still granted below.
-                var x = Math.Max(0, xValueProvider?.Invoke() ?? 0);
+                var x = ctx.ChosenX ?? 0;
 
                 // Layer 7c — +X/+0 (power only). CR 613.7c.
                 if (x > 0)
@@ -161,7 +147,7 @@ public static class KessigWolfRunFactory
                     AbilityEffects.GrantUntilEndOfTurn(creature, GrantedTrample));
             });
 
-        pumpAbility = new ActivatedAbility(
+        var pumpAbility = new ActivatedAbility(
             source: land,
             controller: owner,
             costs: new ICost[]

@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
@@ -285,11 +286,9 @@ public class Stack
     /// (InstanceId → cloned ICard) and <paramref name="playerMap"/> (original
     /// Player → cloned Player) to redirect source-card and target references.
     ///
-    /// Only <see cref="Majik.Core.Spells.Spell"/> stack objects are cloned;
-    /// <see cref="Majik.Core.Abilities.ActivatedAbility"/> and
-    /// <see cref="Majik.Core.Abilities.TriggeredAbility"/> carry effect closures
-    /// that captured the original game state and cannot be safely remapped —
-    /// those objects are silently dropped from the cloned stack.
+    /// Spells and activations with announced X retain their stack identity and
+    /// choices. The simulation omits live effect closures and other abilities
+    /// whose closures cannot be safely remapped.
     ///
     /// LIFO order is preserved: the object that was on top of <paramref name="src"/>
     /// is also on top of the returned stack.
@@ -316,6 +315,17 @@ public class Stack
         // bottom ends up at the bottom and the original top ends up on top.
         foreach (var obj in src.GetAll())
         {
+            if (obj is ActivatedAbility { ChosenX: not null } activation)
+            {
+                var mappedController = playerMap.GetValueOrDefault(activation.Controller, activation.Controller);
+                var mappedTargets = activation.ChosenTargets.Select(slot =>
+                    (IReadOnlyList<object>)slot.Select(raw => RemapRawTarget(raw, Copied, playerMap, spells, Own)).ToArray()).ToArray();
+                var mapped = activation.SimulatedOnStack(Own(activation.Source), mappedController, mappedTargets);
+                spells[activation] = mapped;
+                clone._objects.Push(mapped);
+                clone._entryIds.Push(mapped.Id);
+                continue;
+            }
             if (obj is not Majik.Core.Spells.Spell spell)
             {
                 // Activated/triggered abilities carry captured closures over
@@ -334,10 +344,8 @@ public class Stack
 
             // Remap targets: for each ITarget, rebuild a new Target pointing
             // at the cloned object: a player, a permanent, a card, a spell
-            // below this one. An ability on the stack is not copied onto the
-            // copy's stack (above), so a spell that targets one targets the
-            // copy's own object for it, which is on no stack: in the copy that
-            // spell has an illegal target.
+            // below this one. A spell targeting an omitted ability has an
+            // illegal target in the copy.
             var remappedTargets = spell.Targets
                 .Select(t => RemapTarget(t, Copied, playerMap, spells, Own))
                 .ToList();
@@ -345,7 +353,7 @@ public class Stack
             var clonedSpell = new Majik.Core.Spells.Spell(
                 card: clonedCard,
                 controller: clonedController,
-                targets: remappedTargets);
+                targets: remappedTargets) { ChosenX = spell.ChosenX };
 
             clonedSpell.SourceObject = spell.SourceObject;
 
