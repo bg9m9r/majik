@@ -282,6 +282,66 @@ public sealed class CombatDamageAssignmentInAGameTests
         damageDealt.Should().BeTrue();
     }
 
+    [Fact]
+    public async Task RevisionShowsAChangedDivisionEvenWhenItBecomesForced()
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: ["Craw Wurm", "Rumbling Baloth", "Memnite"]),
+            new Seat(Battlefield: ["Palace Guard", "Knight of Sorrows"]));
+        Permanent Find(string name, bool defending = false) =>
+            (Permanent)table.In(defending ? table.Bob : table.Alice, ZoneType.Battlefield, name);
+        var wurm = Find("Craw Wurm");
+        var baloth = Find("Rumbling Baloth");
+        var memnite = Find("Memnite");
+        var guard = Find("Palace Guard", defending: true);
+        var knight = Find("Knight of Sorrows", defending: true);
+        EffectDef.GrantKeywords.GrantTo(wurm, "trample");
+        EffectDef.GrantKeywords.GrantTo(memnite, "trample");
+        table.AttackAnswer = _ => new DeclareAttackersCommand([
+            new(wurm.InstanceId, table.Bob.Id), new(baloth.InstanceId, table.Bob.Id), new(memnite.InstanceId, table.Bob.Id),
+        ]);
+        table.Blocks.Add((guard.InstanceId, wurm.InstanceId));
+        table.Blocks.Add((knight.InstanceId, memnite.InstanceId));
+        // #5571: both blockers can also block the Baloth.
+        table.Facade.EventBus.Subscribe<BlockersDeclaredEvent>(_ =>
+        {
+            LiveAttack.Block(guard, baloth);
+            LiveAttack.Block(knight, baloth);
+        });
+
+        var wurmPrompts = new List<PromptDto>();
+        var balothPrompts = new List<PromptDto>();
+        var memnitePrompts = new List<PromptDto>();
+        table.DivisionAnswer = p => p.DamageDivisionView?.SourceCardName switch
+        {
+            "Craw Wurm" => Divide(wurmPrompts, ("Bob", 6))(p),
+            "Rumbling Baloth" => Divide(balothPrompts, (balothPrompts.Count == 0 ? knight.Name : guard.Name, 4))(p),
+            "Memnite" => Divide(memnitePrompts, (memnitePrompts.Count == 0 ? "Bob" : knight.Name, 1))(p),
+            _ => null,
+        };
+
+        await table.RunAsync(_ => null, maxTurns: 1);
+
+        table.Problems.Should().BeEmpty();
+        memnitePrompts.Should().HaveCount(2, "moving the Baloth's damage changes Memnite's previous answer");
+        memnitePrompts[1].PlayerId.Should().Be(table.Alice.Id);
+        memnitePrompts[1].Label.Should().Contain("Revise");
+        memnitePrompts[1].DamageDivisionView!.Targets.Single(t => t.TargetId == knight.InstanceId)
+            .Should().Match<DamageDivisionTargetDto>(t => t.MinimumAmount == 1 && t.SuggestedAmount == 1);
+        table.Bob.LifeTotal.Should().Be(14);
+    }
+
+    [Fact]
+    public async Task LosingFirstStrikeInTheFirstDamageStepDoesNotGiveASecondAssignment()
+    {
+        var (table, damage) = await Fight(["Striking Sliver", "Horned Sliver"], ["White Knight"],
+            OneBlock("White Knight", "Striking Sliver"));
+
+        table.Alice.Zones.Graveyard.GetCards().Should().Contain(c => c.Name == "Striking Sliver");
+        damage.Where(d => d.Source == "Horned Sliver").Should().ContainSingle()
+            .Which.Amount.Should().Be(2);
+        table.Bob.LifeTotal.Should().Be(18);
+    }
+
     private static Func<LiveTable, IEnumerable<(Guid, Guid)>> Blocks(string attacker, params string[] blockers) =>
         t =>
         {

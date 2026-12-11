@@ -199,7 +199,7 @@ public static class CombatDamageAssignment
     {
         var amounts = new IReadOnlyList<int>?[choices.Count];
         for (var i = 0; i < choices.Count; i++)
-            amounts[i] = await AskDivisionAsync(choices, amounts, i, conditional: true, note: null, ct).ConfigureAwait(false);
+            amounts[i] = await AskDivisionAsync(choices, amounts, i, note: null, ct).ConfigureAwait(false);
 
         // CR 510.1e — if the completed assignment falls short of lethal,
         // reopen the choices of the player who made the invalid assignment.
@@ -216,10 +216,10 @@ public static class CombatDamageAssignment
                 retries[player] = attempts + 1;
                 var reopen = Enumerable.Range(0, choices.Count)
                     .Where(i => AssigningSeat(choices[i].Choice) == player).ToArray();
+                var previous = amounts.ToArray();
                 foreach (var i in reopen) amounts[i] = null;
                 foreach (var i in reopen)
-                    amounts[i] = await AskDivisionAsync(choices, amounts, i,
-                        conditional: true, note, ct).ConfigureAwait(false);
+                    amounts[i] = await AskDivisionAsync(choices, amounts, i, note, ct, previous[i]).ConfigureAwait(false);
             }
             else
             {
@@ -272,13 +272,13 @@ public static class CombatDamageAssignment
 
     private static async Task<IReadOnlyList<int>> AskDivisionAsync(
         IReadOnlyList<PendingDivision> choices, IReadOnlyList<int>?[] amounts, int index,
-        bool conditional, string? note, CancellationToken ct)
+        string? note, CancellationToken ct, IReadOnlyList<int>? previous = null)
     {
         var (choice, chooser) = choices[index];
         if (choice.Trample && choice.Recipients.Count > 1)
         {
             var certain = WithOtherDamage(choices, amounts, index, includePossible: false);
-            var possible = conditional ? WithOtherDamage(choices, amounts, index, includePossible: true) : certain;
+            var possible = WithOtherDamage(choices, amounts, index, includePossible: true);
             // Later choices can supply lethal damage. Offer that possibility
             // with a default division based on known damage.
             if (!possible.Recipients.SequenceEqual(certain.Recipients))
@@ -291,7 +291,7 @@ public static class CombatDamageAssignment
                 choice = certain;
             }
         }
-        return await DivideAsync(note is null ? choice : choice with { PromptNote = note }, chooser, ct).ConfigureAwait(false);
+        return await DivideAsync(note is null ? choice : choice with { PromptNote = note }, chooser, ct, previous).ConfigureAwait(false);
     }
 
     private static (int Index, string Note)? InvalidTrample(
@@ -498,9 +498,12 @@ public static class CombatDamageAssignment
         }, ct);
 
     private static async Task<IReadOnlyList<int>> DivideAsync(
-        CombatDamageChoice choice, CombatDamageChooser? chooser, CancellationToken ct)
+        CombatDamageChoice choice, CombatDamageChooser? chooser, CancellationToken ct, IReadOnlyList<int>? previous = null)
     {
-        if (chooser is not null && (HasChoice(choice) || choice.KeepsStepLegal is not null))
+        // A revision can turn the player's earlier split into a different, forced one.
+        // Show the changed assignment before the step deals damage.
+        if (chooser is not null && (HasChoice(choice) || choice.KeepsStepLegal is not null
+            || previous is not null && !previous.SequenceEqual(DefaultDivision(choice))))
         {
             var answer = await chooser(choice, ct).ConfigureAwait(false);
             if (choice.KeepsStepLegal is null || IsLegal(choice, answer)) return answer;

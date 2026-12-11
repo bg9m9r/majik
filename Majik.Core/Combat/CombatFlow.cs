@@ -210,18 +210,22 @@ public sealed class CombatFlow
 
         // CR 510.4 — two combat damage steps when an attacking or blocking
         // creature has first strike or double strike as the first one begins.
-        var hasFirstOrDoubleStrike = combat.AttackingOrBlocking().Any(CombatAbilities.HasFirstOrDoubleStrike);
+        HashSet<ObjectRef>? firstStrikers = null;
+        foreach (var creature in combat.AttackingOrBlocking())
+            if (CombatAbilities.HasFirstOrDoubleStrike(creature))
+                (firstStrikers ??= []).Add(creature.Ref);
 
-        if (hasFirstOrDoubleStrike)
+        if (firstStrikers is not null)
         {
-            await AssignAndDealDamage(combat, DamageStep.FirstStrike, agents, ctx, ct);
+            await AssignAndDealDamage(combat, c => firstStrikers.Contains(c.Ref), agents, ctx, ct);
             await CleanupAfterDamageAsync(game);
-            await AssignAndDealDamage(combat, DamageStep.Regular, agents, ctx, ct);
+            // CR 510.4 checks first-step eligibility as that step began, and double strike now.
+            await AssignAndDealDamage(combat, c => !firstStrikers.Contains(c.Ref) || CombatAbilities.HasDoubleStrike(c), agents, ctx, ct);
             await CleanupAfterDamageAsync(game);
         }
         else
         {
-            await AssignAndDealDamage(combat, DamageStep.SingleStep, agents, ctx, ct);
+            await AssignAndDealDamage(combat, static _ => true, agents, ctx, ct);
             await CleanupAfterDamageAsync(game);
         }
 
@@ -246,8 +250,6 @@ public sealed class CombatFlow
         game.EndCombat();
     }
 
-    private enum DamageStep { SingleStep, FirstStrike, Regular }
-
     /// <summary>
     /// #4125 — CR 510.1, 510.2: every attacking and blocking creature's
     /// combat damage for the step is assigned first, from the creatures as
@@ -256,7 +258,7 @@ public sealed class CombatFlow
     /// </summary>
     private async Task AssignAndDealDamage(
         CombatState combat,
-        DamageStep step,
+        Func<Permanent, bool> dealsDamage,
         IReadOnlyDictionary<Player, IPlayerAgent> agents,
         GameContext ctx,
         CancellationToken ct)
@@ -287,7 +289,7 @@ public sealed class CombatFlow
                 Majik.Core.Decisions.AgentDecisions.Of(agents[controller]), _ => controller, ctx)(choice, c);
         };
         var assigned = await CombatDamageAssignment.AssignAsync(
-            attackers, c => CreatureDealsDamageThisStep(c, step), attackingChooses, defendingChooses, ct,
+            attackers, dealsDamage, attackingChooses, defendingChooses, ct,
             combat.DefendingPlayers, combat: combat).ConfigureAwait(false);
 
         // CR 510.2 — all combat damage of the step is dealt at once: one
@@ -299,14 +301,6 @@ public sealed class CombatFlow
                 combat: true, bus: _replacements, events: _bus);
         }
     }
-
-    private static bool CreatureDealsDamageThisStep(Permanent c, DamageStep step) => step switch
-    {
-        DamageStep.SingleStep => true,
-        DamageStep.FirstStrike => CombatAbilities.HasFirstOrDoubleStrike(c),
-        DamageStep.Regular => !CombatAbilities.HasFirstStrike(c) || CombatAbilities.HasDoubleStrike(c),
-        _ => true,
-    };
 
     private async Task CleanupAfterDamageAsync(Majik.Core.Game.Game game)
     {
