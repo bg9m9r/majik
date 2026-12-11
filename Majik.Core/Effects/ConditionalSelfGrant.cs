@@ -6,9 +6,11 @@ using Majik.Core.Zones;
 namespace Majik.Core.Effects;
 
 /// <summary>CR 611.3, 613.1f. A copiable static ability whose effect grants an ability to its own object.</summary>
-internal sealed class ConditionalSelfGrant(IAbility ability, Func<Permanent, bool> condition, string text, string? grantedText) : IAbility
+internal sealed class ConditionalSelfGrant(IAbility ability, Func<Permanent, bool> condition, string keyword,
+    string text, string? grantedText) : IAbility
 {
     internal IAbility Ability { get; } = MarkChild(ability);
+    internal string Keyword { get; } = keyword;
     internal string Text { get; } = text;
     internal string? GrantedText { get; } = grantedText;
     internal int? CopiedFlipFace { get; set; }

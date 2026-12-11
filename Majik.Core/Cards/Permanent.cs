@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using Majik.Core.Counters;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
@@ -963,9 +964,8 @@ public class Permanent : Card
         {
             return ActiveEffects.EffectiveKeywords(this).Contains(keyword);
         }
-        return Abilities
-            .OfType<Majik.Core.Abilities.KeywordAbility>()
-            .Any(k => string.Equals(k.Keyword, keyword, StringComparison.OrdinalIgnoreCase));
+        return Abilities.Any(ability =>
+            string.Equals(KeywordAbility.NameOf(ability), keyword, StringComparison.OrdinalIgnoreCase));
     }
 
     // -----------------------------------------------------------------------

@@ -296,9 +296,11 @@ public sealed class BoastAndSpeedInAGameTests
         using var game = new TestGame();
         var source = (Permanent)game.Place(game.Alice, "Amonkhet Raceway");
         var bears = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        source.HasEffectiveKeyword(SpeedRules.MaxSpeed).Should().BeTrue();
+        source.Abilities.Select(KeywordAbility.NameOf).Should().Contain(SpeedRules.MaxSpeed);
         CopyEffects.RegisterCopy(game.Services.Effects, source, bears);
         source.HasEffectiveKeyword(SpeedRules.MaxSpeed).Should().BeFalse();
-        source.Abilities.OfType<KeywordAbility>().Any(k => k.Keyword == SpeedRules.MaxSpeed).Should().BeFalse();
+        source.Abilities.Select(KeywordAbility.NameOf).Should().NotContain(SpeedRules.MaxSpeed);
     }
 
     [Fact]
@@ -306,8 +308,18 @@ public sealed class BoastAndSpeedInAGameTests
     {
         using var game = new TestGame();
         var source = (Permanent)game.Place(game.Alice, "Amonkhet Raceway");
-        source.Abilities.Count(a => a is ConditionalSelfGrant or KeywordAbility { Keyword: SpeedRules.MaxSpeed })
-            .Should().Be(1, "the printed line is one static ability");
+        var copy = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        Check(source);
+        CopyEffects.RegisterCopy(game.Services.Effects, copy, source);
+        Check(copy);
+
+        static void Check(Permanent bearer)
+        {
+            bearer.Abilities.Where(a => KeywordAbility.NameOf(a) == SpeedRules.MaxSpeed)
+                .Should().ContainSingle("the printed line is one static ability")
+                .Which.Should().BeOfType<ConditionalSelfGrant>();
+            bearer.HasEffectiveKeyword(SpeedRules.MaxSpeed).Should().BeTrue();
+        }
     }
 
     [Theory]

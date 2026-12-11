@@ -769,14 +769,12 @@ public sealed partial class ContinuousEffectsService
         // CR 205.4 / 613.1d — seed printed supertypes; layer 4 effects
         // add and remove on top. Mirrors the colour-set seed below.
         foreach (var sup in permanent.Supertypes) chars.Supertypes.Add(sup);
-        // Bake in keywords already attached as KeywordAbility markers
-        // (printed evergreens like Flying on Air Elemental).
         // Every keyword of the face that is up, lost or not: layer 6 takes them in its turn.
-        foreach (var kw in permanent.AbilitiesOnUpFace.OfType<KeywordAbility>())
+        foreach (var ability in permanent.AbilitiesOnUpFace)
         {
-            if (granted?.Contains(kw) == true) continue;
-            chars.Keywords.Add(kw.Keyword);
-            if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
+            if (KeywordAbility.NameOf(ability) is not { } keyword || granted?.Contains(ability) == true) continue;
+            chars.Keywords.Add(keyword);
+            if (ability is KeywordAbility { Arg: { } value }) chars.KeywordValues.Add((keyword, value));
         }
         // A back face's keywords, also when its card has no controller yet to
         // attach their markers to.

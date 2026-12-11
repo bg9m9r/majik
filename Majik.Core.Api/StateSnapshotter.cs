@@ -694,13 +694,14 @@ public static class StateSnapshotter
     internal static (IReadOnlyList<string> Enforced, IReadOnlyList<string> Unproven, IReadOnlyList<KeywordDto> Details)
         KeywordsWithOrigins(ICard card, Player? viewer)
     {
-        var printed = card.Abilities.OfType<KeywordAbility>().ToList();
+        var abilities = card.Abilities;
+        var printed = abilities.OfType<KeywordAbility>().ToList();
         var unproven = new List<string>();
         bool LabelOnly(string name) => KeywordEnforcement.EnforcedBy(card, name) is null;
         var origins = OriginsOf(card);
         IEnumerable<string> names = card is Permanent { ActiveEffects: { } fx, Zone: ZoneType.Battlefield } perm
             ? fx.Compute(perm).Keywords
-            : printed.Select(k => k.Keyword);
+            : abilities.Select(KeywordAbility.NameOf).OfType<string>();
         var result = new List<string>();
         var details = new Dictionary<string, KeywordDto>(StringComparer.OrdinalIgnoreCase);
         void Add(string name, AbilityOrigin? origin)

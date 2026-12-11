@@ -247,8 +247,10 @@ public static class CopyEffects
 
         // "AttacksThisCombat" represents an instruction for this combat, outside the copiable values.
         var granted = source.ActiveEffects?.GrantedAbilityObjects(source);
-        var keywords = source.AbilitiesOnUpFace.OfType<KeywordAbility>()
-            .Where(k => k.Keyword != "AttacksThisCombat" && granted?.Contains(k) != true).ToList();
+        var keywords = source.AbilitiesOnUpFace
+            .Where(ability => granted?.Contains(ability) != true)
+            .Select(ability => (Name: KeywordAbility.NameOf(ability), Arg: (ability as KeywordAbility)?.Arg))
+            .Where(keyword => keyword.Name is not null and not "AttacksThisCombat").ToList();
         var numbers = source.PrintedPowerToughness;
         var faces = SelectedFaces.Physical(source);
         var printed = new CopySpec(new ObjectCharacteristics
@@ -261,14 +263,14 @@ public static class CopyEffects
             Types = source.PrintedCardTypes.ToImmutableHashSet(),
             Subtypes = source.PrintedSubtypes.ToImmutableHashSet(),
             Supertypes = source.Supertypes.ToImmutableHashSet(),
-            Abilities = Keywords(keywords.Select(k => k.Keyword)
+            Abilities = Keywords(keywords.Select(k => k.Name!)
                 .Concat(source.UpBackFace?.Keywords ?? Array.Empty<string>())),
             Power = numbers?.Power,
             Toughness = numbers?.Toughness,
         })
         {
             KeywordValues = keywords.Where(k => k.Arg is not null)
-                .Select(k => (k.Keyword, k.Arg!.Value)).ToImmutableArray(),
+                .Select(k => (k.Name!, k.Arg!.Value)).ToImmutableArray(),
             DefinedPowerToughness = source.CharacteristicPowerToughness,
             PowerToughnessModifier = source.PowerToughnessModifier,
             Enchant = source.PrintedSubtypes.Contains(CardSubtype.Aura) && CardData.AuraEnchant.Printed(source) is { } enchant

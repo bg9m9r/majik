@@ -51,7 +51,7 @@ public static class SpeedRules
             Definitions.GraveyardCastPermissionDef.GraveyardCastPermission => Definitions.GraveyardCastPermissionDef.Wording,
             _ => null,
         });
-        return new(ability, HasMaxSpeed, printed ?? (child is null ? MaxSpeed : MaxSpeedPrefix + child), child);
+        return new(ability, HasMaxSpeed, MaxSpeed, printed ?? (child is null ? MaxSpeed : MaxSpeedPrefix + child), child);
     }
 
     internal static string? GrantedText(string? printed) =>
