@@ -86,7 +86,7 @@ public class StateBasedActions
         foreach (var game in seated.Select(p => p.Game).Distinct())
         {
             if (game is null) continue;
-            game.TakeUpConcessions();
+            await game.TakeUpConcessionsAsync().ConfigureAwait(false);
             Keywords.DayboundNightbound.Reconcile(game);
         }
 
@@ -131,6 +131,8 @@ public class StateBasedActions
                     if (await check.ExecuteAsync(ctx).ConfigureAwait(false)) anyExecuted = true;
                 }
             }
+            if (_triggerManager is not null)
+                await _triggerManager.DrainReturnsAsync().ConfigureAwait(false);
             performed |= anyExecuted;
             // Only re-materialize the world (and invalidate the shared
             // Permanents/Creatures projections) when a check actually moved a

@@ -122,6 +122,8 @@ public sealed record DecisionContext(DecisionReason Reason, string Prompt = "")
     /// <summary>The card that asks, when the question has one.</summary>
     public ICard? Source { get; init; }
 
+    /// <summary>The prospective entrant when a replacement is making an entry choice.</summary>
+    public ICard? Entering { get; init; }
     private readonly string? _sourceName;
 
     /// <summary>The name of what asks: <see cref="Source"/>'s unless given.</summary>
@@ -258,6 +260,7 @@ public enum DecisionReason
 
     /// <summary>CR 614.12 — a yes or no answered as a permanent enters (pay life to enter untapped).</summary>
     AsEnters,
+    ReadAhead,
 
     /// <summary>CR 601.2b — which way to cast a card an effect casts while it resolves.</summary>
     CastWay,

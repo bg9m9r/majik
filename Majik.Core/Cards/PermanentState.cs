@@ -45,7 +45,7 @@ public sealed class PermanentState
 
     /// <summary>CR 610.3 - second one-shot effects created when a card was exiled
     /// until this object leaves the battlefield.</summary>
-    internal Action? ReturnsOnDeparture { get; set; }
+    internal List<Primitives.DepartureHold>? ReturnsOnDeparture { get; set; }
 
     /// <summary>CR 122 — the counters on it.</summary>
     public CounterCollection Counters { get; private set; } = new();

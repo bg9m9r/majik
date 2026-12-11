@@ -68,7 +68,7 @@ public static class Payment
         try
         {
             var refused = await ActivateForAsync(cost, plan, context, mana, view, ct).ConfigureAwait(false);
-            receipt = refused ?? PayActivated(cost, plan, context, mana);
+            receipt = refused ?? await PayActivatedAsync(cost, plan, context, mana, ct).ConfigureAwait(false);
             // CR 732.1: a standalone payer keeps resolved mana abilities if
             // their actual output falls short. A cast has its own reversal journal.
             if (refused is null && receipt.Check.IsValid) return receipt;
@@ -112,7 +112,28 @@ public static class Payment
     /// units the plan names may not be there: the mana that is there pays, by
     /// the default choice, or nothing is paid.</para>
     /// </summary>
-    internal static PaymentReceipt PayActivated(
+    private static PaymentReceipt PayActivated(
+        TotalCost cost, PaymentPlan plan, PaymentContext context, ProducedMana mana)
+    {
+        var receipt = SpendMana(cost, plan, context, mana);
+        if (receipt.Paid)
+            foreach (var _ in PayParts(cost, plan, context)) { }
+        return receipt;
+    }
+
+    internal static async ValueTask<PaymentReceipt> PayActivatedAsync(
+        TotalCost cost, PaymentPlan plan, PaymentContext context, ProducedMana mana, CancellationToken ct)
+    {
+        var receipt = SpendMana(cost, plan, context, mana);
+        if (!receipt.Paid) return receipt;
+        var triggers = context.Payer.Game?.Services.Triggers;
+        if (triggers is not null) await triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
+        foreach (var _ in PayParts(cost, plan, context))
+            if (triggers is not null) await triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
+        return receipt;
+    }
+
+    private static PaymentReceipt SpendMana(
         TotalCost cost, PaymentPlan plan, PaymentContext context, ProducedMana mana)
     {
         var payer = context.Payer;
@@ -129,9 +150,20 @@ public static class Payment
             ? named
             : payer.SpendFor(cost.MatchWith(plan.LifePips).ForPaymentBy(payer), cost.Spend);
         if (spent is null) return Failed(ManaFailure(cost), PaymentCheck.Valid, mana);
+        return new PaymentReceipt(true, null, PaymentCheck.Valid, spent, mana.Produced) { Mana = mana };
+    }
 
+    // Each part is one event. A sacrifice cost that moves several objects
+    // together closes its own simultaneous scope before yielding.
+    private static IEnumerable<bool> PayParts(TotalCost cost, PaymentPlan plan, PaymentContext context)
+    {
+        var payer = context.Payer;
         // CR 107.4f, 119.4 — 2 life for each Phyrexian symbol not paid with mana.
-        if (plan.LifePips.Count > 0) Primitives.Fx.PayLife(payer, 2 * plan.LifePips.Count, context.Bus);
+        if (plan.LifePips.Count > 0)
+        {
+            Primitives.Fx.PayLife(payer, 2 * plan.LifePips.Count, context.Bus);
+            yield return true;
+        }
 
         // CR 602.2b, 601.2h — the parts of a cost that is no spell's.
         foreach (var part in cost.Parts)
@@ -140,16 +172,27 @@ public static class Payment
             // paid) does so on the game's bus.
             if (part is IBusAwareCost announced && context.Bus is { } bus) announced.Pay(payer, bus);
             else part.Pay(payer);
+            yield return true;
         }
 
-        PayComponents(cost, payer);
+        foreach (var component in cost.Additional)
+            if (!component.CanPay(payer))
+                throw new InvalidOperationException($"Cannot pay additional cost: {component.Description}");
+        foreach (var component in cost.Additional.OrderBy(c => c is IRemovesPermanentCost))
+        {
+            if (!component.Pay(payer))
+                throw new InvalidOperationException($"Failed to pay additional cost: {component.Description}");
+            yield return true;
+        }
 
         // CR 118.9, 601.2h — the alternative cost's own payment (a pitched
         // card, a sacrificed creature, life, energy): a cost, paid as the
         // spell is cast.
-        if (cost.Spell is { } spell) cost.Alternative?.PayAtCast(spell, payer);
-
-        return new PaymentReceipt(true, null, PaymentCheck.Valid, spent, mana.Produced) { Mana = mana };
+        if (cost.Spell is { } spell && cost.Alternative is { } alternative)
+        {
+            alternative.PayAtCast(spell, payer);
+            yield return true;
+        }
     }
 
     private static PaymentReceipt Failed(string why, PaymentCheck check, ProducedMana mana) =>
@@ -574,23 +617,6 @@ public static class Payment
             if (!part.CanPay(payer)) return $"Cannot pay cost: {part.Description}";
         }
         return null;
-    }
-
-    /// <summary>CR 601.2h — pay the additional costs: all checked, then all
-    /// paid, those that take a permanent off the battlefield last (it may be
-    /// tapped for another of them first).</summary>
-    private static void PayComponents(TotalCost cost, Player payer)
-    {
-        foreach (var component in cost.Additional)
-        {
-            if (!component.CanPay(payer))
-                throw new InvalidOperationException($"Cannot pay additional cost: {component.Description}");
-        }
-        foreach (var component in cost.Additional.OrderBy(c => c is IRemovesPermanentCost))
-        {
-            if (!component.Pay(payer))
-                throw new InvalidOperationException($"Failed to pay additional cost: {component.Description}");
-        }
     }
 
     private static string ManaFailure(TotalCost cost) =>

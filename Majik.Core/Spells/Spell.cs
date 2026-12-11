@@ -671,6 +671,7 @@ public class Spell : ISpell, IHoldsObjects
         foreach (var effect in _effects)
         {
             await effect.ExecuteAsync(rc).ConfigureAwait(false);
+            await rc.AwaitReturnsAsync().ConfigureAwait(false);
         }
 
         ModalResolutionTrace.Resolved(Controller, ModalPlay);

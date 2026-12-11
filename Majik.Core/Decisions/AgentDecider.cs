@@ -83,6 +83,12 @@ internal interface IChoiceShaped
     object? AnswerFrom(IReadOnlyList<object> chosen);
 }
 
+/// <summary>Agent policies and replay can answer an entry decision with its original typed data.</summary>
+public interface IEntryDecisionAgent
+{
+    Task<TAnswer> DecideEntryAsync<TAnswer>(Decision<TAnswer> decision, CancellationToken ct);
+}
+
 /// <summary>
 /// Makes an <see cref="IPlayerAgent"/> an <see cref="IDecider"/>: it answers a
 /// decision with the agent's prompt method for it, and with nothing else. A
@@ -102,6 +108,8 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
     public Task<TAnswer> Decide<TAnswer>(Decision<TAnswer> decision, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(decision);
+        if (decision.Context.Entering is not null && Agent is IEntryDecisionAgent entry)
+            return entry.DecideEntryAsync(decision, ct);
         Decision d = decision;
         var cx = d.Context;
         // The prompt methods take the view as given, null where the asking
@@ -366,7 +374,7 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
         {
             DecisionReason.ReplacementOrder => PromptMethod.ChooseReplacementOrder,
             DecisionReason.Pile when option.Piles is not null => PromptMethod.ChoosePile,
-            DecisionReason.Modes or DecisionReason.CastWay => (option is { Min: 1, Max: 1 }, option.Unavailable is not null) switch
+            DecisionReason.Modes or DecisionReason.CastWay or DecisionReason.ReadAhead => (option is { Min: 1, Max: 1 }, option.Unavailable is not null) switch
             {
                 (true, false) => PromptMethod.ChooseMode,
                 (true, true) => PromptMethod.ChooseModeAmong,

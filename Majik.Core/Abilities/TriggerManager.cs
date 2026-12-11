@@ -276,36 +276,43 @@ public class TriggerManager
     internal IEnumerable<ITriggeredAbility> WaitingOrDelayed =>
         _pending.Concat(_abilities.Where(a => a is DelayedTriggeredAbility or TriggeredManaAbility { ExpiresAtCleanup: true }));
 
-    // CR 610.3 — "until" returns whose event happened during a resolution;
-    // made once that object has finished resolving.
-    private readonly Queue<Action> _atOnceAfterResolution = new();
+    private readonly Queue<IReadOnlyList<Primitives.DepartureHold>> _returns = new();
+    private bool _drainingReturns;
+    internal Func<Player, GameContext>? ReturnView { get; set; }
 
     // Rule 610.3d. All returns caused by the same departure event are simultaneous,
     // even when different sources held the cards or a copy ability was overwritten.
     private void QueueReturns(IReadOnlyList<CardMovedEvent> moves)
     {
-        Action? returns = null;
+        List<Primitives.DepartureHold>? returns = null;
         foreach (var move in moves)
         {
             if (move.LastKnown is not { ReturnsOnDeparture: { } release } departed) continue;
             departed.ReturnsOnDeparture = null;
-            returns += release;
+            (returns ??= []).AddRange(release);
         }
-        if (returns is null) return;
-        var owner = moves[0].Card.Owner;
-        _atOnceAfterResolution.Enqueue(() =>
-        {
-            using var together = ZoneService.SimultaneouslyIn(owner);
-            returns();
-        });
+        if (returns is not null) _returns.Enqueue(returns);
     }
 
-    private void MakeReturnsAfterResolution()
+    /// <summary>CR 610.3d. The producer awaits the consequences after publishing the complete event.</summary>
+    internal async ValueTask DrainReturnsAsync(ResolutionContext? ctx = null, CancellationToken ct = default)
     {
-        while (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null)
+        if (_drainingReturns || _returns.Count == 0) return;
+        _drainingReturns = true;
+        try
         {
-            _atOnceAfterResolution.Dequeue()();
+            while (_returns.TryDequeue(out var holds))
+            {
+                var pending = holds.Where(hold => hold.CanReturn).ToArray();
+                if (pending.Length == 0) continue;
+                var owner = pending[0].Owner;
+                var zones = ZoneServiceRegistry.Get(owner) ?? Game.GameBuilder.BuildDetached().Services.Zones;
+                var context = ctx ?? ResolutionContext.For(owner, null, ReturnView?.Invoke(owner), chosenTargets: null, ct);
+                context.Ct.ThrowIfCancellationRequested();
+                await zones.MoveCardsToAsync(pending.Select(hold => hold.Move).ToArray(), context).ConfigureAwait(false);
+            }
         }
+        finally { _drainingReturns = false; }
     }
 
     /// <summary>
@@ -925,7 +932,7 @@ public class TriggerManager
         _onAnotherTriggering = 0;
         foreach (var dropped in _pending.OfType<TriggeredAbility>()) dropped.ForgetQueuedFirings();
         _pending.Clear();
-        _atOnceAfterResolution.Clear();
+        _returns.Clear();
         _boundCards.Clear();
     }
 
@@ -945,10 +952,6 @@ public class TriggerManager
             QueueReturns([single]);
         else if (e is CardsMovedTogetherEvent batch)
             QueueReturns(batch.Moves.Moves);
-
-        // CR 610.3 — the resolving object has finished (StackObjectResolvedEvent
-        // is announced after it): make the "until" returns it caused.
-        if (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null) MakeReturnsAfterResolution();
 
         // #5293 — the moves of one simultaneous event (CR 603.10a).
         if (e is CardsMovedTogetherEvent together)

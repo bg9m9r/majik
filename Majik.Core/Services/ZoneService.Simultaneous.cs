@@ -12,7 +12,12 @@ namespace Majik.Core.Services;
 /// <summary>One card of a simultaneous move (<see cref="ZoneService.MoveCardsTo"/>):
 /// the card, where it goes, and for a move onto the battlefield who controls it
 /// and whether it enters tapped (CR 110.5b).</summary>
-public readonly record struct ZoneMove(ICard Card, ZoneType To, Player? Controller = null, bool EntersTapped = false);
+public readonly record struct ZoneMove(ICard Card, ZoneType To, Player? Controller = null, bool EntersTapped = false)
+{
+    public (CounterType Type, int Amount)? EntersWith { get; init; }
+    public AuraEntry? AuraEntry { get; init; }
+    public bool EntersFlipped { get; init; }
+}
 
 /// <summary>
 /// #5293 — cards that the rules move at the same time move as one event (CR
@@ -67,7 +72,12 @@ public partial class ZoneService
         IReadOnlyCollection<Player>? FaceDownLookers,
         (Zone Zone, int? Index)? Direct,
         Action<Permanent>? OnEntered,
-        Decisions.IDecisions? Decisions);
+        Decisions.IDecisions? Decisions,
+        ObjectRef? Expected = null)
+    {
+        public bool IsCurrent => Card.Zone == From && Card is not Card { HasLeftTheGame: true }
+            && (Expected == null || Card is Card card && card.Ref == Expected);
+    }
 
     /// <summary>Whether a simultaneous move is open (its moves are waiting).</summary>
     internal bool IsMovingSimultaneously => _simultaneous is not null;
@@ -130,14 +140,46 @@ public partial class ZoneService
     {
         ArgumentNullException.ThrowIfNull(moves);
         ArgumentNullException.ThrowIfNull(ctx);
+        if (moves.Count == 0) return;
+        var pending = new (ZoneMove Move, ZoneType From, ObjectRef? Stamp, int Index)[moves.Count];
+        for (var i = 0; i < pending.Length; i++)
+        {
+            var card = Revealed(moves[i].Card);
+            pending[i] = (moves[i] with { Card = card }, card.Zone, (card as Card)?.Ref, i);
+        }
+        var game = ctx.Game;
+        var order = game is null ? pending : ApnapOrdering.By(pending, p => p.Move.Controller ?? p.Move.Card.Owner,
+            game.AllPlayers, game.ActivePlayer);
+        var prepared = new PreparedMove?[pending.Length];
+        var seen = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
+        var batch = pending.Length > 1 ? new EntryBatch() : null;
+        var batchContext = batch is null ? ctx : ctx with { EntryBatch = batch };
+        try
+        {
+            foreach (var entry in order)
+            {
+                var card = entry.Move.Card;
+                if (card.Zone != entry.From || (card as Card)?.Ref != entry.Stamp || !seen.Add(card)) continue;
+                if (IntentFor(entry.Move, entry.From) is { } intent)
+                    prepared[entry.Index] = await PrepareMoveAsync(intent, batchContext).ConfigureAwait(false);
+            }
+            ctx.Ct.ThrowIfCancellationRequested();
+            if (batch is not null) await batch.ApplyPaymentsAsync(ctx.Ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            foreach (var entry in prepared)
+                if (entry is { Move.Intent.ToZone: ZoneType.Battlefield, Move.Card: Permanent permanent })
+                    CopyGifts.AbandonEntry(permanent);
+            throw;
+        }
+
         using (Simultaneously())
         {
-            for (var i = 0; i < moves.Count; i++)
-            {
-                var (card, to, controller, tapped) = moves[i];
-                await MoveCardAsync(card, card.Zone, to, ctx, controller, tapped).ConfigureAwait(false);
-            }
+            foreach (var entry in prepared)
+                if (entry is { } ready) _simultaneous!.Add(ready);
         }
+        if (_simultaneous is null) await ctx.AwaitReturnsAsync().ConfigureAwait(false);
     }
 
     /// <summary>
@@ -238,6 +280,7 @@ public partial class ZoneService
     {
         private readonly List<PendingMove> _moves = new();
         private readonly HashSet<ICard> _moving = new(ReferenceEqualityComparer.Instance);
+        private Dictionary<ICard, PreparedMove>? _awaited;
         private List<Action>? _after;
         private List<(Permanent Outgoing, Permanent Incoming)>? _exchanges;
 
@@ -258,6 +301,13 @@ public partial class ZoneService
         }
 
         public bool Holds(ICard card) => _moving.Contains(card);
+
+        public void Add(PreparedMove move)
+        {
+            if (Holds(move.Move.Card)) return;
+            (_awaited ??= new(ReferenceEqualityComparer.Instance)).Add(move.Move.Card, move);
+            Add(move.Move);
+        }
 
         public void After(Action after) => (_after ??= new()).Add(after);
 
@@ -284,9 +334,14 @@ public partial class ZoneService
                 var prepared = new Dictionary<ICard, PreparedMove>(ReferenceEqualityComparer.Instance);
                 foreach (var move in choices)
                 {
-                    if (move.Card.Zone == move.From && move.Card is not Card { HasLeftTheGame: true }
-                        && zones.Prepare(move) is { } ready) prepared.Add(move.Card, ready);
-                    else (move.Card as Permanent)?.ReleaseAsItLeaves();
+                    if (move.IsCurrent && !RefusedForALeaver(move.Card, move.Intent.ToZone, move.Intent.Controller)
+                        && (_awaited?.GetValueOrDefault(move.Card) ?? zones.Prepare(move)) is { } ready)
+                        prepared.Add(move.Card, ready);
+                    else if (move.Card is Permanent permanent)
+                    {
+                        permanent.ReleaseAsItLeaves();
+                        if (_awaited?.ContainsKey(move.Card) == true) CopyGifts.AbandonEntry(permanent);
+                    }
                 }
                 foreach (var (outgoing, incoming) in _exchanges ?? [])
                 {

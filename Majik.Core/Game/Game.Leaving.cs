@@ -291,11 +291,11 @@ public sealed partial class Game
     /// they change nothing (CR 104.3a concedes a game in progress). Called on
     /// the game's flow, or with no flow running.
     /// </summary>
-    internal void SettleConcessions()
+    internal async ValueTask SettleConcessionsAsync()
     {
         if (Players.Count(p => !p.HasLost) >= 2)
         {
-            TakeUpConcessions();
+            await TakeUpConcessionsAsync().ConfigureAwait(false);
             return;
         }
         while (TryDequeueConcession(out var concession)) concession.Applied.TrySetResult();
@@ -317,18 +317,28 @@ public sealed partial class Game
     /// game now. Called by the game's own flow wherever it checks state.
     /// Returns whether anyone left.
     /// </summary>
-    internal bool TakeUpConcessions()
+    internal async ValueTask<bool> TakeUpConcessionsAsync(CancellationToken ct = default)
     {
         if (!HasPendingConcession) return false;
         var anyone = false;
         while (TryDequeueConcession(out var concession))
         {
-            if (!concession.Player.HasLost)
+            try
             {
-                Leave(concession.Player, LeaveReason.Conceded);
-                anyone = true;
+                if (!concession.Player.HasLost)
+                {
+                    Leave(concession.Player, LeaveReason.Conceded);
+                    if (Players.Count(player => !player.HasLost) >= 2)
+                        await Services.Triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
+                    anyone = true;
+                }
+                concession.Applied.TrySetResult();
             }
-            concession.Applied.TrySetResult();
+            catch (Exception error)
+            {
+                concession.Applied.TrySetException(error);
+                throw;
+            }
         }
         return anyone;
     }

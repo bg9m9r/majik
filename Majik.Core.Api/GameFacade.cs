@@ -791,7 +791,7 @@ public sealed partial class GameFacade : IDisposable
             if (_game.HasPendingConcession)
             {
                 using var scope = _game.EnterRegistryScope();
-                _game.SettleConcessions();
+                await _game.SettleConcessionsAsync().ConfigureAwait(false);
             }
             BeforeGameResultForTest?.Invoke();
             result = FixGameResult(result);
@@ -956,7 +956,7 @@ public sealed partial class GameFacade : IDisposable
                 if (!left.IsCompleted)
                 {
                     using var scope = _game.EnterRegistryScope();
-                    _game.SettleConcessions();
+                    await _game.SettleConcessionsAsync().ConfigureAwait(false);
                 }
             }
             await left.ConfigureAwait(false);

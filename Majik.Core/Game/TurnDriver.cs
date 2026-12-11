@@ -178,6 +178,7 @@ public sealed class TurnDriver
         _stack = stack ?? throw new ArgumentNullException(nameof(stack));
         _zoneService = zoneService ?? throw new ArgumentNullException(nameof(zoneService));
         _triggerManager = triggerManager ?? throw new ArgumentNullException(nameof(triggerManager));
+        _triggerManager.ReturnView = ContextFor;
         _stackResolver = stackResolver ?? throw new ArgumentNullException(nameof(stackResolver));
         _sba = stateBasedActions ?? throw new ArgumentNullException(nameof(stateBasedActions));
         _priorityManager = priorityManager ?? throw new ArgumentNullException(nameof(priorityManager));
