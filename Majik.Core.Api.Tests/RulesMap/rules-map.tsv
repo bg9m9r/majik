@@ -272,11 +272,11 @@ rule	status	mechanism	owner
 113.5	proved in a game	BecomeCast; Card; Spell; ...	
 113.6	proved in a game	ActivationZone; OracleActivatedAbilityBinder; ActionValidator; ...	
 113.6a	not started		
-113.6b	implemented	AbilityDef	
-113.6c	proved in a game	ActivatedAbilityDef; Card; GraveyardCastPermissionDef	
+113.6b	implemented	AbilityDef; ActivatedAbilityDef	
+113.6c	proved in a game	Card	
 113.6d	not started		
 113.6e	not started		
-113.6f	not started		
+113.6f	implemented	GraveyardCastPermissionDef	
 113.6g	not started		
 113.6h	not started		
 113.6i	not started		
@@ -2392,12 +2392,12 @@ rule	status	mechanism	owner
 702.177b	not started		
 702.178	implemented	ActivatedAbilityDef; MaxSpeedDef; SpeedRules	
 702.178a	cited elsewhere		
-702.178b	not started		
+702.178b	tested only		
 702.179	not started		
 702.179a	implemented	StartYourEnginesCheck	
 702.179b	not started		
 702.179c	implemented	SpeedRules	
-702.179d	implemented	SpeedRules	
+702.179d	implemented	GameBuilder; SpeedRules	
 702.179e	implemented	ConditionDef; Player; SpeedRules	
 702.179f	implemented	Player; QuantityDef; SpeedRules	
 702.180	proved in a game	LandActivatedAbilityBinder	
@@ -2496,7 +2496,7 @@ rule	status	mechanism	owner
 704.5s	proved in a game	SagaSacrificedCheck	
 704.5t	not started		#5303; #5333
 704.5u	not started		#5303; #5333
-704.5v	proved in a game	BattleDestroyedCheck; GameBuilder; SandboxGame; ...	
+704.5v	proved in a game	BattleDestroyedCheck; GameBuilder; TriggerManager	
 704.5w	proved in a game	BattleDestroyedCheck; CombatState	
 704.5x	proved in a game	BattleDestroyedCheck	
 704.5y	proved in a game	RoleCheck	

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
+using Majik.Core.Api.Commands;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Definitions;
@@ -75,6 +76,7 @@ public sealed class BoastAndSpeedInAGameTests
 
         var copy = TokenFactory.CreateCopies(source, game.Alice, 1, game.Services.Zones).Single();
         var copiedBoast = copy.Abilities.OfType<ActivatedAbility>().Single(a => a.KeywordName == BoastAbility.Keyword);
+        game.Game.Combat!.PutAttacking(copy, Majik.Core.Combat.AttackTarget.Player(game.Bob));
         (await game.ActivateAsync(game.Alice, copiedBoast)).Should().BeFalse();
         source.RemoveAbility(boast).Should().BeTrue();
         (await game.ActivateAsync(game.Alice, boast)).Should().BeFalse("the source no longer has the retained ability");
@@ -183,6 +185,83 @@ public sealed class BoastAndSpeedInAGameTests
     }
 
     [Fact]
+    public async Task ReversingLifePaidForAnIllegalActivationRestoresTheSpeedTrigger()
+    {
+        using var game = new TestGame();
+        game.Place(game.Alice, "Amonkhet Raceway");
+        await game.ResolveAsync();
+        var bearer = game.Place(game.Bob, new Creature("Bearer", "", 2, 2));
+        var payment = game.Place(game.Bob, new Creature("Payment", "", 1, 1));
+        payment.ClearSummoningSickness();
+        var ability = new ActivatedAbility(bearer, game.Bob,
+            costs: [AdditionalCost.PayLife(1), AdditionalCost.Sacrifice(payment), AdditionalCost.Tap(payment)]);
+        bearer.AddAbility(ability);
+        (await game.ActivateAsync(game.Bob, ability)).Should().BeFalse();
+        game.Bob.LifeTotal.Should().Be(20);
+        game.Services.Triggers.PendingCount.Should().Be(0);
+        game.Bob.LoseLife(1);
+        await game.ResolveAsync();
+        game.Alice.Speed.Should().Be(2, "the reversed life payment cannot use up the turn's trigger");
+    }
+
+    [Theory]
+    [InlineData("Glitch Ghost Surveyor")]
+    [InlineData("Goblin Surveyor")]
+    [InlineData("Leonin Surveyor")]
+    [InlineData("Loxodon Surveyor")]
+    [InlineData("Mutant Surveyor")]
+    public async Task SurveyorExilesItselfAtMaxSpeedAndDrawsEvenIfSpeedFalls(string name)
+    {
+        using var game = new TestGame();
+        var surveyor = game.Place(game.Alice, name, ZoneType.Graveyard);
+        var draw = game.Place(game.Alice, "Forest", ZoneType.Library);
+        game.AddMana(game.Alice, "{3}");
+        var ability = surveyor.AbilitiesOfEveryFace.OfType<ActivatedAbility>()
+            .Should().ContainSingle(a => a.ActivatedFrom == ZoneType.Graveyard).Which;
+        surveyor.Abilities.Should().NotContain(ability);
+        (await game.ActivateAsync(game.Alice, ability)).Should().BeFalse();
+
+        SpeedRules.Change(game.Alice, 4);
+        surveyor.Abilities.Should().Contain(ability);
+        (await game.ActivateAsync(game.Alice, ability)).Should().BeTrue();
+        surveyor.Zone.Should().Be(ZoneType.Exile);
+        SpeedRules.Change(game.Alice, -1);
+        await game.ResolveAsync();
+        draw.Zone.Should().Be(ZoneType.Hand, "an activation on the stack is independent of its source (CR 113.7a)");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ForkRetainsTheSpeedIncreaseThatAlreadyTriggered(bool onStack)
+    {
+        using var game = new TestGame();
+        game.Place(game.Alice, "Amonkhet Raceway");
+        await game.ResolveAsync();
+        game.Bob.LoseLife(1);
+        game.Services.Triggers.PendingCount.Should().Be(1);
+        if (onStack) game.Services.Triggers.PutPendingTriggersOnStack(game.Alice);
+
+        var fork = Majik.Core.Simulation.SandboxGame.From(game.Players, new Majik.Core.Random.GameRandom(1),
+            _ => new ScriptedAgent(), game.Services.Stack, game.Services.TurnState);
+        var copy = fork.State.PlayerFor(game.Alice);
+        copy.Speed.Should().Be(game.Alice.Speed);
+        copy.LastSpeedTriggerTurn.Should().Be(game.Game.TurnNumber);
+        fork.Game.Services.Triggers.PendingCount.Should().Be(game.Services.Triggers.PendingCount);
+        fork.Game.Services.Stack.GetAll().Should().HaveCount(game.Services.Stack.GetAll().Count());
+        fork.State.Stack!.GetEntryIds().Should().Equal(game.Services.Stack.GetEntryIds());
+        using (fork.Game.EnterScope())
+        {
+            fork.Game.Services.Triggers.PutPendingTriggersOnStack(copy);
+            await fork.Game.Services.Resolver.ResolveTopAsync(fork.Game.Services.Stack);
+        }
+        copy.Speed.Should().Be(2);
+        game.Alice.Speed.Should().Be(1);
+        await game.ResolveAsync();
+        game.Alice.Speed.Should().Be(2);
+    }
+
+    [Fact]
     public async Task ThePrintedManaAbilityAppearsAtMaxSpeed()
     {
         using var game = new TestGame();
@@ -194,6 +273,111 @@ public sealed class BoastAndSpeedInAGameTests
         var additional = land.Abilities.OfType<ManaAbility>().Except(abilities).Should().ContainSingle().Which;
         (await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(land, additional))).Should().BeTrue();
         game.Alice.ManaPool.Counts.Total.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public async Task CauldronCannotGrantTheBattlefieldOnlyManaAbilityOfAnExiledCatalyzer(int speed)
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: ["Agatha's Soul Cauldron", "Grizzly Bears"],
+            Graveyard: ["Endrider Catalyzer"]), new Seat());
+        using var facade = table.Facade;
+        SpeedRules.Change(table.Alice, speed);
+        var cauldron = table.In(table.Alice, ZoneType.Battlefield, "Agatha's Soul Cauldron");
+        var exiled = table.In(table.Alice, ZoneType.Graveyard, "Endrider Catalyzer");
+        var bears = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        table.TargetOrder.Enqueue(exiled.InstanceId);
+        table.PreferTargets.Add(bears.InstanceId);
+        var ability = cauldron.Abilities.OfType<ActivatedAbility>().Single();
+        await table.RunAsync(table.InMain(() => new ActivateAbilityCommand(cauldron.InstanceId, ability.Id)));
+        table.Problems.Should().BeEmpty();
+        exiled.Zone.Should().Be(ZoneType.Exile);
+        bears.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne).Should().Be(1);
+        bears.Abilities.OfType<IManaAbility>().Should().BeEmpty("the printed static grant only functions on the battlefield (CR 113.6, 702.178b)");
+    }
+
+    [Fact]
+    public async Task RefreshingACauldronGrantKeepsItsBoastLimit()
+    {
+        using var game = new TestGame();
+        var pup = game.Place(game.Alice, "Fearless Pup", ZoneType.Exile);
+        var bearer = game.Place(game.Alice, new Creature("Bearer", "", 1, 3));
+        var cauldron = game.Place(game.Alice, "Agatha's Soul Cauldron");
+        LiveAttack.Declare(game.Alice, game.Bob, bearer);
+        game.AddMana(game.Alice, "{4}{R}{R}");
+        var first = Grant();
+        (await game.ActivateAsync(game.Alice, first)).Should().BeTrue();
+        await game.ResolveAsync();
+        bearer.RemoveAbility(first);
+        (await game.ActivateAsync(game.Alice, Grant())).Should().BeFalse("refreshing the same grant keeps the same activation limit");
+
+        ActivatedAbility Grant()
+        {
+            var ability = Majik.Core.CardData.GrantedActivatedAbilities.For([pup], bearer, game.Alice,
+                cauldron, Majik.Core.CardData.EmbeddedCardRepository.Shared.GetByName)
+                .OfType<ActivatedAbility>().Single(a => a.IsBoast);
+            bearer.AddAbility(ability);
+            return ability;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SaveRestoresPlayerSpeedAndTheUsedTriggerForThisTurn(bool orderWithAnotherTrigger)
+    {
+        List<string> battlefield = ["Mountain", "Amonkhet Raceway", "Muraganda Raceway"];
+        if (orderWithAnotherTrigger) battlefield.Add("Exquisite Blood");
+        LiveTable Position() => LiveTable.Create(new Seat(Hand: ["Lava Spike"], Battlefield: battlefield.ToArray()), new Seat());
+        var table = Position();
+        using var facade = table.Facade;
+        var spike = table.In(table.Alice, ZoneType.Hand, "Lava Spike");
+        table.PreferTargets.Add(table.Bob.Id);
+        GameSnapshot? saved = null;
+        await table.RunAsync(_ =>
+        {
+            if (!table.AliceTurn || !table.IsMain) return null;
+            if (spike.Zone == ZoneType.Hand) return LiveTable.Cast(spike);
+            if (table.Alice.Speed == 2 && table.StackCount == 0) saved ??= facade.SaveSnapshot();
+            return null;
+        });
+        table.Problems.Should().BeEmpty();
+        saved.Should().NotBeNull();
+        saved!.Log.Any(entry => entry.Command is OrderTriggersCommand).Should().Be(orderWithAnotherTrigger);
+        using var restored = await GameFacade.FromSnapshot(saved!, () => Position().Facade).WaitAsync(HangGuard.Bound);
+        restored.Alice.Speed.Should().Be(2);
+        restored.Alice.LastSpeedTriggerTurn.Should().Be(restored.Alice.Game!.TurnNumber);
+        restored.Bob.Speed.Should().Be(0);
+    }
+
+    [Fact]
+    public void CopyReadsItsOwnControllersSpeedForTheKeywordInBothAbilityViews()
+    {
+        using var game = new TestGame();
+        var source = new Creature("Original", "", 1, 2) { Owner = game.Alice };
+        var context = new FrameBuildContext(source, new Majik.Core.CardData.CardBuildContext(game.Alice, null, game.Services), 0);
+        new MaxSpeedDef(new PrintedTransformCreatureFaces.PrintedMarker(new("Lifelink", null, null))).Materialize(context);
+        game.Place(game.Alice, source);
+        var copy = game.Place(game.Bob, new Creature("Copier", "", 1, 2));
+        CopyEffects.RegisterCopy(game.Services.Effects, copy, source);
+        source.HasEffectiveKeyword("Lifelink").Should().BeFalse();
+        Check(false);
+        SpeedRules.Change(game.Bob, 4);
+        Check(true);
+        var loss = AbilityEffects.LoseAll(copy);
+        game.Services.Effects.Register(loss);
+        Check(false);
+        game.Services.Effects.Unregister(loss);
+        Check(true);
+        SpeedRules.Change(game.Bob, -1);
+        Check(false);
+
+        void Check(bool expected)
+        {
+            copy.Abilities.OfType<KeywordAbility>().Any(a => a.Keyword == "Lifelink").Should().Be(expected);
+            copy.HasEffectiveKeyword("Lifelink").Should().Be(expected);
+        }
     }
 
     [Fact]

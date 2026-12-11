@@ -37,10 +37,6 @@ internal static class SiegeDefeat
             effects: [new Effect($"{siege.Name}: defeated", rc => ResolveAsync(rc, siege))],
             activeZones: [ZoneType.Battlefield]);
 
-    /// <summary>A defeat ability, waiting or on the stack: the one ability a copy of the game (the
-    /// bot's simulation) carries (#5533).</summary>
-    internal static bool Is(object ability) => ability is TriggeredAbility { Condition: SiegeDefeated };
-
     private static async ValueTask ResolveAsync(ResolutionContext rc, Permanent siege)
     {
         // CR 603.3a — "you" is whoever controlled the Siege when it was defeated.
@@ -76,7 +72,7 @@ internal static class SiegeDefeat
 
 /// <summary>CR 310.11b. The condition of <see cref="SiegeDefeat"/>: the ability is built for the
 /// removal that meets it.</summary>
-internal sealed record SiegeDefeated : ITriggerCondition
+internal sealed record SiegeDefeated : ICopiableRulesTrigger
 {
     public Type EventType => typeof(CountersRemovedEvent);
 

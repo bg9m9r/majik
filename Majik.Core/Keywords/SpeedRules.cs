@@ -2,7 +2,6 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Events;
-using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Players;
 
 namespace Majik.Core.Keywords;
@@ -13,7 +12,21 @@ public static class SpeedRules
     public const string Start = "Start your engines!";
     internal const string MaxSpeed = "Max speed";
     internal const string MaxSpeedPrefix = MaxSpeed + " — ";
-    private static readonly ITriggerCondition OpponentLosesLife = new EventTriggerCondition<LifeChangedEvent>(MatchesLifeLoss);
+    private sealed class OpponentLosesLife : ICopiableRulesTrigger, IRecordsTriggerFiring
+    {
+        private int? _previousTurn;
+        public Type EventType => typeof(LifeChangedEvent);
+        public bool Matches(GameEvent e, ITriggeredAbility ability) =>
+            e is LifeChangedEvent change && MatchesLifeLoss(change, ability);
+
+        public void Queued(ITriggeredAbility firing)
+        {
+            _previousTurn = firing.Controller.LastSpeedTriggerTurn;
+            firing.Controller.LastSpeedTriggerTurn = firing.Controller.Game!.TurnNumber;
+        }
+
+        public void Withdrawn(ITriggeredAbility firing) => firing.Controller.LastSpeedTriggerTurn = _previousTurn;
+    }
 
     internal static bool HasStartAbility(Permanent card) =>
         !card.IsFaceDown && card.Abilities.OfType<KeywordAbility>().Any(ability => ability.Keyword == Start);
@@ -39,7 +52,7 @@ public static class SpeedRules
         // A rules source represents this source-less trigger. No card can lose it.
         var trigger = new TriggeredAbility(
             source: Start, controller: player,
-            condition: OpponentLosesLife,
+            condition: new OpponentLosesLife(),
             effects: [new IncreaseSpeed()],
             interveningIfFor: ability => ability.Controller.Speed is > 0 and < 4);
         triggers.RegisterTriggeredAbility(trigger);
@@ -65,14 +78,5 @@ public static class SpeedRules
         return ReferenceEquals(game.Services.Effects.ActivePlayer, player)
             && player.LastSpeedTriggerTurn != game.TurnNumber
             && ContextOpponents.Of(game.Players, player).Contains(change.Player);
-    }
-
-    // Rule 702.179d. A rule check can ask whether the ability would trigger
-    // without spending that turn's firing. Only the actual trigger counts.
-    internal static void NoteTrigger(TriggeredAbilityTriggeredEvent fired)
-    {
-        var player = fired.Ability.Controller;
-        if (ReferenceEquals(fired.Ability.Condition, OpponentLosesLife) && player.Game is { } game)
-            player.LastSpeedTriggerTurn = game.TurnNumber;
     }
 }

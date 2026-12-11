@@ -318,8 +318,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     // An ability an effect grants is made again whenever the grant changes, so
     // it is told apart by where it comes from, not by its instance.
     private string UseKey =>
-        IsBoast ? Id.ToString()
-        : GrantedFrom is { } granted ? $"{granted.FromCardId}:{granted.Text}" : Label ?? Id.ToString();
+        GrantedFrom is { } granted ? granted.UseKey ?? $"{granted.FromCardId}:{granted.Text}"
+        : IsBoast ? Id.ToString() : Label ?? Id.ToString();
 
     /// <summary>
     /// CR 113.6 / 602.1 — the zone the ability is activated from when its text

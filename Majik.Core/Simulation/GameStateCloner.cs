@@ -157,7 +157,7 @@ public static class GameStateCloner
             playerMap[p].SimCastingRestrictions = restrictions;
         services.Services.Registries.Casting = restrictions;
 
-        // Pass 3 (optional): clone the stack (Spell objects only).
+        // Pass 3 (optional): clone the stack objects supported by the simulation.
         Majik.Core.Stack.Stack? clonedStack = null;
         if (liveStack != null)
             clonedStack = Majik.Core.Stack.Stack.CloneFrom(liveStack, cardMap, playerMap, live => rebinder.Rebind(live)!);

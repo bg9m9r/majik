@@ -84,7 +84,7 @@ public static class GrantedActivatedAbilities
                     var text = ability.Definition is not null && ability.Label is { } label ? label : lines.Count == own.Count
                         ? lines[own.IndexOf(ability)]
                         : ComposedText(ability, card.Name);
-                    rebound.MarkGrantedFrom(Origin(text, card, bearer, grantedBy));
+                    rebound.MarkGrantedFrom(Origin(text, card, bearer, grantedBy, ability.Id.ToString()));
                     granted.Add(rebound);
                 }
                 continue;
@@ -92,19 +92,22 @@ public static class GrantedActivatedAbilities
 
             // Fallback: rebuild from the printed text, line by line, so each
             // rebuilt ability carries the line it came from.
-            foreach (var raw in (oracleText ?? string.Empty).Split('\n'))
+            var paragraphs = (oracleText ?? string.Empty).Split('\n');
+            for (var paragraph = 0; paragraph < paragraphs.Length; paragraph++)
             {
+                var raw = paragraphs[paragraph];
                 var text = CardText.LineSplitter.WithoutReminderText(raw);
                 if (rebindable.FirstOrDefault(a => a.Label == text) is { } printed)
                 {
                     var rebound = printed.RebindTo(bearer, controller);
-                    rebound.MarkGrantedFrom(Origin(text, card, bearer, grantedBy));
+                    rebound.MarkGrantedFrom(Origin(text, card, bearer, grantedBy, $"{paragraph}:0"));
                     granted.Add(rebound);
                     continue;
                 }
+                var slot = 0;
                 foreach (var rebuilt in OracleActivatedAbilityBinder.RebuildActivatedAbilities(raw, bearer, controller, card.Name))
                 {
-                    rebuilt.MarkGrantedFrom(Origin(text, card, bearer, grantedBy));
+                    rebuilt.MarkGrantedFrom(Origin(text, card, bearer, grantedBy, $"{paragraph}:{slot++}"));
                     granted.Add(rebuilt);
                 }
             }
@@ -152,8 +155,11 @@ public static class GrantedActivatedAbilities
         return lines;
     }
 
-    private static GrantedAbilityOrigin Origin(string text, ICard from, Permanent bearer, ICard grantedBy) =>
-        new(AsTheBearer(text, from.Name, bearer.Name), from.Name, from.InstanceId, grantedBy.Name, grantedBy.InstanceId);
+    private static GrantedAbilityOrigin Origin(string text, ICard from, Permanent bearer, ICard grantedBy, string slot) =>
+        new(AsTheBearer(text, from.Name, bearer.Name), from.Name, from.InstanceId, grantedBy.Name, grantedBy.InstanceId)
+        {
+            UseKey = $"{grantedBy.InstanceId}:{(grantedBy as Card)?.Ref.Incarnation}:{from.InstanceId}:{(from as Card)?.Ref.Incarnation}:{slot}",
+        };
 
     /// <summary>CR 201.5 — in a granted ability, the name of the card it came
     /// from means the object that has it.</summary>

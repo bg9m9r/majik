@@ -38,10 +38,9 @@ namespace Majik.Core.Simulation;
 ///   </item>
 ///   <item>
 ///     <description>
-///       <b>Stack abilities are dropped</b>, but for a Siege's defeat ability, waiting or on the
-///       stack (CR 704.5v). <see cref="Majik.Core.Stack.Stack.CloneFrom"/>
-///       drops activated/triggered abilities (closures can't be remapped);
-///       cloned spells keep their announced X and carry no effects (#5533).
+///       Siege defeat and speed triggers keep their pending or stacked firing in the copy.
+///       Other activated and triggered abilities still need a reconstruction path.
+///       Cloned spells keep their announced X and carry no effects (#5533).
 ///     </description>
 ///   </item>
 ///   <item>

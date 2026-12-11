@@ -46,7 +46,7 @@ public sealed record ActivatedAbilityDef : FrameDef
     /// <summary>The reader's activated form of a CR 702.178 conditional grant.</summary>
     public bool MaxSpeed { get; init; }
 
-    /// <summary>CR 113.6c. The zone specified by the ability, if its costs do not specify it.</summary>
+    /// <summary>CR 113.6b. The zone specified by the ability, if its costs do not specify it.</summary>
     public Zones.ZoneType? ActivatedFrom { get; init; }
 
     internal override IEnumerable<LinkDef> Reads => Effect.Links;

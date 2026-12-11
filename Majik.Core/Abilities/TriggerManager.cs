@@ -101,10 +101,10 @@ public class TriggerManager
 
     public int PendingCount => _pending.Count;
 
-    /// <summary>The Siege defeat abilities of <paramref name="source"/> still waiting for the
-    /// stack, for a copy of its game.</summary>
-    internal void CarryWaitingDefeatsFrom(TriggerManager source, Func<TriggeredAbility, TriggeredAbility> rebind) =>
-        _pending.AddRange(source._pending.Where(Services.SiegeDefeat.Is).Select(waiting => rebind((TriggeredAbility)waiting)));
+    /// <summary>Carry unresolved rules triggers in their original order, without firing again.</summary>
+    internal void CarryWaitingRulesTriggersFrom(TriggerManager source, Func<TriggeredAbility, TriggeredAbility> rebind) =>
+        _pending.AddRange(source._pending.OfType<TriggeredAbility>()
+            .Where(waiting => waiting.Condition is ICopiableRulesTrigger).Select(rebind));
 
     // CR 704.5v, 714.4. Pending firings count before they are placed on the stack.
     internal bool HasUnresolvedAbility(ObjectRef source, Func<TriggeredAbility, bool>? filter = null)
@@ -127,6 +127,7 @@ public class TriggerManager
             var at = _pending.FindLastIndex(t => ReferenceEquals(t, firings[i]));
             if (at < 0) continue;
             _pending.RemoveAt(at);
+            if (firings[i].Condition is IRecordsTriggerFiring record) record.Withdrawn(firings[i]);
             (firings[i] as TriggeredAbility)?.ForgetLatestFiring();
         }
     }
@@ -276,6 +277,7 @@ public class TriggerManager
             throw new InvalidOperationException("A triggered mana ability cannot use the stack (CR 605.4a).");
         (ability as TriggeredAbility)?.NoteSourceWhenTriggered(waitsForTheStack: true);
         _pending.Add(ability);
+        if (ability.Condition is IRecordsTriggerFiring record) record.Queued(ability);
     }
 
     /// <summary>

@@ -47,8 +47,7 @@ public static class PrintedZoneAbilities
 {
     // CR 207.2c — ability words: italic labels with no rules meaning, whose
     // condition, if any, the ability's text states. Flavor words have none
-    // either (CR 207.2d). Any other word before the dash (max speed) changes
-    // what the line means and is not read here; forecast is read by itself.
+    // either (CR 207.2d). Forecast and max speed carry their own rules.
     private static readonly string[] AbilityWords =
     [
         "Channel", "Delirium", "Metalcraft", "Corrupted", "Threshold", "Domain", "Descend 4", "Descend 8",
@@ -116,14 +115,20 @@ public static class PrintedZoneAbilities
         foreach (var line in lines)
         {
             if (built.Contains(line.Zone)) continue;
-            if (Build(card, entity, owner, services, line) is { } ability) card.AddAbility(ability);
+            if (Build(card, entity, owner, services, line) is not { } ability) continue;
+            if (line.AbilityWord == SpeedRules.MaxSpeed)
+            {
+                if (card is not Card concrete) continue;
+                concrete.RequireMaxSpeed(ability);
+            }
+            card.AddAbility(ability);
         }
     }
 
     private static ActivatedAbility? Build(ICard card, CardEntity entity, Player owner, GameServices services, PrintedZoneLine line)
     {
         var forecast = line.AbilityWord == Forecast;
-        if (line.AbilityWord is { } word && !forecast && !AbilityWords.Contains(word)) return null;
+        if (line.AbilityWord is { } word && !forecast && word != SpeedRules.MaxSpeed && !AbilityWords.Contains(word)) return null;
         if (Costs(card, line.Cost) is not { } costs) return null;
 
         var effect = line.Effect;

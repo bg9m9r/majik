@@ -17,9 +17,8 @@ public sealed class ClonedGame
 
     /// <summary>
     /// Cloned stack, or null if no live stack was provided to
-    /// <see cref="GameStateCloner.Clone"/>. Only <see cref="Majik.Core.Spells.Spell"/>
-    /// stack objects are cloned; activated/triggered abilities are not carried over
-    /// (see GameStateCloner for the escalation note).
+    /// <see cref="GameStateCloner.Clone"/>. Carries spells and the inherent rules
+    /// triggers supported by the simulation.
     /// </summary>
     public Majik.Core.Stack.Stack? Stack { get; init; }
 
