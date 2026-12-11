@@ -249,7 +249,7 @@ public sealed class LiveTable
 
     public static LiveTable Create(Seat alice, Seat bob) => Create([alice, bob]);
 
-    internal static LiveTable Create(Seat alice, Seat bob, ICardRepository cardRepo) => Create([alice, bob], cardRepo);
+    internal static LiveTable Create(ICardRepository cardRepo, Seat alice, Seat bob) => Create([alice, bob], cardRepo);
 
     /// <summary>#5298 — a three-seat game (Alice, Bob, Carol): the third seat is
     /// answered like Bob (plain answers; <see cref="Carol"/> for its player).</summary>

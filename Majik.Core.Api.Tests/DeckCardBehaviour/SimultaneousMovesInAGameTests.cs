@@ -175,8 +175,8 @@ public sealed class SimultaneousMovesInAGameTests
         ]);
         // Let the facade bind the fixture's printed text through the production reanimation template.
         var t = LiveTable.Create(
-            new Seat(Hand: [spell], Battlefield: Enumerable.Repeat("Swamp", 5).ToArray(),
-                Graveyard: ["Prized Amalgam", "Gravecrawler"]), new Seat(), pool);
+            pool, new Seat(Hand: [spell], Battlefield: Enumerable.Repeat("Swamp", 5).ToArray(),
+                Graveyard: ["Prized Amalgam", "Gravecrawler"]), new Seat());
         var amalgam = t.In(t.Alice, ZoneType.Graveyard, "Prized Amalgam");
         var crawler = t.In(t.Alice, ZoneType.Graveyard, "Gravecrawler");
         var cast = t.In(t.Alice, ZoneType.Hand, spell);
