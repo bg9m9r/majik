@@ -311,16 +311,16 @@ rule	status	mechanism	owner
 115.4	proved in a game	DamageTargeting; CounterTargetSpellFamily; DestroyTargetFamily; ...	
 115.5	proved in a game	TargetCandidateService; TargetChooser; TargetEvaluator; ...	
 115.6	tested only		
-115.7	proved in a game	Spell; ChooseTargets; OntoTheStack; ...	
-115.7a	tested only		
-115.7b	not started		
-115.7c	not started		
-115.7d	not started		
-115.7e	not started		
+115.7	proved in a game	ChooseTargets; OntoTheStack; Spell; ...	
+115.7a	proved in a game	RedirectTemplate; SpellTargetRedirector; TargetChangeKind	
+115.7b	proved in a game	DecisionReason; Spell; TargetChange; ...	
+115.7c	implemented	TargetChangeKind	
+115.7d	implemented	TargetChange; TargetChangeKind	
+115.7e	implemented	TargetChange	
 115.7f	not started		
-115.8	not started		
+115.8	implemented	BecomeCast	
 115.9	not started		
-115.9a	not started		
+115.9a	implemented	RedirectTemplate; TargetCandidateService; TargetSpec	
 115.9b	not started		
 115.9c	not started		
 115.10	implemented	ApnapDecisions; Proliferate	#5305
@@ -2555,7 +2555,7 @@ rule	status	mechanism	owner
 707.10	proved in a game	SpellCopier; Spell; CopySpellFactory; ...	
 707.10a	proved in a game	SpellCopier; CopySpellFactory; CopyTargetSpellTemplate; ...	
 707.10b	proved in a game	TargetChooser	
-707.10c	proved in a game	SpellCopier; Spell; ActivatedAbility; ...	
+707.10c	proved in a game	SpellCopier; NextSpellCopyTemplate; OntoTheStack; ...	
 707.10d	not started		#5306; #5307; #5311
 707.10e	not started		#5306; #5307; #5311
 707.10f	implemented	CardCopies; CopyEffects; Spell	#5306; #5307; #5311
