@@ -278,9 +278,7 @@ internal sealed class AnnounceChoices : ICastStage
         mergedAdditional.AddRange(built);
     }
 
-    /// <summary>CR 601.2e + CR 202.3b — choose X and stamp it on the card so
-    /// ETB-with-X-counters effects (Chalice of the Void, Walking Ballista)
-    /// can read it without threading ChosenSpellParams.</summary>
+    /// <summary>CR 601.2b. Choose X for the proposed spell.</summary>
     private static async Task<int?> PromptForXAsync(
         SpellDefinition definition, ICard card, Player caster, GameContext ctx, IPlayerAgent agent,
         IAlternativeCost? alternativeCost, IReadOnlyList<IAdditionalCost> mergedAdditional, CancellationToken ct)

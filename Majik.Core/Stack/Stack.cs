@@ -27,9 +27,9 @@ public class Stack
     /// </summary>
     public IReadOnlyList<CastInProgress> BeingCast => _beingCast.ToArray();
 
-    internal CastInProgress BeginCast(ICard card, Player caster, Guid id)
+    internal CastInProgress BeginCast(ICard card, Player caster, Guid id, Costs.IAlternativeCost? alternative = null)
     {
-        var cast = new CastInProgress(card, caster, id);
+        var cast = new CastInProgress(card, caster, id, alternative);
         _beingCast.Add(cast);
         return cast;
     }

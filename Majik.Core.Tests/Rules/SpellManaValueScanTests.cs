@@ -23,7 +23,8 @@ public sealed class SpellManaValueScanTests
             .Where(file => !Path.GetRelativePath(core, file).StartsWith("obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 && !Path.GetRelativePath(core, file).StartsWith("bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             .Where(file => File.ReadLines(file).Any(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)
-                && (line.Contains("PendingCastX", StringComparison.Ordinal) || line.Contains("SetChosenX(", StringComparison.Ordinal))))
+                && (line.Contains("PendingCastX", StringComparison.Ordinal) || line.Contains("MadnessCastX", StringComparison.Ordinal)
+                    || line.Contains("SetChosenX(", StringComparison.Ordinal))))
             .Select(file => Path.GetRelativePath(core, file));
         offenders.Should().BeEmpty("only a proposal or a stack object owns the announced choice");
     }

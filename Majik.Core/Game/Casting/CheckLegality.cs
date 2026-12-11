@@ -33,12 +33,7 @@ internal sealed class CheckLegality : ICastStage
             ? throw new InvalidOperationException(why)
             : Task.FromResult(proposal);
 
-    private static string? WhyCantCast(CastProposal proposal)
-    {
-        int x = proposal.X ?? 0;
-        if (proposal.Alternative is GraveyardCastAlternativeCost graveyard
-            && !graveyard.AllowsAnnouncement(proposal.Card, proposal.Caster, x))
-            return $"Cannot cast {proposal.Card.Name}: its graveyard permission does not allow this spell (CR 601.2e).";
-        return Majik.Core.Rules.ActionValidator.WhyCantCast(proposal.Card, proposal.Caster, face: null, x);
-    }
+    private static string? WhyCantCast(CastProposal proposal) =>
+        Majik.Core.Rules.ActionValidator.WhyCantCast(
+            proposal.Card, proposal.Caster, face: null, proposal.X ?? 0, proposal.Alternative);
 }

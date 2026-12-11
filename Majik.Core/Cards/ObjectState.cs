@@ -147,7 +147,6 @@ internal sealed class CastStamps
     public bool WasCastForSurge;
     public bool HasGiftPromised;
     public bool WasCastForMadnessCost;
-    public int? MadnessCastX;
     public bool WasCast;
     public bool WasCastFromHand;
     public bool WasCastFromLibrary;

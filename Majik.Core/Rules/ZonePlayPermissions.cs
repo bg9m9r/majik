@@ -217,6 +217,8 @@ public static class ZonePlayPermissions
             throw new NotSupportedException("A once-each-turn permission is honoured for casts from a graveyard only.");
         if (permission.AdditionalLife != 0 && !graveyard)
             throw new NotSupportedException("Additional life is honoured for casts from a graveyard only.");
+        if (permission.MaximumSpellManaValue is not null && !graveyard)
+            throw new NotSupportedException("A mana-value ceiling is judged with the announced X for casts from a graveyard only.");
         if (permission.InsteadOfManaCost is not null && graveyard)
             throw new NotSupportedException("A replacing cost is honoured for casts from the library only.");
     }

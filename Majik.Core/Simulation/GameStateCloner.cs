@@ -33,8 +33,8 @@ public static class GameStateCloner
     /// (<see cref="GameBuilder.BuildCopy"/>): the copied players are seated in
     /// it and their behaviour reaches its services only.
     ///
-    /// <para>Spells and activations with announced X are cloned for their stack
-    /// identity and choices. Their live effect closures are omitted.</para>
+    /// <para><b>Stack cloning scope:</b> spells keep their targets and announced X
+    /// and carry no effects. Activated and triggered abilities are omitted (#5533).</para>
     ///
     /// <para><b>TurnState Guid keys:</b> <see cref="Player.Id"/> is NOT preserved
     /// by <see cref="Player.CloneEmpty"/> (the clone gets a fresh Guid); therefore

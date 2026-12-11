@@ -400,6 +400,47 @@ public sealed class AnnouncedXInAGameTests
     }
 
     [Fact]
+    public async Task TheBotCanChooseALegalXUnderLurrus()
+    {
+        using var game = new TestGame();
+        game.Place(game.Alice, "Lurrus of the Dream-Den");
+        var ballista = game.Place(game.Alice, "Walking Ballista", ZoneType.Graveyard);
+        game.SetTurn(game.Alice);
+        for (int i = 0; i < 4; ++i) game.Place(game.Alice, "Wastes");
+        var way = Rules.PlayPermissions.Casts(game.Alice, game.Players, game.Alice, game.Context().TurnNumber)
+            .Single(option => ReferenceEquals(option.Card, ballista));
+        game.SetAgent(game.Alice, new Majik.Bot.BotPlayerAgent(game.Alice, new Majik.Bot.BotConfig("Default")));
+        (await game.ActAsync(game.Alice, new PriorityAction.CastSpell(ballista, [], AlternativeCost: way.Cost)))
+            .Should().BeTrue();
+        ((StackSpell)game.Services.Stack.Top!).ChosenX.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AMadnessSpellAndItsRetargetedCopyEachUseTheirOwnAnnouncement()
+    {
+        using var game = new TestGame();
+        var card = game.Place(game.Alice, "Welcome to the Fold", ZoneType.Exile);
+        var first = game.Place(game.Bob, "Hill Giant");
+        var second = game.Place(game.Bob, "Hill Giant");
+        var cost = ValueObjects.ManaCost.Parse("{X}{U}{U}");
+        card.GrantRuntimeExileCast(game.Alice, cost, isMadness: true);
+        game.AddMana(game.Alice, "3UU");
+        game.Script(game.Alice).QueueX(3);
+        game.Script(game.Alice).QueueTargets([first]);
+        var way = new Costs.ExileCastAlternativeCost("Madness", cost);
+        (await game.ActAsync(game.Alice, new PriorityAction.CastSpell(card, [], AlternativeCost: way)))
+            .Should().BeTrue(string.Join(", ", game.Script(game.Alice).ActionsReversed));
+        var stack = game.Services.Stack;
+        var original = (StackSpell)stack.Top!;
+        original.ChosenX.Should().Be(3);
+        SpellCopier.PushCopyOfTopSpell(stack, original);
+        ((StackSpell)stack.Top!).SetCopyTargetSlots([[second]], [0]);
+        await game.ResolveAsync();
+        game.Services.Effects.EffectiveController((Permanent)second).Should().BeSameAs(game.Alice);
+        game.Services.Effects.EffectiveController((Permanent)first).Should().BeSameAs(game.Alice);
+    }
+
+    [Fact]
     public async Task SimulationOmitsActivationsEvenWhenTheyAnnouncedX()
     {
         using var game = new TestGame();

@@ -36,6 +36,9 @@ public class ActivatedAbilityChosenXTests
         var attach = () => gardens.AddAbility(stackObject);
         attach.Should().Throw<ArgumentException>();
         gardens.Abilities.Should().NotContain(stackObject);
+        var attachToFace = () => gardens.AddBackFaceAbility(stackObject);
+        attachToFace.Should().Throw<ArgumentException>();
+        gardens.HasAbilitiesOnFace(1).Should().BeFalse();
     }
 
     [Fact]

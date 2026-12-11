@@ -1,4 +1,5 @@
 using Majik.Core.Cards;
+using Majik.Core.Costs;
 using Majik.Core.Players;
 
 namespace Majik.Core.Stack;
@@ -13,8 +14,9 @@ namespace Majik.Core.Stack;
 /// </summary>
 public sealed class CastInProgress
 {
-    internal CastInProgress(ICard card, Player caster, Guid id)
+    internal CastInProgress(ICard card, Player caster, Guid id, IAlternativeCost? alternative)
     {
+        Alternative = alternative;
         Card = card;
         Caster = caster;
         Id = id;
@@ -23,6 +25,9 @@ public sealed class CastInProgress
     public ICard Card { get; }
     public Player Caster { get; }
     public Guid Id { get; }
+
+    /// <summary>The alternative cost or permission the spell is cast with (CR 601.2b), if any.</summary>
+    public IAlternativeCost? Alternative { get; }
 
     /// <summary>Display value after X has been announced (CR 601.2b, 202.3e).</summary>
     internal int? AnnouncedManaValue { get; set; }
