@@ -18,7 +18,8 @@ namespace Majik.Core.CardText;
 /// </summary>
 public abstract class KeywordActionLineFamily : WholeLineFamily
 {
-    private static readonly string[] Words =
+    /// <summary>The numbers as the cards spell them, each at its own index.</summary>
+    internal static readonly string[] Words =
     [
         "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
         "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",

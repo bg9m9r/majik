@@ -95,6 +95,16 @@ public partial class Card
     private Dictionary<IAbility, FaceParagraph?>.KeyCollection? HiddenFaceAbilities =>
         UpFaceOrdinal == 1 ? _frontFaceAbilities?.Keys : _backFaceAbilities?.Keys;
 
+    // CR 716.2a, 719.3c: the abilities printed in a section, each with what the permanent must be to have it.
+    private Dictionary<IAbility, SectionGate>? _sectionAbilities;
+
+    internal void GateAbility(IAbility ability, SectionGate gate) => (_sectionAbilities ??= new())[ability] = gate;
+
+    private bool IsInAnOpenSection(IAbility ability) =>
+        _sectionAbilities?.TryGetValue(ability, out var gate) != true
+        || this is Permanent p && gate.Holds(p.ClassState?.CurrentLevel ?? 1, p.IsSolved)
+            && p.ActiveEffects?.HasLostPrintedAbilities(p) != true;
+
     // CR 707.8: a single-faced object copying a double-faced permanent supplies only its up face.
     internal void KeepOnlyUpFace()
     {
@@ -127,6 +137,7 @@ public partial class Card
 
     internal bool IsOnUpFace(IAbility ability)
     {
+        if (!IsInAnOpenSection(ability)) return false;
         if (CopiedFlipFace(ability) is { } half)
             return half == (this is Permanent { IsFlipped: true } ? 1 : 0);
         if (this is Permanent room && PrintedDefinition is { Layout: Definitions.Layout.Split } split
@@ -144,8 +155,13 @@ public partial class Card
     /// card left the battlefield.</summary>
     /// <param name="gone">The permanent that left, as it last existed.</param>
     internal bool WasOnFaceAsItLeft(IAbility ability, PermanentState? gone) =>
-        CopiedFlipFace(ability) is { } half ? half == (gone?.IsFlipped == true ? 1 : 0)
-        : (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)?.ContainsKey(ability) != true;
+        WasInAnOpenSection(ability, gone)
+        && (CopiedFlipFace(ability) is { } half ? half == (gone?.IsFlipped == true ? 1 : 0)
+            : (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)?.ContainsKey(ability) != true);
+
+    private bool WasInAnOpenSection(IAbility ability, PermanentState? gone) =>
+        _sectionAbilities?.TryGetValue(ability, out var gate) != true
+        || gate.Holds((this as Permanent)?.ClassState?.LevelAsItLeft ?? 1, gone?.IsSolved == true);
 
     /// <summary>CR 712.8a, 400.7 — a transforming permanent that leaves the
     /// battlefield is its front face again.</summary>
@@ -174,5 +190,6 @@ public partial class Card
     {
         if (source._frontFaceAbilities is { } front) _frontFaceAbilities = new(front);
         if (source._backFaceAbilities is { } back) _backFaceAbilities = new(back);
+        if (source._sectionAbilities is { } sections) _sectionAbilities = new(sections);
     }
 }

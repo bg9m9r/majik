@@ -59,6 +59,9 @@ public sealed class PermanentState
     internal bool IsFlipped { get; set; }
     internal int UnlockedDoorBits { get; set; }
 
+    /// <summary>CR 719.3b — the solved designation: not an ability and no copiable value.</summary>
+    internal bool IsSolved { get; set; }
+
     /// <summary>See <see cref="Card.FaceDownId"/>. Set exactly while
     /// <see cref="IsFaceDown"/> is.</summary>
     internal Guid? FaceDownId { get; set; }

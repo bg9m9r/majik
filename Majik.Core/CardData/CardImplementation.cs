@@ -109,6 +109,12 @@ public static class CardImplementation
             return new($"{card.Name} has an unread Saga chapter: {chapter.Text} (#3845).",
                 "Its Saga chapters are not supported yet.");
         }
+        if (card is Card sectioned
+            && sectioned.AbilitiesOfEveryFace.OfType<Majik.Core.Definitions.UnreadSectionLine>().FirstOrDefault() is { } line)
+        {
+            return new($"{card.Name} has a line that is not read: {line.Text} (#3845).",
+                "Some of its rules text is not supported yet.");
+        }
         // CR 702.34a — a printed flashback cost with a part the engine cannot
         // pay: the cast from the graveyard is never offered (#4825).
         if (card is Card { PrintedFlashback.UnsupportedCost: { } part })

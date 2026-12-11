@@ -220,6 +220,18 @@ public class Permanent : Card
     /// <see cref="Majik.Core.CardData.Classes.ClassState.CurrentLevel"/>.</summary>
     public Majik.Core.CardData.Classes.ClassState? ClassState { get; internal set; }
 
+    /// <summary>CR 719.3b — whether this permanent is solved. It stays so until it leaves the battlefield
+    /// (it is this object's state, CR 400.7).</summary>
+    public bool IsSolved => State.IsSolved;
+
+    /// <summary>CR 719.3a — it becomes solved (<see cref="Majik.Core.Definitions.CaseToSolveDef"/>).</summary>
+    internal void Solve()
+    {
+        if (State.IsSolved) return;
+        LiveState.IsSolved = true;
+        ActiveEffects?.BumpGeneration();
+    }
+
     /// <summary>Mark this permanent as a token (CR 111). Tokens are
     /// removed off-battlefield by SBA 704.5d.</summary>
     public void MarkAsToken() => IsToken = true;

@@ -29,11 +29,11 @@ namespace Majik.Core.CardData.Classes;
 /// </summary>
 public sealed class ClassState
 {
-    private readonly ManaCost[] _levelUpCosts;
+    private ManaCost[] _levelUpCosts;
 
     /// <summary>Maximum level this Class can reach (CR 716.1 — printed on
     /// the card; Stormchaser's Talent goes to 3).</summary>
-    public int MaxLevel { get; }
+    public int MaxLevel { get; private set; }
 
     /// <summary>Current level of this Class. Starts at 1 (CR 716.2 —
     /// "a Class enchantment enters with no level counters; it is treated
@@ -125,7 +125,24 @@ public sealed class ClassState
     /// <summary>CR 716.2a / 400.7 — a Class that enters the battlefield from
     /// another zone is a new object and a level-1 Class. No level-up event:
     /// nothing levelled.</summary>
-    internal void ResetToLevelOne() => CurrentLevel = 1;
+    internal void ResetToLevelOne() => (LevelAsItLeft, CurrentLevel) = (CurrentLevel, 1);
+
+    /// <summary>The level it had at the last <see cref="ResetToLevelOne"/>: what a Class that just left the
+    /// battlefield was, for the abilities that look back at it (CR 603.10a).</summary>
+    internal int LevelAsItLeft { get; private set; } = 1;
+
+    /// <summary>CR 716.2a — a class level bar the permanent has: the level it makes and its cost.</summary>
+    internal void AddLevelBar(int level, ManaCost cost)
+    {
+        if (level < 2) throw new ArgumentOutOfRangeException(nameof(level));
+        if (level > MaxLevel)
+        {
+            var costs = BuildEmptyCosts(level);
+            _levelUpCosts.CopyTo(costs, 0);
+            (_levelUpCosts, MaxLevel) = (costs, level);
+        }
+        _levelUpCosts[level - 2] = cost;
+    }
 
     /// <summary>CR 716.4 — advance to <paramref name="targetLevel"/>.
     /// Returns false if the sequential gate fails (e.g. attempt to skip
