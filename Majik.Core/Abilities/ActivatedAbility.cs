@@ -549,27 +549,12 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// (before the costs were paid).</summary>
     internal void KeepTargetsOf(ActivatedAbility activated) => _held = activated._held;
 
-    // CR 115.7 and 707.10c: change one chosen position, leaving every other identity
-    // intact (including one that is now illegal). The stack announces the change.
-    internal bool TryReplaceHeldTarget(int slot, int index, object replacement, GameContext game)
+    internal HeldTargets HeldTargetsForChange => _held;
+
+    internal void CommitTargetChange(HeldTargets targets, IReadOnlyList<Game.DamageAllocation>? division)
     {
-        if ((uint)slot >= (uint)_held.Chosen.Count || (uint)slot >= (uint)TargetRequests.Count) return false;
-        var request = TargetRequests[slot];
-        var who = new TargetChooser(Controller, Source, X: (this as StackActivation)?.ChosenX ?? 0)
-            { SourceObject = SourceObject, Self = this };
-        var current = _held.Slots[slot].Select(target => target.Current ?? target).ToArray();
-        if (!TargetEvaluator.CanReplace(request.Spec, current, index, replacement, game.AsSeenBy(Controller), who))
-            return false;
-        if (!TargetCollection.AllowsRelatedReplacement(TargetRequests, _held.Chosen, slot, index, replacement))
-            return false;
-        if (DamageDivision?.TargetSlotIndex == slot && _chosenDamageDivision is { } division)
-        {
-            var previous = _held.Chosen[slot][index];
-            _chosenDamageDivision = division.Select(share => ReferenceEquals(share.Target, previous)
-                ? share with { Target = replacement } : share).ToArray();
-        }
-        _held = _held.Replace(slot, index, replacement);
-        return true;
+        _held = targets;
+        _chosenDamageDivision = division;
     }
 
     /// <summary>CR 732.1 — an action that puts back the targets, X and division

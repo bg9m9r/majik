@@ -15,6 +15,19 @@ Which costs a cast may be announced with is judged at 601.2b by `Game/Casting/Ca
 
 The cast or activation proposal owns the announced number until it puts its object on the stack (CR 107.3, 601.2b, 602.2b). Target selection uses the proposal. A target recheck, mana value on the stack, resolution, and copies read the stack object's choice (CR 202.3e, 608.2b, 707.10). Rules that read an unannounced X use zero. Activation offers with a mana-value-X target test the candidate mana values through the payment planner. The resolving permanent spell passes X through its battlefield entry, including when a copy resolves as a token. Entry replacements and ensuing triggers capture that entry's X (CR 107.3m).
 
+### Changing targets
+
+`TargetChange` checks one proposal against the whole announced set (CR 115.7,
+707.10c). Every position keeps its held object or takes a replacement. The
+announced counts and any damage assigned to each position carry over. A card
+that returns after a zone change is a new object (CR 400.7).
+
+Copy prompts use the existing target command for each position. An empty answer
+keeps that position when the remaining choices can still form a legal set.
+Otherwise the prompt offers an empty answer to keep the entire original set.
+A copy announces its targets when it enters the stack. An existing stack
+object announces only objects that became targets of it.
+
 ## Activating an ability (CR 602.2, 606; #4605)
 
 `Majik.Core/Game/Activating/ActivationPipeline.cs` is the one way an activated or loyalty ability is activated: stage 602.2a, then 601.2b to 601.2i (CR 602.2b), on the same pipeline, journal and payment stages as casting (`Majik.Core/Game/Proposals/`). `ActivationTotal` is the one pricing of an activation (#5148): a mana cost that depends on the target (`ManaCostCost.ReadsTargets`, an equip cost) is given the targets and never reads the ones an ability object holds; the offer asks whether some legal target makes it payable, and the target prompt lists those targets. The total is locked in at 601.2f, the cost choices and the payment are asked in 601.2g, and costs are paid only in 601.2h; a loyalty cost is one of them. A refusal reverses the journal and publishes `ActivationReversedEvent`, and `PriorityLoop` treats it as it treats a refused cast. An accepted action is dispatched in one place, `PriorityLoop` with the dispatchers `TurnDriver` gives it; the facade has none of its own. A mana ability is not proposed and does not use the stack (CR 605.3). `ActivationPipelineGuardTests` fails on a second path, and the build fails on a `Stack.Push` outside `OntoTheStack.Put`, which the two commit stages, the trigger drain and `SpellCopier` call (#4608, #5300).

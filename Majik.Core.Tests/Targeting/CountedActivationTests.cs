@@ -163,7 +163,10 @@ public sealed class CountedActivationTests
         OntoTheStack.TryRedirectActivation(stack, activation, bus, context, 0, 0, redirected).Should().BeTrue();
         game.Leave(originalSecond, ZoneType.Exile);
         game.Services.Zones.MoveCard(originalSecond, ZoneType.Exile, ZoneType.Battlefield, game.Alice);
-        var copy = OntoTheStack.CopyActivation(stack, activation, game.Alice, bus, context, 0, 0, copied);
+        game.Script(game.Alice).QueueTargets([copied]);
+        game.Script(game.Alice).QueueTargets([]);
+        var decisions = new Majik.Core.Decisions.AgentDecisions(player => game.Script(player));
+        var copy = await OntoTheStack.CopyActivationAsync(stack, activation, game.Alice, bus, context, decisions);
         copy.ChosenTargets.Single().Should().Equal(copied, originalSecond);
 
         await game.ResolveAsync();
@@ -174,6 +177,28 @@ public sealed class CountedActivationTests
         originalSecond.GetEffectivePower().Should().Be(2);
         redirected.GetEffectivePower().Should().Be(4);
         copied.GetEffectivePower().Should().Be(4);
+    }
+
+    [Fact]
+    public async Task SpellskiteChangesTheChosenPositionOfAMultiTargetActivation()
+    {
+        using var game = new TestGame();
+        var source = Source(game, Fixed);
+        var first = Bear(game);
+        var second = Bear(game);
+        var skite = (Creature)game.Place(game.Bob, "Spellskite");
+        game.AddMana(game.Bob, "U");
+
+        (await Activate(game, source, first, second)).Should().BeTrue();
+        var activation = game.Services.Stack.TargetableEntries().Single();
+        game.Script(game.Bob).QueueMode(1);
+        (await game.ActivateAsync(game.Bob, skite.Abilities.OfType<ActivatedAbility>().Single(), activation))
+            .Should().BeTrue();
+        await game.ResolveAsync();
+
+        first.GetEffectivePower().Should().Be(4);
+        second.GetEffectivePower().Should().Be(2);
+        skite.GetEffectivePower().Should().Be(2);
     }
 
     [Fact]

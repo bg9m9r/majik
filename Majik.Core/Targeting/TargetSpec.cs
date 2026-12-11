@@ -88,6 +88,8 @@ public sealed record TargetSpec(Selector Filter, int Min, int Max, TargetRules R
     public static TargetSpec Land() => Target("target land");
     /// <summary>"target spell".</summary>
     public static TargetSpec Spell() => Target("target spell");
+    /// <summary>"target spell with a single target" (CR 115.9a).</summary>
+    public static TargetSpec SpellWithSingleTarget() => Target("target spell with a single target");
     /// <summary>"target creature spell".</summary>
     public static TargetSpec CreatureSpell() => Target("target creature spell");
     /// <summary>"target noncreature spell".</summary>

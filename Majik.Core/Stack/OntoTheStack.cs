@@ -39,17 +39,20 @@ internal static class OntoTheStack
         return PutActivationCopy(stack, original.CopyOnStack(controller), events);
     }
 
-    /// <summary>CR 707.10c â€” the copying instruction allows changing a target. The copy gets
-    /// the chosen targets before it is announced, keeping the original object identities elsewhere.</summary>
-    internal static StackActivation CopyActivation(Stack stack, StackActivation original, Players.Player controller,
-        IEventBus? events, Game.GameContext game, int slot, int index, object newTarget)
+    /// <summary>CR 707.10c — choose the ability copy's targets before putting it on the stack.</summary>
+    internal static async ValueTask<StackActivation> CopyActivationAsync(Stack stack, StackActivation original,
+        Players.Player controller, IEventBus? events, Game.GameContext game, Decisions.IDecisions decisions,
+        CancellationToken ct = default)
     {
         if (!stack.GetAll().Contains(original))
             throw new InvalidOperationException("Only an activated ability on the stack can be copied.");
         var copy = original.CopyOnStack(controller);
-        copy.TryReplaceHeldTarget(slot, index, newTarget, game);
+        await new TargetChange(copy, game).ChooseAsync(controller, decisions, isCopy: true, ct).ConfigureAwait(false);
         return PutActivationCopy(stack, copy, events);
     }
+
+    internal static void PutSpellCopy(Stack stack, Spell copy, IEventBus? events) =>
+        Put(stack, copy, events, copy.CurrentHeldTargets());
 
     private static StackActivation PutActivationCopy(Stack stack, StackActivation copy, IEventBus? events)
     {
@@ -63,10 +66,8 @@ internal static class OntoTheStack
     {
         var entry = stack.GetAll().Zip(stack.GetEntryIds()).LastOrDefault(pair => ReferenceEquals(pair.First, activation));
         if (entry.First is null) return false;
-        var alreadyTargeted = activation.CurrentHeldTargets().Any(target => StackEntry.SameTarget(target, newTarget));
-        if (!activation.TryReplaceHeldTarget(slot, index, newTarget, game)) return false;
-        if (!alreadyTargeted) TargetsChanged(events, activation, [newTarget], entry.Second);
-        return true;
+        var change = new TargetChange(activation, game);
+        return change.TryReplace(change.Position(slot, index), newTarget, events, entry.Second);
     }
 
     internal static void Put(Stack stack, IStackObject stackObject, IEventBus? events) =>

@@ -303,24 +303,6 @@ public static class TargetCollection
         return collected;
     }
 
-    // CR 115.7: a change must preserve relations between target requirements.
-    internal static bool AllowsRelatedReplacement(IReadOnlyList<TargetRequest> requests,
-        IReadOnlyList<IReadOnlyList<object>> chosen, int slot, int index, object replacement)
-    {
-        IEnumerable<object> Picks(int at) => at == slot
-            ? chosen[at].Select((pick, i) => i == index ? replacement : pick) : chosen[at];
-        for (var i = 0; i < Math.Min(requests.Count, chosen.Count); i++)
-        {
-            var request = requests[i];
-            if (request.DistinctFromRequest is { } other && other < chosen.Count && (i == slot || other == slot)
-                && Picks(i).Any(a => Picks(other).Any(b => Stack.StackEntry.SameTarget(a, b)))) return false;
-            if (request.ControlledByRequest is { } by && by < chosen.Count && (i == slot || by == slot)
-                && Picks(i).Any(pick => pick is not Permanent permanent ||
-                    !Picks(by).Select(ControllerNamedBy).Contains(permanent.Controller ?? permanent.Owner))) return false;
-        }
-        return true;
-    }
-
     private static string Rule(string verb) => verb == "activate" ? "CR 602.2b" : "CR 601.2c";
 
     /// <summary>

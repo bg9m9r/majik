@@ -634,6 +634,14 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// </summary>
     public void SetChosenTargets(IReadOnlyList<IReadOnlyList<object>> chosen) => _held = HeldTargets.Take(chosen);
 
+    internal HeldTargets HeldTargetsForChange => _held;
+
+    internal void CommitTargetChange(HeldTargets targets, IReadOnlyList<Game.DamageAllocation>? division)
+    {
+        _held = targets;
+        _chosenDamageDivision = division;
+    }
+
     /// <summary>
     /// CR 608.2b — every target this ability chose has become illegal: it
     /// does not resolve. #4601: each target is judged by its requirement's
