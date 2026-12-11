@@ -215,14 +215,10 @@ public static class PrismariCharmFactory
             foreach (var token in slot)
             {
                 var resolved = resolver(token);
-                if (!IsLegalAnyTarget(resolved)) continue;
+                if (!Majik.Core.Targeting.DamageTargeting.IsAnyTarget(resolved)) continue;
                 Fx.DealDamageAny(resolved, DamagePerTarget);
             }
         });
-
-    /// <summary>"Any target" — Player / Creature / Planeswalker.</summary>
-    private static bool IsLegalAnyTarget(object live) =>
-        live is Player || live is Creature || live is Permanent walker && walker.IsEffectivePlaneswalker();
 
     // -----------------------------------------------------------------------
     // Mode 2: return target nonland permanent to its owner's hand

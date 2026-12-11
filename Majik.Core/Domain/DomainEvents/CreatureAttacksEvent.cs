@@ -30,6 +30,8 @@ public class CreatureAttacksEvent : GameEvent
         Attacker = attacker ?? throw new ArgumentNullException(nameof(attacker));
         DefendingPlayerOrPlaneswalker = defendingPlayerOrPlaneswalker
             ?? throw new ArgumentNullException(nameof(defendingPlayerOrPlaneswalker));
+        DefendingPlayer = Combat.CombatStatus.Of(Attacker)?.DefendingPlayerOf(Attacker)
+            ?? DefendingPlayerOf(defendingPlayerOrPlaneswalker);
     }
 
     /// <summary>
@@ -53,10 +55,11 @@ public class CreatureAttacksEvent : GameEvent
         defendingPlayerOrPlaneswalker switch
         {
             Player p => p,
+            Permanent { IsBattle: true } battle => Services.BattleProtection.Protector(battle),
             Permanent pw when pw.IsEffectivePlaneswalker() => pw.Controller,
             _ => null,
         };
 
     /// <summary>The defending player for THIS attack (CR 506.2 / 508.4d).</summary>
-    public Player? DefendingPlayer => DefendingPlayerOf(DefendingPlayerOrPlaneswalker);
+    public Player? DefendingPlayer { get; }
 }

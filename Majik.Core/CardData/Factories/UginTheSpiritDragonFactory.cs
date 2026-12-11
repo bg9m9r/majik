@@ -215,10 +215,5 @@ public static class UginTheSpiritDragonFactory
     /// Creature, Enchantment, Land, or Planeswalker. Used by the -10
     /// graveyard-return filter so Instants / Sorceries are skipped.
     /// </summary>
-    private static bool IsPermanentCard(ICard card) =>
-        card.HasType(CardType.Artifact)
-        || card.HasType(CardType.Creature)
-        || card.HasType(CardType.Enchantment)
-        || card.HasType(CardType.Land)
-        || card.HasType(CardType.Planeswalker);
+    private static bool IsPermanentCard(ICard card) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
 }

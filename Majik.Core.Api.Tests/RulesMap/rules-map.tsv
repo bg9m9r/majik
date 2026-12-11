@@ -65,7 +65,7 @@ rule	status	mechanism	owner
 103.8b	not started		
 103.8c	proved in a game	StartRules; Game; GameDriver; ...	
 104.1	proved in a game	TurnDriver; PriorityLoop; Game; ...	
-104.2	implemented	CombatFlow	
+104.2	not started		
 104.2a	proved in a game	TurnDriver; Game; PriorityLoop; ...	
 104.2b	not started		
 104.2c	not started		
@@ -204,7 +204,7 @@ rule	status	mechanism	owner
 110.2b	not started		
 110.3	not started		
 110.4	implemented	DestroyTargetFamily	
-110.4a	proved in a game	MoveThisCardFromGraveyardEffect; SagaBinder; ZoneKeywords	
+110.4a	proved in a game	CurrentTypes; MalevolentRumblePatternTemplate; MoveThisCardFromGraveyardEffect; ...	
 110.4b	implemented	TargetCandidateService	
 110.4c	not started		
 110.5	proved in a game	Permanent; PermanentState; SagaBinder; ...	
@@ -308,7 +308,7 @@ rule	status	mechanism	owner
 115.1e	not started		
 115.2	implemented	TargetCandidateService	
 115.3	proved in a game	CardDefRuntime; IGrammar; PumpAndGrantEffectFamily; ...	
-115.4	proved in a game	CounterTargetSpellFamily; DamageTargeting; DestroyTargetFamily; ...	
+115.4	proved in a game	DamageTargeting; CounterTargetSpellFamily; DestroyTargetFamily; ...	
 115.5	proved in a game	TargetCandidateService; TargetChooser; TargetEvaluator; ...	
 115.6	tested only		
 115.7	proved in a game	Spell; ChooseTargets; OntoTheStack; ...	
@@ -425,12 +425,12 @@ rule	status	mechanism	owner
 120.3	proved in a game	Permanent; DamageFunnel; Player; ...	
 120.3a	proved in a game	DamageFunnel; Fx; LifeLossIntent; ...	
 120.3b	proved in a game	InfectDamageReplacement; PlayerCounterAddIntent	
-120.3c	proved in a game	DamageFunnel; BattleState; CombatFlow; ...	
+120.3c	proved in a game	DamageFunnel; Permanent; Planeswalker	
 120.3d	proved in a game	CounterAddIntent; CountersService	
 120.3e	proved in a game	DamageFunnel; DamageIntent; Planeswalker	
-120.3f	not started		
+120.3f	tested only		
 120.3g	not started		
-120.3h	not started		
+120.3h	proved in a game	DamageFunnel	
 120.4	tested only		
 120.4a	not started		
 120.4b	not started		
@@ -733,13 +733,13 @@ rule	status	mechanism	owner
 310.3	not started		
 310.4	not started		
 310.4a	not started		
-310.4b	proved in a game	ManaPoolReaders	
+310.4b	proved in a game	CopySpec; EntryCounters; ManaPoolReaders; ...	
 310.4c	not started		
-310.5	implemented	BattleState	
+310.5	not started		
 310.6	not started		
 310.7	not started		
-310.8	cited elsewhere		
-310.9	not started		
+310.8	implemented	BattleProtection; Permanent	
+310.9	implemented	BattleDestroyedCheck	
 310.9a	not started		
 310.9b	not started		
 310.9c	not started		
@@ -915,12 +915,12 @@ rule	status	mechanism	owner
 506.3e	not started		
 506.3f	not started		
 506.3g	not started		
-506.4	proved in a game	CombatFlow; Permanent; AdditionalCombatQueue; ...	
+506.4	proved in a game	CombatFlow; CombatState; Permanent; ...	
 506.4a	tested only		
 506.4b	not started		
 506.4c	proved in a game	CombatState; CombatFlow; TriggeringAttack	
 506.4d	not started		
-506.4e	not started		
+506.4e	implemented	CombatState	
 506.5	proved in a game	CombatDeclarationRules; Exalted; PromptDto; ...	
 506.6	not started		
 506.7	not started		
@@ -1290,7 +1290,7 @@ rule	status	mechanism	owner
 614.7	not started		
 614.7a	not started		
 614.8	not started		
-614.9	proved in a game	CombatFlow; DamageFunnel	
+614.9	proved in a game	DamageFunnel	
 614.10	proved in a game	RevealCardFromHandReplacement; RevealedFromHandFlag; ConditionalEntersTappedBinder; ...	
 614.10a	not started		#5324
 614.10b	not started		#5324
@@ -1762,7 +1762,7 @@ rule	status	mechanism	owner
 702.16b	proved in a game	ActionValidator; TargetChooser; TargetFeasibility; ...	
 702.16c	proved in a game	AttachmentLegalityCheck	
 702.16d	proved in a game	AttachmentLegalityCheck	
-702.16e	proved in a game	PreventDamageToPlayerFromCardTypeShield; CombatFlow; CombatValidator; ...	
+702.16e	proved in a game	PreventDamageToPlayerFromCardTypeShield; CombatValidator; IDamagePreventionSuppressor; ...	
 702.16f	proved in a game	BlockLegality; CombatValidator	
 702.16g	implemented	KeywordBinder	
 702.16h	not started		
@@ -2326,7 +2326,7 @@ rule	status	mechanism	owner
 702.164	tested only		
 702.164a	implemented	CombatAbilities	
 702.164b	proved in a game	CombatAbilities; PermanentCharacteristics	
-702.164c	proved in a game	DamageFunnel; CombatAbilities; CombatFlow; ...	
+702.164c	proved in a game	DamageFunnel; CombatAbilities; OpponentThreat	
 702.165	not started		
 702.165a	not started		
 702.165b	not started		
@@ -2489,16 +2489,16 @@ rule	status	mechanism	owner
 704.5j	proved in a game	PlaneswalkerDeathCheck; BackFaceCharacteristics; Card; ...	
 704.5k	proved in a game	LegendRuleCheck; RingState	
 704.5m	proved in a game	AttachmentLegalityCheck; AuraEnchant; Permanent; ...	
-704.5n	proved in a game	AttachmentLegalityCheck; BattleState; Permanent; ...	
+704.5n	proved in a game	AttachmentLegalityCheck; EquipActivatedAbility; Permanent; ...	
 704.5p	not started		#5303; #5333
 704.5q	proved in a game	InfectDamageReplacement; ContinuousEffectsService; CounterCancellationCheck; ...	
 704.5r	proved in a game	Permanent; SagaBinder	
 704.5s	implemented	SagaSacrificedCheck	#5303; #5333
 704.5t	not started		#5303; #5333
 704.5u	not started		#5303; #5333
-704.5v	not started		#5303; #5333
-704.5w	not started		#5303; #5333
-704.5x	not started		#5303; #5333
+704.5v	implemented	BattleDestroyedCheck; TriggerManager	#5303; #5333
+704.5w	proved in a game	BattleDestroyedCheck; CombatState	
+704.5x	proved in a game	BattleDestroyedCheck	
 704.5y	proved in a game	RoleCheck	
 704.5z	not started		#5303; #5333
 704.5aa	not started		#5303; #5333

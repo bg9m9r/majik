@@ -7,6 +7,7 @@ using Majik.Core.CardText;
 using Majik.Core.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Zones;
@@ -74,6 +75,7 @@ public static class PrintedStructure
     /// shrinks: a card that no longer differs must leave it.</summary>
     public static readonly IReadOnlyDictionary<string, string> KnownDifferences = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["Invasion of Alara // Awaken the Maelstrom"] = "#5506 the back spell's all-colors ability is pending the transformed cast path",
         ["The Aetherspark"] = ShellItem,
         ["Unlicensed Hearse"] = ShellItem,
     };
@@ -97,7 +99,12 @@ public static class PrintedStructure
         if (r.IsProved) return null;
         if (KnownDifferences.TryGetValue(row, out var known)) return known;
         if (r.Differences.Count > 0) return $"no item names: {string.Join("; ", r.Differences)}";
-        if (r.UnreadParagraphs.Count > 0) return $"#5418 unread face text: {string.Join("; ", r.UnreadParagraphs)}";
+        if (r.UnreadParagraphs.Count > 0)
+        {
+            var issue = EmbeddedCardRepository.Shared.GetByName(row)?.Print.Faces[0].Printed.Subtypes.Contains(CardSubtype.Siege) == true
+                ? 5525 : 5418;
+            return $"#{issue} unread face text: {string.Join("; ", r.UnreadParagraphs)}";
+        }
         return FacesNotBuiltItem;
     }
 
@@ -403,7 +410,7 @@ public static class PrintedStructure
             back.Supertypes.Select(s => s.ToString()).OrderBy(w => w, StringComparer.Ordinal).ToList(),
             back.Types.Select(t => t.ToString()).OrderBy(w => w, StringComparer.Ordinal).ToList(),
             back.Subtypes.Select(s => Label(s.ToString())).OrderBy(w => w, StringComparer.Ordinal).ToList(),
-            back.IsCreature ? back.Power.ToString() : "", back.IsCreature ? back.Toughness.ToString() : "",
+            back.HasPrintedPowerToughness ? back.Power.ToString() : "", back.HasPrintedPowerToughness ? back.Toughness.ToString() : "",
             back.Loyalty?.ToString() ?? "");
 
     private static FaceChars OfCard(ICard card)

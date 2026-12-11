@@ -267,7 +267,7 @@ public static class ZoralineCosmosCallerFactory
                 "Return target nonland permanent card with mana value 3 or less from your graveyard to the battlefield with a finality counter on it",
                 new IEffect[]
                 {
-                    Effect.WithContext($"{CardName}: return target card with a finality counter", returnRc =>
+                    new Effect($"{CardName}: return target card with a finality counter", async returnRc =>
                     {
                         // The chosen target; the first eligible card only on
                         // the no-game direct-resolution path (no targets chosen).
@@ -287,7 +287,8 @@ public static class ZoralineCosmosCallerFactory
                         // Graveyard → battlefield under the controller. Route
                         // through ZoneService when wired so ETB triggers fire
                         // (CR 603.6a).
-                        Fx.ReturnFromGraveyardToBattlefield(pick, controller, ResolvingGame.Zones(returnRc, zoneService));
+                        await Fx.ReturnFromGraveyardToBattlefieldAsync(pick, controller, returnRc, ResolvingGame.Zones(returnRc, zoneService))
+                            .ConfigureAwait(false);
 
                         // "With a finality counter on it" — CR 122.1m. Route
                         // through CountersService.Add so the placement publishes
@@ -330,10 +331,5 @@ public static class ZoralineCosmosCallerFactory
     /// (CR 110.4a). Land is included here for completeness but the
     /// <see cref="IsEligible"/> caller has already excluded lands ("nonland").
     /// </summary>
-    private static bool IsPermanentCard(ICard card) =>
-        card.HasType(CardType.Creature)
-        || card.HasType(CardType.Artifact)
-        || card.HasType(CardType.Enchantment)
-        || card.HasType(CardType.Planeswalker)
-        || card.HasType(CardType.Land);
+    private static bool IsPermanentCard(ICard card) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
 }

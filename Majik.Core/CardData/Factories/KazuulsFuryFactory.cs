@@ -191,7 +191,7 @@ public static class KazuulsFuryFactory
                             // must still be a legal "any target" (creature /
                             // player / planeswalker on the battlefield for
                             // permanents). Anything else → clean no-op.
-                            if (!IsLegalTarget(target)) return;
+                            if (!Majik.Core.Targeting.DamageTargeting.IsAnyTarget(target)) return;
 
                             // CR 119 / CR 120.3 — deal damage (Fx.DealDamageAny
                             // routes Planeswalker → loyalty, Player → life,
@@ -221,17 +221,5 @@ public static class KazuulsFuryFactory
             }
         }
         return sacrificeCost.Record;
-    }
-
-    /// <summary>
-    /// CR 115.4 — legal "any target": a player, a creature on the
-    /// battlefield, or a planeswalker on the battlefield.
-    /// </summary>
-    private static bool IsLegalTarget(object live)
-    {
-        if (live is Player) return true;
-        if (live is Permanent c && c.IsEffectivelyCreature() && c.Zone == ZoneType.Battlefield) return true;
-        if (live is Permanent pw && pw.IsEffectivePlaneswalker() && pw.Zone == ZoneType.Battlefield) return true;
-        return false;
     }
 }

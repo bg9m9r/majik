@@ -157,17 +157,6 @@ public static class GiselaBladeOfGoldnightFactory
     /// </summary>
     internal static bool TargetIsControllerOrTheirPermanent(DamageIntent intent, Player? controller)
     {
-        if (controller is null) return false;
-
-        if (intent.TargetPlayer is { } p)
-            return ReferenceEquals(p, controller);
-
-        if (intent.TargetCreature is { } c)
-            return ReferenceEquals(c.Controller, controller);
-
-        if (intent.TargetPlaneswalker is { } pw)
-            return ReferenceEquals(pw.Controller, controller);
-
-        return false;
+        return controller is not null && intent.RecipientController is { } recipient && recipient == controller;
     }
 }

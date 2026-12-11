@@ -6,8 +6,8 @@ namespace Majik.Core.Effects;
 /// <summary>
 /// "Would deal damage" intent passed through <see cref="ReplacementBus"/>
 /// before damage is actually applied (CR 614 + 615 prevention).
-/// One of <see cref="TargetCreature"/>, <see cref="TargetPlayer"/>, or
-/// <see cref="TargetPlaneswalker"/> is set.
+/// The recipient is one player or permanent. A permanent can qualify for
+/// several recipient types.
 ///
 /// <see cref="IsCombatDamage"/> discriminates combat damage (CR 510.1) from
 /// every other damage-dealing path (spell resolution, activated/triggered
@@ -33,9 +33,13 @@ public sealed record DamageIntent(
     // flows through the same replacement pipeline as a real planeswalker.
     Permanent? TargetPlaneswalker = null) : IReplaceableEvent
 {
+    public Permanent? TargetBattle { get; init; }
+    internal Permanent? TargetPermanent => TargetCreature ?? TargetPlaneswalker ?? TargetBattle;
+    internal Player? RecipientController => TargetPlayer ?? TargetPermanent?.Controller;
+    internal object? Target => (object?)TargetPlayer ?? TargetPermanent;
+
     Player? IReplaceableEvent.AffectedPlayer =>
-        TargetPlayer ?? (TargetCreature ?? TargetPlaneswalker)?.Controller
-        ?? (TargetCreature ?? TargetPlaneswalker)?.Owner;
+        TargetPlayer ?? TargetPermanent?.Controller ?? TargetPermanent?.Owner;
 
     string IReplaceableEvent.Outcome =>
         Amount > 0 ? $"{Amount} damage is dealt to {TargetName}" : $"no damage is dealt to {TargetName}";
@@ -44,7 +48,7 @@ public sealed record DamageIntent(
 
     int IReplaceableEvent.Preference => -Amount;
 
-    private string? TargetName => TargetPlayer?.Name ?? (TargetCreature ?? TargetPlaneswalker)?.Name;
+    private string? TargetName => TargetPlayer?.Name ?? TargetPermanent?.Name;
 
     /// <summary>
     /// True when the intent was raised by combat damage assignment

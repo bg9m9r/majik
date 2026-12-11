@@ -59,10 +59,16 @@ public static class DamageTargeting
 
     /// <summary>
     /// True when <paramref name="card"/> is a legal "any target" permanent
-    /// damage candidate (CR 115.4) — effectively a creature OR an effective
-    /// planeswalker. ("Any target" also covers players, handled separately by
+    /// damage candidate (CR 115.4): a creature, planeswalker, or battle. ("Any target" also covers players, handled separately by
     /// callers that add the player list.)
     /// </summary>
     public static bool IsAnyDamageTarget(ICard card) =>
-        IsCreatureDamageTarget(card) || IsPlaneswalkerDamageTarget(card);
+        IsCreatureDamageTarget(card) || IsPlaneswalkerDamageTarget(card)
+        || card is Permanent { Zone: ZoneType.Battlefield, IsBattle: true };
+
+    /// <summary>CR 115.4 — "any target": a player, or a permanent
+    /// <see cref="IsAnyDamageTarget"/> accepts. The one list, for the offer and for
+    /// the check on resolution (CR 608.2b).</summary>
+    public static bool IsAnyTarget(object target) =>
+        target is Majik.Core.Players.Player || (target is ICard card && IsAnyDamageTarget(card));
 }

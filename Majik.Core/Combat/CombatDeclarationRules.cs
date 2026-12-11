@@ -77,11 +77,15 @@ public static class CombatDeclarationRules
         var result = new List<object>();
         foreach (var p in players)
         {
-            if (!validator.CanAttackPlayer(p, active)) continue;
-            result.Add(p);
-            foreach (var pw in p.Zones.Battlefield.GetCards().OfType<Permanent>())
+            if (validator.CanAttackPlayer(p, active)) result.Add(p);
+            foreach (var permanent in p.Zones.Battlefield.GetCards().OfType<Permanent>())
             {
-                if (validator.CanAttackPlaneswalker(pw, active)) result.Add(pw);
+                if (permanent.IsBattle)
+                {
+                    if (Services.BattleProtection.Protector(permanent) is { } protector
+                        && validator.CanAttackPlayer(protector, active)) result.Add(permanent);
+                }
+                else if (validator.CanAttackPlaneswalker(permanent, active)) result.Add(permanent);
             }
         }
         return result;
@@ -286,7 +290,7 @@ public static class CombatDeclarationRules
     public static IReadOnlyList<Permanent> EligibleBlockers(Player defender, ContinuousEffectsService? effects) =>
         defender.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
-            .Where(c => c.IsEffectivelyCreature() && !c.IsTapped
+            .Where(c => c.IsEffectivelyCreature() && !c.IsBattle && !c.IsTapped
                 && (effects ?? c.ActiveEffects)?.HasRestriction(c, CombatRestriction.CannotBlock) != true)
             .ToList();
 

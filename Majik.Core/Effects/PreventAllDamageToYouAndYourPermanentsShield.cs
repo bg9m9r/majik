@@ -10,27 +10,18 @@ namespace Majik.Core.Effects;
 /// for the remainder of the turn. Backs the Endure / Safe Passage
 /// (creatures-you-control variant) family.
 ///
-/// Target classification reads the three target fields on
-/// <see cref="DamageIntent"/>:
-///   - <see cref="DamageIntent.TargetPlayer"/> matches the beneficiary, OR
-///   - <see cref="DamageIntent.TargetCreature"/> / <see cref="DamageIntent.TargetPlaneswalker"/>
-///     is controlled by the beneficiary.
-///
-/// "Creatures you control" (Safe Passage) is treated identically to
-/// "permanents you control" at v1 — every damage intent the engine
-/// currently routes here is creature/player/planeswalker-bound, so the
-/// broader filter is a strict superset.
-///
 /// Auto-drops at cleanup via <see cref="IEndOfTurnExpirable"/>.
 /// </summary>
 public sealed class PreventAllDamageToYouAndYourPermanentsShield
     : IDamagePrevention, IEndOfTurnExpirable
 {
     private readonly Player _beneficiary;
+    private readonly bool _creaturesOnly;
 
-    public PreventAllDamageToYouAndYourPermanentsShield(Player beneficiary)
+    public PreventAllDamageToYouAndYourPermanentsShield(Player beneficiary, bool creaturesOnly = false)
     {
         _beneficiary = beneficiary ?? throw new ArgumentNullException(nameof(beneficiary));
+        _creaturesOnly = creaturesOnly;
     }
 
     public bool OneShot => false;
@@ -41,9 +32,8 @@ public sealed class PreventAllDamageToYouAndYourPermanentsShield
     {
         if (intent.Amount <= 0) return false;
         if (ReferenceEquals(intent.TargetPlayer, _beneficiary)) return true;
-        if (intent.TargetCreature is Permanent c && ReferenceEquals(c.Controller, _beneficiary)) return true;
-        if (intent.TargetPlaneswalker is Permanent pw && ReferenceEquals(pw.Controller, _beneficiary)) return true;
-        return false;
+        var permanent = _creaturesOnly ? intent.TargetCreature : intent.TargetPermanent;
+        return permanent is not null && ReferenceEquals(permanent.Controller, _beneficiary);
     }
 
     // CR 615.1 — prevention cancels the damage entirely.

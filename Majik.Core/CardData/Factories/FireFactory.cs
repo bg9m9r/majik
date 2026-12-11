@@ -148,7 +148,7 @@ public static class FireFactory
                         foreach (var token in rawTargets)
                         {
                             var live = resolver(token);
-                            if (IsLegalDamageTarget(live))
+                            if (Majik.Core.Targeting.DamageTargeting.IsAnyTarget(live))
                             {
                                 legal.Add(live);
                             }
@@ -219,13 +219,4 @@ public static class FireFactory
         }
         return result;
     }
-
-    /// <summary>
-    /// "Any target" (CR 115.4) — creatures, players, planeswalkers, and
-    /// battles are legal recipients. <see cref="Fx.DealDamageAny"/> handles
-    /// the per-type routing; this gate only verifies the object is one of
-    /// the damageable kinds so a stale token resolves to a fizzle.
-    /// </summary>
-    private static bool IsLegalDamageTarget(object live) =>
-        live is Player or Creature or Planeswalker;
 }

@@ -114,7 +114,6 @@ public sealed class MutableFieldTripwireTests
             "_hasBeenOnTheBattlefield", // COPIED (_hasBeenOnTheBattlefield = src._hasBeenOnTheBattlefield)
             "ActiveEffects",            // SKIPPED-DEFER: service ref — intentionally null in sim clone (documented in copy-ctor)
             "AdditionalLandPlaysGranted", // COPIED (AdditionalLandPlaysGranted = src.AdditionalLandPlaysGranted)
-            "BattleState",              // SKIPPED-DEFER: complex attached tracker — Task 6 deferred (comment in copy-ctor)
             "ClassState",               // COPIED (ClassState = src.ClassState, then rebound to the copy's own with its abilities, #4148)
             "IsToken",                  // COPIED (IsToken = src.IsToken)
             "TokenDefinition",          // SHARED-IMMUT (CR 111.4, 707.2: the record the token was created from; TokenDefinition = src.TokenDefinition)
@@ -128,6 +127,7 @@ public sealed class MutableFieldTripwireTests
             "IsTapped",                 // COPIED
             "IsFaceDown",               // COPIED
             "IsFlipped",                // COPIED (MemberwiseClone preserves this object's status)
+            "BattleProtectorId",        // COPIED (MemberwiseClone preserves the protector seat id)
             "UnlockedDoorBits",         // COPIED (MemberwiseClone preserves the Room designations)
             "IsSolved",                 // COPIED (MemberwiseClone preserves the Case's solved designation, CR 719.3b)
             "FaceDownId",               // COPIED (MemberwiseClone: a copy knows a face-down object by the same id; FaceDownIdCloneTests, #5008)

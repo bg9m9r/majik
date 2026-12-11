@@ -20,6 +20,11 @@ public static class BlockLegality
     /// </summary>
     public static bool CanAttack(Permanent creature, out string reason, ContinuousEffectsService? effects = null)
     {
+        if (creature.IsBattle)
+        {
+            reason = "a battle can't attack";
+            return false;
+        }
         if (!creature.IsEffectivelyCreature())
         {
             reason = "it is not a creature";
@@ -69,6 +74,11 @@ public static class BlockLegality
     /// </summary>
     public static bool CanBlock(Permanent blocker, Permanent attacker, out string reason, ContinuousEffectsService? effects = null)
     {
+        if (blocker.IsBattle)
+        {
+            reason = "a battle can't block";
+            return false;
+        }
         if (!blocker.IsEffectivelyCreature())
         {
             reason = "blocker is not a creature";
