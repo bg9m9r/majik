@@ -220,10 +220,7 @@ public class TriggerManager
     /// <summary>
     /// Place an already-triggered ability directly onto the pending queue
     /// (CR 603.3) without matching it against a game event. Used by engine
-    /// surfaces that know an ability has triggered for game-state reasons the
-    /// event bus does not model — notably a Saga chapter ability, which the
-    /// engine fires when the lore counter reaches the chapter number
-    /// (CR 714.2b). The ability is drained onto the stack on the next
+    /// surfaces that finish a reflexive trigger. The ability is drained onto the stack on the next
     /// <see cref="PutPendingTriggersOnStack"/> / <c>...Async</c> call, exactly
     /// like an event-matched trigger, so an opponent receives a priority
     /// window before it resolves.
@@ -235,6 +232,8 @@ public class TriggerManager
             throw new ArgumentNullException(nameof(ability));
         }
 
+        if (ability.Condition is CardData.Sagas.SagaChapter)
+            throw new InvalidOperationException("A Saga chapter requires a matching lore counter event (CR 714.2b).");
         (ability as TriggeredAbility)?.NameSourceObject(null);
         Queue(ability);
     }

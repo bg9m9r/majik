@@ -16,7 +16,7 @@ using Majik.Core.Primitives;
 namespace Majik.Core.CardData;
 
 /// <summary>CR 714.2. Bind chapter thresholds and available chapter bodies to their printed faces.</summary>
-public static class SagaBinder
+public static partial class SagaBinder
 {
     public static bool Bind(
         ICard card,
@@ -58,15 +58,9 @@ public static class SagaBinder
                 continue;
             }
 
-            var resolve = (face?.Name ?? entity.Name).Split(" // ", 2)[0] switch
-            {
-                "Urza's Saga" => MakeUrzasSagaChapterHandler(effects, zones),
-                "Fable of the Mirror-Breaker" => MakeFableChapterHandler(perm, zones, triggers, eventBus, fableRummageChoice),
-                "The Legend of Roku" => MakeRokuChapterHandler(perm, zones, triggers, eventBus, rokuColorChoice),
-                "The Restoration of Eiganjo" => MakeEiganjoChapterHandler(perm, zones, triggers, eventBus),
-                "The Huntsman's Redemption" => MakeHuntsmansRedemptionChapterHandler(zones, effects),
-                _ => null,
-            };
+            var name = (face?.Name ?? entity.Name).Split(" // ", 2)[0];
+            var resolve = LegacyBodies.TryGetValue(name, out var build)
+                ? build(new(perm, effects, zones, triggers, eventBus, fableRummageChoice, rokuColorChoice)) : null;
             var frame = new FrameBuildContext(perm, ordinal);
             foreach (var line in CardText.LineSplitter.Lines(text))
             {
