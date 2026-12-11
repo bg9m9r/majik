@@ -41,6 +41,7 @@ public sealed class BloodthirstReplacement : IReplacementEffect<ZoneMoveIntent>,
         _opponents = opponents ?? throw new ArgumentNullException(nameof(opponents));
     }
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
     public object? Tag => this;
 

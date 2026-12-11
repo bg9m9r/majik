@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Events;
+using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Primitives;
 using Majik.Core.Zones;
@@ -61,4 +62,25 @@ public static class DayboundNightbound
         Transforming.ForDayNight(permanents, state.Designation);
         if (designationChanged) game.Services.EventBus.Publish(new DayNightChangedEvent(state.Designation));
     }
+}
+
+/// <summary>CR 702.145b, 616.1d. Check daybound after any incoming copy has been chosen.</summary>
+internal sealed class DayboundEntry : IReplacementEffect<ZoneMoveIntent>
+{
+    internal static readonly DayboundEntry Instance = new();
+    public ReplacementStep Step => ReplacementStep.EnterBackFaceUp;
+    public bool OneShot => false;
+    public object Tag => this;
+
+    public bool Applies(ZoneMoveIntent move, IReadOnlyList<object> history) =>
+        move is { ToZone: ZoneType.Battlefield, FromZone: not ZoneType.Battlefield, EnteringFaceOrdinal: 0,
+            Card: Permanent { IsFaceDown: false, MdfcState: { IsBackFace: false, BackFaceCharacteristics: not null } } card }
+        && (move.Controller ?? card.Owner)?.Game?.DayNight.Designation == DayNightDesignation.Night
+        && (Layers.Legacy.LegacyBoard.EntryCharacteristics(move, Layers.CharacteristicSet.Abilities)?.HasKeyword(DayboundNightbound.DayboundKeyword)
+            ?? DayboundNightbound.HasDaybound(card));
+
+    public ZoneMoveIntent Replace(ZoneMoveIntent move, IReadOnlyList<object> history) =>
+        move with { EntersTransformed = true };
+
+    public ZoneMoveIntent Preview(ZoneMoveIntent move, IReadOnlyList<object> history) => Replace(move, history);
 }

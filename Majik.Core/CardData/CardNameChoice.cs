@@ -298,6 +298,7 @@ public sealed class ChooseCardNameReplacement : IReplacementEffect<ZoneMoveInten
         _zones = zones;
     }
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
     public object? Tag => this;
     public bool RequiresChoice => true;
