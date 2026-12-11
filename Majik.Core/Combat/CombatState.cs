@@ -292,12 +292,13 @@ public sealed class CombatState
     /// and when the planeswalker or battle it attacks has gone: it is still an
     /// attacking creature, attacking nothing (CR 506.4c).
     /// </summary>
+    public object? DefenderOf(Permanent? creature) =>
+        AttackOf(creature) is { } attack ? Resolve(attack.Target) : null;
+
+    /// <summary>CR 704.5w — an attacking creature is attacking <paramref name="permanent"/>.</summary>
     internal bool IsBeingAttacked(Permanent permanent) =>
         _data.Attacks.Any(a => a.Target.Permanent == permanent.Ref && OnBattlefield(a.Attacker) is not null
             && ReferenceEquals(Resolve(a.Target), permanent));
-
-    public object? DefenderOf(Permanent? creature) =>
-        AttackOf(creature) is { } attack ? Resolve(attack.Target) : null;
 
     /// <summary>
     /// CR 508.5, 802.2a — the defending player for <paramref name="creature"/>:

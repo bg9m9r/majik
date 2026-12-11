@@ -75,8 +75,7 @@ public sealed record LoyaltyTarget(
     /// battle (CR 115.4).</summary>
     public static LoyaltyTarget AnyTarget(string description) =>
         new(description, 1, 1, BotIntent.Burn,
-            (o, _) => o is Player { HasLost: false }
-                || OnBattlefield(o, p => CurrentTypes.HasType(p, CardType.Creature) || CurrentTypes.HasType(p, CardType.Planeswalker)),
+            (o, _) => o is not Player { HasLost: true } && Majik.Core.Targeting.DamageTargeting.IsAnyTarget(o),
             ctx => ctx.AllPlayers.Cast<object>().Concat(Battlefield(ctx)));
 
     /// <summary>"up to one target [card] from your graveyard".</summary>

@@ -231,9 +231,7 @@ public static class BristlebudFarmerFactory
 
     /// <summary>
     /// CR 110.1 — a permanent card is a card with one of the permanent card
-    /// types: artifact, creature, enchantment, land, or planeswalker (Battle
-    /// is a permanent type in CR 110.1 but is not yet modelled in
-    /// <see cref="CardType"/>; no Modern-pool card relies on it here).
+    /// types.
     /// </summary>
     private static bool IsPermanentCard(ICard card) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
 }

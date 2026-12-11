@@ -235,10 +235,7 @@ public static class DaiLiIndoctrinationFactory
 
     /// <summary>
     /// CR 110.4 / 300.1 — a "nonland permanent card" is a card whose types
-    /// include at least one permanent type (artifact, creature, enchantment,
-    /// planeswalker) and is NOT a land. (Battle is a permanent type per
-    /// CR 110.4 but the engine's <see cref="CardType"/> enum doesn't model it,
-    /// so it isn't enumerated here — no Modern-legal Battle exists anyway.)
+    /// include at least one permanent type and is NOT a land.
     /// </summary>
     private static bool IsNonlandPermanentCard(ICard card) => Majik.Core.Cards.CurrentTypes.IsNonlandPermanentCard(card);
 

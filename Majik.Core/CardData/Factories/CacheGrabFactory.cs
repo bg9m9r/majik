@@ -134,10 +134,7 @@ public static class CacheGrabFactory
         };
     }
 
-    // CR 110.1 — permanent card types (artifact, creature, enchantment, land,
-    // planeswalker). Mirrors MalevolentRumblePatternTemplate.IsPermanentCard; battle
-    // is in the printed permanent list but the engine's CardType enum predates
-    // it, so it's omitted until shipped.
+    // CR 110.4a.
     private static bool IsPermanentCard(ICard c) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(c);
 
     // CR 205.3m — "you control a Squirrel": any Squirrel-subtyped permanent on

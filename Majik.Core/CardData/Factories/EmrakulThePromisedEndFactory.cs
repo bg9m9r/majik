@@ -91,23 +91,6 @@ public static class EmrakulThePromisedEndFactory
     public const int Toughness = 13;
 
     /// <summary>
-    /// The eight MTG card types that "card type among cards in your
-    /// graveyard" counts over (CR 305.1 / 300.1). Each distinct type present
-    /// among graveyard cards contributes one {1} to the cost reduction.
-    /// </summary>
-    private static readonly CardType[] CountedCardTypes =
-    {
-        CardType.Artifact,
-        CardType.Creature,
-        CardType.Enchantment,
-        CardType.Instant,
-        CardType.Land,
-        CardType.Planeswalker,
-        CardType.Sorcery,
-        CardType.Kindred,
-    };
-
-    /// <summary>
     /// Construct Emrakul, the Promised End owned and controlled by
     /// <paramref name="owner"/>. The graveyard-card-type cost reducer, the
     /// Flying + Trample keyword markers are attached. The on-cast take-control trigger is deferred
@@ -129,26 +112,15 @@ public static class EmrakulThePromisedEndFactory
         // among cards in your graveyard." Whole-reduction shape
         // (CostReductionAbility(totalReducer)) — count the DISTINCT card
         // types present among the caster's graveyard cards at cost-calc
-        // time, one {1} per type. Bounded by the eight card types
-        // (CountedCardTypes), not the graveyard size. CR 117.7c — coloured
+        // time, one {1} per type, not per card. CR 117.7c — coloured
         // pips can't reduce; the generic floor-at-zero is enforced inside
         // CostReduction.GetEffectiveCost. Mirrors TolarianTerrorFactory /
         // Domain's reducer shape.
         // ----------------------------------------------------------------
         card.AddAbility(new CostReductionAbility(
-            totalReducer: caster =>
-            {
-                if (caster?.Zones?.Graveyard == null) return 0;
-                var graveyard = caster.Zones.Graveyard.GetCards().ToList();
-                if (graveyard.Count == 0) return 0;
-
-                var distinctTypes = 0;
-                foreach (var type in CountedCardTypes)
-                {
-                    if (graveyard.Any(g => g.HasType(type))) distinctTypes++;
-                }
-                return distinctTypes;
-            },
+            totalReducer: caster => caster?.Zones?.Graveyard is { } graveyard
+                ? TarmogoyfFactory.CountDistinctCardTypes(graveyard.GetCards())
+                : 0,
             description:
                 "This spell costs {1} less to cast for each card type among " +
                 "cards in your graveyard."));

@@ -52,12 +52,8 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Reveal-event emission</b>: revealed cards are not published on a
 ///   reveal bus (same gap as every reveal-until factory — Goblin
 ///   Charbelcher, Ancient Stirrings, Tibalt's Trickery).
-/// - <b>"Permanent card" filter</b>: a card is a "permanent card" iff its
-///   types intersect {Creature, Artifact, Enchantment, Land,
-///   Planeswalker, Battle} (CR 110.4 — Battle joined the permanent type
-///   roster). The reveal predicate enumerates the permanent types
-///   explicitly (CR 110.4a) rather than gating on a single
-///   <c>IsPermanentType</c> helper.
+/// - <b>Reveal filter</b>: the printed "artifact or creature card", not
+///   "permanent card".
 /// - <b>ZoneService routing</b> for the reveal-driven Library →
 ///   Battlefield move is deferred (same gap as Chord of Calling's
 ///   single-arg dispatcher path). The fallback uses raw zone mutation;
@@ -238,8 +234,8 @@ public static class IndomitableCreativityFactory
     /// <summary>
     /// CR 110.4 — a "permanent card" is one whose types intersect the
     /// permanent type roster (Creature, Artifact, Enchantment, Land,
-    /// Planeswalker, Battle). For Indomitable Creativity's reveal-until
-    /// clause we further require <em>nonland</em> (the printed text).
+    /// Planeswalker, Battle); this one is also nonland. The reveal-until
+    /// clause doesn't use it: that names an artifact or creature card.
     /// </summary>
     public static bool IsNonlandPermanentCard(ICard card)
     {

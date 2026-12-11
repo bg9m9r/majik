@@ -13,10 +13,17 @@ namespace Majik.Core.Tests.Cards;
 [Trait("Category", "Guard")]
 public sealed class PermanentCardTypesGuardTests
 {
-    // A chain of "has this type" tests joined by "or", over one or several lines.
-    private const string Test = @"(?:[\w.]+\.)?HasType\((?:\w+,\s*)?(?:[\w.]+\.)?CardType\.\w+\)";
-    private static readonly Regex Chain = new(Test + @"(?:\s*\|\|\s*" + Test + ")+", RegexOptions.Compiled);
+    // Four or more types named close together in one expression: tests joined by "or", a pattern
+    // ("is A or B"), or a list. A semicolon, brace, arrow or assignment ends the expression.
+    private static readonly Regex Chain = new(@"CardType\.\w+(?:[^;{}=?]{0,80}?CardType\.\w+){3,}", RegexOptions.Compiled);
     private static readonly string[] OldPermanentTypes = ["Artifact", "Creature", "Enchantment", "Planeswalker"];
+
+    // A list that names these types on purpose, with the printed text that does.
+    private static readonly string[] PrintedWithoutBattle =
+    [
+        "AjaniNacatlPariahFactory.cs", // "chooses an artifact, a creature, an enchantment, and a planeswalker"
+        "ScryfallCardFactory.cs", // an order of preference, which falls back to the printed type
+    ];
 
     [Fact]
     public void NoSourceListsThePermanentTypesWithoutBattle()
@@ -28,14 +35,25 @@ public sealed class PermanentCardTypesGuardTests
         var offenders =
             from project in new[] { "Majik.Core", "Majik.Core.Api", "Majik.Bot" }
             from file in Directory.EnumerateFiles(Path.Combine(root!.FullName, project), "*.cs", SearchOption.AllDirectories)
-            let code = Regex.Replace(File.ReadAllText(file), @"//[^\n]*", "")
-            from Match chain in Chain.Matches(code)
-            let named = Regex.Matches(chain.Value, @"CardType\.(\w+)").Select(m => m.Groups[1].Value).ToHashSet()
-            where OldPermanentTypes.All(named.Contains) && !named.Contains("Battle")
+            where !PrintedWithoutBattle.Contains(Path.GetFileName(file)) && LeavesBattleOut(File.ReadAllText(file))
             select Path.GetFileName(file);
 
         offenders.Should().BeEmpty("use CurrentTypes.IsPermanentCard or IsNonlandPermanentCard (CR 110.4)");
     }
+
+    [Theory]
+    [InlineData("c.HasType(CardType.Artifact) || c.HasType(CardType.Creature)\n || c.HasType(CardType.Enchantment) || c.HasType(CardType.Planeswalker)", true)]
+    [InlineData("HasType(e.Card, CardType.Creature) || HasType(e.Card, CardType.Artifact) || HasType(e.Card, CardType.Planeswalker) || HasType(e.Card, CardType.Enchantment)", true)]
+    [InlineData("type is CardType.Artifact or CardType.Creature or CardType.Enchantment or CardType.Land or CardType.Planeswalker", true)]
+    [InlineData("[CardType.Artifact, CardType.Creature, CardType.Enchantment, CardType.Planeswalker]", true)]
+    [InlineData("[CardType.Artifact, CardType.Battle, CardType.Creature, CardType.Enchantment, CardType.Planeswalker]", false)]
+    [InlineData("c.HasType(CardType.Artifact) || c.HasType(CardType.Creature)", false)]
+    public void TheGuardSeesEveryShapeOfTheList(string code, bool leftOut) => LeavesBattleOut(code).Should().Be(leftOut);
+
+    private static bool LeavesBattleOut(string source) =>
+        Chain.Matches(Regex.Replace(source, @"//[^\n]*", ""))
+            .Select(chain => Regex.Matches(chain.Value, @"CardType\.(\w+)").Select(m => m.Groups[1].Value).ToHashSet())
+            .Any(named => OldPermanentTypes.All(named.Contains) && !named.Contains("Battle"));
 
     [Theory]
     [InlineData(CardType.Artifact, true)]

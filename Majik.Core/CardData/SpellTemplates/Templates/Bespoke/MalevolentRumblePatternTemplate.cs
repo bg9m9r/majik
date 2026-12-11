@@ -81,8 +81,6 @@ public sealed class MalevolentRumblePatternTemplate : ISpellTemplate
             TokenFactory.CreateEldraziSpawn(youPlayer);
         }) };
 
-    // CR 110.1 — permanent card types (artifact, creature, enchantment,
-    // land, planeswalker, battle). Battle is in the printed list but
-    // the engine's CardType enum predates MoM; add it here when shipped.
+    // CR 110.4a.
     private static bool IsPermanentCard(ICard c) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(c);
 }

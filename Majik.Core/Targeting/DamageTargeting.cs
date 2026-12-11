@@ -65,4 +65,10 @@ public static class DamageTargeting
     public static bool IsAnyDamageTarget(ICard card) =>
         IsCreatureDamageTarget(card) || IsPlaneswalkerDamageTarget(card)
         || card is Permanent { Zone: ZoneType.Battlefield, IsBattle: true };
+
+    /// <summary>CR 115.4 — "any target": a player, or a permanent
+    /// <see cref="IsAnyDamageTarget"/> accepts. The one list, for the offer and for
+    /// the check on resolution (CR 608.2b).</summary>
+    public static bool IsAnyTarget(object target) =>
+        target is Majik.Core.Players.Player || (target is ICard card && IsAnyDamageTarget(card));
 }

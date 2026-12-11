@@ -271,9 +271,7 @@ public static class GenesisWaveFactory
     }
 
     /// <summary>
-    /// CR 110.4a — permanent card types. Battle / Saga are out of scope (no
-    /// <c>Battle</c> enum member ships yet — same caveat as
-    /// <see cref="AetherworksMarvelFactory"/>).
+    /// CR 110.4a — a permanent card.
     /// </summary>
     private static bool IsPermanentType(ICard card) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
 }

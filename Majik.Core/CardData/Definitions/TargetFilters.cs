@@ -132,7 +132,7 @@ public static class TargetFilters
         filter switch
         {
             "any" or "any_target" or "creature_or_player" =>
-                ($"{verb} to any target", IsAnyTarget),
+                ($"{verb} to any target", Majik.Core.Targeting.DamageTargeting.IsAnyTarget),
             // CR 120.3 — "any target that was dealt damage this turn"
             // (Needle Drop). A creature / planeswalker / player that has the
             // per-turn "was dealt damage" flag set. Both the candidate gatherer
@@ -141,7 +141,7 @@ public static class TargetFilters
             // sweep clears it) fizzles cleanly.
             "any_target_dealt_damage_this_turn" =>
                 ($"{verb} to any target that was dealt damage this turn",
-                    o => IsAnyTarget(o) && WasDealtDamageThisTurn(o)),
+                    o => Majik.Core.Targeting.DamageTargeting.IsAnyTarget(o) && WasDealtDamageThisTurn(o)),
             "player" =>
                 ($"target player to {verb}", o => o is Player),
             // CR 109.5 / 115.1 — "target opponent". The base predicate gates on
@@ -322,19 +322,6 @@ public static class TargetFilters
             // #4908 — an unknown filter is never read as a wider one: no target.
             _ => ($"{verb} target ({filter})", static _ => false),
         };
-
-    /// <summary>
-    /// CR 115.3 — "any target" = a creature, a player, a planeswalker, or a
-    /// battle. Battles are not modelled, so this is creature / player /
-    /// planeswalker.
-    /// </summary>
-    private static bool IsAnyTarget(object o) => o switch
-    {
-        Player => true,
-        Permanent pw when CurrentTypes.IsPlaneswalkerOnBattlefield(pw) => true,
-        Permanent c => CurrentTypes.IsCreatureOnBattlefield(c),
-        _ => false,
-    };
 
     /// <summary>
     /// CR 120.3 — has this object been dealt damage during the current turn?

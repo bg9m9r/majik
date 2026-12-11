@@ -86,6 +86,7 @@ public static class Protection
             CardType.Instant => "instants",
             CardType.Sorcery => "sorceries",
             CardType.Kindred => "kindreds",
+            CardType.Battle => "battles",
             _ => "",
         };
         return Qualities(card).Any(q => q == plural || q == "everything");

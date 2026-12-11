@@ -112,7 +112,7 @@ public static class ElectrolyzeFactory
                         foreach (var token in rawTargets)
                         {
                             var live = resolver(token);
-                            if (IsLegalTarget(live))
+                            if (Majik.Core.Targeting.DamageTargeting.IsAnyTarget(live))
                             {
                                 legal.Add(live);
                             }
@@ -194,18 +194,5 @@ public static class ElectrolyzeFactory
             result[first] = Math.Max(0, result[first] + delta);
         }
         return result;
-    }
-
-    /// <summary>
-    /// CR 115.4 — Electrolyze's "any target" accepts creatures, players,
-    /// and planeswalkers (loyalty removal handled by
-    /// <see cref="Fx.DealDamageAny"/>). Battles are not modelled yet.
-    /// </summary>
-    private static bool IsLegalTarget(object live)
-    {
-        if (live is Player) return true;
-        if (live is Creature) return true;
-        if (live is Permanent walker && walker.IsEffectivePlaneswalker()) return true;
-        return false;
     }
 }

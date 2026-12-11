@@ -216,8 +216,7 @@ public static class KonaRescueBeastieFactory
     /// <summary>
     /// CR 110.4a — a permanent card is an artifact, battle, creature,
     /// enchantment, land, or planeswalker card. Instants and sorceries are not
-    /// permanent cards. (The engine's <see cref="CardType"/> enum doesn't model
-    /// Battle, so the predicate covers the five permanent types it does.)
+    /// permanent cards.
     /// </summary>
     public static bool IsPermanentCard(ICard card)
     {
