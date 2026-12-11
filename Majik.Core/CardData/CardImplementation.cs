@@ -100,10 +100,11 @@ public static class CardImplementation
                 $"{card.Name} is not implemented: the engine does not run its rules text.",
                 "Its rules text is not supported yet.");
         }
-        if (card is Permanent permanent
-            && (permanent.SagaState is not null || permanent.PrintedDefinition?.Faces.Any(f =>
+        // A sorcery with a Saga back is no Permanent object, and its chapters are refused too.
+        if (card is Card saga
+            && (saga is Permanent { SagaState: not null } || saga.PrintedDefinition?.Faces.Any(f =>
                 f.Printed.Subtypes.Contains(Majik.Core.Cards.Types.CardSubtype.Saga)) == true)
-            && permanent.AbilitiesOfEveryFace.OfType<Sagas.UnreadSagaChapter>().FirstOrDefault() is { } chapter)
+            && saga.AbilitiesOfEveryFace.OfType<Sagas.UnreadSagaChapter>().FirstOrDefault() is { } chapter)
         {
             return new($"{card.Name} has an unread Saga chapter: {chapter.Text} (#3845).",
                 "Its Saga chapters are not supported yet.");

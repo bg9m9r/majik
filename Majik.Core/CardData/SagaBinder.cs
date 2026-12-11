@@ -65,13 +65,8 @@ public static partial class SagaBinder
             foreach (var line in CardText.LineSplitter.Lines(text))
             {
                 if (line.Section.Kind != CardText.SectionKind.Chapter) continue;
-                foreach (var label in line.Section.Label.Split(", "))
+                foreach (var number in ChapterDef.NumbersOf(line.Section.Label))
                 {
-                    int number = label switch
-                    {
-                        "I" => 1, "II" => 2, "III" => 3, "IV" => 4, "V" => 5, "VI" => 6,
-                        _ => throw new InvalidOperationException($"Unsupported Saga chapter number {label}."),
-                    };
                     frame.Add(resolve is null
                         ? new UnreadSagaChapter(number, line.Text)
                         : SagaState.Chapter(perm, owner, number, resolve));

@@ -18,7 +18,8 @@ namespace Majik.Core.Definitions;
 /// A two-faced card is built as its front, with both faces' abilities on their own face; the
 /// casting and land paths decide what reaches the other one. A meld card is one printed face,
 /// tied to its pair (<see cref="CardDefinition.Meld"/>); the melded result is a card of its
-/// own, never a face of either front (CR 712.4).
+/// own, never a face of either front (CR 712.4). A Saga face, on a card of any layout, is read
+/// into its chapters (<see cref="PrintedSagaFaces"/>).
 /// </summary>
 public static class DefinitionBuild
 {
@@ -26,7 +27,7 @@ public static class DefinitionBuild
     /// the builder has no handler for.</summary>
     internal static int? PrintedFaceCount(Layout layout) => layout switch
     {
-        Layout.Normal or Layout.Meld => 1,
+        Layout.Normal or Layout.Meld or Layout.Saga => 1,
         Layout.Transform or Layout.Flip or Layout.ModalDfc => 2,
         _ => null,
     };
@@ -59,6 +60,9 @@ public static class DefinitionBuild
         if (printedTransformCreature) definition = PrintedTransformCreatureFaces.Read(definition);
         var printedFlip = definition.Layout == Layout.Flip;
         if (printedFlip) definition = PrintedFlipFaces.Read(definition);
+        // Last: a Saga face of any layout, and only the lines the readers above left.
+        var printedSaga = PrintedSagaFaces.CanRead(definition);
+        if (printedSaga) definition = PrintedSagaFaces.Read(definition);
         var front = definition.Faces[0].Printed;
         var card = DeckCardShellBuilder.Shell(front,
             DeckCardShellBuilder.PickPrimaryType(front.Types) ?? front.Types[0], requireStats: true);
@@ -81,7 +85,7 @@ public static class DefinitionBuild
                 back.Types, back.Subtypes, back.Supertypes, colors: [.. back.ToCharacteristics().Colors],
                 loyalty: back.Loyalty, oracleText: back.OracleText));
         }
-        var readFaces = printedTransformCreature || printedFlip ? definition.Faces.ToArray() : null;
+        var readFaces = printedTransformCreature || printedFlip || printedSaga ? definition.Faces.ToArray() : null;
         for (var i = 0; i < expectedFaces; i++)
         {
             var face = definition.Faces[i];
@@ -98,7 +102,10 @@ public static class DefinitionBuild
 
         if (readFaces is not null)
         {
-            definition = new CardDefinition(definition.Name, definition.Layout, new Seq<FaceDef>(readFaces), definition.DefinitionKey);
+            definition = new CardDefinition(definition.Name, definition.Layout, new Seq<FaceDef>(readFaces), definition.DefinitionKey)
+            {
+                Meld = definition.Meld,
+            };
             card.PrintedDefinition = definition;
         }
         card.PrintedBuild = definition;

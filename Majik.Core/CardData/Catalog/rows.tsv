@@ -12336,7 +12336,6 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 5faa5e403d34	~'s power and toughness are each equal to the number of nonbasic lands the chosen player controls.	unique	static		1	1	0	0	Skyshroud War Beast	not started		
 5fac055bd2a7	Whenever McCoy or another Doctor you control enters, put a +N/+N counter on each creature you control.	unique	triggered		1	1	0	0	McCoy, Not a Bricklayer	not started		
 5fac8b4d6a3d	When this Siege enters, create N N/N blue Kraken creature tokens with trample.	unique	triggered		1	1	0	0	Invasion of Segovia // Caetus, Sea Tyrant of Segovia	not started		
-5fad0d991fa5	step, add a lore counter. Sacrifice after III.)	unique	static		1	1	0	0	Those Old Scientists	not started		
 5fad35a55eea	When this creature enters, draw a card for each other Dinosaur you control.	unique	triggered		1	1	0	0	Earthshaker Dreadmaw	not started		
 5faf15e8ea82	Arvinox isn't a creature unless you control N or more permanents you don't own.	unique	static		1	1	0	0	Arvinox, the Mind Flail	not started		
 5fb040afa200	At the beginning of your end step, if a player lost N or more life this turn, put a +N/+N counter on this creature.	unique	triggered		1	1	1	0	Knight of the Ebon Legion	implemented		
@@ -24334,7 +24333,6 @@ bcb1600ea2ad	Landfall — Whenever a land you control enters, put a +N/+N counte
 bcb3188c6992	When this creature enters, exile the top card of your library. During any turn you attacked with this creature, you may play that card.	unique	triggered		1	1	0	0	Goblin Researcher	not started		
 bcb4da3c749d	When Abdel Adrian enters, exile any number of other nonland permanents you control until Abdel Adrian leaves the battlefield. Create a N/N white Soldier creature token for each permanent exiled this way.	unique	triggered		1	1	0	0	Abdel Adrian, Gorion's Ward	not started		
 bcba79ad49a5	Discard a card: Exile this creature. Return it to the battlefield under its owner's control at the beginning of the next end step.	unique	activated		1	1	0	0	Fleeting Spirit	not started		
-bcbb3a99f9c4	(As this Saga enters and after your draw	unique	replacement		1	1	0	0	Those Old Scientists	not started		
 bcbea1a427cd	Each opponent loses N life. You gain life equal to the life lost this way.	unique	spell		1	1	0	0	Blood Tithe	not started		
 bcbf9ae59995	Each creature spell you cast with mana value N or greater has blitz. The blitz cost is equal to its mana cost.	unique	static		1	1	0	0	Henzie "Toolbox" Torre	not started		
 bcc0a11bb05a	~'s power and toughness are each equal to the life paid as it entered.	candidate:bcc0a11bb05a	static		2	2	0	0	Minion of the Wastes | Nameless Race	not started	unowned	
