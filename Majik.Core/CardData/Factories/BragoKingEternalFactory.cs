@@ -163,7 +163,7 @@ public static class BragoKingEternalFactory
         // owner's control in the same resolution. Mirrors Cloudshift.
         await ExileTargetAsync(target, targetOwner, zones, rc).ConfigureAwait(false);
         if (target.Zone != ZoneType.Exile) return;
-        ReturnTargetFromExile(target, targetOwner, zones);
+        await ReturnTargetFromExileAsync(target, targetOwner, zones, rc).ConfigureAwait(false);
     }
 
     private static Permanent? ResolveLegalBlinkTarget(
@@ -194,16 +194,7 @@ public static class BragoKingEternalFactory
         await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
     }
 
-    private static void ReturnTargetFromExile(Permanent target, Player targetOwner, ZoneService? zones)
-    {
-        if (zones != null)
-        {
-            zones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
-            return;
-        }
-        targetOwner.Zones.Exile.RemoveCard(target);
-        targetOwner.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
-        target.SetController(targetOwner);
-    }
+    // CR 614.12: the awaited entry, so a choice made as it returns is asked.
+    private static ValueTask ReturnTargetFromExileAsync(Permanent target, Player targetOwner, ZoneService? zones, ResolutionContext rc) =>
+        ZoneService.PutOntoBattlefieldAsync(target, targetOwner, rc, zones);
 }

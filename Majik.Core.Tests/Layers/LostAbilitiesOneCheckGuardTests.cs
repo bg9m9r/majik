@@ -23,6 +23,10 @@ public sealed class LostAbilitiesOneCheckGuardTests
             "EffectiveManaAbilities.cs", "LiveDefinition.cs", "LandTypeSetting.cs"]),
         ("RemovesAllAbilities", ["ContinuousEffectsService.LostAbilities.cs", "DefinedEffects.cs"]),
         ("HasLostPrintedAbilities", []),
+        // The lists that leave nothing out: for copying, building and registering, never for the rules.
+        ("AbilitiesOnUpFace", ["Card.cs", "Card.TransformedFace.cs", "ContinuousEffectsService.cs", "CopyEffects.cs"]),
+        ("AbilitiesOfEveryFace", ["TriggerManager.cs", "CardImplementation.cs", "LegacyPermanentFaces.cs", "SagaBinder.cs",
+            "Card.TransformedFace.cs", "Permanent.cs", "CopyGifts.cs", "DampingSphereCappedManaAbility.cs"]),
     ];
 
     [Fact]

@@ -3215,9 +3215,7 @@ public static class OracleActivatedAbilityBinder
             "planeswalker" => c => CurrentTypes.HasType(c, CardType.Planeswalker),
             "instant" => c => CurrentTypes.HasType(c, CardType.Instant),
             "sorcery" => c => CurrentTypes.HasType(c, CardType.Sorcery),
-            "permanent" => c => CurrentTypes.HasType(c, CardType.Creature) || CurrentTypes.HasType(c, CardType.Artifact)
-                || CurrentTypes.HasType(c, CardType.Enchantment) || CurrentTypes.HasType(c, CardType.Land)
-                || CurrentTypes.HasType(c, CardType.Planeswalker),
+            "permanent" => CurrentTypes.IsPermanentCard,
             "creature or planeswalker" =>
                 c => CurrentTypes.HasType(c, CardType.Creature) || CurrentTypes.HasType(c, CardType.Planeswalker),
             "artifact or enchantment" =>

@@ -48,6 +48,7 @@ public sealed record ZoneMoveIntent(
     /// <summary>The resolving permanent spell's X, available during this entry (CR 107.3m).</summary>
     internal int? CastX { get; init; }
     public Services.AuraEntry? AuraEntry { get; init; }
+    internal Guid? BattleProtectorId { get; init; }
 
     // CR 710.2, 614.12. Only the physical flip card has an alternate half after a zone change.
     internal bool EntersFlipped { get; init; }

@@ -101,12 +101,12 @@ public class TriggerManager
 
     public int PendingCount => _pending.Count;
 
-    // CR 714.4. Pending firings count before they are placed on the stack.
-    internal bool HasUnresolvedChapter(ObjectRef source)
+    // CR 704.5v, 714.4. Pending firings count before they are placed on the stack.
+    internal bool HasUnresolvedAbility(ObjectRef source, Func<TriggeredAbility, bool>? filter = null)
     {
-        bool IsChapter(Majik.Core.Stack.IStackObject item) => item is TriggeredAbility
-            { Condition: CardData.Sagas.SagaChapter, SourceObject: { } origin } && origin == source;
-        return _pending.Any(IsChapter) || _stack.GetAll().Any(IsChapter);
+        bool Matches(Majik.Core.Stack.IStackObject item) => item is TriggeredAbility
+            { SourceObject: { } origin } ability && origin == source && (filter is null || filter(ability));
+        return _pending.Any(Matches) || _stack.GetAll().Any(Matches);
     }
 
     /// <summary>The abilities that triggered since <see cref="PendingCount"/>

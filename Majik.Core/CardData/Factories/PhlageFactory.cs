@@ -151,8 +151,7 @@ public static class PhlageFactory
                                 pool.Add(p);
                                 foreach (var c in p.Zones.Battlefield.GetCards())
                                 {
-                                    if (c.HasType(CardType.Creature)
-                                        || c.HasType(CardType.Planeswalker))
+                                    if (Majik.Core.Targeting.DamageTargeting.IsAnyDamageTarget(c))
                                     {
                                         pool.Add(c);
                                     }

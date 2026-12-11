@@ -90,6 +90,7 @@ public class StateBasedActions
             if (game is null) continue;
             await game.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
             Keywords.DayboundNightbound.Reconcile(game);
+            game.Combat?.ReconcileBattleTypes();
         }
 
         if (_triggerManager is not null)

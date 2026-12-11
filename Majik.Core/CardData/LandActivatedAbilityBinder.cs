@@ -567,7 +567,7 @@ public static class LandActivatedAbilityBinder
         // — match by the permanent's card-type set (CR 305/300).
         if (Enum.TryParse<CardType>(thing, ignoreCase: true, out var cardType)
             && cardType is CardType.Artifact or CardType.Creature or CardType.Enchantment
-                or CardType.Land or CardType.Planeswalker)
+                or CardType.Land or CardType.Planeswalker or CardType.Battle)
         {
             typedSac = new SacrificeFilteredCost(
                 p => CurrentTypes.HasType(p, cardType),
@@ -2079,7 +2079,7 @@ public static class LandActivatedAbilityBinder
         {
             result.Add(p);
             foreach (var c in p.Zones.Battlefield.GetCards())
-                if (c is Permanent p2 && (p2.IsEffectivelyCreature() || p2.IsEffectivePlaneswalker())) result.Add(c);
+                if (Majik.Core.Targeting.DamageTargeting.IsAnyDamageTarget(c)) result.Add(c);
         }
         return result;
     }

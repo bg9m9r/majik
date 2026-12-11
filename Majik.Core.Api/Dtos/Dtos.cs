@@ -298,7 +298,8 @@ public sealed record CardSnapshotDto(
     // for older clients. Null only from constructions predating this field.
     IReadOnlyList<KeywordDto>? KeywordDetails = null,
     IReadOnlyList<PrintedFaceDto>? PrintedFaces = null,
-    FaceStatusDto? FaceStatus = null);
+    FaceStatusDto? FaceStatus = null,
+    Guid? BattleProtectorId = null);
 
 /// <summary>
 /// #5351 — one keyword of a card and where it comes from (CR 613.1f, 707.2).
@@ -849,7 +850,7 @@ public sealed record TargetsViewDto(
 
 /// <summary>Body of <see cref="PromptDto.AttackOptions"/>.</summary>
 /// <param name="AttackerId">The creature.</param>
-/// <param name="DefenderIds">The players and planeswalkers this creature may
+/// <param name="DefenderIds">The players, planeswalkers and battles this creature may
 /// attack (CR 508.1b, 802.3a): a <c>PlayerDto.Id</c> or a planeswalker's
 /// <c>InstanceId</c>. Each attacker is declared against one of its own; with
 /// several players they may differ between attackers (CR 802.3).</param>

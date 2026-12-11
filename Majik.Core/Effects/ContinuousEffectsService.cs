@@ -542,7 +542,7 @@ public sealed partial class ContinuousEffectsService
 
         // ----- (a) zero-effect fast path --------------------------------
         // With no continuous effects registered, the entire CR-613 layer
-        // pipeline (ComputeStrippedSet / SyncAbilityGrants / the LINQ filter /
+        // pipeline (SyncAbilityGrants / the LINQ filter /
         // GroupBy / per-layer TopoSort) collapses to "printed values + the
         // Layer-7c counter delta". This is a strict simplification under the
         // _effects.Count == 0 precondition — behaviourally identical to the
@@ -1534,7 +1534,7 @@ public sealed partial class ContinuousEffectsService
     ///
     /// <para>Honours Layer-6 strips (Humility-class) and grant reconciliation
     /// exactly as <see cref="Compute(Permanent)"/> does: it shares
-    /// <see cref="ComputeStrippedSet"/> + <see cref="SyncAbilityGrants"/> and
+    /// <see cref="SyncAbilityGrants"/> and
     /// <see cref="IsLost"/>. NOT memoized (the layered
     /// cache stores the full-pipeline result); the cost is a single bounded
     /// pass over the active effects, called only by keyword-gated anthems.</para>

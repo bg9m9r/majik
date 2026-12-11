@@ -14,7 +14,6 @@ M:Majik.Core.Cards.Creature.TakeDamage(System.Int32);Use Fx.DealDamageFrom / Fx.
 M:Majik.Core.Cards.Creature.MarkDamage(System.Int32);Use Fx.DealDamageFrom / Fx.DealDamage (DamageFunnel.Deal)
 M:Majik.Core.Cards.Permanent.MarkDamage(System.Int32);Use Fx.DealDamageFrom / Fx.DealDamage (DamageFunnel.Deal)
 M:Majik.Core.Cards.Planeswalker.MarkDamage(System.Int32);Use Fx.DealDamageFrom / Fx.DealDamage (DamageFunnel.Deal)
-M:Majik.Core.CardData.Battles.BattleState.TakeDamage(System.Int32);Use Fx.DealDamageFrom / Fx.DealDamage (DamageFunnel.Deal)
 
 // --- Life (CR 119) -----------------------------------------------------------
 // Writes to Player.LifeTotal / PoisonCounters are MJKB02 (RawSetterAnalyzer).

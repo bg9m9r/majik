@@ -137,17 +137,6 @@ public static class AngrathsMaraudersFactory
     /// </summary>
     internal static bool TargetIsOpponentOrTheirPermanent(DamageIntent intent, Player? controller)
     {
-        if (controller is null) return false;
-
-        if (intent.TargetPlayer is { } p)
-            return !ReferenceEquals(p, controller);
-
-        if (intent.TargetCreature is { } c)
-            return c.Controller is not null && !ReferenceEquals(c.Controller, controller);
-
-        if (intent.TargetPlaneswalker is { } pw)
-            return pw.Controller is not null && !ReferenceEquals(pw.Controller, controller);
-
-        return false;
+        return controller is not null && intent.RecipientController is { } recipient && recipient != controller;
     }
 }

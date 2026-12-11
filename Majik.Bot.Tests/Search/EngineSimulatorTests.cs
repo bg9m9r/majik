@@ -13,6 +13,51 @@ namespace Majik.Bot.Tests.Search;
 public class EngineSimulatorTests
 {
     [Fact]
+    public async Task SiegeKeepsItsDefenseAndProtectorInTheCombatSimulation()
+    {
+        using var game = new TestGame(alice: new(Deck: ["Forest"]), bob: new(Deck: ["Forest"]));
+        var siege = (Battle)await game.EnterAsync(game.Alice, "Invasion of Gobakhan // Lightshield Array");
+        Majik.Core.Services.CountersService.Remove(siege, Majik.Core.Counters.CounterType.Defense);
+        game.Place(game.Alice, "Grizzly Bears");
+        var clone = Majik.Core.Simulation.GameStateCloner.Clone(game.Players);
+        var clonedSiege = (Battle)clone.CardMap[siege.InstanceId];
+        clonedSiege.Counters.Count(Majik.Core.Counters.CounterType.Defense).Should().Be(2);
+        clonedSiege.BattleProtectorId.Should().Be(clone.PlayerMap[game.Bob].Id);
+
+        var root = SimState.Capture(game.Players, game.Alice, turnNumber: 3, phase: PhaseStateType.Combat, searchedSeat: game.Alice);
+        var sim = new EngineSimulator(ArchetypeWeights.ForArchetype("Burn"));
+        var decision = sim.Advance(root, []);
+        decision.Kind.Should().Be(SimDecisionKind.DeclareAttackers);
+        var result = sim.Rollout(root, [decision.LegalMoves.First(m => m.IsAllOutAttack)], depthTurns: 0);
+        double.IsFinite(result).Should().BeTrue();
+        siege.Counters.Count(Majik.Core.Counters.CounterType.Defense).Should().Be(2);
+    }
+
+    // CR 310.11a. A bot answers the protector question itself in a four-seat game, and the
+    // simulation's copy keeps that seat and not merely the first opponent.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InFourSeats_ABotChoosesAProtector_AndACopyKeepsIt(bool search)
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        game.SetAgent(game.Alice, search ? new SearchAgent(game.Alice) : new BotPlayerAgent(game.Alice, new BotConfig("Burn")));
+
+        var siege = (Battle)await game.EnterAsync(game.Alice, "Invasion of Gobakhan // Lightshield Array");
+
+        var protector = game.Players.Single(p => p.Id == siege.BattleProtectorId);
+        protector.Should().NotBeSameAs(game.Alice);
+
+        siege.ChangeController(game.Bob);
+        game.Script(game.Bob).QueueChoice(_ => [game.Carol]);
+        game.CheckStateBasedActions();
+        var clone = Majik.Core.Simulation.GameStateCloner.Clone(game.Players);
+        var cloned = (Battle)clone.CardMap[siege.InstanceId];
+        cloned.BattleProtectorId.Should().Be(siege.BattleProtectorId);
+        cloned.Counters.Count(Majik.Core.Counters.CounterType.Defense).Should().Be(3);
+    }
+
+    [Fact]
     public void Simulator_Advance_GivesAttackDecision_AndRollout_RewardsLethalSwing()
     {
         // Alice: enough power on board to kill Bob if unblocked; Bob: no blockers, low life.

@@ -377,7 +377,9 @@ public static class StateSnapshotter
             ManaValue: chars.ManaValue,
             Loyalty: chars.Loyalty,
             ChosenCreatureType: card.Zone == ZoneType.Battlefield ? Majik.Core.Effects.CreatureTypes.ChosenFor(card) : null,
-            ChosenCardName: card.Zone == ZoneType.Battlefield ? Majik.Core.CardData.CardNameChoice.ChosenFor(card) : null);
+            ChosenCardName: card.Zone == ZoneType.Battlefield ? Majik.Core.CardData.CardNameChoice.ChosenFor(card) : null,
+            BattleProtectorId: card is Permanent { Zone: ZoneType.Battlefield, IsFaceDown: false, IsBattle: true } battle
+                ? battle.BattleProtectorId : null);
     }
 
     private static CardSnapshotDto ConcealedPrint(Permanent card)

@@ -328,4 +328,75 @@ public sealed partial class LostAbilitiesInAGameTests
         copy.PlayerMap[game.Alice].Zones.Graveyard.AddCard(copiedKeeper);
         copied.Abilities.Should().NotBeEmpty();
     }
+
+    /// <summary>CR 603.10a, 613.7: a "dies" ability an effect gave is looked for on the permanent as it left too.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AGivenDiesAbility_IsLostOnlyWhenItWasGivenEarlier(bool givenLater)
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var bears = await Enter(game, "Grizzly Bears", copy: false);
+        if (givenLater) Lose(game, bears);
+        var gives = AbilityEffects.Gains(bears, GrantedAbility.Triggered("dies", bearer => new TriggeredAbility(
+            bearer, bearer.Controller!, Triggers.OnDies(bearer), effects: [new Effect("dies", _ => default(ValueTask))])));
+        using (game.Game.EnterScope())
+        {
+            game.Services.Effects.Register(gives);
+            gives.Sync();
+        }
+        if (!givenLater) Lose(game, bears);
+        var triggered = game.Record<Majik.Core.Domain.DomainEvents.TriggeredAbilityTriggeredEvent>();
+
+        using (game.Game.EnterScope())
+            game.Services.Zones.MoveCard(bears, ZoneType.Battlefield, ZoneType.Graveyard, game.Alice);
+        await game.ResolveAsync();
+
+        triggered.Should().HaveCount(givenLater ? 1 : 0);
+    }
+
+    // ---- #5162: static abilities that are read off the battlefield (Dress Down's shape: creatures lose all abilities)
+
+    [Fact]
+    public async Task ACostIncreaseIsLost_AndComesBack()
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var down = await Enter(game, "Glorious Anthem", copy: false);
+        await Enter(game, "Thalia, Guardian of Thraben", copy: false, game.Bob);
+        var bolt = game.Place(game.Alice, "Lightning Bolt", ZoneType.Hand);
+        int Cost()
+        {
+            using (game.Game.EnterScope()) return Majik.Core.Costs.CostReduction.GetEffectiveCost(bolt, game.Alice, game.Game.Players).Generic;
+        }
+
+        Cost().Should().Be(1);
+        var effect = Strips(game, down, Creatures);
+        Cost().Should().Be(0);
+        End(game, effect);
+        Cost().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task PuresteelPaladinsEquipCostIsLost_AndComesBack()
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var down = await Enter(game, "Glorious Anthem", copy: false);
+        await Enter(game, "Puresteel Paladin", copy: false);
+        for (var i = 0; i < 3; i++) await Enter(game, "Ornithopter", copy: false);
+        var hammer = (Permanent)game.Place(game.Alice, "Colossus Hammer");
+        var mana = hammer.Abilities.OfType<Majik.Core.Abilities.EquipActivatedAbility>().Single().Costs.OfType<Majik.Core.Costs.ManaCostCost>().Single();
+        bool Free()
+        {
+            using (game.Game.EnterScope()) return mana.CanPay(game.Alice);
+        }
+
+        Free().Should().BeTrue();
+        var effect = Strips(game, down, Creatures);
+        Free().Should().BeFalse();
+        End(game, effect);
+        Free().Should().BeTrue();
+    }
 }

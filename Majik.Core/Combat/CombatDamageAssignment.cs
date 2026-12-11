@@ -147,7 +147,7 @@ public static class CombatDamageAssignment
         object? attacked = a.Defending switch
         {
             Player p => p,
-            Permanent pw when pw.Zone == ZoneType.Battlefield && pw.IsEffectivePlaneswalker() => pw,
+            Permanent p when p.Zone == ZoneType.Battlefield && (p.IsBattle || p.IsEffectivePlaneswalker()) => p,
             _ => null,
         };
 

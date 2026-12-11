@@ -299,18 +299,8 @@ public sealed class CombatFlow
         using var simultaneous = Majik.Core.Effects.DamageFunnel.Simultaneously();
         foreach (var damage in assigned)
         {
-            switch (damage.Target)
-            {
-                case Player p:
-                    DealDamageToPlayer(damage.Source, p, damage.Amount);
-                    break;
-                case Permanent pw when pw.IsEffectivePlaneswalker() && !pw.IsEffectivelyCreature():
-                    DealDamageToPlaneswalker(damage.Source, pw, damage.Amount);
-                    break;
-                case Permanent creature:
-                    DealDamageToCreature(damage.Source, creature, damage.Amount);
-                    break;
-            }
+            Majik.Core.Effects.DamageFunnel.Deal(damage.Target, damage.Amount, damage.Source,
+                combat: true, bus: _replacements, events: _bus);
         }
     }
 
@@ -321,35 +311,6 @@ public sealed class CombatFlow
         DamageStep.Regular => !CombatAbilities.HasFirstStrike(c) || CombatAbilities.HasDoubleStrike(c),
         _ => true,
     };
-
-    private void DealDamageToCreature(Permanent source, Permanent target, int amount)
-    {
-        // CR 702.16e — protection's prevention is a rule effect on the bus
-        // (ProtectionDamagePrevention, #3892), applied inside the funnel.
-        // #3991 — the one damage funnel: the bus applies once (a creature
-        // target keys creature replacements; an animated non-creature land is
-        // dealt the raw amount), then wither / infect counters, deathtouch and
-        // lifelink are read from the source.
-        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
-        if (dealt <= 0) return;
-    }
-
-    private void DealDamageToPlaneswalker(Permanent source, Permanent target, int amount)
-    {
-        // #3991 — through the funnel (CR 120.3c loyalty removal, lifelink).
-        var dealt = Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
-        if (dealt <= 0) return;
-    }
-
-    private void DealDamageToPlayer(Permanent source, Player target, int amount)
-    {
-        if (target.HasLost) return; // CR 104.2 — game over for this player
-
-        // #3991 — through the funnel: life loss or infect poison (CR 702.90b),
-        // toxic poison (CR 702.164c) and lifelink (CR 702.15b), all for the
-        // player the damage is dealt to after redirection (CR 614.9).
-        Majik.Core.Effects.DamageFunnel.Deal(target, amount, source, combat: true, bus: _replacements, events: _bus);
-    }
 
     private async Task CleanupAfterDamageAsync(Majik.Core.Game.Game game)
     {

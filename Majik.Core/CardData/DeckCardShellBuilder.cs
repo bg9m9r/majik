@@ -62,6 +62,8 @@ public static class DeckCardShellBuilder
                 Stat(face.Toughness, "toughness", face.PrintedToughness), face.Supertypes, face.Subtypes),
             CardType.Land => new Land(face.Name, face.Supertypes, face.Subtypes),
             CardType.Instant => new Instant(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
+            CardType.Battle => new Battle(face.Name, face.ManaCost, Stat(face.Defense, "defense"),
+                face.Supertypes, face.Subtypes),
             CardType.Sorcery => new Sorcery(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
             CardType.Enchantment => new Enchantment(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
             CardType.Artifact => new Artifact(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
@@ -82,7 +84,7 @@ public static class DeckCardShellBuilder
         foreach (var p in new[]
         {
             CardType.Creature, CardType.Land, CardType.Instant, CardType.Sorcery,
-            CardType.Enchantment, CardType.Artifact, CardType.Planeswalker,
+            CardType.Enchantment, CardType.Artifact, CardType.Planeswalker, CardType.Battle,
         })
         {
             if (types.Contains(p)) return p;

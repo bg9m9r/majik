@@ -210,6 +210,7 @@ public abstract record ProtectionQuality
             case "lands": return new OfCardType(CardType.Land);
             case "planeswalkers": return new OfCardType(CardType.Planeswalker);
             case "kindreds": return new OfCardType(CardType.Kindred);
+            case "battles": return new OfCardType(CardType.Battle);
             case "abilities": return new Abilities(Activated: true, Triggered: true);
             case "activated and triggered abilities": return new Abilities(Activated: true, Triggered: true);
             case "activated abilities": return new Abilities(Activated: true, Triggered: false);

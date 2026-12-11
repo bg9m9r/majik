@@ -214,7 +214,6 @@ public sealed class AnimatedPermanentTargetingGuardTests(ITestOutputHelper outpu
         ["NecropedeFactory.cs"] = 1,
         ["NightshadeAssassinFactory.cs"] = 1,
         ["OriginOfMetalbendingFactory.cs"] = 1,
-        ["PhlageFactory.cs"] = 2,
         ["PowerWordKillFactory.cs"] = 1,
         ["PullFactory.cs"] = 1,
         ["PutrefyFactory.cs"] = 1,

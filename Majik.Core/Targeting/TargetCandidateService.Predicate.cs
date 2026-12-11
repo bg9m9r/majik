@@ -78,7 +78,9 @@ public static partial class TargetCandidateService
         return cat switch
         {
             TargetCategory.None => null,
-            TargetCategory.AnyTarget => o => IsCreature(o) || IsPlaneswalker(o) || o is Player,
+            TargetCategory.AnyTarget => DamageTargeting.IsAnyTarget,
+            TargetCategory.Battle => o => o is Permanent { IsBattle: true },
+            TargetCategory.BattleOrPlayer => o => o is Player or Permanent { IsBattle: true },
             TargetCategory.Creature => IsCreature,
             TargetCategory.Planeswalker => IsPlaneswalker,
             TargetCategory.Player => o => o is Player,

@@ -152,7 +152,6 @@ set-after-add	CardData/Factories/BoggartTrawlerFactory.cs	1
 set-after-add	CardData/Factories/BojukaBogFactory.cs	1
 set-after-add	CardData/Factories/BonehoardDracosaurFactory.cs	1
 set-after-add	CardData/Factories/BonnyPallClearcutterFactory.cs	1
-set-after-add	CardData/Factories/BragoKingEternalFactory.cs	1
 set-after-add	CardData/Factories/BridgeFromBelowFactory.cs	1
 set-after-add	CardData/Factories/BringToLightFactory.cs	1
 set-after-add	CardData/Factories/BurglarRatFactory.cs	1
@@ -262,7 +261,6 @@ set-after-add	CardData/Factories/NikoLightOfHopeFactory.cs	1
 set-after-add	CardData/Factories/OcelotPrideFactory.cs	1
 set-after-add	CardData/Factories/OtherworldlyJourneyFactory.cs	1
 set-after-add	CardData/Factories/PelakkaPredationFactory.cs	1
-set-after-add	CardData/Factories/PheliaExuberantShepherdFactory.cs	1
 set-after-add	CardData/Factories/PhoenixChickFactory.cs	1
 set-after-add	CardData/Factories/PiecesOfThePuzzleFactory.cs	1
 set-after-add	CardData/Factories/PlaguecrafterFactory.cs	1
