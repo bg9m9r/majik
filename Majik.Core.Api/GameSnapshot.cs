@@ -38,6 +38,10 @@ public sealed record GameSnapshot(
     IReadOnlyDictionary<Guid, Majik.Core.Game.ReplayInstanceKey>? InstanceKeys = null,
     int? StartingSeat = null)
 {
+    /// <summary>Replay rules for this save. Null on saves from before the shared Saga rules.</summary>
+    public int? RulesVersion { get; init; }
+    internal const int CurrentRulesVersion = 1;
+
     /// <summary>Read from a two-seat snapshot saved before <see cref="SeatIds"/>;
     /// never written.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

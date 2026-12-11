@@ -1081,7 +1081,8 @@ public sealed partial class GameFacade : IDisposable
         lock (_liveReadLock)
             boundary = _engineRunning ? Volatile.Read(ref _recovery)! : CaptureBoundary(BuildState(null));
         return new(boundary.State, _log.Through(boundary.Accepted), _gameSeed ?? 0,
-            Seats.Select(p => p.Id).ToArray(), boundary.Names, boundary.Keys, _startingSeat);
+            Seats.Select(p => p.Id).ToArray(), boundary.Names, boundary.Keys, _startingSeat)
+        { RulesVersion = GameSnapshot.CurrentRulesVersion };
     }
 
     private sealed record RecoveryBoundary(GameStateDto State, int Accepted, IReadOnlyDictionary<Guid, string> Names,
@@ -1158,8 +1159,28 @@ public sealed partial class GameFacade : IDisposable
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(buildFreshFacade);
 
+        if (snapshot.RulesVersion is { } version && version != GameSnapshot.CurrentRulesVersion)
+            throw new InvalidOperationException($"Cannot load this save: unsupported engine rules version {version}.");
+
+        GameFacade BuildCompatibleGame()
+        {
+            var game = buildFreshFacade();
+            if (snapshot.RulesVersion is null && game.Seats.SelectMany(p => new[]
+                {
+                    p.Zones.Library, p.Zones.Hand, p.Zones.Battlefield, p.Zones.Graveyard,
+                    p.Zones.Exile, p.Zones.Stack, p.Zones.Command, p.Zones.Sideboard,
+                }).SelectMany(z => z.GetCards()).OfType<Permanent>().Any(p =>
+                    p.SagaState is not null || p.PrintedDefinition?.Faces.Any(f =>
+                        f.Printed.Subtypes.Contains(Cards.Types.CardSubtype.Saga)) == true))
+            {
+                game.Dispose();
+                throw new InvalidOperationException("Cannot load this save: it contains a Saga and was recorded under older Saga rules. Start a new game.");
+            }
+            return game;
+        }
+
         return await ReplayInternalAsync(
-            buildFreshFacade,
+            BuildCompatibleGame,
             seed: snapshot.Seed,
             startingSeat: snapshot.StartingSeat ?? 0,
             originalSeatIds: snapshot.OriginalSeatIds,

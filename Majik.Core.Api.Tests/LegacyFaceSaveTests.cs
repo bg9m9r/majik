@@ -22,6 +22,20 @@ public sealed class LegacyFaceSaveTests
         new Seat(Battlefield: another ? ["Delver of Secrets"] : [], Wastes: 12)).Facade;
 
     [Fact]
+    public async Task RefusesMainSaveAtEmptyStackPriorityAfterFablesFirstChapter()
+    {
+        // Capture from main (7d980e1ce), after chapter I had already made its Goblin.
+        using var input = typeof(LegacyFaceSaveTests).Assembly.GetManifestResourceStream(
+            "Majik.Core.Api.Tests.Fixtures.legacy-fable-save.json")!;
+        var saved = JsonSerializer.Deserialize<GameSnapshot>(input, JsonSerializerOptions.Web)!;
+        saved.State.Stack.Should().BeEmpty();
+        saved.State.Players[0].Battlefield.Cards.Should().Contain(c => c.Name == "Goblin Shaman");
+        var restore = () => GameFacade.FromSnapshot(saved, () => LiveTable.Create(
+            new Seat(Hand: ["Fable of the Mirror-Breaker"]), new Seat()).Facade);
+        await restore.Should().ThrowAsync<InvalidOperationException>().WithMessage("*save*Saga rules*");
+    }
+
+    [Fact]
     public async Task RestoresTheFrontTargetWhoseSavedNameIsTheBack()
     {
         var old = Read();
