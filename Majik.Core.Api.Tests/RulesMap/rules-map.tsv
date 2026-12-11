@@ -470,7 +470,7 @@ rule	status	mechanism	owner
 122.1h	tested only		
 122.1i	not started		
 122.1j	not started		
-122.2	proved in a game	ExileStatus; StateSnapshotter	
+122.2	proved in a game	CountersRemovedEvent; ExileStatus; StateSnapshotter	
 122.3	proved in a game	CardDefRuntime	
 122.4	cited elsewhere		
 122.5	implemented	AdditionalCost	
@@ -542,7 +542,7 @@ rule	status	mechanism	owner
 202.2f	cited elsewhere		
 202.3	proved in a game	TargetCandidateService; CardDefRuntime; CascadeAction; ...	
 202.3a	cited elsewhere		#5320
-202.3b	proved in a game	ActionValidator; ClashAction; Card; ...	
+202.3b	proved in a game	ActionValidator; Card; ClashAction; ...	
 202.3c	cited elsewhere		#5320
 202.3d	not started		#5320
 202.3e	proved in a game	ActionValidator; CastInProgress; CostReduction; ...	
@@ -807,7 +807,7 @@ rule	status	mechanism	owner
 400.7g	implemented	ObjectState	#5301
 400.7h	not started		#5301
 400.7i	not started		#5301
-400.7j	implemented	ResolutionContext	#5301
+400.7j	implemented	ResolutionContext; SiegeDefeat	#5301
 400.7k	not started		#5301
 400.7m	not started		#5301
 400.8	not started		
@@ -1069,7 +1069,7 @@ rule	status	mechanism	owner
 603.2	proved in a game	OracleTriggeredAbilityBinder; Triggers; KeywordActionBinder; ...	
 603.2a	cited elsewhere		#5319
 603.2b	cited elsewhere		#5319
-603.2c	proved in a game	StateBasedActions; BatchedTriggerCondition; CountersService; ...	
+603.2c	proved in a game	CountersService; StateBasedActions; BatchedTriggerCondition; ...	
 603.2d	not started		#5310; #5319
 603.2e	proved in a game	ZoneService; Fx; OntoTheStack; ...	
 603.2f	not started		#5319
@@ -1113,7 +1113,7 @@ rule	status	mechanism	owner
 604.1	proved in a game	ManaColorSubstitutionPermission; LineKind	
 604.2	implemented	TreasureManaModifierStaticAbility; StaticActivationRestriction	#5316
 604.3	proved in a game	Card; Permanent; AbilityDef; ...	
-604.3a	proved in a game	AbilityDef; PowerToughnessModifier	
+604.3a	proved in a game	AbilityDef; PowerToughnessModifier; PrintedFace	
 604.4	not started		
 604.5	not started		
 604.6	not started		
@@ -2146,7 +2146,7 @@ rule	status	mechanism	owner
 702.113a	not started		
 702.113b	not started		
 702.114	proved in a game	CardDefinition; PrintedCharacteristics; Card; ...	
-702.114a	proved in a game	DefinitionBuild	
+702.114a	proved in a game	DefinitionBuild; PrintedFace	
 702.115	proved in a game	BecomeCast; Card; SurgeAlternativeCost	
 702.115a	proved in a game	ProposeTheSpell; SurgeAlternativeCost	
 702.115b	not started		
@@ -2493,10 +2493,10 @@ rule	status	mechanism	owner
 704.5p	not started		#5303; #5333
 704.5q	proved in a game	InfectDamageReplacement; ContinuousEffectsService; CounterCancellationCheck; ...	
 704.5r	proved in a game	Permanent; SagaBinder	
-704.5s	implemented	SagaSacrificedCheck	#5303; #5333
+704.5s	proved in a game	SagaSacrificedCheck	
 704.5t	not started		#5303; #5333
 704.5u	not started		#5303; #5333
-704.5v	implemented	BattleDestroyedCheck; TriggerManager	#5303; #5333
+704.5v	proved in a game	BattleDestroyedCheck; GameBuilder; SandboxGame; ...	
 704.5w	proved in a game	BattleDestroyedCheck; CombatState	
 704.5x	proved in a game	BattleDestroyedCheck	
 704.5y	proved in a game	RoleCheck	
@@ -2644,7 +2644,7 @@ rule	status	mechanism	owner
 712.9	implemented	LegacyPermanentFaces	
 712.10	cited elsewhere		
 712.11	tested only		
-712.11a	not started		
+712.11a	proved in a game	CastOptions; CastTransformedCost; SiegeDefeat	
 712.11b	tested only		
 712.12	tested only		
 712.12a	not started		

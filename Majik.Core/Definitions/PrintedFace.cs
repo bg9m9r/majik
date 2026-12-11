@@ -29,19 +29,23 @@ public sealed record PrintedFace(
     Seq<ManaColor>? PrintedColors = null,
     string? OracleText = null) : IDefinitionData
 {
+    private static readonly ImmutableHashSet<ManaColor> AllFive =
+        [ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green];
+
     /// <summary>The characteristics of the face as printed (CR 707.2): its colours are those
-    /// of the mana symbols in its cost and of its colour indicator (CR 105.2, 202.2, 204).</summary>
+    /// of the mana symbols in its cost and of its colour indicator (CR 105.2, 202.2, 204), unless
+    /// its text defines them (CR 604.3).</summary>
     public ObjectCharacteristics ToCharacteristics()
     {
         // The one reading of a cost's colours (CardColors), the card's own.
-        var colors = Cards.CardColors.OfManaCost(ManaCost).ToImmutableHashSet().ToBuilder();
-        foreach (var color in ColorIndicator) colors.Add(color);
+        var colors = DefinedColors
+            ?? Cards.CardColors.OfManaCost(ManaCost).Concat(ColorIndicator).ToImmutableHashSet();
 
         return new ObjectCharacteristics
         {
             Name = Name,
             ManaCost = ManaCost,
-            Colors = colors.ToImmutable(),
+            Colors = colors,
             Types = [.. Types],
             Subtypes = [.. Subtypes],
             Supertypes = [.. Supertypes],
@@ -49,4 +53,13 @@ public sealed record PrintedFace(
             Toughness = Toughness,
         };
     }
+
+    /// <summary>CR 604.3, 604.3a — the colours the face's text gives it ("[this] is all colors.",
+    /// "[this] is colorless."), or null when it says nothing. Devoid says the latter as a keyword
+    /// (CR 702.114a), read with the face's other keywords (<see cref="Cards.CardColors"/>).</summary>
+    internal ImmutableHashSet<ManaColor>? DefinedColors =>
+        Says(" is all colors.") ? AllFive : Says(" is colorless.") ? [] : null;
+
+    private bool Says(string words) => OracleText is { } text && text.Contains(words, StringComparison.Ordinal)
+        && text.Split('\n').Any(line => line.StartsWith(Name + words, StringComparison.Ordinal));
 }

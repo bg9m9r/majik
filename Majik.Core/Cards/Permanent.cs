@@ -183,7 +183,10 @@ public class Permanent : Card
         // same Parse the printed cost went through). A copy overwrites the
         // Layer-1 mana-cost slot, so this picks up the copied source's value.
         var effective = ActiveEffects.EffectiveManaCost(this);
-        if (string.Equals(effective, ManaCost, StringComparison.Ordinal))
+        // CR 712.8e: a back face has no cost of its own. Its card counts the front face's, but a card
+        // that copies a back face counts none, also when its own back face is up.
+        if (string.Equals(effective, ManaCost, StringComparison.Ordinal)
+            && (effective.Length > 0 || Definitions.SelectedFaces.CopyOn(this) is null))
         {
             // No copy changed the cost — avoid a re-parse, reuse the printed VO.
             return ManaCostValue.TotalValue;
@@ -359,6 +362,10 @@ public class Permanent : Card
     /// <summary>Every ability of its own is gone (a later effect may have given it others). For an effect of a
     /// static ability that has no ability object to ask for (<see cref="Effects.ReplacementBus"/>).</summary>
     internal bool HasLostItsOwnAbilities => CurrentAbilityLoss() is not null;
+
+    /// <summary>A "loses all abilities" applies, which takes what a subtype gives too (CR 613.1f). For a
+    /// Siege's defeat ability (CR 310.11b), which is no object on the card (<see cref="Services.SiegeDefeat"/>).</summary>
+    internal bool HasLostTheAbilitiesItsTypesGive => CurrentAbilityLoss() is { RemovesAll: true };
 
     /// <summary>CR 708.2a — the abilities of its own a face-down permanent keeps; null for a face-up one.
     /// The action that turns it face up is no ability it has (CR 116.2b), so no effect takes that.</summary>

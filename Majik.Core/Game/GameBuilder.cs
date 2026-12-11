@@ -170,7 +170,18 @@ public static class GameBuilder
             effect.Copy!.RestoreInGameCopy(services.Effects);
         // CR 903.9b — the copy's own, over its own Commander state.
         CommanderReturnReplacement.Register(game);
+        if (source is not null) CarryDefeats(source, services, state);
         return (game, state);
+    }
+
+    // CR 704.5v — a defeat ability waiting or on the stack keeps its Siege alive in the copy too.
+    // A method of its own: a closure over the cloner's state in BuildCopy would be shared with the
+    // lambda the copy's services keep, and would hand the copy the source game's objects.
+    private static void CarryDefeats(Game source, GameServices services, ClonedGame state)
+    {
+        TriggeredAbility Copied(TriggeredAbility live) => (TriggeredAbility)state.Rebinder.Rebind(live)!;
+        services.Stack.CarryDefeatsFrom(source.Services.Stack, Copied);
+        services.Triggers.CarryWaitingDefeatsFrom(source.Services.Triggers, Copied);
     }
 
     /// <summary>
