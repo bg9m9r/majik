@@ -12,12 +12,15 @@ namespace Majik.Core.Api.Tests;
 
 public sealed class FaceRecoveryGameTests
 {
-    [Fact]
-    public async Task CurrentFableSaveRestoresResolvedChapterAtEmptyStackPriority()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CurrentFableSaveRestoresResolvedChapterAtEmptyStackPriority(bool logOnly)
     {
         const string name = "Fable of the Mirror-Breaker";
         GameFacade Position() => LiveTable.Create(
             new Seat(Hand: [name], Battlefield: ["Mountain", "Mountain", "Mountain"]), new Seat()).Facade;
+        using var ids = Majik.Core.Game.DeterministicIdScope.Push(new Majik.Core.Game.DeterministicIdSource(12));
         using var original = Position();
         var fable = original.Alice.Zones.Hand.GetCards().Single();
         var saved = await Drive(original, p =>
@@ -27,7 +30,8 @@ public sealed class FaceRecoveryGameTests
         var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(saved);
         var snapshot = System.Text.Json.JsonSerializer.Deserialize<GameSnapshot>(bytes)!;
         snapshot.RulesVersion.Should().Be(GameSnapshot.CurrentRulesVersion);
-        using var restored = await GameFacade.FromSnapshot(snapshot, Position);
+        using var restored = logOnly ? await GameFacade.Rehydrate(Position, snapshot.Seed, snapshot.Log)
+            : await GameFacade.FromSnapshot(snapshot, Position);
         restored.LiveStack.Count.Should().Be(0);
         restored.Alice.Zones.Battlefield.GetCards().Should().ContainSingle(c => c.Name == "Goblin Shaman");
         restored.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Single(c => c.Name == name)

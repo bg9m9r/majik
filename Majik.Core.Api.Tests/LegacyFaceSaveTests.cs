@@ -21,8 +21,10 @@ public sealed class LegacyFaceSaveTests
             Library: Enumerable.Repeat("Lightning Bolt", 12).ToArray(), Wastes: 0),
         new Seat(Battlefield: another ? ["Delver of Secrets"] : [], Wastes: 12)).Facade;
 
-    [Fact]
-    public async Task RefusesMainSaveAtEmptyStackPriorityAfterFablesFirstChapter()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RefusesMainSaveAtEmptyStackPriorityAfterFablesFirstChapter(bool logOnly)
     {
         // Capture from main (7d980e1ce), after chapter I had already made its Goblin.
         using var input = typeof(LegacyFaceSaveTests).Assembly.GetManifestResourceStream(
@@ -30,8 +32,10 @@ public sealed class LegacyFaceSaveTests
         var saved = JsonSerializer.Deserialize<GameSnapshot>(input, JsonSerializerOptions.Web)!;
         saved.State.Stack.Should().BeEmpty();
         saved.State.Players[0].Battlefield.Cards.Should().Contain(c => c.Name == "Goblin Shaman");
-        var restore = () => GameFacade.FromSnapshot(saved, () => LiveTable.Create(
-            new Seat(Hand: ["Fable of the Mirror-Breaker"]), new Seat()).Facade);
+        GameFacade Position() => LiveTable.Create(
+            new Seat(Hand: ["Fable of the Mirror-Breaker"]), new Seat()).Facade;
+        var restore = () => logOnly ? GameFacade.Rehydrate(Position, saved.Seed, saved.Log) :
+            GameFacade.FromSnapshot(saved, Position);
         await restore.Should().ThrowAsync<InvalidOperationException>().WithMessage("*save*Saga rules*");
     }
 

@@ -60,6 +60,10 @@ public sealed record GameSnapshot(
 public sealed record LoggedCommand(DateTime At, GameCommand Command, IReadOnlyList<ReplayOperand>? Operands = null,
     ReplayOffer? OfferedChoice = null, IReadOnlyList<ReplayReference>? References = null)
 {
+    /// <summary>Replica recovery can receive these commands without the snapshot header.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RulesVersion { get; init; }
+
     /// <summary>Host-only trigger identities, in the order the player submitted.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<ReplayTriggerEntry>? TriggerEntries { get; init; }

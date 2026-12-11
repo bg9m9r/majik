@@ -1159,28 +1159,9 @@ public sealed partial class GameFacade : IDisposable
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(buildFreshFacade);
 
-        if (snapshot.RulesVersion is { } version && version != GameSnapshot.CurrentRulesVersion)
-            throw new InvalidOperationException($"Cannot load this save: unsupported engine rules version {version}.");
-
-        GameFacade BuildCompatibleGame()
-        {
-            var game = buildFreshFacade();
-            if (snapshot.RulesVersion is null && game.Seats.SelectMany(p => new[]
-                {
-                    p.Zones.Library, p.Zones.Hand, p.Zones.Battlefield, p.Zones.Graveyard,
-                    p.Zones.Exile, p.Zones.Stack, p.Zones.Command, p.Zones.Sideboard,
-                }).SelectMany(z => z.GetCards()).OfType<Card>().Any(card =>
-                    card is Permanent { SagaState: not null } || card.PrintedDefinition?.Faces.Any(f =>
-                        f.Printed.Subtypes.Contains(Cards.Types.CardSubtype.Saga)) == true))
-            {
-                game.Dispose();
-                throw new InvalidOperationException("Cannot load this save: it contains a Saga and was recorded under older Saga rules. Start a new game.");
-            }
-            return game;
-        }
-
         return await ReplayInternalAsync(
-            BuildCompatibleGame,
+            buildFreshFacade,
+            rulesVersion: snapshot.RulesVersion,
             seed: snapshot.Seed,
             startingSeat: snapshot.StartingSeat ?? 0,
             originalSeatIds: snapshot.OriginalSeatIds,
@@ -1240,6 +1221,7 @@ public sealed partial class GameFacade : IDisposable
 
         return await ReplayInternalAsync(
             buildFreshFacade,
+            rulesVersion: null,
             seed: seed,
             startingSeat: 0,
             originalSeatIds: [],
@@ -1259,6 +1241,7 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     private static async Task<GameFacade> ReplayInternalAsync(
         Func<GameFacade> buildFreshFacade,
+        int? rulesVersion,
         int seed,
         int startingSeat,
         IReadOnlyList<Guid> originalSeatIds,
@@ -1268,7 +1251,29 @@ public sealed partial class GameFacade : IDisposable
         Action<GameFacade>? onFacadeCreated,
         CancellationToken ct)
     {
+        // The replica receives the command log without the snapshot envelope.
+        // Validate versions before a reconstructed game can reach its caller.
+        static void CheckVersion(int? value)
+        {
+            if (value is { } version && version != GameSnapshot.CurrentRulesVersion)
+                throw new InvalidOperationException($"Cannot load this save: unsupported engine rules version {version}.");
+        }
+        CheckVersion(rulesVersion);
+        foreach (var entry in log) CheckVersion(entry.RulesVersion);
+
         var facade = buildFreshFacade();
+        if (rulesVersion is null && (log.Count == 0 || log.Any(c => c.RulesVersion is null))
+            && facade.Seats.SelectMany(p => new[]
+            {
+                p.Zones.Library, p.Zones.Hand, p.Zones.Battlefield, p.Zones.Graveyard,
+                p.Zones.Exile, p.Zones.Stack, p.Zones.Command, p.Zones.Sideboard,
+            }).SelectMany(z => z.GetCards()).OfType<Card>().Any(card =>
+                card is Permanent { SagaState: not null } || card.PrintedDefinition?.Faces.Any(f =>
+                    f.Printed.Subtypes.Contains(Cards.Types.CardSubtype.Saga)) == true))
+        {
+            facade.Dispose();
+            throw new InvalidOperationException("Cannot load this save: it contains a Saga and its rules version is missing. It may use older Saga rules. Start a new game.");
+        }
         onFacadeCreated?.Invoke(facade);
 
         // Map the snapshot's original seat ids onto the rebuilt facade's
