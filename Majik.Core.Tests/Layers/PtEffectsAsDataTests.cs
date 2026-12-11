@@ -16,7 +16,7 @@ using Xunit;
 namespace Majik.Core.Tests.Layers;
 
 /// <summary>
-/// #4588 — the engine's power and toughness effects are data. The legacy service,
+/// #4588 â€” the engine's power and toughness effects are data. The legacy service,
 /// which still answers the game, reads the same data from the live game
 /// (<c>LiveDefinition</c>), so the two readings are held to each other here for
 /// every kind of filter and quantity until the switch (6.10, #4592).
@@ -42,6 +42,10 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.Tapped,
         ObjectFilter.Attacking,
         new ObjectFilter.Blocking(),
+        new ObjectFilter.IsAttackingAlone(),
+        new ObjectFilter.BlocksSource(),
+        new ObjectFilter.IsCommander(),
+        new ObjectFilter.IsEnchanted(),
         new ObjectFilter.ExactPt(2, 2),
         ObjectFilter.DuringYourTurn,
         ObjectFilter.YouHaveCastNoSpellThisTurn,
@@ -90,29 +94,36 @@ public sealed class PtEffectsAsDataTests
         var source = game.Place(game.Alice, new Artifact("Blade", "{2}"));
         source.AttachTo(elf);
         new CreatureTypeChoice(source).Choose("Elf");
+        var aura = game.Place(game.Alice, new Enchantment("Aura", "{G}", subtypes: [CardSubtype.Aura]));
+        aura.AttachTo(elf);
+        game.Game.Commanders.Designate(elf, game.Alice, cards: null);
         source.Counters.Add(CounterType.Charge, 3);
         game.Place(game.Alice, Creature("Dead", CardSubtype.Elf), ZoneType.Graveyard);
         game.SetTurn(game.Alice);
         other.Tap();
         LiveAttack.Declare(game.Alice, game.Bob, elf);
+        LiveAttack.Block(theirs, elf);
 
         using var scope = game.Game.EnterScope();
         var capture = LegacyBoard.Capture(game.Game);
         var view = capture.Compute();
-        var live = new LiveScope(source, game.Alice, game.Services.Effects);
-        var data = new EffectScope(view, source.Ref, game.Alice.Ref);
-        Permanent[] permanents = [elf, other, theirs, token, source];
+        Permanent[] permanents = [elf, other, theirs, token, source, aura];
 
-        foreach (var filter in Filters)
+        foreach (var bearer in new Permanent[] { source, elf })
         {
-            var picked = Selector.Permanents(filter).Select(data);
-            foreach (var permanent in permanents)
-                LiveDefinition.Matches(filter, live, permanent)
-                    .Should().Be(picked.Contains(permanent.Ref), $"{filter} of {permanent.Name}");
+            var live = new LiveScope(bearer, game.Alice, game.Services.Effects);
+            var data = new EffectScope(view, bearer.Ref, game.Alice.Ref);
+            foreach (var filter in Filters)
+            {
+                var picked = Selector.Permanents(filter).Select(data);
+                foreach (var permanent in permanents)
+                    LiveDefinition.Matches(filter, live, permanent)
+                        .Should().Be(picked.Contains(permanent.Ref), $"{filter} of {permanent.Name}");
+            }
+            foreach (var quantity in Quantities)
+                LiveDefinition.Evaluate(quantity, live)
+                    .Should().Be(quantity.Evaluate(data, bearer.Ref), quantity.ToString());
         }
-        foreach (var quantity in Quantities)
-            LiveDefinition.Evaluate(quantity, live)
-                .Should().Be(quantity.Evaluate(data, source.Ref), quantity.ToString());
     }
 
     /// <summary>A kind added without a case above is not held to anything.</summary>
@@ -140,7 +151,7 @@ public sealed class PtEffectsAsDataTests
             closed.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).Where(t => t.IsSubclassOf(closed));
     }
 
-    /// <summary>CR 613.4c-d — a counter applies in 7c, before power and toughness are
+    /// <summary>CR 613.4c-d â€” a counter applies in 7c, before power and toughness are
     /// switched: a 2/2 with a -0/-1 counter is 2/1, and switched it is 1/2.</summary>
     [Fact]
     public void Rule613_4_ACounterAppliesBeforeTheSwitch()
@@ -157,7 +168,7 @@ public sealed class PtEffectsAsDataTests
         (view[bear.Ref].Power, view[bear.Ref].Toughness).Should().Be((1, 2));
     }
 
-    /// <summary>CR 613.1f — a keyword a "gets +1/+1 and has ..." effect gives is an
+    /// <summary>CR 613.1f â€” a keyword a "gets +1/+1 and has ..." effect gives is an
     /// ability of layer 6, so the reads that stop there (hexproof for targeting) see it (#4645).</summary>
     [Fact]
     public void Rule613_1f_AKeywordGivenWithABonus_IsThereInLayer6()

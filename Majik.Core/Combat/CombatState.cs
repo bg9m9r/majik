@@ -240,6 +240,18 @@ public sealed class CombatState
     /// creature.</summary>
     public bool IsAttacking(Permanent? creature) => AttackOf(creature) is not null;
 
+    /// <summary>CR 506.5 — the creature is attacking and no other creature is attacking.</summary>
+    internal bool IsAttackingAlone(Permanent creature)
+    {
+        if (!IsAttacking(creature)) return false;
+        return _data.Attacks.Count == 1 || !_data.Attacks.Any(attack =>
+            attack.Attacker != creature.Ref && OnBattlefield(attack.Attacker) is not null);
+    }
+
+    /// <summary>CR 509.1g, 509.4 — the current attack assignments of a blocking creature.</summary>
+    internal IEnumerable<ObjectRef> AttackerRefsBlockedBy(Permanent blocker) =>
+        AttackersBlockedBy(blocker).Select(attacker => attacker.Ref);
+
     /// <summary>CR 509.1g, 509.4 — <paramref name="creature"/> is a blocking
     /// creature.</summary>
     public bool IsBlocking(Permanent? creature)

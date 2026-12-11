@@ -122,6 +122,12 @@ public sealed record BoardObject(
     /// <summary>CR 508.1k — it is an attacking creature.</summary>
     public bool Attacking { get; init; }
     public bool Blocking { get; init; }
+    /// <summary>CR 506.5 — this is the only attacking creature.</summary>
+    public bool AttackingAlone { get; init; }
+    /// <summary>CR 509.1g, 509.4 — the current attackers this creature is blocking.</summary>
+    public ImmutableArray<ObjectRef> BlockedAttackers { get; init; } = [];
+    /// <summary>CR 903.3 — the card this object represents was designated as a commander.</summary>
+    public bool Commander { get; init; }
 
     /// <summary>CR 613.2b — face down on the battlefield: no copy effect shows through.</summary>
     public bool FaceDown { get; init; }
