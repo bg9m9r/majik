@@ -213,9 +213,9 @@ public class Player
         LifeLostThisTurn = 0;
         LifeGainedThisTurn = 0;
         _damageIncidentsThisTurn = 0;
-        SpellsCastThisTurn = 0;
         InstantAndSorcerySpellsCastThisTurn = 0;
         CardsDrawnThisTurn = 0;
+        SetSpellsCastThisTurn(0);
     }
 
     /// <summary>
@@ -230,7 +230,14 @@ public class Player
     public int SpellsCastThisTurn { get; private set; }
 
     /// <summary>Count one spell cast by this player this turn.</summary>
-    public void RecordSpellCast() => SpellsCastThisTurn++;
+    public void RecordSpellCast() => SetSpellsCastThisTurn(SpellsCastThisTurn + 1);
+
+    private void SetSpellsCastThisTurn(int count)
+    {
+        if (SpellsCastThisTurn == count) return;
+        SpellsCastThisTurn = count;
+        Game?.Services.Effects.BumpGeneration();
+    }
 
     /// <summary>The instant and sorcery spells this player has cast this turn
     /// (CR 601.2i), countered ones included. Read as a permanent enters (Ral,

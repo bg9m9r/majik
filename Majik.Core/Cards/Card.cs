@@ -602,7 +602,8 @@ public partial class Card : ICard
         var body = asItLeaves?.Body ?? default;
         var granted = asItLeaves?.Granted ?? [];
         var lost = asItLeaves?.Lost;
-        var names = asItLeaves?.Names ?? (previousZone == ZoneType.Stack ? CardNames.Printed(this) : default);
+        var names = asItLeaves?.Names ?? (previousZone == ZoneType.Stack || copiable is not null
+            ? CardNames.Current(this) : default);
         _zone = value;
         // CR 400.7 — an object that changes zones is a new object. This is
         // the one place that ends the old one: every move funnels through

@@ -70,6 +70,33 @@ public class LastKnownByObjectTests
         bear.Abilities.OfType<KeywordAbility>().Should().NotContain(a => a.Keyword == "Flying");
     }
 
+    [Fact]
+    public void TheGraveyardObjectRetainsItsNamesWhenExiled()
+    {
+        using var game = new TestGame();
+        var room = (Permanent)game.Place(game.Alice, "Bottomless Pool // Locker Room", ZoneType.Graveyard);
+        var reference = room.Ref;
+        Move(game, room, ZoneType.Exile);
+        game.Game.LastKnown(reference)!.Names.ToList().Should().Equal("Bottomless Pool", "Locker Room");
+    }
+
+    [Fact]
+    public void ProtectionChecksTheNameOfTheObjectThatProducedTheDeathTrigger()
+    {
+        using var game = new TestGame();
+        var hero = (Creature)game.Place(game.Alice, "Heartfire Hero");
+        var rename = new Rename(hero);
+        game.Services.Effects.Register(rename);
+        Move(game, hero, ZoneType.Graveyard);
+        PutTriggersOnStack(game);
+        var trigger = game.Services.Stack.GetAll().OfType<TriggeredAbility>().Single();
+        game.Services.Effects.Unregister(rename);
+        Move(game, hero, ZoneType.Battlefield);
+
+        new Majik.Core.Rules.ProtectionQuality.Named("Legitimate Businessperson").Matches(trigger).Should().BeTrue();
+        new Majik.Core.Rules.ProtectionQuality.Named("Heartfire Hero").Matches(trigger).Should().BeFalse();
+    }
+
     private static void Move(TestGame game, ICard card, ZoneType to) =>
         game.Services.Zones.MoveCard(card, card.Zone, to);
 

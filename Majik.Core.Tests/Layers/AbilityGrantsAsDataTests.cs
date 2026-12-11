@@ -161,6 +161,66 @@ public sealed class AbilityGrantsAsDataTests : IDisposable
         fired.Should().Be(1, "the grant was active before the entire move (CR 603.10a)");
     }
 
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public async Task AGrantEndingWithTheMoveLooksBackOnlyForALeavesTrigger(bool watchesDeparture, int expected)
+    {
+        using var scope = _game.Game.EnterScope();
+        var bearer = Place("Bearer");
+        var grantor = _game.Place(_game.Alice, new Enchantment("Grantor", "{2}"));
+        var other = Place("Other");
+        var fired = 0;
+        var grant = GrantedAbility.Triggered(watchesDeparture ? "dies" : "put into a graveyard from anywhere",
+            source => new TriggeredAbility(source, source.Controller!,
+                new EventTriggerCondition<Majik.Core.Events.CardMovedEvent>((move, _) =>
+                    ReferenceEquals(move.Card, other) && move.ToZone == Majik.Core.Zones.ZoneType.Graveyard
+                    && (!watchesDeparture || move.FromZone == Majik.Core.Zones.ZoneType.Battlefield)),
+                effects: [new Effect("watch", () => fired++)]));
+        new GrantAbilityToGroupLifecycle(grantor, _game.Services.Effects, _game.Services.EventBus,
+            ObjectFilter.Any, grant, membershipProvider: () => [bearer]).Attach();
+        bearer.Abilities.OfType<TriggeredAbility>().Should().ContainSingle();
+
+        using (_game.Services.Zones.Simultaneously())
+        {
+            foreach (var permanent in new Permanent[] { grantor, other })
+                _game.Services.Zones.MoveCard(permanent, permanent.Zone, Majik.Core.Zones.ZoneType.Graveyard);
+        }
+        await _game.ResolveAsync();
+        fired.Should().Be(expected);
+    }
+
+    [Fact]
+    [Trait("Category", "Guard")]
+    public void FirstSpellAndTurnResetChangeAnUncastSpellGrantImmediately()
+    {
+        var bear = Place("Bear");
+        _game.Services.Effects.Register(AbilityEffects.HasWhile(
+            bear, ObjectFilter.YouHaveCastNoSpellThisTurn, Mana()));
+        bear.Abilities.OfType<ManaAbility>().Should().ContainSingle();
+
+        _game.Alice.RecordSpellCast();
+        bear.Abilities.OfType<ManaAbility>().Should().BeEmpty();
+
+        _game.Alice.ResetTurnTrackers();
+        bear.Abilities.OfType<ManaAbility>().Should().ContainSingle();
+    }
+
+    [Fact]
+    public void AnAnimatedLandGainsAndLosesTheArchangelsExaltedTrigger()
+    {
+        var land = (Permanent)_game.Place(_game.Alice, "Forest");
+        _game.Place(_game.Alice, Majik.Core.CardData.Factories.SublimeArchangelFactory.Create(
+            _game.Alice, _game.Services.Effects, _game.Services.Triggers, null));
+        TypeEffects.RegisterLandAnimation(_game.Services.Effects, land, null, 2, 2, false, expiresAtEndOfTurn: true);
+        var exalted = land.Abilities.OfType<TriggeredAbility>().Should().ContainSingle(t => t.KeywordName == "Exalted").Subject;
+        _game.Services.Triggers.IsRegistered(exalted).Should().BeTrue();
+
+        _game.Services.Effects.ExpireEndOfTurn();
+        _game.Services.Triggers.IsRegistered(exalted).Should().BeFalse();
+        land.Abilities.Should().NotContain(exalted);
+    }
+
     [Fact]
     public void TransformingChangesWhatAStaticGrantAffectsOnTheFirstRead_CR611_3a()
     {

@@ -35,8 +35,7 @@ internal sealed class LastKnownStore
     {
         Dictionary<ObjectRef, ObjectNames>? names = null;
         foreach (var (reference, snapshot) in _snapshots)
-            if (snapshot.Zone is ZoneType.Battlefield or ZoneType.Stack)
-                (names ??= new()).Add(reference, snapshot.Names);
+            (names ??= new()).Add(reference, snapshot.Names);
         return names;
     }
 
