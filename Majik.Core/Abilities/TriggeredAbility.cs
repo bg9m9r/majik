@@ -378,9 +378,10 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal IObjectView SourceView(Card card) => ObjectViews.Of(card, SourceObject);
 
     // Not readonly: each firing copy (NewFiring) gets its own (#4130).
-    private Queue<(ObjectRef? Object, Player? Controller)> _firingStamps = new();
-    private Dictionary<Guid, (ObjectRef? Object, Player? Controller, int? Transforms)> _entryStamps = new();
+    private Queue<(ObjectRef? Object, Player? Controller, Layers.DurationHistory? History)> _firingStamps = new();
+    private Dictionary<Guid, (ObjectRef? Object, Player? Controller, int? Transforms, Layers.DurationHistory? History)> _entryStamps = new();
     private int? _sourceTransformCount;
+    private Layers.DurationHistory? _sourceHistory;
 
     // The objects this ability and its firings waiting for the stack, or on it,
     // refer to.
@@ -432,7 +433,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     internal void NoteSourceWhenTriggered(bool waitsForTheStack)
     {
         ControllerWhenTriggered = ControllerNow();
-        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceObject, ControllerWhenTriggered));
+        _sourceHistory = Layers.DurationHistory.Of(Source);
+        if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceObject, ControllerWhenTriggered, _sourceHistory));
     }
 
     /// <summary>The queued firings were dropped without reaching the stack.</summary>
@@ -461,13 +463,13 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     {
         lock (_firingStamps)
         {
-            var (source, controller) = _firingStamps.Count > 0
+            var (source, controller, history) = _firingStamps.Count > 0
                 ? _firingStamps.Dequeue()
-                : (SourceObject, ControllerWhenTriggered);
+                : (SourceObject, ControllerWhenTriggered, _sourceHistory);
             var transforms = this is DelayedTriggeredAbility
                 ? SourceTransformsWhenCreated
                 : (Source as Card)?.MdfcState?.TransformCount;
-            _entryStamps[entryId] = (source, controller, transforms);
+            _entryStamps[entryId] = (source, controller, transforms, history);
         }
     }
 
@@ -485,7 +487,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         lock (_firingStamps)
         {
             if (_entryStamps.Remove(entryId, out var stamp))
-                (SourceObject, ControllerWhenTriggered, _sourceTransformCount) = stamp;
+                (SourceObject, ControllerWhenTriggered, _sourceTransformCount, _sourceHistory) = stamp;
         }
     }
 
@@ -581,6 +583,7 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         SourceObject = null;
         ControllerWhenTriggered = null;
         _sourceTransformCount = null;
+        _sourceHistory = null;
         if (_targetRequestsFor is { } requests) TargetRequests = requests(this);
     }
 
@@ -779,6 +782,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
                 TriggeringAttack = TriggeringAttack,
                 TargetingEntry = Firing.TargetingEntry,
                 SourceObject = SourceObject,
+                SourceHistory = _sourceHistory,
+                ResolutionHistory = Layers.DurationHistory.Of(Source),
                 SourceTransformsWhenTriggered = _sourceTransformCount,
                 CopyEffect = CopyEffect,
                 ChosenX = Firing.CastX,

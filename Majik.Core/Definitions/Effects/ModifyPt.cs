@@ -49,7 +49,8 @@ public abstract partial record EffectDef
             foreach (var affected in group)
             {
                 if (Affecting.Permanent(affected, Who) is not { } creature) continue;
-                creature.ActiveEffects!.Register(PtEffects.Pump(creature, power, toughness, Duration, context.CurrentSource, context.Controller));
+                creature.ActiveEffects!.Register(PtEffects.Pump(creature, power, toughness, Duration,
+                    context.CurrentSource, context.Controller), context.Resolution);
             }
             return ValueTask.CompletedTask;
         }

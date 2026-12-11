@@ -68,6 +68,69 @@ public sealed class ConditionalDurationsInAGameTests
     }
 
     [Fact]
+    public async Task UntapInResponseThenActivateAgain_OnlyTheSecondTargetGetsThePump()
+    {
+        using var game = new TestGame();
+        var source = game.Place(game.Alice, new Artifact("Duration source", "{1}"));
+        var first = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        var second = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var boost = new EffectDef.ModifyPt(new Affected.Target(0), new QuantityDef.Fixed(1),
+            new QuantityDef.Fixed(1), WhileTapped);
+        new ActivatedAbilityDef(Seq.Of<CostDef>(new CostDef.TapSelf()), Seq.Of(TargetSpec.Target("target creature")),
+            boost, TimingDef.AnyTime).Materialize(new FrameBuildContext(source,
+                new CardBuildContext(game.Alice, null, game.Services), 0));
+        var ability = source.Abilities.OfType<IActivatedAbility>().Single();
+
+        (await game.ActivateAsync(game.Alice, ability, first)).Should().BeTrue();
+        game.PushSpell(game.Bob, new Instant("Untap response", "{U}"), new Effect("Untap", () => Fx.Untap(source)));
+        await game.Services.Resolver.ResolveTopAsync(game.Services.Stack);
+        source.IsTapped.Should().BeFalse();
+        (await game.ActivateAsync(game.Alice, ability, second)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        second.GetEffectivePower().Should().Be(3);
+        first.GetEffectivePower().Should().Be(2, "the first duration ended before its ability resolved");
+        Fx.Untap(source);
+        second.GetEffectivePower().Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ATriggerLosesItsControlDurationUnlessItBeginsAgainDuringResolution(bool restart)
+    {
+        using var game = new TestGame();
+        var source = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var signal = game.Place(game.Bob, new Artifact("Signal", "{1}"));
+        var duration = new DurationDef.Conditional(Seq.Of(Tapped,
+            new DurationCondition(DurationObject.Source, DurationState.ControlledByYou)));
+        var boost = new EffectDef.ModifyPt(new Affected.ThisObject(), new QuantityDef.Fixed(1),
+            new QuantityDef.Fixed(1), duration);
+        var resolved = false;
+        var trigger = new TriggeredAbility(source, game.Alice,
+            new EventTriggerCondition<Domain.DomainEvents.PermanentTappedEvent>((e, _) => e.Permanent == signal),
+            effects: [new Effect("Boost while tapped and controlled", rc =>
+            {
+                resolved = true;
+                if (restart)
+                {
+                    Fx.Untap(source);
+                    Fx.Tap(source, game.Alice);
+                }
+                return boost.Resolve(new EffectContext(rc, source));
+            })]);
+        game.Services.Triggers.RegisterTriggeredAbility(trigger);
+        Fx.Tap(source, game.Alice);
+        Fx.Tap(signal, game.Bob);
+        source.ChangeController(game.Bob);
+        source.ChangeController(game.Alice);
+        await game.ResolveAsync();
+
+        resolved.Should().BeTrue();
+        source.GetEffectivePower().Should().Be(restart ? 3 : 2);
+    }
+
+    [Fact]
     public async Task CopiedActivationTracksTheSameObjectEvenAfterAbilityLoss_AndExpiresBeforeSbas()
     {
         using var game = new TestGame(carol: new TestSeat());
@@ -206,6 +269,29 @@ public sealed class ConditionalDurationsInAGameTests
         target.Controller.Should().BeSameAs(game.Bob);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PumpingBothCreaturesTogetherPreservesTheirPowerComparison(bool sourceInFirstSeat)
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        var you = sourceInFirstSeat ? game.Alice : game.Bob;
+        var target = (Permanent)game.Place(game.Carol, "Grizzly Bears");
+        var source = (Permanent)game.Place(you, "Grizzly Bears");
+        var artifact = game.Place(you, new Artifact("Group boost", "{1}"));
+        var duration = new DurationDef.Conditional(Seq.Of(
+            new DurationCondition(DurationObject.Affected, DurationState.PowerAtMostOther)));
+        var receiving = sourceInFirstSeat ? game.Bob : game.Alice;
+        game.Services.Effects.Register(ControlEffects.GainWhile(target, receiving, source, duration));
+        target.Controller.Should().BeSameAs(receiving);
+
+        (await game.ActivateAsync(you, AddBoost(game.Game, you, artifact, all: true))).Should().BeTrue();
+        await game.ResolveAsync();
+        source.GetEffectivePower().Should().Be(3);
+        target.GetEffectivePower().Should().Be(3);
+        target.Controller.Should().BeSameAs(receiving, "both powers increased in the same instruction");
+    }
+
     [Fact]
     public async Task SimulatedGameObservesItsOwnSourceAndAffectedObject()
     {
@@ -221,10 +307,19 @@ public sealed class ConditionalDurationsInAGameTests
         Fx.Untap((Permanent)copied.CardMap[source.InstanceId]);
         copiedTarget.GetEffectivePower().Should().Be(2);
         target.GetEffectivePower().Should().Be(3);
+
+        Fx.Untap(source);
+        var afterExpiry = GameStateCloner.Clone(game.Players);
+        Fx.Tap((Permanent)afterExpiry.CardMap[source.InstanceId], afterExpiry.Players[0]);
+        var afterTarget = (Permanent)afterExpiry.CardMap[target.InstanceId];
+        afterTarget.GetEffectivePower().Should().Be(2);
+        afterTarget.HasEffectiveKeyword("Flying").Should().BeFalse();
     }
 
-    [Fact]
-    public async Task RestoreReplaysAnEffectWhileItsDurationStillHolds()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RestoreReplaysTheLiveOrExpiredDuration(bool expireBeforeSave)
     {
         static GameFacade Position()
         {
@@ -233,6 +328,9 @@ public sealed class ConditionalDurationsInAGameTests
             var source = new Creature("Duration source", "{1}", 2, 2);
             facade.Place(player, source, ZoneType.Battlefield);
             AddBoost(player.Game!, player, source);
+            source.AddAbility(new ActivatedAbility(source, player,
+                effects: [new Effect("Untap this creature", () => Fx.Untap(source))],
+                canActivateCheck: () => source.IsTapped));
             return facade;
         }
 
@@ -242,16 +340,23 @@ public sealed class ConditionalDurationsInAGameTests
         await game.StartFullGameAsync(firstPlayerSlot: 0, rng: new GameRandom(19)).WaitAsync(HangGuard.Bound);
         var source = game.Seats[0].Zones.Battlefield.GetCards().OfType<Permanent>().Single();
         var activated = false;
+        var untapActivated = false;
         while (true)
         {
             var prompt = await prompts.Reader.ReadAsync().AsTask().WaitAsync(HangGuard.Bound);
-            if (source.GetEffectivePower() == 3) break;
+            if (expireBeforeSave ? untapActivated && !source.IsTapped : source.GetEffectivePower() == 3) break;
             GameCommand command;
             if (prompt.ExpectedKinds.Contains(nameof(MulliganCommand))) command = new MulliganCommand(true);
             else if (!activated && prompt.LegalActions?.ActivatableAbilities.FirstOrDefault(a => a.PermanentInstanceId == source.InstanceId) is { } offer)
             {
                 activated = true;
                 command = new ActivateAbilityCommand(offer.PermanentInstanceId, offer.AbilityId);
+            }
+            else if (expireBeforeSave && !untapActivated && source.GetEffectivePower() == 3
+                && prompt.LegalActions?.ActivatableAbilities.FirstOrDefault(a => a.PermanentInstanceId == source.InstanceId) is { } untap)
+            {
+                untapActivated = true;
+                command = new ActivateAbilityCommand(untap.PermanentInstanceId, untap.AbilityId);
             }
             else command = new PassPriorityCommand();
             await game.SubmitAsync(command with { PlayerId = prompt.PlayerId }).WaitAsync(HangGuard.Bound);
@@ -260,9 +365,16 @@ public sealed class ConditionalDurationsInAGameTests
         var snapshot = JsonSerializer.Deserialize<GameSnapshot>(JsonSerializer.Serialize(game.SaveSnapshot()))!;
         using var restored = await GameFacade.FromSnapshot(snapshot, Position).WaitAsync(HangGuard.Bound);
         var restoredSource = restored.Seats[0].Zones.Battlefield.GetCards().OfType<Permanent>().Single();
-        restoredSource.IsTapped.Should().BeTrue();
-        restoredSource.GetEffectivePower().Should().Be(3);
-        Fx.Untap(restoredSource);
+        restoredSource.IsTapped.Should().Be(!expireBeforeSave);
+        if (expireBeforeSave)
+        {
+            Fx.Tap(restoredSource, restored.Seats[0]);
+        }
+        else
+        {
+            restoredSource.GetEffectivePower().Should().Be(3);
+            Fx.Untap(restoredSource);
+        }
         restoredSource.GetEffectivePower().Should().Be(2);
         restoredSource.HasEffectiveKeyword("Flying").Should().BeFalse();
     }

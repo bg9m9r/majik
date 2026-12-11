@@ -17,6 +17,13 @@ internal sealed class BoundDuration(
 
     public bool ReadsPower { get; } = definition.Conditions.Any(t => t.State == DurationState.PowerAtMostOther);
 
+    public bool CanStart(ContinuousEffectsService service, Abilities.ResolutionContext? resolution)
+    {
+        if (!Holds(service)) return false;
+        return resolution?.SourceHistory is not { } announced || resolution.ResolutionHistory is not { } start
+            || DurationHistory.Of(_source?.Current) is not { } now || announced.Allows(definition, start, now);
+    }
+
     public void Observe(ContinuousEffectsService service) => Ended |= !Holds(service);
 
     // CR 732.1: a rolled-back action never changed the condition.

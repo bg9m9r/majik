@@ -394,13 +394,15 @@ public sealed partial class ContinuousEffectsService
         if (duration.ReadsPower) _powerDurations += change;
     }
 
-    public void Register(ContinuousEffect effect)
+    public void Register(ContinuousEffect effect) => Register(effect, null);
+
+    internal void Register(ContinuousEffect effect, ResolutionContext? resolution)
     {
         if (effect == null) throw new ArgumentNullException(nameof(effect));
         if (effect is DefinedEffect { Condition: { } duration })
         {
             // CR 611.2b: a duration that failed before applying does nothing.
-            if (!RestoringSimulationEffects && !duration.Holds(this)) return;
+            if (!RestoringSimulationEffects && !duration.CanStart(this, resolution)) return;
             CountDuration(duration, 1);
         }
         if (effect is IDefinedEffect defined && defined.Def.ManaRead.ReadsPool) _hadPoolReader = true;

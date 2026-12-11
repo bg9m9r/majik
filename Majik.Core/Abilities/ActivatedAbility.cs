@@ -96,6 +96,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// </summary>
     public ObjectRef? SourceObject { get; internal set; }
 
+    internal Layers.DurationHistory? SourceHistory { get; set; }
+
     /// <summary>What this activation's cost sacrificed.</summary>
     internal Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; set; }
 
@@ -517,6 +519,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
         {
             ChosenX = (this as StackActivation)?.ChosenX,
             ActivatedFromId = ActivatedFromId,
+            SourceHistory = SourceHistory,
             SourceObject = SourceObject,
             SourceTransformsWhenActivated = SourceTransformsWhenActivated,
             CostSacrifice = CostSacrifice,
@@ -612,6 +615,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
                 // ResolutionContext.DamageDivision instead of an even-split
                 // fallback. Null on a non-divided ability / no-agent path.
                 DamageDivision = _chosenDamageDivision,
+                SourceHistory = SourceHistory,
+                ResolutionHistory = Layers.DurationHistory.Of(Source),
                 SourceTransformsWhenActivated = SourceTransformsWhenActivated,
                 SourceObject = SourceObject,
                 CopyEffect = CopyEffect,

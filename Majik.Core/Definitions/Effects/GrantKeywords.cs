@@ -47,7 +47,7 @@ public abstract partial record EffectDef
                 {
                     if (Duration is DurationDef.Conditional condition)
                         creature.ActiveEffects!.Register(AbilityEffects.GrantWhile(
-                            creature, keyword.Name, context.CurrentSource, context.Controller, condition));
+                            creature, keyword.Name, context.CurrentSource, context.Controller, condition), context.Resolution);
                     else
                         GrantTo(creature, keyword.Name);
                 }

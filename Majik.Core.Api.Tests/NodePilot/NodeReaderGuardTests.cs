@@ -3,6 +3,7 @@ using Majik.Core.Api.Tests.Catalog;
 using Majik.Core.CardText;
 using Majik.Core.Definitions;
 using Majik.Core.Targeting;
+using Majik.Core.Layers;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -106,6 +107,28 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
 
     [Fact]
     public void TheWholeSlice_IsReported_WithItsUnreadLines() => Report("slice", Read(Engine), output);
+
+    [Theory]
+    [InlineData("Pilot Probe remains tapped", DurationState.Tapped)]
+    [InlineData("Pilot Probe remains on the battlefield", DurationState.OnBattlefield)]
+    [InlineData("you control Pilot Probe", DurationState.ControlledByYou)]
+    [InlineData("you control Pilot Probe and Pilot Probe remains tapped", DurationState.ControlledByYou, DurationState.Tapped)]
+    public void DurationWordsFollowEachCondition(string words, params DurationState[] states)
+    {
+        var card = new CardData.CardEntity { Name = "Pilot Probe", TypeLine = "Artifact" };
+        var grammar = Engine.Start(card);
+        var printed = "for as long as " + words;
+        var duration = grammar.Read<DurationDef.Conditional>(NodeKind.Duration, new Phrase(printed, card))!;
+        duration.Conditions.Should().Equal(states.Select(s => new DurationCondition(DurationObject.Source, s)));
+        grammar.Render(NodeKind.Duration, duration).Should().Be(printed);
+        for (var i = 0; i < states.Length; i++)
+        {
+            var changed = states.Length > 1 ? duration.Conditions.RemoveAt(i) : duration.Conditions.SetItem(i,
+                new DurationCondition(DurationObject.Source, states[i] == DurationState.Tapped ? DurationState.OnBattlefield : DurationState.Tapped));
+            var mutation = new DurationDef.Conditional(changed, duration.SourceWords);
+            grammar.Render(NodeKind.Duration, mutation).Should().NotBe(printed);
+        }
+    }
 
     [Fact]
     public void AReadNode_RendersBackToItsLine()

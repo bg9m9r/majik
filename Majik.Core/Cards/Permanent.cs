@@ -649,6 +649,7 @@ public class Permanent : Card
     /// </summary>
     internal void ChangedControlOnBattlefield(Majik.Core.Zones.Zone held, Majik.Core.Players.Player controller)
     {
+        State.ControlChangeCount++;
         held.HandOver(this, (Majik.Core.Zones.Zone)controller.Zones.Battlefield);
         // CR 302.6 — its new controller has not controlled it continuously
         // since their most recent turn began.
@@ -836,6 +837,7 @@ public class Permanent : Card
         }
 
         State.IsTapped = false;
+        State.UntapCount++;
         // CR 611.2b: a real untap ends durations before observers read the board.
         ActiveEffects?.BumpGeneration();
     }
