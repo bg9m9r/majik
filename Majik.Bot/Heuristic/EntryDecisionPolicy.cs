@@ -18,7 +18,7 @@ internal static class EntryDecisionPolicy
         {
             ChooseName name => name.Suggested.FirstOrDefault() ?? name.Default,
             ChooseNumber number => number.Max ?? number.Min,
-            ChooseOne<ManaColor> color => await ChooseColor(agent, color, ct).ConfigureAwait(false),
+            ChooseOne<ManaColor> color => ChooseColor(color),
             ChooseOne<ICard> { Context.Reason: DecisionReason.RevealFromHand } reveal =>
                 reveal.Options.OrderBy(SpellManaValue.Of).FirstOrDefault(),
             ChooseOne<ICard> card => ChooseCard(card),
@@ -33,11 +33,19 @@ internal static class EntryDecisionPolicy
         return (T)answer!;
     }
 
-    private static async Task<ManaColor> ChooseColor(IPlayerAgent agent, ChooseOne<ManaColor> color, CancellationToken ct)
+    private static ManaColor ChooseColor(ChooseOne<ManaColor> choice)
     {
-        var defaultColor = color.HasSuggestion && color.Options.Contains(color.Suggested) ? color.Suggested : color.Options[0];
-        var answer = await agent.ChooseColorAsync(color.Context.View, color.Context.Prompt, defaultColor, ct).ConfigureAwait(false);
-        return color.Options.Contains(answer) ? answer : defaultColor;
+        var costs = choice.For.Zones.Hand.CardsView.Select(card => ManaCost.Parse(card.ManaCost)).ToArray();
+        return choice.Options.MaxBy(color => (costs.Sum(cost => color switch
+        {
+            ManaColor.White => cost.White,
+            ManaColor.Blue => cost.Blue,
+            ManaColor.Black => cost.Black,
+            ManaColor.Red => cost.Red,
+            ManaColor.Green => cost.Green,
+            ManaColor.Colorless => cost.Colorless,
+            _ => 0,
+        }), choice.HasSuggestion && color == choice.Suggested));
     }
 
     private static Player? ChoosePlayer(ChooseOne<Player> choice)
