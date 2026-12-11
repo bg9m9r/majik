@@ -46,11 +46,15 @@ internal static class SeedFaces
     internal static PrintedFace Printed(CardEntityFace face)
     {
         var types = TypeLineParser.Parse(face.TypeLine ?? "");
+        // CR 604.3, 105.2 — "[this] is all colors" defines the face's colours in every zone, as a
+        // colour indicator does (Awaken the Maelstrom has no mana cost and no indicator).
+        var indicator = face.OracleText?.Split('\n').Contains($"{face.Name} is all colors.") == true
+            ? ["W", "U", "B", "R", "G"] : face.ColorIndicator;
         return new PrintedFace(face.Name, face.ManaCost ?? "", new Seq<CardType>(types.Types),
             new Seq<CardSubtype>(types.Subtypes), new Seq<CardSupertype>(types.Supertypes),
             int.TryParse(face.Power, out var power) ? power : null,
             int.TryParse(face.Toughness, out var toughness) ? toughness : null, face.Loyalty,
-            new Seq<ManaColor>(CardColors.FromScryfallColors(face.ColorIndicator)),
+            new Seq<ManaColor>(CardColors.FromScryfallColors(indicator)),
             face.TypeLine, face.Power, face.Toughness, face.Defense,
             face.Colors is null ? null : new Seq<ManaColor>(CardColors.FromScryfallColors(face.Colors)),
             face.OracleText);

@@ -21,7 +21,13 @@ public sealed record EffectCast
     /// <summary>The cast suspend gives (CR 702.62a).</summary>
     public static EffectCast FromSuspend => new() { WithoutPayingManaCost = true, Suspend = true };
 
+    /// <summary>"You may cast it transformed without paying its mana cost" (CR 310.11b,
+    /// 712.11a): only the back face is offered.</summary>
+    public static EffectCast TransformedWithoutPaying => new() { WithoutPayingManaCost = true, Transformed = true };
+
     public bool WithoutPayingManaCost { get; private init; }
+
+    public bool Transformed { get; private init; }
 
     public int? ManaValueBelow { get; private init; }
 

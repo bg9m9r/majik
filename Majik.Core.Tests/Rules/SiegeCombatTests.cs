@@ -102,6 +102,8 @@ public sealed class SiegeCombatTests
         var card = game.Place(game.Bob, spell, ZoneType.Hand);
         game.AddMana(game.Bob, mana);
         if (spell == "Prismari Charm") game.Script(game.Bob).QueueMode(1);
+        // CR 310.11b: Helix removes the last counter, and the offer that follows is declined.
+        if (defense == 0) game.Script(game.Alice).QueueYesNo(false);
 
         (await game.CastAsync(game.Bob, card, siege)).Should().BeTrue();
         await game.ResolveAsync();

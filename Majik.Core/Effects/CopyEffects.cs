@@ -255,7 +255,8 @@ public static class CopyEffects
         {
             Name = source.Name,
             // A copy of a back face has no mana cost: mana value 0 (CR 202.3b).
-            ManaCost = source.UpBackFace is null ? source.ManaCost : "",
+            ManaCost = source.UpBackFace is not null
+                || faces is { Selection: FaceSelection.Back, Definition.Layout: Layout.Transform } ? "" : source.ManaCost,
             Colors = CardColors.GetColors(source).ToImmutableHashSet(),
             Types = source.PrintedCardTypes.ToImmutableHashSet(),
             Subtypes = source.PrintedSubtypes.ToImmutableHashSet(),

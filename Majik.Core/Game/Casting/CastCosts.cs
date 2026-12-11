@@ -130,6 +130,7 @@ internal static class CastCosts
     private static bool IsWithoutPaying(IAlternativeCost? proposed, ICard card) => proposed switch
     {
         CastFromExileAlternativeCost free => free.AlternativeManaCost.IsZero,
+        CastTransformedCost transformed => transformed.ConditionsHold(card, null!),
         RoomDoorCastCost { WithoutPayingManaCost: true } door => card is Card c && ReferenceEquals(c.PrintedDefinition, door.Print),
         SplitCardCastCost { WithoutPayingManaCost: true, Fused: false } split => IsHalfOf(split, card),
         AdventureAlternativeCost { WithoutPayingManaCost: true } adventure => IsAdventureOf(adventure, card),

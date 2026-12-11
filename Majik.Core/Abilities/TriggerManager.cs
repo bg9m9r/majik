@@ -441,6 +441,9 @@ public class TriggerManager
             snapshot = WithLookBack(snapshot, left);
         if (batch is not null && theMove is not null)
             snapshot = batch.Seeing(snapshot, theMove, gameEvent is PermanentSacrificedEvent);
+        // CR 310.11b — a Siege's intrinsic ability comes with its subtype, not with a registration.
+        if (gameEvent is CountersRemovedEvent removal && Services.SiegeDefeat.For(removal) is { } defeat)
+            snapshot = [.. snapshot, defeat];
         var anotherTriggering = gameEvent as TriggeredAbilityTriggeredEvent;
         if (anotherTriggering is not null && ++_triggeringDepth > MaxTriggeringDepth)
         {

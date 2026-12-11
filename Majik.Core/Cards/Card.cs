@@ -307,8 +307,14 @@ public partial class Card : ICard
     /// <summary>
     /// The mana cost as a value object.
     /// </summary>
-    public ValueObjects.ManaCost ManaCostValue => SelectedPrint is { } selected ? ValueObjects.ManaCost.Parse(selected.ManaValueBasis) :
+    public ValueObjects.ManaCost ManaCostValue => SelectedPrint is { } selected ? ValueObjects.ManaCost.Parse(IsCopyOfABackFace(selected) ? "" : selected.ManaValueBasis) :
         FaceBeingCast?.ManaCost ?? BackFaceUpCost?.Value ?? _splitCombinedCost?.Value ?? _printedManaCostValue;
+
+    // CR 202.3b, 712.8e — a double-faced token with its back face up is a copy of a back face:
+    // mana value 0, though a transforming card counts its front face's cost.
+    private bool IsCopyOfABackFace(Definitions.SelectedFaces selected) =>
+        this is Permanent { IsToken: true }
+        && selected is { Selection: Definitions.FaceSelection.Back, Definition.Layout: Definitions.Layout.Transform };
 
     // Cached AsReadOnly wrappers — ReadOnlyCollection is a LIVE view over the
     // backing list (later mutations remain visible through it), but each

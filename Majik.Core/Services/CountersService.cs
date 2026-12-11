@@ -99,8 +99,19 @@ public static class CountersService
     {
         ArgumentNullException.ThrowIfNull(target);
         var removed = Math.Min(Math.Max(amount, 0), target.Counters.Count(type));
-        if (removed > 0) target.Counters.Remove(type, removed);
+        if (removed <= 0) return 0;
+        target.Counters.Remove(type, removed);
+        Announce(target, type, removed);
         return removed;
+    }
+
+    // CR 603.2c — one event per removal, however many counters.
+    private static void Announce(Permanent target, CounterType type, int removed)
+    {
+        if (target.Zone != ZoneType.Battlefield) return;
+        var player = target.Controller ?? target.Owner;
+        (player?.Game?.Services.EventBus ?? player?.AttachedEventBus)
+            ?.Publish(new CountersRemovedEvent(target, type, removed, target.Counters.Count(type)));
     }
 
     /// <summary>Remove every counter of <paramref name="type"/> from
@@ -117,7 +128,10 @@ public static class CountersService
     public static int RemoveAll(Permanent target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        return target.Counters.Clear();
+        var kinds = target.Counters.All.Where(c => c.Value > 0).ToList();
+        var removed = target.Counters.Clear();
+        foreach (var (kind, count) in kinds) Announce(target, kind, count);
+        return removed;
     }
 
     /// <summary>Counters on a suspended card (CR 702.62a). A card in exile is

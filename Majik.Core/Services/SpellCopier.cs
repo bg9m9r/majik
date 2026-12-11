@@ -156,7 +156,11 @@ public static class SpellCopier
         {
             IsCopy = true,
             ChosenX = spell.ChosenX,
-            CopiedManaValueBasis = Rules.SpellManaValue.BasisOf(spell),
+            // CR 202.3b — a copy of a spell cast transformed has no mana cost: mana value 0,
+            // while the spell itself counts its front face's.
+            CopiedManaValueBasis = !spell.IsCopy && IsTransformed(spell.Card)
+                ? ValueObjects.ManaCost.Zero
+                : Rules.SpellManaValue.BasisOf(spell),
             CopiedAppearance = spell.CopiedAppearance ?? spell.Controller.Game?.ObserveCard?.Invoke(spell.Card, Zones.ZoneType.Stack),
             PermanentCopy = spell.IsCopy ? spell.PermanentCopy : (spell.Card is Cards.Permanent permanent
                 && !Cards.CurrentTypes.HasType(permanent, Cards.Types.CardType.Instant)
@@ -177,6 +181,9 @@ public static class SpellCopier
     /// whose own seat (<see cref="ResolutionContext.DecisionsOf"/>) may choose new
     /// targets for it.
     /// </summary>
+    private static bool IsTransformed(Cards.ICard card) => card is Cards.Card
+        { PrintedDefinition.Layout: Definitions.Layout.Transform, CastFace.Selection: Definitions.FaceSelection.Back };
+
     public static System.Threading.Tasks.ValueTask PushCopyAsync(
         ResolutionContext rc,
         Majik.Core.Stack.Stack stack,
