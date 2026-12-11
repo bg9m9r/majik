@@ -112,7 +112,7 @@ public static class CardImplementation
         if (card is Card sectioned
             && sectioned.AbilitiesOfEveryFace.OfType<Majik.Core.Definitions.UnreadSectionLine>().FirstOrDefault() is { } line)
         {
-            return new($"{card.Name} has a line that is not read: {line.Text} (#3845).",
+            return new($"{card.Name} has a line that is not read: {line.Text} (#5544).",
                 "Some of its rules text is not supported yet.");
         }
         // CR 702.34a — a printed flashback cost with a part the engine cannot

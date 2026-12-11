@@ -50,6 +50,7 @@ public sealed class MutableFieldTripwireTests
             "_backFaceLoyaltyAbilities",            // COPIED (AddRange — back-face loyalty DETACH LEDGER; sub-refs of _abilities, shared refs so a flip-back in sim detaches exactly these). Pairs with _mdfcState SKIPPED-DEFER.
             "_frontFaceAbilities",                  // COPIED (CopyFaceStateFrom: a new set of the same ability refs; CR 712.8d)
             "_backFaceAbilities",                   // COPIED (CopyFaceStateFrom, as above; CR 712.8e)
+            "_sectionAbilities",                    // COPIED (CopyFaceStateFrom: the same ability refs with their Class level or Case gate)
             "_cardTypes",                           // COPIED (AddRange — definition)
             "_controller",                          // COPIED (set null; re-linked via RelinkReferences)
             "_pendingBehaviour",                    // NOT COPIED: set on a copy by GameStateCloner pass 2d (#4148), the copy's own rebinder until first use
@@ -128,6 +129,7 @@ public sealed class MutableFieldTripwireTests
             "IsFaceDown",               // COPIED
             "IsFlipped",                // COPIED (MemberwiseClone preserves this object's status)
             "UnlockedDoorBits",         // COPIED (MemberwiseClone preserves the Room designations)
+            "IsSolved",                 // COPIED (MemberwiseClone preserves the Case's solved designation, CR 719.3b)
             "FaceDownId",               // COPIED (MemberwiseClone: a copy knows a face-down object by the same id; FaceDownIdCloneTests, #5008)
             "EnchantOnly",              // COPIED by Permanent.RelinkReferences and ObjectSnapshot.CopyFor.
             "PlayerHost",               // COPIED by Permanent.RelinkReferences and ObjectSnapshot.CopyFor.

@@ -57,8 +57,8 @@ public class DefinitionBuildTests
     [Theory]
     [InlineData(Layout.Split)]
     [InlineData(Layout.Adventure)]
-    [InlineData(Layout.Case)]
-    [InlineData(Layout.Class)]
+    [InlineData(Layout.Leveler)]
+    [InlineData(Layout.Prepare)]
     public void ALayoutOtherThanNormal_IsRefusedWithTheReason(Layout layout)
     {
         var face = Firebreather.Faces[0];
