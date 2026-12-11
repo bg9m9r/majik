@@ -116,7 +116,7 @@ public static class PrintedZoneAbilities
         {
             if (built.Contains(line.Zone)) continue;
             if (Build(card, entity, owner, services, line) is not { } ability) continue;
-            card.AddAbility(line.AbilityWord == SpeedRules.MaxSpeed ? SpeedRules.Grant(ability) : ability);
+            card.AddAbility(line.AbilityWord == SpeedRules.MaxSpeed ? SpeedRules.Grant(ability, line.Text) : ability);
         }
     }
 
@@ -161,7 +161,7 @@ public static class PrintedZoneAbilities
             sorcerySpeed: sorcerySpeed,
             canActivateCheckCtx: condition is null ? null : condition.IsMet)
         {
-            Label = line.Text,
+            Label = line.AbilityWord == SpeedRules.MaxSpeed ? $"{line.Cost}: {line.Effect}" : line.Text,
             ActivatedFrom = line.Zone,
             OnceEachTurn = onceEachTurn,
         };

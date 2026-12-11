@@ -1524,7 +1524,7 @@ public static class OracleActivatedAbilityBinder
             var ability = frame?.Bind(permanent, controller, line)
                 ?? (restricted ? null : TryBuildSelfPump(line, entity.Name, permanent, controller));
             if (ability is not null)
-                permanent.AddAbility(frame?.MaxSpeed == true ? Keywords.SpeedRules.Grant(ability) : ability);
+                permanent.AddAbility(frame?.MaxSpeed == true ? Keywords.SpeedRules.Grant(ability, line) : ability);
         }
     }
 

@@ -176,9 +176,12 @@ public class TriggerManager
         return false;
     }
 
+    internal Effects.ContinuousEffectsService? Layers { get; init; }
+
     /// <summary>Rebuild the cached snapshot if a mutator marked it dirty since the last capture.</summary>
     private ITriggeredAbility[] AbilitiesSnapshot()
     {
+        Layers?.SyncConditionalTriggers(this);
         if (_abilitiesDirty)
         {
             _abilitiesSnapshot = _abilities.Count == 0

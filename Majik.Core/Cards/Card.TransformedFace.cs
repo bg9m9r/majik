@@ -145,7 +145,9 @@ public partial class Card
         get
         {
             if (_pendingBehaviour is not null) MaterializeBehaviour();
-            if (HiddenFaceAbilities is not null || _sectionAbilities is not null || _abilities.Any(a => CopiedFlipFace(a) is not null || a is Abilities.TriggeredAbility { RoomDoorOrdinal: not null }))
+            if (HiddenFaceAbilities is not null || _sectionAbilities is not null
+                || (_selfGrants is { Count: > 0 } && this is Permanent { ActiveEffects.HasRegisteredCopyEffect: true })
+                || _abilities.Any(a => CopiedFlipFace(a) is not null || a is Abilities.TriggeredAbility { RoomDoorOrdinal: not null }))
                 return _abilities.Where(IsOnShownFace).ToList().AsReadOnly();
             return _abilitiesView ??= _abilities.AsReadOnly();
         }
@@ -165,12 +167,21 @@ public partial class Card
     internal bool IsOnUpFace(IAbility ability)
     {
         // A retained reference to the child is usable only while the layer-six grant attaches it.
-        if (_selfGrants is { Count: > 0 } && _selfGrants.Exists(grant => ReferenceEquals(grant.Ability, ability)))
+        if (ability is ActivatedAbility { RequiresAttachment: true } or ManaAbility { RequiresAttachment: true }
+            || SelfGrantOf(ability) is not null)
         {
             if (this is Permanent { ActiveEffects: { } effects } permanent) effects.SyncSelfAbilityGrants(permanent);
             if (!_abilities.Contains(ability)) return false;
         }
         return IsOnShownFace(ability) && !HasLost(ability);
+    }
+
+    internal Effects.ConditionalSelfGrant? SelfGrantOf(IAbility ability)
+    {
+        if (_selfGrants is null) return null;
+        foreach (var grant in _selfGrants)
+            if (ReferenceEquals(grant.Ability, ability)) return grant;
+        return null;
     }
 
     // Only an ability on the card is one it can lose: a delayed trigger that names it is not (CR 603.7).

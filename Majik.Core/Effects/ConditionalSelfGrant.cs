@@ -6,11 +6,22 @@ using Majik.Core.Zones;
 namespace Majik.Core.Effects;
 
 /// <summary>CR 611.3, 613.1f. A copiable static ability whose effect grants an ability to its own object.</summary>
-internal sealed class ConditionalSelfGrant(IAbility ability, Func<Permanent, bool> condition) : IAbility
+internal sealed class ConditionalSelfGrant(IAbility ability, Func<Permanent, bool> condition, string text, string? grantedText) : IAbility
 {
-    internal IAbility Ability { get; } = ability;
+    internal IAbility Ability { get; } = MarkChild(ability);
+    internal string Text { get; } = text;
+    internal string? GrantedText { get; } = grantedText;
     internal int? CopiedFlipFace { get; set; }
     internal Layers.Timestamp GainedAt { get; set; }
+
+    private static IAbility MarkChild(IAbility child)
+    {
+        // A caller may retain the child after the whole copy effect has ended.
+        // Its current bearer must still have it when it is used.
+        if (child is ActivatedAbility activation) activation.RequiresAttachment = true;
+        if (child is ManaAbility mana) mana.RequiresAttachment = true;
+        return child;
+    }
 
     // CR 113.6 and 702.178b. Explicit zone text in the granted ability also scopes the grant.
     internal bool WorksFrom(ZoneType zone) => Ability switch

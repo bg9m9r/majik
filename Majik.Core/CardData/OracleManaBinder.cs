@@ -360,7 +360,7 @@ public static class OracleManaBinder
                 foreach (var output in ReadUnrestrictedTapManaLine(line[Keywords.SpeedRules.MaxSpeedPrefix.Length..].Trim()))
                 {
                     var ability = new ManaAbility(card, controller, output);
-                    concrete.AddAbility(Keywords.SpeedRules.Grant(ability));
+                    concrete.AddAbility(Keywords.SpeedRules.Grant(ability, line));
                 }
             }
             text = string.Join('\n', ordinary);

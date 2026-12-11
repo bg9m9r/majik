@@ -198,6 +198,152 @@ public sealed class BoastAndSpeedInAGameTests
         IEnumerable<PermittedCast> Permissions() => PlayPermissions.Casts(game.Alice, game.Players, game.Alice, 1);
     }
 
+    [Theory]
+    [InlineData(3, 1, true)]
+    [InlineData(4, -1, false)]
+    public void GraveyardGrantFollowsSpeedInAForkWithAnEmptyBattlefield(int initial, int change, bool expected)
+    {
+        using var game = new TestGame();
+        var surveyor = game.Place(game.Alice, "Goblin Surveyor", ZoneType.Graveyard);
+        SpeedRules.Change(game.Alice, initial);
+        var fork = Majik.Core.Simulation.SandboxGame.From(game.Players, new Majik.Core.Random.GameRandom(1),
+            _ => new ScriptedAgent(), game.Services.Stack, game.Services.TurnState);
+        using (fork.Game.EnterScope())
+        {
+            var owner = fork.State.PlayerFor(game.Alice);
+            var copied = owner.Zones.Graveyard.CardsView.Single(c => c.InstanceId == surveyor.InstanceId);
+            SpeedRules.Change(owner, change);
+            copied.Abilities.OfType<ActivatedAbility>().Any().Should().Be(expected);
+        }
+        surveyor.Abilities.OfType<ActivatedAbility>().Any().Should().Be(!expected);
+    }
+
+    [Fact]
+    public void BecomingACopyHidesTheOriginalMaxSpeedParagraph()
+    {
+        using var game = new TestGame();
+        var raceway = (Permanent)game.Place(game.Alice, "Amonkhet Raceway");
+        var bears = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        var printed = raceway.Abilities.OfType<ConditionalSelfGrant>().Single();
+        CopyEffects.RegisterCopy(game.Services.Effects, raceway, bears);
+        raceway.Abilities.Should().NotContain(printed);
+    }
+
+    [Fact]
+    public void RestoredMaxSpeedTriggerSeesTheNextEventBeforePriority()
+    {
+        using var game = new TestGame();
+        var source = game.Place(game.Alice, new Creature("Trigger bearer", "", 1, 2));
+        var trigger = new TriggeredAbility(source, game.Alice, Triggers.OnStepBegin(game.Alice, StepStateType.Upkeep));
+        source.AddAbility(SpeedRules.Grant(trigger));
+        SpeedRules.Change(game.Alice, 4);
+        var loss = AbilityEffects.LoseAll(source);
+        game.Services.Effects.Register(loss);
+        source.Abilities.Contains(trigger).Should().BeFalse();
+        game.Services.Effects.Unregister(loss);
+        game.Services.Triggers.EvaluateTriggers(new Majik.Core.Events.StepStartedEvent(StepStateType.Upkeep, game.Alice));
+        game.Services.Triggers.PendingCount.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ForkResolvesAMaxSpeedTriggerAfterTheGrantHasEnded(bool onStack)
+    {
+        using var game = new TestGame();
+        var source = game.Place(game.Alice, new Creature("Trigger bearer", "", 1, 2));
+        var context = new FrameBuildContext(source, new Majik.Core.CardData.CardBuildContext(game.Alice, null, game.Services), 0);
+        new MaxSpeedDef(new ControllerStepDef(StepStateType.Upkeep, new EffectDef.ModifyPt(new Affected.ThisObject(),
+            new QuantityDef.Fixed(2), new QuantityDef.Fixed(0), DurationDef.UntilEndOfTurn))).Materialize(context);
+        SpeedRules.Change(game.Alice, 4);
+        game.Services.Triggers.EvaluateTriggers(new Majik.Core.Events.StepStartedEvent(StepStateType.Upkeep, game.Alice));
+        game.Services.Triggers.PendingCount.Should().Be(1);
+        if (onStack) game.Services.Triggers.PutPendingTriggersOnStack(game.Alice);
+        SpeedRules.Change(game.Alice, -1);
+
+        var fork = Majik.Core.Simulation.SandboxGame.From(game.Players, new Majik.Core.Random.GameRandom(1),
+            _ => new ScriptedAgent(), game.Services.Stack, game.Services.TurnState);
+        using (fork.Game.EnterScope())
+        {
+            var alice = fork.State.PlayerFor(game.Alice);
+            fork.Game.Services.Triggers.PutPendingTriggersOnStack(alice);
+            fork.Game.Services.Stack.GetAll().Count().Should().Be(1);
+            await fork.Game.Services.Resolver.ResolveTopAsync(fork.Game.Services.Stack);
+            ((Creature)fork.State.CardMap[source.InstanceId]).GetEffectivePower().Should().Be(3);
+        }
+        source.GetEffectivePower().Should().Be(1);
+        await game.ResolveAsync();
+        source.GetEffectivePower().Should().Be(3);
+    }
+
+    [Fact]
+    public void AnExpiredCopyCanNoLongerActivateItsGrantedManaAbility()
+    {
+        using var game = new TestGame();
+        var land = (Permanent)game.Place(game.Alice, "Muraganda Raceway");
+        var copy = (Permanent)game.Place(game.Alice, "Forest");
+        var effect = CopyEffects.RegisterCopy(game.Services.Effects, copy, land);
+        SpeedRules.Change(game.Alice, 4);
+        var mana = copy.Abilities.OfType<ConditionalSelfGrant>().Select(grant => grant.Ability).OfType<IManaAbility>().Single();
+        mana.CanActivate().Should().BeTrue();
+        game.Services.Effects.Unregister(effect);
+        mana.CanActivate().Should().BeFalse();
+    }
+
+    [Fact]
+    public void CopyingBearsRemovesMaxSpeedFromBothKeywordViews()
+    {
+        using var game = new TestGame();
+        var source = (Permanent)game.Place(game.Alice, "Amonkhet Raceway");
+        var bears = (Permanent)game.Place(game.Bob, "Grizzly Bears");
+        CopyEffects.RegisterCopy(game.Services.Effects, source, bears);
+        source.HasEffectiveKeyword(SpeedRules.MaxSpeed).Should().BeFalse();
+        source.Abilities.OfType<KeywordAbility>().Any(k => k.Keyword == SpeedRules.MaxSpeed).Should().BeFalse();
+    }
+
+    [Fact]
+    public void RacewayHasOnePrintedMaxSpeedAbility()
+    {
+        using var game = new TestGame();
+        var source = (Permanent)game.Place(game.Alice, "Amonkhet Raceway");
+        source.Abilities.Count(a => a is ConditionalSelfGrant or KeywordAbility { Keyword: SpeedRules.MaxSpeed })
+            .Should().Be(1, "the printed line is one static ability");
+    }
+
+    [Theory]
+    [InlineData("Endrider Catalyzer", ZoneType.Battlefield, "{T}: Add {R}{R}.")]
+    [InlineData("Lightwheel Enhancements", ZoneType.Graveyard, "You may cast this card from your graveyard.")]
+    public void SnapshotShowsTheChildsRulesTextWhenGranted(string name, ZoneType zone, string text)
+    {
+        using var game = new TestGame();
+        var source = game.Place(game.Alice, name, zone);
+        bool Shown() => StateSnapshotter.SnapshotCard(source, game.Alice).Abilities.Any(a => a.Description == text);
+        Shown().Should().BeFalse();
+        SpeedRules.Change(game.Alice, 4);
+        Shown().Should().BeTrue();
+        SpeedRules.Change(game.Alice, -1);
+        Shown().Should().BeFalse();
+    }
+
+    [Fact]
+    public void SnapshotDescribesThePrintedGrantAtBothSpeeds()
+    {
+        using var game = new TestGame();
+        var raceway = game.Place(game.Alice, "Amonkhet Raceway");
+        const string text = "Max speed — {T}: Target creature gains haste until end of turn.";
+        Check(false);
+        SpeedRules.Change(game.Alice, 4);
+        Check(true);
+
+        void Check(bool active)
+        {
+            var snapshot = StateSnapshotter.SnapshotCard(raceway, game.Alice);
+            snapshot.Abilities.Should().ContainSingle(a => a.Kind == "Static" && a.Description == text);
+            snapshot.Abilities.Should().Match(abilities => abilities.Any(a =>
+                a.Kind == "Activated" && a.Description == "{T}: Target creature gains haste until end of turn.") == active);
+        }
+    }
+
     [Fact]
     public async Task ReversingLifePaidForAnIllegalActivationRestoresTheSpeedTrigger()
     {

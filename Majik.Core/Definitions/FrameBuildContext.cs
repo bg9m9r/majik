@@ -54,7 +54,7 @@ public sealed class FrameBuildContext
     /// <summary>Put an ability on the card, or on the copy for as long as it lasts.</summary>
     internal IAbility Add(IAbility ability, bool atMaxSpeed = false)
     {
-        if (_maxSpeed || atMaxSpeed) ability = Keywords.SpeedRules.Grant(ability);
+        if (_maxSpeed || atMaxSpeed) ability = Keywords.SpeedRules.Grant(ability, SourceParagraph?.Text);
         if (_gate is { } gate) _card.GateAbility(ability, gate);
         if (_host is not null) _host.Add(ability);
         else _card.AddFaceAbility(FaceOrdinal, ability, SourceParagraph);

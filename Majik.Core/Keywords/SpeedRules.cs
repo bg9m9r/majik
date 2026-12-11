@@ -42,7 +42,20 @@ public static class SpeedRules
             && card.HasEffectiveKeyword(Start);
     }
 
-    internal static Effects.ConditionalSelfGrant Grant(IAbility ability) => new(ability, HasMaxSpeed);
+    internal static Effects.ConditionalSelfGrant Grant(IAbility ability, string? printed = null)
+    {
+        var child = GrantedText(printed) ?? (ability switch
+        {
+            ActivatedAbility activation => activation.Label,
+            KeywordAbility keyword => keyword.Description,
+            Definitions.GraveyardCastPermissionDef.GraveyardCastPermission => Definitions.GraveyardCastPermissionDef.Wording,
+            _ => null,
+        });
+        return new(ability, HasMaxSpeed, printed ?? (child is null ? MaxSpeed : MaxSpeedPrefix + child), child);
+    }
+
+    internal static string? GrantedText(string? printed) =>
+        printed?.StartsWith(MaxSpeedPrefix, StringComparison.Ordinal) == true ? printed[MaxSpeedPrefix.Length..] : null;
 
     private static bool HasMaxSpeed(ICard card) =>
         (card.Zone is Zones.ZoneType.Battlefield or Zones.ZoneType.Stack ? card.Controller : card.Owner)

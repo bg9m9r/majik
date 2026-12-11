@@ -36,6 +36,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     // until prompted (or when the ability deals no divided damage).
     private IReadOnlyList<Game.DamageAllocation>? _chosenDamageDivision;
 
+    internal bool RequiresAttachment { get; set; }
+
     public Guid Id { get; private set; }
 
     /// <summary>

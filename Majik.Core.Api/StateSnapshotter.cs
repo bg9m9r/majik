@@ -768,12 +768,13 @@ public static class StateSnapshotter
         ICard card, IEnumerable<IAbility> abilities, Player? viewer)
     {
         var origins = OriginsOf(card);
-        return abilities.Select(a => SnapshotAbility(a, origins.Of(a), viewer)).ToList();
+        return abilities.Select(a => SnapshotAbility(a, (card as Card)?.SelfGrantOf(a)?.GrantedText, origins.Of(a), viewer)).ToList();
     }
 
-    private static AbilityDto SnapshotAbility(IAbility ability, AbilityOrigin? origin, Player? viewer)
+    private static AbilityDto SnapshotAbility(IAbility ability, string? grantedText, AbilityOrigin? origin, Player? viewer)
     {
         var dto = SnapshotAbility(ability);
+        if (grantedText is not null) dto = dto with { Description = grantedText, Text = grantedText };
         if (origin is null) return dto;
         var (id, by) = OriginIdentity(origin, viewer);
         return dto with { Added = true, AddedByCardId = id, AddedByCardName = by };
@@ -802,6 +803,7 @@ public static class StateSnapshotter
         // affordability, and echo the Id back in ActivateLoyaltyAbilityCommand.
         LoyaltyAbility la => new AbilityDto("Loyalty", la.Description, la.Id),
         ITriggeredAbility => new AbilityDto("Triggered", "triggered ability"),
+        ConditionalSelfGrant grant => new AbilityDto("Static", grant.Text, Text: grant.Text),
         IStaticAbility => new AbilityDto("Static", "static ability"),
         _ => new AbilityDto(ability.GetType().Name, ability.ToString() ?? ""),
     };

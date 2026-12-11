@@ -180,7 +180,8 @@ public static class GameStateCloner
         //   a) Find the live ContinuousEffectsService by scanning the original
         //      players' battlefields for any permanent with ActiveEffects != null.
         //      All battlefield permanents share one CES in production, so the
-        //      first hit gives us the shared instance.
+        //      first hit gives us the shared instance. If no permanent supplies it,
+        //      the seated game's service can still have effects in other zones.
         //   b) If none found (no live CES), skip — every cloned permanent stays
         //      with ActiveEffects == null and returns base P/T, which is correct
         //      for boards that never had a CES wired.
@@ -209,7 +210,8 @@ public static class GameStateCloner
                         return perm.ActiveEffects;
                 }
             }
-            return null;
+            // A seated game can have a graveyard grant even with an empty battlefield.
+            return players.FirstOrDefault()?.Game?.Services.Effects is { EffectCount: > 0 } effects ? effects : null;
         }
 
         var liveCes = FindLiveCes();

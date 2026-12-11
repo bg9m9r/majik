@@ -8,7 +8,27 @@ public sealed partial class ContinuousEffectsService
 {
     private readonly Dictionary<Permanent, List<DefinedStaticEffect>> _selfAbilityGrants =
         new(ReferenceEqualityComparer.Instance);
+    private List<DefinedStaticEffect>? _conditionalTriggers;
     private bool _syncingAbilityGrants;
+
+    // CR 603.2. A granted trigger can become available between two instructions of
+    // a resolving spell. Discover it before taking the trigger manager's snapshot.
+    internal void SyncConditionalTriggers(TriggerManager manager)
+    {
+        if (_conditionalTriggers is not { Count: > 0 } || _observing || _syncingAbilityGrants) return;
+        _syncingAbilityGrants = true;
+        try
+        {
+            foreach (var effect in _conditionalTriggers)
+            {
+                Sync(effect, effect.Grant!);
+                // A fork can already hold the granted object when its new manager is wired.
+                if (effect.SelfGrant!.Ability is ITriggeredAbility trigger && effect.GrantedTo(effect.Anchor).Count != 0)
+                    manager.RegisterTriggeredAbility(trigger);
+            }
+        }
+        finally { _syncingAbilityGrants = false; }
+    }
 
     private void TrackSelfAbilityGrant(ContinuousEffect effect)
     {
@@ -16,11 +36,13 @@ public sealed partial class ContinuousEffectsService
         if (!_selfAbilityGrants.TryGetValue(self.Anchor, out var grants))
             _selfAbilityGrants.Add(self.Anchor, grants = []);
         grants.Add(self);
+        if (self.SelfGrant?.Ability is ITriggeredAbility) (_conditionalTriggers ??= []).Add(self);
     }
 
     private void UntrackSelfAbilityGrant(ContinuousEffect effect)
     {
         if (effect is not DefinedStaticEffect self || !_selfAbilityGrants.TryGetValue(self.Anchor, out var grants)) return;
+        if (self.SelfGrant?.Ability is ITriggeredAbility) _conditionalTriggers?.Remove(self);
         if (grants.Remove(self) && grants.Count == 0) _selfAbilityGrants.Remove(self.Anchor);
     }
 

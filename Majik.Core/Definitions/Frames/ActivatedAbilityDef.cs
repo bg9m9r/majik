@@ -58,6 +58,7 @@ public sealed record ActivatedAbilityDef : FrameDef
 
     internal ActivatedAbility Bind(Cards.ICard card, Players.Player owner, string? printedLine = null)
     {
+        if (MaxSpeed) printedLine = Keywords.SpeedRules.GrantedText(printedLine) ?? printedLine;
         var cost = new CostContext(card, owner);
         var effect = Effect;
         var ability = new ActivatedAbility(
