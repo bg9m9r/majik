@@ -49,7 +49,10 @@ internal static class LiveDefinition
         ObjectFilter.HasColor f => LiveRead.Colors(obj).Contains(f.Color),
         ObjectFilter.WithKeyword f => obj is Permanent permanent && permanent.HasEffectiveKeyword(f.Keyword),
         ObjectFilter.ControlledByYou => ReferenceEquals(obj.Controller, scope.You),
-        ObjectFilter.NotTheSource => !ReferenceEquals(obj, scope.Source),
+        ObjectFilter.NotTheSource => !ReferenceEquals(obj, scope.CostSource ?? scope.Source),
+        ObjectFilter.HasName f => Costs.PaidObjectView.NameOf(obj) == f.Name,
+        ObjectFilter.HasChosenCreatureType => (scope.CostSource ?? scope.Source) is { } source
+            && CreatureTypes.ChosenSubtypeFor(source) is { } type && CurrentTypes.HasSubtype(obj, type),
         ObjectFilter.And f => Matches(f.A, scope, obj) && Matches(f.B, scope, obj),
         ObjectFilter.Or f => Matches(f.A, scope, obj) || Matches(f.B, scope, obj),
         ObjectFilter.Not f => !Matches(f.A, scope, obj),

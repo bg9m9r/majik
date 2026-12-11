@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
@@ -71,6 +72,9 @@ public sealed record PaymentReceipt(
     /// <summary>CR 732.1 — the payment failed after mana abilities were
     /// activated for it, and they were reversed.</summary>
     public bool Reversed { get; init; }
+
+    /// <summary>Object selections recorded after the full payment succeeded (CR 118.3).</summary>
+    public ImmutableArray<PaidObjectCost> PaidObjects { get; init; } = [];
 
     /// <summary>The mana abilities activated for the payment, to reverse
     /// when the action it paid for is reversed (CR 732.1).</summary>

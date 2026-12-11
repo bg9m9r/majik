@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Ward—Sacrifice three nonland permanents (CR 702.21c).</b> Shipped as a
 ///   <see cref="KeywordAbility"/>("Ward") marker plus a real battlefield-attached
 ///   ward trigger (<see cref="WardTriggerWiring.Attach"/>) whose payment is a
-///   <see cref="SacrificeNNonlandPermanentsCost"/>(3). An opponent's targeting
+///   <see cref="SacrificeFilteredCost"/>(3). An opponent's targeting
 ///   spell/ability is countered unless its controller sacrifices three nonland
 ///   permanents (CR 702.21f). Same posture as Sire of Seven Deaths (Ward—Pay 7
 ///   life).
@@ -89,14 +89,14 @@ public static class ValgavothTerrorEaterFactory
     /// <summary>
     /// CR 702.21 — Valgavoth's printed "Ward—Sacrifice three nonland
     /// permanents" effect, bound to the supplied <paramref name="card"/>. The
-    /// ward cost is a non-mana <see cref="SacrificeNNonlandPermanentsCost"/>(3)
+    /// ward cost is a non-mana <see cref="SacrificeFilteredCost"/>(3)
     /// (CR 702.21c); the mana portion is
     /// <see cref="Majik.Core.ValueObjects.ManaCost.Zero"/>.
     /// <see cref="WardEffect.Resolve"/> counters an opponent's targeting
     /// spell/ability unless they sacrifice three nonland permanents.
     /// </summary>
     public static WardEffect BuildWardEffect(Creature card) =>
-        new(card, new SacrificeNNonlandPermanentsCost(WardSacrificeCount));
+        new(card, SacrificeFilteredCost.Nonland(WardSacrificeCount, source: card));
 
     /// <summary>
     /// CR 118.9 — the "pay life equal to its mana value rather than pay its mana

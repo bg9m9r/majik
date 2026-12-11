@@ -46,7 +46,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (same v1 behaviour as Fling / Thud / Life's Legacy bespoke templates).
 ///   Full agent-driven sacrifice-target prompting requires the ITarget /
 ///   TargetResolver pipeline (deferred — same gap noted on
-///   <see cref="SacrificeAnotherCreatureCost"/>).
+///   <see cref="SacrificeFilteredCost"/>).
 /// - <b>Replacing the spell's destination via the stack resolver</b>. The
 ///   printed "Exile Eldritch Evolution" clause is implemented inside the
 ///   resolve closure rather than via a per-card destination-zone override

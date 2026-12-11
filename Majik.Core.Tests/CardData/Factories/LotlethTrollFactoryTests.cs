@@ -26,7 +26,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - <see cref="NamedCardFactory"/> dispatch.
 ///   - Trample keyword marker (CR 702.19).
 ///   - Discard-pump activated ability shape: sole cost is a
-///     <see cref="DiscardACreatureCardCost"/> (no mana).
+///     <see cref="DiscardFilteredCost"/> (no mana).
 ///   - Discard-pump cost gate: payable only with a creature card in hand;
 ///     a non-creature card in hand does NOT satisfy it.
 ///   - Discard-pump end-to-end: pays the cost (a creature card leaves hand
@@ -96,11 +96,11 @@ public class LotlethTrollFactoryTests
         var c = LotlethTrollFactory.Create(_alice);
 
         var pump = c.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.OfType<DiscardACreatureCardCost>().Any());
+            .Single(a => a.Costs.OfType<DiscardFilteredCost>().Any());
 
         pump.Costs.OfType<ManaCostCost>().Should().BeEmpty(
             "the discard-pump ability has no mana cost — discard is the sole cost");
-        pump.Costs.OfType<DiscardACreatureCardCost>().Should().ContainSingle();
+        pump.Costs.OfType<DiscardFilteredCost>().Should().ContainSingle();
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class LotlethTrollFactoryTests
         _alice.Zones.Hand.AddCard(MakeCreature(_alice));
 
         var cost = c.Abilities.OfType<ActivatedAbility>()
-            .SelectMany(a => a.Costs).OfType<DiscardACreatureCardCost>().Single();
+            .SelectMany(a => a.Costs).OfType<DiscardFilteredCost>().Single();
 
         cost.CanPay(_alice).Should().BeTrue(
             "a creature card in hand pays 'discard a creature card'");
@@ -127,7 +127,7 @@ public class LotlethTrollFactoryTests
         _alice.Zones.Hand.AddCard(land);
 
         var cost = c.Abilities.OfType<ActivatedAbility>()
-            .SelectMany(a => a.Costs).OfType<DiscardACreatureCardCost>().Single();
+            .SelectMany(a => a.Costs).OfType<DiscardFilteredCost>().Single();
 
         cost.CanPay(_alice).Should().BeFalse(
             "only a creature card can pay 'discard a creature card'");
@@ -143,8 +143,8 @@ public class LotlethTrollFactoryTests
         _alice.Zones.Hand.AddCard(fodder);
 
         var pump = c.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.OfType<DiscardACreatureCardCost>().Any());
-        var cost = pump.Costs.OfType<DiscardACreatureCardCost>().Single();
+            .Single(a => a.Costs.OfType<DiscardFilteredCost>().Any());
+        var cost = pump.Costs.OfType<DiscardFilteredCost>().Single();
 
         cost.CanPay(_alice).Should().BeTrue();
         cost.Pay(_alice);
@@ -172,7 +172,7 @@ public class LotlethTrollFactoryTests
 
         regen.Costs.OfType<ManaCostCost>().Should().ContainSingle(
             "regenerate's only cost is {B}");
-        regen.Costs.OfType<DiscardACreatureCardCost>().Should().BeEmpty(
+        regen.Costs.OfType<DiscardFilteredCost>().Should().BeEmpty(
             "regenerate does not discard");
     }
 

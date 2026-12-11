@@ -2,6 +2,7 @@ using Majik.Core.Cards;
 using System.Text.RegularExpressions;
 using Majik.Core.Cards.Types;
 using Majik.Core.ValueObjects;
+using Majik.Core.Targeting;
 
 namespace Majik.Core.Costs;
 
@@ -27,6 +28,18 @@ public sealed class PermanentNoun
 
     /// <summary>The noun as printed.</summary>
     public string Text { get; }
+
+    internal ObjectFilter ToFilter() => _alternatives.Select(ToFilter).Aggregate((a, b) => a | b);
+
+    private static ObjectFilter ToFilter(Alternative alternative)
+    {
+        var filters = alternative.Supertypes.Select(ObjectFilter.Is)
+            .Concat(alternative.Types.Select(ObjectFilter.Is))
+            .Concat(alternative.Subtypes.Select(ObjectFilter.Is))
+            .Concat(alternative.Colors.Select(ObjectFilter.Is));
+        var basis = alternative.Token ? ObjectFilter.Token : ObjectFilter.Any;
+        return filters.Aggregate(basis, (a, b) => a & b);
+    }
 
     public bool Matches(ICard card) => _alternatives.Any(a =>
         a.Supertypes.All(card.HasSupertype)

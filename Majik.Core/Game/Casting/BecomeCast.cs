@@ -45,6 +45,7 @@ internal sealed class BecomeCast : ICastStage
         var spell = new Spells.Spell(card, caster)
         {
             ChosenX = proposal.X,
+            PaidObjects = proposal.PaidObjects,
         };
         // Fuse uses the mode selector internally to track the spell's halves.
         if (alternative is not SplitCardCastCost { Fused: true })

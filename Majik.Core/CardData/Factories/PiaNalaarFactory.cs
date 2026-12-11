@@ -30,7 +30,7 @@ namespace Majik.Core.CardData.Factories;
 /// pump primitive), the "can't block" rider reuses
 /// <c>RuleEffects.Cant</c> with <see cref="CombatRestriction.CannotBlock"/>
 /// (the Earthshaker Khenra primitive), and the sac-cost reuses
-/// <see cref="SacrificeAnArtifactCost"/> (Arcbound Ravager / Voltage Surge).
+/// <see cref="SacrificeFilteredCost"/> (Arcbound Ravager / Voltage Surge).
 ///
 /// ## Implemented (v1)
 ///
@@ -53,7 +53,7 @@ namespace Majik.Core.CardData.Factories;
 ///   recheck (CR 608.2b illegal-target → no-op).
 /// - <b>{1}, Sacrifice an artifact activated ability</b> (CR 602.1 / 118.5):
 ///   "Target creature can't block this turn." Costs
-///   <see cref="ManaCostCost"/>("{1}") + <see cref="SacrificeAnArtifactCost"/>;
+///   <see cref="ManaCostCost"/>("{1}") + <see cref="SacrificeFilteredCost"/>;
 ///   single 1..1 "target creature" request. On resolution registers a
 ///   <c>RuleEffects.Cant</c>(<see cref="CombatRestriction.CannotBlock"/>)
 ///   scoped to the chosen creature with default end-of-turn expiry — matching
@@ -235,7 +235,7 @@ public static class PiaNalaarFactory
             costs: new ICost[]
             {
                 new ManaCostCost(CantBlockManaCost),
-                new SacrificeAnArtifactCost(),
+                SacrificeFilteredCost.Artifact(),
             },
             effects: new IEffect[] { cantBlockEffect },
             targetRequests: new[]
@@ -253,7 +253,7 @@ public static class PiaNalaarFactory
     {
         ArgumentNullException.ThrowIfNull(card);
         return card.Abilities.OfType<ActivatedAbility>()
-            .Single(a => !a.Costs.OfType<SacrificeAnArtifactCost>().Any());
+            .Single(a => !a.Costs.OfType<SacrificeFilteredCost>().Any());
     }
 
     /// <summary>The {1}, Sacrifice an artifact: target creature can't block ability.</summary>
@@ -261,6 +261,6 @@ public static class PiaNalaarFactory
     {
         ArgumentNullException.ThrowIfNull(card);
         return card.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.OfType<SacrificeAnArtifactCost>().Any());
+            .Single(a => a.Costs.OfType<SacrificeFilteredCost>().Any());
     }
 }

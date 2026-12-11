@@ -27,7 +27,7 @@ namespace Majik.Core.CardData.Factories;
 ///     <item><see cref="SacrificeACreatureCostWithCapture"/> — the
 ///       payment picks the first eligible creature the controller controls
 ///       (deterministic v1 picker, same posture as
-///       <see cref="SacrificeAnotherCreatureCost"/>). The cost captures the
+///       <see cref="SacrificeFilteredCost"/>). The cost captures the
 ///       sacrificed creature so the effect closure can read its base
 ///       toughness (CR 122.x — "sacrificed creature's toughness").</item>
 ///   </list>
@@ -102,16 +102,16 @@ public static class WitchsOvenFactory
             $"{CardName}: create 1 or 2 Food tokens (toughness ≥{BigCreatureToughnessThreshold} → 2)",
             rc =>
             {
-                var controller = abilitySource.Controller ?? owner;
+                var controller = rc.Controller ?? abilitySource.Controller ?? owner;
                 // CR 111.10 — Food token. Always create one; conditionally
                 // create a second when the sacrificed creature's printed
                 // toughness was 4 or greater.
                 TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
 
                 // CR 608.2h — the creature this activation sacrificed.
-                var sacrificed = rc.CostSacrifice ?? sacCost.Record;
+                var sacrificed = rc.FirstSacrificed ?? sacCost.LastPaid;
                 if (sacrificed is not null
-                    && sacrificed.View.Toughness >= BigCreatureToughnessThreshold)
+                    && sacrificed.Toughness >= BigCreatureToughnessThreshold)
                 {
                     TokenFactory.CreateFood(controller, ResolvingGame.Zones(rc, zoneService));
                 }
@@ -136,7 +136,7 @@ public static class WitchsOvenFactory
     /// "Sacrifice a creature" — activated-ability cost (CR 117 / CR 701.20)
     /// that picks the first creature the controller controls, removes it
     /// from the battlefield, and puts it into its owner's graveyard. Sister
-    /// shape to <see cref="SacrificeAnotherCreatureCost"/>, but without the
+    /// shape to <see cref="SacrificeFilteredCost"/>, but without the
     /// "other than" exclusion (Witch's Oven is an artifact — it can't
     /// sacrifice itself to satisfy "a creature").
     ///

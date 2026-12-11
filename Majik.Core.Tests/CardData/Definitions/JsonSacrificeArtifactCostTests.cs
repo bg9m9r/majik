@@ -13,7 +13,7 @@ namespace Majik.Core.Tests.CardData.Definitions;
 /// Tests for the declarative <c>sacrifice_artifact</c> activation cost
 /// (<see cref="SacrificeArtifactCostDef"/>, CR 117 / CR 701.16) — "Sacrifice an
 /// artifact" as a non-mana activation cost. Routes through the pre-existing
-/// <see cref="SacrificeAnArtifactCost"/> rail (the same one Arcbound Ravager /
+/// <see cref="SacrificeFilteredCost"/> rail (the same one Arcbound Ravager /
 /// Atog use). Sibling of the self-targeting <c>sacrifice_self</c> cost
 /// (<see cref="SacrificeSelfCostDef"/>).
 /// </summary>
@@ -42,7 +42,7 @@ public class JsonSacrificeArtifactCostTests
     {
         var atog = Atog();
         var cost = new SacrificeArtifactCostDef().ToCost()(atog);
-        cost.Should().BeOfType<SacrificeAnArtifactCost>();
+        cost.Should().BeOfType<SacrificeFilteredCost>();
     }
 
     [Fact]

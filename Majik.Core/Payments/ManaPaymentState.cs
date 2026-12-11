@@ -122,6 +122,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
             var eligible = current.EligiblePermanents(Payer).Where(p => !used.Contains(p) && !Reserved(spend?.Taken, p));
             foreach (var choices in Select(eligible, current.SacrificeCount, null, null))
             {
+                if (current is IObjectSelectionCost selected && !selected.Selection.AllowsGroup(Payer, choices)) continue;
                 used.UnionWith(choices);
                 if (Reserve(index + 1)) return true;
                 used.ExceptWith(choices);

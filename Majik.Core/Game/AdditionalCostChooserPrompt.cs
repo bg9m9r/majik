@@ -61,6 +61,13 @@ public static class AdditionalCostChooserPrompt
         {
             // CR 601.2h — "As an additional cost to cast this spell, sacrifice
             // a [kind]": the shared sacrifice choice, with Cancel.
+            if (cost is IObjectSelectionCost selected)
+            {
+                var picks = await selected.Selection.ChooseAsync(caster, Majik.Core.Decisions.AgentDecisions.Of(agent),
+                    ctx, cost.Description, taken.Contains, ct).ConfigureAwait(false);
+                foreach (var pick in picks) taken.Add(pick);
+                continue;
+            }
             if (cost is ISacrificeChoiceCost sacrifice and not IChooseAdditionalCostPayment)
                 await SacrificeCostPrompt.ChooseAsync(sacrifice, cost.Description, caster, null, Majik.Core.Decisions.AgentDecisions.Of(agent), ctx, ct, usedUp)
                     .ConfigureAwait(false);

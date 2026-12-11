@@ -25,7 +25,7 @@ namespace Majik.Core.Tests.CardData;
 ///   - Resolve: discard 1 + draw 1 (in that order); net hand size unchanged
 ///     when the hand had ≥1 starting card and a library card is available.
 ///   - Flashback cast: same resolve effect; flashback's
-///     <see cref="DiscardACreatureCardAdditionalCost"/> rider only pays when
+///     <see cref="DiscardFilteredCost"/> rider only pays when
 ///     a creature card is in hand; post-resolve exiles the spell card
 ///     (CR 702.34b).
 ///   - Empty library: discard still happens, draw flags the SBA loss.
@@ -75,7 +75,7 @@ public class FaithlessSalvagingTests
 
         var additional = FaithlessSalvagingFactory.BuildFlashbackAdditionalCosts();
         additional.Should().ContainSingle()
-            .Which.Should().BeOfType<DiscardACreatureCardAdditionalCost>();
+            .Which.Should().BeOfType<DiscardFilteredCost>();
         additional[0].Description.Should().Be("discard a creature card");
     }
 
@@ -149,12 +149,10 @@ public class FaithlessSalvagingTests
         nonCreature.SetOwner(_alice);
         _game.Place(_alice, nonCreature, ZoneType.Hand);
 
-        var rider = (DiscardACreatureCardAdditionalCost)
-            FaithlessSalvagingFactory.BuildFlashbackAdditionalCosts()[0];
+        var rider = FaithlessSalvagingFactory.BuildFlashbackAdditionalCosts()[0];
 
         rider.CanPay(_alice).Should().BeFalse();
         rider.Pay(_alice).Should().BeFalse();
-        rider.Discarded.Should().BeNull();
         _alice.Zones.Hand.GetCards().Should().Contain(nonCreature);
     }
 
@@ -172,12 +170,10 @@ public class FaithlessSalvagingTests
         creature.SetOwner(_alice);
         _game.Place(_alice, creature, ZoneType.Hand);
 
-        var rider = (DiscardACreatureCardAdditionalCost)
-            FaithlessSalvagingFactory.BuildFlashbackAdditionalCosts()[0];
+        var rider = FaithlessSalvagingFactory.BuildFlashbackAdditionalCosts()[0];
 
         rider.CanPay(_alice).Should().BeTrue();
         rider.Pay(_alice).Should().BeTrue();
-        rider.Discarded.Should().BeSameAs(creature);
         creature.Zone.Should().Be(ZoneType.Graveyard);
         _alice.Zones.Graveyard.GetCards().Should().Contain(creature);
         _alice.Zones.Hand.GetCards().Should().Contain(nonCreature);
@@ -209,10 +205,9 @@ public class FaithlessSalvagingTests
 
         // Pay the additional discard-a-creature-card rider first (this is
         // what SpellCastFlow does at announcement time, before resolution).
-        var rider = (DiscardACreatureCardAdditionalCost)
-            FaithlessSalvagingFactory.BuildFlashbackAdditionalCosts()[0];
+        var rider = FaithlessSalvagingFactory.BuildFlashbackAdditionalCosts()[0];
         rider.Pay(_alice).Should().BeTrue();
-        rider.Discarded.Should().BeSameAs(creature);
+        creature.Zone.Should().Be(ZoneType.Graveyard);
 
         // Run the printed resolve effect.
         foreach (var e in FaithlessSalvagingFactory.BuildResolveEffect(_alice)) e.Execute();

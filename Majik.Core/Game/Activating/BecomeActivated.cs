@@ -1,5 +1,6 @@
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Game.Proposals;
+using Majik.Core.Payments;
 
 namespace Majik.Core.Game.Activating;
 
@@ -8,6 +9,9 @@ internal sealed class PayActivationCosts : PayCostsStage<ActivationProposal, Act
 {
     /// <summary>The dry run: 602.2a showed the cost can be paid.</summary>
     public DryStep<ActivationProposal> DryRun(ActivationProposal proposal, ActivationDryContext context) => proposal;
+
+    protected override ActivationProposal Paid(ActivationProposal proposal, PaymentReceipt receipt) =>
+        proposal with { PaidObjects = receipt.PaidObjects };
 }
 
 /// <summary>CR 601.2i — the ability becomes activated: it is on the stack, and

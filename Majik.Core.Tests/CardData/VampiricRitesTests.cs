@@ -28,7 +28,7 @@ namespace Majik.Core.Tests.CardData;
 ///     type come from the embedded JSON definition.
 ///   - The single activated ability with TWO costs: a {1}{B}
 ///     <see cref="ManaCostCost"/> and a sacrifice-a-creature cost
-///     (<see cref="SacrificeAnotherCreatureCost"/>).
+///     (<see cref="SacrificeFilteredCost"/>).
 ///   - Resolve: controller gains 1 life and draws one card (CR 119.3 /
 ///     CR 120).
 ///   - Cost legality: the sacrifice cost can't be paid with no creature.
@@ -90,7 +90,7 @@ public class VampiricRitesTests
         // {1}{B} mana component + "Sacrifice a creature" component (CR 602).
         ability.Costs.OfType<ManaCostCost>().Should().ContainSingle(
             "the printed activation cost includes {1}{B}");
-        ability.Costs.OfType<SacrificeAnotherCreatureCost>().Should().ContainSingle(
+        ability.Costs.OfType<SacrificeFilteredCost>().Should().ContainSingle(
             "the printed activation cost includes 'Sacrifice a creature'");
     }
 
@@ -156,7 +156,7 @@ public class VampiricRitesTests
         PutOnBattlefield(_alice, bear);
 
         var sacCost = card.Abilities.OfType<ActivatedAbility>().Single()
-            .Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+            .Costs.OfType<SacrificeFilteredCost>().Single();
 
         sacCost.CanPay(_alice).Should().BeTrue();
     }
@@ -168,7 +168,7 @@ public class VampiricRitesTests
         PutOnBattlefield(_alice, card);
 
         var sacCost = card.Abilities.OfType<ActivatedAbility>().Single()
-            .Costs.OfType<SacrificeAnotherCreatureCost>().Single();
+            .Costs.OfType<SacrificeFilteredCost>().Single();
 
         sacCost.CanPay(_alice).Should().BeFalse(
             "no creature is controlled — 'Sacrifice a creature' can't be paid (CR 602.1)");

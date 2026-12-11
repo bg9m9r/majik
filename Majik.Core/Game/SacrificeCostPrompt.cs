@@ -69,8 +69,19 @@ public static class SacrificeCostPrompt
         var taken = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
         foreach (var cost in costs.ToList())
         {
+            if (cost is IObjectSelectionCost selected)
+            {
+                var picks = await selected.Selection.ChooseAsync(actor, decisions, ctx, cost.Description, taken.Contains, ct, source)
+                    .ConfigureAwait(false);
+                if (cost is ISacrificeChoiceCost sacrifice) sacrifice.ChoosePermanents(picks.Cast<Permanent>().ToList());
+                foreach (var pick in picks) taken.Add(pick);
+                continue;
+            }
             if (cost is ISacrificeChoiceCost choice)
-                await ChooseAsync(choice, cost.Description, actor, source, decisions, ctx, ct).ConfigureAwait(false);
+            {
+                var picks = await ChooseAsync(choice, cost.Description, actor, source, decisions, ctx, ct).ConfigureAwait(false);
+                foreach (var pick in picks) taken.Add(pick);
+            }
             else if (cost is IChooseCardToDiscardCost discard)
                 await ChooseDiscardAsync(discard, actor, decisions, ctx, taken, ct).ConfigureAwait(false);
             if (cost is IChooseCardsCost cards)
@@ -214,6 +225,14 @@ public static class SacrificeCostPrompt
         CancellationToken ct = default,
         IReadOnlySet<ICard>? excluded = null)
     {
+        if (cost is IObjectSelectionCost selected)
+        {
+            var choices = await selected.Selection.ChooseAsync(actor, decisions, ctx, costText,
+                excluded is null ? null : excluded.Contains, ct, source).ConfigureAwait(false);
+            var picksForCost = choices.Cast<Permanent>().ToList();
+            cost.ChoosePermanents(picksForCost);
+            return picksForCost;
+        }
         if (cost.SacrificeCount <= 0) return Array.Empty<Permanent>(); // "sacrifice 0 permanents": nothing to choose
         var all = cost.EligiblePermanents(actor);
         var eligible = all.Where(p => excluded?.Contains(p) != true).ToList();

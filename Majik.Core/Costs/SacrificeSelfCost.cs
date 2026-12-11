@@ -67,7 +67,7 @@ public sealed class SacrificeSelfCost : ICost, IBusAwareCost, IRebindableCost
         if (player == null) return false;
         // Controlled, on the battlefield — in any player's battlefield
         // collection (a stolen permanent stays in its owner's).
-        return SacrificeChoice.Controlled(player).Contains(_self);
+        return SacrificeChoice.CanSacrifice(player, _self, new(_self, IsCost: true));
     }
 
     /// <inheritdoc/>
@@ -104,24 +104,6 @@ public sealed class SacrificeSelfCost : ICost, IBusAwareCost, IRebindableCost
                 $"Cannot pay {Description}: {_self.Name} is not on " +
                 $"{player.Name}'s battlefield.");
 
-        // CR 701.16a — sacrificed permanents go to their OWNER's graveyard,
-        // not the activating player's. Route through the owner so this
-        // behaves correctly when the activating player has stolen the
-        // permanent (its Controller is the caster, but Owner stays put).
-        var owner = _self.Owner ?? player;
-
-        // The zone service makes the move and announces the sacrifice with it
-        // (#5315), inside the event of what is sacrificed together (#5344). With
-        // no game there is no zone service and nothing announces a sacrifice.
-        if (ZoneServiceRegistry.Get(owner) is { } zones)
-        {
-            zones.Sacrifice(_self);
-            return;
-        }
-
-        player.Zones.Battlefield.RemoveCard(_self);
-        owner.Zones.Graveyard.AddCard(_self);
-        // Zone.AddCard internally calls card.SetZone — no manual SetZone
-        // needed.
+        SacrificeCostHelper.Sacrifice(player, _self, _self);
     }
 }

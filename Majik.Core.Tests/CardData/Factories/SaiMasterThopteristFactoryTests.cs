@@ -98,7 +98,7 @@ public class SaiMasterThopteristFactoryTests
         activated.Costs.OfType<ManaCostCost>().Should().HaveCount(1);
 
         // Sacrifice two artifacts
-        var sac = activated.Costs.OfType<SacrificeTwoArtifactsCost>().Single();
+        var sac = activated.Costs.OfType<SacrificeFilteredCost>().Single();
         sac.Description.Should().Contain("two artifacts");
     }
 
@@ -208,7 +208,7 @@ public class SaiMasterThopteristFactoryTests
         alice.Zones.Battlefield.AddCard(a1);
         alice.Zones.Battlefield.AddCard(a2);
 
-        var cost = new SacrificeTwoArtifactsCost();
+        var cost = SacrificeFilteredCost.TwoArtifacts();
         cost.CanPay(alice).Should().BeTrue();
 
         cost.Pay(alice);
@@ -229,7 +229,7 @@ public class SaiMasterThopteristFactoryTests
         a1.SetZone(ZoneType.Battlefield);
         alice.Zones.Battlefield.AddCard(a1);
 
-        var cost = new SacrificeTwoArtifactsCost();
+        var cost = SacrificeFilteredCost.TwoArtifacts();
         cost.CanPay(alice).Should().BeFalse(
             "CR 117.3 — costs must be paid in full; one artifact is not enough");
     }
@@ -250,7 +250,7 @@ public class SaiMasterThopteristFactoryTests
         game.Place(alice, "Sol Ring");
 
         var sac = sai.Abilities.OfType<ActivatedAbility>().Single()
-            .Costs.OfType<SacrificeTwoArtifactsCost>().Single();
+            .Costs.OfType<SacrificeFilteredCost>().Single();
         sac.Pay(alice);
 
         seen.Should().HaveCount(2);

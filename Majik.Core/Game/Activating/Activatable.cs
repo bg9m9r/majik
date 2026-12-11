@@ -134,7 +134,7 @@ internal abstract class Activatable
             // CR 701.27f — how often its source had transformed as it went on the stack.
             onStack.SourceTransformsWhenActivated = (ability.Source as Card)?.MdfcState?.TransformCount;
             onStack.SourceObject = proposal.SourceObject;
-            onStack.CostSacrifice = costs.OfType<IRecordsSacrifice>().Select(c => c.Record).FirstOrDefault(r => r is not null);
+            onStack.PaidObjects = proposal.PaidObjects;
             onStack.CostReturn = costs.OfType<IRecordsReturnedAttacker>().Select(c => c.Record).FirstOrDefault(r => r is not null);
             // CR 602.2b / 400.7 — the targets as the objects they were when
             // chosen, which was before the costs were paid.

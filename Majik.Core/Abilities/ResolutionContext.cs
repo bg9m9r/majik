@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
@@ -212,9 +213,11 @@ public sealed record ResolutionContext(
     public ObjectRef ManaSource(Card? known = null) =>
         SourceObject ?? known?.Ref ?? Source?.Ref ?? (SourceCard as Card)?.Ref ?? default;
 
-    /// <summary>What the resolving activated ability's cost sacrificed; null for
-    /// anything else.</summary>
-    public Majik.Core.Costs.SacrificeRecord? CostSacrifice { get; init; }
+    /// <summary>Objects this spell or ability paid with before they changed zones (CR 608.2h).</summary>
+    public ImmutableArray<Majik.Core.Costs.PaidObjectCost> PaidObjects { get; init; } = [];
+
+    internal Majik.Core.Costs.PaidObjectView? FirstSacrificed =>
+        PaidObjects.FirstOrDefault(p => p.Action == Majik.Core.Costs.ObjectCostAction.Sacrifice)?.Objects[0].View;
 
     /// <summary>The attacking creature the resolving activated ability's cost
     /// returned to its owner's hand (ninjutsu, CR 702.49c); null for anything

@@ -6,6 +6,7 @@ using Majik.Core.Domain.Exceptions;
 using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Services;
@@ -69,10 +70,10 @@ public partial class ZoneService
     /// where the abilities of what left look back at it (CR 603.10a, #5344).
     /// Nothing happens to a card that is not on the battlefield.
     /// </summary>
-    internal void Sacrifice(ICard card)
+    internal void Sacrifice(ICard card, Player? payer = null, SacrificeCause cause = default)
     {
         ArgumentNullException.ThrowIfNull(card);
-        if (card.Zone != ZoneType.Battlefield) return;
+        if (!SacrificeChoice.CanSacrifice(payer ?? card.Controller ?? card.Owner, card, cause)) return;
         MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard, controller: null, entersTapped: false, sacrificed: true);
     }
 
@@ -84,7 +85,8 @@ public partial class ZoneService
     internal ValueTask SacrificeAsync(IReadOnlyList<ICard> cards, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(cards);
-        return MoveCardsToAsync(cards.Where(card => card.Zone == ZoneType.Battlefield)
+        var cause = new SacrificeCause(ctx.SourceCard ?? ctx.Source, IsCost: false);
+        return MoveCardsToAsync(cards.Where(card => SacrificeChoice.CanSacrifice(card.Controller ?? card.Owner, card, cause))
             .Select(card => new ZoneMove(card, ZoneType.Graveyard) { Sacrificed = true }).ToArray(), ctx);
     }
 

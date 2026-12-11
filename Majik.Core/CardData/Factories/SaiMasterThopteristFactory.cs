@@ -54,7 +54,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>{2}, Sacrifice two artifacts: Draw a card (CR 602.1)</b>: wired as
 ///   an <see cref="ActivatedAbility"/> with two costs:
-///   <see cref="ManaCostCost"/>("{2}") + <see cref="SacrificeTwoArtifactsCost"/>
+///   <see cref="ManaCostCost"/>("{2}") + <see cref="SacrificeFilteredCost"/>
 ///   (excludes Sai herself — Sai is not an artifact, so the exclusion is
 ///   a posture-clean no-op; the printed wording is "two artifacts" with
 ///   no self-reference). Resolution draws one card via
@@ -80,10 +80,10 @@ namespace Majik.Core.CardData.Factories;
 ///   already intercept this via the
 ///   <see cref="Majik.Core.Effects.DrawCardIntent"/> bus inside
 ///   <see cref="Majik.Core.Primitives.Fx.DrawCards"/>.
-/// - <b>Sacrifice target prompting</b>: <see cref="SacrificeTwoArtifactsCost"/>
+/// - <b>Sacrifice target prompting</b>: <see cref="SacrificeFilteredCost"/>
 ///   falls back to the first two eligible artifacts on the controller's
 ///   battlefield when no targets are supplied (deterministic v1) — same
-///   gap as <see cref="SacrificeAnArtifactCost"/>. Agent-driven target
+///   gap as <see cref="SacrificeFilteredCost"/>. Agent-driven target
 ///   prompting is the next step.
 /// </summary>
 [CardName("Sai, Master Thopterist")]
@@ -235,7 +235,7 @@ public static class SaiMasterThopteristFactory
                 new ManaCostCost(ActivationCost),
                 // CR 701.16a — thread the bus so each sacrificed artifact fires
                 // PermanentSacrificedEvent for "whenever you sacrifice …" payoffs.
-                new SacrificeTwoArtifactsCost(excludeSource: card, eventBus: eventBus),
+                SacrificeFilteredCost.TwoArtifacts(excludeSource: card, eventBus: eventBus),
             },
             effects: new IEffect[] { drawEffect },
             rebindSafe: true);

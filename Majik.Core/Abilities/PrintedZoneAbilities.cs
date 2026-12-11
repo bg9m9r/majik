@@ -202,7 +202,7 @@ public static class PrintedZoneAbilities
             case ExileThis: return new ExileSelfFromGraveyardCost(card);
             case var reveal when RevealThis.Contains(reveal): return new RevealSelfFromHandCost(card);
             case "Discard a card": return new DiscardACardCost();
-            case "Discard a creature card": return new DiscardACreatureCardCost();
+            case "Discard a creature card": return DiscardFilteredCost.CreatureCard();
         }
         if (Life.Match(part) is { Success: true } life)
             return new PayLifeCost(int.Parse(life.Groups["n"].Value, CultureInfo.InvariantCulture));
@@ -212,7 +212,7 @@ public static class PrintedZoneAbilities
             // "a Swamp and a Forest" is two different permanents: not read.
             if (PermanentNoun.Parse(sacrifice.Groups["noun"].Value) is not { } noun) return null;
             var count = Count(sacrifice.Groups["n"].Value);
-            if (count > 1) return new SacrificePermanentsCost(count, noun);
+            if (count > 1) return new SacrificeFilteredCost(noun.ToFilter(), count, $"sacrifice {count} {noun.Text}", card);
             var another = sacrifice.Groups["n"].Value == "another";
             return new SacrificeFilteredCost(noun.Matches, $"sacrifice {sacrifice.Groups["n"].Value} {noun.Text}",
                 excludeSelf: another ? card as Permanent : null);

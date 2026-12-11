@@ -51,7 +51,7 @@ namespace Majik.Core.CardData.Factories;
 ///   to <see cref="PiaNalaarFactory"/> / Whirler Virtuoso, doubled.
 /// - <b>{2}{R}, Sacrifice an artifact activated ability</b> (CR 602.1 /
 ///   CR 118.5): "Pia and Kiran Nalaar deals 2 damage to any target." Costs
-///   <see cref="ManaCostCost"/>("{2}{R}") + <see cref="SacrificeAnArtifactCost"/>;
+///   <see cref="ManaCostCost"/>("{2}{R}") + <see cref="SacrificeFilteredCost"/>;
 ///   a single 1..1 "any target" <see cref="TargetRequest"/>. On resolution the
 ///   closure reads <see cref="ActivatedAbility.ChosenTargets"/> and routes
 ///   through <see cref="Fx.DealDamageAny"/> (Player → life loss CR 119.3,
@@ -59,7 +59,7 @@ namespace Majik.Core.CardData.Factories;
 ///   CR 306.7) — the same any-target damage primitive as Pyrite Spellbomb /
 ///   Lightning Bolt. Illegal-on-resolution targets fail silently (CR 608.2b).
 ///   Pia and Kiran is NOT an artifact, so the default
-///   <see cref="SacrificeAnArtifactCost"/> (no exclude) only ever picks a real
+///   <see cref="SacrificeFilteredCost"/> (no exclude) only ever picks a real
 ///   artifact (a Thopter token, fodder, etc.).
 ///
 /// ## Deferred (v1 gaps)
@@ -177,7 +177,7 @@ public static class PiaAndKiranNalaarFactory
             costs: new ICost[]
             {
                 new ManaCostCost(DamageManaCost),
-                new SacrificeAnArtifactCost(),
+                SacrificeFilteredCost.Artifact(),
             },
             effects: new IEffect[] { damageEffect },
             targetRequests: new[]

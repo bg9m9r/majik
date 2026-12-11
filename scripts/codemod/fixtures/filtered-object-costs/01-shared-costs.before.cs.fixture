@@ -1,0 +1,6 @@
+using Majik.Core.Costs;
+class Example
+{
+    private SacrificeTwoArtifactsCost Make() => new SacrificeTwoArtifactsCost(excludeSource: source);
+    private object Choice() => new Majik.Core.Costs.DiscardALandCardCost();
+}

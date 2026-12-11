@@ -43,8 +43,7 @@ public sealed class SacrificeBasicLandCost : IAdditionalCost, ISacrificeChoiceCo
     public string Description => $"sacrifice a {RequiredSubtype}";
 
     public bool CanPay(Player caster) =>
-        ReferenceEquals(Target.Controller, caster)
-        && Target.Zone == ZoneType.Battlefield
+        SacrificeChoice.CanSacrifice(caster, Target, new(null, IsCost: true))
         && CurrentTypes.HasType(Target, CardType.Land)
         && CurrentTypes.HasSubtype(Target, RequiredSubtype);
 
@@ -60,7 +59,7 @@ public sealed class SacrificeBasicLandCost : IAdditionalCost, ISacrificeChoiceCo
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
         player == null
             ? Array.Empty<Permanent>()
-            : SacrificeChoice.Eligible(player, c => CurrentTypes.HasType(c, CardType.Land) && CurrentTypes.HasSubtype(c, RequiredSubtype));
+            : SacrificeChoice.Eligible(player, c => CurrentTypes.HasType(c, CardType.Land) && CurrentTypes.HasSubtype(c, RequiredSubtype), new(null, IsCost: true));
 
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen)
     {

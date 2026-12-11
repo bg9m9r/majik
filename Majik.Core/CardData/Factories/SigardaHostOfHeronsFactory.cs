@@ -35,8 +35,8 @@ namespace Majik.Core.CardData.Factories;
 ///   sacrifice permanents." (CR 701.16 / CR 800-series sacrifice rider)</b>:
 ///   no <c>SacrificeRestriction</c> primitive exists today — the costs /
 ///   effects pipeline routes "you sacrifice a permanent" through
-///   <see cref="Majik.Core.Costs.SacrificeAnArtifactCost"/> /
-///   <see cref="Majik.Core.Costs.SacrificeAnotherCreatureCost"/> /
+///   <see cref="Majik.Core.Costs.SacrificeFilteredCost"/> /
+///   <see cref="Majik.Core.Costs.SacrificeFilteredCost"/> /
 ///   <see cref="Majik.Core.Costs.AdditionalCost.Sacrifice"/> +
 ///   <see cref="Majik.Core.Effects.DestroyIntent"/>-style sac resolves,
 ///   none of which currently consult a "may this player be forced to

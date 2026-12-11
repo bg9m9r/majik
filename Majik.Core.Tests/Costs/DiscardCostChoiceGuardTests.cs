@@ -77,11 +77,11 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
         NotAsked.Keys.Where(asking.Contains).Should().BeEmpty("a class that asks is not on the list");
         asking.Where(discarding.Contains).Should().BeEquivalentTo(new[]
         {
-            "DiscardACardCost", "DiscardACreatureCardCost", "DiscardALandCardCost", "DiscardCardsCost",
+            "DiscardACardCost", "DiscardFilteredCost", "DiscardCardsCost",
             // #4133 — the spell additional costs ask through the same card choice.
-            "DiscardACardAdditionalCost", "DiscardACreatureCardAdditionalCost",
+            "DiscardACardAdditionalCost",
             "DiscardACardOrPayLifeAdditionalCost", "DiscardACardOrPayManaAdditionalCost",
-            "EscalateDiscardAdditionalCost", "DiscardTypedCardAdditionalCost", "DiscardCardsAdditionalCost",
+            "EscalateDiscardAdditionalCost", "DiscardCardsAdditionalCost",
             "SacrificeAnArtifactOrDiscardCardAdditionalCost", "SacrificeCreatureOrDiscardCardAdditionalCost",
         });
     }
@@ -93,11 +93,10 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
     /// </summary>
     [Theory]
     [InlineData(typeof(DiscardACardCost), "Grizzly Bears", "Forest")]
-    [InlineData(typeof(DiscardACreatureCardCost), "Grizzly Bears", "Craw Wurm")]
-    [InlineData(typeof(DiscardALandCardCost), "Forest", "Swamp")]
+    [InlineData(typeof(DiscardFilteredCost), "Grizzly Bears", "Craw Wurm")]
+    [InlineData(typeof(DiscardFilteredCost), "Forest", "Swamp")]
     // #4133 — the spell additional costs follow the same rule.
     [InlineData(typeof(DiscardACardAdditionalCost), "Grizzly Bears", "Forest")]
-    [InlineData(typeof(DiscardACreatureCardAdditionalCost), "Grizzly Bears", "Craw Wurm")]
     [InlineData(typeof(DiscardACardOrPayLifeAdditionalCost), "Grizzly Bears", "Forest")]
     [InlineData(typeof(DiscardACardOrPayManaAdditionalCost), "Grizzly Bears", "Forest")]
     [InlineData(typeof(EscalateDiscardAdditionalCost), "Grizzly Bears", "Forest")]
@@ -115,8 +114,10 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
         _game.Place(alice, b, ZoneType.Hand);
         var cost = (IChooseCardToDiscardCost)(costType == typeof(EscalateDiscardAdditionalCost)
             ? new EscalateDiscardAdditionalCost(spell)
-            : Activator.CreateInstance(costType)!);
-        if (costType.Name.Contains("Creature", StringComparison.Ordinal) && !costType.Name.StartsWith("Sacrifice", StringComparison.Ordinal)
+            : costType == typeof(DiscardFilteredCost)
+                ? (first == "Forest" ? DiscardFilteredCost.LandCard() : DiscardFilteredCost.CreatureCard())
+                : Activator.CreateInstance(costType)!);
+        if (costType == typeof(DiscardFilteredCost) || costType.Name.Contains("Creature", StringComparison.Ordinal) && !costType.Name.StartsWith("Sacrifice", StringComparison.Ordinal)
             || costType.Name.Contains("Land", StringComparison.Ordinal))
             cost.EligibleDiscards(alice).Should().BeEquivalentTo(new[] { a, b }, "only the eligible cards are offered");
 

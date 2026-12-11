@@ -6,8 +6,10 @@ using Majik.Core.Zones;
 
 namespace Majik.Core.Primitives;
 
+public readonly record struct SacrificeCause(ICard? Source, bool IsCost);
+
 /// <summary>
-/// CR 701.21a — "sacrifice a [kind]", as a cost or an instruction: the player
+/// CR 701.21a â€” "sacrifice a [kind]", as a cost or an instruction: the player
 /// chooses which permanent of that kind they control to sacrifice, whoever
 /// owns it. It is a choice, not a target. The one shared choice for every
 /// sacrifice cost and effect:
@@ -25,6 +27,12 @@ namespace Majik.Core.Primitives;
 /// </summary>
 public static class SacrificeChoice
 {
+    /// <summary>CR 701.21a — the eligibility rule shared by costs and effects.
+    /// The cause is available for rules that prohibit only particular sacrifices (#5561).</summary>
+    public static bool CanSacrifice(Player? player, ICard permanent, SacrificeCause cause) =>
+        player is not null && permanent.Zone == ZoneType.Battlefield
+        && ReferenceEquals(permanent.Controller ?? permanent.Owner, player);
+
     /// <summary>
     /// Every permanent on the battlefield that <paramref name="player"/>
     /// controls, whoever owns it: their battlefield list (CR 403.1, 110.2).
@@ -54,11 +62,12 @@ public static class SacrificeChoice
     /// sacrifice: every one they control (<see cref="Controlled"/>), least
     /// valuable first, so a bot answering a sacrifice prompt built from them
     /// gives up the first (<see cref="SacrificeTradePolicy"/>).</summary>
-    public static IReadOnlyList<Permanent> Eligible(Player player, Func<Permanent, bool> kind) =>
-        SacrificeTradePolicy.LeastValuableFirst(Controlled(player).Where(kind));
+    public static IReadOnlyList<Permanent> Eligible(Player player, Func<Permanent, bool> kind,
+        SacrificeCause cause = default) =>
+        SacrificeTradePolicy.LeastValuableFirst(Controlled(player).Where(p => CanSacrifice(player, p, cause) && kind(p)));
 
     /// <summary>
-    /// CR 601.2h / 602.2b — ask which <paramref name="count"/> permanents to
+    /// CR 601.2h / 602.2b â€” ask which <paramref name="count"/> permanents to
     /// sacrifice while a cost is paid. When there are no more candidates than
     /// the cost needs, they are used without asking. The prompt is
     /// cancellable (<see cref="ChoiceRequest.Cancellable"/>): a person may
@@ -106,7 +115,7 @@ public static class SacrificeChoice
         bool optional = false)
     {
         ArgumentNullException.ThrowIfNull(rc);
-        var eligible = Eligible(player, kind);
+        var eligible = Eligible(player, kind, new(rc.SourceCard ?? rc.Source, IsCost: false));
         if (eligible.Count == 0) return null;
         return new Majik.Core.Decisions.ChooseOne<ICard>(
             player,
@@ -125,7 +134,7 @@ public static class SacrificeChoice
     /// prompt carries <see cref="BotIntent.Sacrifice"/> and lists the
     /// candidates least valuable first (<see cref="SacrificeTradePolicy"/>),
     /// so a bot gives up its least valuable permanent.
-    /// <paramref name="optional"/>: "you may sacrifice" — the player may choose
+    /// <paramref name="optional"/>: "you may sacrifice" â€” the player may choose
     /// none (Min 0), which returns null. <paramref name="decisions"/> is how to
     /// ask, where the caller says (its context's channel, a test seat), and is
     /// then asked even outside a live game.
@@ -141,7 +150,7 @@ public static class SacrificeChoice
         Majik.Core.Decisions.IDecisions? decisions = null)
     {
         ArgumentNullException.ThrowIfNull(rc);
-        var eligible = Eligible(player, kind);
+        var eligible = Eligible(player, kind, new(rc.SourceCard ?? rc.Source, IsCost: false));
         if (eligible.Count == 0) return null;
         // The sacrificing player chooses (an opponent of the resolving
         // ability's controller answers on their own seat).

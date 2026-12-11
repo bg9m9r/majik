@@ -45,7 +45,7 @@ namespace Majik.Core.CardData.Factories;
 ///      <item><see cref="ManaCostCost"/> for {2}.</item>
 ///      <item><see cref="SacrificeAFoodCost"/> — picks the first Food the
 ///        controller controls (deterministic v1 picker, same posture as
-///        <see cref="SacrificeAnArtifactCost"/>).</item>
+///        <see cref="SacrificeFilteredCost"/>).</item>
 ///    </list>
 ///    Effect: pick a creature card in the controller's graveyard
 ///    (agent-driven via <see cref="IPlayerAgent.ChooseLibraryPickAsync"/>'s
@@ -254,7 +254,7 @@ public static class UnderworldCookbookFactory
     /// <summary>
     /// "Sacrifice a Food" — activated-ability cost (CR 117 / CR 701.20)
     /// requiring the controller to sacrifice a Food artifact they control.
-    /// Sister shape to <see cref="SacrificeAnArtifactCost"/> with an
+    /// Sister shape to <see cref="SacrificeFilteredCost"/> with an
     /// additional <see cref="CardSubtype.Food"/> subtype filter (CR 205.3).
     ///
     /// Implements <see cref="ICost"/> so it slots into an

@@ -58,6 +58,14 @@ public abstract record ObjectFilter
     /// <summary>"Tokens" (CR 111.1).</summary>
     public static ObjectFilter Token { get; } = new IsAToken();
 
+    /// <summary>The creature type linked to the source's own choice (CR 607.5a).</summary>
+    public static ObjectFilter OfChosenCreatureType { get; } = new HasChosenCreatureType();
+
+    /// <summary>The suspected designation (CR 701.60).</summary>
+    public static ObjectFilter Suspected { get; } = new IsSuspected();
+
+    public static ObjectFilter Named(string name) => new HasName(name);
+
     /// <summary>"Tapped".</summary>
     public static ObjectFilter Tapped { get; } = new IsTappedNow();
 
@@ -123,6 +131,27 @@ public abstract record ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Types.Contains(Type);
         internal override CharacteristicSet Reads => CharacteristicSet.Types;
+    }
+
+    internal sealed record HasName(string Name) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Name == Name;
+        internal override CharacteristicSet Reads => CharacteristicSet.Name;
+    }
+
+    internal sealed record HasChosenCreatureType : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            scope.View.Board.IndexOf(scope.Source) is var index and >= 0
+            && scope.View.Board.Objects[index].ChosenCreatureType is { } type && now.Subtypes.Contains(type);
+        internal override CharacteristicSet Reads => CharacteristicSet.Subtypes;
+    }
+
+    internal sealed record IsSuspected : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            throw new NotSupportedException("The suspected designation is unsupported (CR 701.60, #5560).");
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 
     internal sealed record HasCardSubtype(CardSubtype Subtype) : ObjectFilter

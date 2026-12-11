@@ -1,3 +1,4 @@
+using Majik.Core.Costs;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
@@ -174,7 +175,7 @@ public class DefinitionNodeGameTests
     }
 
     [Fact]
-    public void FilteredDiscard_AndSacrificeOfSeveral_FailClosedWhenBound()
+    public void FilteredDiscard_AndSacrificeOfSeveral_BindSharedCosts()
     {
         var filtered = CardDefinition.Creature("Fixture Filtered", "{1}", 1, 1)
             .Activated(static c => c.Mana("{1}"), static t => { }, PumpThis(1, 1));
@@ -183,8 +184,8 @@ public class DefinitionNodeGameTests
         var card = Build(filtered);
 
         var context = new CostContext(card, Alice);
-        ((Action)(() => discard.Bind(context))).Should().Throw<NotSupportedException>();
-        ((Action)(() => several.Bind(context))).Should().Throw<NotSupportedException>();
+        discard.Bind(context).Should().BeOfType<DiscardFilteredCost>();
+        several.Bind(context).Should().BeOfType<SacrificeFilteredCost>().Which.SacrificeCount.Should().Be(2);
     }
 
     // ---- ModifyPt ----

@@ -216,7 +216,7 @@ public static class GildedGooseFactory
     /// Picks a Food-subtype artifact (CR 111.10) the controller controls,
     /// removes it from the battlefield, and puts it into its owner's
     /// graveyard. Sister shape to
-    /// <see cref="SacrificeAnotherCreatureOrBloodTokenCost"/> (a subtype-aware
+    /// <see cref="SacrificeFilteredCost"/> (a subtype-aware
     /// sacrifice picker), narrowed to the Food subtype. A Food token is a
     /// colourless artifact with subtype Food, so the picker matches both
     /// Food tokens and any nontoken Food permanent (e.g. Gingerbrute).
@@ -267,10 +267,8 @@ public static class GildedGooseFactory
         }
 
         private static bool IsEligible(Permanent p, Player player) =>
-            p != null
-            && ReferenceEquals(p.Controller, player)
-            && p.Zone == ZoneType.Battlefield
-            && p.HasSubtype(CardSubtype.Food);
+            p != null && Majik.Core.Primitives.SacrificeChoice.CanSacrifice(player, p, new(null, IsCost: true))
+            && CurrentTypes.HasSubtype(p, CardSubtype.Food);
     }
 }
 

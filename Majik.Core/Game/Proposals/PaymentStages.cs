@@ -73,10 +73,9 @@ internal abstract class PayCostsStage<TProposal, TContext> : IStage<TProposal, T
             proposal.ToPay!, proposal.Plan, proposal.Context!, proposal.Mana!, ct).ConfigureAwait(false);
         if (!receipt.Paid) throw new InvalidOperationException(receipt.Failure);
         before?.Paid();
-        Paid(proposal, receipt);
-        return proposal;
+        return Paid(proposal, receipt);
     }
 
     /// <summary>What the object being proposed keeps of its payment.</summary>
-    protected virtual void Paid(TProposal proposal, PaymentReceipt receipt) { }
+    protected virtual TProposal Paid(TProposal proposal, PaymentReceipt receipt) => proposal;
 }

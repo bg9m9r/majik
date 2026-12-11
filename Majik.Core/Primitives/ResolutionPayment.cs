@@ -52,12 +52,17 @@ public static class ResolutionPayment
     /// <summary>
     /// Ask <paramref name="offer"/>'s payer to pay, and pay. True when paid.
     /// </summary>
-    public static async ValueTask<bool> TryPayAsync(PaymentOffer offer, ResolutionContext ctx)
+    public static async ValueTask<bool> TryPayAsync(PaymentOffer offer, ResolutionContext ctx) =>
+        await PayWithReceiptAsync(offer, ctx).ConfigureAwait(false) is { Paid: true };
+
+    /// <summary>Pay while resolving and return the completed payment for instructions that refer
+    /// to what paid it (CR 118.12, 608.2h). Null when no payment is attempted.</summary>
+    public static async ValueTask<PaymentReceipt?> PayWithReceiptAsync(PaymentOffer offer, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(offer);
         ArgumentNullException.ThrowIfNull(ctx);
         var payer = offer.Payer;
-        if (payer is null || payer.HasLost) return false;
+        if (payer is null || payer.HasLost) return null;
 
         var mana = offer.Mana ?? ManaCost.Zero;
         var subject = offer.Source ?? (offer.AtStake as ICard) ?? (offer.AtStake as Spells.ISpell)?.Card
@@ -66,11 +71,11 @@ public static class ResolutionPayment
         // CR 106.4 — neither a spell's cost nor an ability's: mana with a
         // spend restriction does not pay it.
         var cost = CostOf(payer, mana, offer.OtherCosts, subject?.Name, offer.Spend);
-        if (!Payment.IsPayable(cost, context)) return false;
+        if (!Payment.IsPayable(cost, context)) return null;
 
         var decisions = ctx.DecisionsOf(payer);
         // No seat to ask: the historical posture (pay from the pool if able).
-        if (decisions is null) return (await Payment.PayFromPoolAsync(cost, context, ctx.Ct).ConfigureAwait(false)).Paid;
+        if (decisions is null) return await Payment.PayFromPoolAsync(cost, context, ctx.Ct).ConfigureAwait(false);
 
         var game = ctx.Game?.AsSeenBy(payer);
         var whether = new YesNo(
@@ -84,7 +89,7 @@ public static class ResolutionPayment
         {
             Offer = offer,
         };
-        if (!await decisions.Ask(whether, ctx.Ct).ConfigureAwait(false)) return false;
+        if (!await decisions.Ask(whether, ctx.Ct).ConfigureAwait(false)) return null;
 
         // CR 118.3 / 601.2h — a non-mana part that uses permanents or cards
         // the payer chooses (ward's "discard a card", "sacrifice two nonland
@@ -102,17 +107,18 @@ public static class ResolutionPayment
             }
             catch (CastCancelledException)
             {
-                return false;
+                return null;
             }
         }
 
         if (subject is not null && game is not null)
-            return await Payment.PayAsync(cost, context, subject, decisions, game, ctx.Ct).ConfigureAwait(false) is { Paid: true };
+            return await Payment.PayAsync(cost, context, subject, decisions, game, ctx.Ct).ConfigureAwait(false);
 
         // Nothing to name the mana prompt after (a delayed trigger built with
         // no card), or no game to prompt in: paid as the engine proposes,
         // which never sacrifices.
-        return Payment.Propose(cost, context) is { } plan && (await Payment.ExecuteAsync(cost, plan, context, game, ctx.Ct).ConfigureAwait(false)).Paid;
+        return Payment.Propose(cost, context) is { } plan
+            ? await Payment.ExecuteAsync(cost, plan, context, game, ctx.Ct).ConfigureAwait(false) : null;
     }
 
     /// <summary>

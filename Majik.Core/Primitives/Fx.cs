@@ -471,15 +471,12 @@ public static class Fx
         // that, the player's own ReplacementBus inline, mirroring the draw funnel.
         var replacements = ReplacementBusFor(player);
         var requestedDest = MadnessCatalog.HasMadness(card) ? ZoneType.Exile : ZoneType.Graveyard;
-        var landedZone = requestedDest;
-
         var zones = ZoneServiceRegistry.Get(player);
         if (zones is not null && card.Zone == ZoneType.Hand)
         {
             // ZoneService owns the hand-removal + add-to-(replaced)-destination
             // and the CardMovedEvent publish; do NOT pre-remove the card.
             zones.MoveCard(card, ZoneType.Hand, requestedDest, controller: player);
-            landedZone = card.Zone;
         }
         else if (replacements is not null && card.Zone == ZoneType.Hand)
         {
@@ -491,7 +488,6 @@ public static class Fx
             player.Zones.Hand.RemoveCard(card);
             AddToZone(player, card, dest);
             replaced?.CompleteExile(card);
-            landedZone = dest;
         }
         else if (card.Zone == ZoneType.Hand)
         {
@@ -499,7 +495,6 @@ public static class Fx
             // so Madness exiles even on direct-construction paths.
             player.Zones.Hand.RemoveCard(card);
             AddToZone(player, card, requestedDest);
-            landedZone = requestedDest;
         }
         else
         {
@@ -507,9 +502,14 @@ public static class Fx
             player.Zones.Hand.RemoveCard(card);
             player.Zones.Graveyard.AddCard(card);
             card.SetZone(ZoneType.Graveyard);
-            landedZone = ZoneType.Graveyard;
         }
 
+        if (zones is null) FinishDiscard(player, card, wasCost, bus, forCycling);
+        else zones.AfterTheseMoves(() => FinishDiscard(player, card, wasCost, bus, forCycling));
+    }
+
+    private static void FinishDiscard(Player player, ICard card, bool wasCost, IEventBus? bus, bool forCycling)
+    {
         // CR 702.35c — once a Madness card sits in exile, open the
         // cast-for-madness-cost window by granting the controller a temporary
         // cast-from-exile permission at the madness cost. The agent then proposes
@@ -517,7 +517,7 @@ public static class Fx
         // the seam Ragavan / impulse-draw cards already use.
         if (MadnessCatalog.HasMadness(card))
         {
-            if (landedZone == ZoneType.Exile
+            if (card.Zone == ZoneType.Exile
                 && card is Card madnessCard
                 && MadnessCatalog.CostFor(card) is { } madnessCost)
             {
@@ -735,7 +735,7 @@ public static class Fx
     {
         ArgumentNullException.ThrowIfNull(permanent);
         ArgumentNullException.ThrowIfNull(you);
-        if (permanent.Zone != ZoneType.Battlefield || !ReferenceEquals(permanent.Controller, you)) return false;
+        if (!SacrificeChoice.CanSacrifice(you, permanent, new(ctx.SourceCard ?? ctx.Source, IsCost: false))) return false;
         await SacrificeAsync(permanent, ctx).ConfigureAwait(false);
         return true;
     }
@@ -871,7 +871,7 @@ public static class Fx
     {
         if (permanent is null) throw new ArgumentNullException(nameof(permanent));
         if (you is null) throw new ArgumentNullException(nameof(you));
-        if (permanent.Zone != ZoneType.Battlefield || !ReferenceEquals(permanent.Controller, you)) return false;
+        if (!SacrificeChoice.CanSacrifice(you, permanent, default)) return false;
         Sacrifice(permanent);
         return true;
     }

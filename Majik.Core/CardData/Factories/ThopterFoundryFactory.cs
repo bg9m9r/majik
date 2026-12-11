@@ -22,7 +22,7 @@ namespace Majik.Core.CardData.Factories;
 /// it turns spare artifacts into a stream of flying blue Thopters plus an
 /// incidental life trickle. Every shape it needs is an existing engine
 /// primitive: the activation reuses <see cref="ManaCostCost"/>("{1}") +
-/// <see cref="SacrificeAnArtifactCost"/> with its <c>requireNontoken</c>
+/// <see cref="SacrificeFilteredCost"/> with its <c>requireNontoken</c>
 /// rider (CR 111.8 — "nontoken artifact"); the token mirrors
 /// <see cref="PiaNalaarFactory"/>'s flying Thopter, recoloured blue
 /// (CR 105.2 / CR 111.4); and the life gain reuses
@@ -41,7 +41,7 @@ namespace Majik.Core.CardData.Factories;
 ///   wired).
 /// - <b>{1}, Sacrifice a nontoken artifact activated ability
 ///   (CR 602.1 / CR 118.5)</b>: costs <see cref="ManaCostCost"/>("{1}") +
-///   <see cref="SacrificeAnArtifactCost"/>(<c>requireNontoken: true</c>).
+///   <see cref="SacrificeFilteredCost"/>(<c>requireNontoken: true</c>).
 ///   The nontoken rider excludes token artifacts from the picker
 ///   (CR 111.8) — including Thopter Foundry's own Thopter tokens, so the
 ///   engine can't feed the Foundry its own output. Thopter Foundry IS a
@@ -73,7 +73,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Sacrifice-a-nontoken-artifact target prompt</b>: the
-///   <see cref="SacrificeAnArtifactCost"/> picks the first eligible
+///   <see cref="SacrificeFilteredCost"/> picks the first eligible
 ///   nontoken artifact deterministically (shared v1 sacrifice-picker
 ///   posture — same gap as Arcbound Ravager / Pia Nalaar). Agent-driven
 ///   artifact selection is the shared gap, not specific to this card.
@@ -163,7 +163,7 @@ public static class ThopterFoundryFactory
                 // Foundry is itself a nontoken artifact and the printed text
                 // does not say "other than ~", so it can pay itself when no
                 // other nontoken artifact is available.
-                new SacrificeAnArtifactCost(requireNontoken: true),
+                SacrificeFilteredCost.Artifact(requireNontoken: true),
             },
             effects: new IEffect[] { effect });
 

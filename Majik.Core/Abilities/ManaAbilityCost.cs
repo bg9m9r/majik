@@ -71,7 +71,7 @@ public static class ManaAbilityCosts
     {
         if (source.Zone != Zones.ZoneType.Battlefield) return;
         if ((source.Controller ?? source.Owner) is not { } controller) return;
-        SacrificeCostHelper.Sacrifice(controller, source);
+        SacrificeCostHelper.Sacrifice(controller, source, source);
     }
 
     /// <summary>"Pay N life" (CR 119.4, 119.8).</summary>

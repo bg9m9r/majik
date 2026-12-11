@@ -14,7 +14,7 @@ namespace Majik.Core.CardData.Factories;
 ///   "Sacrifice a creature: This enchantment deals 1 damage to any target."
 ///
 /// - <b>Activated ability</b> with one cost
-///   (<see cref="SacrificeAnotherCreatureCost"/>) and one effect: 1 damage to
+///   (<see cref="SacrificeFilteredCost"/>) and one effect: 1 damage to
 ///   the target chosen as the ability is activated (CR 602.2b, 601.2c).
 ///   Because the enchantment itself is non-creature, "another" is trivially
 ///   satisfied — same cost class as Yawgmoth.
@@ -46,23 +46,23 @@ public static class GoblinBombardmentFactory
         var goblin = new Enchantment("Goblin Bombardment", "{1}{R}");
         goblin.SetOwner(owner);
         goblin.SetController(owner);
-        goblin.AddAbility(new GoblinBombardmentAbility(goblin, owner, SacrificeAnotherCreatureCost.ACreature(goblin, eventBus)));
+        goblin.AddAbility(new GoblinBombardmentAbility(goblin, owner, SacrificeFilteredCost.ACreature(goblin, eventBus)));
         return goblin;
     }
 }
 
 /// <summary>
 /// Goblin Bombardment's only activated ability. The sacrifice cost is exposed
-/// so callers can pre-set <see cref="SacrificeAnotherCreatureCost.Target"/>.
+/// so callers can pre-set <see cref="SacrificeFilteredCost.Target"/>.
 /// </summary>
 public sealed class GoblinBombardmentAbility : ActivatedAbility
 {
     private const string AnyTarget = "any";
 
     /// <summary>The single sacrifice cost on the ability.</summary>
-    public SacrificeAnotherCreatureCost SacrificeChoice { get; }
+    public SacrificeFilteredCost SacrificeChoice { get; }
 
-    internal GoblinBombardmentAbility(Enchantment source, Player controller, SacrificeAnotherCreatureCost sacrificeCost)
+    internal GoblinBombardmentAbility(Enchantment source, Player controller, SacrificeFilteredCost sacrificeCost)
         : base(
             source: source,
             controller: controller,

@@ -65,16 +65,20 @@ public static class Payment
     {
         var mana = new ProducedMana(context.Payer);
         PaymentReceipt receipt;
+        Majik.Core.Game.Proposals.PaidCosts? before = null;
         try
         {
             var refused = await ActivateForAsync(cost, plan, context, mana, view, ct).ConfigureAwait(false);
+            if (refused is null) before = Majik.Core.Game.Proposals.PaidCosts.Remember(cost, plan, context);
             receipt = refused ?? await PayActivatedAsync(cost, plan, context, mana, ct).ConfigureAwait(false);
+            if (receipt.Paid) before?.Paid(); else before?.Undo();
             // CR 732.1: a standalone payer keeps resolved mana abilities if
             // their actual output falls short. A cast has its own reversal journal.
             if (refused is null && receipt.Check.IsValid) return receipt;
         }
         catch
         {
+            before?.Undo();
             mana.Reverse();
             throw;
         }
@@ -116,9 +120,10 @@ public static class Payment
         TotalCost cost, PaymentPlan plan, PaymentContext context, ProducedMana mana)
     {
         var receipt = SpendMana(cost, plan, context, mana);
-        if (receipt.Paid)
-            foreach (var _ in PayParts(cost, plan, context)) { }
-        return receipt;
+        if (!receipt.Paid) return receipt;
+        var paid = ImmutableArray.CreateBuilder<PaidObjectCost>();
+        foreach (var _ in PayParts(cost, plan, context, paid)) { }
+        return receipt with { PaidObjects = paid.ToImmutable() };
     }
 
     internal static async ValueTask<PaymentReceipt> PayActivatedAsync(
@@ -128,9 +133,10 @@ public static class Payment
         if (!receipt.Paid) return receipt;
         var triggers = context.Payer.Game?.Services.Triggers;
         if (triggers is not null) await triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
-        foreach (var _ in PayParts(cost, plan, context))
+        var paid = ImmutableArray.CreateBuilder<PaidObjectCost>();
+        foreach (var _ in PayParts(cost, plan, context, paid))
             if (triggers is not null) await triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
-        return receipt;
+        return receipt with { PaidObjects = paid.ToImmutable() };
     }
 
     private static PaymentReceipt SpendMana(
@@ -155,7 +161,8 @@ public static class Payment
 
     // Each part is one event. A sacrifice cost that moves several objects
     // together closes its own simultaneous scope before yielding.
-    private static IEnumerable<bool> PayParts(TotalCost cost, PaymentPlan plan, PaymentContext context)
+    private static IEnumerable<bool> PayParts(TotalCost cost, PaymentPlan plan, PaymentContext context,
+        ImmutableArray<PaidObjectCost>.Builder paid)
     {
         var payer = context.Payer;
         // CR 107.4f, 119.4 — 2 life for each Phyrexian symbol not paid with mana.
@@ -166,22 +173,26 @@ public static class Payment
         }
 
         // CR 602.2b, 601.2h — the parts of a cost that is no spell's.
-        foreach (var part in cost.Parts)
+        for (int index = 0; index < cost.Parts.Length; index++)
         {
+            var part = cost.Parts[index];
             // CR 701.21 — a cost that announces itself (a sacrifice, life
             // paid) does so on the game's bus.
             if (part is IBusAwareCost announced && context.Bus is { } bus) announced.Pay(payer, bus);
             else part.Pay(payer);
+            RememberObjects(part, index);
             yield return true;
         }
 
         foreach (var component in cost.Additional)
             if (!component.CanPay(payer))
                 throw new InvalidOperationException($"Cannot pay additional cost: {component.Description}");
-        foreach (var component in cost.Additional.OrderBy(c => c is IRemovesPermanentCost))
+        foreach (var (component, index) in cost.Additional.Select((c, i) => (c, i)).OrderBy(part => part.c is IRemovesPermanentCost))
         {
+            var chosen = component is OneOfAdditionalCost { ChosenCost: { } option } ? option : component;
             if (!component.Pay(payer))
                 throw new InvalidOperationException($"Failed to pay additional cost: {component.Description}");
+            RememberObjects(chosen, cost.Parts.Length + index);
             yield return true;
         }
 
@@ -192,6 +203,12 @@ public static class Payment
         {
             alternative.PayAtCast(spell, payer);
             yield return true;
+        }
+
+        void RememberObjects(object part, int index)
+        {
+            if (part is IObjectSelectionCost selected && !selected.PaidObjects.IsDefaultOrEmpty)
+                paid.Add(new(index, selected.Selection.Action, selected.PaidObjects));
         }
     }
 
@@ -239,7 +256,7 @@ public static class Payment
     {
         var plan = PlanWith(cost, context, []);
         var check = Validate(cost, plan, context);
-        return check.IsValid ? PayActivatedAsync(cost, plan, context, ProducedMana.None, ct)
+        return check.IsValid ? ExecuteAsync(cost, plan, context, ct: ct)
             : new(Failed(ManaFailure(cost), check, ProducedMana.None));
     }
 

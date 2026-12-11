@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// Caller specifies WHICH creature; this class just performs the
 /// payment + validation.
 /// </summary>
-public sealed class SacrificeCreatureCost : IAdditionalCost, IRemovesPermanentCost, IRecordsSacrifice
+public sealed class SacrificeCreatureCost : IAdditionalCost, IRemovesPermanentCost
 {
     private readonly Creature _target;
     private readonly IEventBus? _eventBus;
@@ -41,8 +41,7 @@ public sealed class SacrificeCreatureCost : IAdditionalCost, IRemovesPermanentCo
     public SacrificeRecord? Record { get; private set; }
 
     public bool CanPay(Player caster) =>
-        ReferenceEquals(_target.Controller, caster)
-        && _target.Zone == ZoneType.Battlefield
+        SacrificeChoice.CanSacrifice(caster, _target, new(null, IsCost: true))
         && _target.IsEffectivelyCreature();
 
     public bool Pay(Player caster)
@@ -61,7 +60,7 @@ public sealed class SacrificeCreatureCost : IAdditionalCost, IRemovesPermanentCo
 /// data-driven binder variant that defers target choice to
 /// <see cref="Pay"/>. The first eligible creature the caster controls is
 /// sacrificed (deterministic v1 — matches
-/// <see cref="SacrificeAnotherCreatureCost"/>). After payment,
+/// <see cref="SacrificeFilteredCost"/>). After payment,
 /// <see cref="Sacrificed"/> exposes the creature for downstream effects
 /// that reference "the sacrificed creature's power" (Fling, Thud, …).
 /// </summary>
@@ -185,7 +184,7 @@ public sealed class SacrificeALandAdditionalCost : SacrificeOneAdditionalCost
 /// choice (a direct unit-test cast) the least valuable eligible permanent is
 /// sacrificed.
 /// </summary>
-public abstract class SacrificeOneAdditionalCost : IAdditionalCost, ISacrificeChoiceCost, IRecordsSacrifice
+public abstract class SacrificeOneAdditionalCost : IAdditionalCost, ISacrificeChoiceCost
 {
     private readonly IEventBus? _eventBus;
     private Permanent? _chosen;
@@ -204,7 +203,7 @@ public abstract class SacrificeOneAdditionalCost : IAdditionalCost, ISacrificeCh
     public SacrificeRecord? Record { get; private set; }
 
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsKind);
+        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsKind, new(null, IsCost: true));
 
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
         _chosen = chosen.Count > 0 ? chosen[0] : null;

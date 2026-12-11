@@ -39,7 +39,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>"Discard a creature card: Put a +1/+1 counter on this creature."</b>
 ///   — activated ability (CR 602.1). The sole activation cost is a
-///   <see cref="DiscardACreatureCardCost"/> (a creature-card-restricted
+///   <see cref="DiscardFilteredCost"/> (a creature-card-restricted
 ///   <see cref="ICost"/>; no mana), so it is repeatable while the controller
 ///   holds a creature card. On resolution one
 ///   <see cref="CounterType.PlusOnePlusOne"/> counter is placed on Lotleth
@@ -151,7 +151,7 @@ public static class LotlethTrollFactory
         var pumpAbility = new ActivatedAbility(
             source: card,
             controller: owner,
-            costs: new ICost[] { new DiscardACreatureCardCost() },
+            costs: new ICost[] { DiscardFilteredCost.CreatureCard() },
             effects: new IEffect[] { pumpEffect },
             rebindSafe: true);
 

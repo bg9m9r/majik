@@ -38,6 +38,8 @@ internal interface IDefinedEffect
 internal readonly record struct LiveScope(
     Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false)
 {
+    internal ICard? CostSource { get; init; }
+
     /// <summary>The players whose zones a count looks in.</summary>
     public IEnumerable<Player> Players =>
         Effects?.PlayersProvider?.Invoke()

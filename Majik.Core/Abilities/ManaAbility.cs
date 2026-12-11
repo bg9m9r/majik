@@ -384,6 +384,10 @@ public class ManaAbility : IManaAbility
         {
             return false;
         }
+        if (CostSacrificesOnlyItsSource && Source is Cards.Permanent sacrifice
+            && !Primitives.SacrificeChoice.CanSacrifice(Controller, sacrifice, new(sacrifice, IsCost: true)))
+            return false;
+
         if (ExtraCost?.Energy > Controller.EnergyCounters)
         {
             return false;

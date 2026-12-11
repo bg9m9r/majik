@@ -12,7 +12,7 @@ namespace Majik.Core.Costs;
 /// caster chooses to discard at announcement.
 ///
 /// Unlike <see cref="DiscardACardCost"/> (single, ability cost) and
-/// <see cref="DiscardACreatureCardAdditionalCost"/> (single creature-card,
+/// <see cref="DiscardFilteredCost"/> (single creature-card,
 /// spell cost), this cost discards a caster-chosen multiset of cards from
 /// hand and remembers the discarded set. Downstream resolution can read
 /// <see cref="Discarded"/> to compute totals (mana-value sum for Nahiri's

@@ -11,7 +11,7 @@ public abstract partial record CostDef
     /// "sacrifice" ("an artifact").</summary>
     public sealed record Sacrifice : CostDef
     {
-        public Sacrifice(ObjectFilter filter, int count, string noun)
+        public Sacrifice(ObjectFilter filter, int count, string noun, ObjectCostGroup? group = null)
         {
             ArgumentNullException.ThrowIfNull(filter);
             ArgumentException.ThrowIfNullOrWhiteSpace(noun);
@@ -19,6 +19,7 @@ public abstract partial record CostDef
             Filter = filter;
             Count = count;
             Noun = noun;
+            Group = group;
         }
 
         public ObjectFilter Filter { get; }
@@ -27,13 +28,9 @@ public abstract partial record CostDef
 
         public string Noun { get; }
 
-        internal override ICost Bind(CostContext context)
-        {
-            // Fail closed: the rail sacrifices one permanent per cost part.
-            if (Count != 1)
-                throw new NotSupportedException(
-                    $"Sacrifice {Count} permanents is not bound yet ({Noun}): the filtered sacrifice cost takes one.");
-            return SacrificeFilteredCost.ForFilter(Filter, context.Permanent, $"sacrifice {Noun}");
-        }
+        public ObjectCostGroup? Group { get; }
+
+        internal override ICost Bind(CostContext context) =>
+            new SacrificeFilteredCost(Filter, Count, $"sacrifice {Noun}", context.Card, Group);
     }
 }

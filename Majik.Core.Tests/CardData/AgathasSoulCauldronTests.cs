@@ -3178,7 +3178,7 @@ public class AgathasSoulCauldronTests
         // The discard-pump ability — its bespoke DiscardACreatureCardCost is
         // reused verbatim by RebindTo (the oracle binder cannot rebuild it).
         var pump = granted.Single(a =>
-            a.Costs.OfType<Majik.Core.Costs.DiscardACreatureCardCost>().Any());
+            a.Costs.OfType<Majik.Core.Costs.DiscardFilteredCost>().Any());
         pump.RebindSafe.Should().BeTrue("RebindTo preserves the re-source provenance");
 
         // Resolving the re-homed discard-pump through the ability path puts the
@@ -3922,7 +3922,7 @@ public class AgathasSoulCauldronTests
         // The SacrificeTwoArtifactsCost re-homed its excludeSource onto the
         // BEARER via IRebindableCost (Stage 1) — its Description now names the
         // bearer, not the exiled Sai.
-        var sacCost = draw.Costs.OfType<SacrificeTwoArtifactsCost>().Should().ContainSingle(
+        var sacCost = draw.Costs.OfType<SacrificeFilteredCost>().Should().ContainSingle(
             "the sacrifice-two-artifacts cost is preserved and re-homed by RebindTo (Stage 1)").Subject;
         sacCost.Description.Should().Contain(bearer.Name,
             "the re-homed cost's excludeSource names the BEARER, not the exiled Sai");
@@ -3960,7 +3960,7 @@ public class AgathasSoulCauldronTests
         var ability = sai.Abilities.OfType<ActivatedAbility>()
             .Single(a => a is not IManaAbility);
 
-        var originalCost = ability.Costs.OfType<SacrificeTwoArtifactsCost>().Single();
+        var originalCost = ability.Costs.OfType<SacrificeFilteredCost>().Single();
         originalCost.Description.Should().Contain(SaiMasterThopteristFactory.CardName,
             "the un-rebound cost excludes the original Sai");
 
@@ -3970,7 +3970,7 @@ public class AgathasSoulCauldronTests
 
         var rehomed = ability.RebindTo(bearer, alice);
 
-        var rehomedCost = rehomed.Costs.OfType<SacrificeTwoArtifactsCost>().Single();
+        var rehomedCost = rehomed.Costs.OfType<SacrificeFilteredCost>().Single();
         rehomedCost.Should().NotBeSameAs(originalCost,
             "RebindTo returns a fresh cost copy so per-activation state never leaks");
         rehomedCost.Description.Should().Contain(bearer.Name,
@@ -5419,7 +5419,7 @@ public class AgathasSoulCauldronTests
         // the oracle-rebuild fallback cannot reconstruct.
         var yawg = (Creature)_game.Game.CreateCard(alice, "Yawgmoth, Thran Physician");
         var realAbility = yawg.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.Any(c => c is Majik.Core.Costs.SacrificeAnotherCreatureCost));
+            .Single(a => a.Costs.Any(c => c is Majik.Core.Costs.SacrificeFilteredCost));
         realAbility.RebindSafe.Should().BeTrue(
             "the migrated Yawgmoth ability reads ResolutionContext.Source / Controller and is RebindSafe");
         _game.Place(alice, yawg, ZoneType.Graveyard);
@@ -5441,14 +5441,14 @@ public class AgathasSoulCauldronTests
             "both of Yawgmoth's real activated abilities are re-homed via RebindTo "
             + "(the sacrifice ability and {B}{B}, Discard a card: Proliferate)");
         granted.Should().OnlyContain(a => ReferenceEquals(a.Source, bearer));
-        var rehomed = granted.Single(a => a.Costs.Any(c => c is Majik.Core.Costs.SacrificeAnotherCreatureCost));
+        var rehomed = granted.Single(a => a.Costs.Any(c => c is Majik.Core.Costs.SacrificeFilteredCost));
         rehomed.Source.Should().BeSameAs(bearer,
             "the re-homed ability is sourced on the BEARER (CR 707.2)");
         rehomed.RebindSafe.Should().BeTrue("RebindTo preserves the re-source provenance");
 
         // The sacrifice-another cost was re-homed: it now excludes the BEARER
         // (the new source), not the exiled Yawgmoth.
-        var sac = rehomed.Costs.OfType<Majik.Core.Costs.SacrificeAnotherCreatureCost>().Single();
+        var sac = rehomed.Costs.OfType<Majik.Core.Costs.SacrificeFilteredCost>().Single();
         sac.EligiblePermanents(alice).Should().NotContain(bearer,
             "the re-homed sacrifice-another cost excludes the BEARER (its new source)");
 
