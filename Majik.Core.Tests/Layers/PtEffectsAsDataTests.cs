@@ -118,6 +118,76 @@ public sealed class PtEffectsAsDataTests
                 .Should().Be(quantity.Evaluate(data, source.Ref), quantity.ToString());
     }
 
+    [Theory]
+    [InlineData("Wear // Tear", ZoneType.Hand, "Wear", "Tear")]
+    [InlineData("Bottomless Pool // Locker Room", ZoneType.Battlefield, "Bottomless Pool", "Locker Room")]
+    public void BothEvaluatorsMatchTheActiveNamesOfAnObject_CR201_2a_CR709(
+        string display, ZoneType zone, string first, string second)
+    {
+        using var game = new TestGame();
+        var card = (Card)game.Place(game.Alice, display, zone);
+        if (zone == ZoneType.Battlefield && card is Permanent room)
+        {
+            room.SetDoor(0, true);
+            room.SetDoor(1, true);
+        }
+        var source = game.Place(game.Alice, new Artifact(second, "{2}"));
+        using var scope = game.Game.EnterScope();
+
+        Check(ObjectFilter.Named(first), true);
+        Check(ObjectFilter.Named(second), true);
+        Check(ObjectFilter.SharesNameWithSource, true);
+        Check(ObjectFilter.Named(display), false);
+
+        if (zone == ZoneType.Battlefield && card is Permanent locking)
+        {
+            locking.SetDoor(1, false);
+            Check(ObjectFilter.Named(first), true);
+            Check(ObjectFilter.Named(second), false);
+            Check(ObjectFilter.SharesNameWithSource, false);
+            locking.MarkFaceDown();
+            Check(ObjectFilter.Named(first), false);
+        }
+
+        void Check(ObjectFilter filter, bool expected)
+        {
+            var live = new LiveScope(source, game.Alice, game.Services.Effects);
+            LiveDefinition.Matches(filter, live, card).Should().Be(expected);
+            var capture = LegacyBoard.Capture(game.Game);
+            var view = capture.Compute();
+            var data = new EffectScope(view, source.Ref, game.Alice.Ref);
+            filter.Matches(data, capture.Board.Find(card.Ref)!, view[card.Ref]).Should().Be(expected);
+        }
+    }
+
+    [Fact]
+    public void ADepartedRoomKeepsOnlyTheNamesItLastHad_CR608_2h()
+    {
+        using var game = new TestGame();
+        using var scope = game.Game.EnterScope();
+        var room = (Permanent)game.Place(game.Alice, "Bottomless Pool // Locker Room");
+        var copy = game.Place(game.Alice, new Artifact("Copy", "{2}"));
+        var locker = game.Place(game.Alice, new Artifact("Locker Room", "{2}"));
+        var pool = game.Place(game.Alice, new Artifact("Bottomless Pool", "{2}"));
+        room.SetDoor(0, true);
+        CopyEffects.RegisterCopy(game.Services.Effects, copy, room);
+        copy.SetDoor(1, true);
+        var departed = copy.Ref;
+        game.Services.Zones.MoveCard(copy, ZoneType.Battlefield, ZoneType.Graveyard, game.Alice);
+        var known = game.Game.Memory.Of(departed)!.Status;
+
+        var live = new LiveScope(copy, game.Alice, game.Services.Effects, AttachmentState: known, SourceHasLeft: true);
+        var capture = LegacyBoard.Capture(game.Game);
+        var view = capture.Compute();
+        var data = new EffectScope(view, departed, game.Alice.Ref);
+        var filter = ObjectFilter.SharesNameWithSource;
+        foreach (var (card, expected) in new[] { (locker, true), (pool, false) })
+        {
+            LiveDefinition.Matches(filter, live, card).Should().Be(expected);
+            filter.Matches(data, capture.Board.Find(card.Ref)!, view[card.Ref]).Should().Be(expected);
+        }
+    }
+
     /// <summary>A kind added without a case above is not held to anything.</summary>
     [Fact]
     public void EveryKindOfFilterAndQuantity_IsComparedAbove()

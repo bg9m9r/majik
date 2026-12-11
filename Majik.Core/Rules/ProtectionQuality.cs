@@ -108,7 +108,7 @@ public abstract record ProtectionQuality
     public sealed record Named(string Name) : ProtectionQuality
     {
         public override bool Matches(object source) =>
-            source is Entering { Copy: { } copy } ? copy.Values.Name.Length > 0 && copy.Values.Name == Name : Characteristics.Card(source) is { } c && CardNames.Has(c, Name);
+            source is Entering { Copy: { } copy } ? copy.Values.Names.Has(Name) : Characteristics.Card(source) is { } c && CardNames.Has(c, Name);
     }
 
     /// <summary>From spells only (the object must be a spell on the stack), with

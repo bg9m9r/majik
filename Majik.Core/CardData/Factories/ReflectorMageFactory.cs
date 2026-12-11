@@ -141,6 +141,9 @@ public static class ReflectorMageFactory
                 var targetOwner = target.Owner;
                 if (targetOwner == null) return;
 
+                // CR 608.2h: read the creature as it last existed before returning it.
+                var bouncedNames = CardNames.Of(target);
+
                 // CR 701.10 — return to owner's hand.
                 if (zoneServiceInPlay != null)
                 {
@@ -162,10 +165,10 @@ public static class ReflectorMageFactory
                 // global rail). The card instance is the source-token so
                 // the cleanup hook below tears it down with a single
                 // RemoveNamedCardBlock call.
-                var bouncedName = target.Name;
-                if (!string.IsNullOrEmpty(bouncedName))
+                if (bouncedNames.Count > 0)
                 {
-                    CastingRestrictions.AddNamedCardBlockForPlayer(abilitySource, targetOwner, bouncedName);
+                    foreach (var name in bouncedNames)
+                        CastingRestrictions.AddNamedCardBlockForPlayer(abilitySource, targetOwner, name);
 
                     // "Until your next turn" — schedule removal on the
                     // controller's next turn-start. v2 wiring: one-shot

@@ -134,7 +134,7 @@ public static class PastInFlamesFactory
                         // {3}{R} mana cost is NOT the authoritative
                         // flashback cost. Self-stamp would overwrite the
                         // correct printed cost with the wrong one.
-                        if (target.Name == CardName) continue;
+                        if (CardNames.Has(target, CardName)) continue;
                         target.GrantRuntimeFlashback(target.ManaCostValue);
                         granted.Add(target);
                     }

@@ -560,14 +560,14 @@ public sealed partial class ContinuousEffectsService
             return result;
         }
 
-        var chars = SeedPrintedCharacteristics(permanent);
-
         // CR 613.1f / 613.6e — reconcile every Layer-6 ability-grant before
         // we walk the layer pipeline. If the grant's source has lost its abilities
         // (Humility-class), or its source LTB'd, or the grant's bearer lost them
         // later than the grant, the grant is revoked so downstream
-        // Card.Abilities reads see consistent state.
+        // Card.Abilities reads see consistent state. Snapshot the reconciled
+        // abilities so a revoked marker cannot survive this read (CR 611.3a).
         SyncAbilityGrants();
+        var chars = SeedPrintedCharacteristics(permanent);
 
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics)
@@ -758,7 +758,7 @@ public sealed partial class ContinuousEffectsService
         // CR 707.2 / 613.2 (Layer 1) — seed the printed name + mana cost;
         // CopyEffects (Layer 1) overwrites them when this
         // permanent is a copy. Read back via GetEffectiveName / GetEffectiveManaCost.
-        chars.Name = selection is null ? permanent.Name : string.Join(" // ", selection.Names);
+        chars.Names = CardNames.Printed(permanent, selection);
         chars.ManaCost = selection?.Cost ?? permanent.ManaCost;
         // Seed printed types; Layer 4 effects add/remove on top.
         foreach (var t in permanent.CardTypes) chars.Types.Add(t);
@@ -879,7 +879,7 @@ public sealed partial class ContinuousEffectsService
             CharacteristicPowerToughness = permanent.CharacteristicPowerToughness,
             PowerToughnessModifier = permanent.PowerToughnessModifier,
         };
-        dst.Name = src.Name;
+        dst.Names = src.Names;
         dst.ManaCost = src.ManaCost;
         foreach (var t in src.Types) dst.Types.Add(t);
         foreach (var st in src.Subtypes) dst.Subtypes.Add(st);
@@ -907,7 +907,7 @@ public sealed partial class ContinuousEffectsService
         {
             dst = new PermanentCharacteristics();
         }
-        dst.Name = src.Name;
+        dst.Names = src.Names;
         dst.ManaCost = src.ManaCost;
         foreach (var t in src.Types) dst.Types.Add(t);
         foreach (var st in src.Subtypes) dst.Subtypes.Add(st);
@@ -1478,11 +1478,12 @@ public sealed partial class ContinuousEffectsService
     /// (Izzet Staticaster, "another permanent named X") reads through this so a
     /// clone counts.
     /// </summary>
-    public string EffectiveName(Permanent perm)
-    {
-        if (perm == null) throw new ArgumentNullException(nameof(perm));
-        return Compute(perm).Name;
-    }
+    public string EffectiveName(Permanent perm) => EffectiveNames(perm).Display;
+
+    // CR 613.2: name is settled in layer 1. Select the current copy without
+    // entering later layers, whose effects can themselves select by name.
+    internal ObjectNames EffectiveNames(Permanent perm) =>
+        Definitions.SelectedFaces.CopyOn(perm)?.Values.Names ?? CardNames.Printed(perm);
 
     /// <summary>
     /// CR 707.2 / CR 202.3 — current (effective) MANA COST string of a
@@ -1549,6 +1550,9 @@ public sealed partial class ContinuousEffectsService
 
     private IReadOnlySet<string> EffectiveKeywordsCore(Permanent creature)
     {
+        // A face or door change can revoke an existing grant (CR 611.3a).
+        // Reconcile before taking the working set of keyword markers.
+        SyncAbilityGrants();
         var chars = SeedPrintedCharacteristics(creature);
         var counters = KeywordCounters.On(creature);
 
@@ -1557,8 +1561,6 @@ public sealed partial class ContinuousEffectsService
             counters.ApplyRest(chars);
             return chars.Keywords;
         }
-
-        SyncAbilityGrants();
 
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics

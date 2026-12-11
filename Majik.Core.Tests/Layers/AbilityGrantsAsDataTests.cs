@@ -27,6 +27,25 @@ public sealed class AbilityGrantsAsDataTests : IDisposable
     public void Dispose() => _game.Dispose();
 
     [Fact]
+    public void RelockingARoom_RevokesStaticGrantsOnTheFirstRead_CR611_3a()
+    {
+        using var scope = _game.Game.EnterScope();
+        var room = (Permanent)_game.Place(_game.Alice, "Bottomless Pool // Locker Room");
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{2}"));
+        room.SetDoor(0, true);
+        room.SetDoor(1, true);
+        var effects = _game.Services.Effects;
+        effects.Register(AbilityEffects.PermanentsHave(
+            lord, ObjectFilter.Named("Locker Room"), GrantedAbility.Keyword("Haste")));
+        room.HasEffectiveKeyword("Haste").Should().BeTrue();
+
+        room.SetDoor(1, false);
+
+        room.HasEffectiveKeyword("Haste").Should().BeFalse();
+        room.HasEffectiveKeyword("Haste").Should().BeFalse();
+    }
+
+    [Fact]
     public void EveryGrant_GivesTheSameKeywordsInTheViewAsInTheGame_AndTheViewHoldsTheOtherAbilities()
     {
         var bear = Place("Bear");

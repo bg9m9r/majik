@@ -131,7 +131,7 @@ public static class ReflectingPoolFactory
             if (ReferenceEquals(card, pool)
                 || card is not Land otherLand
                 || !otherLand.HasType(CardType.Land)
-                || otherLand.Name == CardName)
+                || CardNames.Has(otherLand, CardName))
             {
                 continue;
             }

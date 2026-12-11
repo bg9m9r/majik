@@ -27,7 +27,14 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
         Definition.Faces[0].Printed.Subtypes.Contains(Cards.Types.CardSubtype.Room);
 
     public IEnumerable<PrintedFace> Printed => Faces.Select(f => f.Printed);
-    public IReadOnlyList<string> Names => Printed.Select(f => f.Name).Distinct(StringComparer.Ordinal).ToArray();
+    public IReadOnlyList<string> Names => ActiveNames.ToList();
+    internal ObjectNames ActiveNames => Selection switch
+    {
+        FaceSelection.Front => new(Definition.Faces[0].Printed.Name),
+        FaceSelection.Back => new(Definition.Faces[1].Printed.Name),
+        FaceSelection.Both => new(Definition.Faces[0].Printed.Name, Definition.Faces[1].Printed.Name),
+        _ => default,
+    };
     public bool IsFlip => Definition.Layout == Layout.Flip;
     public IEnumerable<FaceDef> ColorFaces => IsFlip && Selection != FaceSelection.Neither ? [Definition.Faces[0]] : Faces;
     public string Cost => IsFlip && Selection != FaceSelection.Neither ? Definition.Faces[0].Printed.ManaCost
@@ -40,7 +47,7 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
     public string ManaValueBasis => Selection == FaceSelection.Back && Definition.Layout is Layout.Transform or Layout.Flip
         ? Definition.Faces[0].Printed.ManaCost : Cost;
     public IEnumerable<PrintedFace> TypeLine => IsRoom ? [Definition.Faces[0].Printed] : Printed;
-    internal SpellFace AsSpellFace() => new(string.Join(" // ", Names), ValueObjects.ManaCost.Parse(Cost),
+    internal SpellFace AsSpellFace() => new(ActiveNames.Display, ValueObjects.ManaCost.Parse(Cost),
         TypeLine.SelectMany(p => p.Types).Distinct().ToArray(), TypeLine.SelectMany(p => p.Subtypes).Distinct().ToArray(), Selection);
     public int? Power => Printed.FirstOrDefault()?.Power;
     public int? Toughness => Printed.FirstOrDefault()?.Toughness;

@@ -138,7 +138,7 @@ public class Permanent : Card
     {
         if (ActiveEffects == null)
         {
-            return IsFaceDown ? string.Empty : Name; // CR 708.2a
+            return CardNames.Printed(this).Display;
         }
         return ActiveEffects.EffectiveName(this);
     }
@@ -691,7 +691,7 @@ public class Permanent : Card
     internal PermanentState? OnBecameNewObject(
         ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness,
         IReadOnlyList<Majik.Core.Effects.GrantedTrigger> grantedTriggers,
-        IReadOnlySet<Majik.Core.Abilities.IAbility>? lost, IReadOnlyList<string>? names)
+        IReadOnlySet<Majik.Core.Abilities.IAbility>? lost, ObjectNames? names)
     {
         if (from != ZoneType.Battlefield)
         {
@@ -756,13 +756,19 @@ public class Permanent : Card
     /// <summary>What a permanent was on the pre-event battlefield (CR 603.10a, 608.2h).</summary>
     internal readonly record struct Departure(
         (int? Power, int? Toughness) Body, IReadOnlyList<Effects.GrantedTrigger> Granted, Effects.CopyEffects.Snapshot Copiable,
-        IReadOnlySet<Majik.Core.Abilities.IAbility>? Lost, IReadOnlyList<string> Names);
+        IReadOnlySet<Majik.Core.Abilities.IAbility>? Lost, ObjectNames Names);
 
     private Departure? _heldAsItLeaves;
 
-    private Departure ReadDeparture() =>
-        new(CurrentCreatureBody(), GrantedTriggersAsItLeaves(), Effects.CopyEffects.CopiableValuesOf(this), LostAbilitiesNow(),
-            CardNames.Of(this));
+    private Departure ReadDeparture()
+    {
+        var body = CurrentCreatureBody();
+        var granted = GrantedTriggersAsItLeaves();
+        var copiable = Effects.CopyEffects.CopiableValuesOf(this);
+        // CR 201.2a, 608.2h, 707.2: the same name characteristic is the
+        // last known name and the name a copy of the departed object gets.
+        return new(body, granted, copiable, LostAbilitiesNow(), copiable.Spec.Values.Names);
+    }
 
     private IReadOnlySet<Majik.Core.Abilities.IAbility>? LostAbilitiesNow() =>
         CurrentAbilityLoss() is { } loss

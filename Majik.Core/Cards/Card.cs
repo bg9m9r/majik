@@ -184,7 +184,7 @@ public partial class Card : ICard
     internal IReadOnlyList<CardType> TypesForPrintInspection => _cardTypes;
 
     internal Definitions.SelectedFaces? SelectedPrint => Definitions.SelectedFaces.Multi(this);
-    public string Name => SelectedPrint is { } faces ? string.Join(" // ", faces.Names)
+    public string Name => SelectedPrint is { } faces ? faces.ActiveNames.Display
         : FaceBeingCast?.Name ?? TransformingFaceName ?? SplitSpec?.Name ?? PrintedName;
 
     /// <summary>The name this card object was built with, whatever face it is
@@ -2365,6 +2365,8 @@ public partial class Card : ICard
                 old.OnFaceChanged = null;
             }
             _mdfcState = value;
+            // Installing or removing face state can also change the up face.
+            (this as Permanent)?.ActiveEffects?.BumpGeneration();
             // A different printed face invalidates the layered characteristics.
             if (value != null && this is Permanent perm)
             {

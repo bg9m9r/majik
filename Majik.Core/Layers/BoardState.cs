@@ -44,6 +44,9 @@ public sealed class BoardState
     /// creature and not kindred cannot have (CR 205.3d).</summary>
     public required ImmutableHashSet<CardSubtype> CreatureTypes { get; init; }
 
+    // Rule 608.2h. Copy the last known names into the view as data.
+    internal IReadOnlyDictionary<ObjectRef, ObjectNames>? DepartedNames { get; init; }
+
     /// <summary>The object <paramref name="reference"/> names, or null: an
     /// object that changed zones is a new object (CR 400.7) and is not found
     /// under its old reference.</summary>

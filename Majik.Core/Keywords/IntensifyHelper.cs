@@ -123,7 +123,7 @@ public static class IntensifyHelper
             {
                 if (card is Card c
                     && c.Owner == owner
-                    && string.Equals(c.Name, cardName, StringComparison.Ordinal))
+                    && CardNames.Has(c, cardName))
                 {
                     c.Intensify(amount);
                     count++;
@@ -158,7 +158,7 @@ public static class IntensifyHelper
             {
                 if (card is Card c
                     && c.Owner == owner
-                    && string.Equals(c.Name, cardName, StringComparison.Ordinal))
+                    && CardNames.Has(c, cardName))
                 {
                     return c.Intensity;
                 }

@@ -41,7 +41,7 @@ internal readonly record struct LiveScope(
 {
     /// <summary>The source's names (CR 201.2a): the ones it left with when the effect is of a source that has gone (CR 608.2h),
     /// else the ones it has now; none for an effect with no source.</summary>
-    public IReadOnlyList<string> NamesOfSource => AttachmentState?.LeftWithNames ?? (Source is null ? [] : CardNames.Of(Source));
+    public ObjectNames NamesOfSource => AttachmentState?.LeftWithNames ?? (Source is null ? default : CardNames.Current(Source));
 
     /// <summary>What the source is attached to: the host an effect of a source that has left was given (CR 608.2h), else what it is
     /// attached to now.</summary>
@@ -245,7 +245,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
                 var printed = active.Printed.Single().ToCharacteristics();
                 var values = part.Spec.Values with
                 {
-                    Name = printed.Name,
+                    Names = printed.Names,
                     Types = printed.Types,
                     Subtypes = printed.Subtypes,
                     Supertypes = printed.Supertypes,
@@ -265,7 +265,7 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
             var faces = part.Spec.Faces!.ForReceiver(_anchor);
             var spec = part.Spec with { Faces = faces, Values = part.Spec.Values with
             {
-                Name = string.Join(" // ", faces.Names), ManaCost = faces.Cost,
+                Names = faces.ActiveNames, ManaCost = faces.Cost,
                 Colors = faces.Printed.SelectMany(p => p.ToCharacteristics().Colors).ToImmutableHashSet(),
             }};
             return new ContinuousEffectDef(current.Affects, [new LayerPart.Copy(spec)], current.Duration);

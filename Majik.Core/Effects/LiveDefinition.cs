@@ -62,7 +62,7 @@ internal static class LiveDefinition
         ObjectFilter.Blocking => obj is Permanent blocker && blocker.IsBlocking(),
         ObjectFilter.IsBlockedNow => obj is Permanent blocked && blocked.IsBlocked(),
         ObjectFilter.HasName f => CardNames.Has(obj, f.Name),
-        ObjectFilter.SharesTheSourcesName => scope.NamesOfSource.Any(name => CardNames.Has(obj, name)),
+        ObjectFilter.SharesTheSourcesName => CardNames.Current(obj).Shares(scope.NamesOfSource),
         ObjectFilter.WithAttached f => obj is Permanent bearer && AnyMatches(bearer.Attachments, f.Attachment, scope),
         ObjectFilter.ExactPt f => obj is Permanent creature && creature.IsEffectivelyCreature()
             && creature.GetEffectivePower() == f.Power && creature.GetEffectiveToughness() == f.Toughness,
@@ -140,7 +140,7 @@ internal static class LiveDefinition
     public static void Apply(CopySpec copy, PermanentCharacteristics chars, AbilityOrigin? exceptionsFrom = null)
     {
         var values = copy.Values;
-        chars.Name = values.Name;
+        chars.Names = values.Names;
         chars.ManaCost = values.ManaCost;
         Replace(chars.Types, values.Types);
         Replace(chars.Subtypes, values.Subtypes);

@@ -245,14 +245,14 @@ public abstract record ObjectFilter
 
     internal sealed record HasName(string Name) : ObjectFilter
     {
-        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => SameName(now.Name, Name);
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Names.Has(Name);
         internal override CharacteristicSet Reads => CharacteristicSet.Name;
     }
 
     internal sealed record SharesTheSourcesName : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
-            scope.View.Board.Find(scope.Source) is not null && SameName(now.Name, scope.View[scope.Source].Name);
+            now.Names.Shares(scope.View.NamesOf(scope.Source));
 
         internal override CharacteristicSet Reads => CharacteristicSet.Name;
     }
@@ -272,11 +272,6 @@ public abstract record ObjectFilter
         // What it reads is read of the attachments: an effect that changes one of those may change the answer (CR 613.8a).
         internal override CharacteristicSet Reads => Attachment.Reads;
     }
-
-    // CR 201.2a: no name is no name in common.
-    private static bool SameName(string one, string other) =>
-        one.Length > 0 && string.Equals(CardData.CardNameAliases.Resolve(one), CardData.CardNameAliases.Resolve(other),
-            StringComparison.OrdinalIgnoreCase);
 
     internal sealed record ExactPt(int Power, int Toughness) : ObjectFilter
     {
