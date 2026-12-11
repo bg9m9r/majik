@@ -427,6 +427,57 @@ public sealed class LostAbilitiesInAGameTests
         Mana(game, arbor).Should().NotBeEmpty();
     }
 
+    // ---- printed keywords go too, whatever kind of permanent
+
+    [Fact]
+    public async Task AnAnimatedLandThatLosesAllAbilities_HasNoneOfTheKeywordsItsAnimationGave()
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var inkmoth = await Enter(game, "Inkmoth Nexus", copy: false);
+        var animate = inkmoth.Abilities.OfType<ActivatedAbility>().Single(a => a is not IManaAbility);
+        game.AddMana(game.Alice, "1");
+        (await game.ActivateAsync(game.Alice, animate)).Should().BeTrue();
+        await game.ResolveAsync();
+        inkmoth.HasEffectiveKeyword("Flying").Should().BeTrue();
+
+        Lose(game, inkmoth, untilEndOfTurn: true);
+
+        inkmoth.HasEffectiveKeyword("Flying").Should().BeFalse("the removal is later than the animation (CR 613.7)");
+        inkmoth.HasEffectiveKeyword("Infect").Should().BeFalse();
+        game.Services.Effects.Compute(inkmoth).Keywords.Should().BeEmpty("the full layer pass answers the same");
+        inkmoth.Abilities.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ANoncreatureThatLosesAllAbilities_HasNoPrintedKeyword()
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var ingot = await Enter(game, "Darksteel Ingot", copy: false);
+        ingot.HasEffectiveKeyword("Indestructible").Should().BeTrue();
+
+        var loses = Lose(game, ingot);
+
+        ingot.HasEffectiveKeyword("Indestructible").Should().BeFalse();
+        End(game, loses);
+        ingot.HasEffectiveKeyword("Indestructible").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ALandWhoseTypeIsSet_HasNoPrintedKeyword()
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var citadel = await Enter(game, "Darksteel Citadel", copy: false);
+        citadel.HasEffectiveKeyword("Indestructible").Should().BeTrue();
+
+        await game.EnterAsync(game.Alice, "Blood Moon");
+        await game.ResolveAsync();
+
+        citadel.HasEffectiveKeyword("Indestructible").Should().BeFalse("its rules text is gone (CR 305.7)");
+    }
+
     // ---- CR 305.7
 
     [Fact]

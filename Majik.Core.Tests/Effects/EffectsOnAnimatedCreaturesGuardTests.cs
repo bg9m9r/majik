@@ -197,7 +197,6 @@ public sealed class EffectsOnAnimatedCreaturesGuardTests(ITestOutputHelper outpu
         ["MagmaSprayFactory.cs"] = 1,
         ["MalakirRebirthFactory.cs"] = 1,
         ["MaulOfTheSkyclavesFactory.cs"] = 3,
-        ["MerfolkTricksterFactory.cs"] = 1,
         ["MimeoplasmReveredOneFactory.cs"] = 1,
         ["MostValuableSlayerFactory.cs"] = 1,
         ["MotherOfRunesFactory.cs"] = 1,
