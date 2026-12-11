@@ -86,7 +86,7 @@ public static class CephalidColiseumFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("U"),
-            canActivateCheck: () => !abilitySource.IsTapped,
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped),
             additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
 
         // ----------------------------------------------------------------

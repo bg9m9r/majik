@@ -129,9 +129,9 @@ public static class TwitchingDollFactory
                 source: doll,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
-                                        && !abilitySource.IsTapped,
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Puts a nest counter on it"), _ =>
+                canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield
+                                        && !abilitySource.IsTapped),
+                additionalCostPayer: ManaAbilityCosts.WithEffect("Puts a nest counter on it", _ =>
                 {
                     if (abilitySource.Zone != ZoneType.Battlefield) return;
                     CountersService.Add(abilitySource, CounterType.Nest, 1); // CR 122

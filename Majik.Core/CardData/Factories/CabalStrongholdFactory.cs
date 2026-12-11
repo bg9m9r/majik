@@ -99,10 +99,11 @@ public static class CabalStrongholdFactory
         land.AddAbility(new ManaAbility(
             source: land,
             controller: owner,
-            manaGenerator: () => BuildBlackMana(CountBasicSwamps(owner)),
-            canActivateCheck: () =>
+            manaGenerator: ManaRead.Battlefield(abilitySource, cards => CabalCoffersFactory.BuildBlackMana(
+                CountBasicSwampsOnBattlefield(cards))),
+            canActivateCheck: ManaRead.Cost(() =>
                 !abilitySource.IsTapped
-                && owner.ManaPool.CanPay(TapAdditionalCost),
+                && owner.ManaPool.CanPay(TapAdditionalCost)),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 
         return land;
@@ -119,8 +120,12 @@ public static class CabalStrongholdFactory
     public static int CountBasicSwamps(Player controller)
     {
         if (controller == null) return 0;
-        return controller.Zones.Battlefield.GetCards()
-            .OfType<Card>()
+        return CountBasicSwampsOnBattlefield(controller.Zones.Battlefield.GetCards());
+    }
+
+    internal static int CountBasicSwampsOnBattlefield(IEnumerable<ICard> cards)
+    {
+        return cards.OfType<Card>()
             .Count(c => c.HasType(CardType.Land)
                 && c.HasSubtype(CardSubtype.Swamp)
                 && c.HasSupertype(CardSupertype.Basic));

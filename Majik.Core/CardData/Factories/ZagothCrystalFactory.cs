@@ -82,7 +82,7 @@ public static class ZagothCrystalFactory
                 source: crystal,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(pip),
-                canActivateCheck: () => !abilitySource.IsTapped));
+                canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
         }
 
         // Cycling {2}. CR 702.32 — "{2}, Discard this card: Draw a card."

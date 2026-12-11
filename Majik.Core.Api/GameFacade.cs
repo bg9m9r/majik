@@ -1801,6 +1801,7 @@ public sealed partial class GameFacade : IDisposable
     // a face-down object the sender may not look at, by its face-down id only.
     private ICard? LookupCard(Guid id, Player sender)
     {
+        if (sender.ManaPaymentPermissions.FirstOrDefault(p => p.InstanceId == id) is { } permission) return permission;
         foreach (var player in Seats)
         {
             foreach (var zoneType in new[] { ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Library, ZoneType.Exile, ZoneType.Stack, ZoneType.Command })

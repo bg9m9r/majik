@@ -83,12 +83,12 @@ public static class ManaConfluenceFactory
                 source: land,
                 controller: owner,
                 manaGenerated: mana,
-                canActivateCheck: () =>
+                canActivateCheck: ManaRead.Cost(() =>
                 {
                     if (abilitySource.IsTapped) return false;
                     var controller = abilitySource.Controller ?? owner;
                     return Majik.Core.Rules.LifePayment.CanPay(controller, 1);
-                },
+                }),
                 additionalCostPayer: ManaAbilityCosts.PayLife(1)));
         }
 

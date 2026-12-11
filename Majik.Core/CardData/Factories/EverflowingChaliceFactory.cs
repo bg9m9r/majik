@@ -144,9 +144,9 @@ public static class EverflowingChaliceFactory
         chalice.AddAbility(new Abilities.ManaAbility(
             source: chalice,
             controller: owner,
-            manaGenerator: () => ChargeCounterMana(abilitySource),
-            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
-                                    && !abilitySource.IsTapped));
+            manaGenerator: Majik.Core.Abilities.ManaRead.Counters(abilitySource, CounterType.Charge, ChargeCounterMana),
+            canActivateCheck: Majik.Core.Abilities.ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield
+                                    && !abilitySource.IsTapped)));
 
         return chalice;
     }
@@ -156,9 +156,8 @@ public static class EverflowingChaliceFactory
     /// counter currently on it. Folds into the generic bucket via
     /// <see cref="ManaCost"/> (CR 107.4c). Zero counters = no mana.
     /// </summary>
-    private static ManaCost ChargeCounterMana(Permanent chalice)
+    private static ManaCost ChargeCounterMana(int n)
     {
-        var n = chalice.Counters.Count(CounterType.Charge);
         return n <= 0 ? ManaCost.Zero : ManaCost.Parse(new string('C', n));
     }
 

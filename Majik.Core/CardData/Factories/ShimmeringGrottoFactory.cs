@@ -102,9 +102,9 @@ public static class ShimmeringGrottoFactory
                 source: land,
                 controller: owner,
                 manaGenerated: mana,
-                canActivateCheck: () =>
+                canActivateCheck: ManaRead.Cost(() =>
                     !abilitySource.IsTapped &&
-                    (abilitySource.Controller ?? owner).ManaPool.CanPay(oneGeneric),
+                    (abilitySource.Controller ?? owner).ManaPool.CanPay(oneGeneric)),
                 additionalCostPayer: ManaAbilityCosts.PayMana(oneGeneric)));
         }
 

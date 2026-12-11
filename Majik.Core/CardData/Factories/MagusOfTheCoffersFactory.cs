@@ -95,12 +95,11 @@ public static class MagusOfTheCoffersFactory
         card.AddAbility(new ManaAbility(
             source: card,
             controller: owner,
-            manaGenerator: () =>
-                CabalCoffersFactory.BuildBlackMana(
-                    DefileFactory.CountSwamps(abilitySource.Controller ?? owner)),
-            canActivateCheck: () =>
+            manaGenerator: ManaRead.Battlefield(abilitySource, cards => CabalCoffersFactory.BuildBlackMana(
+                DefileFactory.CountSwampsOnBattlefield(cards))),
+            canActivateCheck: ManaRead.Cost(() =>
                 !abilitySource.IsTapped
-                && (abilitySource.Controller ?? owner).ManaPool.CanPay(TapAdditionalCost),
+                && (abilitySource.Controller ?? owner).ManaPool.CanPay(TapAdditionalCost)),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 
         return card;

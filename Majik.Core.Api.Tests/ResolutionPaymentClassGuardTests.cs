@@ -46,8 +46,9 @@ public sealed class ResolutionPaymentClassGuardTests
     /// <summary>A "may pay" sentence about casting is a cost of the cast
     /// (kicker, an alternative cost), and "as this land enters, you may pay
     /// 2 life" is a replacement effect's choice (CR 614.12): neither is a
-    /// payment during resolution.</summary>
-    private static readonly Regex CastCostSentence = new(@"additional|rather than|as you cast|as an additional cost|without paying|\bas [^.]*enters\b");
+    /// payment during resolution. A temporary permission used at mana-ability
+    /// timing likewise pays later, during the activation.</summary>
+    private static readonly Regex CastCostSentence = new(@"additional|rather than|as you cast|as an additional cost|without paying|\bas [^.]*enters\b|any time you could activate a mana ability");
 
     private const string ItsOwnCost = "a mana ability's or an activated ability's own cost, paid as it is activated";
     private const string CastCost = "a cost paid while casting a spell (CR 601.2g-h)";

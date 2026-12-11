@@ -100,7 +100,7 @@ public static class GoldhoundFactory
                 source: card,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
+                canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield),
                 additionalCostPayer: _ => Sacrifice(abilitySource)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 

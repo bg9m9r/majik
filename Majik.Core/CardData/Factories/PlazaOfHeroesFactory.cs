@@ -176,9 +176,7 @@ public static class PlazaOfHeroesFactory
             // tapped permanent).
             land.AddAbility(new ManaAbility(
                 land, owner, ManaCost.Parse(pip),
-                canActivateCheck: () =>
-                    !abilitySource.IsTapped
-                    && ColorAmongLegendaryPermanents(owner, gatedColor),
+                canActivateCheck: ManaRead.Battlefield(land, cards => ColorAmongLegendaryPermanents(cards, gatedColor)),
                 spendRestriction: null));
         }
 
@@ -234,12 +232,11 @@ public static class PlazaOfHeroesFactory
     /// <paramref name="controller"/> controls? Walks the controller's
     /// battlefield zone for legendary permanents and unions their colour sets.
     /// </summary>
-    private static bool ColorAmongLegendaryPermanents(Player controller, ManaColor color)
+    private static bool ColorAmongLegendaryPermanents(IEnumerable<ICard> cards, ManaColor color)
     {
-        foreach (var permanent in controller.Zones.Battlefield.GetCards().OfType<Permanent>())
+        foreach (var permanent in cards.OfType<Permanent>())
         {
             if (!permanent.HasSupertype(CardSupertype.Legendary)) continue;
-            if (!ReferenceEquals(permanent.Controller, controller)) continue;
             if (CardColors.GetColors(permanent).Contains(color)) return true;
         }
         return false;

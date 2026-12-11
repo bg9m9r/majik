@@ -94,7 +94,7 @@ public static class BarbarianRingFactory
             source: land,
             controller: owner,
             manaGenerated: mana,
-            canActivateCheck: () => !abilitySource.IsTapped,
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped),
             additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
 
         // ----------------------------------------------------------------

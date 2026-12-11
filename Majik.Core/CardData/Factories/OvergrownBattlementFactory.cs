@@ -112,19 +112,9 @@ public static class OvergrownBattlementFactory
         card.AddAbility(new ManaAbility(
             source: card,
             controller: owner,
-            manaGenerator: () =>
-            {
-                var controller = abilitySource.Controller ?? owner;
-                int defenderCount = controller.Zones.Battlefield.GetCards()
-                    .Creatures()
-                    .Count(CombatAbilities.HasDefender);
-
-                if (defenderCount <= 0) return ManaCost.Zero;
-
-                // Build "{G}{G}...{G}" with defenderCount green pips.
-                return ManaCost.Parse(string.Concat(Enumerable.Repeat("{G}", defenderCount)));
-            },
-            canActivateCheck: () => !abilitySource.IsTapped));
+            manaGenerator: ManaRead.Battlefield(abilitySource, cards =>
+                ManaCost.Parse(new string('G', cards.Creatures().Count(CombatAbilities.HasDefender)))),
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         return card;
     }

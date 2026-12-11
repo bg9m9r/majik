@@ -153,12 +153,12 @@ public static class AetherHubFactory
                 source: land,
                 controller: owner,
                 manaGenerated: mana,
-                canActivateCheck: () =>
+                canActivateCheck: ManaRead.Cost(() =>
                 {
                     if (abilitySource.IsTapped) return false;
                     var controller = abilitySource.Controller ?? owner;
                     return controller.EnergyCounters >= 1;
-                },
+                }),
                 additionalCostPayer: ManaAbilityCosts.PayEnergy(1)));
         }
 

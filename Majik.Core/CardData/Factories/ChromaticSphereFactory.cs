@@ -101,9 +101,9 @@ public static class ChromaticSphereFactory
                 source: sphere,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !abilitySource.IsTapped
+                canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped
                                         && abilitySource.Zone == ZoneType.Battlefield
-                                        && owner.ManaPool.CanPay(oneGeneric),
+                                        && owner.ManaPool.CanPay(oneGeneric)),
                 additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: oneGeneric), _ => SacrificeAndCantrip(abilitySource, owner))) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
