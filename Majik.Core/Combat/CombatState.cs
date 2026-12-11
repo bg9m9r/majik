@@ -66,10 +66,7 @@ public readonly record struct AttackTarget(Guid DefendingPlayer, ObjectRef? Perm
 /// <param name="Declared">True when it was declared as an attacker (CR 508.1);
 /// false when it was put onto the battlefield attacking, which is "attacking"
 /// but never "attacked" (CR 508.4).</param>
-public sealed record Attack(ObjectRef Attacker, AttackTarget Target, bool Declared)
-{
-    public int? Band { get; init; }
-}
+public sealed record Attack(ObjectRef Attacker, AttackTarget Target, bool Declared);
 
 /// <summary>One creature blocking one attacking creature (CR 509.1g, 509.4).</summary>
 /// <param name="Blocker">The blocking creature.</param>
@@ -120,8 +117,6 @@ public sealed class CombatState
         bool BlockersDeclared,
         bool CombatDamageDealt)
     {
-        public bool HasDeclaredBands { get; init; }
-
         public static readonly Data Empty = new(
             ImmutableList<Attack>.Empty,
             ImmutableList<Block>.Empty,
@@ -303,24 +298,6 @@ public sealed class CombatState
         return null;
     }
 
-    /// <summary>Whether any attack declaration in this combat used a band.</summary>
-    public bool HasDeclaredBands => _data.HasDeclaredBands;
-
-    internal ImmutableDictionary<ObjectRef, int> LiveBands() =>
-        LiveAttacks().Where(a => a.Record.Band is not null)
-            .ToImmutableDictionary(a => a.Record.Attacker, a => a.Record.Band!.Value);
-
-    /// <summary>Whether two distinct attackers are still members of the same declared band (CR 702.22e-f).</summary>
-    internal bool AreBandmates(Permanent source, Permanent candidate) =>
-        source.Ref != candidate.Ref && AttackOf(source)?.Band is { } band && AttackOf(candidate)?.Band == band;
-
-    /// <summary>CR 702.22e-f — the other live members of this attacker's declared band.</summary>
-    public IReadOnlyList<Permanent> BandmatesOf(Permanent attacker) =>
-        AttackOf(attacker)?.Band is { } band
-            ? LiveAttacks().Where(a => a.Record.Band == band && a.Record.Attacker != attacker.Ref)
-                .Select(a => a.Creature).ToArray()
-            : [];
-
     /// <summary>
     /// CR 508.1b — the player, planeswalker or battle
     /// <paramref name="creature"/> is attacking. Null when it is not attacking,
@@ -436,7 +413,7 @@ public sealed class CombatState
                 ?? throw new ArgumentException(
                     $"{attack.Attacker.Name} is declared attacking something that is neither a player nor a permanent (CR 506.3).",
                     nameof(declared));
-            AddAttack(attack.Attacker, target, declared: true, attack.Band);
+            AddAttack(attack.Attacker, target, declared: true);
             attack.Attacker.NoteAttackedOnTurn(Game.TurnNumber);
         }
     }
@@ -447,17 +424,16 @@ public sealed class CombatState
     internal void PutAttacking(Permanent creature, AttackTarget target) =>
         AddAttack(creature, target, declared: false);
 
-    private void AddAttack(Permanent creature, AttackTarget target, bool declared, int? band = null)
+    private void AddAttack(Permanent creature, AttackTarget target, bool declared)
     {
         ArgumentNullException.ThrowIfNull(creature);
         var data = _data;
         var self = creature.Ref;
         if (data.Attacks.Any(a => a.Attacker == self)) return;
-        var attack = new Attack(self, target, declared) { Band = band };
+        var attack = new Attack(self, target, declared);
         _data = data with
         {
             Attacks = data.Attacks.Add(attack),
-            HasDeclaredBands = data.HasDeclaredBands || band is not null,
             EverAttacking = data.EverAttacking.SetItem(self, attack),
         };
     }
@@ -469,21 +445,12 @@ public sealed class CombatState
     {
         ArgumentNullException.ThrowIfNull(declared);
         var added = new List<(Permanent Blocker, Permanent Attacker)>();
-        var declarations = declared as IReadOnlyList<Majik.Core.Players.Agents.BlockerDeclaration> ?? declared.ToList();
-        foreach (var block in declarations)
-            Add(block.Blocker, block.Attacker, declared: true);
-        if (HasDeclaredBands)
-            foreach (var block in declarations)
-                foreach (var bandmate in BandmatesOf(block.Attacker))
-                    Add(block.Blocker, bandmate, declared: false);
+        foreach (var block in declared)
+            if (AddBlock(block.Blocker, block.Attacker, declared: true))
+                added.Add((block.Blocker, block.Attacker));
         _data = _data with { BlockersDeclared = true };
         foreach (var (blocker, attacker) in added)
             Flanking.OnBlocked(Game.Services.Triggers, attacker, blocker);
-
-        void Add(Permanent blocker, Permanent attacker, bool declared)
-        {
-            if (AddBlock(blocker, attacker, declared)) added.Add((blocker, attacker));
-        }
     }
 
     /// <summary>CR 509.4 — <paramref name="blocker"/>, just put onto the
@@ -491,12 +458,8 @@ public sealed class CombatState
     /// a blocked creature from now on (CR 509.1h). It was never declared.</summary>
     internal void PutBlocking(Permanent blocker, Permanent attacker)
     {
-        var added = new List<Permanent>();
-        if (AddBlock(blocker, attacker, declared: false)) added.Add(attacker);
-        foreach (var bandmate in BandmatesOf(attacker))
-            if (AddBlock(blocker, bandmate, declared: false)) added.Add(bandmate);
-        foreach (var blocked in added)
-            Flanking.OnBlocked(Game.Services.Triggers, blocked, blocker);
+        if (AddBlock(blocker, attacker, declared: false))
+            Flanking.OnBlocked(Game.Services.Triggers, attacker, blocker);
     }
 
     private bool AddBlock(Permanent blocker, Permanent attacker, bool declared)
@@ -513,14 +476,6 @@ public sealed class CombatState
             EverBlocking = data.EverBlocking.Add(block.Blocker),
         };
         return true;
-    }
-
-    /// <summary>CR 509.1h, 702.22i — an effect makes this attacker and its band blocked,
-    /// without making any creature a blocker.</summary>
-    public void MakeBlocked(Permanent attacker)
-    {
-        if (!IsUnblocked(attacker)) return;
-        _data = _data with { Blocked = _data.Blocked.Add(attacker.Ref).Union(BandmatesOf(attacker).Select(a => a.Ref)) };
     }
 
     /// <summary>CR 510.2 — this combat's damage has been dealt.</summary>

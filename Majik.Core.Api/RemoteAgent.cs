@@ -1742,11 +1742,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                     defenders.Select(d => d is Player pl ? pl.Id : StateSnapshotter.IdFor((ICard)d, _player)).ToList(),
                     mustAttack.Contains(p),
                     Majik.Core.Combat.CombatDeclarationRules.HasMarker(p, Majik.Core.Combat.CombatDeclarationRules.CantAttackAloneKeyword),
-                    defenders.Select(d => request.RequirementsObeyed(p, d)).ToList())
-                {
-                    HasBanding = Majik.Core.Combat.Banding.HasBanding(p),
-                    BandsWithOther = Majik.Core.Combat.Banding.Qualities(p),
-                };
+                    defenders.Select(d => request.RequirementsObeyed(p, d)).ToList());
             }).ToList(),
             RequirementsToObey: request.RequirementsToObey);
         // A context with no opponent (a caller outside a game) has nothing to
@@ -1838,7 +1834,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             }
 
             var defender = ResolveDefender(dto.DefenderId);
-            decls.Add(new AttackerDeclaration((Permanent)card, defender) { Band = dto.Band });
+            decls.Add(new AttackerDeclaration((Permanent)card, defender));
         }
         return Checked(new CombatPlan(decls));
     }

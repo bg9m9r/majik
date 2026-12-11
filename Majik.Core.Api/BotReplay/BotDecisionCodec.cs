@@ -122,7 +122,7 @@ public static partial class BotDecisionCodec
 
     public static BotDecisionPayload EncodeAttackers(CombatPlan plan)
         => new AttackersPayload(plan.Attackers
-            .Select(a => new AttackerPair(a.Attacker.InstanceId, EncodeRef(a.DefendingPlayerOrPlaneswalker)) { Band = a.Band })
+            .Select(a => new AttackerPair(a.Attacker.InstanceId, EncodeRef(a.DefendingPlayerOrPlaneswalker)))
             .ToList());
 
     public static BotDecisionPayload EncodeBlockers(BlockPlan plan)
@@ -256,7 +256,7 @@ public static partial class BotDecisionCodec
         => new(Expect<AttackersPayload>(payload).Attackers
             .Select(a => new AttackerDeclaration(
                 (Permanent)ResolveFrom(eligibleAttackers, a.AttackerId, "eligible attackers"),
-                DecodeRef(a.Defender, ctx)) { Band = a.Band })
+                DecodeRef(a.Defender, ctx)))
             .ToList());
 
     public static BlockPlan DecodeBlockers(

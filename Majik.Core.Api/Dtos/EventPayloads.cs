@@ -268,11 +268,7 @@ public sealed record DeclaredAttackerPayload(
     Guid AttackerId,
     string AttackerName,
     Guid? DefendingPlayerId,
-    Guid? DefendingPermanentId)
-{
-    /// <summary>The declared band within this combat (CR 702.22c).</summary>
-    public int? Band { get; init; }
-}
+    Guid? DefendingPermanentId);
 
 /// <summary>CR 508.8 — attackers declared (the whole declaration at once).</summary>
 public sealed record AttackersDeclaredPayload(

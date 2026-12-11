@@ -208,7 +208,6 @@ public sealed class CharacteristicSetGuardTests
         { "token", ObjectFilter.Token, (int)(CharacteristicSet.None) },
         { "tapped", ObjectFilter.Tapped, (int)(CharacteristicSet.None) },
         { "attacking", ObjectFilter.Attacking, (int)(CharacteristicSet.None) },
-        { "banded with the source", ObjectFilter.BandedWithSource, (int)CharacteristicSet.None },
         { "attacking alone", new ObjectFilter.IsAttackingAlone(), (int)CharacteristicSet.None },
         { "blocking the source", new ObjectFilter.BlocksSource(), (int)CharacteristicSet.None },
         { "commander", new ObjectFilter.IsCommander(), (int)CharacteristicSet.None },

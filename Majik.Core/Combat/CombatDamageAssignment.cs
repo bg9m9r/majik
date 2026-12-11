@@ -35,11 +35,9 @@ public sealed record CombatDamageChoice(
     IReadOnlyList<CombatDamageRecipient> Recipients,
     bool Trample)
 {
-    /// <summary>The seat assigning damage when banding overrides its source's controller (CR 702.22j-k).</summary>
-    public Player? AssigningPlayer { get; init; }
-
     internal IReadOnlyList<int>? SuggestedDivision { get; init; }
     internal string? PromptNote { get; init; }
+    internal Func<IReadOnlyList<int>, bool>? KeepsStepLegal { get; init; }
 }
 
 /// <summary>Asks a creature's controller for a division (one amount per
@@ -62,8 +60,7 @@ public delegate Task<IReadOnlyList<int>> CombatDamageChooser(CombatDamageChoice 
 /// (CR 510.1c, 510.1d). Only trample constrains the division: lethal to every
 /// blocker before any reaches the player, planeswalker or battle (CR 702.19b).
 /// Attackers' divisions come first, then blockers' in defending-seat order
-/// (CR 510.1, 802.5). Banding can give the choice to the seat receiving the
-/// damage (CR 702.22j-k). Each source uses the same decision. Trample
+/// (CR 510.1, 802.5). Each source uses the same decision. Trample
 /// considers the whole assignment before any damage is dealt (CR 510.1e,
 /// 702.19b), including deathtouch damage from other sources (CR 702.2c).
 /// </para>
@@ -95,16 +92,20 @@ public static class CombatDamageAssignment
         CombatDamageChooser? defendingPlayerChooses = null,
         CancellationToken ct = default,
         IReadOnlyList<Player>? defendingPlayers = null,
-        Func<Permanent, Player?>? defendingPlayerOf = null,
         CombatState? combat = null)
     {
         Dictionary<Permanent, List<Permanent>>? blocked = null;
         List<Permanent>? blockerOrder = null;
         var sharedBlocker = false;
-        var attacksOnPermanents = 0;
+        Permanent? attackedWalker = null;
+        var multipleWalkerAttacks = false;
         foreach (var a in attackers)
         {
-            if (a.Defending is Permanent { IsBattle: false }) attacksOnPermanents++;
+            if (a.Defending is Permanent { IsBattle: false } walker)
+            {
+                multipleWalkerAttacks |= attackedWalker is not null;
+                attackedWalker = walker;
+            }
             for (var i = 0; i < a.Blockers.Count; i++)
             {
                 var b = a.Blockers[i];
@@ -124,7 +125,10 @@ public static class CombatDamageAssignment
 
         // Only shared recipients require keeping earlier divisions and looking
         // ahead at later sources (CR 510.1e, 702.19b-c).
-        var choices = sharedBlocker || attacksOnPermanents > 1 ? new List<PendingDivision>() : null;
+        // A planeswalker creature can block an attacker while another attacks it.
+        var sharedRecipient = sharedBlocker || multipleWalkerAttacks
+            || (attackedWalker is not null && blocked?.ContainsKey(attackedWalker) == true);
+        var choices = sharedRecipient ? new List<PendingDivision>() : null;
         var result = new List<AssignedCombatDamage>(attackers.Count + (blockerOrder?.Count ?? 0));
 
         // CR 510.1: the active player announces each attacker's division first.
@@ -154,23 +158,12 @@ public static class CombatDamageAssignment
                 continue;
             }
             if (AttackerChoice(a, attacked, power, trample, spill) is not { } choice) continue;
-            var chooser = attackingPlayerChooses;
-            if (a.Blockers.Count > 0
-                && (HasChoice(choice) || choices != null && choice.Trample && choice.Recipients.Count > 1)
-                && Banding.AssignsIncomingDamage(a.Blockers))
-            {
-                var defender = combat?.DefendingPlayerOf(attacker)
-                    ?? defendingPlayerOf?.Invoke(attacker) ?? a.Blockers[0].Controller;
-                choice = choice with { AssigningPlayer = defender };
-                chooser = defendingPlayerChooses;
-            }
-
             if (choices is not null)
-                choices.Add(new(choice, chooser));
+                choices.Add(new(choice, attackingPlayerChooses));
             else if (choice.Recipients.Count == 1)
                 result.Add(new(attacker, choice.Recipients[0].Target, choice.Total));
             else
-                AddAssignments(result, choice, await DivideAsync(choice, chooser, ct).ConfigureAwait(false));
+                AddAssignments(result, choice, await DivideAsync(choice, attackingPlayerChooses, ct).ConfigureAwait(false));
         }
 
         // CR 510.1d and 802.5: each defending seat assigns its blockers in APNAP order.
@@ -188,17 +181,12 @@ public static class CombatDamageAssignment
                 result.Add(new(b, targets[0], power));
                 continue;
             }
-            var active = targets.Count > 1 && Banding.AssignsIncomingDamage(targets) ? targets[0].Controller : null;
             var choice = new CombatDamageChoice(b, power,
-                targets.Select(t => new CombatDamageRecipient(t, Lethal(b, t))).ToList(), Trample: false)
-            {
-                AssigningPlayer = active,
-            };
-            var chooser = active is null ? defendingPlayerChooses : attackingPlayerChooses;
+                targets.Select(t => new CombatDamageRecipient(t, Lethal(b, t))).ToList(), Trample: false);
             if (choices is null)
-                AddAssignments(result, choice, await DivideAsync(choice, chooser, ct).ConfigureAwait(false));
+                AddAssignments(result, choice, await DivideAsync(choice, defendingPlayerChooses, ct).ConfigureAwait(false));
             else
-                choices.Add(new(choice, chooser));
+                choices.Add(new(choice, defendingPlayerChooses));
         }
 
         return choices is null ? result : await PlayDivisionsAsync(choices, ct).ConfigureAwait(false);
@@ -211,14 +199,16 @@ public static class CombatDamageAssignment
     {
         var amounts = new IReadOnlyList<int>?[choices.Count];
         for (var i = 0; i < choices.Count; i++)
-            amounts[i] = await AskDivisionAsync(choices, amounts, i, conditional: true, retry: false, ct).ConfigureAwait(false);
+            amounts[i] = await AskDivisionAsync(choices, amounts, i, conditional: true, note: null, ct).ConfigureAwait(false);
 
         // CR 510.1e — if the completed assignment falls short of lethal,
         // reopen the choices of the player who made the invalid assignment.
         // Other seats' choices still count toward the blockers' damage.
         var retries = new Dictionary<Guid, int>();
-        while (InvalidTrample(choices, amounts) is int invalid)
+        var proposed = new SortedDictionary<int, string>();
+        while (InvalidTrample(choices, amounts) is { } problem)
         {
+            var (invalid, note) = problem;
             var player = AssigningSeat(choices[invalid].Choice);
             var attempts = retries.GetValueOrDefault(player);
             if (attempts < 2)
@@ -229,13 +219,13 @@ public static class CombatDamageAssignment
                 foreach (var i in reopen) amounts[i] = null;
                 foreach (var i in reopen)
                     amounts[i] = await AskDivisionAsync(choices, amounts, i,
-                        conditional: attempts == 0, retry: true, ct).ConfigureAwait(false);
+                        conditional: true, note, ct).ConfigureAwait(false);
             }
             else
             {
-                // The seat's revised assignment still depended on damage
-                // that was not assigned. Put this source's damage on a
-                // blocker so that it cannot spill or need another revision.
+                // Assigning all damage to the first recipient stops this
+                // source from spilling. Each source can need this at most once.
+                proposed.Add(invalid, note);
                 var choice = choices[invalid].Choice;
                 var fallback = new int[choice.Recipients.Count];
                 fallback[0] = choice.Total;
@@ -243,8 +233,29 @@ public static class CombatDamageAssignment
             }
         }
 
+        // Offer each changed split once the proposed step is legal. A correction
+        // has to preserve the rest of that step, so it cannot trigger another round.
+        foreach (var (index, note) in proposed)
+        {
+            var suggested = amounts[index]!;
+            var choice = WithOtherDamage(choices, amounts, index, includePossible: false) with
+            {
+                SuggestedDivision = suggested,
+                PromptNote = $"{note} Confirm or correct the suggested division.",
+                KeepsStepLegal = KeepsStepLegal,
+            };
+            amounts[index] = await DivideAsync(choice, choices[index].Chooser, ct).ConfigureAwait(false);
+
+            bool KeepsStepLegal(IReadOnlyList<int> answer)
+            {
+                amounts[index] = answer;
+                try { return InvalidTrample(choices, amounts) is null; }
+                finally { amounts[index] = suggested; }
+            }
+        }
+
         static Guid AssigningSeat(CombatDamageChoice choice) =>
-            (choice.AssigningPlayer ?? choice.Source.Controller)?.Id ?? Guid.Empty;
+            choice.Source.Controller?.Id ?? Guid.Empty;
 
         var result = new List<AssignedCombatDamage>();
         for (var i = 0; i < choices.Count; i++)
@@ -261,10 +272,9 @@ public static class CombatDamageAssignment
 
     private static async Task<IReadOnlyList<int>> AskDivisionAsync(
         IReadOnlyList<PendingDivision> choices, IReadOnlyList<int>?[] amounts, int index,
-        bool conditional, bool retry, CancellationToken ct)
+        bool conditional, string? note, CancellationToken ct)
     {
         var (choice, chooser) = choices[index];
-        var note = retry ? "Revise the combat damage assignments. A blocker or planeswalker was assigned too little damage." : null;
         if (choice.Trample && choice.Recipients.Count > 1)
         {
             var certain = WithOtherDamage(choices, amounts, index, includePossible: false);
@@ -284,7 +294,7 @@ public static class CombatDamageAssignment
         return await DivideAsync(note is null ? choice : choice with { PromptNote = note }, chooser, ct).ConfigureAwait(false);
     }
 
-    private static int? InvalidTrample(
+    private static (int Index, string Note)? InvalidTrample(
         IReadOnlyList<PendingDivision> choices, IReadOnlyList<int>?[] amounts)
     {
         for (var i = 0; i < choices.Count; i++)
@@ -292,7 +302,7 @@ public static class CombatDamageAssignment
             var choice = choices[i].Choice;
             if (!choice.Trample || choice.Recipients.Count < 2) continue;
             var exact = WithOtherDamage(choices, amounts, i, includePossible: false);
-            if (!IsLegal(exact, amounts[i])) return i;
+            if (!IsLegal(exact, amounts[i], out var reason)) return (i, $"Revise the combat damage assignments. {reason}");
         }
         return null;
     }
@@ -409,8 +419,12 @@ public static class CombatDamageAssignment
 
     /// <summary>CR 510.1c-e, 702.19b-c: combat damage must meet the blocker
     /// and loyalty requirements before it can be assigned past them.</summary>
-    public static bool IsLegal(CombatDamageChoice choice, IReadOnlyList<int>? division)
+    public static bool IsLegal(CombatDamageChoice choice, IReadOnlyList<int>? division) =>
+        IsLegal(choice, division, out _);
+
+    private static bool IsLegal(CombatDamageChoice choice, IReadOnlyList<int>? division, out string? reason)
     {
+        reason = null;
         if (division is null || division.Count != choice.Recipients.Count) return false;
         long total = 0;
         var blockersLethal = true;
@@ -426,10 +440,14 @@ public static class CombatDamageAssignment
             if (recipient.Lethal is { } lethal)
                 blockersLethal &= amount >= lethal;
             else if (amount > 0 && (!blockersLethal || !loyaltyCovered))
+            {
+                reason = !blockersLethal ? "A blocker is short of lethal damage."
+                    : "The attacked planeswalker was assigned less damage than its loyalty.";
                 return false;
+            }
             if (recipient.Loyalty is { } loyalty) loyaltyCovered = amount >= loyalty;
         }
-        return total == choice.Total;
+        return total == choice.Total && (choice.KeepsStepLegal?.Invoke(division) ?? true);
     }
 
     /// <summary>
@@ -444,13 +462,6 @@ public static class CombatDamageAssignment
         var n = choice.Recipients.Count;
         var division = new int[n];
         if (n == 0) return division;
-        // CR 702.22j â€” when the defending seat divides the attacker's damage,
-        // its default assigns the whole amount to a blocker and stops trample.
-        if (choice is { Trample: true, AssigningPlayer: not null } && choice.Recipients[0].Lethal is not null)
-        {
-            division[0] = choice.Total;
-            return division;
-        }
         var remaining = choice.Total;
         var lastCreature = -1;
         for (var i = 0; i < n; i++)
@@ -489,9 +500,10 @@ public static class CombatDamageAssignment
     private static async Task<IReadOnlyList<int>> DivideAsync(
         CombatDamageChoice choice, CombatDamageChooser? chooser, CancellationToken ct)
     {
-        if (chooser is not null && HasChoice(choice))
+        if (chooser is not null && (HasChoice(choice) || choice.KeepsStepLegal is not null))
         {
-            return await chooser(choice, ct).ConfigureAwait(false);
+            var answer = await chooser(choice, ct).ConfigureAwait(false);
+            if (choice.KeepsStepLegal is null || IsLegal(choice, answer)) return answer;
         }
         return DefaultDivision(choice);
     }

@@ -519,26 +519,10 @@ public abstract record AbilityChange
         {
             var keyword = Keyword;
             var kept = row.Abilities.RemoveAll(a =>
-                a.Def is AbilityDef.Keyword k && BandingKeywords.RemovalMatches(keyword, k.Name));
+                a.Def is AbilityDef.Keyword k && string.Equals(k.Name, keyword, StringComparison.OrdinalIgnoreCase));
             return kept.Length == row.Abilities.Length ? row : row with { Abilities = kept };
         }
     }
-}
-
-internal static class BandingKeywords
-{
-    internal const string Ordinary = "Banding";
-    private const string Qualified = "Bands with other";
-    internal const string QualifiedPrefix = Qualified + " ";
-
-    internal static bool IsQualified(string keyword) =>
-        keyword.StartsWith(QualifiedPrefix, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>CR 702.22b — losing banding also takes away every "bands with other" ability.</summary>
-    internal static bool RemovalMatches(string removed, string ability) =>
-        string.Equals(removed, ability, StringComparison.OrdinalIgnoreCase)
-        || (string.Equals(removed, Ordinary, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(removed, Qualified, StringComparison.OrdinalIgnoreCase)) && IsQualified(ability);
 }
 
 /// <summary>What an effect of CR 613.11 changes about the rules. Which objects it

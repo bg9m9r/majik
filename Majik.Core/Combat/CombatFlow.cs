@@ -282,7 +282,7 @@ public sealed class CombatFlow
             Majik.Core.Decisions.AgentDecisions.Of(agents[combat.AttackingPlayer]), _ => combat.AttackingPlayer, ctx);
         CombatDamageChooser defendingChooses = (choice, c) =>
         {
-            var controller = choice.AssigningPlayer ?? choice.Source.Controller!;
+            var controller = choice.Source.Controller!;
             return CombatDamageAssignment.Asking(
                 Majik.Core.Decisions.AgentDecisions.Of(agents[controller]), _ => controller, ctx)(choice, c);
         };

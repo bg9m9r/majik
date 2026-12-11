@@ -89,15 +89,15 @@ public sealed class DeclarationStagesGuardTests
     }
 
     [Fact]
-    public void Factories_DoNotWireTheirOwnBandingOrFlankingMechanics()
+    public void Factories_DoNotWireTheirOwnFlankingMechanic()
     {
         var factories = Path.Combine(RepoRoot(), "Majik.Core", "CardData", "Factories");
         var ownKeywordMechanic = new Regex(
-            """KeywordName\s*=\s*(?:"Flanking"|(?:\w+\.)*Flanking\.Keyword)|\bBanding\.(?:Legal|AssignsIncomingDamage)\(""");
+            """KeywordName\s*=\s*(?:"Flanking"|(?:\w+\.)*Flanking\.Keyword)""");
         Directory.EnumerateFiles(factories, "*.cs", SearchOption.AllDirectories)
             .Where(file => ownKeywordMechanic.IsMatch(File.ReadAllText(file)))
             .Select(Path.GetFileName)
-            .Should().BeEmpty("CR 702.22 and 702.25 are combat rules shared by printed and granted abilities");
+            .Should().BeEmpty("CR 702.25 is a combat rule shared by printed and granted abilities");
     }
 
     private static string RepoRoot([CallerFilePath] string here = "") =>

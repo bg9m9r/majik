@@ -37,13 +37,6 @@ public sealed class BoardState
 
     public ImmutableArray<BoardPlayer> Players { get; }
 
-    // CR 702.22e-f: the live bands, captured only for combats that used them.
-    internal ImmutableDictionary<ObjectRef, int>? CombatBands { get; init; }
-
-    internal bool AreBandmates(ObjectRef source, ObjectRef candidate) =>
-        source != candidate && CombatBands is { } bands
-        && bands.TryGetValue(source, out var band) && bands.TryGetValue(candidate, out var other) && band == other;
-
     /// <summary>CR 102.1 — whose turn it is; null before the first turn.</summary>
     public PlayerRef? ActivePlayer { get; init; }
 

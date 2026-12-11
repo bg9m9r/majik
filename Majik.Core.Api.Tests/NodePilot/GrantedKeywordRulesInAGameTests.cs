@@ -16,8 +16,8 @@ namespace Majik.Core.Api.Tests.NodePilot;
 /// L11 (majik#5382): every keyword the <c>keyword.granted</c> reader accepts is
 /// proved as a keyword an effect gives (CR 702.1, 613.1f): a vanilla creature is
 /// given it until end of turn by the engine's own grant, and the keyword's rule
-/// (CR 702) is seen in a real combat or a real targeting check. The banding and
-/// flanking rules have their own games in <see cref="BandingAndFlankingInAGameTests"/>.
+/// (CR 702) is seen in a real combat or a real targeting check. Flanking has its own games in
+/// <see cref="FlankingInAGameTests"/>.
 /// </summary>
 [Trait("Category", "DeckCardBehaviour")]
 [Trait("Category", "Guard")]

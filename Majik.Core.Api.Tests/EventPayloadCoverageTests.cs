@@ -90,8 +90,6 @@ public class EventPayloadCoverageTests
         // Internal inputs to card triggers. Public moves and snapshots convey the resulting state.
         nameof(RoomDoorUnlocked),
         nameof(CreaturesHitPlayer),
-        // Internal input to the trigger manager; the combat payloads carry the block relationships.
-        nameof(Majik.Core.Combat.AttackerBlockedByCreature),
         // CR 310.11b — counters taken off a permanent; the snapshot has the counts left.
         "CountersRemovedEvent",
         // #4603 — a refused cast (CR 732.1): the player is told through

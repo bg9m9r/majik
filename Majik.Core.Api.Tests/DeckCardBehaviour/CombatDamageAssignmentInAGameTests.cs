@@ -13,7 +13,7 @@ using Xunit;
 namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 
 /// <summary>
-/// #4125 — combat damage in real games (CR 510.1, 510.2). A blocked creature
+/// #4125 ï¿½ combat damage in real games (CR 510.1, 510.2). A blocked creature
 /// assigns all its combat damage among the creatures blocking it: a lone
 /// blocker gets all of it, not just lethal damage. All combat damage in a
 /// step is assigned first and dealt at once, so a blocker's damage is its
@@ -99,13 +99,11 @@ public sealed class CombatDamageAssignmentInAGameTests
     }
 
     [Theory]
-    [InlineData(false, false, 0, 1, false)]
-    [InlineData(true, false, 0, 1, false)]
-    [InlineData(false, false, 1, 0, false)]
-    [InlineData(true, true, 0, 0, false)]
-    [InlineData(true, false, 0, 1, true)]
+    [InlineData(false, 0, 1)]
+    [InlineData(false, 1, 0)]
+    [InlineData(true, 0, 0)]
     public async Task Trample_CreditsMarkedAndSimultaneouslyAssignedDamage_CR702_19b(
-        bool banded, bool otherHasDeathtouch, int marked, int tramplerToBlocker, bool defendingSeatAssigns)
+        bool otherHasDeathtouch, int marked, int tramplerToBlocker)
     {
         var table = LiveTable.Create(new Seat(Battlefield: ["Craw Wurm", "Grizzly Bears"]),
             new Seat(Battlefield: ["Knight of Sorrows"]));
@@ -115,23 +113,19 @@ public sealed class CombatDamageAssignmentInAGameTests
         using (table.Alice.Game!.EnterScope())
         {
             EffectDef.GrantKeywords.GrantTo(wurm, "trample");
-            if (banded) EffectDef.GrantKeywords.GrantTo(wurm, "banding");
+
             if (otherHasDeathtouch) EffectDef.GrantKeywords.GrantTo(bears, "deathtouch");
-            if (defendingSeatAssigns) EffectDef.GrantKeywords.GrantTo(guard, "banding");
+
             guard.MarkDamage(marked);
         }
 
         table.AttackAnswer = p => p.PlayerId == table.Alice.Id ? new DeclareAttackersCommand([
-            new(wurm.InstanceId, table.Bob.Id) { Band = banded ? 1 : null },
-            new(bears.InstanceId, table.Bob.Id) { Band = banded ? 1 : null },
+            new(wurm.InstanceId, table.Bob.Id),
+            new(bears.InstanceId, table.Bob.Id),
         ]) : null;
         table.Blocks.Add((guard.InstanceId, wurm.InstanceId));
-        if (!banded)
-        {
-            // The Knight can block an additional creature. Set up its second block
-            // before playing out damage since declare-blockers currently offers one per creature.
-            table.Facade.EventBus.Subscribe<BlockersDeclaredEvent>(_ => LiveAttack.Block(guard, bears));
-        }
+        // #5571: arrange the Knight's additional block after the declaration.
+        table.Facade.EventBus.Subscribe<BlockersDeclaredEvent>(_ => LiveAttack.Block(guard, bears));
 
         var asked = new List<PromptDto>();
         table.DivisionAnswer = p => p.DamageDivisionView is { SourceCardName: "Craw Wurm" }
@@ -141,11 +135,11 @@ public sealed class CombatDamageAssignmentInAGameTests
 
         table.Problems.Should().BeEmpty();
         var prompt = asked.Should().ContainSingle().Which;
-        prompt.PlayerId.Should().Be((defendingSeatAssigns ? table.Bob : table.Alice).Id);
+        prompt.PlayerId.Should().Be(table.Alice.Id);
         var view = prompt.DamageDivisionView!;
         view.Targets.Single(t => t.TargetId == guard.InstanceId).LethalDamage.Should().Be(tramplerToBlocker);
         view.Targets.Single(t => t.TargetId == table.Bob.Id).SuggestedAmount
-            .Should().Be(defendingSeatAssigns ? 0 : 6 - tramplerToBlocker);
+            .Should().Be(6 - tramplerToBlocker);
         table.Bob.LifeTotal.Should().Be(14 + tramplerToBlocker);
     }
 
@@ -199,26 +193,26 @@ public sealed class CombatDamageAssignmentInAGameTests
         var table = LiveTable.Create(new Seat(Battlefield: ["Craw Wurm", "Grizzly Bears"]),
             new Seat(Battlefield: ["Knight of Sorrows", "Memnite"]));
         var wurm = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Craw Wurm");
-        var bears = table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
-        var knight = table.In(table.Bob, ZoneType.Battlefield, "Knight of Sorrows");
+        var bears = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var knight = (Permanent)table.In(table.Bob, ZoneType.Battlefield, "Knight of Sorrows");
         var memnite = table.In(table.Bob, ZoneType.Battlefield, "Memnite");
         using (table.Alice.Game!.EnterScope())
         {
             EffectDef.GrantKeywords.GrantTo(wurm, "trample");
-            EffectDef.GrantKeywords.GrantTo(wurm, "banding");
         }
         table.AttackAnswer = p => p.PlayerId == table.Alice.Id ? new DeclareAttackersCommand([
-            new(wurm.InstanceId, table.Bob.Id) { Band = 1 },
-            new(bears.InstanceId, table.Bob.Id) { Band = 1 },
+            new(wurm.InstanceId, table.Bob.Id),
+            new(bears.InstanceId, table.Bob.Id),
         ]) : null;
         table.Blocks.Add((knight.InstanceId, wurm.InstanceId));
-        table.Blocks.Add((memnite.InstanceId, wurm.InstanceId));
+        table.Blocks.Add((memnite.InstanceId, bears.InstanceId));
+        table.Facade.EventBus.Subscribe<BlockersDeclaredEvent>(_ => LiveAttack.Block(knight, bears));
         var wurmPrompts = new List<PromptDto>();
         var bearsPrompts = new List<PromptDto>();
         table.DivisionAnswer = p => p.DamageDivisionView?.SourceCardName switch
         {
             "Craw Wurm" when wurmPrompts.Count == 0
-                => Divide(wurmPrompts, ("Knight of Sorrows", 1), ("Memnite", 1), ("Bob", 4))(p),
+                => Divide(wurmPrompts, ("Knight of Sorrows", 1), ("Bob", 5))(p),
             "Craw Wurm" => Divide(wurmPrompts, ("Knight of Sorrows", 3), ("Bob", 3))(p),
             "Grizzly Bears" => Divide(bearsPrompts, ("Memnite", 2))(p),
             _ => null,
@@ -229,9 +223,63 @@ public sealed class CombatDamageAssignmentInAGameTests
         table.Problems.Should().BeEmpty();
         bearsPrompts.Should().HaveCount(2, "CR 510.1e reopens the player's entire assignment");
         wurmPrompts.Should().HaveCount(2);
-        wurmPrompts[1].Label.Should().Contain("Revise");
+        wurmPrompts[1].Label.Should().Contain("short of lethal damage");
         bearsPrompts[1].Label.Should().Contain("Revise");
         table.Bob.LifeTotal.Should().Be(17);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Trample_TheFinalRevisionPreservesCoordinatedChoicesOrOffersTheFix(bool assignsLethal)
+    {
+        var table = LiveTable.Create(new Seat(Battlefield: ["Memnite", "Hill Giant"]),
+            new Seat(Battlefield: ["Knight of Sorrows", "Grizzly Bears"]));
+        var trampler = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Memnite");
+        var giant = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Hill Giant");
+        var knight = (Permanent)table.In(table.Bob, ZoneType.Battlefield, "Knight of Sorrows");
+        var bears = table.In(table.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        using (table.Alice.Game!.EnterScope())
+            EffectDef.GrantKeywords.GrantTo(trampler, "trample");
+        table.Attack.Add(trampler.InstanceId);
+        table.Attack.Add(giant.InstanceId);
+        table.Blocks.Add((knight.InstanceId, trampler.InstanceId));
+        table.Blocks.Add((bears.InstanceId, giant.InstanceId));
+        table.Facade.EventBus.Subscribe<BlockersDeclaredEvent>(_ => LiveAttack.Block(knight, giant));
+        var damageDealt = false;
+        table.Facade.EventBus.Subscribe<CombatDamageDealtEvent>(_ => damageDealt = true);
+
+        var tramplerPrompts = new List<PromptDto>();
+        var giantPrompts = new List<PromptDto>();
+        table.DivisionAnswer = p =>
+        {
+            if (p.DamageDivisionView is not { Combat: true } view) return null;
+            if (view.SourceCardName == "Memnite")
+            {
+                damageDealt.Should().BeFalse();
+                if (tramplerPrompts.Count == 3)
+                {
+                    p.PlayerId.Should().Be(table.Alice.Id);
+                    p.Label.Should().Contain("Confirm or correct the suggested division");
+                    view.TotalDamage.Should().Be(1);
+                    view.Targets.Select(t => (t.TargetId, t.MinimumAmount, t.SuggestedAmount))
+                        .Should().Equal((knight.InstanceId, (int?)1, (int?)1), (table.Bob.Id, (int?)0, (int?)0));
+                    return Divide(tramplerPrompts, ("Knight of Sorrows", 1))(p);
+                }
+                return Divide(tramplerPrompts, ("Bob", 1))(p);
+            }
+            if (view.SourceCardName == "Hill Giant")
+                return Divide(giantPrompts, (assignsLethal && giantPrompts.Count == 2 ? "Knight of Sorrows" : "Grizzly Bears", 3))(p);
+            return null;
+        };
+
+        await table.RunAsync(_ => null, maxTurns: 1);
+
+        table.Problems.Should().BeEmpty();
+        giantPrompts.Should().HaveCount(3);
+        tramplerPrompts.Should().HaveCount(assignsLethal ? 3 : 4);
+        table.Bob.LifeTotal.Should().Be(assignsLethal ? 19 : 20);
+        damageDealt.Should().BeTrue();
     }
 
     private static Func<LiveTable, IEnumerable<(Guid, Guid)>> Blocks(string attacker, params string[] blockers) =>

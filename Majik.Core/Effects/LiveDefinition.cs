@@ -58,8 +58,6 @@ internal static class LiveDefinition
         ObjectFilter.IsAToken => obj is Permanent { IsToken: true },
         ObjectFilter.IsTappedNow => obj is Permanent { IsTapped: true },
         ObjectFilter.IsAttackingNow => obj is Permanent permanent && permanent.IsAttacking(),
-        ObjectFilter.IsBandedWithSource => scope.Source is { } source && obj is Permanent candidate
-            && CombatStatus.Of(source)?.AreBandmates(source, candidate) == true,
         ObjectFilter.Blocking => obj is Permanent blocker && blocker.IsBlocking(),
         ObjectFilter.IsAttackingAlone => obj is Permanent attacker && CombatStatus.Of(attacker)?.IsAttackingAlone(attacker) == true,
         ObjectFilter.BlocksSource => obj is Permanent blocker && (scope.TargetSource ?? scope.Source?.Ref) is { } source
@@ -122,8 +120,7 @@ internal static class LiveDefinition
                 }
                 break;
             case AbilityChange.RemoveKeywordAbility remove:
-                foreach (var keyword in chars.Keywords.Where(k => BandingKeywords.RemovalMatches(remove.Keyword, k)).ToArray())
-                    chars.Keywords.Remove(keyword);
+                chars.Keywords.Remove(remove.Keyword);
                 break;
             case AbilityChange.RemoveAllAbilities:
                 chars.ClearKeywords();

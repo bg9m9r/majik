@@ -1,5 +1,3 @@
-using Majik.Core.Layers;
-
 namespace Majik.Core.Abilities;
 
 /// <summary>
@@ -19,7 +17,7 @@ public static class KeywordNames
         "Landwalk", "Plainswalk", "Islandwalk", "Swampwalk", "Mountainwalk", "Forestwalk",
         "Desertwalk", "Lifelink", "Protection", "Reach", "Shroud", "Trample", "Trample over planeswalkers", "Vigilance", "Ward",
         // CR 702.22 onward.
-        BandingKeywords.Ordinary, "Rampage", "Cumulative upkeep", "Flanking", "Phasing", "Buyback",
+        "Banding", "Rampage", "Cumulative upkeep", "Flanking", "Phasing", "Buyback",
         "Shadow", "Cycling", "Echo", "Horsemanship", "Fading", "Kicker", "Multikicker",
         "Flashback", "Madness", "Fear", "Morph", "Megamorph", "Amplify", "Provoke", "Storm",
         "Affinity", "Entwine", "Modular", "Sunburst", "Bushido", "Soulshift", "Splice",
