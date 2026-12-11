@@ -293,16 +293,22 @@ public sealed class SiegeDefeatTests
         var atSiege = game.Place(game.Alice, new Creature("Siege attacker", "", 4, 4));
         var atBob = game.Place(game.Alice, new Creature("Bob attacker", "", 2, 2));
         var atDave = game.Place(game.Alice, new Creature("Dave attacker", "", 1, 1));
+        game.Script(game.Alice).QueueChoice(_ => [game.Carol]);
+        var other = await SiegeAsync(game, "Invasion of Zendikar // Awakened Skyclave");
+        game.Services.Triggers.Withdraw(game.Services.Triggers.QueuedSince(0));
+        var atOther = game.Place(game.Alice, new Creature("Second Siege attacker", "", 3, 3));
         game.Script(game.Alice).QueueAttackers(new CombatPlan(
-            [new(atSiege, siege), new(atBob, game.Bob), new(atDave, game.Players[3])]));
+            [new(atSiege, siege), new(atOther, other), new(atBob, game.Bob), new(atDave, game.Players[3])]));
+        game.Script(game.Alice).QueueYesNo(true);
         game.Script(game.Alice).QueueYesNo(true);
         var casts = game.Record<SpellCastEvent>();
         var (bob, dave) = (game.Bob.LifeTotal, game.Players[3].LifeTotal);
 
         await game.RunTurnAsync(game.Alice);
 
-        casts.Should().ContainSingle();
+        casts.Should().HaveCount(2);
         siege.Name.Should().Be("Lightshield Array");
+        other.Name.Should().Be("Awakened Skyclave");
         game.Bob.LifeTotal.Should().Be(bob - 2);
         game.Players[3].LifeTotal.Should().Be(dave - 1);
     }
@@ -328,7 +334,8 @@ public sealed class SiegeDefeatTests
         (seen[0].X ?? 0).Should().Be(0);
         siege.Zone.Should().Be(ZoneType.Battlefield);
         siege.Name.Should().Be(back);
-        if (siege.Counters.Count(CounterType.Loyalty) is > 0 and var loyalty) loyalty.Should().Be(4);
+        // The back entered by the shared preparation: Teferi has its printed loyalty.
+        siege.Counters.Count(CounterType.Loyalty).Should().Be(back.StartsWith("Teferi", StringComparison.Ordinal) ? 4 : 0);
     }
 
     // The bodies of these two sorceries are unread (#5525): proved up to the stack only.
@@ -460,6 +467,157 @@ public sealed class SiegeDefeatTests
         game.CheckStateBasedActions();
         walker.Zone.Should().Be(ZoneType.Graveyard);
         game.Services.Triggers.PendingCount.Should().Be(0);
+    }
+
+    // CR 601.3, 601.2f: what stops or taxes any cast does the same to this one.
+    [Theory]
+    [InlineData("Drannith Magistrate", "", false)]
+    [InlineData("Thalia, Guardian of Thraben", "", false)]
+    [InlineData("Thalia, Guardian of Thraben", "{W}", true)]
+    public async Task ACastTheRulesRefuse_IsNotOffered(string against, string mana, bool cast)
+    {
+        using var game = new TestGame();
+        var siege = await SiegeAsync(game);
+        game.Place(game.Bob, against);
+        if (mana.Length > 0) game.AddMana(game.Alice, mana);
+        if (cast) game.Script(game.Alice).QueueYesNo(true);
+        var casts = game.Record<SpellCastEvent>();
+
+        Hit(game, siege);
+        await game.ResolveAsync();
+
+        casts.Should().HaveCount(cast ? 1 : 0);
+        siege.Zone.Should().Be(cast ? ZoneType.Battlefield : ZoneType.Exile);
+    }
+
+    // CR 614.12, 616: the back enters by the awaited preparation, so a choice made as it enters is asked.
+    [Fact]
+    public async Task AChoiceAsTheBackEnters_IsAsked()
+    {
+        using var game = new TestGame();
+        var siege = await SiegeAsync(game);
+        game.Services.Replacements.Register(new AsksWhetherItEntersTapped(siege));
+        game.Script(game.Alice).QueueYesNo(true);
+        game.Script(game.Alice).QueueYesNo(true);
+
+        Hit(game, siege);
+        await game.ResolveAsync();
+
+        siege.Name.Should().Be("Lightshield Array");
+        siege.IsTapped.Should().BeTrue();
+    }
+
+    // CR 708.2a: face down it is no Siege, so removing its defense defeats nothing.
+    [Fact]
+    public async Task AFaceDownSiege_HasNoDefeatAbility()
+    {
+        using var game = new TestGame();
+        var siege = await SiegeAsync(game);
+        using (game.Game.EnterScope())
+        {
+            siege.MarkFaceDown();
+            CountersService.RemoveAll(siege, CounterType.Defense);
+        }
+
+        game.Services.Triggers.PendingCount.Should().Be(0);
+    }
+
+    // CR 603.2c: one report for each removal that takes counters, none for a new object (CR 122.2).
+    [Fact]
+    public async Task TheCounterFunnelReportsEachRealRemovalOnce()
+    {
+        using var game = new TestGame();
+        var siege = await SiegeAsync(game);
+        var removals = game.Record<Majik.Core.Events.CountersRemovedEvent>();
+
+        Hit(game, siege, 1);
+        using (game.Game.EnterScope())
+        {
+            CountersService.Remove(siege, CounterType.Charge);
+            Majik.Core.Costs.AdditionalCost.RemoveCounters(siege, CounterType.Defense, 1).Pay(game.Alice);
+            CountersService.RemoveAll(siege);
+            CountersService.RemoveAll(siege);
+        }
+
+        removals.Select(e => (e.Amount, e.Remaining)).Should().Equal((1, 2), (1, 1), (1, 0));
+        game.Services.Triggers.PendingCount.Should().Be(1);
+
+        var second = await SiegeAsync(game);
+        removals.Clear();
+        game.Leave(second, ZoneType.Graveyard);
+        removals.Should().BeEmpty();
+    }
+
+    // CR 714.2b, 704.5s: a Saga whose lore counter is removed and put back runs that chapter once more.
+    [Fact]
+    public async Task ASagaChapter_StillTriggersOncePerPlacement()
+    {
+        using var game = new TestGame(alice: new(Deck: ["Plains", "Plains"]));
+        var saga = (Permanent)await game.EnterAsync(game.Alice, "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki");
+        await game.ResolveAsync();
+        saga.Counters.Count(CounterType.Lore).Should().Be(1);
+        using (game.Game.EnterScope()) CountersService.Remove(saga, CounterType.Lore);
+        game.Services.Triggers.PendingCount.Should().Be(0);
+        using (game.Game.EnterScope()) CountersService.Add(saga, CounterType.Lore);
+
+        game.Services.Triggers.PendingCount.Should().Be(1);
+    }
+
+    // The bot's copy of a game keeps a waiting or stacked defeat, so its Siege is not binned.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASimulationCopy_CarriesTheDefeatAbility_AndResolvesItOnItsOwnGame(bool stacked)
+    {
+        using var game = new TestGame();
+        var siege = await SiegeAsync(game);
+        Hit(game, siege);
+        if (stacked)
+            using (game.Game.EnterScope()) game.Services.Triggers.PutPendingTriggersOnStack(game.Alice);
+        var sandbox = Majik.Core.Simulation.SandboxGame.From(game.Players, new Majik.Core.Random.GameRandom(1),
+            _ => new TakesTheOffer());
+        var copy = (Permanent)sandbox.State.CardMap[siege.InstanceId];
+        var alice = sandbox.State.PlayerMap[game.Alice];
+        using (sandbox.Game.EnterScope())
+        {
+            sandbox.Driver.SetPosition(alice, 1, StepStateType.PreCombatMain);
+            await sandbox.Driver.PriorityRoundAsync();
+        }
+
+        copy.Zone.Should().Be(ZoneType.Battlefield);
+        copy.Name.Should().Be("Lightshield Array");
+        copy.Controller.Should().BeSameAs(alice);
+        siege.Zone.Should().Be(ZoneType.Battlefield);
+        siege.Name.Should().Be("Invasion of Gobakhan");
+    }
+
+    private sealed class AsksWhetherItEntersTapped(ICard card) : IReplacementEffect<ZoneMoveIntent>
+    {
+        public bool OneShot => false;
+        public object? Tag => this;
+        public bool RequiresChoice => true;
+        public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+            ReferenceEquals(intent.Card, card) && intent.ToZone == ZoneType.Battlefield
+            && intent.FromZone == ZoneType.Stack && !intent.EntersTapped;
+        public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) => intent;
+        public async ValueTask<ZoneMoveIntent?> ReplaceAsync(
+            ZoneMoveIntent intent, IReadOnlyList<object> history, ResolutionContext ctx)
+        {
+            var player = ctx.Controller;
+            var tapped = await ctx.Decisions.Ask(new Majik.Core.Decisions.YesNo(player,
+                new Majik.Core.Decisions.DecisionContext(Majik.Core.Decisions.DecisionReason.CastOffer, "Enter tapped?")
+                { View = ctx.Game }), ctx.Ct);
+            return intent with { EntersTapped = tapped };
+        }
+    }
+
+    private sealed class TakesTheOffer : StubAgent, IPlayerAgent
+    {
+        public Task<PriorityAction> ChoosePriorityActionAsync(Majik.Core.Game.GameContext ctx, CancellationToken ct) =>
+            Task.FromResult(PriorityAction.Pass);
+
+        public Task<bool> ChooseYesNoAsync(Majik.Core.Game.GameContext? ctx, string question, string? sourceCardName, CancellationToken ct) =>
+            Task.FromResult(true);
     }
 
     private sealed class ToTheGraveyardInstead(ICard card) : IReplacementEffect<ZoneMoveIntent>

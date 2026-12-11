@@ -37,6 +37,22 @@ internal static class SiegeDefeat
             effects: [new Effect($"{siege.Name}: defeated", rc => ResolveAsync(rc, siege, controller))],
             activeZones: [ZoneType.Battlefield]);
 
+    /// <summary>
+    /// The copy of a defeat ability that is waiting or on the stack, for a copy of the game (the
+    /// bot's simulation): built over the copy's Siege and player. Null for any other ability,
+    /// which a copy of the game does not carry (#5533).
+    /// </summary>
+    internal static TriggeredAbility? CopyOf(
+        object live, Func<ICard, ICard> copied, IReadOnlyDictionary<Player, Player> players)
+    {
+        if (live is not TriggeredAbility { Condition: SiegeDefeated, Source: Permanent siege } ability
+            || copied(siege) is not Permanent copy || !players.TryGetValue(ability.Controller, out var controller))
+            return null;
+        var firing = Ability(copy, controller);
+        firing.TakeFiringOf(ability, controller);
+        return firing;
+    }
+
     private static async ValueTask ResolveAsync(ResolutionContext rc, Permanent siege, Player player)
     {
         // CR 400.7 — one that left, even one that is back, is another object.

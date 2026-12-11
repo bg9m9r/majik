@@ -101,6 +101,15 @@ public class TriggerManager
 
     public int PendingCount => _pending.Count;
 
+    /// <summary>The Siege defeat abilities of <paramref name="source"/> still waiting for the
+    /// stack, for a copy of its game.</summary>
+    internal void CopyWaitingDefeats(
+        TriggerManager source, Func<ICard, ICard> copied, IReadOnlyDictionary<Player, Player> players)
+    {
+        foreach (var waiting in source._pending)
+            if (Services.SiegeDefeat.CopyOf(waiting, copied, players) is { } defeat) _pending.Add(defeat);
+    }
+
     // CR 704.5v, 714.4. Pending firings count before they are placed on the stack.
     internal bool HasUnresolvedAbility(ObjectRef source, Func<TriggeredAbility, bool>? filter = null)
     {
