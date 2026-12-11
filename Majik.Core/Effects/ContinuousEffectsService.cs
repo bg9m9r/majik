@@ -18,7 +18,7 @@ namespace Majik.Core.Effects;
 /// applies before A regardless of timestamp. Independent effects use
 /// timestamp order; dependency cycles fall back to timestamp order.
 /// </summary>
-public sealed class ContinuousEffectsService
+public sealed partial class ContinuousEffectsService
 {
     private readonly List<ContinuousEffect> _effects = new();
 
@@ -358,6 +358,7 @@ public sealed class ContinuousEffectsService
         // CR 608.2h — and it may ask about its source as it is now.
         effect.NoteSourceObject();
         _effects.Add(effect);
+        NoteAbilityTaker(effect);
         if (effect.Layer == Layer.Copy) HasRegisteredCopyEffect = true;
         effect.OnRegistered(this);
         // CR 613 — an effect's existence/applicability frequently gates on its
@@ -400,6 +401,7 @@ public sealed class ContinuousEffectsService
         // controller) only if the effect was actually registered here.
         if (_effects.Remove(effect))
         {
+            _abilityTakers.Remove(effect);
             effect.OnExpired();
             // Log-only removal surface — only when an effect was actually
             // dropped (no spurious line for unregistering an unknown effect).
@@ -560,22 +562,17 @@ public sealed class ContinuousEffectsService
 
         var chars = SeedPrintedCharacteristics(permanent);
 
-        // CR 613.6 — pre-compute the set of creatures whose abilities have been
-        // stripped by an active Layer 6 ability-removing effect, and drop the
-        // effects their lost static abilities would have had (IsLost).
-        var stripped = ComputeStrippedSet();
-
         // CR 613.1f / 613.6e — reconcile every Layer-6 ability-grant before
-        // we walk the layer pipeline. If the grant's source is stripped
-        // (Humility-class), or its source LTB'd, or the grant target itself
-        // is stripped, the grant is revoked so downstream
+        // we walk the layer pipeline. If the grant's source has lost its abilities
+        // (Humility-class), or its source LTB'd, or the grant's bearer lost them
+        // later than the grant, the grant is revoked so downstream
         // Card.Abilities reads see consistent state.
-        SyncAbilityGrants(stripped);
+        SyncAbilityGrants();
 
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics)
             .Where(e => e.IsLive() && e.AppliesTo(permanent))
-            .Where(e => !IsLost(e, stripped))
+            .Where(e => !IsLost(e))
             .ToList();
 
         // CR 613.1c / 613.7b — creature-row upgrade for animated NON-creature
@@ -772,7 +769,8 @@ public sealed class ContinuousEffectsService
         foreach (var sup in permanent.Supertypes) chars.Supertypes.Add(sup);
         // Bake in keywords already attached as KeywordAbility markers
         // (printed evergreens like Flying on Air Elemental).
-        foreach (var kw in permanent.Abilities.OfType<KeywordAbility>())
+        // Every keyword of the face that is up, lost or not: layer 6 takes them in its turn.
+        foreach (var kw in permanent.AbilitiesOnUpFace.OfType<KeywordAbility>())
         {
             if (granted?.Contains(kw) == true) continue;
             chars.Keywords.Add(kw.Keyword);
@@ -807,9 +805,10 @@ public sealed class ContinuousEffectsService
     {
         var chars = new CreatureCharacteristics { Power = 2, Toughness = 2, Name = "", ManaCost = "" };
         chars.Types.Add(Majik.Core.Cards.Types.CardType.Creature);
-        foreach (var kw in permanent.EffectiveAbilities.OfType<KeywordAbility>())
+        var own = permanent.FaceDownAbilitiesKept(removed: false);
+        foreach (var kw in permanent.AbilitiesOnUpFace.OfType<KeywordAbility>())
         {
-            if (granted?.Contains(kw) == true) continue;
+            if (own?.Contains(kw) != true || granted?.Contains(kw) == true) continue;
             chars.Keywords.Add(kw.Keyword);
             if (kw.Arg is { } value) chars.KeywordValues.Add((kw.Keyword, value));
         }
@@ -1014,48 +1013,6 @@ public sealed class ContinuousEffectsService
     }
 
     /// <summary>
-    /// Walk <see cref="_effects"/> once and collect every creature targeted
-    /// by an active "loses all abilities" effect. Used by Compute to
-    /// suppress effects sourced from stripped creatures WITHOUT re-entering
-    /// Compute (which would recurse indefinitely). Short-circuits to an empty
-    /// set when no such effect is registered.
-    ///
-    /// Stripped-set remains keyed by <see cref="Creature"/> for now. A broader
-    /// Permanent-keyed stripped-set (needed once non-creature permanents can
-    /// have their abilities removed) is a follow-up.
-    /// </summary>
-    private HashSet<Creature> ComputeStrippedSet()
-    {
-        var stripped = new HashSet<Creature>();
-        foreach (var e in _effects)
-        {
-            // Every removal the engine makes is bound to the one object it strips.
-            if (e is not DefinedEffect { Anchor: Creature { Zone: Majik.Core.Zones.ZoneType.Battlefield } creature }
-                || !DefinedEffects.RemovesAllAbilities(e)
-                || !e.IsLive()) continue;
-            stripped.Add(creature);
-        }
-        return stripped;
-    }
-
-    /// <summary>
-    /// CR 613.6, 611.3 — the one answer to "does this effect stop because an
-    /// object lost all abilities". Only the effect of that object's own static
-    /// ability does (<see cref="ContinuousEffect.StaticAbilityOf"/>): one a
-    /// spell or ability created exists on its own (CR 611.2), whatever its
-    /// <see cref="ContinuousEffect.Source"/> says. And only one that starts in
-    /// layer 6 or later: an effect that already applied in layers 1-5 goes on
-    /// applying after its ability is removed (Magus of the Moon under Dress
-    /// Down). A "loses all abilities" is never lost this way.
-    /// </summary>
-    private static bool IsLost(ContinuousEffect effect, HashSet<Creature> stripped) =>
-        stripped.Count > 0
-        && effect.Layer >= Layer.Abilities
-        && effect.StaticAbilityOf is Creature bearer
-        && stripped.Contains(bearer)
-        && !DefinedEffects.RemovesAllAbilities(effect);
-
-    /// <summary>
     /// CR 613.8 — Kahn's topological sort within a single layer/sublayer.
     /// Edge: A depends on B (<c>A.DependsOn(B)</c>) ⇒ B must apply before A,
     /// so B has an outgoing edge to A and A's in-degree counts B. Ties broken
@@ -1145,6 +1102,7 @@ public sealed class ContinuousEffectsService
     {
         if (_effects.Contains(effect)) return;
         _effects.Add(effect);
+        NoteAbilityTaker(effect);
         if (effect is DefinedEffect { Control: { } control } defined) control.Resume(defined);
         BumpGeneration();
     }
@@ -1162,6 +1120,7 @@ public sealed class ContinuousEffectsService
         {
             if (!ended(e)) return false;
             dropped.Add(e);
+            _abilityTakers.Remove(e);
             return true;
         });
         EndedSince?.AddRange(dropped);
@@ -1235,35 +1194,25 @@ public sealed class ContinuousEffectsService
     /// The layer passes call it; a caller that changed an attachment and reads
     /// a permanent's ability list with no pass between may too.
     /// </summary>
-    public void SyncAbilityGrants() => SyncAbilityGrants(ComputeStrippedSet());
-
-    private void SyncAbilityGrants(HashSet<Creature> strippedCreatures)
+    public void SyncAbilityGrants()
     {
         if (_observing) return; // it changes the bearers: not from a watcher
-        Dictionary<Permanent, Majik.Core.Layers.Timestamp>? removals = null;
-        var removalsRead = false;
         foreach (var effect in _effects)
         {
-            if (DefinedEffects.GrantOf(effect) is not { } grant) continue;
-            if (!removalsRead) (removals, removalsRead) = (AbilityRemovals(), true);
-            Sync(effect, grant, strippedCreatures, removals);
+            if (DefinedEffects.GrantOf(effect) is { } grant) Sync(effect, grant);
         }
     }
 
     internal void SyncAbilityGrant(ContinuousEffect effect)
     {
         if (_observing || DefinedEffects.GrantOf(effect) is not { } grant || !_effects.Contains(effect)) return;
-        Sync(effect, grant, ComputeStrippedSet(), AbilityRemovals());
+        Sync(effect, grant);
     }
 
-    private void Sync(
-        ContinuousEffect effect,
-        AbilityGrant grant,
-        HashSet<Creature> strippedCreatures,
-        Dictionary<Permanent, Majik.Core.Layers.Timestamp>? removals)
+    private void Sync(ContinuousEffect effect, AbilityGrant grant)
     {
         // CR 613.8 — the effect of a static ability its permanent has lost does not exist.
-        if (!effect.IsLive() || IsLost(effect, strippedCreatures))
+        if (!effect.IsLive() || IsLost(effect))
         {
             grant.RevokeAll();
             return;
@@ -1292,29 +1241,10 @@ public sealed class ContinuousEffectsService
         {
             if (permanent is not { Zone: Majik.Core.Zones.ZoneType.Battlefield } || !effect.AppliesTo(permanent)) return;
             // CR 613.7 — "loses all abilities" takes what is earlier; a later grant stays.
-            if (removals is not null && removals.TryGetValue(permanent, out var removed)
+            if (LatestRemovalOf(permanent) is { } removed
                 && (grant.IsCopiedValue || removed.CompareTo(effect.Timestamp) > 0)) return;
             desired.Add(permanent);
         }
-    }
-
-    internal bool HasLostPrintedAbilities(Permanent permanent) =>
-        permanent.IsFaceDown || LosesRulesTextAbilities(permanent) || AbilityRemovals()?.ContainsKey(permanent) == true;
-
-    /// <summary>For each permanent that has lost all abilities, when the latest such effect began.</summary>
-    private Dictionary<Permanent, Majik.Core.Layers.Timestamp>? AbilityRemovals()
-    {
-        Dictionary<Permanent, Majik.Core.Layers.Timestamp>? removals = null;
-        foreach (var e in _effects)
-        {
-            if (e is not DefinedEffect { Anchor: { Zone: Majik.Core.Zones.ZoneType.Battlefield } permanent }
-                || !DefinedEffects.RemovesAllAbilities(e)
-                || !e.IsLive()) continue;
-            removals ??= new(ReferenceEqualityComparer.Instance);
-            if (!removals.TryGetValue(permanent, out var seen) || e.Timestamp.CompareTo(seen) > 0)
-                removals[permanent] = e.Timestamp;
-        }
-        return removals;
     }
 
     /// <summary>CR 603.10a — the triggered abilities grants have on
@@ -1628,14 +1558,13 @@ public sealed class ContinuousEffectsService
             return chars.Keywords;
         }
 
-        var stripped = ComputeStrippedSet();
-        SyncAbilityGrants(stripped);
+        SyncAbilityGrants();
 
         var applicable = _effects
             .Where(e => e.ChangesCharacteristics
                         && ((int)e.Layer <= (int)Layer.Abilities || e.GrantsAbilitiesBeforeItsLayer))
             .Where(e => e.IsLive() && e.AppliesTo(creature))
-            .Where(e => !IsLost(e, stripped))
+            .Where(e => !IsLost(e))
             .ToList();
 
         var byLayer = applicable

@@ -9,7 +9,7 @@ namespace Majik.Core.Effects;
 /// <summary>CR 614.1a, 614.5, 616.1f. Each printed ability supplies a separate
 /// replacement. Applicability follows the source's controller as the action resolves.</summary>
 internal sealed class LibraryActionReplacement(Permanent source, ReplacementBus builtWith, LibraryOperation from, LibraryOperation to,
-    int addCount = 0, int optionalExtraSeen = 0) : IReplacementEffect<LibraryActionIntent>, IReplacementSource
+    int addCount = 0, int optionalExtraSeen = 0) : IAbility, IReplacementEffect<LibraryActionIntent>, IReplacementSource
 {
     public ICard Source => source;
     public bool OneShot => false;
@@ -18,7 +18,7 @@ internal sealed class LibraryActionReplacement(Permanent source, ReplacementBus 
 
     public bool Applies(LibraryActionIntent intent, IReadOnlyList<object> history) =>
         intent.Operation == from && intent.AffectedPlayer == source.Controller && source.Zone == ZoneType.Battlefield
-        && !(source.ActiveEffects?.HasLostPrintedAbilities(source) ?? source.IsFaceDown);
+        && source.Abilities.OfType<LibraryActionReplacement>().Any(a => a.IsSameLineAs(this));
 
     public LibraryActionIntent Replace(LibraryActionIntent intent, IReadOnlyList<object> history) =>
         intent with { Operation = to, Count = intent.Count + addCount };
@@ -32,6 +32,10 @@ internal sealed class LibraryActionReplacement(Permanent source, ReplacementBus 
             .ConfigureAwait(false);
         return yes ? intent with { ExtraSeen = intent.ExtraSeen + optionalExtraSeen } : intent;
     }
+
+    private bool IsSameLineAs(LibraryActionReplacement other) => Line == other.Line;
+
+    private (LibraryOperation, LibraryOperation, int, int) Line => (from, to, addCount, optionalExtraSeen);
 
     private Action Register()
     {
@@ -56,7 +60,9 @@ internal sealed class LibraryActionReplacement(Permanent source, ReplacementBus 
                     new LibraryActionReplacement(permanent, bus, LibraryOperation.Surveil, LibraryOperation.Surveil, optionalExtraSeen: 2),
                 _ => null,
             };
-            if (replacement != null) permanent.AddBattlefieldRegistration(replacement.Register);
+            if (replacement == null) continue;
+            permanent.AddAbility(replacement); // CR 113.3d: the ability the permanent can lose
+            permanent.AddBattlefieldRegistration(replacement.Register);
         }
     }
 }

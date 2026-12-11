@@ -20,8 +20,7 @@ internal abstract class TriggeredManaAbility(object source, Player controller, b
     internal SpendRestriction? SpendRestriction { get; } = restriction;
 
     internal bool Active => IsActiveFace()
-        && (ExpiresAtCleanup || Source is not ICard card || ActiveZones.Contains(card.Zone))
-        && (Source is not Permanent p || !(p.ActiveEffects?.HasLostPrintedAbilities(p) ?? p.IsFaceDown));
+        && (ExpiresAtCleanup || Source is not ICard card || ActiveZones.Contains(card.Zone));
 
     internal static bool AttachedLand(TriggeredManaAbility ability, ManaProduction production) =>
         ability.Source is Permanent aura && ReferenceEquals(aura.AttachedTo, production.Source)

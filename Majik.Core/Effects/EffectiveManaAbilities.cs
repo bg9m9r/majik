@@ -79,10 +79,9 @@ public static class EffectiveManaAbilities
         if (layers == null)
             return permanent.Abilities.OfType<IManaAbility>().ToList();
 
-        // Only lands are subject to the CR 305.6 retyping override.
-        // Non-land permanents keep their printed mana abilities until a
-        // future PR widens scope (Pithing Needle, etc.).
-        if (!CurrentTypes.HasType(permanent, CardType.Land))
+        // Only lands are subject to the CR 305.6 retyping override. And a permanent that has
+        // lost all abilities has no mana ability a land type gives either (CR 613.1f, 613.1d).
+        if (!CurrentTypes.HasType(permanent, CardType.Land) || permanent.CurrentAbilityLoss()?.RemovesAll == true)
             return permanent.Abilities.OfType<IManaAbility>().ToList();
 
         // The printed side of the comparison: CR 305.6 gives a mana ability
@@ -99,11 +98,10 @@ public static class EffectiveManaAbilities
             var holder = controller ?? permanent.Controller
                 ?? throw new InvalidOperationException(
                     $"Cannot synthesize basic mana ability for {permanent.Name}: no controller set.");
-            var granted = layers.GrantedAbilityObjects(permanent, includeCopied: false);
             return effective
                 .Where(BasicLandManaColors.IsBasicLandSubtype)
                 .Select(st => (IManaAbility)BuildBasicMana(permanent, holder, st))
-                .Concat(permanent.Abilities.OfType<IManaAbility>().Where(a => granted?.Contains(a) == true))
+                .Concat(permanent.Abilities.OfType<IManaAbility>()) // only granted ones are left
                 .ToList();
         }
 

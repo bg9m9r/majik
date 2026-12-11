@@ -196,6 +196,14 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         if (anchor is not null) Tracks(anchor, tracking);
     }
 
+    /// <summary>CR 611.2b, 400.7 — the effect also ends once <paramref name="source"/> is no
+    /// longer the object it is now ("for as long as [source] remains on the battlefield").</summary>
+    internal DefinedEffect AndWhileRemains(Permanent source)
+    {
+        Tracks(source);
+        return this;
+    }
+
     /// <summary>Rule 613.2a: the behaviour owned by this layer 1 copy effect.</summary>
     internal CopyGifts? Copy { get; set; }
 

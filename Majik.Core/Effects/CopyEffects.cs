@@ -247,7 +247,7 @@ public static class CopyEffects
 
         // "AttacksThisCombat" represents an instruction for this combat, outside the copiable values.
         var granted = source.ActiveEffects?.GrantedAbilityObjects(source);
-        var keywords = source.Abilities.OfType<KeywordAbility>()
+        var keywords = source.AbilitiesOnUpFace.OfType<KeywordAbility>()
             .Where(k => k.Keyword != "AttacksThisCombat" && granted?.Contains(k) != true).ToList();
         var numbers = source.PrintedPowerToughness;
         var printed = new CopySpec(new ObjectCharacteristics
@@ -333,7 +333,7 @@ public static class CopyEffects
         var current = source.ActiveEffects is { } service ? CopyGifts.Latest(service, source) : null;
         var fromCopy = current?.Copy?.Abilities;
         var granted = fromCopy is null ? source.ActiveEffects?.GrantedAbilityObjects(source) : null;
-        return (fromCopy ?? source.Abilities)
+        return (fromCopy ?? source.AbilitiesOnUpFace)
             .Where(a => granted?.Contains(a) != true)
             .Where(a => a is not KeywordAbility)
             .ToList();

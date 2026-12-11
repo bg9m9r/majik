@@ -16,8 +16,7 @@ public sealed class SagaState(Permanent source)
     internal Permanent Source => source;
     public int LoreCounters => source.Counters.Count(CounterType.Lore);
 
-    public int FinalChapter => source.IsFaceDown || source.ActiveEffects?.HasLostPrintedAbilities(source) == true
-        ? 0 : FinalChapterOf(source.EffectiveAbilities);
+    public int FinalChapter => FinalChapterOf(source.Abilities);
 
     // CR 714.2d. A chapter whose effect is not read is still a chapter ability of the Saga.
     internal static int FinalChapterOf(IEnumerable<IAbility> abilities) => abilities.Select(ability => ability switch

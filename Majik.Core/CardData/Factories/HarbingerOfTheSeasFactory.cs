@@ -25,7 +25,7 @@ public static class HarbingerOfTheSeasFactory
         ArgumentNullException.ThrowIfNull(ctx);
         var card = Create(ctx.Owner);
         ctx.WhileOnBattlefield(card, static (card, s) => LandTypeSetting.Apply(
-            card, s.Effects, ObjectFilter.Is(CardType.Land) & !ObjectFilter.Is(CardSupertype.Basic), IslandOnly, s.Triggers));
+            card, s.Effects, ObjectFilter.Is(CardType.Land) & !ObjectFilter.Is(CardSupertype.Basic), IslandOnly));
         return card;
     }
 

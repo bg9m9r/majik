@@ -65,6 +65,12 @@ public static class AbilityEffects
         new(OnOne(new LayerPart.Abilities(AbilityChange.RemoveAll), DurationDef.Indefinite),
             Layer.Abilities, Required(target));
 
+    /// <summary>"Loses all abilities for as long as [source] remains on the battlefield"
+    /// (CR 611.2b). The caller checks that <paramref name="source"/> is still there as the
+    /// effect is made: if it is not, there is no effect.</summary>
+    public static DefinedEffect LoseAllWhileRemains(Permanent target, Permanent source) =>
+        LoseAll(target).AndWhileRemains(Required(source));
+
     // ---- what an animated permanent's own ability gives (a manland) ----
 
     /// <summary>The keyword of an animation.</summary>
@@ -96,6 +102,18 @@ public static class AbilityEffects
     /// <summary>"This has [keyword] as long as you haven't cast a spell this turn".</summary>
     public static DefinedStaticEffect HasWhileYouHaveCastNoSpell(Permanent source, string keyword) =>
         Static(source, Selector.SourceMatching(ObjectFilter.YouHaveCastNoSpellThisTurn), Add(keyword));
+
+    /// <summary>"Enchanted/equipped permanent loses all abilities", and with
+    /// <paramref name="andHas"/> "… and has [ability]" ("loses all other abilities"):
+    /// one effect, so the ability it gives is not one it takes (CR 613.7).</summary>
+    public static DefinedStaticEffect AttachedLosesAll(Permanent source, GrantedAbility? andHas = null)
+    {
+        var removes = new LayerPart.Abilities(AbilityChange.RemoveAll);
+        if (andHas is null) return Static(source, Selector.AttachedTo, removes);
+        var grant = new AbilityGrant(andHas);
+        return new(ContinuousEffectDef.Of(Selector.AttachedTo, removes, Added(grant)),
+            Layer.Abilities, Required(source), grant: grant);
+    }
 
     // ---- grants of any ability (CR 613.1f): keywords, and activated, triggered
     //      and other abilities, whose objects are on the bearer until step 9.1 ----
