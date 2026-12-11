@@ -193,7 +193,13 @@ public readonly struct ManaSpendContext
         if (!ability.CostSacrificesOrDiscards) return false;
         if (ability.CostSacrificesOnlyItsSource)
             return source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance);
-        if (Payments.ManaPaymentState.CardChoiceOf(ability, ability.Controller) is not { } choice) return true;
+        if (Payments.ManaPaymentState.CardChoiceOf(ability, ability.Controller) is not { } choice)
+        {
+            // CR 601.2a, g: the spell is already on the stack when mana abilities
+            // are activated. Its exclusion from hand choices reserves no mana resource.
+            var castingCard = Spell?.Card;
+            return Tapped is { Count: > 0 } || Taken?.Any(card => !ReferenceEquals(card, castingCard)) == true;
+        }
         var reservedTapped = Tapped;
         var reservedTaken = Taken;
         return choice.Eligible.Count(c =>
