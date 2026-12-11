@@ -41,3 +41,9 @@ Combat records the protector as the defending seat and the Battle as the attack
 target. Damage to it removes defense counters through the damage and counter
 services. Printed Siege faces use the shared definition builder. Players' games
 refuse the printings until their mechanics and printed text are proved.
+
+The entering controller chooses the protector in the shared entry preparation, after
+replacements settle what enters and before its counters, so every awaited producer
+asks. A synchronous entry (the MJKB13 list) throws in a game with two or more
+opponents. "Permanent card" is `CurrentTypes.IsPermanentCard`, which includes Battle
+(CR 110.4); a guard refuses a hand-written list.

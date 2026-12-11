@@ -305,6 +305,21 @@ public sealed class SiegeEntryProducersTests
         ((Battle)siege).Counters.Count(CounterType.Defense).Should().Be(3);
     }
 
+    // "Until an artifact or creature card is revealed": a Siege is neither.
+    [Fact]
+    public void IndomitableCreativityPassesOverASiege()
+    {
+        using var game = new TestGame(carol: new(), dave: new());
+        var siege = game.Place(game.Alice, Gobakhan, ZoneType.Library);
+        var bears = game.Place(game.Alice, "Grizzly Bears", ZoneType.Library);
+
+        var reveal = IndomitableCreativityFactory.RevealUntilPermanent(game.Alice);
+
+        reveal.Hit.Should().BeSameAs(bears);
+        bears.Zone.Should().Be(ZoneType.Battlefield);
+        siege.Zone.Should().Be(ZoneType.Library);
+    }
+
     private static void ChooseCarol(TestGame game) => game.Script(game.Alice).QueueChoice(_ => [game.Carol]);
 
     private static async Task<Card> OnBattlefield(TestGame game)

@@ -202,7 +202,9 @@ public static class IndomitableCreativityFactory
             library.RemoveCard(top);
             peeled.Add(top);
 
-            if (IsNonlandPermanentCard(top))
+            // The printed hit is "an artifact or creature card": a Siege is neither.
+            if (Majik.Core.Cards.CurrentTypes.HasType(top, CardType.Artifact)
+                || Majik.Core.Cards.CurrentTypes.HasType(top, CardType.Creature))
             {
                 hit = top;
                 break;

@@ -2497,7 +2497,7 @@ rule	status	mechanism	owner
 704.5t	not started		#5303; #5333
 704.5u	not started		#5303; #5333
 704.5v	implemented	BattleDestroyedCheck; TriggerManager	#5303; #5333
-704.5w	implemented	BattleDestroyedCheck	#5303; #5333
+704.5w	proved in a game	BattleDestroyedCheck	
 704.5x	implemented	BattleDestroyedCheck	#5303; #5333
 704.5y	proved in a game	RoleCheck	
 704.5z	not started		#5303; #5333
