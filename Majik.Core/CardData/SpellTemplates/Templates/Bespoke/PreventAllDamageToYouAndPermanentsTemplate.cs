@@ -14,20 +14,14 @@ namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 /// Safe Passage ("creatures you control").
 ///
 /// Registers <see cref="PreventAllDamageToYouAndYourPermanentsShield"/>
-/// with the caster as beneficiary. v1 collapses the two variants — the
-/// shield's filter covers any controlled permanent (creature, planeswalker,
-/// or otherwise). Today's engine only ever pushes player- /
-/// creature- / planeswalker-bound damage intents through the bus, so
-/// the broader filter degrades to the printed scope.
+/// with the caster as beneficiary and the printed recipient restriction.
 ///
 /// Requires <see cref="SpellBindContext.Replacements"/>. CR 615.
 /// </summary>
 public sealed class PreventAllDamageToYouAndPermanentsTemplate : ISpellTemplate
 {
-    // Accepts both "permanents you control" and "creatures you control" —
-    // see class remarks for the v1 collapse.
     private static readonly Regex Pattern = new(
-        @"^\s*prevent\s+all\s+damage\s+that\s+would\s+be\s+dealt\s+to\s+you\s+and\s+(?:permanents|creatures)\s+you\s+control\s+this\s+turn\.?\s*$",
+        @"^\s*prevent\s+all\s+damage\s+that\s+would\s+be\s+dealt\s+to\s+you\s+and\s+(?:permanents|(?<creatures>creatures))\s+you\s+control\s+this\s+turn\.?\s*$",
         RegexOptions.IgnoreCase);
 
     public int Priority => 80;
@@ -46,6 +40,7 @@ public sealed class PreventAllDamageToYouAndPermanentsTemplate : ISpellTemplate
     {
         var bus = ctx.Replacements!;
         var caster = ctx.Caster;
+        var creaturesOnly = Pattern.Match(ctx.Text).Groups["creatures"].Success;
 
         return new SpellDefinition(
             Modes: Array.Empty<string>(),
@@ -55,7 +50,7 @@ public sealed class PreventAllDamageToYouAndPermanentsTemplate : ISpellTemplate
             {
                 Effect.WithContext("prevent-all-damage-to-you-and-permanents", rc =>
                 {
-                    bus.Register(new PreventAllDamageToYouAndYourPermanentsShield(rc.YouOf(caster)));
+                    bus.Register(new PreventAllDamageToYouAndYourPermanentsShield(rc.YouOf(caster), creaturesOnly));
                 }),
             });
     }

@@ -33,12 +33,8 @@ public static class GameStateCloner
     /// (<see cref="GameBuilder.BuildCopy"/>): the copied players are seated in
     /// it and their behaviour reaches its services only.
     ///
-    /// <para><b>Stack cloning scope:</b> only <see cref="Majik.Core.Spells.Spell"/>
-    /// stack objects are cloned.  <see cref="Majik.Core.Abilities.ActivatedAbility"/>
-    /// and <see cref="Majik.Core.Abilities.TriggeredAbility"/> carry effect closures
-    /// that captured the original game state and cannot be safely remapped —
-    /// those objects are dropped from the cloned stack. See the escalation note
-    /// in the task spec for rationale.</para>
+    /// <para><b>Stack cloning scope:</b> spells keep their targets and announced X
+    /// and carry no effects. Activated and triggered abilities are omitted (#5533).</para>
     ///
     /// <para><b>TurnState Guid keys:</b> <see cref="Player.Id"/> is NOT preserved
     /// by <see cref="Player.CloneEmpty"/> (the clone gets a fresh Guid); therefore

@@ -95,7 +95,7 @@ public static class TouchTheSpiritRealmFactory
         TriggeredAbility? etbTrigger = null;
         var etbEffect = new Effect(
             $"{CardName}: exile up to one target artifact or creature until this leaves (CR 701.21)",
-            () =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -108,7 +108,7 @@ public static class TouchTheSpiritRealmFactory
                 if (!target.HasType(CardType.Artifact) && !target.HasType(CardType.Creature)) return;
 
                 // CR 701.21 — exile until this leaves.
-                until.Exile(etbTrigger, target);
+                await until.ExileAsync(rc, target, etbTrigger).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -148,9 +148,9 @@ public static class TouchTheSpiritRealmFactory
     {
         ActivatedAbility? channel = null;
 
-        var channelEffect = Effect.WithContext(
+        var channelEffect = new Effect(
             $"{CardName} (Channel): exile target artifact/creature; return at next end step",
-            rc =>
+            async rc =>
             {
                 var zonesInPlay = ResolvingGame.Zones(rc, zones);
                 var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
@@ -165,17 +165,11 @@ public static class TouchTheSpiritRealmFactory
                 // CR 701.21 — exile. Prefer ZoneService so LTB events fire.
                 if (zonesInPlay != null)
                 {
-                    zonesInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+                    await zonesInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
                 }
                 else
                 {
-                    var fromOwner = target.Owner;
-                    if (fromOwner != null)
-                    {
-                        fromOwner.Zones.Battlefield.RemoveCard(target);
-                        fromOwner.Zones.Exile.AddCard(target);
-                    }
-                    target.SetZone(ZoneType.Exile);
+                    await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                 }
 
                 // CR 603.7 — delayed end-step return (only with a live TriggerManager).

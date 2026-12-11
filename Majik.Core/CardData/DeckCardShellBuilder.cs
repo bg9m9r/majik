@@ -53,14 +53,17 @@ public static class DeckCardShellBuilder
 
     internal static Card Shell(Majik.Core.Definitions.PrintedFace face, CardType? primary, bool requireStats)
     {
-        int Stat(int? value, string field) => value ?? (requireStats
+        // A symbol ("*") is a printed value; an ability of the face defines the number (CR 208.2).
+        int Stat(int? value, string field, string? symbol = null) => value ?? (requireStats && symbol is null
             ? throw new ArgumentException($"{face.Name}: a {primary} prints a {field}.") : 0);
         Card card = primary switch
         {
-            CardType.Creature => new Creature(face.Name, face.ManaCost, Stat(face.Power, "power"),
-                Stat(face.Toughness, "toughness"), face.Supertypes, face.Subtypes),
+            CardType.Creature => new Creature(face.Name, face.ManaCost, Stat(face.Power, "power", face.PrintedPower),
+                Stat(face.Toughness, "toughness", face.PrintedToughness), face.Supertypes, face.Subtypes),
             CardType.Land => new Land(face.Name, face.Supertypes, face.Subtypes),
             CardType.Instant => new Instant(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
+            CardType.Battle => new Battle(face.Name, face.ManaCost, Stat(face.Defense, "defense"),
+                face.Supertypes, face.Subtypes),
             CardType.Sorcery => new Sorcery(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
             CardType.Enchantment => new Enchantment(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
             CardType.Artifact => new Artifact(face.Name, face.ManaCost, face.Supertypes, face.Subtypes),
@@ -81,7 +84,7 @@ public static class DeckCardShellBuilder
         foreach (var p in new[]
         {
             CardType.Creature, CardType.Land, CardType.Instant, CardType.Sorcery,
-            CardType.Enchantment, CardType.Artifact, CardType.Planeswalker,
+            CardType.Enchantment, CardType.Artifact, CardType.Planeswalker, CardType.Battle,
         })
         {
             if (types.Contains(p)) return p;

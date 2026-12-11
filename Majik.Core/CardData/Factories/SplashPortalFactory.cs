@@ -132,7 +132,7 @@ public static class SplashPortalFactory
                 {
                     new Effect(
                         $"{CardName}: exile target creature you control, return it; if it is a Bird/Frog/Otter/Rat, draw a card",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check for
                             // the FLICKER half. If illegal, there is no "that
@@ -146,9 +146,7 @@ public static class SplashPortalFactory
                             var targetOwner = target.Owner ?? caster;
 
                             // CR 701.21 — Exile.
-                            targetOwner.Zones.Battlefield.RemoveCard(target);
-                            targetOwner.Zones.Exile.AddCard(target);
-                            target.SetZone(ZoneType.Exile);
+                            await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                             // CR 614 — return under the owner's control, same
                             // resolution. Re-entered card is a new object per

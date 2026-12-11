@@ -195,7 +195,9 @@ public static class TokenFactory
         ArgumentNullException.ThrowIfNull(controller);
         var created = new List<Permanent>();
         zones ??= controller.Game?.Services.Zones;
-        foreach (var copy in PrepareCopies(source, controller, count, zones, except, sourceObject))
+        var copies = PrepareCopies(source, controller, count, zones, except, sourceObject);
+        using var together = copies.Count > 1 ? zones?.Simultaneously() : null;
+        foreach (var copy in copies)
         {
             using (copy)
                 copy.Zones.PutNewObjectOntoBattlefield(copy.Token, controller: copy.Controller, entersTapped: entersTapped,
@@ -209,8 +211,8 @@ public static class TokenFactory
         bool entersTapped = false, ObjectRef? sourceObject = null, AuraEntry? auraEntry = null)
     {
         var created = new List<Permanent>();
-        await PlaceCopiesAsync(source, controller, ctx, count, zones ?? controller.Game?.Services.Zones,
-            except, entersTapped, sourceObject, auraEntry, created).ConfigureAwait(false);
+        await PlaceCopiesAsync(PrepareCopies(source, controller, count, zones ?? controller.Game?.Services.Zones, except, sourceObject),
+            ctx, entersTapped, auraEntry, created).ConfigureAwait(false);
         return created;
     }
 
@@ -219,21 +221,26 @@ public static class TokenFactory
     {
         zones ??= controller.Game?.Services.Zones;
         var created = new List<Permanent>();
-        using var together = zones?.Simultaneously();
-        foreach (var source in sources)
-            await PlaceCopiesAsync(source, controller, ctx, count, zones, null, false, null, null, created).ConfigureAwait(false);
+        var copies = new List<PreparedCopy>();
+        foreach (var source in sources) copies.AddRange(PrepareCopies(source, controller, count, zones, null, null));
+        await PlaceCopiesAsync(copies, ctx, tapped: false, attachment: null, created).ConfigureAwait(false);
         return created;
     }
 
-    private static async ValueTask PlaceCopiesAsync(Permanent source, Player controller, ResolutionContext ctx,
-        int count, ZoneService? zones, CopyExceptions? except, bool tapped, ObjectRef? sourceObject,
+    // Rule 101.4, 614.12. The copies one instruction creates are one event, prepared together.
+    private static async ValueTask PlaceCopiesAsync(IReadOnlyList<PreparedCopy> copies, ResolutionContext ctx, bool tapped,
         AuraEntry? attachment, List<Permanent> created)
     {
-        foreach (var copy in PrepareCopies(source, controller, count, zones, except, sourceObject))
+        try
         {
-            using (copy)
-                await copy.Zones.PutNewObjectOntoBattlefieldAsync(copy.Token, copy.Controller, ctx, ZoneType.None,
-                    tapped, attachment, created.Add).ConfigureAwait(false);
+            foreach (var game in copies.GroupBy(copy => copy.Zones)) // one, except for copies made outside a game
+                await game.Key.PutNewObjectsOntoBattlefieldAsync(
+                    game.Select(copy => new ZoneService.NewEntry(copy.Token, copy.Controller)).ToArray(),
+                    ctx, tapped, attachment, created.Add).ConfigureAwait(false);
+        }
+        finally
+        {
+            foreach (var copy in copies) copy.Dispose();
         }
     }
 
@@ -249,10 +256,10 @@ public static class TokenFactory
         return created;
     }
 
-    private static IEnumerable<PreparedCopy> PrepareCopies(Permanent source, Player controller, int count,
+    private static IReadOnlyList<PreparedCopy> PrepareCopies(Permanent source, Player controller, int count,
         ZoneService? zones, CopyExceptions? except, ObjectRef? sourceObject)
     {
-        if (count <= 0) yield break;
+        if (count <= 0) return [];
         var copied = CopyEffects.CopiableValuesOf(source, except, sourceObject);
 
         // What a doubler sees; the tokens themselves are made below.
@@ -260,15 +267,14 @@ public static class TokenFactory
         var intent = new TokenCreationIntent(controller, asSpec, count);
         if ((controller.Replacements) is { } bus)
         {
-            if (bus.Apply(intent) is not { } replaced) yield break;
+            if (bus.Apply(intent) is not { } replaced) return [];
             intent = replaced;
         }
 
-        using var together = intent.Count > 1 ? zones?.Simultaneously() : null;
-        for (var i = 0; i < intent.Count; i++)
-        {
-            yield return PrepareCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones);
-        }
+        var copies = new PreparedCopy[intent.Count];
+        for (var i = 0; i < copies.Length; i++)
+            copies[i] = PrepareCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones);
+        return copies;
     }
 
     // Rule 111.12. A resolving permanent spell copy becomes a token without a creation event or doubler.
@@ -279,7 +285,7 @@ public static class TokenFactory
         using var entry = PrepareCopy(copy, AsTokenSpec(copy), spell.Controller, zones);
         if (copy.Spec.Faces is { IsRoom: true } doors) entry.Token.SetCastFace(doors.AsSpellFace());
         await entry.Zones.PutNewObjectOntoBattlefieldAsync(entry.Token, spell.Controller, ctx, ZoneType.Stack, false,
-            attachment, static _ => { }).ConfigureAwait(false);
+            attachment, static _ => { }, castX: spell.ChosenX).ConfigureAwait(false);
     }
 
     private sealed record PreparedCopy(Permanent Token, Player Controller, ZoneService Zones, Action Abandon) : IDisposable
@@ -737,8 +743,8 @@ public static class TokenFactory
             source: token,
             controller: controller,
             manaGenerated: Majik.Core.ValueObjects.ManaCost.Parse("C"),
-            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
-            additionalCostPayer: _ => SacrificeToken(abilitySource),
+            canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield),
+            additionalCostPayer: _ => ManaAbilityCosts.SacrificeSource(abilitySource),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
         // CR 111.1-2 — a token is put onto the battlefield from no zone (#3933).
@@ -757,22 +763,10 @@ public static class TokenFactory
     /// decides the amount — no re-binding of the Treasure's abilities when a
     /// modifier enters or leaves.
     /// </summary>
-    private static ManaCost BuildTreasureMana(string pip, Player controller)
+    private static ManaCost BuildTreasureMana(string pip, IEnumerable<ICard> battlefield)
     {
-        var multiplier = TreasureManaModifierStaticAbility.ManaMultiplierFor(controller);
+        var multiplier = TreasureManaModifierStaticAbility.OnBattlefield(battlefield);
         return ManaCost.Parse(string.Concat(Enumerable.Repeat($"{{{pip}}}", multiplier)));
-    }
-
-    /// <summary>
-    /// CR 701.21 — a sacrifice-cost mana ability's payment (Treasure, Eldrazi
-    /// Spawn / Scion), through the one cost-sacrifice helper. A no-op when the
-    /// permanent has already left (the activation check should prevent it).
-    /// </summary>
-    internal static void SacrificeToken(Permanent permanent)
-    {
-        if (permanent.Zone != ZoneType.Battlefield) return;
-        if ((permanent.Controller ?? permanent.Owner) is not { } controller) return;
-        SacrificeCostHelper.Sacrifice(controller, permanent);
     }
 
     /// <summary>The abilities of a predefined token, bound to
@@ -805,10 +799,9 @@ public static class TokenFactory
         new(
             source: source,
             controller: controller,
-            manaGenerator: () => BuildTreasureMana(pip, controller),
-            canActivateCheck: () => !source.IsTapped && source.Zone == ZoneType.Battlefield,
-            additionalCostPayer: _ => SacrificeToken(source),
-            printedManaGenerated: ManaCost.Parse(pip))
+            manaGenerator: ManaRead.Battlefield(source, cards => BuildTreasureMana(pip, cards)),
+            canActivateCheck: ManaRead.Cost(() => !source.IsTapped && source.Zone == ZoneType.Battlefield),
+            additionalCostPayer: _ => ManaAbilityCosts.SacrificeSource(source))
         {
             CostSacrificesOrDiscards = true,
             CostSacrificesOnlyItsSource = true,
@@ -823,8 +816,8 @@ public static class TokenFactory
             source: source,
             controller: controller,
             manaGenerated: ManaCost.Parse(pip),
-            canActivateCheck: () => source.Zone == ZoneType.Battlefield,
-            additionalCostPayer: _ => SacrificeToken(source),
+            canActivateCheck: ManaRead.Cost(() => source.Zone == ZoneType.Battlefield),
+            additionalCostPayer: _ => ManaAbilityCosts.SacrificeSource(source),
             tapsAsCost: false)
         {
             CostSacrificesOrDiscards = true,

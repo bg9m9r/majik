@@ -154,7 +154,7 @@ public static class SojournersCompanionFactory
             $"{CardName}: tutor a basic land -> battlefield tapped + sac self",
             async ctx =>
             {
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
 
                 var candidates = owner.Zones.Library.GetCards()
                     .Where(c => Majik.Core.Cards.BasicLand.Is(c))
@@ -219,18 +219,16 @@ public static class SojournersCompanionFactory
     /// so this closure no-ops (single publish either way). Mirrors Traveler's
     /// Amulet / Wayfarer's Bauble / Renegade Map.
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card);
+            await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(card);
-        owner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

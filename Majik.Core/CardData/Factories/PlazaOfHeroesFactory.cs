@@ -176,9 +176,7 @@ public static class PlazaOfHeroesFactory
             // tapped permanent).
             land.AddAbility(new ManaAbility(
                 land, owner, ManaCost.Parse(pip),
-                canActivateCheck: () =>
-                    !abilitySource.IsTapped
-                    && ColorAmongLegendaryPermanents(owner, gatedColor),
+                canActivateCheck: ManaRead.Battlefield(land, cards => ColorAmongLegendaryPermanents(cards, gatedColor)),
                 spendRestriction: null));
         }
 
@@ -198,10 +196,10 @@ public static class PlazaOfHeroesFactory
 
         var protectionEffect = new Effect(
             $"{CardName}: target legendary creature gains hexproof and indestructible until end of turn (exile this land)",
-            () =>
+            async rc =>
             {
                 // Self-exile (cost) — idempotent if already moved.
-                ExileSelf(abilitySource, owner);
+                await ExileSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
 
                 var target = ResolveTargetCreature(protection);
                 if (target is null) return; // no target chosen / illegal → no-op
@@ -234,12 +232,11 @@ public static class PlazaOfHeroesFactory
     /// <paramref name="controller"/> controls? Walks the controller's
     /// battlefield zone for legendary permanents and unions their colour sets.
     /// </summary>
-    private static bool ColorAmongLegendaryPermanents(Player controller, ManaColor color)
+    private static bool ColorAmongLegendaryPermanents(IEnumerable<ICard> cards, ManaColor color)
     {
-        foreach (var permanent in controller.Zones.Battlefield.GetCards().OfType<Permanent>())
+        foreach (var permanent in cards.OfType<Permanent>())
         {
             if (!permanent.HasSupertype(CardSupertype.Legendary)) continue;
-            if (!ReferenceEquals(permanent.Controller, controller)) continue;
             if (CardColors.GetColors(permanent).Contains(color)) return true;
         }
         return false;
@@ -249,15 +246,13 @@ public static class PlazaOfHeroesFactory
     /// Self-exile (the "Exile this land" portion of the cost). Moves the land
     /// from Battlefield → Exile. Idempotent if already exiled.
     /// </summary>
-    private static void ExileSelf(Permanent land, Player owner)
+    private static async ValueTask ExileSelfAsync(Permanent land, Player owner, ResolutionContext rc)
     {
         if (land.Zone != ZoneType.Battlefield) return;
 
         var holder = land.Controller ?? owner;
         var ownerOfLand = land.Owner ?? owner;
-        holder.Zones.Battlefield.RemoveCard(land);
-        ownerOfLand.Zones.Exile.AddCard(land);
-        land.SetZone(ZoneType.Exile);
+        await Majik.Core.Primitives.Fx.MoveToExileAsync(land, rc).ConfigureAwait(false);
     }
 
     /// <summary>

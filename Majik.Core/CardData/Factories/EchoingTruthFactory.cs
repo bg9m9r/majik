@@ -165,15 +165,15 @@ public static class EchoingTruthFactory
                     new Effect(
                         $"{CardName}: return target nonland permanent and all "
                         + "other permanents with the same name to their owners' hands",
-                        () => Resolve(resolved, players, zoneService)),
+                        async rc => await ResolveAsync(resolved, players, zoneService, rc).ConfigureAwait(false)),
                 };
             });
     }
 
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         object resolved,
         IReadOnlyList<Player> allPlayers,
-        ZoneService? zoneService)
+        ZoneService? zoneService, ResolutionContext rc)
     {
         // CR 608.2b — resolution-time legality re-check. The chosen target
         // must still be a nonland permanent on the battlefield, else the
@@ -196,39 +196,6 @@ public static class EchoingTruthFactory
             .Where(perm => ReferenceEquals(perm, target) || CardNames.Shared(target, perm))
             .ToList();
 
-        foreach (var perm in toBounce)
-        {
-            // CR 608.2b — guard against a same-step move having already pulled
-            // this permanent off the battlefield.
-            if (perm.Zone != ZoneType.Battlefield) continue;
-
-            ReturnToOwnersHand(perm, zoneService);
-        }
-    }
-
-    /// <summary>
-    /// CR 701.10 — return a single permanent to its owner's hand. When a
-    /// <see cref="ZoneService"/> is supplied the move is routed through it so
-    /// replacement effects / zone-change events fire; otherwise raw zone
-    /// manipulation is used (same posture as <see cref="BoomerangFactory"/>).
-    /// </summary>
-    private static void ReturnToOwnersHand(Permanent perm, ZoneService? zoneService)
-    {
-        var owner = perm.Owner;
-        if (owner == null) return;
-
-        var controller = perm.Controller ?? owner;
-
-        if (zoneService != null)
-        {
-            zoneService.MoveCard(perm, ZoneType.Battlefield, ZoneType.Hand);
-        }
-        else
-        {
-            controller.Zones.Battlefield.RemoveCard(perm);
-            owner.Zones.Hand.AddCard(perm);
-            perm.SetZone(ZoneType.Hand);
-            perm.SetController(owner);
-        }
+        await Majik.Core.Primitives.Fx.BounceToHandAsync(toBounce.ToList<ICard>(), rc).ConfigureAwait(false);
     }
 }

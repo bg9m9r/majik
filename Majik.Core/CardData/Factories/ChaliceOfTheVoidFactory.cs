@@ -102,11 +102,8 @@ public static class ChaliceOfTheVoidFactory
 
         var castCondition = new EventTriggerCondition<SpellCastEvent>((e, _) =>
         {
-            // CR 202.3b — printed mv + chosen X. PendingCastX is still
-            // set on the card at SpellCastEvent time (the card is on the
-            // stack, hasn't resolved → no ETB has consumed it yet).
-            var castCard = e.Spell.Card;
-            var manaValue = Majik.Core.Rules.SpellManaValue.Of(castCard);
+            // CR 202.3b — printed mv + the X announced for the spell.
+            var manaValue = Majik.Core.Rules.SpellManaValue.Of(e.Spell);
 
             if (manaValue != abilitySource.Counters.Count(CounterType.Charge))
             {

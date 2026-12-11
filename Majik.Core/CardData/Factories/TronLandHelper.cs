@@ -1,3 +1,4 @@
+using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
@@ -42,8 +43,12 @@ public static class TronLandHelper
     public static ManaCost ComputeManaAddition(Player controller, CardSubtype self)
     {
         ArgumentNullException.ThrowIfNull(controller);
+        return ComputeManaAddition(controller.Zones.Battlefield.GetCards(), self);
+    }
+
+    internal static ManaCost ComputeManaAddition(IEnumerable<ICard> battlefield, CardSubtype self)
+    {
         var others = new[] { CardSubtype.Mine, CardSubtype.Tower, CardSubtype.PowerPlant }.Where(st => st != self).ToArray();
-        var battlefield = controller.Zones.Battlefield.GetCards();
         var assembled = others.All(st => battlefield.Any(c => c.HasSubtype(st)));
         if (!assembled) return ManaCost.Parse("C");
         return self == CardSubtype.Tower ? ManaCost.Parse("CCC") : ManaCost.Parse("CC");

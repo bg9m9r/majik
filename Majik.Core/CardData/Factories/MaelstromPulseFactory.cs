@@ -153,12 +153,12 @@ public static class MaelstromPulseFactory
                     new Effect(
                         $"{CardName}: destroy target nonland permanent and all "
                         + "other permanents with the same name",
-                        () => Resolve(resolved, players)),
+                        async rc => await ResolveAsync(resolved, players, rc).ConfigureAwait(false)),
                 };
             });
     }
 
-    private static void Resolve(object resolved, IReadOnlyList<Player> allPlayers)
+    private static async ValueTask ResolveAsync(object resolved, IReadOnlyList<Player> allPlayers, ResolutionContext rc)
     {
         // CR 608.2b — resolution-time legality re-check. The chosen target
         // must still be a nonland permanent on the battlefield, else the
@@ -181,6 +181,7 @@ public static class MaelstromPulseFactory
             .Where(perm => ReferenceEquals(perm, target) || CardNames.Shared(target, perm))
             .ToList();
 
+        var leaving = new List<ICard>();
         foreach (var perm in toDestroy)
         {
             // CR 608.2b — guard against a same-step move having already
@@ -190,9 +191,8 @@ public static class MaelstromPulseFactory
             // CR 701.7 — Destroy. Indestructible (CR 702.12) and
             // regeneration (CR 701.15) are honoured per-permanent via the
             // Destroy-reason gate in MoveToGraveyard.
-            OracleSpellBinder.MoveToGraveyard(
-                perm,
-                Majik.Core.Zones.ZoneMoveReason.Destroy);
+            leaving.Add(perm);
         }
+        await OracleSpellBinder.MoveToGraveyardAsync(leaving, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

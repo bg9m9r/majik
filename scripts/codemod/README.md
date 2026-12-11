@@ -147,6 +147,7 @@ Files another open pull request changes are `--exclude`d and listed as left, so 
 | Name | Sweep | What |
 |---|---|---|
 | `you-from-resolution` | #5274 | In the effects of a `new TriggeredAbility(source: S, ...)`, `S.Controller ?? player` becomes `rc.You(S)` (CR 109.5, 603.3a); a plain `new Effect(label, () => ..)` takes the context by becoming `Effect.WithContext(label, rc => ..)`. Follows effects named by a local, a local function, and a private method every call of which passes the source. |
+| `awaited-departure` | #5516 | A departure from the battlefield in an effect becomes the awaited move of the resolving instruction (CR 610.3): `Fx.MoveToGraveyard(c, r)` becomes `await Fx.MoveToGraveyardAsync(c, r, rc).ConfigureAwait(false)`, with `SacrificeAsync`, `BounceToHandAsync`, `MoveCardAsync` and the others alike. The lambda or private method around it becomes asynchronous and takes the resolution from its caller; a loop over the cards of one instruction becomes one move of all of them. MJKB14 refuses a new one. |
 
 ## Re-running a sweep after `main` moves
 

@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Players;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 using Majik.Core.Services;
 
@@ -101,30 +102,12 @@ public static class TerminusFactory
 
         return new IEffect[]
         {
-            new Effect($"{CardName}: put all creatures on the bottom of their owners' libraries.", () =>
+            new Effect($"{CardName}: put all creatures on the bottom of their owners' libraries.", async rc =>
             {
-                // Snapshot every battlefield up front — the zone moves
-                // below mutate the source list in place.
-                foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
-                {
-                    var creatures = pl.Zones.Battlefield.GetCards()
-                        .Creatures()
-                        .ToList();
-
-                    foreach (var c in creatures)
-                    {
-                        // Leave the battlefield from wherever it currently
-                        // sits (controller's battlefield in this scope).
-                        pl.Zones.Battlefield.RemoveCard(c);
-
-                        // CR 400.3 / 400.7 — a permanent that leaves the
-                        // battlefield goes to a zone owned by its OWNER.
-                        // AddCard appends to the end of the library, i.e.
-                        // the bottom (index 0 == top by draw convention).
-                        var owner = c.Owner ?? pl;
-                        owner.Zones.Library.AddCard(c);
-                    }
-                }
+                // CR 400.3 — each goes to its OWNER's library; all leave as one event.
+                var creatures = ApnapOrdering.PlayersThisTurn(allPlayers)
+                    .SelectMany(pl => pl.Zones.Battlefield.GetCards()).Creatures().ToList<ICard>();
+                await Fx.MoveToLibraryAsync(creatures, rc).ConfigureAwait(false);
             }),
         };
     }

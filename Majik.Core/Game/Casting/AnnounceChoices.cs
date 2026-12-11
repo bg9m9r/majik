@@ -75,7 +75,9 @@ internal sealed class AnnounceChoices : ICastStage
 
         var x = proposal.FixedX
             ?? await PromptForXAsync(definition, card, caster, ctx, agent, alternative, additional, ct);
-        if (x is { } stamped && card is Card concrete) concrete.SetPendingCastX(stamped);
+
+        if (context.Stack.FindCast(card) is { } inProgress)
+            inProgress.AnnouncedManaValue = Rules.SpellManaValue.With(card, x ?? 0);
 
         // CR 119.4 — an additional cost sized by X ("pay X life") learns X now.
         foreach (var variable in additional.OfType<IVariableXAdditionalCost>())
@@ -111,10 +113,12 @@ internal sealed class AnnounceChoices : ICastStage
         if (WhyCantPay(additional, caster, card) is { } unpayable) return new(proposal, unpayable);
         if (WhyNoMode(definition, card, context.Game, out _) is { } modeless) return new(proposal, modeless);
         var least = CostReduction.LeastAllowedX(card, caster, alternative) ?? 0;
+        var cost = CostReduction.TotalCost(card, caster, context.Game.AllPlayers, alternative, additional);
         return proposal with
         {
             Additional = additional.ToImmutableList(),
-            X = (alternative as IAlternativeCostWithX)?.X ?? (least > 0 ? least : null),
+            X = proposal.FixedX ?? (alternative as IAlternativeCostWithX)?.X ?? (least > 0 ? least
+                : SpellX.IsAnnounced(definition, cost) ? null : SpellX.Unannounced(definition, card, alternative)),
         };
     }
 
@@ -274,9 +278,7 @@ internal sealed class AnnounceChoices : ICastStage
         mergedAdditional.AddRange(built);
     }
 
-    /// <summary>CR 601.2e + CR 202.3b — choose X and stamp it on the card so
-    /// ETB-with-X-counters effects (Chalice of the Void, Walking Ballista)
-    /// can read it without threading ChosenSpellParams.</summary>
+    /// <summary>CR 601.2b. Choose X for the proposed spell.</summary>
     private static async Task<int?> PromptForXAsync(
         SpellDefinition definition, ICard card, Player caster, GameContext ctx, IPlayerAgent agent,
         IAlternativeCost? alternativeCost, IReadOnlyList<IAdditionalCost> mergedAdditional, CancellationToken ct)

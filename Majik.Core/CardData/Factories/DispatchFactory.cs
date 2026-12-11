@@ -100,7 +100,7 @@ public static class DispatchFactory
                 var raw = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect($"{CardName}: tap target creature + Metalcraft exile", () =>
+                    new Effect($"{CardName}: tap target creature + Metalcraft exile", async rc =>
                     {
                         if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
@@ -117,7 +117,7 @@ public static class DispatchFactory
                         // (CR 701.20).
                         if (MetalcraftActive(controller))
                         {
-                            Fx.MoveToExile(target);
+                            await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                         }
                     }),
                 };

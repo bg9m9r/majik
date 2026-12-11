@@ -150,9 +150,9 @@ public static class MazemindTomeFactory
         // Declarative state_when_counters_ge condition (rising-edge over
         // "≥4 Page counters"), evaluated after each SBA pass.
         // ----------------------------------------------------------------
-        var thresholdEffect = Effect.WithContext(
+        var thresholdEffect = new Effect(
             "Mazemind Tome: exile it; if you do, gain 4 life",
-            ctx =>
+            async ctx =>
             {
                 // CR 400.7 — "exile it": the Tome that triggered, no later object.
                 if (!ctx.SourceIsStillThatPermanent(abilitySource)) return;
@@ -164,9 +164,7 @@ public static class MazemindTomeFactory
                 var exiled = false;
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    controller.Zones.Battlefield.RemoveCard(abilitySource);
-                    abilitySource.Owner!.Zones.Exile.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Exile);
+                    await Fx.MoveToExileAsync(abilitySource, ctx).ConfigureAwait(false);
                     exiled = true;
                 }
 

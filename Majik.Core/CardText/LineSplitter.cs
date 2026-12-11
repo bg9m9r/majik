@@ -12,13 +12,17 @@ public static class LineSplitter
 {
     private static readonly Regex Reminder = new(@"\([^()]*\)", RegexOptions.Compiled);
     private static readonly Regex Band = new(@"^LEVEL (?<band>\d+(?:-\d+|\+))$", RegexOptions.Compiled);
-    private static readonly Regex ClassLevelUp = new(@": Level (?<level>\d+)$", RegexOptions.Compiled);
+    private static readonly Regex ClassLevelUp = new(@"^(?<cost>.*): Level (?<level>\d+)$", RegexOptions.Compiled);
     private static readonly Regex ChapterMark = new(@"^(?<n>[IVX]+(?:, [IVX]+)*) — ", RegexOptions.Compiled);
     private static readonly Regex CaseMark = new(@"^(?<part>To solve|Solved) — ", RegexOptions.Compiled);
     private static readonly Regex ModeCostMark = new(@"^\+ (?<cost>(?:\{[^}]+\})+) — ", RegexOptions.Compiled);
 
     /// <summary>Whether a paragraph is a Saga chapter ability, "I — ..." or "II, III — ..." (CR 714.2).</summary>
     public static bool IsChapter(string paragraph) => ChapterMark.IsMatch(paragraph);
+
+    /// <summary>The cost a class level bar prints, "{1}{R}" of "{1}{R}: Level 2" (CR 716.2); null for any other line.</summary>
+    internal static string? LevelBarCost(string paragraph) =>
+        ClassLevelUp.Match(paragraph) is { Success: true } bar ? bar.Groups["cost"].Value : null;
 
     internal static string WithoutReminderText(string paragraph) => Reminder.Replace(paragraph, "").Trim();
 
@@ -27,9 +31,10 @@ public static class LineSplitter
     {
         var paragraphs = new List<string>();
         if (string.IsNullOrWhiteSpace(oracle)) return paragraphs;
-        foreach (var raw in oracle.Split('\n'))
+        // Taken from the whole text first: the card data breaks one reminder across two lines (Those Old Scientists).
+        foreach (var raw in Reminder.Replace(oracle, "").Split('\n'))
         {
-            var text = WithoutReminderText(raw);
+            var text = raw.Trim();
             if (text.Length > 0) paragraphs.Add(text);
         }
         return paragraphs;

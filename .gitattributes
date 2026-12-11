@@ -45,4 +45,6 @@ Majik.Core.Tests/Definitions/copied-registrations-other-kind.tsv merge=majik-row
 Majik.Core.Api.Tests/NodePilot/part1-lines.tsv                 merge=majik-rows
 Majik.Core.Api.Tests/NodePilot/unread.tsv                      merge=majik-rows
 Majik.Core.Tests/Definitions/copied-triggers-other-kind.tsv merge=majik-rows
+Majik.Core.Tests/CardData/factory-value-inputs.tsv            merge=majik-rows
 Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv merge=majik-rows
+Majik.Core.Analyzers/awaited-entry-sites.tsv                 merge=majik-rows

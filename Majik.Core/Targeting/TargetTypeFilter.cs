@@ -17,6 +17,7 @@ public sealed class TargetTypeFilter
     public bool AcceptsCreatures { get; private set; }
     public bool AcceptsPlayers { get; private set; }
     public bool AcceptsPlaneswalkers { get; private set; }
+    public bool AcceptsBattles { get; private set; }
     public bool AcceptsArtifacts { get; private set; }
     public bool AcceptsEnchantments { get; private set; }
     public bool AcceptsLands { get; private set; }
@@ -33,7 +34,7 @@ public sealed class TargetTypeFilter
 
     public TargetTypeFilter AnyTarget()
     {
-        AcceptsCreatures = AcceptsPlayers = AcceptsPlaneswalkers = true;
+        AcceptsCreatures = AcceptsPlayers = AcceptsPlaneswalkers = AcceptsBattles = true;
         return this;
     }
 
@@ -80,6 +81,7 @@ public sealed class TargetTypeFilter
         var typeOk =
             matchesCreature ||
             matchesPlaneswalker ||
+            (AcceptsBattles && card is Permanent { IsBattle: true }) ||
             (AcceptsArtifacts && CurrentTypes.HasType(card, CardType.Artifact)) ||
             (AcceptsEnchantments && CurrentTypes.HasType(card, CardType.Enchantment)) ||
             (AcceptsLands && CurrentTypes.HasType(card, CardType.Land));

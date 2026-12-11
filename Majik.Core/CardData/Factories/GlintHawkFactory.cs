@@ -135,9 +135,9 @@ public static class GlintHawkFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             "Glint Hawk — sacrifice it unless you return an artifact you control to its owner's hand",
-            rc =>
+            async rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
@@ -161,15 +161,12 @@ public static class GlintHawkFactory
                     {
                         if (zoneServiceInPlay != null)
                         {
-                            zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                            await zoneServiceInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
                         }
                         else
                         {
                             var fromController = target.Controller ?? targetOwner;
-                            fromController.Zones.Battlefield.RemoveCard(target);
-                            targetOwner.Zones.Hand.AddCard(target);
-                            target.SetZone(ZoneType.Hand);
-                            target.SetController(targetOwner);
+                            await Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
                         }
 
                         return; // "unless" cost paid — no sacrifice.
@@ -181,14 +178,7 @@ public static class GlintHawkFactory
                 // (CR 701.15c). Only sacrifice if it's still on the battlefield.
                 if (!rc.SourceIsStillThatPermanent(abilitySource)) return;
 
-                if (eventBusInPlay != null)
-                {
-                    Fx.Sacrifice(abilitySource);
-                }
-                else
-                {
-                    Fx.Sacrifice(abilitySource);
-                }
+                await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

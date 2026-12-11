@@ -179,11 +179,7 @@ public static class TinybonesThePickpocketFactory
     /// explicitly says "nonland", so the land check is applied at the call site;
     /// this probe covers the remaining permanent types.
     /// </summary>
-    private static bool IsPermanentCard(Card card) =>
-        card.HasType(CardType.Creature)
-        || card.HasType(CardType.Artifact)
-        || card.HasType(CardType.Enchantment)
-        || card.HasType(CardType.Planeswalker);
+    private static bool IsPermanentCard(Card card) => Majik.Core.Cards.CurrentTypes.IsNonlandPermanentCard(card);
 
     /// <summary>
     /// CR 601.3e — "mana of any type can be spent": an all-generic cost of the

@@ -1,10 +1,8 @@
 using FluentAssertions;
 using Majik.Core.CardData.Adventures;
-using Majik.Core.CardData.Battles;
 using Majik.Core.CardData.Classes;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
-using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 using Xunit;
@@ -59,32 +57,6 @@ public class CardTypeStatesTests
 
         m.Transform();
         m.IsBackFace.Should().BeFalse();
-    }
-
-    // ---------- Battles ----------
-
-    [Fact]
-    public void Battle_EntersWithDefenseCounters()
-    {
-        var b = new Enchantment("Siege", "3R") { Owner = _alice, Controller = _alice };
-        var state = new BattleState(b, initialDefense: 5);
-        state.DefenseCounters.Should().Be(5);
-        state.ShouldBeSacrificed().Should().BeFalse();
-    }
-
-    [Fact]
-    public void Battle_TakesDamage_ReducesDefense_ZeroSacrifices()
-    {
-        var b = new Enchantment("Siege", "3R") { Owner = _alice, Controller = _alice };
-        var state = new BattleState(b, initialDefense: 3);
-
-        state.TakeDamage(2);
-        state.DefenseCounters.Should().Be(1);
-        state.ShouldBeSacrificed().Should().BeFalse();
-
-        state.TakeDamage(1);
-        state.DefenseCounters.Should().Be(0);
-        state.ShouldBeSacrificed().Should().BeTrue();
     }
 
     // ---------- Classes ----------

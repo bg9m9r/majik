@@ -16,7 +16,7 @@ namespace Majik.Core.Combat;
 /// <param name="DefendingPlayer">The id of the defending player of this attack.</param>
 /// <param name="Permanent">The planeswalker or battle attacked; null when the
 /// player is attacked.</param>
-public readonly record struct AttackTarget(Guid DefendingPlayer, ObjectRef? Permanent)
+public readonly record struct AttackTarget(Guid DefendingPlayer, ObjectRef? Permanent, bool IsBattle = false)
 {
     /// <summary>The player is what is attacked.</summary>
     public bool IsPlayer => Permanent is null;
@@ -44,7 +44,7 @@ public readonly record struct AttackTarget(Guid DefendingPlayer, ObjectRef? Perm
     {
         ArgumentNullException.ThrowIfNull(battle);
         ArgumentNullException.ThrowIfNull(protector);
-        return new AttackTarget(protector.Id, battle.Ref);
+        return new AttackTarget(protector.Id, battle.Ref, IsBattle: true);
     }
 
     /// <summary>The target a declaration names
@@ -53,6 +53,8 @@ public readonly record struct AttackTarget(Guid DefendingPlayer, ObjectRef? Perm
     public static AttackTarget? From(object? playerOrPermanent) => playerOrPermanent switch
     {
         Player player => Player(player),
+        Permanent { IsBattle: true } battle => Services.BattleProtection.Protector(battle) is { } protector
+            ? Battle(battle, protector) : null,
         Permanent { Controller: not null } permanent => Planeswalker(permanent),
         _ => null,
     };
@@ -188,7 +190,7 @@ public sealed class CombatState
         get
         {
             var attacked = LiveAttacks().Select(a => a.Record.Target.DefendingPlayer).ToHashSet();
-            return PlayersAfterTheAttackingPlayer().Where(p => attacked.Contains(p.Id)).ToList();
+            return PlayersAfterTheAttackingPlayer().Where(p => !p.HasLost && attacked.Contains(p.Id)).ToList();
         }
     }
 
@@ -292,6 +294,11 @@ public sealed class CombatState
     /// </summary>
     public object? DefenderOf(Permanent? creature) =>
         AttackOf(creature) is { } attack ? Resolve(attack.Target) : null;
+
+    /// <summary>CR 704.5w — an attacking creature is attacking <paramref name="permanent"/>.</summary>
+    internal bool IsBeingAttacked(Permanent permanent) =>
+        _data.Attacks.Any(a => a.Target.Permanent == permanent.Ref && OnBattlefield(a.Attacker) is not null
+            && ReferenceEquals(Resolve(a.Target), permanent));
 
     /// <summary>
     /// CR 508.5, 802.2a — the defending player for <paramref name="creature"/>:
@@ -477,6 +484,28 @@ public sealed class CombatState
     // battlefield or it is gone.
     // ------------------------------------------------------------------
 
+    // CR 506.4. Once an object stops being a combatant, a later type change
+    // cannot make it rejoin that combat. Keep the defending seat for CR 508.5.
+    internal void ReconcileBattleTypes()
+    {
+        var data = _data;
+        var combatants = data.Attacks.Select(a => a.Attacker).Concat(data.Blocks.Select(b => b.Blocker)).Distinct();
+        foreach (var reference in combatants)
+            if (OnBattlefield(reference) is { IsBattle: true } battle) RemoveFromCombat(battle);
+
+        var attacks = _data.Attacks;
+        foreach (var attack in attacks)
+        {
+            if (!attack.Target.IsBattle || attack.Target.Permanent is not { } reference ||
+                reference == NothingAttacked || Resolve(attack.Target) is not null) continue;
+            _data = _data with
+            {
+                Attacks = _data.Attacks.Replace(attack,
+                    attack with { Target = attack.Target with { Permanent = NothingAttacked } }),
+            };
+        }
+    }
+
     private List<(Attack Record, Permanent Creature)> LiveAttacks()
     {
         var attacks = _data.Attacks;
@@ -499,8 +528,16 @@ public sealed class CombatState
         return result;
     }
 
-    private object? Resolve(AttackTarget target) =>
-        target.Permanent is { } permanent ? OnBattlefield(permanent) : PlayerOf(target.DefendingPlayer);
+    private object? Resolve(AttackTarget target)
+    {
+        if (target.Permanent is not { } reference) return PlayerOf(target.DefendingPlayer);
+        if (OnBattlefield(reference) is not { } permanent) return null;
+        if (!target.IsBattle) return permanent;
+        // CR 506.4e. A battle that is still a planeswalker can stay under attack
+        // if the planeswalker's controller is the seat defending it.
+        return permanent.IsBattle || (permanent.IsEffectivePlaneswalker()
+            && permanent.Controller?.Id == target.DefendingPlayer) ? permanent : null;
+    }
 
     private Permanent? OnBattlefield(ObjectRef reference)
     {

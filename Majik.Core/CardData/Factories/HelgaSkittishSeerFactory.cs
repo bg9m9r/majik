@@ -220,7 +220,7 @@ public static class HelgaSkittishSeerFactory
                     if (power <= 0) return ManaCost.Zero;
                     return ManaCost.Parse(string.Concat(Enumerable.Repeat($"{{{pip}}}", power)));
                 },
-                canActivateCheck: () => !card.IsTapped,
+                canActivateCheck: ManaRead.Cost(() => !card.IsTapped),
                 printedManaGenerated: null,
                 spendRestriction: BigOrXCreatureSpellOnly));
         }

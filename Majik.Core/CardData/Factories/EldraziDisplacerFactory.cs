@@ -128,9 +128,9 @@ public static class EldraziDisplacerFactory
         //    battlefield tapped under its owner's control."
         // ----------------------------------------------------------------
         ActivatedAbility? ability = null;
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: exile another target creature, return it tapped under its owner's control",
-            rc =>
+            async rc =>
             {
                 if (ability == null) return;
                 var chosen = ability.ChosenTargets;
@@ -143,7 +143,7 @@ public static class EldraziDisplacerFactory
                 // CR 608.2b — resolution-time legality re-check.
                 if (target.Zone != ZoneType.Battlefield) return;
 
-                ExileAndReturnTapped(target, owner, ResolvingGame.Zones(rc, zones));
+                await ExileAndReturnTappedAsync(target, owner, ResolvingGame.Zones(rc, zones), rc).ConfigureAwait(false);
             });
 
         ability = new ActivatedAbility(
@@ -172,21 +172,19 @@ public static class EldraziDisplacerFactory
     /// owner-routed zone manipulation otherwise (same shape as
     /// <see cref="FlickerwispFactory"/> / <see cref="WorldBreakerFactory"/>).
     /// </summary>
-    private static void ExileAndReturnTapped(Creature target, Player fallbackOwner, ZoneService? zones)
+    private static async ValueTask ExileAndReturnTappedAsync(Creature target, Player fallbackOwner, ZoneService? zones, ResolutionContext rc)
     {
         var targetOwner = target.Owner ?? fallbackOwner;
 
         // CR 701.21 — Exile.
         if (zones != null)
         {
-            zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+            await zones.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
         }
         else
         {
             var holder = target.Controller ?? targetOwner;
-            holder.Zones.Battlefield.RemoveCard(target);
-            targetOwner.Zones.Exile.AddCard(target);
-            target.SetZone(ZoneType.Exile);
+            await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
         }
 
         // CR 111.8 — a token in exile has already ceased to exist; skip the
@@ -197,7 +195,7 @@ public static class EldraziDisplacerFactory
         // control". Owner-routed so a control-swapped creature goes back to
         // its true owner (CR 108.3).
         // "tapped": the status it enters with (CR 110.5b).
-        Majik.Core.Services.ZoneService.PutOntoBattlefieldTapped(target, targetOwner, zones);
+        await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(target, targetOwner, rc, zones, tapped: true).ConfigureAwait(false);
         target.SetController(targetOwner);
     }
 }

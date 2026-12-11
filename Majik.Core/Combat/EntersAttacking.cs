@@ -95,7 +95,7 @@ public static class EntersAttacking
         // battle they protect.
         if (CombatStatus.Of(blocker) is not { } combat
             || blocker.Zone != ZoneType.Battlefield
-            || !blocker.IsEffectivelyCreature()
+            || blocker.IsBattle || !blocker.IsEffectivelyCreature()
             || !combat.IsAttacking(attacker)
             || !ReferenceEquals(combat.DefendingPlayerOf(attacker), blocker.Controller))
         {
@@ -126,10 +126,9 @@ public static class EntersAttacking
                 (e, _) => e.StepType == StepStateType.EndOfCombat),
             effects: new IEffect[]
             {
-                new Effect($"{source.Name}: exile the token at end of combat", () =>
+                new Effect($"{source.Name}: exile the token at end of combat", async rc =>
                 {
-                    foreach (var token in tokens)
-                        if (created.Names(token) && token.Zone == ZoneType.Battlefield) Fx.MoveToExile(token);
+                    await Fx.MoveToExileAsync(tokens.Where(token => created.Names(token) && token.Zone == ZoneType.Battlefield).ToList<ICard>(), rc).ConfigureAwait(false);
                 }),
             }));
     }
@@ -140,7 +139,7 @@ public static class EntersAttacking
         // CR 506.3a-b — only a creature, and only an attacking player's.
         if (CombatStatus.Of(permanent) is not { } combat
             || permanent.Zone != ZoneType.Battlefield
-            || !permanent.IsEffectivelyCreature()
+            || permanent.IsBattle || !permanent.IsEffectivelyCreature()
             || permanent.Controller?.Id != combat.AttackingPlayerId)
         {
             return;

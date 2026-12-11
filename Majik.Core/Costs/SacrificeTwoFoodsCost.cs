@@ -90,10 +90,7 @@ public sealed class SacrificeTwoFoodsCost : ICost, IBusAwareCost, ISacrificeChoi
                 $"Cannot pay {Description}: only {picks.Count} eligible Food(s) available.");
         }
 
-        foreach (var pick in picks)
-        {
-            SacrificeCostHelper.Sacrifice(player, pick);
-        }
+        SacrificeCostHelper.Sacrifice(player, picks);
 
         Targets = picks;
     }

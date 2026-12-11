@@ -156,6 +156,7 @@ public sealed partial class GameFacade : IDisposable
     /// single reference store, so a reader never sees the kind without the completion.</summary>
     private StartedRun? _run;
     private Task<GameDriver.GameResult>? _fullGameTask;
+    private CancellationToken _gameCancellation;
     private readonly List<Action<EventDto>> _subscribers = new();
     private readonly List<Action<EventEnvelope>> _envelopeSubscribers = new();
     private readonly ActionLog _log = new();
@@ -738,6 +739,10 @@ public sealed partial class GameFacade : IDisposable
         }
 
         Driver = driver;
+        _gameCancellation = ct;
+        foreach (var seat in _seats)
+            seat.Remote.GameCancellation = ct;
+
         var settled = _nextPromptSignal.Task;
         // CR 103.2 / 103.4 / 103.7 — the starting player is decided UPSTREAM
         // by the pre-game die roll + the winner's play/draw choice (see
@@ -791,7 +796,7 @@ public sealed partial class GameFacade : IDisposable
             if (_game.HasPendingConcession)
             {
                 using var scope = _game.EnterRegistryScope();
-                _game.SettleConcessions();
+                await _game.SettleConcessionsAsync().ConfigureAwait(false);
             }
             BeforeGameResultForTest?.Invoke();
             result = FixGameResult(result);
@@ -874,8 +879,9 @@ public sealed partial class GameFacade : IDisposable
     /// leave the next time the game checks its state (before a player would
     /// receive priority), by the same procedure as a loss (CR 800.4a), and the
     /// <see cref="PlayerLostEvent"/> is published then. The returned task
-    /// completes once they have left; while another player's prompt is pending
-    /// that is after that player has answered.</para>
+    /// completes after their departure and its immediate returns. A pending entry
+    /// prompt may be interrupted so the game can take up the concession and ask
+    /// a surviving seat again against the updated battlefield.</para>
     /// </summary>
     /// <exception cref="ArgumentException"><paramref name="playerId"/> is not a seat of this game.</exception>
     public async Task ConcedeAsync(Guid playerId)
@@ -956,7 +962,7 @@ public sealed partial class GameFacade : IDisposable
                 if (!left.IsCompleted)
                 {
                     using var scope = _game.EnterRegistryScope();
-                    _game.SettleConcessions();
+                    await _game.SettleConcessionsAsync().ConfigureAwait(false);
                 }
             }
             await left.ConfigureAwait(false);
@@ -1010,6 +1016,12 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     public async Task SubmitAsync(GameCommand command, CancellationToken ct = default)
     {
+        var settled = AcceptCommand(command);
+        await WaitForPromptOrLoopAsync(settled, _run?.Ended, ct).ConfigureAwait(false);
+    }
+
+    private Task AcceptCommand(GameCommand command)
+    {
         ArgumentNullException.ThrowIfNull(command);
 
         if (!_seatsById.TryGetValue(command.PlayerId, out var seat))
@@ -1040,8 +1052,7 @@ public sealed partial class GameFacade : IDisposable
                 BindReferences(command, agent));
         });
 
-        var loop = _run?.Ended;
-        await WaitForPromptOrLoopAsync(settled, loop, ct).ConfigureAwait(false);
+        return settled;
     }
 
     /// <summary>
@@ -1135,8 +1146,8 @@ public sealed partial class GameFacade : IDisposable
     /// shuffles, draws, and order-determining timestamps replay identically.
     /// As each prompt arrives we pop the next logged command, rebind its
     /// nondeterministic ids (seat + card-by-name) onto the rebuilt facade's
-    /// live objects, and submit it through the real <see cref="SubmitAsync"/>
-    /// path. Suppression is lifted once the log is exhausted, so the returned
+    /// live objects, and submit it using the same command acceptance as
+    /// <see cref="SubmitAsync"/>. Suppression is lifted once the log is exhausted, so the returned
     /// facade is a normal LIVE facade (its subscribers simply saw none of the
     /// replayed history).</para>
     ///
@@ -1178,7 +1189,7 @@ public sealed partial class GameFacade : IDisposable
     /// ordered command log (<paramref name="commandsSinceCheckpoint"/> — the whole
     /// log when there is no checkpoint, or the checkpoint's bundled prefix
     /// concatenated with the commands issued since), reaching the live state by
-    /// re-applying every command through the real <see cref="SubmitAsync"/> path
+    /// re-applying every command using the same command acceptance as <see cref="SubmitAsync"/>,
     /// with event fan-out SUPPRESSED across the replay (the bridge attaches only
     /// AFTER replay completes, so a rehydrated facade never re-emits history).
     ///
@@ -1255,6 +1266,7 @@ public sealed partial class GameFacade : IDisposable
         Action<GameFacade>? onFacadeCreated,
         CancellationToken ct)
     {
+        ct.ThrowIfCancellationRequested();
         if (engineBuildId != GameSnapshot.CurrentEngineBuildId)
             throw new InvalidOperationException("This save is from a different version of Majik. Start a new game.");
 
@@ -1282,9 +1294,10 @@ public sealed partial class GameFacade : IDisposable
         // gated.
         facade._suppressEventFanout = true;
         var lifetime = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var channel = System.Threading.Channels.Channel.CreateUnbounded<PromptDto>();
         try
         {
-            var channel = System.Threading.Channels.Channel.CreateUnbounded<PromptDto>();
+            ct.ThrowIfCancellationRequested();
             using var sub = facade.SubscribePrompts(p => channel.Writer.TryWrite(p));
 
             // No clock: the rebuilt game runs on its own, as the original did.
@@ -1292,7 +1305,7 @@ public sealed partial class GameFacade : IDisposable
                 firstPlayerSlot: startingSeat,
                 maxTurns: 30,
                 rng: new Majik.Core.Random.GameRandom(seed),
-                ct: lifetime.Token).ConfigureAwait(false);
+                ct: lifetime.Token).WaitAsync(ct).ConfigureAwait(false);
 
             var game = facade._fullGameTask!;
             var pending = new Queue<LoggedCommand>(log);
@@ -1322,54 +1335,73 @@ public sealed partial class GameFacade : IDisposable
 
                 var read = channel.Reader.WaitToReadAsync(ct).AsTask();
                 var winner = await Task.WhenAny(read, game).ConfigureAwait(false);
-                if (winner == game) break;
+                if (winner == game || game.IsCompleted) break;
                 if (!await read.ConfigureAwait(false)) break;
                 if (!channel.Reader.TryRead(out var prompt)) continue;
+                ct.ThrowIfCancellationRequested();
 
                 // Bot-seat prompt (defensive — normally never reaches here):
                 // do NOT consume a logged human command; the seat's own
                 // re-installed agent answers it in-engine.
                 if (!facade.IsHumanSeat(prompt.PlayerId)) continue;
 
+                Task settled;
                 if (legacy && prompt.YesNoView is { SourceCardName: "Delver of Secrets" } reveal
                     && facade._seatsById[prompt.PlayerId].Player.Zones.Library.GetCards().FirstOrDefault() is { } top
                     && reveal.Question == $"Reveal {top.Name} from the top of your library?")
                 {
                     var answer = CurrentTypes.HasType(top, Cards.Types.CardType.Instant)
                         || CurrentTypes.HasType(top, Cards.Types.CardType.Sorcery);
-                    await facade.SubmitAsync(new ChooseYesNoCommand(answer) { PlayerId = prompt.PlayerId }, ct)
-                        .ConfigureAwait(false);
-                    continue;
+                    settled = facade.AcceptCommand(new ChooseYesNoCommand(answer) { PlayerId = prompt.PlayerId });
                 }
-                if (pending.Count == 0) break;
-                var logged = pending.Dequeue();
-                try
+                else
                 {
-                    var rebound = facade.RebindForReplay(logged, prompt, seatById, names, instanceKeys, legacyBindings);
-                    await facade.SubmitAsync(rebound, ct).ConfigureAwait(false);
+                    if (pending.Count == 0) break;
+                    var logged = pending.Peek();
+                    try
+                    {
+                        var rebound = facade.RebindForReplay(logged, prompt, seatById, names, instanceKeys, legacyBindings);
+                        ct.ThrowIfCancellationRequested();
+                        settled = facade.AcceptCommand(rebound);
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        if (game.IsCompleted) break;
+                        ct.ThrowIfCancellationRequested();
+                        throw new InvalidOperationException($"Recovery failed at command {log.Count - pending.Count + 1} ({logged.Command.GetType().Name}): {ex.Message}", ex);
+                    }
+                    pending.Dequeue();
                 }
-                catch (InvalidOperationException ex)
-                {
-                    throw new InvalidOperationException($"Recovery failed at command {log.Count - pending.Count} ({logged.Command.GetType().Name}): {ex.Message}", ex);
-                }
+                // Driver failures are independent of command binding and acceptance.
+                await WaitForPromptOrLoopAsync(settled, game, ct).WaitAsync(ct).ConfigureAwait(false);
             }
+            if (game.IsCompleted)
+                await game.ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
             if (pending.TryPeek(out var next))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (game.IsFaulted || game.IsCanceled) await game.ConfigureAwait(false);
                 throw new InvalidOperationException($"Game ended before command {log.Count - pending.Count + 1} ({next.Command.GetType().Name}).");
+            }
             _ = game.ContinueWith(_ => lifetime.Dispose(), CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
-        catch
+        catch (Exception failure)
         {
             // A failed restore owns the half-replayed game, including a driver waiting on its next prompt.
-            await lifetime.CancelAsync().ConfigureAwait(false);
+            await lifetime.CancelAsync().ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             if (facade._fullGameTask is Task run)
                 await run.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             lifetime.Dispose();
             facade.Dispose();
+            if (failure is OperationCanceledException)
+                ct.ThrowIfCancellationRequested();
             throw;
         }
         finally
         {
+            channel.Writer.TryComplete();
             facade._suppressEventFanout = false;
         }
 
@@ -1494,13 +1526,7 @@ public sealed partial class GameFacade : IDisposable
         _run = new StartedRun(ended.Task, fullGame);
         var run = StartOnEngineFlow(start);
         run.ContinueWith(
-            static (t, state) =>
-            {
-                var tcs = (TaskCompletionSource)state!;
-                if (t.IsFaulted) tcs.TrySetException(t.Exception!.InnerExceptions);
-                else if (t.IsCanceled) tcs.TrySetCanceled();
-                else tcs.TrySetResult();
-            },
+            static (t, state) => { ((TaskCompletionSource)state!).TrySetFromTask(t); },
             ended, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         return run;
     }
@@ -1801,6 +1827,7 @@ public sealed partial class GameFacade : IDisposable
     // a face-down object the sender may not look at, by its face-down id only.
     private ICard? LookupCard(Guid id, Player sender)
     {
+        if (sender.ManaPaymentPermissions.FirstOrDefault(p => p.InstanceId == id) is { } permission) return permission;
         foreach (var player in Seats)
         {
             foreach (var zoneType in new[] { ZoneType.Hand, ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Library, ZoneType.Exile, ZoneType.Stack, ZoneType.Command })
@@ -1821,8 +1848,13 @@ public sealed partial class GameFacade : IDisposable
     // Per-match EventBus error routing. The bus already isolates handlers
     // (a throwing handler doesn't abort delivery to the rest); this just
     // makes the failure VISIBLE instead of dropping it on the floor.
-    private static void HandleBusHandlerError(Exception ex, GameEvent @event)
+    private void HandleBusHandlerError(Exception ex, GameEvent @event)
     {
+        // A cancelled game can unwind through an awaited event handler.
+        if (ex is OperationCanceledException cancelled && _gameCancellation.IsCancellationRequested
+            && cancelled.CancellationToken == _gameCancellation)
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(ex);
+
         var sink = OnEventHandlerError;
         if (sink != null)
         {

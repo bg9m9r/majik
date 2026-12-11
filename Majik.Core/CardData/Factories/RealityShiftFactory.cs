@@ -106,7 +106,7 @@ public static class RealityShiftFactory
                 {
                     new Effect(
                         $"{CardName}: exile target creature; its controller manifests",
-                        () =>
+                        async rc =>
                         {
                             if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
@@ -123,7 +123,7 @@ public static class RealityShiftFactory
 
                             // CR 701.31a / CR 110.2 — exile the targeted
                             // creature.
-                            Fx.MoveToExile(target);
+                            await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                             // CR 701.31 — its controller manifests the top
                             // card of their library. Empty library → clean

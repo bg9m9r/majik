@@ -125,9 +125,9 @@ public static class KorSkyfisherFactory
         var etbCondition = new EventTriggerCondition<CardMovedEvent>(
             (e, _) => ReferenceEquals(e.Card, abilitySource) && e.ToZone == ZoneType.Battlefield);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             "Kor Skyfisher — return a permanent you control to its owner's hand",
-            rc =>
+            async rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (etbTrigger == null) return;
@@ -149,17 +149,14 @@ public static class KorSkyfisherFactory
                 if (zoneServiceInPlay != null)
                 {
                     // Full path: replacement bus fires, CardMovedEvent published.
-                    zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                    await zoneServiceInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
                 }
                 else
                 {
                     // Raw fallback: direct zone manipulation (shape tests /
                     // dispatcher path with no ZoneService).
                     var fromController = target.Controller ?? targetOwner;
-                    fromController.Zones.Battlefield.RemoveCard(target);
-                    targetOwner.Zones.Hand.AddCard(target);
-                    target.SetZone(ZoneType.Hand);
-                    target.SetController(targetOwner);
+                    await Majik.Core.Primitives.Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
                 }
             });
 

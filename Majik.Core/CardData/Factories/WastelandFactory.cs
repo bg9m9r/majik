@@ -89,7 +89,7 @@ public static class WastelandFactory
         ActivatedAbility? destroyAbility = null;
         var destroyEffect = new Effect(
             "Wasteland: destroy target nonbasic land",
-            () =>
+            async rc =>
             {
                 if (destroyAbility == null) return;
 
@@ -107,7 +107,7 @@ public static class WastelandFactory
                 if (card.Owner == null) return;
                 if (card.Zone != ZoneType.Battlefield) return;
 
-                DestroyToOwnersGraveyard(card);
+                await DestroyToOwnersGraveyardAsync(card, rc).ConfigureAwait(false);
             });
 
         destroyAbility = new ActivatedAbility(
@@ -130,14 +130,12 @@ public static class WastelandFactory
     /// battlefield to its owner's graveyard. Mirrors the destroy primitive
     /// used by Boseiju's channel and the destroy-land spell templates.
     /// </summary>
-    private static void DestroyToOwnersGraveyard(ICard card)
+    private static async ValueTask DestroyToOwnersGraveyardAsync(ICard card, ResolutionContext rc)
     {
         var ownerOfCard = card.Owner;
         if (ownerOfCard == null) return;
 
         var holder = card.Controller ?? ownerOfCard;
-        holder.Zones.Battlefield.RemoveCard(card);
-        ownerOfCard.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

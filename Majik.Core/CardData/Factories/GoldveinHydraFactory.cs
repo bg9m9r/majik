@@ -35,7 +35,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="HangarbackWalkerFactory"/> / <see cref="EndlessOneFactory"/>:
 ///   the generic <see cref="EntersWithCountersBinder"/> registers the
 ///   variable-X <see cref="EntersWithCountersReplacement"/> on the production
-///   deck-build path (it reads the chosen X off <see cref="Card.PendingCastX"/>,
+///   deck-build path (it reads the chosen X off cast X,
 ///   stamped by <see cref="Majik.Core.Game.SpellCastFlow"/> after the caster's
 ///   <c>ChooseXAsync</c>, and stamps the ETB intent so the Hydra enters WITH
 ///   the counters — Hardened Scales / Doubling Season compose on that channel,

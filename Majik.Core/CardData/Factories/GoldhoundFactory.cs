@@ -100,28 +100,10 @@ public static class GoldhoundFactory
                 source: card,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
-                additionalCostPayer: _ => Sacrifice(abilitySource)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
+                canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield),
+                additionalCostPayer: _ => ManaAbilityCosts.SacrificeSource(abilitySource)) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return card;
-    }
-
-    /// <summary>
-    /// CR 121.5 / CR 602.1 — pay part of the activation cost by sacrificing
-    /// Goldhound: move it Battlefield -> Graveyard. Defensive against the
-    /// creature already having left the battlefield (the canActivateCheck
-    /// gate makes that unreachable in practice).
-    /// </summary>
-    private static void Sacrifice(Permanent card)
-    {
-        if (card.Zone != ZoneType.Battlefield) return;
-
-        var controller = card.Controller ?? card.Owner;
-        if (controller == null) return;
-
-        controller.Zones.Battlefield.RemoveCard(card);
-        controller.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
     }
 }

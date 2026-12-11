@@ -4,6 +4,8 @@ The card hierarchy, zones and control, the layer engine, shadow mode and timesta
 
 ## Cards + zones
 
+The replacement bus applies the first eligible step of CR 616.1 and checks every effect again after each application. A complete preview can show that two orders have the same result. A choice that affects the preview leaves the ordering decision with the affected player. The layer system computes the entering object's battlefield characteristics and which of its own entry abilities it still has (CR 614.12). The real object stays in its source zone while the replacement is decided.
+
 A factory may construct and return a concrete card class. Bind the source of its abilities, battlefield registrations, conditions, effects and target requests as `Permanent` or `ICard`. Rule 707.2 lets another permanent acquire those abilities, including a copier whose exceptions make it a noncreature. Read power, toughness, loyalty and type from the bearer's current characteristics. `FactorySourceCaptureGuardTests` substitutes a plain permanent into every built face's ability and registration graphs. The two `copied-*-other-kind.tsv` guards exercise the game’s concrete copiers and registrations.
 
 Card hierarchy: `Card` -> `Permanent` -> `Creature` / `Artifact` / `Enchantment` / `Land` / `Planeswalker`; plus `Instant` / `Sorcery`. Types under `Majik.Core/Cards/Types/`. Zones (`Majik.Core/Zones/`) are managed by `ZoneManager` + `ZoneService`; movement always goes through these, so every move is offered to the `ReplacementBus` (`Majik.Core/Effects/`) and announced once by a `CardMovedEvent` carrying last-known information (Rule 603.10). Characteristics come from the Rule 613 layers in `ContinuousEffectsService` (`ActiveEffects` on cards).
@@ -27,3 +29,21 @@ Every CR 613.7 timestamp comes from the game's `TimestampAuthority` (`Game.Times
 A permanent entering as a copy has its triggered abilities and optional attack costs bound to the entering object (CR 603.6a, 707.2, 707.5, 508.1g). `ZoneService` synchronizes ability grants after all moves in the event commit and before announcing the first move. `TriggerManager` and the declaration of attackers then process the copy normally. For a factory card, `CopiedRegistrations` builds the printed card once in a template game. Its abilities, replacement effects and battlefield registrations use one binding to the copier. This preserves links between them while each new copy starts with its own exile history and makes its own entry choices (CR 607.2a, 607.2d, 610.3, 707.5). A token copy enters with its copiable exceptions already applied. `CopiedTriggersGuardTests` checks each bound copier against the pool. A factory can construct a concrete card and capture it as a `Permanent`. The tests bind every built face to a plain permanent and compare each eligible copier with the printed build. An incompatible ability or registration fails before the copy effect is installed (#5432). Type-setting artifact exceptions are copiable values, including the artifact subtypes that survive Rule 205.1a. Unread crew and quoted mana clauses are tracked in #5223.
 
 Under CR 610.3, a resolved exile-until-leaves effect stores its return on that battlefield object. Covering or restoring the copy leaves the duration in force until the object leaves, even if it has since lost the exile ability. For linked abilities under CR 607.2a and 707.7, exile records identify both the source object and the copy effect that granted the pair. A later pair cannot read an earlier pair’s cards, even when both copies have the same face. Restoring the earlier pair restores access to its own cards.
+
+## Battles and protectors
+
+Rule 310 gives Battles their printed defense through `EntryCounters` and their
+protector through the awaited battlefield entry. The designation belongs to the
+battlefield incarnation and is stored as a seat ID. It survives control and copy
+changes when still legal. Rules 704.5v-x handle zero defense and protector changes.
+
+Combat records the protector as the defending seat and the Battle as the attack
+target. Damage to it removes defense counters through the damage and counter
+services. Printed Siege faces use the shared definition builder. Players' games
+refuse the printings until their mechanics and printed text are proved.
+
+The entering controller chooses the protector in the shared entry preparation, after
+replacements settle what enters and before its counters, so every awaited producer
+asks. A synchronous entry (the MJKB13 list) throws in a game with two or more
+opponents. "Permanent card" is `CurrentTypes.IsPermanentCard`, which includes Battle
+(CR 110.4); a guard refuses a hand-written list.

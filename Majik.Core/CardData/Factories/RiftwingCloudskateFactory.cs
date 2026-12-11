@@ -130,9 +130,9 @@ public static class RiftwingCloudskateFactory
 
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: bounce target permanent to its owner's hand (CR 701.10)",
-            rc =>
+            async rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (etbTrigger == null) return;
@@ -153,17 +153,14 @@ public static class RiftwingCloudskateFactory
                 {
                     // Full path: replacement bus fires, CardMovedEvent
                     // published.
-                    zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                    await zoneServiceInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
                 }
                 else
                 {
                     // Raw fallback: direct zone manipulation (shape
                     // tests / dispatcher path with no ZoneService).
                     var fromController = target.Controller ?? targetOwner;
-                    fromController.Zones.Battlefield.RemoveCard(target);
-                    targetOwner.Zones.Hand.AddCard(target);
-                    target.SetZone(ZoneType.Hand);
-                    target.SetController(targetOwner);
+                    await Majik.Core.Primitives.Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
                 }
             });
 

@@ -122,7 +122,7 @@ public sealed record TotalCost
             ManaToPay = TotalCostPayments.Remaining(mana, parts),
             Additional = (additional ?? []).ToImmutableArray(),
             Alternative = alternative,
-            Spend = CastSpend.For(card, caster, alternative, parts),
+            Spend = CastSpend.For(card, caster, alternative, additional, chosenX: x),
             SpendAsAnyColor = spendAsAnyColor,
             Spell = card,
             What = card.Name,
@@ -142,7 +142,8 @@ public sealed record TotalCost
             PaidAnotherWay = all,
             ManaToPay = TotalCostPayments.Remaining(Mana, all),
             Additional = Additional.AddRange(parts),
-            Spend = Spend.Withholding(TotalCostPayments.TappedFor(parts)),
+            Spend = Spend.Withholding(TotalCostPayments.TappedFor(parts))
+                .Taking(parts.OfType<DelveCost>().SelectMany(part => part.PaidWith).ToArray()),
         };
     }
 
@@ -203,7 +204,7 @@ public sealed record TotalCost
             Mana = mana,
             ManaToPay = mana,
             Parts = parts.ToImmutable(),
-            Spend = spend,
+            Spend = spend.Reserving(parts),
             What = what ?? "this",
         };
     }

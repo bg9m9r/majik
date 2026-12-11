@@ -173,13 +173,7 @@ public static class BalefulMasteryFactory
                             // consistent across multi-player games (mirrors
                             // Anguished Unmaking / Path to Exile). Indestructible
                             // (CR 702.12) does not prevent exile.
-                            var fromOwner = target.Owner;
-                            if (fromOwner != null)
-                            {
-                                fromOwner.Zones.Battlefield.RemoveCard(target);
-                                fromOwner.Zones.Exile.AddCard(target);
-                            }
-                            target.SetZone(ZoneType.Exile);
+                            await Fx.MoveToExileAsync(target, ctx).ConfigureAwait(false);
                         }),
                 };
             });

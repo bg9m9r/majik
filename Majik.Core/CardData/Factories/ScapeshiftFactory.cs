@@ -4,6 +4,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.Decisions;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 
@@ -122,7 +123,7 @@ public static class ScapeshiftFactory
             new Effect($"{CardName}: sacrifice N lands, tutor N lands -> battlefield.", async ctx =>
             {
                 // ---- 1. Sacrifice phase (CR 701.16) -----------------------
-                int sacrificed = 0;
+                var sacrifices = new List<ICard>();
                 if (sacSelector != null)
                 {
                     var picks = sacSelector(caster) ?? Array.Empty<ICard>();
@@ -135,10 +136,11 @@ public static class ScapeshiftFactory
                         if (!ReferenceEquals(land.Controller, caster)) continue;
                         if (!battlefield.Contains(land)) continue;
                         if (!seen.Add(land)) continue;
-                        SacrificeToOwnerGraveyard(land);
-                        sacrificed++;
+                        sacrifices.Add(land);
                     }
                 }
+                await Fx.SacrificeAsync(sacrifices, ctx).ConfigureAwait(false); // one event (CR 701.21a)
+                var sacrificed = sacrifices.Count;
 
                 if (sacrificed == 0) return; // "any number" lower bound — clean no-op.
 
@@ -246,7 +248,7 @@ public static class ScapeshiftFactory
                         .ConfigureAwait(false);
                 }
 
-                int sacrificed = 0;
+                var sacrifices = new List<ICard>();
                 var seenSac = new HashSet<ICard>();
                 var battlefield = candidates.ToHashSet();
                 foreach (var land in chosen)
@@ -254,9 +256,10 @@ public static class ScapeshiftFactory
                     if (land == null) continue;
                     if (!battlefield.Contains(land)) continue; // defence: only the offered pool
                     if (!seenSac.Add(land)) continue;
-                    SacrificeToOwnerGraveyard(land);
-                    sacrificed++;
+                    sacrifices.Add(land);
                 }
+                await Fx.SacrificeAsync(sacrifices, ctx).ConfigureAwait(false); // one event (CR 701.21a)
+                var sacrificed = sacrifices.Count;
 
                 if (sacrificed == 0) return; // "any number" lower bound — clean no-op.
 
@@ -280,25 +283,6 @@ public static class ScapeshiftFactory
                 LibraryShuffle.ShuffleLibrary(caster, "scapeshift");
             }),
         };
-    }
-
-    /// <summary>
-    /// CR 701.16 — sacrifice routes a controller's permanent to its
-    /// owner's graveyard, regardless of who controls it.
-    /// </summary>
-    private static void SacrificeToOwnerGraveyard(ICard land)
-    {
-        var controller = land.Controller;
-        var owner = land.Owner ?? controller;
-        if (controller != null)
-        {
-            controller.Zones.Battlefield.RemoveCard(land);
-        }
-        if (owner != null)
-        {
-            owner.Zones.Graveyard.AddCard(land);
-        }
-        land.SetZone(ZoneType.Graveyard);
     }
 
     /// <summary>

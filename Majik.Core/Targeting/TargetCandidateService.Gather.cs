@@ -57,6 +57,7 @@ public static partial class TargetCandidateService
             AllPermanents().Where(p => p.IsEffectivelyCreature());
         IEnumerable<Permanent> Walkers() =>
             AllPermanents().Where(p => p.IsEffectivePlaneswalker());
+        IEnumerable<Permanent> Battles() => AllPermanents().Where(p => p.IsBattle);
         IEnumerable<Player> Players() => ctx.AllPlayers;
         IEnumerable<Majik.Core.Spells.ISpell> Spells() =>
             ctx.Stack.GetAll().OfType<Majik.Core.Spells.ISpell>();
@@ -64,7 +65,10 @@ public static partial class TargetCandidateService
         IEnumerable<object> raw = cat switch
         {
             TargetCategory.AnyTarget =>
-                Creatures().Cast<object>().Concat(Walkers()).Concat(Players()),
+                AllPermanents().Where(DamageTargeting.IsAnyDamageTarget).Cast<object>().Concat(Players()),
+            TargetCategory.Battle => Battles(),
+            TargetCategory.BattleOrPlayer => Battles().Cast<object>().Concat(Players()
+                .Where(p => !NamesOpponent(description ?? "") || p != caster)),
             TargetCategory.Creature => Creatures(),
             TargetCategory.Planeswalker => Walkers(),
             TargetCategory.Player => Players(),
@@ -104,7 +108,7 @@ public static partial class TargetCandidateService
         // "... you don't control") restricts the permanents in the pool. The
         // category alone ignored it and offered every controller's.
         var controlledBy = ControllerQualifier(d0: description);
-        var x = announcedX ?? AnnouncedX(ctx, caster);
+        var x = announcedX;
         var rider = SpellRider(description, x);
 
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);

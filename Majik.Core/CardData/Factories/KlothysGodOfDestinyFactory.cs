@@ -65,7 +65,7 @@ public static class KlothysGodOfDestinyFactory
                 if (chosen[0][0] is not ICard { Zone: ZoneType.Graveyard } target) return;
 
                 var wasLand = CurrentTypes.HasType(target, CardType.Land);
-                Fx.MoveToExile(target);
+                await Fx.MoveToExileAsync(target, ctx).ConfigureAwait(false);
                 var controller = ctx.You(card);
 
                 if (wasLand)

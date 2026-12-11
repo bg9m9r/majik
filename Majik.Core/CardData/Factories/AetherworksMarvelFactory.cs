@@ -175,21 +175,15 @@ public static class AetherworksMarvelFactory
 
     /// <summary>
     /// CR 110.4 — permanent-type predicate. Returns true when the card
-    /// is an Artifact, Creature, Enchantment, Land, or Planeswalker.
+    /// is a permanent card (CR 110.4a).
     /// Used by the death trigger's CardMovedEvent filter to reject
     /// non-permanent cards (instants / sorceries) hitting the graveyard
     /// (those go via the Stack→Graveyard path, never
     /// Battlefield→Graveyard, but the explicit type check guards
-    /// against future event-shape changes). Battle support is
-    /// out-of-scope at v1 — no <see cref="CardType.Battle"/> enum
-    /// member ships yet.
+    /// against future event-shape changes).
     /// </summary>
     private static bool IsPermanentType(ICard card)
     {
-        return card.HasType(CardType.Artifact)
-            || card.HasType(CardType.Creature)
-            || card.HasType(CardType.Enchantment)
-            || card.HasType(CardType.Land)
-            || card.HasType(CardType.Planeswalker);
+        return Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
     }
 }

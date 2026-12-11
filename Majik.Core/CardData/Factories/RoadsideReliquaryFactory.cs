@@ -98,11 +98,11 @@ public static class RoadsideReliquaryFactory
         // ----------------------------------------------------------------
         var drawEffect = new Effect(
             $"{CardName}: sac self, then draw per controlled artifact/enchantment",
-            () =>
+            async rc =>
             {
                 var controller = abilitySource.Controller ?? owner;
 
-                SacrificeSelf(abilitySource, owner, controller);
+                await SacrificeSelfAsync(abilitySource, owner, controller, rc).ConfigureAwait(false);
 
                 // Each clause is its own sentence → independent draw (CR 121.1).
                 // Evaluated against the controller's battlefield.
@@ -136,11 +136,9 @@ public static class RoadsideReliquaryFactory
     /// owner's graveyard (sacrifice). Idempotent. Mirrors the closure used by
     /// Hedron Archive / Renegade Map.
     /// </summary>
-    private static void SacrificeSelf(Permanent land, Player owner, Player controller)
+    private static async ValueTask SacrificeSelfAsync(Permanent land, Player owner, Player controller, ResolutionContext rc)
     {
         if (land.Zone != ZoneType.Battlefield) return;
-        controller.Zones.Battlefield.RemoveCard(land);
-        owner.Zones.Graveyard.AddCard(land);
-        land.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(land, rc).ConfigureAwait(false);
     }
 }

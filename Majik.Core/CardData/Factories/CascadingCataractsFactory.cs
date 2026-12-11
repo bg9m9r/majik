@@ -117,7 +117,7 @@ public static class CascadingCataractsFactory
             source: land,
             controller: controller,
             manaGenerated: output,
-            canActivateCheck: () => !land.IsTapped && controller.ManaPool.CanPay(fiveGeneric),
+            canActivateCheck: ManaRead.Cost(() => !land.IsTapped && controller.ManaPool.CanPay(fiveGeneric)),
             additionalCostPayer: ManaAbilityCosts.PayMana(fiveGeneric)));
     }
 }

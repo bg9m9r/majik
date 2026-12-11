@@ -128,7 +128,7 @@ public static class LoranOfTheThirdPathFactory
 
         var etbEffect = new Effect(
             $"{CardName}: destroy up to one target artifact or enchantment",
-            () => ResolveDestroy(owner, etb));
+            async rc => await ResolveDestroyAsync(owner, etb, rc).ConfigureAwait(false));
 
         etb = new TriggeredAbility(
             source: card,
@@ -185,7 +185,7 @@ public static class LoranOfTheThirdPathFactory
     /// Validates the chosen target is still a legal artifact / enchantment on
     /// the battlefield (CR 608.2b) before destroying (CR 701.7).
     /// </summary>
-    private static void ResolveDestroy(Player owner, TriggeredAbility? etb)
+    private static async ValueTask ResolveDestroyAsync(Player owner, TriggeredAbility? etb, ResolutionContext rc)
     {
         // "Up to one" is optional (CR 115.1a) — only act when the agent
         // actually chose a target. No deterministic fallback (unlike the
@@ -205,7 +205,7 @@ public static class LoranOfTheThirdPathFactory
 
         // CR 701.7 — destroy. Indestructible (CR 702.12) cancels; active
         // regeneration shield (CR 701.15) is consumed.
-        OracleSpellBinder.MoveToGraveyard(picked, ZoneMoveReason.Destroy);
+        await OracleSpellBinder.MoveToGraveyardAsync(picked, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 
     /// <summary>

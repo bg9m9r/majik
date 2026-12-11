@@ -126,7 +126,7 @@ public static class IfnirDeadlandsFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("B"),
-            canActivateCheck: () => !abilitySource.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, 1),
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped && Majik.Core.Rules.LifePayment.CanPay(owner, 1)),
             additionalCostPayer: ManaAbilityCosts.PayLife(1)));
 
         // ----------------------------------------------------------------
@@ -144,7 +144,7 @@ public static class IfnirDeadlandsFactory
         ActivatedAbility? sacAbility = null;
         var sacEffect = new Effect(
             $"{CardName}: sacrifice a Desert + put two -1/-1 counters on target creature an opponent controls",
-            () =>
+            async rc =>
             {
                 if (sacAbility == null) return;
 
@@ -152,7 +152,7 @@ public static class IfnirDeadlandsFactory
                 // owner's graveyard. Performed as part of the already-paid
                 // cost; runs regardless of target legality. Mirrors the
                 // Ramunap Ruins / Barbarian Ring closure.
-                SacrificeSelf(abilitySource);
+                await SacrificeSelfAsync(abilitySource, rc).ConfigureAwait(false);
 
                 // Counter half — gate the chosen target (CR 608.2b — illegal
                 // target → the counter half does nothing).
@@ -198,15 +198,13 @@ public static class IfnirDeadlandsFactory
     /// graveyard. Idempotent — no-op if already off the battlefield. Mirrors
     /// the closure used by Ramunap Ruins / Barbarian Ring.
     /// </summary>
-    private static void SacrificeSelf(Permanent land)
+    private static async ValueTask SacrificeSelfAsync(Permanent land, ResolutionContext rc)
     {
         var ownerOfSelf = land.Owner;
         if (ownerOfSelf == null) return;
         if (land.Zone != ZoneType.Battlefield) return;
 
         var holder = land.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(land);
-        ownerOfSelf.Zones.Graveyard.AddCard(land);
-        land.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(land, rc).ConfigureAwait(false);
     }
 }

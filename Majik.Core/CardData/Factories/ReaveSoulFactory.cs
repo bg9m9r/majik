@@ -89,7 +89,7 @@ public static class ReaveSoulFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature with power 3 or less",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
@@ -101,9 +101,9 @@ public static class ReaveSoulFactory
                             // and regeneration shields (CR 701.15) are
                             // honoured via the Destroy-reason gate in
                             // MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.Destroy);
+                                ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             });

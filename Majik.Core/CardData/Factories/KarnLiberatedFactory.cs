@@ -3,6 +3,7 @@ using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Factories;
@@ -114,27 +115,12 @@ public static class KarnLiberatedFactory
         // v1 auto-pick: first permanent returned by the resolver. CR
         // 701.21 (exile to its owner's exile zone). With no resolver
         // wired the effect is silent.
-        karn.AddAbility(TargetedLoyalty.Create(karn, -3,
+        karn.AddAbility(TargetedLoyalty.CreateAsync(karn, -3,
             LoyaltyTarget.Permanent("Exile target permanent", BotIntent.Removal, (_, _) => true),
-            (_, targets) =>
-        {
-            foreach (var p in targets.OfType<Permanent>())
-            {
-                var pOwner = p.Owner ?? owner;
-                if (p.Controller != null)
-                {
-                    p.Controller.Zones.Battlefield.RemoveCard(p);
-                }
-                else
-                {
-                    pOwner.Zones.Battlefield.RemoveCard(p);
-                }
-                pOwner.Zones.Exile.AddCard(p);
-                p.SetZone(ZoneType.Exile);
-                return; // "target permanent" — one permanent
-            }
-        },
-            () => targetResolver?.Invoke()));
+            (rc, targets) =>
+                // "target permanent" — one permanent
+                targets.OfType<Permanent>().FirstOrDefault() is { } p ? Fx.MoveToExileAsync(p, rc) : default,
+            legacyTargets: () => targetResolver?.Invoke()));
 
         // -- -14 ultimate: Restart the game (CR 720), preserving non-Aura
         //    permanent cards exiled with Karn, then put them onto the

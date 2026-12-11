@@ -1,4 +1,6 @@
 using System.Runtime.CompilerServices;
+using Majik.Core.Costs;
+using Majik.Core.Counters;
 using Majik.Core.Players;
 using Majik.Core.ValueObjects;
 
@@ -36,6 +38,12 @@ namespace Majik.Core.Abilities;
 public sealed record ManaAbilityCost(ManaCost? Mana = null, int Life = 0, string? Other = null, int DamageToController = 0, int Energy = 0,
     bool OnlyTaps = false)
 {
+    internal ICost? Component { get; init; }
+    internal CounterType? PlacedCounter { get; init; }
+    internal CounterType? RemovedCounter { get; init; }
+    internal bool SacrificesWhenEmpty { get; init; }
+    internal bool Opaque { get; init; }
+
     /// <summary>What using the ability costs beyond tapping, to show as it is.</summary>
     public string Note => Other is not null ? Other
         : Mana is not null ? $"Costs {Mana.ToBraceString()} from your mana pool"
@@ -52,6 +60,19 @@ public sealed record ManaAbilityCost(ManaCost? Mana = null, int Life = 0, string
 public static class ManaAbilityCosts
 {
     private static readonly ConditionalWeakTable<Action<Player>, ManaAbilityCost> Declarations = new();
+
+    /// <summary>
+    /// CR 701.21: "Sacrifice this" in a mana ability (Treasure, Lotus Petal), through the one
+    /// cost-sacrifice helper. Whoever activates the ability settles the returns it causes before
+    /// the mana is made (<see cref="Services.ManaAbilityActivator"/>, CR 610.3). Does nothing to a
+    /// permanent that has already left.
+    /// </summary>
+    internal static void SacrificeSource(Cards.Permanent source)
+    {
+        if (source.Zone != Zones.ZoneType.Battlefield) return;
+        if ((source.Controller ?? source.Owner) is not { } controller) return;
+        SacrificeCostHelper.Sacrifice(controller, source);
+    }
 
     /// <summary>"Pay N life" (CR 119.4, 119.8).</summary>
     public static Action<Player> PayLife(int life) =>
@@ -91,7 +112,7 @@ public static class ManaAbilityCosts
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(note);
         ArgumentNullException.ThrowIfNull(pay);
-        return Declare(pay, new ManaAbilityCost(Other: note));
+        return Declare(pay, new ManaAbilityCost(Other: note) { Opaque = true });
     }
 
     /// <summary>A cost of several parts (mana and an exert, mana and a
@@ -102,8 +123,26 @@ public static class ManaAbilityCosts
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(pay);
-        return Declare(pay, cost);
+        return Declare(pay, DeclaredFor(pay) is { Component: { } component }
+            ? cost with { Component = component }
+            : cost with { Opaque = true });
     }
+
+    /// <summary>A mana ability's additional effect, with no extra activation cost.</summary>
+    internal static Action<Player> WithEffect(string note, Action<Player> effect) =>
+        Declare(effect, new ManaAbilityCost(Other: note));
+
+    /// <summary>A counter placed on the source as an activation cost.</summary>
+    internal static Action<Player> PlacesCounter(CounterType counter, string note, Action<Player> pay) =>
+        Declare(pay, new ManaAbilityCost(Other: note) { PlacedCounter = counter });
+
+    /// <summary>A counter removed from the source each time the ability is used.</summary>
+    internal static Action<Player> RemovesCounter(CounterType counter, string note, Action<Player> pay,
+        bool sacrificesWhenEmpty = false) =>
+        Declare(pay, new ManaAbilityCost(Other: note) { RemovedCounter = counter, SacrificesWhenEmpty = sacrificesWhenEmpty });
+
+    private static Action<Player> DeclareComponent(ICost cost, Action<Player> pay) =>
+        Declare(pay, new ManaAbilityCost { Component = cost });
 
     /// <summary>The payer of a part of a mana ability's cost that is a cost of
     /// its own: a sacrifice, tapping other permanents (CR 605.3a, 601.2h).
@@ -112,12 +151,12 @@ public static class ManaAbilityCosts
     public static Action<Player> Pays(Costs.ICost cost)
     {
         ArgumentNullException.ThrowIfNull(cost);
-        return player =>
+        return DeclareComponent(cost, player =>
         {
             var receipt = Payments.Payment.PayFromPool(
                 Payments.TotalCost.Of([cost], player, Mana.ManaSpendContext.None), Payments.PaymentContext.For(player));
             if (!receipt.Paid) throw new InvalidOperationException(receipt.Failure);
-        };
+        });
     }
 
     /// <summary>The declaration <paramref name="payer"/> carries; null for a

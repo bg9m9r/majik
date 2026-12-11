@@ -131,7 +131,7 @@ public static class DamageFunnel
                     if (replaced is null || replaced.Amount <= 0) return 0;
                     amount = replaced.Amount;
                     // A replacement may redirect the damage (CR 615.8, 616).
-                    target = (object?)replaced.TargetCreature ?? (object?)replaced.TargetPlaneswalker ?? (object?)replaced.TargetPlayer ?? target;
+                    target = replaced.Target ?? target;
                 }
             }
         }
@@ -229,14 +229,24 @@ public static class DamageFunnel
             // CR 120.3e — whatever is a creature now (CR 613.1d): a creature
             // card, or a land animated into one (#4352).
             Permanent p when p.IsEffectivelyCreature() => new DamageIntent(source, amount, TargetCreature: p),
+            Permanent { IsBattle: true } => new DamageIntent(source, amount),
             Player pl => new DamageIntent(source, amount, TargetPlayer: pl),
             _ => null,
         };
-        return intent is null ? null : intent with { IsCombatDamage = combat, SourceInfo = info };
+        return intent is null ? null : intent with
+        {
+            IsCombatDamage = combat,
+            SourceInfo = info,
+            TargetBattle = target is Permanent { IsBattle: true } battle ? battle : null,
+        };
     }
 
     private static int Apply(object target, int amount, object? source, bool combat, DamageSourceInfo? info, List<LifeChangedEvent> lifeChanges)
     {
+        // CR 120.3h also applies when the Battle has another card type.
+        if (target is Permanent { IsBattle: true } battle)
+            Services.CountersService.Remove(battle, Counters.CounterType.Defense, amount);
+
         switch (target)
         {
             case Player p:
@@ -269,6 +279,9 @@ public static class DamageFunnel
             case Permanent p when p.IsEffectivePlaneswalker():
                 p.RecordDamageDealt(amount);
                 p.RemoveTransientLoyalty(amount);
+                break;
+            case Permanent { IsBattle: true } p when !p.IsEffectivelyCreature():
+                p.RecordDamageDealt(amount);
                 break;
             case Permanent p:
                 // CR 702.80a / 702.90b — wither and infect deal damage to a

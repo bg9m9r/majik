@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Game;
@@ -28,12 +29,28 @@ namespace Majik.Core.Api.BotReplay;
 /// and the rebuilt game may prompt the bot again before (or the instant)
 /// replay returns. With no continuation, exhaustion throws — the strict
 /// posture for pure-replay scenarios.</para>
+///
+/// <para><b>Old streams:</b> a stream recorded before entry questions existed is never completed
+/// with a fresh answer to one (<see cref="OutdatedBotStreamException"/>).</para>
 /// </summary>
-public sealed class ScriptedPlayerAgent : IPlayerAgent
+public sealed class ScriptedPlayerAgent : IPlayerAgent, IEntryDecisionAgent
 {
+    Task<T> IEntryDecisionAgent.DecideEntryAsync<T>(Decision<T> decision, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (_script.Count > 0 && !_live && (Exhausted ? _script[^1] : _script[_next]).Version == 0)
+            throw new OutdatedBotStreamException(_next);
+        return Next(BotDecisionKind.Entry) is { } payload
+            ? Task.FromResult(BotDecisionCodec.DecodeEntryAnswer(payload, decision))
+            : IEntryDecisionAgent.DecideWith(_continuation!, decision, ct);
+    }
+
     private readonly IReadOnlyList<BotDecisionRecord> _script;
     private readonly IPlayerAgent? _continuation;
     private int _next;
+
+    // The continuation has answered: the game is past what was recorded.
+    private bool _live;
 
     public ScriptedPlayerAgent(
         IReadOnlyList<BotDecisionRecord> script,
@@ -62,7 +79,11 @@ public sealed class ScriptedPlayerAgent : IPlayerAgent
     {
         if (_next >= _script.Count)
         {
-            if (_continuation != null) return null;
+            if (_continuation != null)
+            {
+                _live = true;
+                return null;
+            }
             throw new InvalidOperationException(
                 $"Bot-decision stream exhausted at botSeq {_next} but the replay raised " +
                 $"another bot prompt ({kind}) — recorded stream is incomplete (desync).");

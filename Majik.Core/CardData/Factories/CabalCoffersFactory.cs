@@ -111,10 +111,11 @@ public static class CabalCoffersFactory
         land.AddAbility(new ManaAbility(
             source: land,
             controller: owner,
-            manaGenerator: () => BuildBlackMana(DefileFactory.CountSwamps(owner)),
-            canActivateCheck: () =>
+            manaGenerator: ManaRead.Battlefield(abilitySource, cards => CabalCoffersFactory.BuildBlackMana(
+                DefileFactory.CountSwampsOnBattlefield(cards))),
+            canActivateCheck: ManaRead.Cost(() =>
                 !abilitySource.IsTapped
-                && owner.ManaPool.CanPay(TapAdditionalCost),
+                && owner.ManaPool.CanPay(TapAdditionalCost)),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 
         return land;

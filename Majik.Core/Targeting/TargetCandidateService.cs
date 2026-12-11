@@ -74,6 +74,8 @@ public static partial class TargetCandidateService
         if (hasPlayer && hasPw) return TargetCategory.PlayerOrPlaneswalker;
         if (hasCreature) return TargetCategory.Creature;
         if (hasPw) return TargetCategory.Planeswalker;
+        if (d.Contains("battle") && Word.Matches(TargetNounPhrase(d)).Any(m => Singular(m.Value) == "battle"))
+            return hasPlayer || NamesOpponent(d) ? TargetCategory.BattleOrPlayer : TargetCategory.Battle;
         if (NamesOpponent(d)) return TargetCategory.Opponent;
         if (hasPlayer) return TargetCategory.Player;
 
@@ -151,4 +153,6 @@ public enum TargetCategory
     /// phrase of its own (CR 115.1,
     /// <see cref="TargetCandidateService.PermanentAlternatives"/>).</summary>
     PermanentTypes,
+    Battle,
+    BattleOrPlayer,
 }

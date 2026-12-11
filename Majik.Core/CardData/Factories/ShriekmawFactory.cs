@@ -152,7 +152,7 @@ public static class ShriekmawFactory
 
         var etbEffect = new Effect(
             $"{CardName}: destroy target nonartifact, nonblack creature",
-            () =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -171,7 +171,7 @@ public static class ShriekmawFactory
 
                 // CR 701.7 — destroy. Indestructible (CR 702.12) cancels;
                 // regeneration (CR 701.15) shield is consumed.
-                OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

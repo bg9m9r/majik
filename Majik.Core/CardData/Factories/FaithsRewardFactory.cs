@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ZoneService"/> is supplied each returned permanent's ETB
 ///   publishes <see cref="Majik.Core.Events.CardMovedEvent"/> so
 ///   downstream ETB triggers (Soul Warden / Mentor of the Meek /
-///   Hangarback Walker's PendingCastX is null → 0 counters as expected
+///   Hangarback Walker's X is 0 → 0 counters as expected
 ///   for a non-cast entry) fire.
 /// - <b>TurnState plumbing</b>: this PR adds
 ///   <see cref="TurnState.RecordPermanentMovedToGraveyard"/> +
@@ -61,11 +61,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// - <b>"Permanent cards" filter</b>: CR 110.4a — a permanent card is any
 ///   card whose printed type is Artifact, Battle, Creature, Enchantment,
-///   Land, or Planeswalker. The resolution body uses
-///   <see cref="ICard.HasType"/> over the five common permanent types
-///   (Battle subtype is not yet enumerated in the engine's
-///   <see cref="CardType"/> enum — same gap as Force of Despair's
-///   battle-type scan). Cards that have lost their permanent typing in
+///   Land, or Planeswalker. Cards that have lost their permanent typing in
 ///   the graveyard via continuous effects (extremely rare) are skipped
 ///   correctly because the printed-type check has already moved with the
 ///   card.
@@ -80,11 +76,6 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>No agent prompt</b>: "you may" / target selection are not part
 ///   of Faith's Reward's printed wording — every qualifying card is
 ///   returned (no opt-out per-card). No prompt is needed at v1.
-/// - <b>Battle subtype scan</b>: same gap as Force of Despair; the
-///   engine's <see cref="CardType"/> enum doesn't include Battle yet, so
-///   Battle cards aren't scanned. Modern-legal Battles (March of the
-///   Machine) aren't typically board-wrathed-and-rezzed, so the gap is
-///   strictly future-print scope.
 /// - <b>Tokens that ceased to exist</b>: SBA 704.5d says a token in any
 ///   zone other than the battlefield ceases to exist. By the time
 ///   Faith's Reward resolves, token "cards" are gone — the live-zone
@@ -208,14 +199,6 @@ public static class FaithsRewardFactory
     /// <summary>
     /// CR 110.4a — a permanent card has one of the permanent card types
     /// (Artifact / Battle / Creature / Enchantment / Land / Planeswalker).
-    /// v1 scans the five enum-represented types; Battle is deferred
-    /// alongside the engine-wide Battle support (same gap as
-    /// <see cref="ForceOfDespairFactory"/>).
     /// </summary>
-    public static bool IsPermanentCard(ICard card) =>
-        card.HasType(CardType.Creature)
-        || card.HasType(CardType.Artifact)
-        || card.HasType(CardType.Enchantment)
-        || card.HasType(CardType.Land)
-        || card.HasType(CardType.Planeswalker);
+    public static bool IsPermanentCard(ICard card) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
 }

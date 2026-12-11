@@ -235,9 +235,10 @@ public static class BrotherhoodsEndFactory
         {
             new Effect(
                 $"{CardName}: destroy all artifacts with mana value {MaxArtifactManaValue} or less.",
-                () =>
+                async rc =>
                 {
                     var seen = new HashSet<Permanent>();
+                    var leaving = new List<ICard>();
                     foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
                     {
                         foreach (var perm in pl.Zones.Battlefield.GetCards()
@@ -249,9 +250,10 @@ public static class BrotherhoodsEndFactory
                             if (perm.ManaCostValue.TotalValue > MaxArtifactManaValue) continue;
                             if (!seen.Add(perm)) continue;
                             // CR 701.7 — Destroy.
-                            OracleSpellBinder.MoveToGraveyard(perm, ZoneMoveReason.Destroy);
+                            leaving.Add(perm);
                         }
                     }
+                    await OracleSpellBinder.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }),
         };
     }

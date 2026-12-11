@@ -92,6 +92,13 @@ public sealed record ObjectCharacteristics
         }
     }
 
+    internal bool HasEntryAbility(int registration)
+    {
+        foreach (var ability in Abilities)
+            if (ability.Def is AbilityDef.EntryReplacement own && own.Registration == registration) return true;
+        return false;
+    }
+
     public bool HasKeyword(string name)
     {
         foreach (var ability in Abilities)
@@ -207,6 +214,9 @@ public abstract record AbilityDef
     /// <summary>CR 305.6 — the intrinsic mana ability of a basic land type. The
     /// engine gives it to every land with that type after layer 4.</summary>
     public sealed record BasicLandMana(CardSubtype LandType) : AbilityDef;
+
+    /// <summary>CR 614.12. A registered entry ability in the prospective object's rules text.</summary>
+    internal sealed record EntryReplacement(int Registration) : AbilityDef;
 
     /// <summary>Any other ability the layer engine does not interpret, named by
     /// its text.</summary>

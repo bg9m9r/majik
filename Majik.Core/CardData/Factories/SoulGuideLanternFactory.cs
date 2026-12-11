@@ -136,9 +136,9 @@ public static class SoulGuideLanternFactory
         // ----------------------------------------------------------------
         var sweepEffect = new Effect(
             $"{CardName}: exile each opponent's graveyard",
-            rc =>
+            async rc =>
             {
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
                 // Read opponents from the LIVE game at resolution
                 // (rc.Game.AllPlayers, filtered to non-controller) — NOT a
                 // captured resolver — so the sweep is correct on the routed
@@ -147,7 +147,6 @@ public static class SoulGuideLanternFactory
                 // the sweep is a safe no-op.
                 var controller = abilitySource.Controller ?? owner;
                 ExileEachOpponentGraveyard(controller, rc.Game?.AllPlayers);
-                return default;
             });
 
         var sweepAbility = new ActivatedAbility(
@@ -167,9 +166,9 @@ public static class SoulGuideLanternFactory
         // ----------------------------------------------------------------
         var drawEffect = new Effect(
             $"{CardName}: draw a card",
-            () =>
+            async resolving =>
             {
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, resolving).ConfigureAwait(false);
                 DrawOne(owner);
             });
 
@@ -211,14 +210,12 @@ public static class SoulGuideLanternFactory
         targetCard.SetZone(ZoneType.Exile);
     }
 
-    private static void SacrificeSelf(Permanent lantern, Player owner)
+    private static async ValueTask SacrificeSelfAsync(Permanent lantern, Player owner, ResolutionContext rc)
     {
         // Self-sacrifice: Battlefield → Graveyard. Idempotent (mirrors
         // Tormod's Crypt).
         if (lantern.Zone != ZoneType.Battlefield) return;
-        owner.Zones.Battlefield.RemoveCard(lantern);
-        owner.Zones.Graveyard.AddCard(lantern);
-        lantern.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(lantern, rc).ConfigureAwait(false);
     }
 
     private static void ExileEachOpponentGraveyard(

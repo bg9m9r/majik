@@ -40,7 +40,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// X is supplied to <see cref="BuildResolveEffect"/> as a positional
 /// argument. In production cast paths X is the value chosen at cast time and
-/// stamped on the card (<see cref="Card.PendingCastX"/> by
+/// stamped on the card (cast X by
 /// <c>SpellCastFlow</c>); the JSON declares the {X} in the mana cost so the
 /// cast flow prompts for it. The {X}{R} cost makes the card's
 /// <see cref="SpellDefinition.HasVariableX"/> true (see
@@ -83,11 +83,11 @@ public static class EarthquakeFactory
     /// spell with no modes and no targets (the sweep hits "each" creature and
     /// player, not chosen targets). The resolve body reads the chosen X off
     /// the supplied <paramref name="source"/> card's
-    /// <see cref="Card.PendingCastX"/> (stamped by the cast flow after the X
+    /// cast X (stamped by the cast flow after the X
     /// prompt).
     /// </summary>
     /// <param name="source">The Earthquake card being cast; its
-    /// <see cref="Card.PendingCastX"/> supplies X at resolution.</param>
+    /// cast X supplies X at resolution.</param>
     /// <param name="allPlayers">Every player in the game — the sweep is
     /// symmetric and reaches all of them plus every non-flying creature.</param>
     public static SpellDefinition BuildSpellDefinition(
@@ -101,7 +101,7 @@ public static class EarthquakeFactory
             Modes: Array.Empty<string>(),
             HasVariableX: true,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: _ => BuildResolveEffect(allPlayers, source.PendingCastX ?? 0));
+            EffectFactory: chosen => BuildResolveEffect(allPlayers, chosen.X ?? 0));
     }
 
     /// <summary>

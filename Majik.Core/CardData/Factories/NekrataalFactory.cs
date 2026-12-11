@@ -118,7 +118,7 @@ public static class NekrataalFactory
 
         var etbEffect = new Effect(
             $"{CardName}: destroy target nonartifact, nonblack creature (no regeneration)",
-            () =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -141,7 +141,7 @@ public static class NekrataalFactory
                 // any active regeneration shield is BYPASSED rather than
                 // consumed. (This is the only behavioural difference from
                 // Shriekmaw, which uses ZoneMoveReason.Destroy.)
-                OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.DestroyNoRegeneration);
+                await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

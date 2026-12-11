@@ -129,7 +129,7 @@ public static class ShefetDunesFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("W"),
-            canActivateCheck: () => !abilitySource.IsTapped && Majik.Core.Rules.LifePayment.CanPay(abilitySource.Controller ?? owner, 1),
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped && Majik.Core.Rules.LifePayment.CanPay(abilitySource.Controller ?? owner, 1)),
             additionalCostPayer: ManaAbilityCosts.PayLife(1)));
 
         // ----------------------------------------------------------------
@@ -153,9 +153,9 @@ public static class ShefetDunesFactory
         // +1/+1 PumpUntilEndOfTurnEffect (CR 613.7c, expires EOT per CR 514.2)
         // on each.
         // ----------------------------------------------------------------
-        var anthemEffect = Effect.WithContext(
+        var anthemEffect = new Effect(
             $"{CardName}: sacrifice a Desert + creatures you control get +{PumpPower}/+{PumpToughness} until end of turn",
-            rc =>
+            async rc =>
             {
                 var effectsInPlay = ResolvingGame.Effects(rc, effects);
                 var controller = abilitySource.Controller ?? owner;
@@ -169,7 +169,7 @@ public static class ShefetDunesFactory
 
                 // "Sacrifice a Desert" — sacrifice this land (itself a Desert).
                 // CR 701.16 — battlefield → owner's graveyard.
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
 
                 if (effectsInPlay == null) return; // shape-only path — no pump recorded
 
@@ -201,12 +201,10 @@ public static class ShefetDunesFactory
     /// no-op if already off the battlefield. Mirrors the closure used by
     /// <see cref="BarbarianRingFactory"/> / Cephalid Coliseum.
     /// </summary>
-    private static void SacrificeSelf(Permanent land, Player owner)
+    private static async ValueTask SacrificeSelfAsync(Permanent land, Player owner, ResolutionContext rc)
     {
         if (land.Zone != ZoneType.Battlefield) return;
         var holder = land.Controller ?? owner;
-        holder.Zones.Battlefield.RemoveCard(land);
-        owner.Zones.Graveyard.AddCard(land);
-        land.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.SacrificeAsync(land, rc).ConfigureAwait(false);
     }
 }

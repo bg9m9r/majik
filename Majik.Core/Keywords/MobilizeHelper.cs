@@ -94,19 +94,20 @@ public static class MobilizeHelper
 
         // CR 603.7c / 400.7 — "those tokens" are these objects.
         var created = About.Objects(tokens);
-        var sacrifice = Effect.WithContext(
+        var sacrifice = new Effect(
             $"{source.Name}: sacrifice {tokens.Count} tokens at the next end step",
-            rc =>
+            async rc =>
             {
                 var you = rc.YouOf(controller);
+                var leaving = new List<ICard>();
                 foreach (var token in tokens)
                 {
                     // CR 701.21a — a player sacrifices only what they control.
                     if (!created.Names(token)) continue;
                     if (token.Zone != ZoneType.Battlefield || !ReferenceEquals(token.Controller, you)) continue;
-                    if (EventBusRegistry.Get(you) is { } bus) Fx.Sacrifice(token);
-                    else Fx.Sacrifice(token);
+                    leaving.Add(token);
                 }
+                await Fx.SacrificeAsync(leaving, rc).ConfigureAwait(false);
             });
 
         triggers.RegisterDelayed(new DelayedTriggeredAbility(

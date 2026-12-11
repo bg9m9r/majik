@@ -25,7 +25,7 @@ public static class AlternativeCostXPolicy
         ArgumentNullException.ThrowIfNull(ctx);
         return ctx.Stack.GetAll().OfType<ISpell>()
             .LastOrDefault(s => !ReferenceEquals(s.Controller, self) && TargetPoolDefaults.IsCounterable(s)) is { } aimed
-            ? Majik.Core.Rules.SpellManaValue.Of(aimed.Card)
+            ? Majik.Core.Rules.SpellManaValue.Of(aimed)
             : null;
     }
 

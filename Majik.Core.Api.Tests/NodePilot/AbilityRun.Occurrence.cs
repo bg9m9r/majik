@@ -82,7 +82,7 @@ public sealed partial class AbilityRun
             }
             return new FaceDef(face.Printed, new(abilities), face.Spell);
         });
-        return new CardDefinition(print.Name, print.Layout, new(faces), print.DefinitionKey);
+        return new CardDefinition(print.Name, print.Layout, new(faces), print.DefinitionKey) { Meld = print.Meld };
     }
 
     private async Task<Permanent> FinishOccurrence(Permanent source, ActivatedAbilityDef tree, CardDefinition? print = null, string? requested = null)

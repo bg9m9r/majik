@@ -28,7 +28,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Notes on mana-value comparison (CR 202.3)
 /// Mana value is read from the target card's printed
 /// <see cref="Card.ManaCostValue"/> (<see cref="Majik.Core.ValueObjects.ManaCost.TotalValue"/>)
-/// plus any chosen X (<see cref="Card.PendingCastX"/>). This mirrors
+/// plus any chosen X (cast X). This mirrors
 /// <see cref="SpellSnareFactory"/> exactly — both want printed mv + chosen X
 /// sampled at resolution. The only difference is the comparison: Spell Snare
 /// requires mv == 2, Disdainful Stroke requires mv &gt;= 4.
@@ -76,8 +76,7 @@ public static class DisdainfulStrokeFactory
 
                         // CR 202.3 — sample mana value at resolution time
                         // (printed mv + chosen X). Mirrors Spell Snare.
-                        var castCard = spell.Card;
-                        var manaValue = Majik.Core.Rules.SpellManaValue.Of(castCard);
+                        var manaValue = Majik.Core.Rules.SpellManaValue.Of(spell);
 
                         // CR 608.2b — illegal target at resolution (mv < 4) →
                         // effect does nothing for that target.

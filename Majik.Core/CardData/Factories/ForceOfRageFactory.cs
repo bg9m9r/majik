@@ -154,11 +154,11 @@ public static class ForceOfRageFactory
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
         // CR 603.7c / 400.7 — "those tokens" are the objects created here.
         var tokens = About.Objects(spawned);
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName} — sacrifice the three Elemental tokens at next end step",
-            rc =>
+            async rc =>
             {
-                var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
+                var leaving = new List<ICard>();
                 foreach (var tok in spawned)
                 {
                     if (!tokens.Names(tok) || tok.Zone != ZoneType.Battlefield) continue;
@@ -166,25 +166,13 @@ public static class ForceOfRageFactory
                     if (battlefield == null) continue;
                     if (!battlefield.GetCards().Contains(tok)) continue;
 
-                    var bfPlayer = tok.Controller!;
-                    var graveyardOwner = tok.Owner ?? caster;
-                    if (zoneServiceInPlay != null)
-                    {
-                        zoneServiceInPlay.MoveCard(
-                            tok, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
-                    }
-                    else
-                    {
-                        bfPlayer.Zones.Battlefield.RemoveCard(tok);
-                        graveyardOwner.Zones.Graveyard.AddCard(tok);
-                        tok.SetZone(ZoneType.Graveyard);
-                    }
-                    // SBA 704.5d — tokens cease to exist in any zone other
-                    // than the battlefield. Drop from graveyard to mirror
-                    // the live SBA pass (tests that don't run SBAs still
-                    // observe the correct end-state).
-                    graveyardOwner.Zones.Graveyard.RemoveCard(tok);
+                    leaving.Add(tok);
                 }
+                // CR 701.21a — they are sacrificed together.
+                await Primitives.Fx.SacrificeAsync(leaving, rc).ConfigureAwait(false);
+                // SBA 704.5d — a token ceases to exist off the battlefield. Dropped here too, so a
+                // resolution with no state-based pass after it ends in the same state.
+                foreach (var tok in leaving) (tok.Owner ?? caster).Zones.Graveyard.RemoveCard(tok);
             });
 
         var delayed = new DelayedTriggeredAbility(

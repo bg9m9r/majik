@@ -177,7 +177,7 @@ public static class GreenSunsZenithFactory
                         // whether or not a card was actually found.
                         Majik.Core.Zones.LibraryShuffle.ShuffleLibrary(caster, "green-suns-zenith");
                     }),
-                    new Effect("Green Sun's Zenith: shuffle self into owner's library", () =>
+                    new Effect("Green Sun's Zenith: shuffle self into owner's library", async rc =>
                     {
                         // CR 701.20a / CR 608.2c — printed "Shuffle Green
                         // Sun's Zenith into its owner's library" overrides
@@ -194,7 +194,7 @@ public static class GreenSunsZenithFactory
                         if (fromZone == ZoneType.Library) return;
                         if (zoneService != null)
                         {
-                            zoneService.MoveCard(card, fromZone, ZoneType.Library, ownerPlayer);
+                            await zoneService.MoveCardAsync(card, fromZone, ZoneType.Library, rc, ownerPlayer).ConfigureAwait(false);
                         }
                         else
                         {
@@ -205,9 +205,6 @@ public static class GreenSunsZenithFactory
                                     break;
                                 case ZoneType.Graveyard:
                                     ownerPlayer.Zones.Graveyard.RemoveCard(card);
-                                    break;
-                                case ZoneType.Battlefield:
-                                    ownerPlayer.Zones.Battlefield.RemoveCard(card);
                                     break;
                                 case ZoneType.Exile:
                                     ownerPlayer.Zones.Exile.RemoveCard(card);

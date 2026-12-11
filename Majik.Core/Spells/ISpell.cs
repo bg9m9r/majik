@@ -15,6 +15,9 @@ public interface ISpell : IStackObject
     /// </summary>
     ICard Card { get; }
 
+    /// <summary>The X announced for this spell (CR 107.3a, 707.10).</summary>
+    int? ChosenX => null;
+
     /// <summary>
     /// The targets chosen for this spell.
     /// </summary>

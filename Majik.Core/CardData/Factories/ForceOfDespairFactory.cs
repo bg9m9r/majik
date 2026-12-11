@@ -92,7 +92,7 @@ public static class ForceOfDespairFactory
             {
                 Fx.Inline(
                     $"{CardName} — destroy all creatures that entered the battlefield this turn",
-                    () => Resolve(turnStateResolver)),
+                    async rc => await ResolveAsync(turnStateResolver, rc).ConfigureAwait(false)),
             });
     }
 
@@ -103,7 +103,7 @@ public static class ForceOfDespairFactory
     /// "concurrent modification" if a destroy somewhere triggers an
     /// effect that mutates the ledger mid-iteration.
     /// </summary>
-    private static void Resolve(Func<TurnState?> turnStateResolver)
+    private static async ValueTask ResolveAsync(Func<TurnState?> turnStateResolver, ResolutionContext rc)
     {
         var turnState = turnStateResolver.Invoke();
         if (turnState == null) return;
@@ -116,13 +116,15 @@ public static class ForceOfDespairFactory
             .Where(c => c.Zone == ZoneType.Battlefield)
             .ToList();
 
+        var leaving = new List<ICard>();
         foreach (var victim in victims)
         {
             // CR 701.7 — destroy: move from controller's battlefield to
             // owner's graveyard. Indestructible / regenerate riders are
             // the same lossy gap as Wrath / Slaughter Pact (see class
             // xmldoc).
-            Fx.MoveToGraveyard(victim);
+            leaving.Add(victim);
         }
+        await Fx.MoveToGraveyardAsync(leaving, rc).ConfigureAwait(false);
     }
 }

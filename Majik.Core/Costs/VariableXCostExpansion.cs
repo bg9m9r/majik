@@ -34,7 +34,7 @@ public static class VariableXCostExpansion
     {
         foreach (var c in costs)
         {
-            if (c is ManaCostCost mc && mc.Cost.HasX)
+            if (c is ManaCostCost { Cost.HasX: true } or LoyaltyCost { Variable: true })
             {
                 return true;
             }
@@ -61,6 +61,10 @@ public static class VariableXCostExpansion
             if (c is ManaCostCost mc && mc.Cost.HasX)
             {
                 expanded.Add(new ManaCostCost(mc.Cost.WithX(x))); // CR 107.3 — X per {X} symbol
+            }
+            else if (c is LoyaltyCost { Variable: true } loyalty)
+            {
+                expanded.Add(loyalty.WithX(x));
             }
             else
             {

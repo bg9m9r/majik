@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -124,10 +125,10 @@ public class HangarbackWalkerFactoryTests
         h.SetController(_alice);
         _alice.Zones.Stack.AddCard(h);
         h.SetZone(ZoneType.Stack);
-        h.SetPendingCastX(3);
+
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(h, ZoneType.Stack, ZoneType.Battlefield, _alice);
+        zones.EnterFromSpell(h, _alice, 3);
 
         h.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(3,
             "Hangarback enters WITH X (=3) +1/+1 counters per CR 614.1d → 3/3");

@@ -38,7 +38,7 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>ETB triggered ability (CR 603.1 / 603.6a)</b> — "When Hugs enters,
 ///   exile the top X cards of your library. Until the end of your next turn,
 ///   you may play those cards." X is the value paid for the <c>{X}</c> in Hugs's
-///   own mana cost, captured at cast time on <see cref="Card.PendingCastX"/>
+///   own mana cost, captured at cast time on cast X
 ///   (stamped by <see cref="Majik.Core.Game.SpellCastFlow"/> right after the
 ///   dispatcher's <c>ChooseXAsync</c>) — read on resolution, same seam as
 ///   <see cref="HydroidKrasisFactory"/>. On resolve it exiles the top X cards of
@@ -140,7 +140,7 @@ public static class HugsGrislyGuardianFactory
         var etbEffect = Effect.WithContext(
             $"{CardName}: exile top X library cards; play them until end of your next turn",
             rc => ResolveEtb(
-                card, rc.SourceView(card).Cast.PendingCastX ?? 0, owner, ResolvingGame.EventBus(rc, eventBus)));
+                card, rc.ChosenX ?? 0, owner, ResolvingGame.EventBus(rc, eventBus)));
 
         var etbTrigger = new TriggeredAbility(
             source: card,
@@ -158,9 +158,8 @@ public static class HugsGrislyGuardianFactory
     {
         var controller = card.Controller ?? owner;
 
-        // X = the value paid for {X} in Hugs's own mana cost, snapshotted at
-        // cast time on PendingCastX (Hydroid Krasis seam). Null/0 when not cast
-        // via the X-prompt path → exile nothing (clean no-op).
+        // X = the value paid for {X} in Hugs's own mana cost, carried by
+        // its entry (CR 107.3m). 0 when not cast → exile nothing.
         if (x <= 0) return;
 
         // "exile the top X cards of your library" — CR 701.20.

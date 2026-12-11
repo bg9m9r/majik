@@ -144,7 +144,7 @@ public static class StrokeOfMidnightFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target nonland permanent; its controller creates a 1/1 white Human token",
-                        () =>
+                        async rc =>
                         {
                             if (resolved is not Permanent target) return;
 
@@ -162,9 +162,9 @@ public static class StrokeOfMidnightFactory
                                 // CR 701.7 — Destroy. Indestructible
                                 // (CR 702.12) / regeneration (CR 701.15) handled
                                 // by the Destroy-reason gate in MoveToGraveyard.
-                                OracleSpellBinder.MoveToGraveyard(
+                                await OracleSpellBinder.MoveToGraveyardAsync(
                                     target,
-                                    Majik.Core.Zones.ZoneMoveReason.Destroy);
+                                    Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                             }
 
                             // CR 111.4 — "its controller creates a 1/1 white

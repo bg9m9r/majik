@@ -37,6 +37,7 @@ internal sealed class AsEntersChoiceReplacement : IReplacementEffect<ZoneMoveInt
     /// game, as a copy's choice is.</summary>
     public bool AsksOnEveryPath => true;
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
 
     public object? Tag => this;

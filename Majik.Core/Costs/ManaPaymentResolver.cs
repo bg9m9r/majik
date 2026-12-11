@@ -105,7 +105,7 @@ public sealed partial class ManaPaymentResolver
             IEnumerable<ManaCost> alternatives = permitted.HasSpendColors ? [permitted] : spellCost.HybridResolutions();
             foreach (var plain in alternatives)
             {
-                if (PickAbilitiesPlain(payer, plain, payment, spend) is { } picked)
+                if (PickAbilitiesPlain(payer, plain, payment, spend, 2 * split.Count) is { } picked)
                 {
                     life = split;
                     return picked;
@@ -146,7 +146,7 @@ public sealed partial class ManaPaymentResolver
         }
     }
 
-    private List<IManaAbility>? PickAbilitiesPlain(Player payer, ManaCost matchCost, SourceChoice payment, ManaSpendContext? spend)
+    private List<IManaAbility>? PickAbilitiesPlain(Player payer, ManaCost matchCost, SourceChoice payment, ManaSpendContext? spend, int reservedLife)
     {
         var optionsPerSource = new List<IReadOnlyList<IManaAbility>>(payment.Sources.Count);
         foreach (var src in payment.Sources)
@@ -169,7 +169,7 @@ public sealed partial class ManaPaymentResolver
             // #4023 — and through one that costs the last life only then;
             // #3949 — an ability that costs mana is judged before the other
             // sources have made the mana for it.
-            var activatable = options.Where(o => (spend is null || !spend.Value.Withholds(o)) && CouldActivate(o))
+            var activatable = options.Where(o => (spend is null || !spend.Value.Withholds(o)) && CouldActivateInSequence(o))
                 .SelectMany(o => ProjectedManaAbility.For(o, spend, includeFeeders: true, demand: matchCost.MaximumManaPayment))
                 .OrderBy(o => o.CostSacrificesOrDiscards).ThenBy(o => CostsLastLife(o, payer))
                 .ThenBy(CostRank).ToList(); // #4075 — a free ability before one with a cost, the cheapest cost first
@@ -177,9 +177,10 @@ public sealed partial class ManaPaymentResolver
             optionsPerSource.Add(activatable);
         }
 
-        var assigned = FindPayment(payer.ManaPool, optionsPerSource, matchCost, spend, everySource: true);
+        var assigned = FindPayment(payer.ManaPool, optionsPerSource, matchCost, spend, everySource: true, reservedLife: reservedLife);
         // #4384 — a named source pays with its mana that affects the spell.
-        return assigned is null ? null : PreferRiderAbilities(payer, matchCost, optionsPerSource, spend, assigned);
+        return assigned is null || reservedLife > 0 || NeedsOrderedSearch(optionsPerSource)
+            ? assigned : PreferRiderAbilities(payer, matchCost, optionsPerSource, spend, assigned);
     }
 
     /// <summary>
@@ -242,12 +243,22 @@ public sealed partial class ManaPaymentResolver
         Majik.Core.Game.GameContext? view, CancellationToken ct, Action retain)
     {
         var projected = ability as ProjectedManaAbility;
+        var original = projected?.Ability ?? ability;
+        var chosen = projected?.CostObjects;
         try
         {
-            return await Services.ManaAbilityActivator.ProduceAsync(projected?.Ability ?? ability, payer,
+            if (!Payments.ManaPaymentState.Start(payer)
+                .Advance(ability, spend: null, mana: projected?.ActivationPayment, objects: chosen).Any())
+                return null;
+            if (chosen != null) Payments.ManaPaymentState.ApplyChoice(original, chosen);
+            return await Services.ManaAbilityActivator.ProduceAsync(original, payer,
                 _eventBus, projected?.Bundle.Choices, view, ct, retain, projected?.ActivationPayment).ConfigureAwait(false);
         }
         catch (InvalidOperationException) { return null; }
+        finally
+        {
+            if (chosen != null) Payments.ManaPaymentState.ApplyChoice(original, null);
+        }
     }
 
     internal bool TryAutoSelectSources(Player payer, ManaCost cost, out SourceChoice payment, ICard? exclude = null) =>
@@ -277,7 +288,7 @@ public sealed partial class ManaPaymentResolver
             return TryAutoSelectSources(payer, cost, out payment, exclude, spend);
         payment = SourceChoice.Empty;
         if (!PhyrexianLifeSplits(payer, cost, answer).Any()) return false;
-        if (!AutoSelect(payer, cost.PayPhyrexian(life), out var plain, exclude, spend, alsoAllow: null)) return false;
+        if (!AutoSelect(payer, cost.PayPhyrexian(life), out var plain, exclude, spend, alsoAllow: null, reservedLife: life.Count * 2)) return false;
         payment = plain with { PhyrexianLife = life };
         return true;
     }
@@ -296,7 +307,7 @@ public sealed partial class ManaPaymentResolver
     }
 
     private bool AutoSelect(Player payer, ManaCost cost, out SourceChoice payment, ICard? exclude, ManaSpendContext? spend,
-        Func<IManaAbility, bool>? alsoAllow)
+        Func<IManaAbility, bool>? alsoAllow, int reservedLife = 0)
     {
         if (payer == null) throw new ArgumentNullException(nameof(payer));
         if (cost == null) throw new ArgumentNullException(nameof(cost));
@@ -312,7 +323,7 @@ public sealed partial class ManaPaymentResolver
         {
             foreach (var split in PhyrexianLifeSplits(payer, cost, SourceChoice.Empty))
             {
-                if (AutoSelect(payer, cost.PayPhyrexian(split), out var plainPayment, exclude, spend, alsoAllow))
+                if (AutoSelect(payer, cost.PayPhyrexian(split), out var plainPayment, exclude, spend, alsoAllow, split.Count * 2))
                 {
                     payment = plainPayment with { PhyrexianLife = split };
                     return true;
@@ -327,10 +338,8 @@ public sealed partial class ManaPaymentResolver
         // Candidate untapped mana sources the player controls.
         var candidates = new List<(ICard Card, IReadOnlyList<IManaAbility> Abilities)>();
         var keepForLast = new List<(ICard Card, IReadOnlyList<IManaAbility> Abilities)>();
-        foreach (var card in payer.Zones.Battlefield.GetCards())
+        foreach (var card in Payments.Payment.ManaSources(payer))
         {
-            if (card is not Permanent perm) continue;
-            if (perm.IsTapped) continue;
             // An ability that taps or sacrifices its own source cannot also
             // tap that source for mana (CR 602.2b, 605.3a).
             if (ReferenceEquals(card, exclude)) continue;
@@ -342,10 +351,10 @@ public sealed partial class ManaPaymentResolver
             // still offered when only such a source can pay.
             // #4023 — nor one that costs the player's last life (CR 119.4):
             // paying it is theirs to choose, by naming the source.
-            var all = EffectiveManaAbilities.For(perm, _layers);
+            var all = Payments.Payment.AbilitiesOf(card, _layers);
             bool Allowed(IManaAbility a) => (spend is null || !spend.Value.Withholds(a))
                 && ((!a.CostSacrificesOrDiscards && !CostsLastLife(a, payer)) || alsoAllow?.Invoke(a) == true);
-            var abilities = all.Where(a => Allowed(a) && CouldActivate(a))
+            var abilities = all.Where(a => Allowed(a) && CouldActivateInSequence(a))
                 .SelectMany(a => ProjectedManaAbility.For(a, spend, includeFeeders: true, demand: cost.MaximumManaPayment)).ToList();
             if (abilities.Count == 0) continue;
 
@@ -366,7 +375,8 @@ public sealed partial class ManaPaymentResolver
         // with Canyon, Mana Confluence and a Mountain paid 2 life, not 1.)
         var (best, tier) = SelectByCostTier();
         if (best == null) return false;
-        var steps = PreferRiderSources(best, tier);
+        var steps = reservedLife > 0 || NeedsOrderedSearch(candidates.Select(c => c.Abilities).ToList(), spend)
+            ? best : PreferRiderSources(best, tier);
         payment = new SourceChoice(steps.Select(a => (ICard)a.Source).ToArray()) { Steps = steps };
         return true;
 
@@ -389,7 +399,8 @@ public sealed partial class ManaPaymentResolver
                         : (IReadOnlyList<IManaAbility>)c.Abilities.Where(IsFree).ToList()))
                     .Where(c => c.Abilities.Count > 0)
                     .OrderBy(c => added.Contains(c.Card) ? 1 : 0).ToList();
-                best = FindPayment(pool, candidates.Select(c => c.Abilities).ToList(), cost, spend, everySource: false);
+                best = FindPayment(pool, candidates.Select(c => c.Abilities).ToList(), cost, spend, everySource: false,
+                    keepLastLife: payer.NeverPaysLastLifeForMana || payer.AutoPayKeepsLastLife && alsoAllow is null, reservedLife: reservedLife);
                 if (best is not null) break;
             }
             candidates = everyCandidate;
@@ -484,11 +495,15 @@ public sealed partial class ManaPaymentResolver
     // always explores a real option and a success retains its exact witnesses.
     private static int[]? SearchPayment(
         IReadOnlyList<IReadOnlyList<ManaCost>> options, ManaCounts pool, ManaCost cost, bool everySource, int required = -1)
+        => SearchPayment(options.Select(source => source.Select(ManaCounts.Of).ToArray()).ToArray(),
+            pool, cost, everySource, required);
+
+    internal static int[]? SearchPayment(ManaCounts[][] outputs, ManaCounts pool, ManaCost cost,
+        bool everySource = false, int required = -1)
     {
         LastSearchStates = 0;
         var remaining = new Remainder(new ManaCounts(cost.White, cost.Blue, cost.Black, cost.Red, cost.Green, cost.Colorless),
             cost.Generic - cost.Colorless).After(pool);
-        var outputs = options.Select(source => source.Select(ManaCounts.Of).ToArray()).ToArray();
         var count = outputs.Length;
         var capacity = new (ManaCounts Types, int Total, int Largest)[count + 1];
         for (var i = count - 1; i >= 0; i--)
@@ -621,9 +636,11 @@ public sealed partial class ManaPaymentResolver
             match = match.ForPaymentBy(payer);
             return steps.ToList();
         }
+        List<IManaAbility>? picked = null;
         if (cost.PhyrexianPips.Count > 0)
         {
-            if (PickAbilities(payer, match, choice, spend, out lifePips) is null) return null;
+            picked = PickAbilities(payer, match, choice, spend, out lifePips);
+            if (picked is null) return null;
             var plain = cost.PayPhyrexian(lifePips);
             match = spendAsAnyColor ? plain.WithColoredFoldedToGeneric() : plain;
             choice = choice with { PhyrexianLife = null };
@@ -634,7 +651,7 @@ public sealed partial class ManaPaymentResolver
         // Halfling's {C} beside its legendary-only colours) pays a generic
         // symbol with the unrestricted one (#3673).
         match = match.ForPaymentBy(payer);
-        var abilities = PickAbilities(payer, match, choice, spend);
+        var abilities = picked ?? PickAbilities(payer, match, choice, spend);
         if (abilities is null) return null;
         // CR 106.6: an activation can deposit units with different spend restrictions.
         if (Majik.Core.Payments.Payment.PoolAfter(payer, abilities) is not { } simulated

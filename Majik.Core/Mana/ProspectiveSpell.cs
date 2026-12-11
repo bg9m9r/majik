@@ -22,6 +22,7 @@ public sealed class ProspectiveSpell : ISpell
     }
 
     public ICard Card { get; }
+    public int? ChosenX { get; init; }
     public Player Controller { get; }
     public Guid Id => Guid.Empty;
     public DateTime Timestamp => DateTime.MinValue;

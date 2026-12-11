@@ -101,7 +101,7 @@ public static class GlimmervoidFactory
                 source: card,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !abilitySource.IsTapped));
+                canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
         }
 
         // ------------------------------------------------------------------
@@ -127,9 +127,9 @@ public static class GlimmervoidFactory
             return true;
         }
 
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName}: sacrifice if you control no artifacts at end step",
-            rc =>
+            async rc =>
             {
                 var you = rc.You(abilitySource);
                 // CR 603.4 — re-check condition at resolution.
@@ -140,7 +140,7 @@ public static class GlimmervoidFactory
 
                 // CR 701.21a — only if you still control it; to its owner's
                 // graveyard through the zone service (#4225).
-                Majik.Core.Primitives.Fx.SacrificeIfYouControl(rc, abilitySource, you);
+                await Majik.Core.Primitives.Fx.SacrificeIfYouControlAsync(rc, abilitySource, you).ConfigureAwait(false);
             });
 
         // Every player's end step (CR 513.1a).

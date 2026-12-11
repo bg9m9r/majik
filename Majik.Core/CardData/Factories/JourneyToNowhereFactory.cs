@@ -117,9 +117,9 @@ public static class JourneyToNowhereFactory
         TriggeredAbility? etbTrigger = null;
         var etbCondition = Triggers.OnEnterBattlefieldSelf(card);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{card.Name}: exile target creature (CR 701.21)",
-            rc =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -135,13 +135,7 @@ public static class JourneyToNowhereFactory
                 // CR 701.21 — exile (Battlefield → Exile). Routed through
                 // the target's owner's zones — same posture as Banishing
                 // Light / Skyclave Apparition.
-                var targetOwner = target.Owner;
-                if (targetOwner != null)
-                {
-                    targetOwner.Zones.Battlefield.RemoveCard(target);
-                    targetOwner.Zones.Exile.AddCard(target);
-                }
-                target.SetZone(ZoneType.Exile);
+                await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                 // CR 607.2a — linked to the leave ability.
                 rc.RecordExiledWith(card, target);

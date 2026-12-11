@@ -110,11 +110,11 @@ public static class WistfulnessFactory
         // opponent controls." CR 603.4 intervening-if on SpentAtLeast(G, 2).
         // ----------------------------------------------------------------
         TriggeredAbility? ggTrigger = null;
-        var ggEffect = Effect.WithContext(
+        var ggEffect = new Effect(
             $"{CardName}: exile target artifact/enchantment an opponent controls (if GG spent)",
-            rc =>
+            async rc =>
             {
-                ResolveExile(abilitySource, owner, ggTrigger);
+                await ResolveExileAsync(abilitySource, owner, ggTrigger, rc).ConfigureAwait(false);
                 if (!rc.SourceHasLeft(abilitySource)) abilitySource.ClearPendingCastColors();
             });
 
@@ -170,7 +170,7 @@ public static class WistfulnessFactory
     /// (CR 701.20). Mandatory effect — but a missing / illegal target is a
     /// clean no-op.
     /// </summary>
-    private static void ResolveExile(Permanent card, Player owner, TriggeredAbility? gg)
+    private static async ValueTask ResolveExileAsync(Permanent card, Player owner, TriggeredAbility? gg, ResolutionContext rc)
     {
         if (gg == null) return;
         var chosen = gg.ChosenTargets;
@@ -186,7 +186,7 @@ public static class WistfulnessFactory
         if (ReferenceEquals(picked.Controller, controller)) return;
 
         // CR 701.20 — exile to the card's owner's exile zone.
-        Fx.MoveToExile(picked);
+        await Fx.MoveToExileAsync(picked, rc).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -75,8 +75,7 @@ public sealed record LoyaltyTarget(
     /// battle (CR 115.4).</summary>
     public static LoyaltyTarget AnyTarget(string description) =>
         new(description, 1, 1, BotIntent.Burn,
-            (o, _) => o is Player { HasLost: false }
-                || OnBattlefield(o, p => CurrentTypes.HasType(p, CardType.Creature) || CurrentTypes.HasType(p, CardType.Planeswalker)),
+            (o, _) => o is not Player { HasLost: true } && Majik.Core.Targeting.DamageTargeting.IsAnyTarget(o),
             ctx => ctx.AllPlayers.Cast<object>().Concat(Battlefield(ctx)));
 
     /// <summary>"up to one target [card] from your graveyard".</summary>
@@ -145,13 +144,15 @@ public static class TargetedLoyalty
         int loyaltyChange,
         LoyaltyTarget target,
         Func<ResolutionContext, IReadOnlyList<object>, ValueTask> body,
-        Game.DamageDivisionSpec? damageDivision = null) =>
+        Game.DamageDivisionSpec? damageDivision = null,
+        Func<IEnumerable<object>?>? legacyTargets = null) =>
         new(source, loyaltyChange,
             new[]
             {
                 Fx.Inline(target.Description, async rc =>
                 {
-                    if (StillLegal(rc, source, new[] { target }, legacyTargets: null) is { } legal)
+                    if (StillLegal(rc, source, new[] { target },
+                            legacyTargets is null ? null : () => new[] { legacyTargets() }) is { } legal)
                         await body(rc, legal[0]).ConfigureAwait(false);
                 }),
             },

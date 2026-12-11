@@ -105,7 +105,7 @@ public static class PutrefyFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target artifact or creature",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target) return;
@@ -121,9 +121,9 @@ public static class PutrefyFactory
                             // indestructible (CR 702.12) still cancels the
                             // destroy, but any active regeneration shield is
                             // bypassed rather than consumed.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.DestroyNoRegeneration);
+                                ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                         }),
                 };
             });

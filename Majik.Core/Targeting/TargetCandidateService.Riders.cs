@@ -70,7 +70,7 @@ public static partial class TargetCandidateService
     }
 
     private static readonly Regex SpellTypeList = new(
-        @"(?<!non-)\b((?:(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle|kindred)(?:,\s*|\s+or\s+|,\s+or\s+))+(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle|kindred)|(?:artifact|creature|enchantment|instant|sorcery|planeswalker))\s+spell",
+        @"(?<!non-)\b((?:(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle|kindred)(?:,\s*|\s+or\s+|,\s+or\s+))+(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle|kindred)|(?:artifact|creature|enchantment|instant|sorcery|planeswalker|battle))\s+spell",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>CR 205.2a — the card types on a spell target ("artifact or
@@ -87,8 +87,6 @@ public static partial class TargetCandidateService
             .Select(w => Enum.TryParse<CardType>(w, ignoreCase: true, out var t) ? t : (CardType?)null)
             .OfType<CardType>()
             .ToList();
-        // "creature or battle spell": the engine has no battle type, so no
-        // battle spell can exist and the list is its known types.
         return types.Count > 1 || (types.Count == 1 && (words.Count > 1 || types[0] != CardType.Creature)) ? types : null;
     }
 
@@ -167,9 +165,5 @@ public static partial class TargetCandidateService
     /// announced (CR 202.3e).</summary>
     // CR 707.10 — a copy has the X of the spell it copies, which may have left
     // the stack.
-    private static int SpellManaValue(ISpell spell) => Majik.Core.Rules.SpellManaValue.With(
-        spell.Card,
-        spell.Card is Majik.Core.Cards.Card card
-            ? Majik.Core.Cards.ObjectViews.Of(card, (spell as Majik.Core.Spells.Spell)?.SourceObject).Cast.PendingCastX ?? 0
-            : 0);
+    private static int SpellManaValue(ISpell spell) => Majik.Core.Rules.SpellManaValue.Of(spell);
 }

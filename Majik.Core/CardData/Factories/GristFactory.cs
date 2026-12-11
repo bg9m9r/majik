@@ -238,14 +238,14 @@ public static class GristFactory
                                 "Choose a creature to sacrifice (Grist, the Hunger Tide)",
                                 resolver: () => sacrificeResolver?.Invoke()?.FirstOrDefault()).ConfigureAwait(false);
                             if (toSacrifice is null || toSacrifice.Zone != ZoneType.Battlefield) return false;
-                            Fx.Sacrifice(toSacrifice); // CR 701.21
+                            await Fx.SacrificeAsync(toSacrifice, rc).ConfigureAwait(false); // CR 701.21
                             return true;
                         },
                         trigger: () => ReflexiveTrigger.Create(source, controller,
                             "Destroy target creature or planeswalker",
                             new[]
                             {
-                                Fx.Inline("Destroy target creature or planeswalker", destroyRc =>
+                                Fx.Inline("Destroy target creature or planeswalker", async destroyRc =>
                                 {
                                     // The chosen target; the resolver only on the
                                     // direct-resolution path (no game, no targets).
@@ -254,8 +254,7 @@ public static class GristFactory
                                         : null)
                                         ?? (destroyRc.Game is null ? destroyTargetResolver?.Invoke()?.FirstOrDefault() : null);
                                     if (toDestroy is not null && toDestroy.Zone == ZoneType.Battlefield)
-                                        Fx.MoveToGraveyard(toDestroy, ZoneMoveReason.Destroy); // CR 701.7
-                                    return ValueTask.CompletedTask;
+                                        await Fx.MoveToGraveyardAsync(toDestroy, ZoneMoveReason.Destroy, destroyRc).ConfigureAwait(false); // CR 701.7
                                 }),
                             },
                             new[] { DestroyRequest() })).ConfigureAwait(false);

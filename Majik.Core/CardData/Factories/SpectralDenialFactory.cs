@@ -101,7 +101,7 @@ public static class SpectralDenialFactory
     /// <summary>
     /// Build the "counter target spell unless its controller pays {X}"
     /// SpellDefinition. X is read from <see cref="ChosenSpellParams.X"/>
-    /// (preferred) and falls back to the card's <see cref="Card.PendingCastX"/>
+    /// (preferred) and falls back to the card's cast X
     /// for paths that hand-build the params without the X field set. Mirrors
     /// <see cref="LogicKnotFactory.BuildDefinition"/>.
     /// </summary>
@@ -137,11 +137,6 @@ public static class SpectralDenialFactory
                         if (stack == null || resolved is not ISpell spell) return;
 
                         var x = xChoice;
-                        if (x == 0 && spell.Card is Card concrete
-                            && ObjectViews.Of(concrete, (spell as Majik.Core.Spells.Spell)?.SourceObject).Cast.PendingCastX is { } stamped)
-                        {
-                            x = stamped;
-                        }
 
                         var unlessCost = ManaCost.Zero.AddGenericCost(x);
 

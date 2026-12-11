@@ -110,9 +110,9 @@ public static class ReclamationSageFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: destroy target artifact or enchantment",
-            rc => ResolveDestroy(abilitySource, rc.You(abilitySource), etb));
+            async rc => await ResolveDestroyAsync(abilitySource, rc.You(abilitySource), etb, rc).ConfigureAwait(false));
 
         etb = new TriggeredAbility(
             source: card,
@@ -160,10 +160,10 @@ public static class ReclamationSageFactory
     /// Validates the chosen target is still a legal artifact / enchantment
     /// on the battlefield (CR 608.2b) before destroying (CR 701.7).
     /// </summary>
-    private static void ResolveDestroy(
+    private static async ValueTask ResolveDestroyAsync(
         Permanent sage,
         Player owner,
-        TriggeredAbility? etb)
+        TriggeredAbility? etb, ResolutionContext rc)
     {
         Permanent? picked = null;
 
@@ -192,6 +192,6 @@ public static class ReclamationSageFactory
 
         // CR 701.7 — destroy. Indestructible (CR 702.12) cancels; active
         // regeneration shield (CR 701.15) is consumed.
-        OracleSpellBinder.MoveToGraveyard(picked, ZoneMoveReason.Destroy);
+        await OracleSpellBinder.MoveToGraveyardAsync(picked, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

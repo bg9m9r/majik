@@ -108,7 +108,7 @@ public class CodecCoverageTripwireTests
         BotDecisionCodec.PrimitiveMethodKinds.Should().HaveCount(PinnedPrimitives.Length);
         BotDecisionCodec.PrimitiveMethodKinds.Values.Should()
             .OnlyHaveUniqueItems("each primitive maps to its own decision kind");
-        Enum.GetValues<BotDecisionKind>().Should().HaveCount(PinnedPrimitives.Length,
-            "BotDecisionKind enumerates exactly the primitive decision surface");
+        Enum.GetValues<BotDecisionKind>().Should().BeEquivalentTo(
+            BotDecisionCodec.PrimitiveMethodKinds.Values.Append(BotDecisionKind.Entry));
     }
 }

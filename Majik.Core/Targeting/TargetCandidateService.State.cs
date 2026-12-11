@@ -98,17 +98,6 @@ public static partial class TargetCandidateService
         }
     }
 
-    /// <summary>
-    /// CR 601.2b — the X announced for the spell being cast, read for a
-    /// "mana value X" rider: X is announced before targets are chosen
-    /// (601.2c). Null when no spell is being cast or it has no X yet.
-    /// </summary>
-    private static int? AnnouncedX(Majik.Core.Game.GameContext ctx, Majik.Core.Players.Player caster)
-    {
-        var cast = ctx.Stack.BeingCast.LastOrDefault(b => ReferenceEquals(b.Caster, caster));
-        return (cast?.Card as Card)?.PendingCastX;
-    }
-
     private static readonly System.Text.RegularExpressions.Regex DifferentManaValues = new(
         @"\b(?:with|each\s+(?:have|has|with)\s+a)\s+different\s+mana\s+values?\b",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);

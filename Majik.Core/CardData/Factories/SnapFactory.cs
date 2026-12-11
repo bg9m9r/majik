@@ -92,7 +92,7 @@ public static class SnapFactory
 
                 return new IEffect[]
                 {
-                    new Effect("Snap — return target creature to its owner's hand", () =>
+                    new Effect("Snap — return target creature to its owner's hand", async rc =>
                     {
                         // CR 701.10 — return: source zone → owner's hand.
                         // CR 608.2b — illegal target (creature moved off the
@@ -100,7 +100,7 @@ public static class SnapFactory
                         if (bounceTarget is not ICard card) return;
                         if (card.Owner == null) return;
                         if (card.Zone != ZoneType.Battlefield) return;
-                        Fx.BounceToHand(card, zoneService);
+                        await Fx.BounceToHandAsync(card, rc, zoneService).ConfigureAwait(false);
                     }),
                     new Effect("Snap — untap up to two lands", () =>
                     {

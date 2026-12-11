@@ -103,7 +103,7 @@ public static class BoneSplintersFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature",
-                        () =>
+                        async rc =>
                         {
                             if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
@@ -119,7 +119,7 @@ public static class BoneSplintersFactory
                             // (CR 702.12) cancels; active regeneration
                             // shield (CR 701.15) IS consumed (printed
                             // text does not say "can't be regenerated").
-                            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             },

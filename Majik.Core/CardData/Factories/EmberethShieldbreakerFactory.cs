@@ -116,7 +116,7 @@ public static class EmberethShieldbreakerFactory
                 var resolved = targetResolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Battle Display: destroy target artifact", () =>
+                    new Effect("Battle Display: destroy target artifact", async rc =>
                     {
                         // CR 701.7 — destroy → owner's graveyard. CR 608.2b
                         // illegal-target check: must still be an Artifact
@@ -126,7 +126,7 @@ public static class EmberethShieldbreakerFactory
                         if (resolved is Permanent permanent
                             && permanent.HasType(CardType.Artifact))
                         {
-                            OracleSpellBinder.MoveToGraveyard(permanent, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                            await OracleSpellBinder.MoveToGraveyardAsync(permanent, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }
                     }),
                 };

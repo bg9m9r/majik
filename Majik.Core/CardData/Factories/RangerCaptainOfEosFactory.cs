@@ -5,6 +5,7 @@ using Majik.Core.Costs;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 
@@ -186,15 +187,12 @@ public static class RangerCaptainOfEosFactory
         // ----------------------------------------------------------------
         var sacEffect = new Effect(
             $"{CardName}: sacrifice self, then opponents can't cast noncreature spells this turn",
-            ctx =>
+            async ctx =>
             {
                 // ---- Sacrifice self (CR 701.16) ----
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(abilitySource);
-                    var sacOwner = abilitySource.Owner ?? owner;
-                    sacOwner.Zones.Graveyard.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Graveyard);
+                    await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
                 }
 
                 // ---- Register the turn-scoped noncreature restriction ----
@@ -207,8 +205,6 @@ public static class RangerCaptainOfEosFactory
                     // CR 514.2 — ends in the cleanup step.
                     CastingRestrictions.AddNoncreatureSpellRestrictionForTurn(opp);
                 }
-
-                return ValueTask.CompletedTask;
             });
 
         var sacAbility = new ActivatedAbility(

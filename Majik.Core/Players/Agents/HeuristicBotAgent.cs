@@ -544,6 +544,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         || CurrentTypes.HasType(c, CardType.Artifact)
         || CurrentTypes.HasType(c, CardType.Enchantment)
         || CurrentTypes.HasType(c, CardType.Planeswalker)
+        || CurrentTypes.HasType(c, CardType.Battle)
         || CurrentTypes.HasType(c, CardType.Instant)
         || CurrentTypes.HasType(c, CardType.Sorcery);
 
@@ -864,6 +865,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
     /// total when that's >= 1 and we can pay it.</summary>
     public Task<int> ChooseXAsync(GameContext ctx, ICard source, CancellationToken ct = default)
     {
+        if (ctx.SuggestedActivationX is { } x) return Task.FromResult(x);
         var untapped = ctx.Self.Zones.Battlefield.GetCards()
             .OfType<Permanent>()
             .Where(p => !p.IsTapped)

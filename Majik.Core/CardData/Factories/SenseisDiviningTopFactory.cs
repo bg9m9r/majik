@@ -154,9 +154,6 @@ public static class SenseisDiviningTopFactory
         await Fx.DrawCardsAsync(controller, 1, ctx).ConfigureAwait(false);
 
         // ----- Then put Top on top of its owner's library -----
-        var owner = top.Owner;
-        if (owner == null) return;
-
         // Top must be on the battlefield to be moved by this effect
         // (CR 608.2b — illegal/missing source makes the move-self do
         // nothing). The cost-tap was paid at activation; we do not
@@ -165,8 +162,6 @@ public static class SenseisDiviningTopFactory
         // applied centrally by Card.Zone's setter on every battlefield exit.
         if (!ctx.SourceIsStillThatPermanent(top)) return;
 
-        var holder = top.Controller ?? owner;
-        holder.Zones.Battlefield.RemoveCard(top);
-        owner.Zones.Library.InsertCardAt(0, top);
+        await Fx.MoveToLibraryAsync(top, ctx, index: 0).ConfigureAwait(false);
     }
 }

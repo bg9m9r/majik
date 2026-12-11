@@ -107,7 +107,7 @@ public sealed class PhyrexianAltarManaAbility : ManaAbility
             source: source,
             controller: controller,
             manaGenerated: ManaCost.Parse(color),
-            canActivateCheck: () => sacrificeCost.CanPay(controller),
+            canActivateCheck: ManaRead.Cost(() => sacrificeCost.CanPay(controller)),
             additionalCostPayer: ManaAbilityCosts.Pays(sacrificeCost),
             tapsAsCost: false)
     {

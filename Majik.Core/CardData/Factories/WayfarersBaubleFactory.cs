@@ -102,7 +102,7 @@ public static class WayfarersBaubleFactory
             async ctx =>
             {
                 var controller = abilitySource.Controller ?? owner;
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
                 await TutorBasicLandToBattlefieldTappedAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -135,20 +135,18 @@ public static class WayfarersBaubleFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the bauble, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Permanent bauble, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent bauble, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (bauble.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(bauble);
+            await Fx.SacrificeAsync(bauble, rc).ConfigureAwait(false);
             return;
         }
 
         var controller = bauble.Controller ?? owner;
-        controller.Zones.Battlefield.RemoveCard(bauble);
-        owner.Zones.Graveyard.AddCard(bauble);
-        bauble.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(bauble, rc).ConfigureAwait(false);
     }
 
     /// <summary>

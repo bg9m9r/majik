@@ -107,7 +107,7 @@ public static class ConjurersBaubleFactory
         ActivatedAbility? recycleAbility = null;
         var recycleEffect = new Effect(
             "Conjurer's Bauble: bottom target GY card, draw a card, sac self",
-            () =>
+            async rc =>
             {
                 // Move the bottom-target card first — same observable order
                 // as the oracle text. Skipped silently if the target became
@@ -123,7 +123,7 @@ public static class ConjurersBaubleFactory
                     owner.Zones.Library.AddCard(target); // Append == bottom.
                 }
 
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
                 Fx.DrawCards(owner, 1);
             });
 
@@ -154,11 +154,9 @@ public static class ConjurersBaubleFactory
     /// its owner's graveyard. Idempotent. Mirrors the closure used by
     /// Mishra's / Urza's / Pyrite / Aether / Nihil Spellbomb.
     /// </summary>
-    private static void SacrificeSelf(Permanent bauble, Player owner)
+    private static async ValueTask SacrificeSelfAsync(Permanent bauble, Player owner, ResolutionContext rc)
     {
         if (bauble.Zone != ZoneType.Battlefield) return;
-        owner.Zones.Battlefield.RemoveCard(bauble);
-        owner.Zones.Graveyard.AddCard(bauble);
-        bauble.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(bauble, rc).ConfigureAwait(false);
     }
 }

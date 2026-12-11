@@ -36,9 +36,6 @@ namespace Majik.Core.Primitives;
 public sealed class ExileUntilSourceLeaves
 {
     private readonly ICard _source;
-    private readonly List<Held> _held = new();
-
-    private sealed record Held(ICard Card, Player Owner, ZoneType From, TrackedObject? Exiled);
 
     private ExileUntilSourceLeaves(ICard source) => _source = source;
 
@@ -51,7 +48,8 @@ public sealed class ExileUntilSourceLeaves
     }
 
     /// <summary>The cards exiled with the source and not yet returned.</summary>
-    public IReadOnlyList<ICard> Exiled => _held.Select(h => h.Card).ToList();
+    public IReadOnlyList<ICard> Exiled => (_source as Permanent)?.LiveState.ReturnsOnDeparture?
+        .Select(h => h.Card).ToList() ?? [];
 
     /// <summary>CR 610.3c — whether the resolving ability may exile: its
     /// source is still the object it triggered for
@@ -71,63 +69,38 @@ public sealed class ExileUntilSourceLeaves
     }
 
     /// <summary>Exile <paramref name="card"/> until the source leaves, if the
-    /// source is still the object the ability triggered for. Returns whether
-    /// it was exiled.</summary>
-    public bool Exile(ResolutionContext ctx, ICard card) => CanExile(ctx) && ExileNow(card);
-
-    /// <summary>As <see cref="Exile(ResolutionContext, ICard)"/>, for an
-    /// effect that reads its triggered ability.</summary>
-    public bool Exile(TriggeredAbility trigger, ICard card) => CanExile(trigger) && ExileNow(card);
-
-    private bool ExileNow(ICard card)
+    /// source is still the object the ability triggered for:
+    /// <paramref name="trigger"/>'s, for an effect that reads its triggered
+    /// ability, else the one in <paramref name="ctx"/>. What the exiled card was
+    /// itself holding in exile returns first (CR 610.3). Returns whether the card
+    /// was exiled.</summary>
+    public async ValueTask<bool> ExileAsync(ResolutionContext ctx, ICard card, TriggeredAbility? trigger = null)
     {
+        ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(card);
+        if (trigger is null ? !CanExile(ctx) : !CanExile(trigger)) return false;
         var owner = card.Owner;
         if (owner is null || _source is not Permanent source) return false;
         var from = card.Zone;
         var sourceObject = source.LiveState;
-        TakeOut(card, owner);
-        // The exile zone's add commits the move through the zone funnel.
-        owner.Zones.Exile.AddCard(card);
+        await Fx.MoveToExileAsync(card, ctx).ConfigureAwait(false);
         // A replacement may have sent it elsewhere (CR 614): then it is not
         // exiled with the source and nothing returns.
         if (card.Zone != ZoneType.Exile) return false;
 
-        var held = new Held(card, owner, from, TrackedObject.Of(card));
-        _held.Add(held);
         // CR 610.3, 707.4: the duration belongs to this battlefield object, including
         // while a later copy effect covers the ability that exiled the card.
-        sourceObject.ReturnsOnDeparture += () =>
-        {
-            _held.Remove(held);
-            Return(held);
-        };
+        (sourceObject.ReturnsOnDeparture ??= []).Add(new(card, owner, from, TrackedObject.Of(card)));
         return true;
     }
 
-    private static void TakeOut(ICard card, Player owner)
-    {
-        if (card.Zone == ZoneType.Battlefield)
-        {
-            // A permanent sits in its controller's battlefield list.
-            var controller = (card as Permanent)?.Controller ?? owner;
-            controller.Zones.Battlefield.RemoveCard(card);
-            if (!ReferenceEquals(controller, owner)) owner.Zones.Battlefield.RemoveCard(card);
-            return;
-        }
-        owner.Zones.GetZone(card.Zone).RemoveCard(card);
-    }
+}
 
-    private static void Return(Held h)
-    {
-        var card = h.Card;
-        // CR 400.7 — a card that has left exile since is a new object, also
-        // when it is in exile again.
-        if (card.Zone != ZoneType.Exile || h.Exiled is { IsGone: true }) return;
-        // CR 111.8 / 704.5d — a token that left the battlefield has ceased to exist.
-        if (card is Permanent { IsToken: true }) return;
+/// <summary>CR 610.3. The held object and its original zone, owned by the source's battlefield object.</summary>
+internal sealed record DepartureHold(ICard Card, Player Owner, ZoneType From, TrackedObject? Exiled)
+{
+    public bool CanReturn => !Owner.HasLost && Card.Zone == ZoneType.Exile
+        && Card is not Permanent { IsToken: true } && Exiled is not { IsGone: true };
 
-        var zones = ZoneServiceRegistry.Get(h.Owner) ?? Game.GameBuilder.BuildDetached().Services.Zones;
-        zones.MoveCardTo(card, h.From, h.From == ZoneType.Battlefield ? h.Owner : null);
-    }
+    public ZoneMove Move => new(Card, From, From == ZoneType.Battlefield ? Owner : null);
 }

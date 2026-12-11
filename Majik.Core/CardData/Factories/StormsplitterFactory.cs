@@ -200,9 +200,9 @@ public static class StormsplitterFactory
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
 
-        var exileEffect = Effect.WithContext(
+        var exileEffect = new Effect(
             $"{CardName}: exile token at next end step",
-            rc =>
+            async rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (token.Zone != ZoneType.Battlefield) return;
@@ -210,13 +210,11 @@ public static class StormsplitterFactory
 
                 if (zoneServiceInPlay != null)
                 {
-                    zoneServiceInPlay.MoveCard(token, ZoneType.Battlefield, ZoneType.Exile, controller);
+                    await zoneServiceInPlay.MoveCardAsync(token, ZoneType.Battlefield, ZoneType.Exile, rc, controller).ConfigureAwait(false);
                 }
                 else
                 {
-                    controller.Zones.Battlefield.RemoveCard(token);
-                    controller.Zones.Exile.AddCard(token);
-                    token.SetZone(ZoneType.Exile);
+                    await Majik.Core.Primitives.Fx.MoveToExileAsync(token, rc).ConfigureAwait(false);
                 }
             });
 

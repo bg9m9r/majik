@@ -125,7 +125,7 @@ public sealed class ThaliaHereticCatharEntersTappedEffect
     private static bool IsCreatureOrNonbasicLand(ZoneMoveIntent intent)
     {
         if (intent.EntersWithType(CardType.Creature)) return true;
-        return intent.EntersWithType(CardType.Land) && !intent.Card.HasSupertype(CardSupertype.Basic);
+        return intent.EntersWithType(CardType.Land) && !intent.EntersWithSupertype(CardSupertype.Basic);
     }
 
     // CR 109.5 / CR 102.2 — "your opponents control": the entering

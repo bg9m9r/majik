@@ -6,6 +6,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.Zones;
 using Majik.Core.Targeting;
@@ -105,9 +106,9 @@ public static class WorldBreakerFactory
         // land." CR 603.6a + CR 701.21.
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: exile target nonbasic land (ETB)",
-            rc =>
+            async rc =>
             {
                 if (etbTrigger == null) return;
                 var chosen = etbTrigger.ChosenTargets;
@@ -120,7 +121,7 @@ public static class WorldBreakerFactory
                 if (target.HasSupertype(CardSupertype.Basic)) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
-                ExileFromBattlefield(target, owner, ResolvingGame.Zones(rc, zones));
+                await ExileFromBattlefieldAsync(target, owner, ResolvingGame.Zones(rc, zones), rc).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(
@@ -162,9 +163,9 @@ public static class WorldBreakerFactory
         // 701.21.
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
-        var attackEffect = Effect.WithContext(
+        var attackEffect = new Effect(
             $"{CardName}: exile target coloured permanent (attack)",
-            resolving =>
+            async resolving =>
             {
                 if (attackTrigger == null) return;
                 var chosen = attackTrigger.ChosenTargets;
@@ -177,7 +178,7 @@ public static class WorldBreakerFactory
                 if (target.Zone != ZoneType.Battlefield) return;
                 if (CardColors.GetColors(target).Count == 0) return;
 
-                ExileFromBattlefield(target, owner, ResolvingGame.Zones(resolving, zones));
+                await ExileFromBattlefieldAsync(target, owner, ResolvingGame.Zones(resolving, zones), resolving).ConfigureAwait(false);
             });
 
         attackTrigger = new TriggeredAbility(
@@ -222,18 +223,14 @@ public static class WorldBreakerFactory
     /// is supplied so <see cref="CardMovedEvent"/> fires; raw zone
     /// manipulation otherwise (same shape Karn -3 / Ulamog ETB take).
     /// </summary>
-    private static void ExileFromBattlefield(ICard target, Player fallbackOwner, ZoneService? zones)
+    private static async ValueTask ExileFromBattlefieldAsync(ICard target, Player fallbackOwner, ZoneService? zones, ResolutionContext rc)
     {
         if (zones != null)
         {
-            zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+            await zones.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
             return;
         }
 
-        var holder = target.Controller ?? target.Owner;
-        holder?.Zones.Battlefield.RemoveCard(target);
-        var exileOwner = target.Owner ?? fallbackOwner;
-        exileOwner.Zones.Exile.AddCard(target);
-        target.SetZone(ZoneType.Exile);
+        await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
     }
 }

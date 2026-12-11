@@ -23,7 +23,7 @@ public sealed class CastPipelineGuardTests
     [Fact]
     public void NothingButThePaymentStage_PaysACost()
     {
-        var payment = new Regex(@"\b(PayActivated|PayAtCast|PayLife|PayMana|PayComponents|ExecuteAsync)\(|\.Pay\(");
+        var payment = new Regex(@"\b(PayActivated(?:Async)?|PayAtCast|PayLife|PayMana|PayComponents|ExecuteAsync)\(|\.Pay\(");
         var found = ProposalSources()
             .SelectMany(f => Code(f).Where(line => payment.IsMatch(line))
                 .Select(line => $"{Path.GetFileName(f)}: {line.Trim()}"))

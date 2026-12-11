@@ -303,7 +303,7 @@ public sealed class GildedGooseManaAbility : ManaAbility
             manaGenerated: ManaCost.Parse(color),
             // CR 605.1 — {T} is the self-tap (tapsAsCost defaults true via
             // this overload); gate on untapped + a Food available to sac.
-            canActivateCheck: () => !source.IsTapped && sacrificeCost.CanPay(controller),
+            canActivateCheck: ManaRead.Cost(() => !source.IsTapped && sacrificeCost.CanPay(controller)),
             additionalCostPayer: ManaAbilityCosts.Pays(sacrificeCost))
     {
         SacrificeChoice = sacrificeCost;

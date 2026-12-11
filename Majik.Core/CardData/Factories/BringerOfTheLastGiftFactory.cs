@@ -132,16 +132,15 @@ public static class BringerOfTheLastGiftFactory
         // ----------------------------------------------------------------
         var etbEffect = Fx.Inline(
             $"{CardName}: each player sacs all OTHER creatures, then returns creatures from grave (gated on WasCast)",
-            rc =>
+            async rc =>
             {
-                if (!rc.SourceView(abilitySource).Cast.WasCast) return ValueTask.CompletedTask; // CR 603.7e — "if you cast it" gate.
+                if (!rc.SourceView(abilitySource).Cast.WasCast) return; // CR 603.7e — "if you cast it" gate.
 
                 var players = rc.Game?.AllPlayers is { Count: > 0 } all
                     ? all
                     : new[] { rc.You(abilitySource) };
 
-                ApplyEtb(abilitySource, players, zones: null);
-                return ValueTask.CompletedTask;
+                await ApplyEtbAsync(abilitySource, players, zones: null, rc).ConfigureAwait(false);
             });
 
         var etb = new TriggeredAbility(
@@ -180,18 +179,19 @@ public static class BringerOfTheLastGiftFactory
         ArgumentNullException.ThrowIfNull(bringer);
         ArgumentNullException.ThrowIfNull(players);
 
-        return Effect.WithContext(
+        return new Effect(
             $"{CardName}: each player sacs all OTHER creatures, then returns creatures from grave",
-            rc => ApplyEtb(bringer, players, ResolvingGame.Zones(rc, zones)));
+            rc => ApplyEtbAsync(bringer, players, ResolvingGame.Zones(rc, zones), rc));
     }
 
     /// <summary>
     /// The three-phase per-player body (CR 608.2c). See class xmldoc.
     /// </summary>
-    private static void ApplyEtb(
+    private static async ValueTask ApplyEtbAsync(
         ICard bringer,
         IReadOnlyList<Player> players,
-        ZoneService? zones)
+        ZoneService? zones,
+        ResolutionContext rc)
     {
         // -------------------------------------------------------------
         // Snapshot graveyards BEFORE any sacrifice so the creatures
@@ -209,72 +209,27 @@ public static class BringerOfTheLastGiftFactory
 
         // -------------------------------------------------------------
         // Clause 2 — each player sacrifices all OTHER creatures they
-        // control (CR 701.16). "Other" excludes Bringer itself by
-        // reference identity (CR 109.x). Snapshot-then-sacrifice avoids
-        // collection mutation during iteration.
+        // control (CR 701.21a), at the same time. "Other" excludes Bringer
+        // itself by reference identity (CR 109.x).
         // -------------------------------------------------------------
-        foreach (var player in ApnapOrdering.PlayersThisTurn(players))
-        {
-            var creatures = player.Zones.Battlefield.GetCards()
+        var game = zones ?? ZoneServiceRegistry.Get(bringer.Owner)
+            ?? Majik.Core.Game.GameBuilder.BuildDetached().Services.Zones;
+        await game.SacrificeAsync(ApnapOrdering.PlayersThisTurn(players)
+            .SelectMany(player => player.Zones.Battlefield.GetCards()
                 .Where(c => c.HasType(CardType.Creature)
                          && !ReferenceEquals(c, bringer)
-                         && ReferenceEquals(c.Controller, player))
-                .ToList();
-
-            foreach (var creature in creatures)
-            {
-                Sacrifice(creature, player, zones);
-            }
-        }
+                         && ReferenceEquals(c.Controller, player)))
+            .ToList(), rc).ConfigureAwait(false);
 
         // -------------------------------------------------------------
         // Clause 3 — each player returns the creature cards snapshotted
         // from their graveyard (pre-sac) to the battlefield under their
-        // control (CR 110.2). ZoneService routing makes ETB triggers fire
-        // (CR 603.6a).
+        // control (CR 110.2), together (CR 603.6a, 613.7m). A card
+        // displaced by clause 2 stays where it is.
         // -------------------------------------------------------------
-        foreach (var player in ApnapOrdering.PlayersThisTurn(players))
-        {
-            if (!returnByPlayer.TryGetValue(player, out var cards)) continue;
-            foreach (var card in cards)
-            {
-                // A clause-2 sacrifice / replacement could have displaced
-                // the card; only return cards still in the graveyard.
-                if (card.Zone != ZoneType.Graveyard) continue;
-
-                if (zones != null)
-                {
-                    zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Battlefield, player);
-                }
-                else
-                {
-                    player.Zones.Graveyard.RemoveCard(card);
-                    player.Zones.Battlefield.AddCard(card);
-                    card.SetZone(ZoneType.Battlefield);
-                    card.SetController(player);
-                }
-            }
-        }
-    }
-
-    /// <summary>
-    /// CR 701.16 — sacrifice <paramref name="creature"/> to its owner's
-    /// graveyard. Routes through <paramref name="zones"/> when supplied so
-    /// <see cref="Events.CardMovedEvent"/> fires. Sacrifice bypasses
-    /// indestructible (CR 702.12b), so this deliberately does not pass
-    /// through the destroy gate.
-    /// </summary>
-    private static void Sacrifice(ICard creature, Player controller, ZoneService? zones)
-    {
-        var owner = creature.Owner ?? controller;
-        if (zones != null)
-        {
-            zones.MoveCard(creature, ZoneType.Battlefield, ZoneType.Graveyard, owner);
-            return;
-        }
-
-        controller.Zones.Battlefield.RemoveCard(creature);
-        owner.Zones.Graveyard.AddCard(creature);
-        creature.SetZone(ZoneType.Graveyard);
+        await game.MoveCardsToAsync(ApnapOrdering.PlayersThisTurn(players)
+            .SelectMany(player => returnByPlayer[player].Where(card => card.Zone == ZoneType.Graveyard)
+                .Select(card => new ZoneMove(card, ZoneType.Battlefield, player)))
+            .ToList(), rc).ConfigureAwait(false);
     }
 }

@@ -180,7 +180,7 @@ public static class SlogurkTheOverslimeFactory
         // ability is the only sound re-home.
         var bounceEffect = new Effect(
             $"{CardName}: remove three +1/+1 counters → bounce to owner's hand",
-            ctx =>
+            async ctx =>
             {
                 var subject = (ctx.Source as Permanent) ?? abilitySource;
 
@@ -189,9 +189,9 @@ public static class SlogurkTheOverslimeFactory
                 // the engine doesn't yet validate counter-pay costs
                 // pre-activation. Same posture as Priest of Fell
                 // Rites' zone-guard for its graveyard-exile-self cost.
-                if (subject.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                if (subject.Zone != ZoneType.Battlefield) return;
                 if (subject.Counters.Count(CounterType.PlusOnePlusOne)
-                    < BouncePerActivationCounters) return ValueTask.CompletedTask;
+                    < BouncePerActivationCounters) return;
 
                 Fx.RemoveCounter(
                     subject,
@@ -201,8 +201,7 @@ public static class SlogurkTheOverslimeFactory
                 // CR 701.20 — bounce to owner's hand. ZoneService
                 // routes the publish so LTB triggers fire — including
                 // this card's own LTB (CR 603.6d / 603.10c).
-                Fx.BounceToHand(subject, ResolvingGame.Zones(ctx, zoneService));
-                return ValueTask.CompletedTask;
+                await Fx.BounceToHandAsync(subject, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
             });
 
         var bounceAbility = new ActivatedAbility(

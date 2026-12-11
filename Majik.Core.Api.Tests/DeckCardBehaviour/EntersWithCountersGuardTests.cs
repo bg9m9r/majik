@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.CardData;
@@ -142,7 +143,6 @@ public sealed class EntersWithCountersGuardTests
         {
             if (ReferenceEquals(x.Target, card)) announced?.Add((x.CounterType, x.Amount));
         });
-        card.SetPendingCastX(CastX);
         card.SetWasCast(true);
         card.SetWasCastFromHand(true);
         card.SetPendingCastColors(SpentColors);
@@ -151,7 +151,7 @@ public sealed class EntersWithCountersGuardTests
         // What the entry registers is this game's (#4509), not the next game's:
         // a lock left on the battlefield (Karn, the Great Creator's) stays here.
         using var scope = t.Facade.Game.EnterScope();
-        t.Facade.Zones.MoveCard(card, ZoneType.Stack, ZoneType.Battlefield, t.Alice);
+        t.Facade.Zones.EnterFromSpell(card, t.Alice, CastX);
         card.Zone.Should().Be(ZoneType.Battlefield, $"{e.Name} was moved onto the battlefield");
         var permanent = (Permanent)card;
         return (permanent.Counters.Count(e.Kind), permanent.IsTapped);
@@ -282,7 +282,6 @@ public sealed class EntersWithCountersGuardTests
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["LoyaltyAbility.cs"] = "pays a +N loyalty cost",
-            ["BattleState.cs"] = "defense counters of a state no game attaches (#3976)",
             ["CardDefRuntime.cs"] = "an effect puts a loyalty counter on a permanent",
             ["Permanent.cs"] = "AddTransientLoyalty: pays a +N cost of a flipped planeswalker face",
         };

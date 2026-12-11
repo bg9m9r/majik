@@ -51,14 +51,14 @@ namespace Majik.Core.CardData.Factories;
 ///   APPROACH B) the binder runs in <c>OverlayAdditiveBinders</c> against the
 ///   live <see cref="ReplacementBus"/>: it matches the "enters with X +1/+1
 ///   counters on it" oracle text, reads the chosen X off
-///   <see cref="Card.PendingCastX"/> (stamped by
+///   cast X (stamped by
 ///   <see cref="Majik.Core.Game.SpellCastFlow"/> after the caster's
 ///   <c>ChooseXAsync</c>), and stamps
 ///   <see cref="Majik.Core.Effects.ZoneMoveIntent.PlusOneCountersOnEnter"/> so
 ///   the permanent enters with the counters already on it (CR 614.1d — no
 ///   transient 0/0 window). Hardened Scales / Doubling Season compose because
 ///   they observe the same ETB intent channel (CR 614 / CR 121.2). A non-cast
-///   entry (blink / copy / token) has no <see cref="Card.PendingCastX"/> stamp
+///   entry (blink / copy / token) has no cast X stamp
 ///   → X = 0 → enters as a 0/0 → the SBA pass (CR 704.5f) sends it to the
 ///   graveyard. NOTE: the factory deliberately does NOT
 ///   <see cref="Card.MarkSelfManagesEntersWithCounters"/> — doing so suppresses
@@ -157,7 +157,7 @@ public static class WalkingBallistaFactory
     /// runs inside <c>OverlayAdditiveBinders</c> against the live game
     /// <see cref="ReplacementBus"/>, matches Walking Ballista's oracle text
     /// ("…enters with X +1/+1 counters on it"), and registers a dynamic
-    /// replacement that reads the chosen X off <see cref="Card.PendingCastX"/>
+    /// replacement that reads the chosen X off cast X
     /// at entry. It stamps <see cref="Effects.ZoneMoveIntent.PlusOneCountersOnEnter"/>
     /// so the permanent enters WITH the counters (CR 614.1d — no transient 0/0
     /// window the SBA layer would immediately kill, and Hardened Scales /

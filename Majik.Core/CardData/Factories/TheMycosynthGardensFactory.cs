@@ -47,23 +47,8 @@ namespace Majik.Core.CardData.Factories;
 ///   is the chosen target artifact on the controller's battlefield.</item>
 /// </list>
 ///
-/// ## {X} cost + "with mana value X" target gating (CR 107.3 / 601.2b)
-/// The {X} cost is modeled with a <see cref="ManaCostCost"/> of <c>{X}</c>;
-/// the chosen X value is sampled at resolution from an injected
-/// <c>xValueProvider</c> closure (the engine has no per-activation X ledger —
-/// the same posture as <see cref="SteelHellkiteFactory"/> /
-/// <see cref="BlastZoneFactory"/>). The target restriction "nontoken artifact
-/// you control with mana value X" depends on the same X; the candidate
-/// gatherer reads the X provider so the candidate pool is the controller's
-/// nontoken artifacts whose total mana value equals X (CR 109.2 / 601.2c). The
-/// resolution closure re-checks the target is a still-on-battlefield, nontoken
-/// artifact the controller owns with the right mana value (CR 608.2b — copy
-/// nothing if the target became illegal).
-///
-/// In the no-Game shape-only posture (no <c>xValueProvider</c> / no effects
-/// service), the copy ability resolves to a no-op (X defaults to 0, no service
-/// to register the effect on) — the overload <see cref="NamedCardFactory"/>
-/// dispatches to.
+/// The target selector reads X from the activation at proposal and resolution
+/// (CR 107.3, 602.2b, 608.2b).
 ///
 /// ## v1 posture (inherited from the copy infra)
 /// The copied characteristics surface through
@@ -94,7 +79,7 @@ public static class TheMycosynthGardensFactory
     /// dispatches to.
     /// </summary>
     public static Land Create(Player owner) =>
-        Create(owner, effects: null, xValueProvider: null);
+        Create(owner, effects: null);
 
     /// <summary>
     /// Construct The Mycosynth Gardens with optional runtime services.
@@ -104,14 +89,9 @@ public static class TheMycosynthGardensFactory
     /// "becomes a copy of target artifact" <see cref="CopyEffects"/>
     /// is registered on. May be null — the ability still resolves but no copy
     /// effect is recorded.</param>
-    /// <param name="xValueProvider">Sampled at copy-ability resolution + by the
-    /// target-candidate gatherer to determine X (the chosen {X} payment). May
-    /// be null — X defaults to 0 (shape-only posture). Same shape as
-    /// <see cref="SteelHellkiteFactory"/>.</param>
     public static Land Create(
         Player owner,
-        ContinuousEffectsService? effects,
-        Func<int>? xValueProvider)
+        ContinuousEffectsService? effects)
     {
         ArgumentNullException.ThrowIfNull(owner);
 
@@ -133,85 +113,26 @@ public static class TheMycosynthGardensFactory
         // PERMANENTLY via CopyEffects (expiresAtEndOfTurn:
         // false, CR 707.2 / 613.2 Layer 1).
         // ----------------------------------------------------------------
-        ActivatedAbility? copyAbility = null;
         var copyEffect = Effect.WithContext(
             $"{CardName}: becomes a copy of target nontoken artifact you control with mv X",
             rc =>
             {
-                var effectsInPlay = ResolvingGame.Effects(rc, effects);
-                if (copyAbility == null) return;
-
-                var controller = abilitySource.Controller ?? owner;
-                var x = xValueProvider?.Invoke() ?? 0;
-
-                // No service wired — shape-only path (NamedCardFactory.Create).
-                if (effectsInPlay == null) return;
-
-                // CR 608.2b — read the chosen target; copy nothing if it's
-                // gone / illegal. Must be a nontoken artifact the controller
-                // controls, still on the battlefield, with mana value == X
-                // (CR 109.2 / 202.3 — total mana value).
-                if (copyAbility.ChosenTargets.Count == 0) return;
-                if (copyAbility.ChosenTargets[0].Count == 0) return;
-                if (copyAbility.ChosenTargets[0][0] is not Permanent source) return;
-                if (!IsLegalCopyTarget(source, controller, x)) return;
-
-                // CR 707.2 / 613.2 Layer 1 — becomes a copy in place. NOT
-                // until end of turn: the copy persists while this land is on
-                // the battlefield (expiresAtEndOfTurn: false). The copy effect
-                // rewrites only the characteristics row, never land.Abilities,
-                // so this land keeps its own mana + copy ability instances.
-                CopyEffects.RegisterCopy(effectsInPlay, abilitySource, source);
+                if (rc.SourceHasLeft(abilitySource) || rc.ChosenTargets is not [[Permanent source]]) return;
+                if (ResolvingGame.Effects(rc, effects) is { } layers)
+                    CopyEffects.RegisterCopy(layers, abilitySource, source);
             });
 
-        copyAbility = new ActivatedAbility(
+        var copyAbility = new ActivatedAbility(
             source: land,
             controller: owner,
-            costs: new ICost[] { new ManaCostCost(CopyAbilityCost) },
-            effects: new IEffect[] { copyEffect },
-            targetRequests: new[]
-            {
-                TargetRequest.For(
-                    TargetSpec.Matching(
-                        "target nontoken artifact you control with mana value X",
-                        xValueProvider,
-                        static (view, x) => TargetArtifacts(view.Viewer, x?.Invoke() ?? 0)),
-                    BotIntent.None),
-            });
+            costs: [new ManaCostCost(CopyAbilityCost), AdditionalCost.Tap(land)],
+            effects: [copyEffect],
+            targetRequests: [TargetRequest.For(TargetSpec.Target(
+                "target nontoken artifact you control with mana value X"))]);
 
         land.AddAbility(copyAbility);
 
         return land;
     }
 
-    /// <summary>
-    /// CR 109.2 / 202.3 — the nontoken artifacts <paramref name="controller"/>
-    /// controls whose total mana value equals <paramref name="x"/> (legal
-    /// targets for the {X} copy ability). Exposed for the target-candidate
-    /// gatherer and tests.
-    /// </summary>
-    public static IReadOnlyList<object> TargetArtifacts(Player controller, int x)
-    {
-        ArgumentNullException.ThrowIfNull(controller);
-        return controller.Zones.Battlefield.GetCards()
-            .OfType<Permanent>()
-            .Where(p => IsLegalCopyTarget(p, controller, x))
-            .Cast<object>()
-            .ToList();
-    }
-
-    /// <summary>
-    /// CR 109.2 / 111.1 / 202.3 — <paramref name="candidate"/> is a legal copy
-    /// target iff it is a nontoken artifact, on <paramref name="controller"/>'s
-    /// battlefield, controlled by them, with total mana value ==
-    /// <paramref name="x"/>.
-    /// </summary>
-    private static bool IsLegalCopyTarget(Permanent candidate, Player controller, int x)
-    {
-        if (candidate.IsToken) return false;                     // CR 111.1 — nontoken
-        if (!candidate.HasType(CardType.Artifact)) return false; // artifact
-        if (candidate.Zone != ZoneType.Battlefield) return false;
-        if (!ReferenceEquals(candidate.Controller, controller)) return false; // you control
-        return candidate.ManaCostValue.TotalValue == x;          // CR 202.3 — mana value X
-    }
 }

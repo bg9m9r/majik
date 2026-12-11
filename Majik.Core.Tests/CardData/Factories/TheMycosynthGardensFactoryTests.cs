@@ -1,3 +1,5 @@
+using Majik.TestSupport;
+using Majik.Core.Targeting;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -41,10 +43,10 @@ public class TheMycosynthGardensFactoryTests
 
     // Place The Mycosynth Gardens (with effects service + X provider) on
     // Alice's battlefield.
-    private (Land land, ContinuousEffectsService effects) PlaceWithEffects(int x)
+    private (Land land, ContinuousEffectsService effects) PlaceWithEffects()
     {
         var effects = new ContinuousEffectsService();
-        var land = TheMycosynthGardensFactory.Create(_alice, effects, () => x);
+        var land = TheMycosynthGardensFactory.Create(_alice, effects);
         land.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(land);
         return (land, effects);
@@ -163,7 +165,11 @@ public class TheMycosynthGardensFactoryTests
         bear.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(bear);
 
-        var candidates = TheMycosynthGardensFactory.TargetArtifacts(_alice, 2);
+        var source = TheMycosynthGardensFactory.Create(_alice);
+        using var table = new TestGame();
+        var game = new Majik.Core.Game.GameContext(_alice, [_alice, _bob], _alice, 1, null, table.Services.Stack);
+        var candidates = TargetEvaluator.Candidates(CopyAbility(source).TargetRequests[0].Spec, game,
+            new TargetChooser(_alice, source, X: 2));
 
         candidates.Should().Contain(match);
         candidates.Should().NotContain(bear, "creatures are not artifacts");
@@ -178,7 +184,7 @@ public class TheMycosynthGardensFactoryTests
     [Fact]
     public void CopyAbility_Resolve_BecomesCopyOfTargetArtifact()
     {
-        var (land, effects) = PlaceWithEffects(x: 2);
+        var (land, effects) = PlaceWithEffects();
         var artifact = new Artifact("Mind Stone", "{2}")
             { Owner = _alice, Controller = _alice };
         artifact.SetZone(ZoneType.Battlefield);
@@ -186,7 +192,7 @@ public class TheMycosynthGardensFactoryTests
 
         var ability = CopyAbility(land);
         ability.SetChosenTargets(new[] { new object[] { artifact } });
-        ability.Resolve();
+        Majik.Core.Tests.Helpers.ContextResolve.Resolve(ability.WithAnnouncedX(2), _alice, _alice, _bob);
 
         var chars = effects.Compute(land);
         chars.Types.Should().Contain(CardType.Artifact,
@@ -196,7 +202,7 @@ public class TheMycosynthGardensFactoryTests
     [Fact]
     public void CopyAbility_Resolve_CopyIsPermanent_DoesNotExpireAtEndOfTurn()
     {
-        var (land, effects) = PlaceWithEffects(x: 2);
+        var (land, effects) = PlaceWithEffects();
         var artifact = new Artifact("Mind Stone", "{2}")
             { Owner = _alice, Controller = _alice };
         artifact.SetZone(ZoneType.Battlefield);
@@ -204,7 +210,7 @@ public class TheMycosynthGardensFactoryTests
 
         var ability = CopyAbility(land);
         ability.SetChosenTargets(new[] { new object[] { artifact } });
-        ability.Resolve();
+        Majik.Core.Tests.Helpers.ContextResolve.Resolve(ability.WithAnnouncedX(2), _alice, _alice, _bob);
 
         // CR 707.2 — the copy is NOT "until end of turn"; it persists. The
         // cleanup-step expiry must not drop it.
@@ -217,7 +223,7 @@ public class TheMycosynthGardensFactoryTests
     [Fact]
     public void CopyAbility_Resolve_RetainsItsOwnAbilities()
     {
-        var (land, _) = PlaceWithEffects(x: 2);
+        var (land, _) = PlaceWithEffects();
         var artifact = new Artifact("Mind Stone", "{2}")
             { Owner = _alice, Controller = _alice };
         artifact.SetZone(ZoneType.Battlefield);
@@ -225,7 +231,7 @@ public class TheMycosynthGardensFactoryTests
 
         var ability = CopyAbility(land);
         ability.SetChosenTargets(new[] { new object[] { artifact } });
-        ability.Resolve();
+        Majik.Core.Tests.Helpers.ContextResolve.Resolve(ability.WithAnnouncedX(2), _alice, _alice, _bob);
 
         land.Abilities.OfType<ManaAbility>().Should().HaveCount(6,
             "retains its own mana abilities — copy rewrites characteristics only");
@@ -237,7 +243,7 @@ public class TheMycosynthGardensFactoryTests
     public void CopyAbility_Resolve_NoOp_WhenManaValueDoesNotMatchX()
     {
         // X = 2 but the chosen target has mv 1 — became illegal (CR 608.2b).
-        var (land, effects) = PlaceWithEffects(x: 2);
+        var (land, effects) = PlaceWithEffects();
         var artifact = new Artifact("Sol Ring", "{1}")
             { Owner = _alice, Controller = _alice };
         artifact.SetZone(ZoneType.Battlefield);
@@ -245,7 +251,7 @@ public class TheMycosynthGardensFactoryTests
 
         var ability = CopyAbility(land);
         ability.SetChosenTargets(new[] { new object[] { artifact } });
-        ability.Resolve();
+        Majik.Core.Tests.Helpers.ContextResolve.Resolve(ability.WithAnnouncedX(2), _alice, _alice, _bob);
 
         effects.Compute(land).Types.Should().NotContain(CardType.Artifact,
             "target mana value != X — copy does nothing");
@@ -254,7 +260,7 @@ public class TheMycosynthGardensFactoryTests
     [Fact]
     public void CopyAbility_Resolve_NoOp_WhenTargetLeftBattlefield()
     {
-        var (land, effects) = PlaceWithEffects(x: 2);
+        var (land, effects) = PlaceWithEffects();
         var artifact = new Artifact("Mind Stone", "{2}")
             { Owner = _alice, Controller = _alice };
         artifact.SetZone(ZoneType.Battlefield);
@@ -266,7 +272,7 @@ public class TheMycosynthGardensFactoryTests
 
         var ability = CopyAbility(land);
         ability.SetChosenTargets(new[] { new object[] { artifact } });
-        ability.Resolve();
+        Majik.Core.Tests.Helpers.ContextResolve.Resolve(ability.WithAnnouncedX(2), _alice, _alice, _bob);
 
         effects.Compute(land).Types.Should().NotContain(CardType.Artifact,
             "the target left the battlefield — copy does nothing");

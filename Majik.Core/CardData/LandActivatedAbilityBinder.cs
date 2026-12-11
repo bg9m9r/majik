@@ -567,7 +567,7 @@ public static class LandActivatedAbilityBinder
         // — match by the permanent's card-type set (CR 305/300).
         if (Enum.TryParse<CardType>(thing, ignoreCase: true, out var cardType)
             && cardType is CardType.Artifact or CardType.Creature or CardType.Enchantment
-                or CardType.Land or CardType.Planeswalker)
+                or CardType.Land or CardType.Planeswalker or CardType.Battle)
         {
             typedSac = new SacrificeFilteredCost(
                 p => CurrentTypes.HasType(p, cardType),
@@ -695,7 +695,7 @@ public static class LandActivatedAbilityBinder
                     if (searchRider != null)
                         await searchRider.DestroyThenSearchAsync(ctx, target, land.Name).ConfigureAwait(false);
                     else
-                        Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                        await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
                 });
             targets = new[]
             {
@@ -712,11 +712,11 @@ public static class LandActivatedAbilityBinder
         {
             effect = new Effect(
                 $"{land.Name} (Channel): return target artifact, creature, enchantment, or planeswalker to its owner's hand",
-                () =>
+                async rc =>
                 {
                     if (FirstChosen(ability) is not ICard target) return;
                     if (target.Zone != ZoneType.Battlefield) return;
-                    Fx.BounceToHand(target, ZoneServiceRegistry.Get(land.Controller ?? controller));
+                    await Fx.BounceToHandAsync(target, rc, ZoneServiceRegistry.Get(land.Controller ?? controller)).ConfigureAwait(false);
                 });
             targets = new[]
             {
@@ -1477,14 +1477,14 @@ public static class LandActivatedAbilityBinder
         ActivatedAbility? ability = null;
         var effect = new Effect(
             $"{land.Name}: return target {subtype} you control to its owner's hand",
-            () =>
+            async rc =>
             {
                 if (FirstChosen(ability) is not Permanent perm) return;
                 if (perm.Zone != ZoneType.Battlefield) return;
                 if (!CurrentTypes.HasSubtype(perm, subtype)) return;
                 var you = land.Controller ?? controller;
                 if (!ReferenceEquals(perm.Controller, you)) return;
-                Fx.BounceToHand(perm, ZoneServiceRegistry.Get(you));
+                await Fx.BounceToHandAsync(perm, rc, ZoneServiceRegistry.Get(you)).ConfigureAwait(false);
             });
 
         ability = new ActivatedAbility(
@@ -1532,7 +1532,7 @@ public static class LandActivatedAbilityBinder
     // ManaSymbol regex covers {X}); + Tap + Sacrifice-self (BuildCosts reads
     // "Sacrifice this land"). The live activation flow expands the {X} cost and
     // stamps the chosen X onto the ability (TurnDriver →
-    // VariableXCostExpansion + ActivatedAbility.SetChosenX), surfacing it to
+    // VariableXCostExpansion + the activated stack object), surfacing it to
     // resolution via ResolutionContext.ChosenX (GAP 2 — the same ledger Steel
     // Hellkite / Lair of the Hydra read). At resolution the effect reads
     // ctx.ChosenX (null ⇒ 0, the legal-but-useless "activate for X=0" path) and
@@ -1854,7 +1854,7 @@ public static class LandActivatedAbilityBinder
                 if (rider.Controller != null)
                     await rider.Controller.DestroyThenSearchAsync(ctx, target, land.Name).ConfigureAwait(false);
                 else
-                    Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                    await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
 
                 if (rider.ActivatorSearches)
                     await LandSearchRider.BasicLandCard.SearchAsync(ctx, you, land.Name).ConfigureAwait(false);
@@ -1911,7 +1911,7 @@ public static class LandActivatedAbilityBinder
 
                 // Self-sacrifice first (CR 701.16) — before the search so the
                 // source is gone (mirrors OracleLandActivatedAbilityBinder).
-                SacrificeToOwnersGraveyard(land);
+                await SacrificeToOwnersGraveyardAsync(land, ctx).ConfigureAwait(false);
 
                 var candidates = ctrl.Zones.Library.GetCards()
                     .Where(c => CurrentTypes.HasType(c, CardType.Land)
@@ -1937,15 +1937,13 @@ public static class LandActivatedAbilityBinder
 
     /// <summary>CR 701.16 — move the source land to its owner's graveyard
     /// (sacrifice). Mirrors OracleLandActivatedAbilityBinder.</summary>
-    private static void SacrificeToOwnersGraveyard(Permanent self)
+    private static async ValueTask SacrificeToOwnersGraveyardAsync(Permanent self, ResolutionContext rc)
     {
         var owner = self.Owner;
         if (owner == null) return;
         if (self.Zone != ZoneType.Battlefield) return;
         var holder = self.Controller ?? owner;
-        holder.Zones.Battlefield.RemoveCard(self);
-        owner.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(self, rc).ConfigureAwait(false);
     }
 
     private static CardSubtype ParseBasicSubtype(string word) =>
@@ -2081,7 +2079,7 @@ public static class LandActivatedAbilityBinder
         {
             result.Add(p);
             foreach (var c in p.Zones.Battlefield.GetCards())
-                if (c is Permanent p2 && (p2.IsEffectivelyCreature() || p2.IsEffectivePlaneswalker())) result.Add(c);
+                if (Majik.Core.Targeting.DamageTargeting.IsAnyDamageTarget(c)) result.Add(c);
         }
         return result;
     }

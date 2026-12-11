@@ -148,7 +148,7 @@ public static class FeedTheSwarmFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature or enchantment an opponent controls; you lose life equal to its mana value",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check. If
                             // the target is illegal the entire spell does
@@ -170,9 +170,9 @@ public static class FeedTheSwarmFactory
                             // regeneration (CR 701.15) honoured via the
                             // Destroy-reason gate in MoveToGraveyard (Feed the
                             // Swarm does NOT print "can't be regenerated").
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.Destroy);
+                                Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
 
                             // CR 119.3 — "You lose life equal to that permanent's
                             // mana value." Applied to the caster.

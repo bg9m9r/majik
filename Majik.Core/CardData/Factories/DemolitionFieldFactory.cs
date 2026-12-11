@@ -121,7 +121,7 @@ public static class DemolitionFieldFactory
                     && !ReferenceEquals(target.Controller, abilitySource.Controller ?? owner))
                 {
                     destroyedLandController = target.Controller;
-                    DestroyToOwnersGraveyard(target);
+                    await DestroyToOwnersGraveyardAsync(target, ctx).ConfigureAwait(false);
                 }
 
                 // Tutor riders in printed order: "that land's controller"
@@ -201,14 +201,12 @@ public static class DemolitionFieldFactory
         LibraryShuffle.ShuffleLibrary(player, "Demolition Field tutor");
     }
 
-    private static void DestroyToOwnersGraveyard(ICard card)
+    private static async ValueTask DestroyToOwnersGraveyardAsync(ICard card, ResolutionContext rc)
     {
         var ownerOfCard = card.Owner;
         if (ownerOfCard == null) return;
 
         var holder = card.Controller ?? ownerOfCard;
-        holder.Zones.Battlefield.RemoveCard(card);
-        ownerOfCard.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

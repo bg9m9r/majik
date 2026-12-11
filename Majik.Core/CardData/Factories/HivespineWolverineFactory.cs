@@ -162,7 +162,7 @@ public static class HivespineWolverineFactory
                         break;
 
                     case ModeDestroy:
-                        ExecuteDestroy(controller, etbTrigger, ctx);
+                        await ExecuteDestroyAsync(controller, etbTrigger, ctx).ConfigureAwait(false);
                         break;
                 }
             });
@@ -324,7 +324,7 @@ public static class HivespineWolverineFactory
     /// legal artifact / enchantment on the battlefield (CR 608.2b) before
     /// destroying. Identical body to <see cref="KnightOfAutumnFactory"/>'s mode 1.
     /// </summary>
-    private static void ExecuteDestroy(Player controller, TriggeredAbility etb, ResolutionContext ctx)
+    private static async ValueTask ExecuteDestroyAsync(Player controller, TriggeredAbility etb, ResolutionContext ctx)
     {
         Permanent? picked = ChosenAt(etb, slot: ModeDestroy) as Permanent;
 
@@ -343,7 +343,7 @@ public static class HivespineWolverineFactory
 
         // CR 701.7 — destroy (indestructible CR 702.12 cancels; a regeneration
         // shield CR 701.15 is consumed).
-        OracleSpellBinder.MoveToGraveyard(picked, ZoneMoveReason.Destroy);
+        await OracleSpellBinder.MoveToGraveyardAsync(picked, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
     }
 
     /// <summary>

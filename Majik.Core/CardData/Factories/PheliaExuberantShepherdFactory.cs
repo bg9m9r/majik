@@ -5,6 +5,7 @@ using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Services;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
@@ -141,9 +142,9 @@ public static class PheliaExuberantShepherdFactory
         TriggeredAbility? attackTrigger = null;
         var attackCondition = Triggers.OnAttackSelf(card);
 
-        var attackEffect = Effect.WithContext(
+        var attackEffect = new Effect(
             $"{CardName}: exile another target nonland permanent; return at next end step",
-            rc =>
+            async rc =>
             {
                 var triggersInPlay = ResolvingGame.Triggers(rc, triggers);
                 if (attackTrigger == null) return;
@@ -161,24 +162,9 @@ public static class PheliaExuberantShepherdFactory
                 // owner might differ from the attack-trigger controller
                 // when the exiled permanent belongs to an opponent).
                 var targetOwner = target.Owner;
-                var targetController = target.Controller ?? targetOwner;
                 if (targetOwner == null) return;
 
-                // Remove from whichever battlefield zone currently holds
-                // it. Some test setups stash the permanent directly under
-                // the owner's battlefield even when controlled by someone
-                // else; controller-side removal is the canonical path.
-                if (targetController != null
-                    && targetController.Zones.Battlefield.GetCards().Contains(target))
-                {
-                    targetController.Zones.Battlefield.RemoveCard(target);
-                }
-                else
-                {
-                    targetOwner.Zones.Battlefield.RemoveCard(target);
-                }
-                targetOwner.Zones.Exile.AddCard(target);
-                target.SetZone(ZoneType.Exile);
+                await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                 // CR 603.7 — register a delayed end-step return rider.
                 // Skipped when no TriggerManager is wired (same posture
@@ -188,25 +174,11 @@ public static class PheliaExuberantShepherdFactory
                 var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
                 var returnEffect = new Effect(
                     $"{CardName}: return exiled card at next end step (CR 603.7)",
-                    () =>
-                    {
-                        // CR 111.8 — tokens that left the battlefield
-                        // cease to exist; defensively skip if SBA / a
-                        // second exile move has pulled the card out.
-                        if (target.Zone != ZoneType.Exile) return;
-
-                        // CR 614 — "under its owner's control" — return
-                        // routes through the OWNER's zones, not Phelia's
-                        // controller (same posture as
-                        // SwordOfHearthAndHomeFactory.ExileThenReturn).
-                        var returnOwner = target.Owner;
-                        if (returnOwner == null) return;
-
-                        returnOwner.Zones.Exile.RemoveCard(target);
-                        returnOwner.Zones.Battlefield.AddCard(target);
-                        target.SetZone(ZoneType.Battlefield);
-                        target.SetController(returnOwner);
-                    });
+                    // CR 111.8: a token has ceased to exist by now. "Under its owner's control",
+                    // through the awaited entry so a choice made as it returns is asked (CR 614.12).
+                    returnRc => target.Zone == ZoneType.Exile && target.Owner is { } returnOwner
+                        ? Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(target, returnOwner, returnRc)
+                        : ValueTask.CompletedTask);
 
                 var delayed = new DelayedTriggeredAbility(
                     source: abilitySource,

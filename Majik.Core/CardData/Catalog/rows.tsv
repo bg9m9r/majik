@@ -111,7 +111,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 00e1e577c1b3	~ deals N damage to any target. Then that player or that permanent's controller may discard a card. If the player does, they may copy this spell and may choose a new target for that copy.	unique	spell		1	1	0	0	Chain of Plasma	not started		
 00e42306f16d	~'s power is equal to the number of red creatures on the battlefield.	unique	static		1	1	0	0	Yavimaya Kavu	not started		
 00e4752faa72	Spells your opponents cast cost {M} more to cast for each target.	unique	static		1	1	0	0	Hinata, Dawn-Crowned	not started		
-00e5ad85f460	{X}{M}, {T}: Target creature gets +X/+N and gains trample until end of turn.	unique	activated		1	1	1	0	Kessig Wolf Run	implemented		
+00e5ad85f460	{X}{M}, {T}: Target creature gets +X/+N and gains trample until end of turn.	unique	activated		1	1	1	1	Kessig Wolf Run	proved (own test)		
 00e8e3679dde	Whenever a player casts an instant or sorcery spell, each other player copies that spell. Each of those players may choose new targets for their copy.	unique	triggered		1	1	0	0	Hive Mind	not started		
 00e9144dd54a	Whenever you sacrifice a token, target opponent loses N life.	unique	triggered		1	1	0	0	The Sackville-Bagginses	not started		
 00ea174622d2	When this enchantment enters, create a token that's a copy of target nontoken creature.	unique	triggered		1	1	0	0	Dance of Many	not started		
@@ -338,7 +338,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 0298e0432fcd	Descend N — Whenever you draw a card, if there are N or more permanent cards in your graveyard, target opponent loses N life and you gain N life.	unique	static		1	1	0	0	Starving Revenant	not started		
 029992d5a66c	Pay N life, Sacrifice another creature: Create a Treasure token.	unique	activated		1	1	0	0	Warren Soultrader	not started		
 029a2c049656	Whenever this Vehicle attacks, put a +N/+N counter on target creature that crewed it this turn. Then if that creature is a Mutant, Ninja, or Turtle, double the number of +N/+N counters on it.	unique	triggered		1	1	0	0	Turtle Van	not started		
-029a42f43784	{X}{X}, {T}, Sacrifice this land: Create X Treasure tokens.	unique	activated		1	1	1	0	Treasure Vault	implemented		
+029a42f43784	{X}{X}, {T}, Sacrifice this land: Create X Treasure tokens.	unique	activated		1	1	1	1	Treasure Vault	proved (own test)		
 029a9cfbc9bb	[mode] Khans — At the beginning of your draw step, draw an additional card, then discard a card.	unique	static		1	1	0	0	Monastery Siege	not started		
 029b6f7feb13	You may exert this creature as it attacks. When you do, it gets +N/+N and gains flying until end of turn.	unique	static		1	1	1	1	Gust Walker	proved (own test)		
 029e8e5bc926	{M}: Until end of turn, this creature has base power N and gains trample.	unique	activated		1	1	0	0	Turtle-Duck	not started		
@@ -5780,7 +5780,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 2d16949efbda	Each other Rogue creature you control enters with an additional +N/+N counter on it.	unique	replacement		1	1	0	0	Oona's Blackguard	not started		
 2d179f1051bd	Secret council — Each player secretly votes for a creature you don't control, then those votes are revealed. For each creature with N or more votes, put that many stun counters on it, then tap it.	unique	spell		1	1	0	0	Trap the Trespassers	not started		
 2d189f085035	Mill N cards, then you may return a permanent card from among them to your hand.	unique	spell		1	1	0	0	Midnight Tilling	not started		
-2d19952e56a3	{X}, Sacrifice this enchantment: Destroy each artifact, creature, and enchantment with mana value X or less.	unique	activated		1	1	1	0	Pernicious Deed	implemented		
+2d19952e56a3	{X}, Sacrifice this enchantment: Destroy each artifact, creature, and enchantment with mana value X or less.	unique	activated		1	1	1	1	Pernicious Deed	proved (own test)		
 2d1a982cbaaf	Creatures and lands you control have shroud.	unique	static		1	1	0	0	Spiritual Asylum	not started		
 2d1be8a8b9ff	Create a Food token.	candidate:2d1be8a8b9ff	static		3	3	0	0	Curious Pair // Treats to Share | Gumdrop Poisoner // Tempt with Treats | Hollow Scavenger // Bakery Raid	not started	unowned	
 2d1cdcdf9a50	As long as this card is in your graveyard and you control a Plains, creatures you control have first strike.	unique	static		1	1	0	0	Valor	not started		
@@ -12336,7 +12336,6 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 5faa5e403d34	~'s power and toughness are each equal to the number of nonbasic lands the chosen player controls.	unique	static		1	1	0	0	Skyshroud War Beast	not started		
 5fac055bd2a7	Whenever McCoy or another Doctor you control enters, put a +N/+N counter on each creature you control.	unique	triggered		1	1	0	0	McCoy, Not a Bricklayer	not started		
 5fac8b4d6a3d	When this Siege enters, create N N/N blue Kraken creature tokens with trample.	unique	triggered		1	1	0	0	Invasion of Segovia // Caetus, Sea Tyrant of Segovia	not started		
-5fad0d991fa5	step, add a lore counter. Sacrifice after III.)	unique	static		1	1	0	0	Those Old Scientists	not started		
 5fad35a55eea	When this creature enters, draw a card for each other Dinosaur you control.	unique	triggered		1	1	0	0	Earthshaker Dreadmaw	not started		
 5faf15e8ea82	Arvinox isn't a creature unless you control N or more permanents you don't own.	unique	static		1	1	0	0	Arvinox, the Mind Flail	not started		
 5fb040afa200	At the beginning of your end step, if a player lost N or more life this turn, put a +N/+N counter on this creature.	unique	triggered		1	1	1	0	Knight of the Ebon Legion	implemented		
@@ -13136,7 +13135,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 65f7283bbf46	Sage Project — Whenever Havi or another legendary creature you control dies, return target legendary creature card with lesser mana value from your graveyard to the battlefield tapped.	unique	triggered		1	1	0	0	Havi, the All-Father	not started		
 65fa103e1d3f	You may exert this creature as it attacks. When you do, create a tapped and attacking token that's a copy of target creature you control. Sacrifice the token at the beginning of the next end step.	unique	static		1	1	0	0	Sandstorm Crasher	not started		
 65fd5fb1a75e	[mode] Return target creature card from your graveyard to your hand.	candidate:65fd5fb1a75e	spell		18	18	1	0	Aid the Fallen | Darigaaz's Charm | Entomber Exarch	implemented	unowned	
-65fd8b9a9586	{X}, {T}: This land becomes a copy of target nontoken artifact you control with mana value X.	unique	activated		1	1	1	0	The Mycosynth Gardens	implemented		
+65fd8b9a9586	{X}, {T}: This land becomes a copy of target nontoken artifact you control with mana value X.	unique	activated		1	1	1	1	The Mycosynth Gardens	proved (own test)		
 65fdb5e49f2e	N—N | Return a card at random from your graveyard to your hand.	unique	static		1	1	0	0	The Deck of Many Things	not started		
 65fe82d9ebf7	At the beginning of your upkeep, repeat the following process for each opponent in turn order. Reveal the top card of your library. That player may pay life equal to that card's mana value. If they do, exile that card. Otherwise, put it into your hand.	unique	triggered		1	1	0	0	Protection Racket	not started		
 6603ed21236f	Sacrifice this Aura: Return enchanted creature to its owner's hand.	unique	activated		1	1	0	0	Phantom Wings	not started		
@@ -14758,7 +14757,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 72fc500d3491	When this creature enters, if you control another Zombie, you may draw a card. If you do, discard a card.	unique	triggered		1	1	0	0	Lamplighter of Selhoff	not started		
 72fcd8aa7152	When this creature enters, target Forest becomes a N/N green Treefolk creature for as long as this creature remains on the battlefield. It's still a land.	unique	triggered		1	1	0	0	Awakener Druid	not started		
 72fe1148ab1d	{M}, {T}, Sacrifice this land: Draw a card if you control an artifact. Draw a card if you control an enchantment.	unique	activated		1	1	1	0	Roadside Reliquary	implemented		
-72fec5e169d8	Until end of turn, any time you could activate a mana ability, you may pay N life. If you do, add {C}.	candidate:72fec5e169d8	spell		2	2	0	0	Channel | Yavimaya Bloomsage // Channel	not started	unowned	
+72fec5e169d8	Until end of turn, any time you could activate a mana ability, you may pay N life. If you do, add {C}.	candidate:72fec5e169d8	spell		2	2	1	1	Channel | Yavimaya Bloomsage // Channel	proved (own test)	unowned	
 73020700c1da	When this creature enters, create a N/N red Mutant creature token.	unique	triggered		1	1	0	0	Mighty Mutanimals	not started		
 7302ffe7b17c	Tap N untapped creatures you control: Each opponent loses N life.	unique	activated		1	1	0	0	Siege Zombie	not started		
 730379b71b89	This creature enters with a time counter on it for each Island you control.	unique	replacement		1	1	0	0	Tidewalker	not started		
@@ -15469,7 +15468,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 78a4a4e106c3	You can cast spells only during your turn and you can cast no more than N spells each turn.	unique	static		1	1	0	0	Fires of Invention	not started		
 78a52c782c82	Coven — At the beginning of your end step, if you control N or more creatures with different powers, put a +N/+N counter on target creature you control.	unique	triggered		1	1	0	0	Contortionist Troupe	not started		
 78a64224b7b1	At the beginning of each end step, you may pay N life. If you do, create a number of N/N black Vampire Knight creature tokens with lifelink equal to the number of cards you've drawn this turn.	unique	triggered		1	1	0	0	Elenda and Azor	not started		
-78a6fbadb431	Sunburst	candidate:78a6fbadb431	keyword		15	15	3	0	Baton of Courage | Clearwater Goblet | Engineered Explosives	implemented	unowned	
+78a6fbadb431	Sunburst	candidate:78a6fbadb431	keyword		15	15	3	1	Baton of Courage | Clearwater Goblet | Engineered Explosives	proved (own test)	unowned	
 78a9e0d9d0ce	[mode] Target opponent gains control of target Horse you control. If they do, remove Bill Ferny from combat and create N Treasure tokens.	unique	static		1	1	0	0	Bill Ferny, Bree Swindler	not started		
 78adf6038855	{M}, {T}: Draw a card, then discard a card. Create a Treasure token.	candidate:78adf6038855	activated		2	2	0	0	Collector's Vault | Daily Bugle Newspaper	not started	unowned	
 78b0c35fa6e3	When this creature enters, creatures you control gain shroud until end of turn.	unique	triggered		1	1	0	0	Plaxmanta	not started		
@@ -15493,7 +15492,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 78d0337b9375	[mode] Abzan — At the beginning of your end step, put a +N/+N counter on each creature you control.	unique	static		1	1	0	0	Barrensteppe Siege	not started		
 78d15e29f42c	Remove N +N/+N counters from Ramos: Add {W}{W}{U}{U}{B}{B}{R}{R}{G}{G}. Activate only once each turn.	unique	mana		1	1	0	0	Ramos, Dragon Engine	not started		
 78d26001ddf5	Partner with Proud Mentor	unique	keyword		1	1	0	0	Impetuous Protege	not started		
-78d5c6148367	{M}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.	unique	activated		1	1	1	0	Engineered Explosives	implemented		
+78d5c6148367	{M}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.	unique	activated		1	1	1	1	Engineered Explosives	proved (own test)		
 78d606346476	When this creature enters, search your library for up to N basic land cards and reveal them, then roll a dN.	unique	triggered		1	1	0	0	Druid of the Emerald Grove	not started		
 78d7193a7e60	Reveal the top N cards of your library. You may put a permanent card from among them into your hand. Put the rest into your graveyard. Create a N/N colorless Eldrazi Spawn creature token with "Sacrifice this token: Add {C}."	unique	spell		1	1	1	0	Malevolent Rumble	implemented		
 78d7514213b3	When Juri dies, it deals damage equal to its power to any target.	unique	triggered		1	1	0	0	Juri, Master of the Revue	not started		
@@ -18055,7 +18054,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 8c65b3b94b74	Planeswalkers you control have "[−N]: Create a N/N colorless Wizard Soldier creature token named Cadet. Surveil N."	unique	static		1	1	0	0	Way of the Healer	not started		
 8c668316405e	At the beginning of your end step, draw a card and blight N.	unique	triggered		1	1	0	0	Sinister Gnarlbark	not started		
 8c6848b134f4	When this creature is turned face up, target opponent loses N life and you gain N life.	unique	triggered		1	1	0	0	Alley Assailant	not started		
-8c690ba75036	This Equipment enters with X charge counters on it.	unique	replacement		1	1	1	0	Sigil of Distinction	implemented		
+8c690ba75036	This Equipment enters with X charge counters on it.	unique	replacement		1	1	1	1	Sigil of Distinction	proved (own test)		
 8c6c00648e30	{M}, {T}, Sacrifice a creature: Forests you control become N/N creatures until end of turn. They're still lands.	unique	activated		1	1	0	0	Thelonite Druid	not started		
 8c6cda889399	{M}, Sacrifice this creature: Proliferate.	unique	activated		1	1	0	0	Copper Longlegs	not started		
 8c6f7fb816ee	When this creature enters, each player sacrifices a nontoken creature of their choice.	unique	triggered		1	1	0	0	Accursed Marauder	not started		
@@ -19685,7 +19684,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 991b25d56940	−N: Chandra deals N damage to each opponent. Each player dealt damage this way gets an emblem with "At the beginning of your upkeep, this emblem deals N damage to you."	unique	activated		1	1	0	0	Chandra, Fire of Kaladesh // Chandra, Roaring Flame	not started		
 991c2cdd0a3c	Repartee — Whenever you cast an instant or sorcery spell that targets a creature, this creature gets +N/+N until end of turn.	unique	triggered		1	1	0	0	Rehearsed Debater	not started		
 992395b8b39f	This creature has double strike as long as you control a Dinosaur.	unique	static		1	1	0	0	Imperial Lancer	not started		
-9924bb6bb8b8	{T}, Sacrifice this land: Target attacking creature without flying gets -N/-N until end of turn.	unique	activated		1	1	1	0	Quicksand	implemented		
+9924bb6bb8b8	{T}, Sacrifice this land: Target attacking creature without flying gets -N/-N until end of turn.	unique	activated		1	1	1	1	Quicksand	proved (own test)		
 9925638ddaf9	{M}, {T}, Sacrifice this land: Target opponent sacrifices a creature of their choice.	unique	activated		1	1	0	0	Blighted Fen	not started		
 992628bc6bef	As this creature enters, choose another creature you control.	candidate:992628bc6bef	replacement		2	2	1	1	Dauntless Bodyguard | Tyrannical Pitlord	proved (own test)	unowned	
 992d13d0333c	Whenever another Human you control enters, untap this creature.	unique	triggered		1	1	0	0	Captain of the Mists	not started		
@@ -20043,7 +20042,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 9bedcd4638b9	Whenever this creature becomes blocked, you may untap this creature and remove it from combat.	unique	triggered		1	1	0	0	Gustcloak Cavalier	not started		
 9bee78c981ac	When this artifact enters, exile target card from a graveyard.	candidate:9bee78c981ac	triggered		2	2	1	1	Lantern of the Lost | Soul-Guide Lantern	proved (own test)	unowned	
 9bf0ed1a63ff	At the beginning of your first main phase, add {B} for each charge counter on this artifact.	unique	triggered		1	1	0	0	Altar of Shadows	not started		
-9bf243cd132f	{X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn. Activate only once each turn.	unique	activated		1	1	1	0	Steel Hellkite	implemented		
+9bf243cd132f	{X}: Destroy each nonland permanent with mana value X whose controller was dealt combat damage by this creature this turn. Activate only once each turn.	unique	activated		1	1	1	1	Steel Hellkite	proved (own test)		
 9bf6d8c8f33c	Whenever you cast a spell, you may put it on the bottom of its owner's library. If you do, reveal cards from the top of your library until you reveal a nonland card. You may cast that card without paying its mana cost. Then put all revealed cards not cast this way on the bottom of your library in a random order. This ability triggers only once each turn.	unique	triggered		1	1	0	0	Neera, Wild Mage	not started		
 9bf828b67630	You and target spell's controller bid life. You start the bidding with a bid of N. In turn order, each player may top the high bid. The bidding ends if the high bid stands. The high bidder loses life equal to the high bid. If you win the bidding, counter that spell.	unique	spell		1	1	0	0	Mages' Contest	not started		
 9bf88635141a	{T}: All combat damage that would be dealt to you by unblocked creatures this turn is dealt to this creature instead.	unique	activated		1	1	0	0	Kjeldoran Royal Guard	not started		
@@ -20470,7 +20469,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 9f7b57c7aa67	Target green creature you control gets +N/+N until end of turn. It fights target green creature an opponent controls.	unique	spell		1	1	0	0	Hunt the Hunter	not started		
 9f7c10f32828	Inspired — Whenever King Macar becomes untapped, you may exile target creature. If you do, create a Gold token.	unique	triggered		1	1	0	0	King Macar, the Gold-Cursed	not started		
 9f7ebc926e07	Whenever ~ attacks, choose N —	unique	triggered		1	1	0	0	Titanium Man	not started		
-9f807e3714bd	{M}: Until end of turn, this land becomes a N/N black and red Elemental creature with "{X}: This creature gets +X/+N until end of turn." It's still a land.	unique	activated		1	1	1	0	Lavaclaw Reaches	implemented		
+9f807e3714bd	{M}: Until end of turn, this land becomes a N/N black and red Elemental creature with "{X}: This creature gets +X/+N until end of turn." It's still a land.	unique	activated		1	1	1	1	Lavaclaw Reaches	proved (own test)		
 9f818efc850b	−N: You may cast target red instant or sorcery card from your graveyard. If that spell would be put into your graveyard, exile it instead.	unique	activated		1	1	0	0	Chandra, Flame's Catalyst	not started		
 9f819472ed2c	When this creature enters, exile target noncreature, nonland card from your graveyard. Until the end of your next turn, you may cast that card.	unique	triggered		1	1	0	0	Practiced Scrollsmith	not started		
 9f850a4ca430	{M}: Search your library for a card named ~, put it onto the battlefield tapped, then shuffle.	candidate:9f850a4ca430	activated		2	2	0	0	Magitek Infantry | Whisper Squad	not started	unowned	
@@ -24334,7 +24333,6 @@ bcb1600ea2ad	Landfall — Whenever a land you control enters, put a +N/+N counte
 bcb3188c6992	When this creature enters, exile the top card of your library. During any turn you attacked with this creature, you may play that card.	unique	triggered		1	1	0	0	Goblin Researcher	not started		
 bcb4da3c749d	When Abdel Adrian enters, exile any number of other nonland permanents you control until Abdel Adrian leaves the battlefield. Create a N/N white Soldier creature token for each permanent exiled this way.	unique	triggered		1	1	0	0	Abdel Adrian, Gorion's Ward	not started		
 bcba79ad49a5	Discard a card: Exile this creature. Return it to the battlefield under its owner's control at the beginning of the next end step.	unique	activated		1	1	0	0	Fleeting Spirit	not started		
-bcbb3a99f9c4	(As this Saga enters and after your draw	unique	replacement		1	1	0	0	Those Old Scientists	not started		
 bcbea1a427cd	Each opponent loses N life. You gain life equal to the life lost this way.	unique	spell		1	1	0	0	Blood Tithe	not started		
 bcbf9ae59995	Each creature spell you cast with mana value N or greater has blitz. The blitz cost is equal to its mana cost.	unique	static		1	1	0	0	Henzie "Toolbox" Torre	not started		
 bcc0a11bb05a	~'s power and toughness are each equal to the life paid as it entered.	candidate:bcc0a11bb05a	static		2	2	0	0	Minion of the Wastes | Nameless Race	not started	unowned	
@@ -31453,7 +31451,7 @@ f360423574a1	{M}, {T}: Untap another target artifact.	candidate:f360423574a1	act
 f3612c197849	Mayhem	unique	static		1	1	0	0	Oscorp Industries	not started		
 f365016e0350	Whenever this creature attacks while saddled, it gets +N/+N and gains flying until end of turn.	unique	triggered		1	1	0	0	Brightfield Glider	not started		
 f36586260559	Amplify N	candidate:f36586260559	static		9	9	0	0	Aven Warhawk | Canopy Crawler | Daru Stinger	not started	unowned	
-f3659ef13cc2	{X}{M}: Until end of turn, this land becomes an X/X green Hydra creature. It's still a land. X can't be N.	unique	activated		1	1	1	0	Lair of the Hydra	implemented		
+f3659ef13cc2	{X}{M}: Until end of turn, this land becomes an X/X green Hydra creature. It's still a land. X can't be N.	unique	activated		1	1	1	1	Lair of the Hydra	proved (own test)		
 f366400ffbf1	Maga enters with X +N/+N counters on it.	unique	replacement		1	1	0	0	Maga, Traitor to Mortals	not started		
 f36adaeeefd3	Whenever this creature attacks, goad target creature an opponent controls.	unique	triggered		1	1	0	0	Taunting Kobold	not started		
 f36b611b762e	When this creature enters, if tribute wasn't paid, target opponent sacrifices a creature of their choice.	unique	triggered		1	1	0	0	Shrike Harpy	not started		

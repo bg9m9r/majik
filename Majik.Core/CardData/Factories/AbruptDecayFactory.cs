@@ -104,7 +104,7 @@ public static class AbruptDecayFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target nonland permanent with mv ≤ 3",
-                        () =>
+                        async rc =>
                         {
                             if (raw is not Permanent target) return;
 
@@ -121,7 +121,7 @@ public static class AbruptDecayFactory
                             // Abrupt Decay reads "can't be countered", not
                             // "can't be regenerated", so the regen shield
                             // is honoured normally.
-                            OracleSpellBinder.MoveToGraveyard(target, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                            await OracleSpellBinder.MoveToGraveyardAsync(target, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             });

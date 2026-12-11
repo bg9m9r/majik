@@ -196,9 +196,9 @@ public static class ShrineOfBurningRageFactory
         // chosen "any target" (CR 119.3 / CR 306.7).
         // ----------------------------------------------------------------
         ActivatedAbility? burnAbility = null;
-        var burnEffect = Effect.WithContext(
+        var burnEffect = new Effect(
             $"{CardName}: deal damage = charge counters to any target",
-            rc =>
+            async rc =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Snapshot BEFORE the sacrifice — once the Shrine is in the
@@ -220,16 +220,7 @@ public static class ShrineOfBurningRageFactory
                 // (CR 701.16a); otherwise do the raw zone move.
                 if (abilitySource.Zone == ZoneType.Battlefield && !rc.SourceHasLeft(abilitySource))
                 {
-                    if (eventBusInPlay != null)
-                    {
-                        Fx.Sacrifice(abilitySource);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // CR 608.2b — illegal / absent target at resolution skips the

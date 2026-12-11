@@ -54,7 +54,7 @@ public class GlimpseOfTomorrowFactoryTests
     }
 
     [Fact]
-    public void Resolve_BulkMovesPermanentsIntoLibrary_ThenRevealsN()
+    public async Task Resolve_BulkMovesPermanentsIntoLibrary_ThenRevealsN()
     {
         // Alice controls 2 permanents: a creature + an artifact.
         var bear = new Creature("Grizzly Bear", "{1}{G}", 2, 2);
@@ -87,7 +87,7 @@ public class GlimpseOfTomorrowFactoryTests
             c.SetZone(ZoneType.Library);
         }
 
-        var result = GlimpseOfTomorrowFactory.Resolve(_alice);
+        var result = await GlimpseOfTomorrowFactory.ResolveAsync(_alice, Majik.Core.Abilities.ResolutionContext.For(_alice, null, null, chosenTargets: null));
 
         // Step 1 — both controller-side permanents got bulk-moved.
         result.ShuffledIn.Should().HaveCount(2);
@@ -106,17 +106,17 @@ public class GlimpseOfTomorrowFactoryTests
     }
 
     [Fact]
-    public void Resolve_NoPermanents_NoOp()
+    public async Task Resolve_NoPermanents_NoOp()
     {
         // No battlefield, no library — clean exit.
-        var result = GlimpseOfTomorrowFactory.Resolve(_alice);
+        var result = await GlimpseOfTomorrowFactory.ResolveAsync(_alice, Majik.Core.Abilities.ResolutionContext.For(_alice, null, null, chosenTargets: null));
         result.ShuffledIn.Should().BeEmpty();
         result.RevealedHits.Should().BeEmpty();
         result.RevealedNonHits.Should().BeEmpty();
     }
 
     [Fact]
-    public void Resolve_LibraryEmptyAfterShuffleIn_StopsCleanly()
+    public async Task Resolve_LibraryEmptyAfterShuffleIn_StopsCleanly()
     {
         // Alice controls 3 permanents but starts with empty library.
         // After bulk-move, library has exactly 3 cards (all the permanents).
@@ -131,7 +131,7 @@ public class GlimpseOfTomorrowFactoryTests
             _alice.Zones.Battlefield.AddCard(c);
         }
 
-        var result = GlimpseOfTomorrowFactory.Resolve(_alice);
+        var result = await GlimpseOfTomorrowFactory.ResolveAsync(_alice, Majik.Core.Abilities.ResolutionContext.For(_alice, null, null, chosenTargets: null));
 
         // 3 in. 2 nonland permanents come back. Land returns to library.
         result.ShuffledIn.Should().HaveCount(3);

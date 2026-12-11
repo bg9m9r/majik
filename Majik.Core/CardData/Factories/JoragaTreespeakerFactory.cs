@@ -166,5 +166,5 @@ public static class JoragaTreespeakerFactory
                 ?? throw new InvalidOperationException(
                     "Cannot grant mana ability: no controller set."),
             manaGenerated: ManaCost.Parse(ManaProduced),
-            canActivateCheck: () => bearer is Creature c && !c.IsTapped);
+            canActivateCheck: ManaRead.Cost(() => bearer is Creature c && !c.IsTapped));
 }

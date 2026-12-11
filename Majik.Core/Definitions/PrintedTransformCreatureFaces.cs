@@ -81,7 +81,7 @@ internal static partial class PrintedTransformCreatureFaces
         return new FaceDef(face.Printed, new Seq<AbilityDef>(frames), face.Spell);
     }
 
-    private static FrameDef? ReadKeyword(PrintedKeyword keyword, FaceDef face)
+    internal static FrameDef? ReadKeyword(PrintedKeyword keyword, FaceDef face)
     {
         if (keyword.Name == "Ward" && keyword.Parameter is { } cost
             && Grammar.Engine.Start().Read<CostDef.Mana>(NodeKind.Cost, new Phrase(cost)) is { } mana

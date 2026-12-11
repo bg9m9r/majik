@@ -129,15 +129,14 @@ public static class GoblinWelderFactory
         // ----------------------------------------------------------------
         var activatedEffect = new Effect(
             "Goblin Welder: sacrifice target artifact, reanimate artifact card from same player's graveyard",
-            ctx =>
+            async ctx =>
             {
                 // Candidate players read from the LIVE game at resolution
                 // (ctx.Game.AllPlayers). No captured provider, so correct on
                 // the routed prod build; no game → no-op.
                 var players = ctx.Game?.AllPlayers;
-                if (players == null) return ValueTask.CompletedTask;
-                WeldResolve(players, ResolvingGame.Zones(ctx, zoneService));
-                return ValueTask.CompletedTask;
+                if (players == null) return;
+                await WeldResolveAsync(players, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
             });
 
         var activatedAbility = new ActivatedAbility(
@@ -166,12 +165,27 @@ public static class GoblinWelderFactory
     /// <returns><c>true</c> when a pair was found and the weld
     /// completed; <c>false</c> when no legal pair existed (no-op,
     /// CR 117.x).</returns>
-    public static bool WeldResolve(
+    public static async ValueTask<bool> WeldResolveAsync(
         IEnumerable<Player> players,
+        ResolutionContext ctx,
         ZoneService? zoneService = null)
     {
         ArgumentNullException.ThrowIfNull(players);
 
+        if (FindPair(players) is not { } pair) return false;
+        var (player, sacrificed, returned) = pair;
+
+        var zones = zoneService ?? ZoneServiceRegistry.Get(player)
+            ?? Majik.Core.Game.GameBuilder.BuildDetached().Services.Zones;
+        // CR 701.21a — sacrifice the one, and then (CR 603.6a, 110.2) return the
+        // other to the battlefield under that player's control.
+        await zones.SacrificeAsync(sacrificed, ctx).ConfigureAwait(false);
+        await zones.MoveCardToAsync(returned, ZoneType.Battlefield, ctx, player).ConfigureAwait(false);
+        return true;
+    }
+
+    private static (Player Player, ICard Sacrificed, ICard Returned)? FindPair(IEnumerable<Player> players)
+    {
         foreach (var player in players)
         {
             var battlefieldArtifact = player.Zones.Battlefield.GetCards()
@@ -189,62 +203,9 @@ public static class GoblinWelderFactory
             var graveyardArtifact = player.Zones.Graveyard.GetCards()
                 .FirstOrDefault(c => c is Artifact || c.HasType(CardType.Artifact));
 
-            if (graveyardArtifact == null) continue;
-
-            PerformWeld(player, battlefieldArtifact, graveyardArtifact, zoneService);
-            return true;
+            if (graveyardArtifact != null) return (player, battlefieldArtifact, graveyardArtifact);
         }
 
-        return false;
-    }
-
-    /// <summary>
-    /// Perform the sac-then-reanimate for an already-chosen
-    /// (battlefield artifact, graveyard artifact) pair belonging to
-    /// <paramref name="player"/>.
-    /// </summary>
-    private static void PerformWeld(
-        Player player,
-        ICard battlefieldArtifact,
-        ICard graveyardArtifact,
-        ZoneService? zoneService)
-    {
-        // Sacrifice the battlefield artifact (CR 701.16). Sacrifice
-        // moves the permanent to its owner's graveyard.
-        var sacOwner = battlefieldArtifact.Owner ?? player;
-        if (zoneService != null)
-        {
-            zoneService.MoveCard(
-                battlefieldArtifact,
-                ZoneType.Battlefield,
-                ZoneType.Graveyard,
-                sacOwner);
-        }
-        else
-        {
-            player.Zones.Battlefield.RemoveCard(battlefieldArtifact);
-            sacOwner.Zones.Graveyard.AddCard(battlefieldArtifact);
-            battlefieldArtifact.SetZone(ZoneType.Graveyard);
-        }
-
-        // Reanimate the graveyard artifact to the same player's
-        // battlefield (CR 603.6a — route through ZoneService when
-        // available so ETB triggers fire). The graveyard owner takes
-        // control of the reanimated artifact (CR 110.2).
-        if (zoneService != null)
-        {
-            zoneService.MoveCard(
-                graveyardArtifact,
-                ZoneType.Graveyard,
-                ZoneType.Battlefield,
-                player);
-        }
-        else
-        {
-            player.Zones.Graveyard.RemoveCard(graveyardArtifact);
-            player.Zones.Battlefield.AddCard(graveyardArtifact);
-            graveyardArtifact.SetZone(ZoneType.Battlefield);
-            graveyardArtifact.SetController(player);
-        }
+        return null;
     }
 }

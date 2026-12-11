@@ -654,6 +654,100 @@ public static class Fx
     }
 
 
+    // The awaited departures (CR 610.3): the move, its announcement and the immediate returns
+    // it causes are one operation, so the next line of an effect is its next instruction. An
+    // effect uses these; the synchronous ones are left to costs and to what cannot wait.
+
+    /// <summary>CR 701.8 - destroy <paramref name="card"/>.</summary>
+    public static ValueTask MoveToGraveyardAsync(ICard card, ResolutionContext ctx) =>
+        MoveToGraveyardAsync([card], ZoneMoveReason.Destroy, ctx);
+
+    /// <summary><see cref="MoveToGraveyard(ICard, ZoneMoveReason)"/>, awaited.</summary>
+    public static ValueTask MoveToGraveyardAsync(ICard card, ZoneMoveReason reason, ResolutionContext ctx) =>
+        MoveToGraveyardAsync([card], reason, ctx);
+
+    /// <summary>The same for several permanents, which leave as one event (CR 603.10a).</summary>
+    public static ValueTask MoveToGraveyardAsync(IReadOnlyList<ICard> cards, ZoneMoveReason reason, ResolutionContext ctx) =>
+        OracleSpellBinder.MoveToGraveyardAsync(cards, reason, ctx);
+
+    /// <summary>CR 701.8 - destroy <paramref name="cards"/> as one event.</summary>
+    public static ValueTask MoveToGraveyardAsync(IReadOnlyList<ICard> cards, ResolutionContext ctx) =>
+        MoveToGraveyardAsync(cards, ZoneMoveReason.Destroy, ctx);
+
+    /// <summary><see cref="MoveToExile(ICard)"/>, awaited.</summary>
+    public static ValueTask MoveToExileAsync(ICard card, ResolutionContext ctx) => MoveToExileAsync([card], ctx);
+
+    /// <summary>The same for several cards, which are exiled as one event.</summary>
+    public static ValueTask MoveToExileAsync(IReadOnlyList<ICard> cards, ResolutionContext ctx) =>
+        OracleSpellBinder.MoveToExileAsync(cards, ctx);
+
+    /// <summary><see cref="BounceToHand"/>, awaited.</summary>
+    public static ValueTask BounceToHandAsync(ICard permanent, ResolutionContext ctx, ZoneService? zones = null)
+    {
+        ArgumentNullException.ThrowIfNull(permanent);
+        if (permanent.Owner is { } owner && (zones ?? ZoneServiceRegistry.Get(owner)) is { } game)
+            return game.MoveCardToAsync(permanent, ZoneType.Hand, ctx, owner);
+        BounceToHand(permanent);
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>The same for several permanents, which are returned as one event.</summary>
+    public static async ValueTask BounceToHandAsync(
+        IReadOnlyList<ICard> permanents, ResolutionContext ctx, ZoneService? zones = null)
+    {
+        ArgumentNullException.ThrowIfNull(permanents);
+        if (permanents.Count == 0) return;
+        if ((zones ?? ZoneServiceRegistry.Get(permanents[0].Owner)) is { } game)
+            await game.MoveCardsToAsync(
+                permanents.Select(card => new ZoneMove(card, ZoneType.Hand, card.Owner)).ToList(), ctx).ConfigureAwait(false);
+        else
+            foreach (var permanent in permanents) BounceToHand(permanent);
+    }
+
+    /// <summary>CR 401.7, 610.3 - put <paramref name="card"/> into its owner's library:
+    /// <paramref name="index"/> 0 is the top, null the bottom.</summary>
+    public static ValueTask MoveToLibraryAsync(ICard card, ResolutionContext ctx, int? index = null) =>
+        MoveToLibraryAsync([card], ctx, index);
+
+    /// <summary>The same for several cards, which leave as one event.</summary>
+    public static ValueTask MoveToLibraryAsync(IReadOnlyList<ICard> cards, ResolutionContext ctx, int? index = null)
+    {
+        ArgumentNullException.ThrowIfNull(cards);
+        ArgumentNullException.ThrowIfNull(ctx);
+        // Cards made outside a game are moved by a game of no players, as they are put onto the battlefield.
+        var zones = cards.Select(card => ZoneServiceRegistry.Get(card.Owner)).FirstOrDefault(found => found is not null)
+            ?? Game.GameBuilder.BuildDetached().Services.Zones;
+        return zones.MoveCardsToAsync(
+            cards.Select(card => new ZoneMove(card, ZoneType.Library) { LibraryIndex = index }).ToArray(), ctx);
+    }
+
+    /// <summary><see cref="Sacrifice(ICard)"/>, awaited.</summary>
+    public static ValueTask SacrificeAsync(ICard permanent, ResolutionContext ctx) =>
+        MoveToGraveyardAsync([permanent], ZoneMoveReason.Sacrifice, ctx);
+
+    /// <summary>The same for several permanents, which are sacrificed as one event.</summary>
+    public static ValueTask SacrificeAsync(IReadOnlyList<ICard> permanents, ResolutionContext ctx) =>
+        MoveToGraveyardAsync(permanents, ZoneMoveReason.Sacrifice, ctx);
+
+    /// <summary>CR 701.21a - sacrifice <paramref name="permanent"/> if it is still on the battlefield
+    /// under <paramref name="you"/>'s control. Returns whether it was sacrificed.</summary>
+    public static async ValueTask<bool> SacrificeIfYouControlAsync(ICard permanent, Player you, ResolutionContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(permanent);
+        ArgumentNullException.ThrowIfNull(you);
+        if (permanent.Zone != ZoneType.Battlefield || !ReferenceEquals(permanent.Controller, you)) return false;
+        await SacrificeAsync(permanent, ctx).ConfigureAwait(false);
+        return true;
+    }
+
+    /// <summary>The same for a resolving ability's own source, which must still be that object.</summary>
+    public static async ValueTask<bool> SacrificeIfYouControlAsync(ResolutionContext ctx, ICard permanent, Player you)
+    {
+        ArgumentNullException.ThrowIfNull(ctx);
+        return ctx.SourceIsStillThatPermanent(permanent)
+            && await SacrificeIfYouControlAsync(permanent, you, ctx).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// CR 701.20 — move a card from a graveyard to its owner's
     /// battlefield (reanimate). Routes through ZoneService when

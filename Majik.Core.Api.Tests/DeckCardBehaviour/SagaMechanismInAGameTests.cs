@@ -94,7 +94,7 @@ public sealed class SagaMechanismInAGameTests
     }
 
     [Fact]
-    public async Task UngatedReadAheadOnAnImmediateReturnFaultsOnlyThatGame()
+    public async Task ReadAheadChoosesAChapterOnAnImmediateReturn()
     {
         var table = LiveTable.Create(
             new Seat(Hand: ["Banishing Light"], Battlefield: ["Plains", "Plains", "Plains"]),
@@ -115,10 +115,11 @@ public sealed class SagaMechanismInAGameTests
             return LiveTable.Cast(disenchant);
         });
 
-        table.Problems.Should().ContainSingle().Which.Should().Match("*game faulted:*Read ahead*#4801*");
+        table.Problems.Should().BeEmpty();
         destroyed.Should().BeTrue();
         light.Zone.Should().Be(ZoneType.Graveyard);
-        fable.Zone.Should().Be(ZoneType.Exile);
+        fable.Zone.Should().Be(ZoneType.Battlefield);
+        fable.SagaState!.LoreCounters.Should().Be(2);
     }
 
     [Theory]

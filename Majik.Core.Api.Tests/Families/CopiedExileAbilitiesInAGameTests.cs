@@ -154,17 +154,24 @@ public sealed class CopiedExileAbilitiesInAGameTests
             steel.GetEffectiveName().Should().Be("Glass Casket");
         }
         // The simulated position has the same outstanding duration on its own object.
-        var simulation = GameStateCloner.Clone(game.Players);
-        var simulated = simulation.PlayerMap[game.Alice].Game!;
-        using (simulated.EnterScope())
+        var independent = GameStateCloner.Clone(game.Players);
+        foreach (var simulation in new[] { GameStateCloner.Clone(game.Players), independent })
         {
-            simulated.Services.Zones.MoveCard(simulation.CardMap[steel.InstanceId], ZoneType.Battlefield, ZoneType.Graveyard);
-            simulation.CardMap[second.InstanceId].Zone.Should().Be(ZoneType.Battlefield);
-            simulation.CardMap[first.InstanceId].Zone.Should().Be(ZoneType.Exile);
+            var owner = simulation.PlayerMap[game.Alice];
+            var simulated = owner.Game!;
+            using (simulated.EnterScope())
+            {
+                simulation.CardMap[second.InstanceId].Zone.Should().Be(ZoneType.Exile);
+                await simulated.Services.Zones.MoveCardAsync(simulation.CardMap[steel.InstanceId],
+                    ZoneType.Battlefield, ZoneType.Graveyard, ResolutionContext.For(owner, null, null, chosenTargets: null));
+                simulation.CardMap[second.InstanceId].Zone.Should().Be(ZoneType.Battlefield);
+                simulation.CardMap[first.InstanceId].Zone.Should().Be(ZoneType.Exile);
+            }
         }
         second.Zone.Should().Be(ZoneType.Exile);
 
-        game.Services.Zones.MoveCard(steel, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.Services.Zones.MoveCardAsync(steel, ZoneType.Battlefield, ZoneType.Graveyard,
+            ResolutionContext.For(game.Alice, null, null, chosenTargets: null));
         second.Zone.Should().Be(ZoneType.Battlefield);
         first.Zone.Should().Be(ZoneType.Exile);
     }

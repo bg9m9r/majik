@@ -212,7 +212,7 @@ public static class WitherbloomCharmFactory
                 .ConfigureAwait(false);
             if (pick == null) return; // declined or none → "if you do" fails.
 
-            Fx.Sacrifice(pick);
+            await Fx.SacrificeAsync(pick, rc).ConfigureAwait(false);
 
             // CR 608.2c — "If you do, draw two cards": only when the permanent
             // was sacrificed (it left the battlefield).
@@ -234,7 +234,7 @@ public static class WitherbloomCharmFactory
     private static IEffect BuildDestroyEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — destroy target nonland permanent with mv ≤ {MaxDestroyManaValue}", () =>
+        new Effect($"{CardName} — destroy target nonland permanent with mv ≤ {MaxDestroyManaValue}", async rc =>
         {
             if (p.Targets.Count <= ModeDestroy) return;
             var slot = p.Targets[ModeDestroy];
@@ -249,6 +249,6 @@ public static class WitherbloomCharmFactory
             // CR 701.7 — Destroy. Indestructible (CR 702.12) and
             // regeneration (CR 701.15) are honoured via the Destroy reason;
             // Witherbloom Charm does not print "can't be regenerated".
-            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 }

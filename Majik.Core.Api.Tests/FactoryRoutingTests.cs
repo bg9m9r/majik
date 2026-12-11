@@ -265,7 +265,6 @@ public class FactoryRoutingTests
         var ballista = (Creature)LibraryCardNamed(facade, facade.Alice, "Walking Ballista");
 
         // Cast-time X = 3 (paid {3}{3}); SpellCastFlow stamps PendingCastX.
-        ((Card)ballista).SetPendingCastX(3);
 
         // Run the ETB intent through the facade ReplacementBus (the same bus
         // OverlayAdditiveBinders registered the variable-X counter replacement
@@ -273,7 +272,7 @@ public class FactoryRoutingTests
         ballista.SetController(facade.Alice);
 
         var intent = new Majik.Core.Effects.ZoneMoveIntent(
-            ballista, ZoneType.Stack, ZoneType.Battlefield, Controller: facade.Alice);
+            ballista, ZoneType.Stack, ZoneType.Battlefield, Controller: facade.Alice) { CastX = 3 };
         var replaced = facade.Replacements.Apply(intent);
 
         replaced.Should().NotBeNull();
@@ -360,11 +359,10 @@ public class FactoryRoutingTests
         var facade = GameFacade.Create("Alice", "Bob", deck, Array.Empty<ICard>(), cardRepo: Repo());
         var card = (Creature)LibraryCardNamed(facade, facade.Alice, name);
 
-        if (castX is int x) ((Card)card).SetPendingCastX(x);
         card.SetController(facade.Alice);
 
         var intent = new Majik.Core.Effects.ZoneMoveIntent(
-            card, ZoneType.Stack, ZoneType.Battlefield, Controller: facade.Alice);
+            card, ZoneType.Stack, ZoneType.Battlefield, Controller: facade.Alice) { CastX = castX };
         var replaced = facade.Replacements.Apply(intent);
 
         replaced.Should().NotBeNull();

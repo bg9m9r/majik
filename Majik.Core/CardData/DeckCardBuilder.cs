@@ -133,7 +133,8 @@ public static class DeckCardBuilder
             return Majik.Core.Definitions.DefinitionBuild.Build(print ?? definition, new CardBuildContext(owner, entity,
                 services ?? GameBuilder.BuildDetached().Services));
 
-        if (print is { Layout: Majik.Core.Definitions.Layout.Flip })
+        if (print is not null && (print.Layout == Majik.Core.Definitions.Layout.Flip
+            || Majik.Core.Definitions.PrintedSiegeFaces.CanBuild(print)))
             return Majik.Core.Definitions.DefinitionBuild.Build(print, new CardBuildContext(owner, entity,
                 services ?? GameBuilder.BuildDetached().Services));
 

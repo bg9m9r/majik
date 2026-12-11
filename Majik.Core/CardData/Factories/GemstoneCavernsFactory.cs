@@ -89,7 +89,6 @@ public static class GemstoneCavernsFactory
 
         // Legendary nonbasic land, no printed subtype.
         var land = new Land(CardName, supertypes: new[] { CardSupertype.Legendary }, subtypes: null);
-        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -101,46 +100,9 @@ public static class GemstoneCavernsFactory
         // ----------------------------------------------------------------
         land.AddAbility(new KeywordAbility(OpeningHandStartKeyword, land, owner));
 
-        // ----------------------------------------------------------------
-        // {T}: Add {C}.
-        // CR 605.1 — mana ability; does not use the stack. Active ONLY while
-        // there is no luck counter on Gemstone Caverns; with a luck counter
-        // present the printed "instead add one mana of any color" replacement
-        // takes over (the WUBRG set below). {C} rolls into the generic
-        // bucket per ManaCost.Parse — same posture as Cavern of Souls.
-        // ----------------------------------------------------------------
-        land.AddAbility(new ManaAbility(
-            source: land,
-            controller: owner,
-            manaGenerated: ManaCost.Parse("C"),
-            canActivateCheck: () => !abilitySource.IsTapped
-                                    && abilitySource.Zone == ZoneType.Battlefield
-                                    && !HasLuckCounter(abilitySource)));
-
-        // ----------------------------------------------------------------
-        // "If Gemstone Caverns has a luck counter on it, instead add one mana
-        //  of any color."
-        // CR 605.1 — mana ability. Five ManaAbility instances (one per
-        // WUBRG); each active ONLY while a luck counter is present. The
-        // source-picker chooses whichever colour a cost needs at payment
-        // time (same any-colour pattern as Cavern of Souls / Gemstone Mine).
-        // Mutually exclusive with the {C} ability via the luck-counter gate,
-        // faithfully modelling the printed "instead" replacement.
-        // ----------------------------------------------------------------
-        foreach (var color in new[] { "W", "U", "B", "R", "G" })
-        {
-            land.AddAbility(new ManaAbility(
-                source: land,
-                controller: owner,
-                manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !abilitySource.IsTapped
-                                        && abilitySource.Zone == ZoneType.Battlefield
-                                        && HasLuckCounter(abilitySource)));
-        }
+        OracleManaBinder.BindCounterOutput(land, owner, ManaCost.Parse("C"), CounterType.Luck);
 
         return land;
     }
 
-    private static bool HasLuckCounter(Permanent land) =>
-        land.Counters.Count(CounterType.Luck) >= 1;
 }

@@ -46,6 +46,9 @@ public sealed class BackFaceCharacteristics
     /// false, <see cref="Power"/> / <see cref="Toughness"/> are ignored.</summary>
     public bool IsCreature { get; }
 
+    /// <summary>CR 208. Numeric fields are also printed on Vehicles.</summary>
+    internal bool HasPrintedPowerToughness { get; }
+
     /// <summary>The back face's printed power (creature backs only).</summary>
     public int Power { get; }
 
@@ -94,11 +97,12 @@ public sealed class BackFaceCharacteristics
         IReadOnlyList<string>? keywords = null,
         IReadOnlyList<ManaColor>? colors = null,
         int? loyalty = null,
-        string? oracleText = null)
+        string? oracleText = null, bool? hasPrintedPowerToughness = null)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException(nameof(name));
         Name = name;
         IsCreature = isCreature;
+        HasPrintedPowerToughness = hasPrintedPowerToughness ?? isCreature;
         Power = power;
         Toughness = toughness;
         Types = types ?? throw new ArgumentNullException(nameof(types));

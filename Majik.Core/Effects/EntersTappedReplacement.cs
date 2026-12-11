@@ -26,6 +26,7 @@ public sealed class EntersTappedReplacement : IReplacementEffect<ZoneMoveIntent>
         _card = card ?? throw new ArgumentNullException(nameof(card));
     }
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
     public object? Tag => this;
 

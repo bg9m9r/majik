@@ -233,19 +233,18 @@ public static class JaceTheMindSculptorFactory
             -1,
             new[]
             {
-                Fx.Inline("Return target creature to its owner's hand", rc =>
+                Fx.Inline("Return target creature to its owner's hand", async rc =>
                 {
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Creature
                         : null)
                         ?? targetCreatureResolver?.Invoke()?.FirstOrDefault();
-                    if (target == null) return default;
+                    if (target == null) return;
                     // CR 608.2b — a creature that has left the battlefield
                     // before resolution is an illegal target; the ability does
                     // nothing to it (the loyalty cost was already paid).
-                    if (target.Zone != ZoneType.Battlefield) return default;
-                    Fx.BounceToHand(target);
-                    return default;
+                    if (target.Zone != ZoneType.Battlefield) return;
+                    await Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
                 }),
             },
             targetRequests: new[] { bounceRequest }));
@@ -270,13 +269,13 @@ public static class JaceTheMindSculptorFactory
             -12,
             new[]
             {
-                Fx.Inline("Exile target player's library; they shuffle hand into library", rc =>
+                Fx.Inline("Exile target player's library; they shuffle hand into library", async rc =>
                 {
                     var target = (rc.ChosenTargets.Count > 0 && rc.ChosenTargets[0].Count > 0
                         ? rc.ChosenTargets[0][0] as Player
                         : null)
                         ?? targetPlayerResolver?.Invoke();
-                    if (target == null) return default;
+                    if (target == null) return;
 
                     // 1. Bulk move library → exile. Snapshot first (GetCards
                     //    returns a copy, but be explicit) to avoid mutating the
@@ -288,14 +287,14 @@ public static class JaceTheMindSculptorFactory
                     var libSnapshot = target.Zones.Library.GetCards().ToList();
                     foreach (var c in libSnapshot)
                     {
-                        Hop(zones, target, c, ZoneType.Library, ZoneType.Exile);
+                        await HopAsync(zones, target, c, ZoneType.Library, ZoneType.Exile, rc).ConfigureAwait(false);
                     }
 
                     // 2. Bulk move hand → library.
                     var handSnapshot = target.Zones.Hand.GetCards().ToList();
                     foreach (var c in handSnapshot)
                     {
-                        Hop(zones, target, c, ZoneType.Hand, ZoneType.Library);
+                        await HopAsync(zones, target, c, ZoneType.Hand, ZoneType.Library, rc).ConfigureAwait(false);
                     }
 
                     // 3. Shuffle (CR 701.20a). Routes through GameRandomRegistry
@@ -303,7 +302,6 @@ public static class JaceTheMindSculptorFactory
                     //    bus is registered for the target.
                     LibraryShuffle.ShuffleLibrary(
                         target, reason: $"{CardName} -12 ultimate");
-                    return default;
                 }),
             },
             targetRequests: new[] { ultimatePlayerRequest }));
@@ -321,14 +319,14 @@ public static class JaceTheMindSculptorFactory
     /// service is registered (shape / dispatcher-test paths), preserving the
     /// exact end state without events.
     /// </summary>
-    private static void Hop(
-        ZoneService? zones, Player player, ICard card, ZoneType from, ZoneType to)
+    private static async ValueTask HopAsync(
+        ZoneService? zones, Player player, ICard card, ZoneType from, ZoneType to, ResolutionContext rc)
     {
         if (card.Zone != from) return; // defensive: snapshot drift
         if (zones != null)
         {
             // Owner-routed (CR 400.3) — these cards never change owner.
-            zones.MoveCard(card, from, to, player);
+            await zones.MoveCardAsync(card, from, to, rc, player).ConfigureAwait(false);
             return;
         }
         player.Zones.GetZone(from).RemoveCard(card);

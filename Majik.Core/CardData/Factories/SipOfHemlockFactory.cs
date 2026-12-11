@@ -95,7 +95,7 @@ public static class SipOfHemlockFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature; its controller loses 2 life",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // If the target is illegal the entire spell does
@@ -112,9 +112,9 @@ public static class SipOfHemlockFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) handled via the
                             // Destroy-reason gate in MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.Destroy);
+                                Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
 
                             // Oracle text: "Its controller loses 2 life."
                             // Applied to the creature's controller (captured

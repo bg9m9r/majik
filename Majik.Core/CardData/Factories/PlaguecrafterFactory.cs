@@ -169,26 +169,14 @@ public static class PlaguecrafterFactory
 
         // CR 101.4, 603.10a — they are sacrificed at the same time (#5344): the
         // sacrifice triggers of what leaves see every one of them.
-        using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(rc.Controller);
         foreach (var (player, pick) in chosen)
         {
-            if (pick is null) continue;
-            if (pick.Zone == ZoneType.Battlefield)
-            {
-                // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
-                // CR 701.16a — the affected player (the permanent's controller)
-                // is the sacrificing player. Publish a PermanentSacrificedEvent
-                // when a bus is supplied so aristocrat payoffs (Mayhem Devil,
-                // It That Betrays) fire; else the bare publish-nothing overload.
-                if (eventBus != null) Fx.Sacrifice(pick);
-                else Fx.Sacrifice(pick);
-            }
-            else if (pick.Zone == ZoneType.Hand)
-            {
-                player.Zones.Hand.RemoveCard(pick);
-                player.Zones.Graveyard.AddCard(pick);
-                pick.SetZone(ZoneType.Graveyard);
-            }
+            if (pick is not { Zone: ZoneType.Hand }) continue;
+            player.Zones.Hand.RemoveCard(pick);
+            player.Zones.Graveyard.AddCard(pick);
+            pick.SetZone(ZoneType.Graveyard);
         }
+        await Fx.MoveToGraveyardAsync(
+            chosen.Select(c => c.Answer).OfType<Permanent>().ToList(), ZoneMoveReason.Sacrifice, rc).ConfigureAwait(false);
     }
 }

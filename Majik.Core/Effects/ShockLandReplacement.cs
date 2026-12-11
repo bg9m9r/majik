@@ -35,6 +35,7 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
         _land = land ?? throw new ArgumentNullException(nameof(land));
     }
 
+    public ICard EntryAbilitySource => _land;
     public bool OneShot => false;
     public object? Tag => this;
 
@@ -105,7 +106,7 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
 
         // CR 119.4 deferral — refuse the auto-suicide. At low life the
         // production replacement never prompts and always enters tapped.
-        if (!Majik.Core.Rules.LifePayment.CanPay(controller, 2))
+        if (!(ctx.EntryBatch?.CanPayLife(controller, 2) ?? Majik.Core.Rules.LifePayment.CanPay(controller, 2)))
         {
             return intent with { EntersTapped = true };
         }
@@ -128,12 +129,17 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
             wantsToPay = await Majik.Core.Decisions.EffectQuestions.AsEntersAsync(
                 decisions, controller, ctx.Game, PromptText, _land.Name, ctx.Ct).ConfigureAwait(false);
         }
-        catch
+        catch when (!ctx.IsAwaitedEntry)
         {
             // Defensive: any agent fault → fall back to tapped, no payment.
             return intent with { EntersTapped = true };
         }
 
+        if (wantsToPay && ctx.EntryBatch is { } batch)
+        {
+            batch.ReserveLife(controller, 2);
+            return intent;
+        }
         return ApplyDecision(intent, controller, wantsToPay);
     }
 

@@ -236,7 +236,7 @@ public static class FlameOfAnorFactory
     private static IEffect BuildDestroyArtifactEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect("Flame of Anor — destroy target artifact", () =>
+        new Effect("Flame of Anor — destroy target artifact", async rc =>
         {
             if (p.Targets.Count <= ModeDestroyArtifact) return;
             var slot = p.Targets[ModeDestroyArtifact];
@@ -249,7 +249,7 @@ public static class FlameOfAnorFactory
 
             // CR 701.7 — Destroy. Indestructible (CR 702.12) and
             // regeneration (CR 701.15) handled by the Destroy-reason gate.
-            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 
     private static IEffect BuildDamageEffect(

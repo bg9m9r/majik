@@ -170,14 +170,14 @@ public static class EldraziSkyspawnerFactory
         // ability. tapsAsCost:false so summoning sickness / a tapped state
         // don't gate it; the additionalCostPayer sacrifices the Scion
         // (CR 701.16) inline. canActivateCheck guards a second activation once
-        // it has left the battlefield. Shared SacrificeToken helper with
+        // it has left the battlefield. Shared SacrificeSource helper with
         // Eldrazi Spawn / Treasure.
         scion.AddAbility(new ManaAbility(
             source: scion,
             controller: controller,
             manaGenerated: ManaCost.Parse("C"),
-            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
-            additionalCostPayer: _ => TokenFactory.SacrificeToken(abilitySource),
+            canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield),
+            additionalCostPayer: _ => ManaAbilityCosts.SacrificeSource(abilitySource),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
         return scion;

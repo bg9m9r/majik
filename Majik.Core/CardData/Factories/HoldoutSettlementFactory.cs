@@ -130,9 +130,9 @@ public sealed class HoldoutSettlementManaAbility : ManaAbility
             source: source,
             controller: controller,
             manaGenerated: ManaCost.Parse(colorPip),
-            canActivateCheck: () => source is Permanent p
+            canActivateCheck: ManaRead.Cost(() => source is Permanent p
                 && !p.IsTapped
-                && tapCost.CanPay(controller),
+                && tapCost.CanPay(controller)),
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Taps an untapped creature you control", OnlyTaps: true), ManaAbilityCosts.Pays(tapCost)))
     {
         ColorPip = colorPip;

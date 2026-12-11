@@ -147,7 +147,7 @@ public static class IntoTheFloodMawFactory
                 {
                     new Effect(
                         $"{CardName} — return target permanent an opponent controls to its owner's hand",
-                        () => Resolve(raw, caster, zoneService, card)),
+                        async rc => await ResolveAsync(raw, caster, zoneService, card, rc).ConfigureAwait(false)),
                 };
             });
 
@@ -185,7 +185,7 @@ public static class IntoTheFloodMawFactory
         return pool;
     }
 
-    private static void Resolve(object raw, Player? caster, ZoneService? zoneService, Card? card)
+    private static async ValueTask ResolveAsync(object raw, Player? caster, ZoneService? zoneService, Card? card, ResolutionContext rc)
     {
         // Bind target as Card (gift-mode covers all nonland permanent
         // types — Artifact / Enchantment / Planeswalker / Creature).
@@ -219,14 +219,11 @@ public static class IntoTheFloodMawFactory
         // CR 701.20 — return to owner's hand.
         if (zoneService != null)
         {
-            zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+            await zoneService.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
         }
         else
         {
-            controller.Zones.Battlefield.RemoveCard(target);
-            targetOwner.Zones.Hand.AddCard(target);
-            target.SetZone(ZoneType.Hand);
-            target.SetController(targetOwner);
+            await Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
         }
         // CR 111.7 / SBA 704.5d — if the target was a token, it briefly
         // exists in its owner's Hand and is then removed from that zone

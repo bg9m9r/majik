@@ -117,6 +117,15 @@ internal sealed class ObjectState
         };
     }
 
+    /// <summary>A copy for the same card in the same game, with its links to other objects
+    /// (CR 732.1: what it was before an action that may be undone).</summary>
+    public ObjectState CopyInPlace(Permanent? owner)
+    {
+        var copy = CopyFor(owner);
+        copy.Permanent = owner is null ? null : Permanent?.CopyInPlace(owner);
+        return copy;
+    }
+
     /// <summary>A copy for a simulated game (<paramref name="owner"/> is the
     /// copied card when it is a permanent card).</summary>
     public ObjectState CopyFor(Permanent? owner) => new()
@@ -136,7 +145,6 @@ internal sealed class ObjectState
 /// <see cref="Card"/> property of the same name.</summary>
 internal sealed class CastStamps
 {
-    public int? PendingCastX;
     public IReadOnlyList<ManaColor>? PendingCastColors;
     public IReadOnlyDictionary<ManaColor, int>? PendingCastColorCounts;
     public int TotalManaSpentThisCast;
@@ -148,7 +156,6 @@ internal sealed class CastStamps
     public bool WasCastForSurge;
     public bool HasGiftPromised;
     public bool WasCastForMadnessCost;
-    public int? MadnessCastX;
     public bool WasCast;
     public bool WasCastFromHand;
     public bool WasCastFromLibrary;

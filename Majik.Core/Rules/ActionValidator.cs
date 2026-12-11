@@ -89,11 +89,24 @@ public class ActionValidator
     /// <summary>CR 601.2e — why the spell proposed with
     /// <paramref name="announcedX"/> (0 when none is announced, CR 107.3b)
     /// can't be cast, or null.</summary>
-    internal static string? WhyCantCast(ICard card, Player player, SpellFace? face, int announcedX)
+    internal static string? WhyCantCast(
+        ICard card, Player player, SpellFace? face, int announcedX, IAlternativeCost? alternative)
     {
         using var asCast = ReadAsGiven(card, face);
-        return CheckCastRestrictionGates(card, player, announcedX)?.ErrorMessage;
+        return (CheckPermissionGate(card, player, alternative, announcedX)
+            ?? CheckCastRestrictionGates(card, player, announcedX))?.ErrorMessage;
     }
+
+    /// <summary>CR 601.2e, 202.3e: the permission the spell is cast under ("with
+    /// mana value N or less") judges it with the X announced.</summary>
+    private static ValidationResult? CheckPermissionGate(
+        ICard card, Player? player, IAlternativeCost? alternative, int announcedX) =>
+        player is not null && alternative is GraveyardCastAlternativeCost graveyard
+            && !graveyard.AllowsAnnouncement(card, player, announcedX)
+            ? ValidationResult.Invalid(
+                $"Cannot cast {card.Name}: its graveyard permission does not allow this spell (CR 601.2e).",
+                new RuleViolation("601.2e", "the permission does not allow the proposed spell"))
+            : null;
 
     private static IDisposable? ReadAsGiven(ICard card, SpellFace? face) =>
         card is Card concrete && face is not null ? concrete.ReadAsFace(face) : null;
@@ -106,9 +119,10 @@ public class ActionValidator
     {
         var least = player is null ? null : CostReduction.LeastAllowedX(card, player, alternative);
         minimumX = least ?? 0;
-        return least is not null
-            ? null
-            : CheckCastRestrictionGates(card, player, (alternative as IAlternativeCostWithX)?.X ?? 0);
+        if (least is not null) return null;
+        var declared = (alternative as IAlternativeCostWithX)?.X ?? 0;
+        return CheckPermissionGate(card, player, alternative, declared)
+            ?? CheckCastRestrictionGates(card, player, declared);
     }
 
     /// <summary>CR 117.1a / 601.3 — why a player with priority can't cast

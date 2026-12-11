@@ -128,7 +128,7 @@ public static class GhostQuarterFactory
                 var destroyedController = card.Controller ?? card.Owner;
 
                 // Destroy → owner's graveyard (CR 701.7b).
-                DestroyToOwnersGraveyard(card);
+                await DestroyToOwnersGraveyardAsync(card, ctx).ConfigureAwait(false);
 
                 if (destroyedController == null) return;
 
@@ -181,15 +181,13 @@ public static class GhostQuarterFactory
     /// Move the destroyed target <paramref name="card"/> from the
     /// battlefield to its owner's graveyard (CR 701.7b).
     /// </summary>
-    private static void DestroyToOwnersGraveyard(ICard card)
+    private static async ValueTask DestroyToOwnersGraveyardAsync(ICard card, ResolutionContext rc)
     {
         var ownerOfCard = card.Owner;
         if (ownerOfCard == null) return;
 
         var holder = card.Controller ?? ownerOfCard;
-        holder.Zones.Battlefield.RemoveCard(card);
-        ownerOfCard.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -114,9 +114,9 @@ public static class PhantasmalBearFactory
                 && ReferenceEquals(concrete.TargetObject, abilitySource));
         });
 
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName}: sacrifice it",
-            ctx =>
+            async ctx =>
             {
                 // CR 603.7c — if Phantasmal Bear has already left the
                 // battlefield (another trigger this turn already
@@ -127,8 +127,8 @@ public static class PhantasmalBearFactory
                 // CR 701.16 — sacrifice bypasses Indestructible
                 // (CR 702.12b) / regeneration (CR 701.15c). Pass the
                 // Sacrifice reason so OracleSpellBinder doesn't gate.
-                OracleSpellBinder.MoveToGraveyard(
-                    abilitySource, Majik.Core.Zones.ZoneMoveReason.Sacrifice);
+                await OracleSpellBinder.MoveToGraveyardAsync(
+                    abilitySource, Majik.Core.Zones.ZoneMoveReason.Sacrifice, ctx).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

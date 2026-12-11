@@ -93,11 +93,11 @@ public static class MindStoneFactory
         // Empty library marks the loss flag via Fx.DrawCards (CR 120.3 /
         // 704.5b) without throwing.
         // ----------------------------------------------------------------
-        var drawEffect = Effect.WithContext(
+        var drawEffect = new Effect(
             "Mind Stone: draw a card + sac self",
-            rc =>
+            async rc =>
             {
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
                 Fx.DrawCards(owner, 1);
             });
 
@@ -131,18 +131,16 @@ public static class MindStoneFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the stone, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Permanent stone, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent stone, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (stone.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(stone);
+            await Fx.SacrificeAsync(stone, rc).ConfigureAwait(false);
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(stone);
-        owner.Zones.Graveyard.AddCard(stone);
-        stone.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(stone, rc).ConfigureAwait(false);
     }
 }

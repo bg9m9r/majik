@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -30,8 +31,54 @@ public partial class ZoneService
             CopyGifts.AbandonEntry(permanent);
     }
 
+    private readonly record struct AuraChoice(Permanent Aura, Player Chooser, object[] Legal, DecisionReason Reason);
+
     private PreparedMove? Prepare(PendingMove move)
     {
+        var ready = PrepareAura(move, out var choice);
+        if (choice is not { } ask) return ready ?? RedirectUnattachedAura(move);
+        var host = ask.Reason == DecisionReason.Player
+            ? (object)ChooseHost(move.Decisions, ask.Aura, ask.Chooser, ask.Legal.Cast<Player>().ToArray(), ask.Reason)
+            : ChooseHost(move.Decisions, ask.Aura, ask.Chooser, ask.Legal.Cast<ICard>().ToArray(), ask.Reason);
+        return new(move, HeldTarget.Take(host));
+    }
+
+    private async ValueTask<PreparedMove?> PrepareAsync(PendingMove move, ResolutionContext ctx)
+    {
+        var ready = PrepareAura(move, out var choice);
+        if (choice is { } ask)
+        {
+            var decisions = ctx.DecisionsOf(ask.Chooser);
+            if (decisions is null && ask.Chooser.Game != null && ask.Legal.Length > 1)
+                ReportChoiceSkipped(ask.Aura, typeof(AuraEntry));
+            var decision = new DecisionContext(ask.Reason, $"Choose what {ask.Aura.Name} will enchant")
+            {
+                Chooser = ask.Chooser,
+                SourceName = ask.Aura.Name,
+                View = ctx.Game?.AsSeenBy(ask.Chooser),
+            };
+            object? host = ask.Legal[0];
+            if (decisions is not null)
+            {
+                host = ask.Reason == DecisionReason.Player
+                    ? await decisions.Ask(new ChooseOne<Player>(ask.Chooser, decision, ask.Legal.Cast<Player>().ToArray()), ctx.Ct).ConfigureAwait(false)
+                    : await decisions.Ask(new ChooseOne<ICard>(ask.Chooser, decision, ask.Legal.Cast<ICard>().ToArray()), ctx.Ct).ConfigureAwait(false);
+            }
+            if (host is not null) return new(move, HeldTarget.Take(host));
+        }
+        if (ready != null) return ready;
+
+        // CR 303.4g/i. A resolving Aura spell that cannot attach goes to the graveyard.
+        CopyGifts.AbandonEntry((Permanent)move.Card);
+        if (move.From != ZoneType.Stack) return null;
+        var grave = BuildIntent(move.Card, move.From, ZoneType.Graveyard, controller: null);
+        var redirect = _replacements is null ? grave : await _replacements.ApplyAsync(grave, ctx).ConfigureAwait(false);
+        return redirect is null ? null : new(move with { Intent = redirect }, null);
+    }
+
+    private static PreparedMove? PrepareAura(PendingMove move, out AuraChoice? choice)
+    {
+        choice = null;
         if (move.Intent.ToZone != ZoneType.Battlefield || move.From == ZoneType.Battlefield
             || move.Card is not Permanent aura || aura.IsFaceDown) return new(move, null);
 
@@ -65,20 +112,21 @@ public partial class ZoneService
                 };
                 var legal = candidates.Where(Legal).Where(host => instruction is not AuraEntry.Restricted limit
                     || TargetCandidateService.MatchesPhrase(host, limit.To.Description, you)).ToArray();
-                if (legal.Length != 0)
-                {
-                    var host = category is TargetCategory.Player or TargetCategory.Opponent
-                        ? (object)ChooseHost(move.Decisions, aura, you, legal.Cast<Player>().ToArray(), DecisionReason.Player)
-                        : ChooseHost(move.Decisions, aura, you, legal.Cast<ICard>().ToArray(), DecisionReason.FromPile);
-                    return new(move, HeldTarget.Take(host));
-                }
+                if (legal.Length == 1) return new(move, HeldTarget.Take(legal[0]));
+                if (legal.Length > 1)
+                    choice = new(aura, you, legal, category is TargetCategory.Player or TargetCategory.Opponent
+                        ? DecisionReason.Player : DecisionReason.FromPile);
             }
         }
 
-        // Rules 303.4g/i. Keep the old object, or abandon a proposed token entirely.
-        CopyGifts.AbandonEntry(aura);
+        return null;
+    }
+
+    private PreparedMove? RedirectUnattachedAura(PendingMove move)
+    {
+        CopyGifts.AbandonEntry((Permanent)move.Card);
         if (move.From != ZoneType.Stack) return null;
-        var grave = BuildIntent(aura, move.From, ZoneType.Graveyard, controller: null);
+        var grave = BuildIntent(move.Card, move.From, ZoneType.Graveyard, controller: null);
         var redirect = _replacements is null ? grave : _replacements.Apply(grave);
         return redirect is null ? null : new(move with { Intent = redirect }, null);
     }

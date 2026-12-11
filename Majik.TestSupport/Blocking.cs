@@ -41,9 +41,22 @@ public static class BlockingCalls
     public static void ResolveAll(this StackResolver resolver, Majik.Core.Stack.Stack stack) =>
         resolver.ResolveAllAsync(stack).Sync();
 
+    /// <summary>State-based actions look at the battlefield itself (CR 704.3).</summary>
+    public static bool CheckStateBasedActions(this StateBasedActions actions, IEnumerable<Player> players) =>
+        actions.CheckStateBasedActionsAsync(players).Sync();
+
+    /// <summary>The same, for a board set up by naming its permanents: one that no zone list holds is put
+    /// onto its controller's battlefield first.</summary>
     public static bool CheckStateBasedActions(
-        this StateBasedActions actions, IEnumerable<Player> players, IEnumerable<ICard> allCards) =>
-        actions.CheckStateBasedActionsAsync(players, allCards).Sync();
+        this StateBasedActions actions, IEnumerable<Player> players, IEnumerable<ICard> permanents)
+    {
+        var seated = players?.ToList();
+        foreach (var card in permanents ?? [])
+            if (seated is not null && card.Zone == Majik.Core.Zones.ZoneType.Battlefield
+                && !seated.Any(p => p.Zones.Battlefield.GetCards().Contains(card)))
+                (card.Controller ?? card.Owner ?? seated[0]).Zones.Battlefield.AddCard(card);
+        return actions.CheckStateBasedActionsAsync(seated!).Sync();
+    }
 
     public static bool Execute(this IStateBasedActionCheck check, SbaContext context) =>
         check.ExecuteAsync(context).Sync();

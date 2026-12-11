@@ -161,13 +161,9 @@ public static class BrainGorgersFactory
                     (player, _) => SacrificeChoice.Decision(
                         rc, player, SacrificeChoice.IsCreature, "Choose a creature to sacrifice")).ConfigureAwait(false);
 
-                var anyoneSacrificed = false;
-                foreach (var (_, pick) in sacrificed)
-                {
-                    if (pick is null || pick.Zone != ZoneType.Battlefield) continue;
-                    Fx.Sacrifice(pick);
-                    anyoneSacrificed = true;
-                }
+                var picks = sacrificed.Select(choice => choice.Answer).OfType<ICard>().Where(pick => pick.Zone == ZoneType.Battlefield).ToList();
+                await Fx.SacrificeAsync(picks, rc).ConfigureAwait(false);
+                var anyoneSacrificed = picks.Count > 0;
 
                 // CR 701.5a — "If a player does, counter Brain Gorgers." A
                 // single sacrifice suffices to counter.

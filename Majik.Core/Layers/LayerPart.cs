@@ -282,6 +282,9 @@ public sealed record CopySpec(ObjectCharacteristics Values)
     /// <summary>Rule 712.4: the starting loyalty of a visible planeswalker back face.</summary>
     internal int? BackFaceLoyalty { get; init; }
 
+    /// <summary>CR 310.4b, 707.2. A copy carries the printed number, independently of counters.</summary>
+    internal int? PrintedDefense { get; init; }
+
     /// <summary>The numbers of copied keywords ("toxic 2"), which only the legacy working set holds.</summary>
     internal ImmutableArray<(string Keyword, int Value)> KeywordValues { get; init; } =
         ImmutableArray<(string, int)>.Empty;

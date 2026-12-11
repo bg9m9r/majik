@@ -200,18 +200,12 @@ public static class WrennAndSevenFactory
     /// <summary>
     /// CR 110.4a — a permanent card is an artifact, battle, creature,
     /// enchantment, land, or planeswalker card. Instants and sorceries are
-    /// not permanent cards. (The engine's <see cref="CardType"/> enum doesn't
-    /// model Battle, so the predicate covers the five permanent types it
-    /// does.) Pure predicate exposed for tests / the live −8.
+    /// not permanent cards. Pure predicate exposed for tests / the live −8.
     /// </summary>
     public static bool IsPermanentCard(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return card.HasType(CardType.Artifact)
-            || card.HasType(CardType.Creature)
-            || card.HasType(CardType.Enchantment)
-            || card.HasType(CardType.Land)
-            || card.HasType(CardType.Planeswalker);
+        return Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
     }
 
     /// <summary>

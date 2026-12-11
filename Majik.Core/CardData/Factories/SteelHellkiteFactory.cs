@@ -172,7 +172,7 @@ public static class SteelHellkiteFactory
         // ----------------------------------------------------------------
         var sweepEffect = new Effect(
             $"{CardName}: destroy each nonland permanent with mv = X whose controller took combat damage from this creature this turn",
-            ctx =>
+            async ctx =>
             {
                 // CR 107.3 — the X chosen for this activation.
                 var x = ctx.ChosenX ?? 0;
@@ -187,8 +187,7 @@ public static class SteelHellkiteFactory
                     ? v
                     : EmptyVictims;
 
-                ResolveDestroySweep(owner, x, ctx.Game?.AllPlayers, victims);
-                return ValueTask.CompletedTask;
+                await ResolveDestroySweepAsync(owner, x, ctx.Game?.AllPlayers, victims, ctx).ConfigureAwait(false);
             });
 
         card.AddAbility(new ActivatedAbility(
@@ -231,40 +230,26 @@ public static class SteelHellkiteFactory
     }
 
     // --- {X}: destroy sweep (CR 701.7b) -----------------------------------
-    private static void ResolveDestroySweep(
+    private static async ValueTask ResolveDestroySweepAsync(
         Player owner,
         int x,
         IReadOnlyList<Player>? allPlayers,
-        IReadOnlySet<Player> combatVictims)
+        IReadOnlySet<Player> combatVictims, ResolutionContext rc)
     {
         if (combatVictims.Count == 0) return;
 
         var players = allPlayers ?? (IReadOnlyList<Player>)new[] { owner };
 
-        foreach (var p in ApnapOrdering.PlayersThisTurn(players))
-        {
-            if (p == null) continue;
-            DestroyMatchingPermanents(p, x, combatVictims);
-        }
-    }
-
-    private static void DestroyMatchingPermanents(Player p, int x, IReadOnlySet<Player> combatVictims)
-    {
-        // Snapshot — destroying changes the battlefield list.
         // "each NONLAND permanent" — a land's mana value is 0, so without this
         // filter X=0 would sweep lands too.
-        var victims = p.Zones.Battlefield.GetCards()
+        var victims = ApnapOrdering.PlayersThisTurn(players)
+            .SelectMany(p => p.Zones.Battlefield.GetCards())
             .OfType<Permanent>()
-            .Where(c => !c.HasType(CardType.Land))
-            .Where(c => c.Controller != null && combatVictims.Contains(c.Controller))
-            .Where(c => c.ManaCostValue.TotalValue == x)
+            .Where(c => !c.HasType(CardType.Land)
+                && c.Controller != null && combatVictims.Contains(c.Controller)
+                && c.ManaCostValue.TotalValue == x)
             .ToList();
-
-        foreach (var v in victims)
-        {
-            // CR 701.7, 702.12b — the destroy funnel: indestructible and
-            // regeneration apply.
-            Majik.Core.Primitives.Fx.MoveToGraveyard(v, ZoneMoveReason.Destroy);
-        }
+        // CR 701.7, 702.12b — the destroy funnel: indestructible and regeneration apply.
+        await Majik.Core.Primitives.Fx.MoveToGraveyardAsync(victims, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

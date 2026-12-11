@@ -111,9 +111,9 @@ public static class BragoKingEternalFactory
         // ----------------------------------------------------------------
         TriggeredAbility? trigger = null;
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: blink target nonland permanent you control (single-target collapse)",
-            rc => ResolveBlinkTrigger(trigger, abilitySource, owner, ResolvingGame.Zones(rc, zones)));
+            async rc => await ResolveBlinkTriggerAsync(trigger, abilitySource, owner, ResolvingGame.Zones(rc, zones), rc).ConfigureAwait(false));
 
         trigger = new TriggeredAbility(
             source: card,
@@ -148,11 +148,11 @@ public static class BragoKingEternalFactory
 
     // --- Blink resolve (CR 701.21 + CR 614) -------------------------------
 
-    private static void ResolveBlinkTrigger(
+    private static async ValueTask ResolveBlinkTriggerAsync(
         TriggeredAbility? trigger,
         Permanent card,
         Player owner,
-        ZoneService? zones)
+        ZoneService? zones, ResolutionContext rc)
     {
         var target = ResolveLegalBlinkTarget(trigger, card, owner);
         if (target == null) return;
@@ -161,9 +161,9 @@ public static class BragoKingEternalFactory
 
         // CR 701.21 — exile then CR 614 — return to battlefield under
         // owner's control in the same resolution. Mirrors Cloudshift.
-        ExileTarget(target, targetOwner, zones);
+        await ExileTargetAsync(target, targetOwner, zones, rc).ConfigureAwait(false);
         if (target.Zone != ZoneType.Exile) return;
-        ReturnTargetFromExile(target, targetOwner, zones);
+        await ReturnTargetFromExileAsync(target, targetOwner, zones, rc).ConfigureAwait(false);
     }
 
     private static Permanent? ResolveLegalBlinkTarget(
@@ -184,28 +184,17 @@ public static class BragoKingEternalFactory
         return target;
     }
 
-    private static void ExileTarget(Permanent target, Player targetOwner, ZoneService? zones)
+    private static async ValueTask ExileTargetAsync(Permanent target, Player targetOwner, ZoneService? zones, ResolutionContext rc)
     {
         if (zones != null)
         {
-            zones.MoveCard(target, ZoneType.Battlefield, ZoneType.Exile);
+            await zones.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
             return;
         }
-        targetOwner.Zones.Battlefield.RemoveCard(target);
-        targetOwner.Zones.Exile.AddCard(target);
-        target.SetZone(ZoneType.Exile);
+        await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
     }
 
-    private static void ReturnTargetFromExile(Permanent target, Player targetOwner, ZoneService? zones)
-    {
-        if (zones != null)
-        {
-            zones.MoveCard(target, ZoneType.Exile, ZoneType.Battlefield, targetOwner);
-            return;
-        }
-        targetOwner.Zones.Exile.RemoveCard(target);
-        targetOwner.Zones.Battlefield.AddCard(target);
-        target.SetZone(ZoneType.Battlefield);
-        target.SetController(targetOwner);
-    }
+    // CR 614.12: the awaited entry, so a choice made as it returns is asked.
+    private static ValueTask ReturnTargetFromExileAsync(Permanent target, Player targetOwner, ZoneService? zones, ResolutionContext rc) =>
+        ZoneService.PutOntoBattlefieldAsync(target, targetOwner, rc, zones);
 }

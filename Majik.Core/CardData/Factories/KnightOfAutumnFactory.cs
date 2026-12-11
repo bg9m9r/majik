@@ -164,7 +164,7 @@ public static class KnightOfAutumnFactory
                         break;
 
                     case ModeDestroy:
-                        ExecuteDestroy(abilitySource, ctx.You(abilitySource), etbTrigger);
+                        await ExecuteDestroyAsync(abilitySource, ctx.You(abilitySource), etbTrigger, ctx).ConfigureAwait(false);
                         break;
 
                     case ModeGainLife:
@@ -280,7 +280,7 @@ public static class KnightOfAutumnFactory
     /// destroying. Identical destroy body to
     /// <see cref="ReclamationSageFactory"/>.
     /// </summary>
-    private static void ExecuteDestroy(Permanent card, Player you, TriggeredAbility etb)
+    private static async ValueTask ExecuteDestroyAsync(Permanent card, Player you, TriggeredAbility etb, ResolutionContext rc)
     {
         Permanent? picked = null;
 
@@ -308,7 +308,7 @@ public static class KnightOfAutumnFactory
 
         // CR 701.7 — destroy. Indestructible (CR 702.12) cancels; an active
         // regeneration shield (CR 701.15) is consumed.
-        OracleSpellBinder.MoveToGraveyard(picked, ZoneMoveReason.Destroy);
+        await OracleSpellBinder.MoveToGraveyardAsync(picked, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 
     /// <summary>

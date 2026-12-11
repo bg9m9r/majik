@@ -113,9 +113,9 @@ public static class AcidicSlimeFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: destroy target artifact, enchantment, or land",
-            rc => ResolveDestroy(rc.You(abilitySource), etb));
+            async rc => await ResolveDestroyAsync(rc.You(abilitySource), etb, rc).ConfigureAwait(false));
 
         etb = new TriggeredAbility(
             source: card,
@@ -168,7 +168,7 @@ public static class AcidicSlimeFactory
     /// still a legal artifact / enchantment / land on the battlefield
     /// (CR 608.2b) before destroying (CR 701.7).
     /// </summary>
-    private static void ResolveDestroy(Player you, TriggeredAbility? etb)
+    private static async ValueTask ResolveDestroyAsync(Player you, TriggeredAbility? etb, ResolutionContext rc)
     {
         Permanent? picked = null;
 
@@ -195,6 +195,6 @@ public static class AcidicSlimeFactory
 
         // CR 701.7 — destroy. Indestructible (CR 702.12) cancels; active
         // regeneration shield (CR 701.15) is consumed.
-        OracleSpellBinder.MoveToGraveyard(picked, ZoneMoveReason.Destroy);
+        await OracleSpellBinder.MoveToGraveyardAsync(picked, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

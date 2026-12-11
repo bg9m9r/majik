@@ -56,7 +56,6 @@ public static class MoxJasperFactory
             PrintedManaCost,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: null);
-        Permanent abilitySource = mox;
         mox.SetOwner(owner);
         mox.SetController(owner);
 
@@ -73,28 +72,10 @@ public static class MoxJasperFactory
                 source: mox,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !abilitySource.IsTapped && ControlsDragon(abilitySource)));
+                canActivateCheck: ManaRead.ControlsSubtype(mox, CardSubtype.Dragon)));
         }
 
         return mox;
     }
 
-    /// <summary>
-    /// True if <paramref name="mox"/>'s controller controls at least one
-    /// permanent with the Dragon subtype (CR 205.3m). Scoped to the
-    /// controller's battlefield — opponent Dragons do not count
-    /// ("you control", CR 109.5).
-    /// </summary>
-    private static bool ControlsDragon(Permanent mox)
-    {
-        var controller = mox.Controller;
-        if (controller == null) return false;
-
-        foreach (var card in controller.Zones.Battlefield.GetCards())
-        {
-            if (card.HasSubtype(CardSubtype.Dragon)) return true;
-        }
-
-        return false;
-    }
 }

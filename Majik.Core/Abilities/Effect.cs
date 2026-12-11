@@ -64,15 +64,19 @@ public class Effect : IEffect
 
     public ValueTask ExecuteAsync(ResolutionContext ctx)
     {
-        if (_asyncBody != null)
-        {
-            return _asyncBody(ctx);
-        }
+        // An exception of a synchronous body surfaces synchronously.
+        var running = ValueTask.CompletedTask;
+        if (_asyncBody != null) running = _asyncBody(ctx);
+        else _syncAction!();
 
-        // Legacy sync body — run it and complete synchronously. Exceptions
-        // surface synchronously through the returned (already-faulted) task.
-        _syncAction!();
-        return ValueTask.CompletedTask;
+        // CR 610.3 - what a departure of this instruction returns is back before the next one.
+        return running.IsCompletedSuccessfully ? ctx.AwaitReturnsAsync() : ThenReturnsAsync(running, ctx);
+    }
+
+    private static async ValueTask ThenReturnsAsync(ValueTask running, ResolutionContext ctx)
+    {
+        await running.ConfigureAwait(false);
+        await ctx.AwaitReturnsAsync().ConfigureAwait(false);
     }
 
     /// <summary>

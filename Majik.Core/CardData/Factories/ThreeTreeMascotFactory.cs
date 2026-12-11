@@ -120,7 +120,7 @@ public static class ThreeTreeMascotFactory
                 source: card,
                 controller: owner,
                 manaGenerated: mana,
-                canActivateCheck: static () => true,
+                canActivateCheck: ManaRead.Cost(static () => true),
                 // The ability pays the declared {1} from the pool and refuses
                 // without it (#4492).
                 additionalCostPayer: ManaAbilityCosts.PayMana(oneGeneric),

@@ -234,7 +234,7 @@ public static class KozileksCommandFactory
         Func<object, object> resolver) =>
         Fx.Inline(
             $"{CardName}: exile target creature with mana value {x} or less",
-            () =>
+            async rc =>
             {
                 if (p.Targets.Count <= ModeExileCreature) return;
                 var slot = p.Targets[ModeExileCreature];
@@ -248,7 +248,7 @@ public static class KozileksCommandFactory
 
                 // CR 701.20 — exile (not "destroy"); Indestructible does not
                 // protect against exile.
-                Fx.MoveToExile(creature);
+                await Fx.MoveToExileAsync(creature, rc).ConfigureAwait(false);
             });
 
     private static IEffect BuildExileGraveyardEffect(
@@ -257,7 +257,7 @@ public static class KozileksCommandFactory
         Func<object, object> resolver) =>
         Fx.Inline(
             $"{CardName}: exile up to {x} target card(s) from graveyards",
-            () =>
+            async rc =>
             {
                 if (x <= 0) return;
                 if (p.Targets.Count <= ModeExileGraveyard) return;
@@ -265,6 +265,7 @@ public static class KozileksCommandFactory
                 if (slot.Count == 0) return;
 
                 var exiled = 0;
+                var leaving = new List<ICard>();
                 foreach (var token in slot)
                 {
                     if (exiled >= x) break; // "up to X"
@@ -272,8 +273,9 @@ public static class KozileksCommandFactory
                     // CR 608.2b — only cards still in a graveyard at
                     // resolution are exiled.
                     if (card.Zone != ZoneType.Graveyard) continue;
-                    Fx.MoveToExile(card);
+                    leaving.Add(card);
                     exiled++;
                 }
+                await Fx.MoveToExileAsync(leaving, rc).ConfigureAwait(false);
             });
 }

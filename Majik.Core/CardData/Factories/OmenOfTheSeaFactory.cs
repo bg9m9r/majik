@@ -160,7 +160,7 @@ public static class OmenOfTheSeaFactory
             async ctx =>
             {
                 // Sacrifice payment stub: move Battlefield → Graveyard.
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
 
                 // CR 701.22 — Scry 2.
                 await ScryAction.RunAsync(ctx.You(abilitySource), ScryAmount, ctx).ConfigureAwait(false);
@@ -187,7 +187,7 @@ public static class OmenOfTheSeaFactory
     /// Move <paramref name="card"/> from the battlefield to its owner's
     /// graveyard. Idempotent — no-op if already off the battlefield.
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
 
@@ -197,12 +197,10 @@ public static class OmenOfTheSeaFactory
         // closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(card);
+            await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(card);
-        owner.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

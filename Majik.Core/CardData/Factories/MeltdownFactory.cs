@@ -93,7 +93,7 @@ public static class MeltdownFactory
         {
             new Effect(
                 $"{CardName}: destroy each artifact with mv ≤ {x}.",
-                () =>
+                async rc =>
                 {
                     // Snapshot every battlefield up front — MoveToGraveyard
                     // mutates the source zone in place. HashSet dedupe so
@@ -112,13 +112,15 @@ public static class MeltdownFactory
                         }
                     }
 
+                    var leaving = new List<ICard>();
                     foreach (var v in victims)
                     {
                         // CR 701.7 — destroy. Indestructible (CR 702.12) /
                         // regeneration (CR 701.15) handled in
                         // MoveToGraveyard via the Destroy-reason gate.
-                        OracleSpellBinder.MoveToGraveyard(v, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                        leaving.Add(v);
                     }
+                    await OracleSpellBinder.MoveToGraveyardAsync(leaving, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }),
         };
     }

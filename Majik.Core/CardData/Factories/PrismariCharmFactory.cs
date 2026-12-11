@@ -215,14 +215,10 @@ public static class PrismariCharmFactory
             foreach (var token in slot)
             {
                 var resolved = resolver(token);
-                if (!IsLegalAnyTarget(resolved)) continue;
+                if (!Majik.Core.Targeting.DamageTargeting.IsAnyTarget(resolved)) continue;
                 Fx.DealDamageAny(resolved, DamagePerTarget);
             }
         });
-
-    /// <summary>"Any target" — Player / Creature / Planeswalker.</summary>
-    private static bool IsLegalAnyTarget(object live) =>
-        live is Player || live is Creature || live is Permanent walker && walker.IsEffectivePlaneswalker();
 
     // -----------------------------------------------------------------------
     // Mode 2: return target nonland permanent to its owner's hand
@@ -232,7 +228,7 @@ public static class PrismariCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         ZoneService? zoneService) =>
-        Effect.WithContext("Prismari Charm — return target nonland permanent to its owner's hand", rc =>
+        new Effect("Prismari Charm — return target nonland permanent to its owner's hand", async rc =>
         {
             var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
             if (p.Targets.Count <= ModeBounce) return;
@@ -255,14 +251,11 @@ public static class PrismariCharmFactory
             // CR 701.10 — return to owner's hand.
             if (zoneServiceInPlay != null)
             {
-                zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                await zoneServiceInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
             }
             else
             {
-                controller.Zones.Battlefield.RemoveCard(target);
-                targetOwner.Zones.Hand.AddCard(target);
-                target.SetZone(ZoneType.Hand);
-                target.SetController(targetOwner);
+                await Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
             }
         });
 }

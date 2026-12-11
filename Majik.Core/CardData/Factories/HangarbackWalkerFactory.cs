@@ -37,7 +37,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="Card.ManaCostValue.HasX"/> reports true.
 /// - <b>ETB +1/+1 counters trigger (CR 603.6a / CR 122.1g)</b>: on
 ///   entering the battlefield, places X +1/+1 counters on Hangarback.
-///   X is read from <see cref="Card.PendingCastX"/>, stamped by
+///   X is read from cast X, stamped by
 ///   <see cref="Majik.Core.Game.SpellCastFlow"/> at cast time right
 ///   after the caster's <c>ChooseXAsync</c>. The stamp is consumed
 ///   (cleared) so a later non-cast battlefield entry (blink, copy)
@@ -177,8 +177,8 @@ public static class HangarbackWalkerFactory
         // EntersWithCountersReplacement. On the production deck-build
         // (DeckCardBuilder APPROACH B) the binder runs in OverlayAdditiveBinders
         // against the live ReplacementBus, matches Hangarback's oracle text
-        // ("enters with X +1/+1 counters on it"), reads the chosen X off
-        // Card.PendingCastX (stamped by SpellCastFlow after ChooseXAsync), and
+        // ("enters with X +1/+1 counters on it"), reads the resolving
+        // spell's X off the move (CR 107.3m), and
         // stamps ZoneMoveIntent.PlusOneCountersOnEnter so the permanent enters
         // WITH the counters (no transient 0/0 window). Hardened Scales /
         // Doubling Season compose on that same ETB intent channel (CR 614).

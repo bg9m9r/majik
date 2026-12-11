@@ -28,11 +28,12 @@ namespace Majik.Core.Tests.Zones;
 [Trait("Category", "Guard")]
 public sealed class SimultaneousMoveGuardTests
 {
-    private static readonly Regex LoopHeader = new(@"^\s*(?:await\s+)?(?:foreach|for)\s*\(");
+    // Not a loop over the printed lines of a text: each builds an ability of its own.
+    private static readonly Regex LoopHeader = new(@"^\s*(?:await\s+)?(?:foreach\s*\((?!Match\s)|for\s*\()");
 
     private static readonly Regex Move = new(
-        @"\b(?:MoveCard|MoveCardTo|MoveCardAsync|MoveCardToAsync|MoveToGraveyard|MoveToExile|BounceToHand|ExileFaceDown"
-        + @"|Sacrifice|SacrificeIfYouControl|PutOntoBattlefieldTapped|PutOntoBattlefieldAsync)\s*\(");
+        @"\b(?:MoveCard|MoveCardTo|MoveToGraveyard|MoveToExile|MoveToLibrary|BounceToHand|ReturnToOwnersHand|ExileFaceDown"
+        + @"|Sacrifice|SacrificeIfYouControl|PutOntoBattlefieldTapped|PutOntoBattlefield)(?:Async)?\s*\(");
 
     private static readonly Regex Together = new(@"\b(?:Simultaneously(?:In)?|MoveCardsTo(?:Async)?)\s*\(");
 
@@ -95,6 +96,8 @@ public sealed class SimultaneousMoveGuardTests
         ];
 
         CountIn(outside).Should().Be(1);
+        CountIn([.. outside.Select(line => line.Replace("OracleSpellBinder.MoveToGraveyard(c, reason)", "await Fx.SacrificeAsync(c, rc)"))])
+            .Should().Be(1, "the awaited form moves one card too (#5516)");
         CountIn(inside).Should().Be(0);
     }
 

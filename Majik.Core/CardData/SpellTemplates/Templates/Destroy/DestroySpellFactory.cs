@@ -23,10 +23,10 @@ internal static class DestroySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("destroy creature", () =>
+            return new IEffect[] { new Effect("destroy creature", async rc =>
             {
                 // CR 205.1b / 613.1d — a creature by current type (#4348).
-                if (CurrentTypes.IsCreature(target)) OracleSpellBinder.MoveToGraveyard((Permanent)target, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                if (CurrentTypes.IsCreature(target)) await OracleSpellBinder.MoveToGraveyardAsync((Permanent)target, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             }) };
         });
 
@@ -52,7 +52,7 @@ internal static class DestroySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("destroy tapped creature", () =>
+            return new IEffect[] { new Effect("destroy tapped creature", async rc =>
             {
                 // CR 608.2b — resolution-time legality re-check via the SAME
                 // declarative filter the gatherer used (still a tapped creature
@@ -60,7 +60,7 @@ internal static class DestroySpellFactory
                 if (Majik.Core.CardData.Definitions.TargetFilters.Matches("tapped_creature", target)
                     && target is ICard card)
                 {
-                    OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                    await OracleSpellBinder.MoveToGraveyardAsync(card, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }
             }) };
         });
@@ -76,12 +76,12 @@ internal static class DestroySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect($"destroy if cmc<={maxCmc}", () =>
+            return new IEffect[] { new Effect($"destroy if cmc<={maxCmc}", async rc =>
             {
                 if (target is Permanent crt && crt.IsEffectivelyCreature()) // CR 205.1b / 613.1d (#4348)
                 {
                     var cmc = crt.ManaCostValue.TotalValue;
-                    if (cmc <= maxCmc) OracleSpellBinder.MoveToGraveyard(crt, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                    if (cmc <= maxCmc) await OracleSpellBinder.MoveToGraveyardAsync(crt, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }
             }) };
         });
@@ -109,10 +109,10 @@ internal static class DestroySpellFactory
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect($"destroy {label[7..]}", () =>
+                return new IEffect[] { new Effect($"destroy {label[7..]}", async rc =>
                 {
                     if (target is ICard card && Fits(card))
-                        OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                        await OracleSpellBinder.MoveToGraveyardAsync(card, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                 }) };
             });
     }
@@ -135,21 +135,12 @@ internal static class DestroySpellFactory
             var targets = p.Targets[0]
                 .Select(t => resolver(t))
                 .ToList();
-            return new IEffect[] { new Effect($"destroy up to {maxN} artifact/enchantment", () =>
-            {
+            return new IEffect[] { new Effect($"destroy up to {maxN} artifact/enchantment", rc =>
                 // CR 701.7, 603.10a — the targets are destroyed at the same time (#5293).
-                using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(
-                    targets.OfType<ICard>().Select(static c => c.Owner).OfType<Majik.Core.Players.Player>());
-                foreach (var resolved in targets)
-                {
-                    if (resolved is ICard card
-                        && (card.HasType(CardType.Artifact)
-                            || card.HasType(CardType.Enchantment)))
-                    {
-                        OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Destroy);
-                    }
-                }
-            }) };
+                OracleSpellBinder.MoveToGraveyardAsync(
+                    targets.OfType<ICard>()
+                        .Where(card => card.HasType(CardType.Artifact) || card.HasType(CardType.Enchantment)).ToList(),
+                    Majik.Core.Zones.ZoneMoveReason.Destroy, rc)) };
         });
 
     // Wrath-style sweep (CR 701.7) — destroys every creature on the
@@ -169,15 +160,10 @@ internal static class DestroySpellFactory
         return new(
             Modes: Array.Empty<string>(), HasVariableX: false,
             TargetRequests: Array.Empty<TargetRequest>(),
-            EffectFactory: p => new IEffect[] { Effect.WithContext($"destroy all {named.Text}", ctx =>
-            {
+            EffectFactory: p => new IEffect[] { new Effect($"destroy all {named.Text}", ctx =>
                 // CR 701.7, 603.10a — they are destroyed at the same time (#5293).
-                using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(caster);
-                foreach (var c in named.Select(caster, p, ctx.Game?.TurnState))
-                {
-                    OracleSpellBinder.MoveToGraveyard(c, reason);
-                }
-            }) })
+                OracleSpellBinder.MoveToGraveyardAsync(
+                    named.Select(caster, p, ctx.Game?.TurnState).ToList<ICard>(), reason, ctx)) })
         {
             // #4318 — a wrath with no creature to destroy.
             WouldChangeSomething = probe => named.NamesAnyCreature(probe),
@@ -195,18 +181,13 @@ internal static class DestroySpellFactory
         bool cantBeRegenerated = false) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: p => new IEffect[] { Effect.WithContext($"destroy all {who.Text}", ctx =>
-        {
-            var reason = cantBeRegenerated
-                ? Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration
-                : Majik.Core.Zones.ZoneMoveReason.Destroy;
+        EffectFactory: p => new IEffect[] { new Effect($"destroy all {who.Text}", ctx =>
             // CR 701.7, 603.10a — they are destroyed at the same time (#5293).
-            using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(caster);
-            foreach (var c in who.SelectPermanents(caster, p, ctx.Game?.TurnState))
-            {
-                OracleSpellBinder.MoveToGraveyard(c, reason);
-            }
-        }) })
+            OracleSpellBinder.MoveToGraveyardAsync(
+                who.SelectPermanents(caster, p, ctx.Game?.TurnState).ToList<ICard>(),
+                cantBeRegenerated
+                    ? Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration
+                    : Majik.Core.Zones.ZoneMoveReason.Destroy, ctx)) })
     {
         // #4318 — nothing the text names is on the battlefield.
         WouldChangeSomething = probe => who.NamesAnyPermanent(probe),
@@ -220,16 +201,11 @@ internal static class DestroySpellFactory
         string label) => new(
         Modes: Array.Empty<string>(), HasVariableX: false,
         TargetRequests: Array.Empty<TargetRequest>(),
-        EffectFactory: p => new IEffect[] { new Effect($"destroy all {label}", () =>
-        {
-            var snap = EveryBattlefield.Permanents(caster, p).Where(predicate).ToList();
+        EffectFactory: p => new IEffect[] { new Effect($"destroy all {label}", rc =>
             // CR 701.7, 603.10a — they are destroyed at the same time (#5293).
-            using var together = Majik.Core.Services.ZoneService.SimultaneouslyIn(caster);
-            foreach (var c in snap)
-            {
-                OracleSpellBinder.MoveToGraveyard(c, Majik.Core.Zones.ZoneMoveReason.Destroy);
-            }
-        }) });
+            OracleSpellBinder.MoveToGraveyardAsync(
+                EveryBattlefield.Permanents(caster, p).Where(predicate).ToList<ICard>(),
+                Majik.Core.Zones.ZoneMoveReason.Destroy, rc)) });
 
     /// <summary>
     /// "Destroy target nonblack creature", "Destroy target creature or
@@ -246,9 +222,9 @@ internal static class DestroySpellFactory
         EffectFactory: p =>
         {
             var target = resolver(p.Targets[0][0]);
-            return new IEffect[] { new Effect("destroy target", () =>
+            return new IEffect[] { new Effect("destroy target", async rc =>
             {
-                if (target is ICard card && filter(card)) OracleSpellBinder.MoveToGraveyard(card, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                if (target is ICard card && filter(card)) await OracleSpellBinder.MoveToGraveyardAsync(card, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             }) };
         });
 }

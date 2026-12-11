@@ -45,21 +45,10 @@ public sealed class PutTargetSecondFromTopTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { new Effect("to library 2nd from top", () =>
+                return new IEffect[] { new Effect("to library 2nd from top", async rc =>
                 {
                     if (target is not ICard card) return;
-                    var owner = card.Owner;
-                    if (owner == null) return;
-                    switch (card.Zone)
-                    {
-                        case Majik.Core.Zones.ZoneType.Battlefield: owner.Zones.Battlefield.RemoveCard(card); break;
-                        case Majik.Core.Zones.ZoneType.Graveyard:   owner.Zones.Graveyard.RemoveCard(card); break;
-                        case Majik.Core.Zones.ZoneType.Hand:        owner.Zones.Hand.RemoveCard(card); break;
-                    }
-                    var libSize = owner.Zones.Library.GetCards().Count();
-                    var insertIdx = libSize >= 1 ? 1 : libSize;
-                    owner.Zones.Library.InsertCardAt(insertIdx, card);
-                    card.SetZone(Majik.Core.Zones.ZoneType.Library);
+                    await Majik.Core.Primitives.Fx.MoveToLibraryAsync(card, rc, index: 1).ConfigureAwait(false);
                 }) };
             });
     }

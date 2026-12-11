@@ -194,6 +194,50 @@ public class SpellCastFlowCostsTests
     // (template-bound "As an additional cost to cast this spell, …")
     // -----------------------------------------------------------------
 
+    private sealed class CannotBePaidAfterAll(Action paying) : IAdditionalCost, IRemovesPermanentCost
+    {
+        public string Description => "cannot be paid after all";
+        public bool CanPay(Player caster) => true;
+        public bool Pay(Player caster)
+        {
+            paying();
+            return false;
+        }
+    }
+
+    /// <summary>#5516, CR 601.2h, 732.1 — the creature is sacrificed, then the next cost turns
+    /// out not to be payable: the creature is back as the object it was (CR 400.7), with its
+    /// counters and Equipment, the spell is in hand and nothing triggers.</summary>
+    [Fact]
+    public async Task ACostThatFailsAfterASacrifice_GivesTheCreatureBack()
+    {
+        _game.Place(_bob, "Blood Artist");
+        var bear = _game.Place(_alice, new Creature("Bear", "1G", 2, 2));
+        bear.Counters.Add(Majik.Core.Counters.CounterType.PlusOnePlusOne, 2);
+        ((Permanent)_game.Place(_alice, "Swiftfoot Boots")).AttachTo(bear);
+        var spell = _game.Place(_alice, new Sorcery("Stub Spell", "B"), ZoneType.Hand);
+        _game.AddMana(_alice, "B");
+        var agent = new ScriptedAgent();
+        agent.QueueMana(PaymentAnswer.Proposed);
+        ZoneType? whenItFails = null;
+        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
+        var def = new SpellDefinition(
+            Modes: System.Array.Empty<string>(), HasVariableX: false,
+            TargetRequests: System.Array.Empty<TargetRequest>(),
+            EffectFactory: _ => System.Array.Empty<IEffect>(),
+            AdditionalCosts: [new SacrificeACreatureAdditionalCost(), new CannotBePaidAfterAll(() => whenItFails = bear.Zone)]);
+        string State() => StateFingerprint.Of([_alice, _bob], _stack, _game.Services.Triggers.PendingCount);
+        var (before, same) = (State(), bear.Ref);
+
+        var act = async () => await _flow.CastAsync(_alice, spell, def, agent, ctx);
+
+        await act.Should().ThrowAsync<System.InvalidOperationException>().WithMessage("*cannot be paid after all*");
+        whenItFails.Should().Be(ZoneType.Graveyard, "the sacrifice was paid first");
+        State().Should().Be(before);
+        bear.Ref.Should().Be(same);
+        bear.GetEffectivePower().Should().Be(4);
+    }
+
     [Fact]
     public async Task DefinitionAdditionalCost_PaidAlongsideCallerCosts()
     {

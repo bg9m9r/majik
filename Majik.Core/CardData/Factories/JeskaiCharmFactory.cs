@@ -213,7 +213,7 @@ public static class JeskaiCharmFactory
     private static IEffect BuildTopLibraryEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — put target creature on top of its owner's library", () =>
+        new Effect($"{CardName} — put target creature on top of its owner's library", async rc =>
         {
             if (p.Targets.Count <= ModeTopLibrary) return;
             var slot = p.Targets[ModeTopLibrary];
@@ -226,12 +226,8 @@ public static class JeskaiCharmFactory
 
             // CR 109.5 — "its owner's library" (NOT the controller's). The
             // creature leaves the battlefield and is placed on TOP of its
-            // owner's library. Library index 0 is the top, so InsertCardAt(0)
-            // lands it on top — sibling of BantCharmFactory's bottom mode.
-            var owner = target.Owner;
-            if (owner == null) return;
-            owner.Zones.Battlefield.RemoveCard(target);
-            owner.Zones.Library.InsertCardAt(0, target);
+            // owner's library.
+            await Fx.MoveToLibraryAsync(target, rc, index: 0).ConfigureAwait(false);
         });
 
     // -----------------------------------------------------------------------

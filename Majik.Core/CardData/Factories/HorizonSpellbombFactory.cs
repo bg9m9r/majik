@@ -140,11 +140,11 @@ public static class HorizonSpellbombFactory
         // ----------------------------------------------------------------
         var tutorEffect = new Effect(
             $"{CardName}: search a basic land -> hand, then shuffle + sac self",
-            ctx =>
+            async ctx =>
             {
                 var controller = abilitySource.Controller ?? owner;
-                SacrificeSelf(abilitySource, owner);
-                return TutorOneBasicToHandAsync(controller, ctx);
+                await SacrificeSelfAsync(abilitySource, owner, ctx).ConfigureAwait(false);
+                await TutorOneBasicToHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
         var tutorAbility = new ActivatedAbility(
@@ -257,11 +257,9 @@ public static class HorizonSpellbombFactory
     /// <see cref="AetherSpellbombFactory"/> — the generic
     /// <see cref="AdditionalCost.Pay"/> sacrifice path is a stub.
     /// </summary>
-    private static void SacrificeSelf(Permanent spellbomb, Player owner)
+    private static async ValueTask SacrificeSelfAsync(Permanent spellbomb, Player owner, ResolutionContext rc)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
-        owner.Zones.Battlefield.RemoveCard(spellbomb);
-        owner.Zones.Graveyard.AddCard(spellbomb);
-        spellbomb.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(spellbomb, rc).ConfigureAwait(false);
     }
 }

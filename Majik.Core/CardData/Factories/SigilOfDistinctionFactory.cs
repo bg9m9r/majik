@@ -96,30 +96,9 @@ public static class SigilOfDistinctionFactory
     /// <see cref="ContinuousEffectsService"/>.
     /// </summary>
     public static Artifact Create(Player owner)
-        => Create(owner, continuousEffects: null, xValueProvider: null, triggers: null);
+        => Create(owner, continuousEffects: null);
 
-    /// <summary>
-    /// Constructs Sigil of Distinction with optional continuous-effects wiring
-    /// (the +N/+N boost). Convenience overload used by boost-focused tests;
-    /// the ETB-counter trigger is left unwired and X defaults to 0.
-    /// </summary>
     public static Artifact Create(Player owner, ContinuousEffectsService? continuousEffects)
-        => Create(owner, continuousEffects, xValueProvider: null, triggers: null);
-
-    /// <summary>
-    /// Constructs Sigil of Distinction with optional runtime services. When
-    /// <paramref name="continuousEffects"/> is supplied the +N/+N boost
-    /// (Layer 7c, N = charge counters on the Sigil) is registered against it.
-    /// The X charge counters it enters with are not built here: they are the
-    /// enters replacement EntersWithCountersBinder registers in a real game
-    /// (#4050), so <paramref name="xValueProvider"/> and
-    /// <paramref name="triggers"/> are unused.
-    /// </summary>
-    public static Artifact Create(
-        Player owner,
-        ContinuousEffectsService? continuousEffects,
-        Func<int>? xValueProvider,
-        TriggerManager? triggers)
     {
         ArgumentNullException.ThrowIfNull(owner);
 

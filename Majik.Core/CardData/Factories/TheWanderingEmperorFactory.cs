@@ -172,25 +172,20 @@ public static class TheWanderingEmperorFactory
         // -- −2: Exile target tapped creature. You gain 2 life. --------------
         // CR 606 + CR 701.21 (exile) + CR 701.27 (tapped) + CR 119.3 (life
         // gain). v1 deterministic first-legal pick from the supplied resolver.
-        emperor.AddAbility(TargetedLoyalty.Create(emperor, Minus2Loyalty,
+        emperor.AddAbility(TargetedLoyalty.CreateAsync(emperor, Minus2Loyalty,
             LoyaltyTarget.TappedCreature("Exile target tapped creature. You gain 2 life", BotIntent.Removal),
-            (_, targets) =>
+            async (rc, targets) =>
             {
                 var controller = source.Controller ?? owner;
                 if (targets[0] is Permanent p)
                 {
-                    // Raw-zone, owner-routed exile (same posture as Nahiri).
-                    var holder = p.Controller ?? p.Owner;
-                    holder?.Zones.Battlefield.RemoveCard(p);
-                    var exileOwner = p.Owner ?? owner;
-                    exileOwner.Zones.Exile.AddCard(p);
-                    p.SetZone(ZoneType.Exile);
+                    await Fx.MoveToExileAsync(p, rc).ConfigureAwait(false);
                 }
 
                 // "You gain 2 life." — CR 119.3.
                 Fx.GainLife(controller, 2);
             },
-            () => targetResolver?.Invoke()));
+            legacyTargets: () => targetResolver?.Invoke()));
         return emperor;
     }
 }

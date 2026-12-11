@@ -162,11 +162,12 @@ public static class VivienReidFactory
         // regeneration (CR 701.15c).
         // #3919 — the target is chosen as the ability is activated (CR
         // 602.2b); the resolver is the legacy direct-activation fallback.
-        vivien.AddAbility(TargetedLoyalty.Create(vivien, Minus3Loyalty,
+        vivien.AddAbility(TargetedLoyalty.CreateAsync(vivien, Minus3Loyalty,
             LoyaltyTarget.Permanent("Destroy target artifact, enchantment, or creature with flying", BotIntent.Removal,
                 (p, _) => IsDestroyTarget(p)),
-            (_, targets) => OracleSpellBinder.MoveToGraveyard((Permanent)targets[0], ZoneMoveReason.Destroy),
-            () => targetResolver?.Invoke()));
+            (rc, targets) => targets.Count == 0 ? ValueTask.CompletedTask
+                : OracleSpellBinder.MoveToGraveyardAsync((Permanent)targets[0], ZoneMoveReason.Destroy, rc),
+            legacyTargets: () => targetResolver?.Invoke()));
 
         // -- −8: You get an emblem with "Creatures you control get +2/+2 and
         //    have vigilance, trample, and indestructible." -------------------

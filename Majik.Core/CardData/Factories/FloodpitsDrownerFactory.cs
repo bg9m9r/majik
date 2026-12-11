@@ -182,11 +182,11 @@ public static class FloodpitsDrownerFactory
         // real ability is the only sound re-home.
         var shuffleEffect = new Effect(
             "Floodpits Drowner — shuffle this and target stunned creature into owners' libraries",
-            ctx =>
+            async ctx =>
             {
-                if (ctx.ChosenTargets.Count == 0) return ValueTask.CompletedTask;
-                if (ctx.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask;
-                if (ctx.ChosenTargets[0][0] is not Permanent target) return ValueTask.CompletedTask;
+                if (ctx.ChosenTargets.Count == 0) return;
+                if (ctx.ChosenTargets[0].Count == 0) return;
+                if (ctx.ChosenTargets[0][0] is not Permanent target) return;
 
                 // The re-homed bearer under Agatha (ctx.Source), else this card.
                 var self = (ctx.Source as Permanent) ?? card;
@@ -196,7 +196,7 @@ public static class FloodpitsDrownerFactory
                 var targetLegal = target.Zone == ZoneType.Battlefield
                                   && target.HasType(CardType.Creature)
                                   && target.Counters.Count(CounterType.Stun) > 0;
-                if (!targetLegal) return ValueTask.CompletedTask;
+                if (!targetLegal) return;
 
                 // CR 701.19 — both cards go to THEIR OWNERS' libraries, then
                 // those libraries are shuffled. (The self permanent may already
@@ -204,11 +204,10 @@ public static class FloodpitsDrownerFactory
                 // it. Don't double-shuffle if self IS the chosen target.)
                 if (self.Zone == ZoneType.Battlefield && !ReferenceEquals(self, target))
                 {
-                    ShuffleIntoOwnersLibrary(self);
+                    // One instruction: both are shuffled in at the same time.
+                    await ShuffleIntoOwnersLibrariesAsync([self, target], ctx).ConfigureAwait(false);
                 }
-                ShuffleIntoOwnersLibrary(target);
-
-                return ValueTask.CompletedTask;
+                else await ShuffleIntoOwnersLibrariesAsync([target], ctx).ConfigureAwait(false);
             });
 
         return new ActivatedAbility(
@@ -237,24 +236,13 @@ public static class FloodpitsDrownerFactory
     }
 
     /// <summary>
-    /// CR 701.19 — move <paramref name="permanent"/> from its current zone to
-    /// its OWNER's library, then shuffle that library.
-    /// <see cref="IZone"/> exposes no central shuffle hook yet, so mirror
-    /// <see cref="EnduranceFactory"/>'s "remove all → Fisher-Yates → re-add"
-    /// helper. The observable contract — the card lands in its owner's library,
-    /// off the battlefield — is preserved.
+    /// CR 701.19 — move <paramref name="permanents"/> to their OWNERS' libraries as one
+    /// event, then shuffle each of those libraries once.
     /// </summary>
-    private static void ShuffleIntoOwnersLibrary(Permanent permanent)
+    private static async ValueTask ShuffleIntoOwnersLibrariesAsync(IReadOnlyList<ICard> permanents, ResolutionContext ctx)
     {
-        var cardOwner = permanent.Owner;
-        if (cardOwner == null) return;
-
-        var controller = permanent.Controller;
-        controller?.Zones.Battlefield.RemoveCard(permanent);
-
-        cardOwner.Zones.Library.AddCard(permanent);
-
-        ShuffleLibrary(cardOwner);
+        await Fx.MoveToLibraryAsync(permanents, ctx).ConfigureAwait(false);
+        foreach (var owner in permanents.Select(p => p.Owner).OfType<Player>().Distinct()) ShuffleLibrary(owner);
     }
 
     /// <summary>
