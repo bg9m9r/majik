@@ -286,7 +286,7 @@ rule	status	mechanism	owner
 113.6n	not started		
 113.6p	not started		
 113.7	proved in a game	CardDefRuntime; OracleActivatedAbilityBinder; StackEntry; ...	
-113.7a	proved in a game	EffectContext; TriggerManager; TriggeredAbility; ...	
+113.7a	proved in a game	TriggerManager; TriggeredAbility; EffectContext; ...	
 113.8	proved in a game	GrantedAbility; AbilityGrant; CardDefRuntime	
 113.9	not started		
 113.10	implemented	TriggerManager	
@@ -2222,7 +2222,7 @@ rule	status	mechanism	owner
 702.134a	tested only		
 702.134b	not started		
 702.134c	not started		
-702.135	tested only		
+702.135	not started		
 702.135a	not started		
 702.135b	not started		
 702.136	not started		

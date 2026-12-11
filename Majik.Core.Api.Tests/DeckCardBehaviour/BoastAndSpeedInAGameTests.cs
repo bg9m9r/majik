@@ -248,7 +248,7 @@ public sealed class BoastAndSpeedInAGameTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ForkResolvesAMaxSpeedTriggerAfterTheGrantHasEnded(bool onStack)
+    public async Task AMaxSpeedFiringSurvivesTheEndOfTheGrant(bool onStack)
     {
         using var game = new TestGame();
         var source = game.Place(game.Alice, new Creature("Trigger bearer", "", 1, 2));
@@ -260,16 +260,27 @@ public sealed class BoastAndSpeedInAGameTests
         game.Services.Triggers.PendingCount.Should().Be(1);
         if (onStack) game.Services.Triggers.PutPendingTriggersOnStack(game.Alice);
         SpeedRules.Change(game.Alice, -1);
+        source.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
 
-        var fork = Majik.Core.Simulation.SandboxGame.From(game.Players, new Majik.Core.Random.GameRandom(1),
-            _ => new ScriptedAgent(), game.Services.Stack, game.Services.TurnState);
-        using (fork.Game.EnterScope())
+        // #5533 covers reconstructing card abilities already on the stack.
+        if (!onStack)
         {
-            var alice = fork.State.PlayerFor(game.Alice);
-            fork.Game.Services.Triggers.PutPendingTriggersOnStack(alice);
-            fork.Game.Services.Stack.GetAll().Count().Should().Be(1);
-            await fork.Game.Services.Resolver.ResolveTopAsync(fork.Game.Services.Stack);
-            ((Creature)fork.State.CardMap[source.InstanceId]).GetEffectivePower().Should().Be(3);
+            var fork = Majik.Core.Simulation.SandboxGame.From(game.Players, new Majik.Core.Random.GameRandom(1),
+                _ => new ScriptedAgent(), game.Services.Stack, game.Services.TurnState);
+            using (fork.Game.EnterScope())
+            {
+                var alice = fork.State.PlayerFor(game.Alice);
+                var copiedSource = (Creature)fork.State.CardMap[source.InstanceId];
+                copiedSource.Abilities.OfType<TriggeredAbility>().Should().BeEmpty();
+                fork.Game.Services.Triggers.PutPendingTriggersOnStack(alice);
+                var firing = fork.Game.Services.Stack.GetAll().Should().ContainSingle().Which
+                    .Should().BeOfType<TriggeredAbility>().Which;
+                firing.Controller.Should().BeSameAs(alice);
+                firing.Source.Should().BeSameAs(copiedSource);
+                firing.SourceObject.Should().Be(source.Ref);
+                await fork.Game.Services.Resolver.ResolveTopAsync(fork.Game.Services.Stack);
+                copiedSource.GetEffectivePower().Should().Be(3);
+            }
         }
         source.GetEffectivePower().Should().Be(1);
         await game.ResolveAsync();

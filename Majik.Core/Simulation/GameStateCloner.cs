@@ -34,7 +34,8 @@ public static class GameStateCloner
     /// it and their behaviour reaches its services only.
     ///
     /// <para><b>Stack cloning scope:</b> spells keep their targets and announced X
-    /// and carry no effects. Activated and triggered abilities are omitted (#5533).</para>
+    /// and carry no effects. Inherent rules triggers carry their firing. Card abilities
+    /// already on the stack need reconstruction (#5533).</para>
     ///
     /// <para><b>TurnState Guid keys:</b> <see cref="Player.Id"/> is NOT preserved
     /// by <see cref="Player.CloneEmpty"/> (the clone gets a fresh Guid); therefore

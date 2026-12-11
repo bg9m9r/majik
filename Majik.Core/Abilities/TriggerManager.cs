@@ -101,10 +101,16 @@ public class TriggerManager
 
     public int PendingCount => _pending.Count;
 
-    /// <summary>Carry unresolved rules triggers in their original order, without firing again.</summary>
-    internal void CarryWaitingRulesTriggersFrom(TriggerManager source, Func<TriggeredAbility, TriggeredAbility> rebind) =>
-        _pending.AddRange(source._pending.OfType<TriggeredAbility>()
-            .Where(waiting => waiting.Condition is ICopiableRulesTrigger).Select(rebind));
+    /// <summary>Carry supported firings in their original order, without firing again.</summary>
+    internal void CarryWaitingTriggersFrom(TriggerManager source, Func<TriggeredAbility, TriggeredAbility> rebind)
+    {
+        // CR 113.7a, 603.3 — a queued firing is independent of the grant that
+        // produced it. Rebind the firing itself, even if its source has lost the ability.
+        foreach (var waiting in source._pending)
+            if (waiting is TriggeredAbility firing
+                && (firing.Condition is ICopiableRulesTrigger || firing.GrantedByConditionalSelfGrant))
+                _pending.Add(rebind(firing));
+    }
 
     // CR 704.5v, 714.4. Pending firings count before they are placed on the stack.
     internal bool HasUnresolvedAbility(ObjectRef source, Func<TriggeredAbility, bool>? filter = null)

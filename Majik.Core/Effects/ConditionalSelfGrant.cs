@@ -22,6 +22,7 @@ internal sealed class ConditionalSelfGrant(IAbility ability, Func<Permanent, boo
         // Its current bearer must still have it when it is used.
         if (child is ActivatedAbility activation) activation.RequiresAttachment = true;
         if (child is ManaAbility mana) mana.RequiresAttachment = true;
+        if (child is TriggeredAbility trigger) trigger.GrantedByConditionalSelfGrant = true;
         return child;
     }
 

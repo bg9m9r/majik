@@ -172,18 +172,18 @@ public static class GameBuilder
             if (player.Speed > 0) Keywords.SpeedRules.RegisterTrigger(player, services.Triggers);
         // CR 903.9b — the copy's own, over its own Commander state.
         CommanderReturnReplacement.Register(game);
-        if (source is not null) CarryRulesTriggers(source, services, state);
+        if (source is not null) CarryTriggers(source, services, state);
         return (game, state);
     }
 
-    // CR 704.5v, 702.179d — a rules trigger still pending or on the stack must resolve in the copy.
+    // CR 704.5v, 702.179d — rules triggers can be copied whether waiting or on the stack.
     // A method of its own: a closure over the cloner's state in BuildCopy would be shared with the
     // lambda the copy's services keep, and would hand the copy the source game's objects.
-    private static void CarryRulesTriggers(Game source, GameServices services, ClonedGame state)
+    private static void CarryTriggers(Game source, GameServices services, ClonedGame state)
     {
         TriggeredAbility Copied(TriggeredAbility live) => (TriggeredAbility)state.Rebinder.Rebind(live)!;
         services.Stack.CarryRulesTriggersFrom(source.Services.Stack, Copied);
-        services.Triggers.CarryWaitingRulesTriggersFrom(source.Services.Triggers, Copied);
+        services.Triggers.CarryWaitingTriggersFrom(source.Services.Triggers, Copied);
     }
 
     /// <summary>

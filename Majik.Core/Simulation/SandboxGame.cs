@@ -39,7 +39,9 @@ namespace Majik.Core.Simulation;
 ///   <item>
 ///     <description>
 ///       Siege defeat and speed triggers keep their pending or stacked firing in the copy.
-///       Other activated and triggered abilities still need a reconstruction path.
+///       Firings from conditional self-grants also carry over while waiting for the stack.
+///       The fork omits other pending card triggers. Card abilities already on the stack
+///       need reconstruction (#5533).
 ///       Cloned spells keep their announced X and carry no effects (#5533).
 ///     </description>
 ///   </item>
