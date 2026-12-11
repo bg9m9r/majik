@@ -32,7 +32,7 @@ public class ObjectStateClassificationTests
     private static readonly string[] TheCard =
     [
         "Card.InstanceId", "Card.PrintedBuild", "Card._legacyPrint", "Card.Owner", "Card._controller", "Card.PrintedName",
-        "Card._abilities", "Card._abilitiesView", "Card._nextTriggerSlot", "Card._frontFaceAbilities", "Card._backFaceAbilities", "Card._sectionAbilities", "Card._maxSpeedAbilities",
+        "Card._abilities", "Card._abilitiesView", "Card._nextTriggerSlot", "Card._frontFaceAbilities", "Card._backFaceAbilities", "Card._sectionAbilities", "Card._selfGrants",
         "Card._backFaceLoyaltyAbilities", "Card._pendingBehaviour", "Card._battlefieldRegistrations",
         "Card._cardTypes", "Card._cardTypesView", "Card._supertypes", "Card._supertypesView",
         "Card._subtypes", "Card._subtypesView", "Card._offBattlefieldTypes", "Card._offBattlefieldSubtypes",
@@ -132,7 +132,7 @@ public class ObjectStateClassificationTests
     // ---- PermanentState itself ------------------------------------------
 
     /// <summary>Written only on the record of an object that has left.</summary>
-    private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp", "LeftAtClassLevel", "LeftAtMaxSpeed", "GrantedTriggers", "LostAbilities"];
+    private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp", "LeftAtClassLevel", "GrantedTriggers", "LostAbilities"];
 
     /// <summary>Links and collections, checked by name below.</summary>
     private static readonly string[] Links = ["Host", "EnchantOnly", "PlayerHost", "Counters", "AttachmentList"];
