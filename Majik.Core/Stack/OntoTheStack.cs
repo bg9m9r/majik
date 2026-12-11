@@ -32,7 +32,7 @@ internal static class OntoTheStack
     /// targets it holds: a triggered ability (CR 603.3) or a copy (CR 707.10),
     /// which is announced as nothing else.
     /// </summary>
-    internal static ActivatedAbility CopyActivation(Stack stack, ActivatedAbility original, Players.Player controller, IEventBus? events)
+    internal static StackActivation CopyActivation(Stack stack, StackActivation original, Players.Player controller, IEventBus? events)
     {
         if (!stack.GetAll().Contains(original))
             throw new InvalidOperationException("Only an activated ability on the stack can be copied.");

@@ -15,6 +15,9 @@ public sealed class SpellManaValueScanTests
     [Fact]
     public void AnnouncedXCannotBeWrittenToACardOrPrintedAbility()
     {
+        typeof(Majik.Core.Abilities.ActivatedAbility).GetProperty("ChosenX",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic).Should().BeNull(
+            "a printed ability cannot own or expose an activation choice");
         var core = CoreRoot();
         var offenders = Directory.EnumerateFiles(core, "*.cs", SearchOption.AllDirectories)
             .Where(file => !Path.GetRelativePath(core, file).StartsWith("obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)

@@ -36,25 +36,13 @@ internal sealed class BecomeCast : ICastStage
         var additional = proposal.Additional;
         var targets = proposal.Targets;
 
-        var chosen = new ChosenSpellParams(
-            proposal.Modes.Count > 0 ? proposal.Modes[0] : (int?)null, proposal.X, targets, proposal.Plan,
-            context.Game.AllPlayers,
-            ModeIndexes: definition.IsMultiMode && proposal.Modes.Count > 0 ? proposal.Modes : null,
-            AdditionalCostPayments: additional.Count > 0 ? additional : null,
-            DamageDivision: proposal.Division,
-            Caster: caster);
-        // Built after the costs are paid: an effect coupled to a sacrifice
-        // (Eldritch Evolution) reads what was paid.
-        var effects = ApplySpliceRiders(definition.EffectFactory(chosen), additional, caster);
-
         // The zone change of a card cast from elsewhere than the hand (ProposeTheSpell).
         if (proposal.From != ZoneType.Hand)
         {
             context.Zones.MoveCard(card, card.Zone, ZoneType.Stack, controller: caster);
         }
 
-        var spell = new Spells.Spell(card, caster,
-            effects: AppendCleanupEffects(effects, card, caster, alternative, additional))
+        var spell = new Spells.Spell(card, caster)
         {
             ChosenX = proposal.X,
         };
@@ -67,6 +55,24 @@ internal sealed class BecomeCast : ICastStage
         // CR 707.10 — kept so a copy can be given new targets.
         if (definition.TargetRequests is { Count: > 0 } requests) spell.RetargetRequests = requests.ToArray();
 
+        // CR 115.7 / 608.2b / 707.10 — the original, a retarget and a copy
+        // build effects from the spell that owns the targets and X. Additional
+        // costs have been paid, so their records are available to each build.
+        var modes = proposal.Modes;
+        var plan = proposal.Plan;
+        var players = context.Game.AllPlayers;
+        var division = proposal.Division;
+        spell.SetCastTargets(targets, (owner, slots) =>
+        {
+            var chosen = new ChosenSpellParams(
+                modes.Count > 0 ? modes[0] : null, owner.ChosenX, slots, plan, players,
+                ModeIndexes: definition.IsMultiMode && modes.Count > 0 ? modes : null,
+                AdditionalCostPayments: additional.Count > 0 ? additional : null,
+                DamageDivision: division, Caster: owner.Controller);
+            var effects = ApplySpliceRiders(definition.EffectFactory(chosen), additional, owner.Controller);
+            return owner.IsCopy ? effects : AppendCleanupEffects(effects, card, owner.Controller, alternative, additional);
+        });
+
         // CR 702.33 / 702.32a — a multikicker paid zero times leaves the spell un-kicked.
         var kicked = additional.OfType<KickerAdditionalCost>().Any()
             || additional.OfType<MultikickerAdditionalCost>().Any(m => m.Times > 0);
@@ -74,18 +80,6 @@ internal sealed class BecomeCast : ICastStage
             spell, card, caster, alternative, proposal.Total!.ManaToPay, kicked, proposal.GiftRecipient, proposal.From);
         // CR 702.27a — buyback paid: to hand as it resolves (SpellStackExit).
         spell.ReturnToHandOnResolution = additional.OfType<BuybackAdditionalCost>().Any();
-
-        // CR 115.7 / 608.2b — the announced targets are the spell's current
-        // targets, and its effects are rebuilt when they change; a copy
-        // (CR 707.10) rebuilds without the card's clean-ups.
-        spell.SetCastTargets(targets, (slots, controller, forCopy) =>
-        {
-            var rebuilt = ApplySpliceRiders(
-                definition.EffectFactory(chosen with { Targets = slots, Caster = controller }), additional, controller);
-            return forCopy
-                ? rebuilt
-                : AppendCleanupEffects(rebuilt, card, caster, alternative, additional);
-        });
 
         // CR 903.8 — a cast from the command zone counts once the spell is cast,
         // whether or not it then resolves. A reversed proposal never gets here.

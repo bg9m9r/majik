@@ -47,7 +47,7 @@ public sealed class ActivationInAGameTests : IDisposable
 
         (await _game.ActivateAsync(Alice, ability, Bob)).Should().BeTrue();
 
-        var onStack = Stack.Top.Should().BeOfType<ActivatedAbility>().Subject;
+        var onStack = Stack.Top.Should().BeOfType<StackActivation>().Subject;
         onStack.Should().NotBeSameAs(ability, "CR 602.2a — an object of its own");
         onStack.Effects.Should().Equal(effect);
         onStack.TargetRequests.Should().Equal(request);
@@ -102,8 +102,7 @@ public sealed class ActivationInAGameTests : IDisposable
 
         (await _game.ActivateAsync(Alice, ability)).Should().BeTrue();
 
-        ability.ChosenX.Should().BeNull("the printed ability is reusable");
-        ((ActivatedAbility)Stack.Top!).ChosenX.Should().Be(3);
+        ((StackActivation)Stack.Top!).ChosenX.Should().Be(3);
         Alice.ManaPool.IsEmpty.Should().BeTrue("{1} and {3} for X");
     }
 
@@ -116,7 +115,7 @@ public sealed class ActivationInAGameTests : IDisposable
         // No X queued: asking for one would throw.
         (await _game.ActivateAsync(Alice, ability)).Should().BeTrue();
 
-        ability.ChosenX.Should().BeNull();
+        ((StackActivation)Stack.Top!).ChosenX.Should().BeNull();
     }
 
     [Fact]

@@ -10,7 +10,7 @@ using Majik.Core.Targeting;
 namespace Majik.Core.Abilities;
 
 /// <summary>
-/// Represents an activated ability on the stack.
+/// An activated ability and its rules text. Each activation creates a separate stack object.
 /// </summary>
 public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 {
@@ -221,9 +221,6 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// collection.
     /// </summary>
     public IReadOnlyList<IReadOnlyList<object>> ChosenTargets => _held.Chosen;
-
-    /// <summary>The X announced for this activation on the stack (CR 602.2b).</summary>
-    public int? ChosenX { get; internal init; }
 
     internal int MinimumX { get; init; }
 
@@ -513,12 +510,12 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
         };
 
     /// <summary>CR 707.10 — a copy has the original activation's choices and effects.</summary>
-    internal ActivatedAbility CopyOnStack(Player controller)
+    internal StackActivation CopyOnStack(Player controller)
     {
-        var copy = new ActivatedAbility(Source, controller, Targets, effects: Effects,
+        var copy = new StackActivation(Source, controller, Targets, effects: Effects,
             targetRequests: TargetRequests, damageDivision: DamageDivision)
         {
-            ChosenX = ChosenX,
+            ChosenX = (this as StackActivation)?.ChosenX,
             ActivatedFromId = ActivatedFromId,
             SourceObject = SourceObject,
             SourceTransformsWhenActivated = SourceTransformsWhenActivated,
@@ -530,23 +527,6 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
             RaisedLoyaltyAsCost = RaisedLoyaltyAsCost,
             _held = _held,
             _chosenDamageDivision = _chosenDamageDivision,
-        };
-        return copy;
-    }
-
-    // Simulation stack entries carry choices and identity. As with simulated
-    // spells, do not carry effect closures that refer to live game objects.
-    internal ActivatedAbility SimulatedOnStack(object source, Player controller, IReadOnlyList<IReadOnlyList<object>> targets)
-    {
-        var copy = new ActivatedAbility(source, controller, Game.Activating.ActivationProposal.Wrapped(targets))
-        {
-            Id = Id,
-            ChosenX = ChosenX,
-            ActivatedFromId = ActivatedFromId,
-            SourceObject = SourceObject,
-            Label = Label,
-            KeywordName = KeywordName,
-            _held = HeldTargets.Take(targets),
         };
         return copy;
     }
@@ -586,7 +566,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// illegal it does not resolve; otherwise it acts on the legal ones only.
     /// </summary>
     private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game) =>
-        TargetEvaluator.Recheck(TargetRequests, _held, game, new TargetChooser(Controller, Source, X: ChosenX ?? 0));
+        TargetEvaluator.Recheck(TargetRequests, _held, game, new TargetChooser(Controller, Source, X: (this as StackActivation)?.ChosenX ?? 0));
 
     /// <summary>
     /// CR 601.2d / CR 119.4 — record the per-target damage division announced by
@@ -623,7 +603,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
         // context (CR 113.7) rather than capturing a specific permanent.
         var rc = ResolutionContext.For(
             Controller, agent, game, _held.Chosen, ct, source: Source as Cards.Permanent,
-            chosenX: ChosenX)
+            chosenX: (this as StackActivation)?.ChosenX)
             with
             {
                 // CR 601.2d / CR 119.4 — thread the agent-announced per-target
@@ -669,4 +649,17 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
 
         _resolutionState = ResolutionState.Resolved(DateTime.UtcNow);
     }
+}
+
+/// <summary>CR 602.2a–b. The ability put on the stack has its own announcement choices.</summary>
+internal sealed class StackActivation(
+    object source, Player controller, IEnumerable<ITarget>? targets = null,
+    IEnumerable<ICost>? costs = null, IEnumerable<IEffect>? effects = null,
+    IEnumerable<TargetRequest>? targetRequests = null, bool sorcerySpeed = false,
+    Func<bool>? canActivateCheck = null, Func<GameContext, bool>? canActivateCheckCtx = null,
+    DamageDivisionSpec? damageDivision = null)
+    : ActivatedAbility(source, controller, targets, costs, effects, targetRequests, sorcerySpeed,
+        canActivateCheck, canActivateCheckCtx: canActivateCheckCtx, damageDivision: damageDivision)
+{
+    public int? ChosenX { get; init; }
 }

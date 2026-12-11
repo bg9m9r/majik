@@ -206,13 +206,14 @@ public sealed class BotChoosesXForPermanentsTests
         chalices.Should().OnlyContain(x => x.X >= 1, "Soldier tokens are not spells cast; X = 0 would lock nothing");
     }
 
-    /// <summary>Engineered Explosives' sunburst counts nothing yet (#4048), so
-    /// paying X buys nothing: the bot casts it with X = 0.</summary>
-    [Fact]
-    public async Task EngineeredExplosives_IsCastWithXZero_WhileItsXDoesNothing()
+    /// <summary>Sunburst counts colors spent. Wastes cannot buy a charge counter.</summary>
+    [Theory]
+    [InlineData("Wastes", false)]
+    [InlineData("Mountain", true)]
+    public async Task EngineeredExplosives_PaysPositiveXOnlyWithColoredMana(string land, bool colored)
     {
         var (facade, recorder) = Table(3,
-            Deck(("Wastes", 24), ("Engineered Explosives", 16)),
+            Deck((land, 24), ("Engineered Explosives", 16)),
             Deck(("Forest", 20), ("Grizzly Bears", 20)));
 
         using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -221,6 +222,7 @@ public sealed class BotChoosesXForPermanentsTests
 
         var explosives = recorder.Xs.Where(x => x.Card == "Engineered Explosives").ToList();
         explosives.Should().NotBeEmpty();
-        explosives.Should().OnlyContain(x => x.X == 0);
+        if (colored) explosives.Should().Contain(x => x.X > 0);
+        else explosives.Should().OnlyContain(x => x.X == 0);
     }
 }

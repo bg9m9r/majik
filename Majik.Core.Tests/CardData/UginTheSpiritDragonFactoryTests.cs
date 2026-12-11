@@ -344,7 +344,7 @@ public class UginTheSpiritDragonFactoryTests
     private static void ActivateVariableWithContext(LoyaltyAbility ability, int x, Player controller, params Player[] players)
     {
         ability.PayLoyaltyCost(x);
-        var activation = new ActivatedAbility(ability.Source, controller, effects: ability.Effects) { ChosenX = x };
+        var activation = new StackActivation(ability.Source, controller, effects: ability.Effects) { ChosenX = x };
         Majik.Core.Tests.Helpers.ContextResolve.Resolve(activation, controller, players);
     }
 

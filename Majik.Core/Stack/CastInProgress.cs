@@ -24,6 +24,9 @@ public sealed class CastInProgress
     public Player Caster { get; }
     public Guid Id { get; }
 
+    /// <summary>Display value after X has been announced (CR 601.2b, 202.3e).</summary>
+    internal int? AnnouncedManaValue { get; set; }
+
     /// <summary>Target slots chosen so far (CR 601.2c), in announcement order.</summary>
     public IReadOnlyList<IReadOnlyList<object>> Targets { get; internal set; } = Array.Empty<IReadOnlyList<object>>();
 }

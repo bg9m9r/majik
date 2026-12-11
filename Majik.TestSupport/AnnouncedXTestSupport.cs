@@ -12,7 +12,7 @@ public static class AnnouncedXTestSupport
 {
     public static ActivatedAbility WithAnnouncedX(this ActivatedAbility ability, int x)
     {
-        var activation = new ActivatedAbility(ability.Source, ability.Controller, ability.Targets,
+        var activation = new StackActivation(ability.Source, ability.Controller, ability.Targets,
             ability.Costs, ability.Effects, ability.TargetRequests)
         {
             ChosenX = x,

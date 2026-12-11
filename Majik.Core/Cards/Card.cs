@@ -2830,6 +2830,9 @@ public partial class Card : ICard
             throw new ArgumentNullException(nameof(ability));
         }
 
+        if (ability is StackActivation)
+            throw new ArgumentException("An activation on the stack cannot be attached to a card.", nameof(ability));
+
         if (_pendingBehaviour is not null) MaterializeBehaviour();
         _abilities.Add(ability);
         // CR 613 — the layer pipeline seeds chars.Keywords from this card's

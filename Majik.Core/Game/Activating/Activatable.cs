@@ -115,7 +115,7 @@ internal abstract class Activatable
             // CR 602.2a — the object on the stack has the same effects, targets
             // and riders as the ability activated. A new field of
             // ActivatedAbility is mirrored here, or the stack object is a stub.
-            var onStack = new ActivatedAbility(
+            var onStack = new StackActivation(
                 source: ability.Source,
                 controller: proposal.Activator,
                 targets: ActivationProposal.Wrapped(proposal.Targets),
@@ -186,7 +186,7 @@ internal abstract class Activatable
 
         public override ActivatedAbility ToStackObject(ActivationProposal proposal)
         {
-            var onStack = new ActivatedAbility(
+            var onStack = new StackActivation(
                 source: ability.Source,
                 controller: proposal.Activator,
                 targets: ActivationProposal.Wrapped(proposal.Targets),

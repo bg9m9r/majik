@@ -286,12 +286,10 @@ public class Stack
     /// (InstanceId → cloned ICard) and <paramref name="playerMap"/> (original
     /// Player → cloned Player) to redirect source-card and target references.
     ///
-    /// Spells and activations with announced X retain their stack identity and
-    /// choices. The simulation omits live effect closures and other abilities
-    /// whose closures cannot be safely remapped.
+    /// Spells retain their identity, targets and announced X. The simulation
+    /// omits spell effects and all activated and triggered abilities (#5533).
     ///
-    /// LIFO order is preserved: the object that was on top of <paramref name="src"/>
-    /// is also on top of the returned stack.
+    /// The spells keep their relative stack order.
     /// </summary>
     internal static Stack CloneFrom(
         Stack src,
@@ -315,17 +313,6 @@ public class Stack
         // bottom ends up at the bottom and the original top ends up on top.
         foreach (var obj in src.GetAll())
         {
-            if (obj is ActivatedAbility { ChosenX: not null } activation)
-            {
-                var mappedController = playerMap.GetValueOrDefault(activation.Controller, activation.Controller);
-                var mappedTargets = activation.ChosenTargets.Select(slot =>
-                    (IReadOnlyList<object>)slot.Select(raw => RemapRawTarget(raw, Copied, playerMap, spells, Own)).ToArray()).ToArray();
-                var mapped = activation.SimulatedOnStack(Own(activation.Source), mappedController, mappedTargets);
-                spells[activation] = mapped;
-                clone._objects.Push(mapped);
-                clone._entryIds.Push(mapped.Id);
-                continue;
-            }
             if (obj is not Majik.Core.Spells.Spell spell)
             {
                 // Activated/triggered abilities carry captured closures over
@@ -353,7 +340,11 @@ public class Stack
             var clonedSpell = new Majik.Core.Spells.Spell(
                 card: clonedCard,
                 controller: clonedController,
-                targets: remappedTargets) { ChosenX = spell.ChosenX };
+                targets: remappedTargets)
+            {
+                ChosenX = spell.ChosenX,
+                CopiedManaValueBasis = spell.CopiedManaValueBasis,
+            };
 
             clonedSpell.SourceObject = spell.SourceObject;
 

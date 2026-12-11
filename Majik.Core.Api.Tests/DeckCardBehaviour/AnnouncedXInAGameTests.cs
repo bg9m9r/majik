@@ -312,10 +312,103 @@ public sealed class AnnouncedXInAGameTests
         game.SetAgent(game.Alice, new HeuristicBotAgent());
 
         (await game.ActivateAsync(game.Alice, Ability(land))).Should().BeTrue();
-        ((ActivatedAbility)game.Services.Stack.Top!).ChosenX.Should().Be(2);
+        ((StackActivation)game.Services.Stack.Top!).ChosenX.Should().Be(2);
         await game.ResolveAsync();
 
         CardNames.Of(land).Should().NotContain("The Mycosynth Gardens");
+    }
+
+    [Fact]
+    public async Task BeingCastShowsAnnouncedManaValueAtTargetAndPaymentPrompts()
+    {
+        var table = LiveTable.Create(
+            new Seat(Hand: ["Repeal"], Battlefield: ["Island", "Island", "Island"]),
+            new Seat(Battlefield: ["Grizzly Bears"]));
+        table.XAnswer = 2;
+        var repeal = table.In(table.Alice, ZoneType.Hand, "Repeal");
+        table.PreferTargets.Add(table.In(table.Bob, ZoneType.Battlefield, "Grizzly Bears").InstanceId);
+        var seen = new Dictionary<string, int?>();
+        table.Observe = prompt =>
+        {
+            foreach (var kind in prompt.ExpectedKinds.Where(k => k is "ChooseTargetsCommand" or "ChooseManaCommand"))
+                if (table.Facade.GetStateFor(table.Alice.Id)!.Stack.LastOrDefault() is { IsBeingCast: true } entry)
+                    seen[kind] = entry.Card?.ManaValue;
+        };
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(repeal)), maxTurns: 1);
+        table.Problems.Should().BeEmpty();
+        seen.Should().BeEquivalentTo(new Dictionary<string, int?> { ["ChooseTargetsCommand"] = 3, ["ChooseManaCommand"] = 3 });
+    }
+
+    [Theory]
+    [InlineData("Crime // Punishment", Definitions.FaceSelection.Back, 2, 4)]
+    [InlineData("Brazen Borrower", Definitions.FaceSelection.Back, null, 2)]
+    [InlineData("Valki, God of Lies", Definitions.FaceSelection.Back, null, 7)]
+    [InlineData("Wear // Tear", Definitions.FaceSelection.Both, null, 3)]
+    public void CopiedManaValueKeepsTheSelectedFaces(string name, Definitions.FaceSelection selection, int? x, int expected)
+    {
+        using var game = new TestGame();
+        game.Game.ObserveCard = (c, zone) => CardObservation.Capture(game.Game, c, zone);
+        var card = game.Place(game.Alice, name, ZoneType.Stack);
+        var faces = new Definitions.SelectedFaces(card.PrintedDefinition!, selection);
+        card.SetCastFace(faces.AsSpellFace());
+        var original = new StackSpell(card, game.Alice) { ChosenX = x };
+        Rules.SpellManaValue.Of(original).Should().Be(expected);
+        var stack = game.Services.Stack;
+        SpellCopier.PushCopyOfTopSpell(stack, original);
+        var copy = (StackSpell)stack.Top!;
+
+        game.Services.Zones.MoveCard(card, ZoneType.Stack, ZoneType.Graveyard);
+        // A fused card outside the stack also has both halves. Recast one half
+        // to distinguish the copy's two halves from its source card's new face.
+        if (selection == Definitions.FaceSelection.Both)
+        {
+            game.Services.Zones.MoveCard(card, ZoneType.Graveyard, ZoneType.Stack);
+            card.SetCastFace((faces with { Selection = Definitions.FaceSelection.Front }).AsSpellFace());
+        }
+
+        SpellCopier.PushCopyOfTopSpell(stack, copy);
+        foreach (var spell in stack.GetAll().Cast<StackSpell>())
+        {
+            spell.ChosenX.Should().Be(x);
+            Rules.SpellManaValue.Of(spell).Should().Be(expected);
+            var snapshot = StateSnapshotter.SnapshotStackObjectCore(spell, game.Alice);
+            snapshot.Card!.ManaValue.Should().Be(expected);
+            snapshot.Description.Should().Be(faces.AsSpellFace().Name);
+        }
+        var simulated = Majik.Core.Simulation.GameStateCloner.Clone(game.Players, stack);
+        var simulatedCopy = (StackSpell)simulated.Stack!.Top!;
+        simulatedCopy.ChosenX.Should().Be(x);
+        Rules.SpellManaValue.Of(simulatedCopy).Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task EarthquakeBuildsEffectsFromTheSpellWhoseTargetsAreBeingBuilt()
+    {
+        using var game = new TestGame();
+        var quake = game.Place(game.Alice, "Earthquake", ZoneType.Hand);
+        game.AddMana(game.Alice, "2R");
+        game.Script(game.Alice).QueueX(2);
+        (await game.CastAsync(game.Alice, quake)).Should().BeTrue();
+        var original = (StackSpell)game.Services.Stack.Top!;
+        original.ChosenX.Should().Be(2);
+        // Exercise the rebuild with a different owner's X so the two inputs are distinguishable.
+        var rebuilt = new StackSpell(quake, game.Alice) { ChosenX = 4, IsCopy = true };
+        rebuilt.CopyTargetsFrom(original);
+        await rebuilt.ResolveAsync(game.Script(game.Alice), game.Context());
+        game.Alice.LifeTotal.Should().Be(16);
+        game.Bob.LifeTotal.Should().Be(16);
+    }
+
+    [Fact]
+    public async Task SimulationOmitsActivationsEvenWhenTheyAnnouncedX()
+    {
+        using var game = new TestGame();
+        var land = game.Place(game.Alice, "Treasure Vault");
+        game.AddMana(game.Alice, "4");
+        game.Script(game.Alice).QueueX(2);
+        (await game.ActivateAsync(game.Alice, Ability(land))).Should().BeTrue();
+        var simulation = Majik.Core.Simulation.GameStateCloner.Clone(game.Players, game.Services.Stack);
+        simulation.Stack!.IsEmpty.Should().BeTrue();
     }
 
     [Fact]
@@ -327,9 +420,9 @@ public sealed class AnnouncedXInAGameTests
         game.AddMana(game.Alice, "2RG");
         game.Script(game.Alice).QueueX(2);
         (await game.ActivateAsync(game.Alice, Ability(land), bear)).Should().BeTrue();
-        var activation = (ActivatedAbility)game.Services.Stack.Top!;
-        var simulation = Majik.Core.Simulation.GameStateCloner.Clone(game.Players, game.Services.Stack);
-        ((ActivatedAbility)simulation.Stack!.Top!).ChosenX.Should().Be(2);
+        var activation = (StackActivation)game.Services.Stack.Top!;
+        var snapshot = StateSnapshotter.SnapshotStackObjectCore(activation, game.Alice);
+        snapshot.ChosenX.Should().Be(2);
 
         var copy = Majik.Core.Stack.OntoTheStack.CopyActivation(game.Services.Stack, activation, game.Alice, game.Services.EventBus);
         copy.ChosenX.Should().Be(2);

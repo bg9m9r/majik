@@ -58,6 +58,14 @@ internal static class XCastRule
     {
         if (XDoesNothing(ctx, self, card)) return 0;
         var largest = LargestAffordableX(ctx, self, card);
+        // CR 702.44a. Paying more colorless mana cannot add a sunburst counter.
+        if (largest > 0 && card is Permanent permanent && Majik.Core.Combat.CombatAbilities.HasKeyword(permanent, "Sunburst")
+            && Majik.Core.Costs.CostReduction.IsXAllowed(card, self, 0))
+        {
+            var spend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, self);
+            if (!Majik.Core.CardData.ColorChoice.ChoosableColors.Any(color => BotPlayerAgent.CanPay(self, ManaCost.OneOf(color), spend)))
+                return 0;
+        }
         if (ManaValueLockX.IsManaValueLock(card))
             return ManaValueLockX.Choose(ctx, self, largest, x => Majik.Core.Costs.CostReduction.IsXAllowed(card, self, x));
         // A spell that says what its X must be to do anything (Disrupting

@@ -24,6 +24,12 @@ public sealed record ZonePlayPermission
     /// <summary>Which nonland cards may be cast from there; null when none.</summary>
     public Func<ICard, bool>? Spells { get; init; }
 
+    /// <summary>A mana-value ceiling on the permitted spell (CR 601.2e, 202.3e).</summary>
+    internal int? MaximumSpellManaValue { get; init; }
+
+    internal bool AllowsSpell(ICard card, int x = 0) => Spells?.Invoke(card) == true
+        && (MaximumSpellManaValue is not int limit || SpellManaValue.With(card, x) <= limit);
+
     /// <summary>"As long as ...": the permission holds only while this does.</summary>
     public Func<Player, bool>? While { get; init; }
 

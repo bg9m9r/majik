@@ -889,15 +889,20 @@ public static class StateSnapshotter
 
     // Same shape as a pushed spell (SnapshotStackObjectCore), flagged.
     private static StackObjectDto SnapshotBeingCast(Majik.Core.Stack.CastInProgress cast, Player? viewer,
-        IReadOnlyDictionary<IStackObject, List<Guid>>? entryIds) =>
-        new(Id: cast.Id,
+        IReadOnlyDictionary<IStackObject, List<Guid>>? entryIds)
+    {
+        var card = IsHiddenFrom(cast.Card, viewer) ? null : SnapshotCard(cast.Card, includeImprints: false, viewer);
+        if (card is { IsFaceDown: false } && cast.AnnouncedManaValue is int value)
+            card = card with { ManaValue = value };
+        return new(Id: cast.Id,
             Kind: "Spell",
             ControllerId: cast.Caster.Id,
             Description: DisplayName(cast.Card, viewer),
             Targets: TargetRefs(cast.Targets.SelectMany(s => s), viewer, entryIds),
             IsBeingCast: true,
-            Card: IsHiddenFrom(cast.Card, viewer) ? null : SnapshotCard(cast.Card, includeImprints: false, viewer),
+            Card: card,
             SourceCardId: SourceCardId(cast.Card, viewer));
+    }
 
     // CR 601.2c / 603.3d — the object's chosen targets in announcement order.
     private static IReadOnlyList<TargetRefDto> SnapshotTargets(IStackObject obj, Player? viewer,
@@ -981,8 +986,7 @@ public static class StateSnapshotter
                 captured.Name, Card: captured with
                 {
                     InstanceId = copy.Id,
-                    ManaValue = captured.IsFaceDown ? 0 : Rules.SpellManaValue.With(
-                        Majik.Core.ValueObjects.ManaCost.Parse(captured.ManaCost), copy.ChosenX ?? 0),
+                    ManaValue = captured.IsFaceDown ? 0 : Rules.SpellManaValue.Of(copy),
                 }),
         ISpell spell => new StackObjectDto(
             Id: spell.Id,
@@ -1011,7 +1015,7 @@ public static class StateSnapshotter
             // (its text could name the card, e.g. "Turn face up: restore X").
             Description: IsFaceDownTo(a.Source as ICard, viewer)
                 ? DisplayName(a.Source as ICard, viewer) + " ability"
-                : BuildActivatedAbilityDescription(a, viewer)),
+                : BuildActivatedAbilityDescription(a, viewer)) { ChosenX = (a as StackActivation)?.ChosenX },
         _ => new StackObjectDto(obj.Id, obj.GetType().Name, null, obj.GetType().Name),
     };
 
