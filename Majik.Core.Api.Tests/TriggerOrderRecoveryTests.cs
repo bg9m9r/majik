@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using System.Text.Json;
 using System.Threading.Channels;
 using FluentAssertions;
@@ -26,12 +27,13 @@ public sealed class TriggerOrderRecoveryTests
         var originalEffects = new List<int>();
         var restoredEffects = new List<int>();
         using var game = Position(originalEffects, repeat, sharedSource, attach: attach);
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        using var timeout = new CancellationTokenSource(HangGuard.Bound);
         var saved = await PlayThroughTriggerResolution(game, originalEffects, repeat, timeout.Token);
         originalEffects.Should().Equal(repeat ? [1, 2, 1] : [1, 2]);
 
+        using var replayTimeout = new CancellationTokenSource(HangGuard.Bound);
         using var restored = await GameFacade.FromSnapshot(saved,
-            () => Position(restoredEffects, repeat, sharedSource, swapProposedOrder, attach), ct: timeout.Token);
+            () => Position(restoredEffects, repeat, sharedSource, swapProposedOrder, attach), ct: replayTimeout.Token);
         restoredEffects.Should().Equal(originalEffects);
         var oldOrder = saved.Log.Select(entry => entry.Command).OfType<OrderTriggersCommand>().Single();
         var newOrder = restored.SaveSnapshot().Log.Select(entry => entry.Command).OfType<OrderTriggersCommand>().Single();

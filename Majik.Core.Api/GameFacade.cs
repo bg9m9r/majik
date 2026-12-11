@@ -1355,7 +1355,11 @@ public sealed partial class GameFacade : IDisposable
                 }
             }
             if (pending.TryPeek(out var next))
+            {
+                ct.ThrowIfCancellationRequested();
+                if (game.IsFaulted || game.IsCanceled) await game.ConfigureAwait(false);
                 throw new InvalidOperationException($"Game ended before command {log.Count - pending.Count + 1} ({next.Command.GetType().Name}).");
+            }
             _ = game.ContinueWith(_ => lifetime.Dispose(), CancellationToken.None,
                 TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
