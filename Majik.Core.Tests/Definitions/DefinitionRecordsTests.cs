@@ -64,7 +64,7 @@ public class DefinitionRecordsTests
             "{1}: Transform this creature.")),
         (typeof(TapMana), () => new TapMana(Seq.Of("{C}{C}"))),
         (typeof(BinderActivation), () => new BinderActivation(
-            new FaceParagraph(1, "{T}: This creature deals 1 damage to any target."), "Face")),
+            "{T}: This creature deals 1 damage to any target.", "Face")),
         (typeof(TapTransform), () => new TapTransform("creature", "{T}, Tap an untapped creature you control: Transform this creature.")),
         (typeof(EndStepTransform), () => new EndStepTransform(3,
             "At the beginning of your end step, if you gained 3 or more life this turn, transform this creature.")),

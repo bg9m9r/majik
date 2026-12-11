@@ -1,6 +1,10 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardData.Parsing;
+using Majik.Core.CardText;
+using Majik.Core.Definitions;
 using Majik.Core.CardData.MDFCs;
 using Majik.Core.Cards;
 using Majik.Core.Game;
@@ -171,16 +175,15 @@ public static class PrintedStructure
             for (var ordinal = 0; ordinal < row.Faces.Count; ordinal++)
             {
                 var face = row.Faces[ordinal];
-                var accounts = definition is { Layout: Definitions.Layout.Transform } && ordinal < definition.Faces.Count
-                    && definition.Faces[ordinal].Printed.Name == face.Name
-                    ? definition.Faces[ordinal].ParagraphAccounts : default;
+                var matchesFace = definition is { Layout: Definitions.Layout.Transform } && ordinal < definition.Faces.Count
+                    && definition.Faces[ordinal].Printed.Name == face.Name;
                 foreach (var line in CardText.LineSplitter.Lines(face.OracleText, face: face.Name))
                 {
                     number++;
                     if (proved?.GetValueOrDefault(number)?.Text == line.RecordText) continue;
-                    var paragraph = new Definitions.FaceParagraph(line.Number, line.Text);
-                    var account = accounts.SingleOrDefault(a => a.Line == paragraph);
-                    var rest = account is { Bindings.Count: > 0 } ? account.Unread : line.Text;
+                    var registrations = matchesFace && built is Card card
+                        ? card.PrintedAbilitiesOnFace(ordinal, new FaceParagraph(line.Number, line.Text)).ToList() : [];
+                    var rest = UnreadText(line.Text, face, registrations);
                     if (rest is not null) unread.Add($"{face.Name} [{line.Number}]: {rest}");
                 }
             }
@@ -189,6 +192,51 @@ public static class PrintedStructure
         {
             UnreadParagraphs = unread,
         };
+    }
+
+    // CR 113.2c, 602.1. Compare the installed objects with the whole printed instruction.
+    // A closure or a display label cannot tell us which costs, effects or riders it implements.
+    private static string? UnreadText(string line, CardEntityFace face, List<IAbility> registrations)
+    {
+        if (registrations.Count == 0) return line;
+        var keywords = PrintedKeywordLines.Parse(line);
+        if (keywords.Count > 0)
+        {
+            var missing = new List<string>();
+            foreach (var keyword in keywords)
+            {
+                var marker = registrations.OfType<KeywordAbility>().FirstOrDefault(m =>
+                    m.Keyword == keyword.Name && m.Parameter == keyword.Parameter && m.Arg == keyword.Arg);
+                if (marker is not null && (KeywordMarkers.IsReadFromMarker(marker.Keyword)
+                    || marker.Keyword is "Daybound" or "Nightbound" or "Devoid"))
+                    registrations.Remove(marker);
+                else
+                {
+                    var start = line.IndexOf(keyword.Printed, StringComparison.OrdinalIgnoreCase);
+                    missing.Add(start >= 0 ? line.Substring(start, keyword.Printed.Length) : keyword.Printed);
+                }
+            }
+            return missing.Count == 0 ? null : missing.Count == keywords.Count ? line : string.Join(", ", missing);
+        }
+
+        var printed = new CardEntity { Name = face.Name, TypeLine = face.TypeLine ?? "Creature" };
+        foreach (var ability in registrations.OfType<ActivatedAbility>())
+        {
+            if (ability.Definition is not ActivatedAbilityDef node
+                || ability.Effects is not [ActivatedAbilityDef.BoundEffect bound]
+                || bound.Node != node.Effect || ability.Costs.Count != node.Costs.Count
+                || ability.IsSorcerySpeed != node.Timing.SorcerySpeed) continue;
+            if (node == Grammar.Engine.ReadLine<ActivatedAbilityDef>(line, printed, out _)) return null;
+            if (node is { Costs: [CostDef.Mana mana], Effect: EffectDef.TransformSelf, Targets.Count: 0 }
+                && node.Timing == TimingDef.AnyTime
+                && SelfReference.Normalise(line, printed) == $"{mana.Cost}: Transform ~.") return null;
+        }
+        var outputs = OracleManaBinder.ReadUnrestrictedTapManaLine(line);
+        if (outputs.Count > 0 && registrations.OfType<ManaAbility>()
+            .Where(a => a.TapsAsCost && !a.IsDynamic && !a.HasAdditionalCost)
+            .Select(a => a.ManaGenerated).OrderBy(m => m.ToBraceString(), StringComparer.Ordinal)
+            .SequenceEqual(outputs.OrderBy(m => m.ToBraceString(), StringComparer.Ordinal))) return null;
+        return line;
     }
 
     // Independent of the compiler: compare the record on the returned instance, in seed order.

@@ -26,17 +26,15 @@ public sealed class FrameBuildContext
 {
     private readonly IFrameHost? _host;
     private readonly Card _card;
-    private readonly Action<FaceParagraph>? _reportUnread;
+    internal FaceParagraph? SourceParagraph { private get; set; }
     internal int FaceOrdinal { get; }
 
-    internal FrameBuildContext(Card card, CardBuildContext build, int faceOrdinal, IFrameHost? host = null,
-        Action<FaceParagraph>? reportUnread = null)
+    internal FrameBuildContext(Card card, CardBuildContext build, int faceOrdinal, IFrameHost? host = null)
     {
         _card = card;
         Build = build;
         _host = host;
         FaceOrdinal = faceOrdinal;
-        _reportUnread = reportUnread;
     }
 
     /// <summary>The card being built, or the permanent that is the copy.</summary>
@@ -50,16 +48,15 @@ public sealed class FrameBuildContext
     internal void Add(IAbility ability)
     {
         if (_host is not null) _host.Add(ability);
-        else _card.AddFaceAbility(FaceOrdinal, ability);
+        else _card.AddFaceAbility(FaceOrdinal, ability, SourceParagraph);
     }
 
     // The existing binder returns unattached abilities. Put them on this face or
     // copy through the same host as any other frame.
-    internal void AddPrintedActivation(FaceParagraph line, string faceName)
+    internal void AddPrintedActivation(string line, string faceName)
     {
         var abilities = OracleActivatedAbilityBinder.RebuildActivatedAbilities(
-            line.Text, (Permanent)Card, Owner, faceName);
-        if (abilities.Count == 0) _reportUnread?.Invoke(line);
+            line, (Permanent)Card, Owner, faceName);
         foreach (var ability in abilities) Add(ability);
     }
 

@@ -13,9 +13,8 @@ namespace Majik.Core.Definitions;
 /// The one path from a <see cref="CardDefinition"/> to a card. The card it makes is wholly
 /// the definition's: the printed line 0, a keyword marker for each keyword line and the
 /// runtime object each frame makes (<see cref="FrameDef.Materialize"/>), and nothing else.
-/// The builder refuses layouts and authored abilities it cannot materialize. The printed
-/// transform reader records unread paragraphs on the face so partial printings stay in
-/// the missing-face ledger.
+/// The builder refuses layouts and authored abilities it cannot materialize. A printed
+/// transform frame registers its abilities on their face with the paragraph they came from.
 /// </summary>
 public static class DefinitionBuild
 {
@@ -66,11 +65,15 @@ public static class DefinitionBuild
         for (var i = 0; i < expectedFaces; i++)
         {
             var face = definition.Faces[i];
-            var unread = readFaces is null ? null : new List<FaceParagraph>();
-            var frames = new FrameBuildContext(card, context, i, reportUnread: unread is null ? null : unread.Add);
+            var frames = new FrameBuildContext(card, context, i);
             MaterializeFace(definition, face, frames, owner, markers: true);
             if (readFaces is not null)
-                readFaces[i] = PrintedTransformCreatureFaces.WithUnread(face, unread!);
+            {
+                // Copies only rebind a legacy activation if its original build produced an ability.
+                var bound = face.Abilities.Where(frame => frame is not PrintedTransformCreatureFaces.BinderActivation binder
+                    || card.PrintedAbilitiesOnFace(i, binder.SourceParagraph).Any());
+                readFaces[i] = new FaceDef(face.Printed, new Seq<AbilityDef>(bound), face.Spell);
+            }
         }
 
         if (readFaces is not null)
@@ -93,6 +96,7 @@ public static class DefinitionBuild
         var card = frames.Card;
         foreach (var ability in face.Abilities)
         {
+            frames.SourceParagraph = (ability as FrameDef)?.SourceParagraph;
             switch (ability)
             {
                 case AbilityDef.Keyword keyword:

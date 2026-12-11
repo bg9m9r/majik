@@ -16,6 +16,9 @@ public abstract record FrameDef : AbilityDef, IDefinitionData
 {
     private protected FrameDef() { }
 
+    // Where the reader found this frame. Only the objects it registers can account for those words.
+    internal FaceParagraph? SourceParagraph { get; init; }
+
     /// <summary>Make the runtime ability on the card being built.</summary>
     internal abstract void Materialize(FrameBuildContext context);
 
@@ -25,3 +28,5 @@ public abstract record FrameDef : AbilityDef, IDefinitionData
     /// <summary>The choice this ability writes as the permanent enters (CR 614.12).</summary>
     internal virtual ChoiceSlot? Sets => null;
 }
+
+internal readonly record struct FaceParagraph(int Number, string Text);

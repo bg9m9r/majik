@@ -63,50 +63,22 @@ internal static partial class PrintedTransformCreatureFaces
     private static FaceDef ReadFace(FaceDef face)
     {
         var frames = new List<AbilityDef>();
-        var accounts = new List<ParagraphAccount>();
         var printed = FaceRow(face.Printed);
         foreach (var line in Lines(face))
         {
-            var bindings = new List<string>();
-            string? unread = line.Text;
-            if (line.Section.Kind == SectionKind.None && !line.IsModal)
+            if (line.Section.Kind != SectionKind.None || line.IsModal) continue;
+            var paragraph = new FaceParagraph(line.Number, line.Text);
+            var keywords = PrintedKeywordLines.Parse(line.Text);
+            if (keywords.Count > 0)
             {
-                var keywords = PrintedKeywordLines.Parse(line.Text);
-                if (keywords.Count > 0)
-                {
-                    var missing = new List<string>();
-                    foreach (var keyword in keywords)
-                    {
-                        if (ReadKeyword(keyword, face) is { } frame)
-                        {
-                            frames.Add(frame);
-                            bindings.Add($"{frame.GetType().Name} ({keyword.Printed})");
-                        }
-                        else missing.Add(keyword.Printed);
-                    }
-                    unread = missing.Count == 0 ? null : missing.Count == keywords.Count ? line.Text
-                        : string.Join(", ", missing.Select(word => PrintedSpelling(line.Text, word)));
-                }
-                else if (ReadAbility(line, printed) is { } frame)
-                {
-                    frames.Add(frame);
-                    bindings.Add(frame.GetType().Name);
-                    unread = null;
-                }
+                foreach (var keyword in keywords)
+                    if (ReadKeyword(keyword, face) is { } marker)
+                        frames.Add(marker with { SourceParagraph = paragraph });
             }
-            accounts.Add(new(new(line.Number, line.Text), new(bindings), unread));
+            else if (ReadAbility(line.Text, printed) is { } ability)
+                frames.Add(ability with { SourceParagraph = paragraph });
         }
-
-        return new FaceDef(face.Printed, new Seq<AbilityDef>(frames), face.Spell)
-        {
-            ParagraphAccounts = new(accounts),
-        };
-    }
-
-    private static string PrintedSpelling(string line, string keyword)
-    {
-        var start = line.IndexOf(keyword, StringComparison.OrdinalIgnoreCase);
-        return start >= 0 ? line.Substring(start, keyword.Length) : keyword;
+        return new FaceDef(face.Printed, new Seq<AbilityDef>(frames), face.Spell);
     }
 
     private static FrameDef? ReadKeyword(PrintedKeyword keyword, FaceDef face)
@@ -122,21 +94,8 @@ internal static partial class PrintedTransformCreatureFaces
         return null;
     }
 
-    internal static FaceDef WithUnread(FaceDef face, List<FaceParagraph> unread)
+    private static FrameDef? ReadAbility(string line, CardEntity printed)
     {
-        if (unread.Count == 0) return face;
-        var abilities = face.Abilities.Where(frame =>
-            frame is not BinderActivation activation || !unread.Contains(activation.Line));
-        return new FaceDef(face.Printed, new Seq<AbilityDef>(abilities), face.Spell)
-        {
-            ParagraphAccounts = new(face.ParagraphAccounts.Select(account => unread.Contains(account.Line)
-                ? new ParagraphAccount(account.Line, default, account.Line.Text) : account)),
-        };
-    }
-
-    private static FrameDef? ReadAbility(PrintedLine paragraph, CardEntity printed)
-    {
-        var line = paragraph.Text;
         var text = SelfReference.Normalise(line, printed);
         var (mana, tap) = TransformCosts(text);
         if (mana is not null)
@@ -149,7 +108,7 @@ internal static partial class PrintedTransformCreatureFaces
             return new PrintedActivation(activation, line);
         var tapMana = OracleManaBinder.ReadUnrestrictedTapManaLine(line);
         return tapMana.Count > 0 ? new TapMana(new Seq<string>(tapMana.Select(cost => cost.ToBraceString())))
-            : new BinderActivation(new FaceParagraph(paragraph.Number, line), printed.Name);
+            : new BinderActivation(line, printed.Name);
     }
 
     internal sealed record PrintedMarker(PrintedKeyword Printed) : FrameDef
@@ -187,7 +146,7 @@ internal static partial class PrintedTransformCreatureFaces
         }
     }
 
-    internal sealed record BinderActivation(FaceParagraph Line, string FaceName) : FrameDef
+    internal sealed record BinderActivation(string Line, string FaceName) : FrameDef
     {
         internal override void Materialize(FrameBuildContext context) =>
             context.AddPrintedActivation(Line, FaceName);

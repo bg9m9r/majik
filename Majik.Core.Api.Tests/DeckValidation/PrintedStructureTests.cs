@@ -1,7 +1,9 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.Definitions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Game;
@@ -133,10 +135,60 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
         };
         using var game = new TestGame();
         var card = Definitions.DefinitionBuild.Build(row.Print, game.Alice);
-        var hunter = ((Card)card).Definition!.Faces[1];
-        var account = Assert.Single(hunter.ParagraphAccounts, a => a.Line.Number == 1);
-        Assert.Equal("PrintedMarker (Flying)", Assert.Single(account.Bindings));
         Assert.Contains("Hunter [1]: prowess", PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+    }
+
+    [Fact]
+    public void DroppingHasteFromOddityLeavesTrampleRegistered()
+    {
+        var row = Repo.GetByName("Ulvenwald Oddity")!;
+        using var game = new TestGame();
+        var card = (Card)DefinitionBuild.Build(row.Print, game.Alice);
+        var keywords = card.PrintedAbilitiesOnFace(0).OfType<KeywordAbility>().ToList();
+        Assert.DoesNotContain(PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs,
+            line => line.StartsWith("Ulvenwald Oddity [1]:", StringComparison.Ordinal));
+        Assert.True(card.RemoveAbility(Assert.Single(keywords, marker => marker.Keyword == "Haste")));
+        Assert.Contains("Ulvenwald Oddity [1]: haste", PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+    }
+
+    [Fact]
+    public void ARegistrationWithoutItsSourceParagraphLeavesTheLineUnread()
+    {
+        var row = Repo.GetByName("Ulvenwald Oddity")!;
+        using var game = new TestGame();
+        var card = (Card)DefinitionBuild.Build(row.Print, game.Alice);
+        var keywords = card.PrintedAbilitiesOnFace(0).OfType<KeywordAbility>().ToList();
+        foreach (var keyword in keywords)
+        {
+            Assert.True(card.RemoveAbility(keyword));
+            card.AddFrontFaceAbility(new KeywordAbility(keyword.Keyword, card, game.Alice, keyword.Arg));
+        }
+        Assert.Contains("Ulvenwald Oddity [1]: Trample, haste", PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+    }
+
+    [Fact]
+    public void ARegisteredActivationMissingItsKeywordRiderLeavesTheParagraphUnread()
+    {
+        const string text = "{R}: This creature gets +1/+0 and gains first strike until end of turn.";
+        var row = new CardEntity
+        {
+            Name = "Scout // Hunter", OracleId = "activation-rider", Layout = "transform",
+            Faces = [new("Scout", "{G}", "Creature", "Daybound", "1", "1"),
+                     new("Hunter", "", "Creature", text + "\nNightbound", "2", "2")],
+        };
+        using var game = new TestGame();
+        var card = (Card)DefinitionBuild.Build(row.Print, game.Alice);
+        var source = new FaceParagraph(1, text);
+        var ability = Assert.IsType<ActivatedAbility>(Assert.Single(card.PrintedAbilitiesOnFace(1, source)));
+        var full = Assert.IsType<ActivatedAbilityDef>(ability.Definition);
+        var effects = Assert.IsType<EffectDef.Sequence>(full.Effect);
+        Assert.Empty(PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+
+        Assert.True(card.RemoveAbility(ability));
+        var pumpOnly = new ActivatedAbility(card, game.Alice, costs: ability.Costs,
+            effects: [new ActivatedAbilityDef.BoundEffect(effects.Steps[0], card, text)]) { Definition = full, Label = text };
+        card.AddFaceAbility(1, pumpOnly, source);
+        Assert.Equal("Hunter [1]: " + text, Assert.Single(PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs));
     }
 
     [Fact]
