@@ -137,10 +137,12 @@ public readonly struct ManaSpendContext
             && attacking.Contains(source, ReferenceEqualityComparer.Instance))
             return true;
         if (Tapped is null && Taken is null) return false;
-        if (source is not null && Tapped is { } tapped && tapped.Contains(source, ReferenceEqualityComparer.Instance)) return true;
+        if (source is not null && Tapped is { } tapped && tapped.Contains(source, ReferenceEqualityComparer.Instance)
+            && (ability.TapsAsCost || ability.CostSacrificesOnlyItsSource)) return true;
         if (!ability.CostSacrificesOrDiscards) return false;
-        return !ability.CostSacrificesOnlyItsSource
-            || (source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance));
+        return ability.CostSacrificesOnlyItsSource
+            ? source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance)
+            : Payments.ManaPaymentState.SacrificeOf(ability) is null && ability.ExtraCost?.Component is not Costs.IChooseCardsCost;
     }
 
     /// <summary>A spend with no spell and no ability context (CR 106.4 — a

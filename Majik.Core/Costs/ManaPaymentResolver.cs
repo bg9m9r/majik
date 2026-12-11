@@ -330,7 +330,6 @@ public sealed partial class ManaPaymentResolver
         foreach (var card in payer.Zones.Battlefield.GetCards())
         {
             if (card is not Permanent perm) continue;
-            if (perm.IsTapped) continue;
             // An ability that taps or sacrifices its own source cannot also
             // tap that source for mana (CR 602.2b, 605.3a).
             if (ReferenceEquals(card, exclude)) continue;
@@ -366,7 +365,8 @@ public sealed partial class ManaPaymentResolver
         // with Canyon, Mana Confluence and a Mountain paid 2 life, not 1.)
         var (best, tier) = SelectByCostTier();
         if (best == null) return false;
-        var steps = PreferRiderSources(best, tier);
+        var steps = candidates.Any(c => c.Abilities.Any(Payments.ManaPaymentState.NeedsTracking))
+            ? best : PreferRiderSources(best, tier);
         payment = new SourceChoice(steps.Select(a => (ICard)a.Source).ToArray()) { Steps = steps };
         return true;
 
@@ -389,7 +389,8 @@ public sealed partial class ManaPaymentResolver
                         : (IReadOnlyList<IManaAbility>)c.Abilities.Where(IsFree).ToList()))
                     .Where(c => c.Abilities.Count > 0)
                     .OrderBy(c => added.Contains(c.Card) ? 1 : 0).ToList();
-                best = FindPayment(pool, candidates.Select(c => c.Abilities).ToList(), cost, spend, everySource: false);
+                best = FindPayment(pool, candidates.Select(c => c.Abilities).ToList(), cost, spend, everySource: false,
+                    keepLastLife: payer.AutoPayKeepsLastLife && alsoAllow is null);
                 if (best is not null) break;
             }
             candidates = everyCandidate;

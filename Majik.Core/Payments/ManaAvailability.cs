@@ -59,7 +59,7 @@ internal sealed class ManaAvailability
         var list = new List<Source>();
         foreach (var card in _payer.Zones.Battlefield.GetCards())
         {
-            if (card is not Permanent permanent || permanent.IsTapped) continue;
+            if (card is not Permanent permanent) continue;
             try
             {
                 var abilities = EffectiveManaAbilities.For(permanent, _context.Layers)
@@ -102,32 +102,24 @@ internal sealed class ManaAvailability
     {
         ArgumentNullException.ThrowIfNull(cost);
         cost = cost.ForPaymentBy(_payer);
+        if (without is { Count: > 0 }) spend = spend.Taking(without.Cast<ICard>().ToArray());
         var pool = _payer.SpendablePool(spend);
         if (pool.CanPay(cost)) return true;
         var sources = Sources
-            .Where(s => !ReferenceEquals(s.Permanent, _context.Exclude) && without?.Contains(s.Permanent) != true)
+            .Where(s => !ReferenceEquals(s.Permanent, _context.Exclude))
             .Select(s => s.For(spend, cost.MaximumManaPayment)).OfType<Source>().ToList();
-        var maxTotal = pool.Total + sources.Sum(s => s.Abilities.Max(a => a.ManaGenerated.TotalValue));
-        return CanPayFrom(pool, sources, cost, maxTotal, spend);
-    }
-
-    private bool CanPayFrom(ManaCounts pool, List<Source> sources, ManaCost cost, int maxTotal, ManaSpendContext spend)
-    {
-        if (pool.CanPay(cost)) return true;
-        // The least mana that can pay it (a {2/W} pip as one {W}); a Phyrexian pip may be life.
-        if (maxTotal < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;
-
-        // CR 107.4f / 119.4 — each Phyrexian pip is paid with mana of its
-        // colour or 2 life (#3885): payable when some split of its pips has
-        // life the player can pay (losing the game is legal) and the rest is
-        // payable as a plain cost. A hybrid pip (CR 107.4e) is the search's.
-        if (cost.PhyrexianPips.Count > 0)
+        var options = sources.Select(s => s.Abilities).ToList();
+        if (!options.Any(group => group.Any(ManaPaymentState.MayRepeat)))
         {
-            return cost.PhyrexianSplits().Any(split =>
-                Rules.LifePayment.CanPay(_payer, 2 * split.Count)
-                && CanPayFrom(pool, sources, cost.PayPhyrexian(split), maxTotal, spend));
+            var capacity = pool.Total + sources.Sum(s => s.Abilities.Max(a => a.ManaGenerated.TotalValue));
+            if (capacity < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;
         }
 
-        return ManaPaymentResolver.FindPayment(_payer.ManaPool, sources.Select(s => s.Abilities).ToList(), cost, spend, everySource: false) != null;
+        // CR 107.4f, 119.4: life for a Phyrexian pip is reserved before
+        // spending any life on mana abilities.
+        return cost.PhyrexianSplits().Any(split =>
+            Rules.LifePayment.CanPay(_payer, 2 * split.Count)
+            && ManaPaymentResolver.FindPayment(_payer.ManaPool, options, cost.PayPhyrexian(split), spend,
+                everySource: false, keepLastLife: _payer.NeverPaysLastLifeForMana, reservedLife: 2 * split.Count) != null);
     }
 }

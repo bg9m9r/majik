@@ -311,12 +311,13 @@ public static class Payment
             abilities.Add(options[use.Ability]);
         }
         var match = cost.MatchWith(life).ForPaymentBy(context.Payer);
-        return PickProjection(context.Payer, abilities, activations, cost.Spend, cost.Match.MaximumManaPayment,
+        return PickProjection(context.Payer, abilities, activations, cost.Spend, cost.Match.MaximumManaPayment, 2 * life.Count,
             pool => ManaUnitSelection.Select(pool, match, cost.Spend) is { } units
                 ? Assign(units, match) : null) is { } selected
             ? plan with { Assignments = selected.Result, Activations = selected.Abilities.Select((a, i) => activations[i] with
                 { Output = activations[i].Output ?? (a as ProjectedManaAbility)?.ChoiceIndex,
-                    ActivationPayment = (a as ProjectedManaAbility)?.ActivationPayment }).ToImmutableArray() }
+                    ActivationPayment = (a as ProjectedManaAbility)?.ActivationPayment,
+                    CostObjects = (a as ProjectedManaAbility)?.CostObjects }).ToImmutableArray() }
             : plan;
     }
 
@@ -462,9 +463,6 @@ public static class Payment
             if (context.Exclude is { } exclude && ReferenceEquals(source, exclude))
                 return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { source },
                     $"{source.Name} is tapped or sacrificed by {cost.What}'s own cost, so it cannot also pay its mana (CR 602.2b).");
-            if (uses.Any(u => ReferenceEquals(u.Source, source)))
-                return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source },
-                    $"{source.Name} is named twice; a payment activates each source once. Activate it before casting to float more mana (CR 605.3a).");
             var abilities = AbilitiesOf(source, context.Layers);
             if (abilities.Count == 0)
                 return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source }, $"{source.Name} has no mana ability.");
@@ -487,11 +485,17 @@ public static class Payment
         // The pool once the abilities have made their mana, each one's own
         // mana cost paid from what was made before it (#3949).
         var units = plan.Units.ToList();
-        var selected = PickProjection(payer, uses.Select(u => u.Ability).ToList(), plan.Activations, spend: null, cost.Match.MaximumManaPayment,
+        var selected = PickProjection(payer, uses.Select(u => u.Ability).ToList(), plan.Activations, cost.Spend,
+            cost.Match.MaximumManaPayment, 2 * life.Count,
             pool => pool.Remove(units).Total == pool.Total - units.Count ? (bool?)true : null);
         if (selected is null)
+        {
+            if (uses.Where(u => u.Ability.TapsAsCost).GroupBy(u => u.Source).FirstOrDefault(g => g.Count() > 1) is { } repeated)
+                return new(ManaPaymentProblemKind.SourceCannotPay, [repeated.Key],
+                    $"{repeated.Key.Name} is named twice with a tap cost (CR 605.3a).");
             return new(ManaPaymentProblemKind.SourcesDoNotPay, named,
-                $"That payment for {cost.What} spends mana you would not have (CR 601.2h).");
+                $"That payment for {cost.What} spends resources or mana you would not have (CR 601.2g-h).");
+        }
         for (var i = 0; i < uses.Count; i++)
             uses[i] = (uses[i].Source, selected.Value.Abilities[i]);
 
@@ -682,20 +686,21 @@ public static class Payment
     // the pool. Legacy plans with no choice infer it from the units spent.
     private static (IManaAbility[] Abilities, T Result)? PickProjection<T>(Player payer,
         IReadOnlyList<IManaAbility> abilities, IReadOnlyList<ManaAbilityUse> uses,
-        ManaSpendContext? spend, int demand, Func<ManaPool, T?> accept) where T : struct
+        ManaSpendContext? spend, int demand, int reservedLife, Func<ManaPool, T?> accept) where T : struct
     {
         var options = abilities.Select((a, i) => ProjectedManaAbility.For(a, spend, uses[i].Output, includeFeeders: true, demand: demand)
             .Where(p => uses[i].Choices is not { Count: > 0 } || p is ProjectedManaAbility projected && projected.Bundle.Choices.SequenceEqual(uses[i].Choices!)).ToArray()).ToArray();
         if (options.Any(o => o.Length == 0)) return null;
         var current = new IManaAbility[options.Length];
-        return Pick(0, payer.ManaPool);
+        return Pick(0, ManaPaymentState.Start(payer));
 
-        (IManaAbility[], T)? Pick(int depth, ManaPool pool)
+        (IManaAbility[], T)? Pick(int depth, ManaPaymentState state)
         {
             if (depth == options.Length)
-                return accept(pool) is { } result ? (current, result) : null;
+                return state.CanPayLife(reservedLife, keepLastLife: false) && accept(state.Pool) is { } result ? (current, result) : null;
             foreach (var option in options[depth])
-            foreach (var (step, after) in ActivateFrom(pool, option, uses[depth].ActivationPayment))
+            foreach (var (step, after) in state.Advance(option, spend, uses[depth].ActivationPayment, uses[depth].CostObjects,
+                         reservedLife: reservedLife))
             {
                 current[depth] = step;
                 if (Pick(depth + 1, after) is { } found) return found;
@@ -759,7 +764,7 @@ public static class Payment
         }
         return Use(0);
 
-        ManaAbilityUse Use(int index) => new(RefOf(source), index) { Output = projected?.ChoiceIndex, Choices = projected?.Bundle.Choices, ActivationPayment = projected?.ActivationPayment };
+        ManaAbilityUse Use(int index) => new(RefOf(source), index) { Output = projected?.ChoiceIndex, Choices = projected?.Bundle.Choices, ActivationPayment = projected?.ActivationPayment, CostObjects = projected?.CostObjects };
     }
 
     private static IManaAbility Underlying(IManaAbility ability) =>

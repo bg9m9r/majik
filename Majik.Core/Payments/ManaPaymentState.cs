@@ -33,6 +33,9 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
             _ => ability,
         };
 
+    internal static ISacrificeChoiceCost? SacrificeOf(IManaAbility ability) =>
+        (BaseAbility(ability) as ManaAbility)?.SacrificeChoiceCost ?? ability.ExtraCost?.Component as ISacrificeChoiceCost;
+
     private static bool IsOpaque(IManaAbility ability) =>
         ability.HasAdditionalCost && (ability.ExtraCost is null or { Opaque: true })
         && !ability.CostSacrificesOnlyItsSource && BaseAbility(ability) is not ManaAbility { SacrificeChoiceCost: not null };
@@ -110,7 +113,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         ManaSpendContext? spend, IReadOnlyList<ICard>? named, Func<ICard, object>? equivalent)
     {
         var component = ability.ExtraCost?.Component;
-        var sacrifice = (BaseAbility(ability) as ManaAbility)?.SacrificeChoiceCost ?? component as ISacrificeChoiceCost;
+        var sacrifice = SacrificeOf(ability);
         var tap = component as ITapChoiceCost;
         var cards = component as IChooseCardsCost;
         if (sacrifice != null)
