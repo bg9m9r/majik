@@ -161,8 +161,9 @@ public partial class ZoneService
             pending[i] = (moves[i] with { Card = card }, card.Zone, (card as Card)?.Ref, i);
         }
         var game = ctx.Game;
-        var order = game is null ? pending : ApnapOrdering.By(pending, p => p.Move.Controller ?? p.Move.Card.Owner,
-            game.AllPlayers, game.ActivePlayer);
+        var order = ApnapOrdering.By(pending, p => p.Move.Controller ?? p.Move.Card.Owner,
+            game?.AllPlayers ?? ctx.Controller?.Game?.Players ?? [],
+            game?.ActivePlayer ?? ctx.Controller?.Game?.Services.Effects.ActivePlayer);
         var prepared = new PreparedMove?[pending.Length];
         var seen = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
         var batch = pending.Length > 1 ? new EntryBatch() : null;
