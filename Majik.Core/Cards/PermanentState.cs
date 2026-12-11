@@ -109,11 +109,14 @@ public sealed class PermanentState
     // CR 603.10a — the links of an object that has ended, as they were when it
     // ended: its last known information does not change with what happens to
     // the other objects afterwards.
-    private (object? Host, IReadOnlyList<Permanent> Attachments)? _asItEnded;
+    private (object? Host, ObjectRef? HostRef, IReadOnlyList<Permanent> Attachments)? _asItEnded;
 
-    /// <summary>The object this was the state of has ended: keep what it was
-    /// attached to, and what was attached to it, as they are now.</summary>
-    internal void EndLinks() => _asItEnded = (Enchanted, Attachments);
+    // CR 400.7: the returned card is a new object, even if this link remembers the old host.
+    internal Permanent? CurrentHost => _asItEnded is { } ended
+        ? ended.Host is Permanent host && host.Ref == ended.HostRef ? host : null
+        : Host?.Current as Permanent;
+
+    internal void EndLinks() => _asItEnded = (Enchanted, AttachedTo?.Ref, Attachments);
 
     /// <summary>What it names as attached to it no longer is one (the object
     /// left, or was attached elsewhere).</summary>
@@ -216,6 +219,7 @@ public sealed class PermanentState
         {
             _asItEnded = (
                 ended.Host switch { Card host => copyOf(host), Players.Player player => players[player], _ => null },
+                ended.HostRef,
                 ended.Attachments.Select(a => (Permanent)copyOf(a)).ToList());
         }
     }

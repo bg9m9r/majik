@@ -15,11 +15,13 @@ public sealed class SacrificeSelfCostFamily : INodeFamily<CostDef.SacrificeSelf>
     {
         Rules = ["CR 701.21a", "CR 118.3", "CR 113.7a"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
     };
 
     public CostDef.SacrificeSelf? Read(Phrase phrase, IGrammar grammar) =>
-        phrase.Text == $"Sacrifice {SelfReference.Mark}" ? new CostDef.SacrificeSelf() : null;
+        phrase.Text.StartsWith("Sacrifice ", StringComparison.Ordinal)
+        && SelfReference.IsWholeReference(phrase.Text["Sacrifice ".Length..], phrase.Card)
+            ? new CostDef.SacrificeSelf(phrase.Text["Sacrifice ".Length..]) : null;
 
-    public string Render(CostDef.SacrificeSelf node, IRenderer renderer) => $"Sacrifice {SelfReference.Mark}";
+    public string Render(CostDef.SacrificeSelf node, IRenderer renderer) => $"Sacrifice {node.PrintedReference ?? SelfReference.Mark}";
 }

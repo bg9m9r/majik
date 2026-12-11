@@ -20,7 +20,8 @@ public sealed class PumpEffectFamily : INodeFamily<EffectDef.ModifyPt>
     {
         Rules = ["CR 608.2h", "CR 613.4c", "CR 514.2", "CR 611.2c"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 613.4c, 614.1: a power and toughness change is a continuous effect (CR 611.1), not an event; no replacement effect modifies it")],
     };
 
     public EffectDef.ModifyPt? Read(Phrase phrase, IGrammar grammar)

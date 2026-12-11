@@ -21,7 +21,8 @@ public sealed class PumpAndGrantEffectFamily : INodeFamily<EffectDef.Sequence>
     {
         Rules = ["CR 608.2c", "CR 608.2h", "CR 613.4c", "CR 613.1f", "CR 514.2"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 613.1f, 613.4c, 614.1: its two steps are continuous effects (CR 611.1), not events; no replacement effect modifies them")],
     };
 
     public EffectDef.Sequence? Read(Phrase phrase, IGrammar grammar)

@@ -25,10 +25,10 @@ public static partial class PilotSlice
     private static partial Regex Effect();
 
     // The crude split's own reading of a row (L3, <see cref="NodeSplitter"/>): the cost parts it cut and the one effect it cut.
-    [GeneratedRegex(@"^(?:\{M\}|\{T\}|Sacrifice (?:~|(?:an?|another|this) .*)|<F> a <F>|Discard a <F>)$")]
+    [GeneratedRegex(@"^(?:(?:\{[MX]\})+|\{T\}|Sacrifice (?:~|(?:an?|another|this) .*)|<F> a <F>|Discard a <F>)$")]
     private static partial Regex CrudeCost();
 
-    [GeneratedRegex(@"^[^.]*?\b(?:gets?|gains?) (?:[+-]N/[+-]N(?: and gains? <KW>)?|<KW>) <DUR>$")]
+    [GeneratedRegex(@"^[^.]*?\b(?:gets?|gains?) (?:[+-][NX]/[+-][NX](?: and gains? <KW>)?|<KW>) <DUR>$")]
     private static partial Regex CrudeEffect();
 
     /// <summary>The lines the crude split assigns to the slice (spec L3, 2.4; L11 criterion 1): an activated row it cuts into
@@ -44,7 +44,8 @@ public static partial class PilotSlice
     }
 
     /// <summary>A pool line with the card it is on.</summary>
-    public sealed record SliceLine(CardEntity Card, int Number, string Printed, string Normalised, bool Crude);
+    public sealed record SliceLine(CardEntity Card, int Number, string Printed, string Normalised, bool Crude, bool HistoricalOnly = false,
+        string? Face = null, LineSection Section = default, bool Frozen = false);
 
     public static bool IsSlice(string normalisedLine) =>
         Activated().Match(normalisedLine) is { Success: true } m
@@ -72,9 +73,37 @@ public static partial class PilotSlice
             var normalised = SelfReference.Normalise(printed.Text, card);
             var names = new[] { card.Name }.Concat(card.Name.Split(" // ")).Concat(card.Faces.Select(f => f.Name)).ToList();
             var crude = IsCrudeSlice(printed.Text, names);
-            if (IsSlice(normalised) || crude) lines.Add(new SliceLine(card, printed.Number, printed.Text, normalised, crude));
+            if (IsSlice(normalised) || crude) lines.Add(new SliceLine(card, printed.Number, printed.Text, normalised, crude, Face: printed.Face, Section: printed.Section));
         }
 
-        return lines;
+        // The owner's fixed part-1 cohort (PR #5427, head 2984aeadb). Each row is the
+        // output of that revision's PilotSlice.CrudeLines, before changes to the pool
+        // and the catalog. Union by occurrence: errata and rotated cards stay visible.
+        var archivedCards = new Lazy<Dictionary<string, CardEntity>>(() =>
+        {
+            using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "NodePilot", "part1-faces.json.gz"));
+            using var json = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
+            return System.Text.Json.JsonSerializer.Deserialize<CardEntity[]>(json, new System.Text.Json.JsonSerializerOptions
+                { PropertyNameCaseInsensitive = true })!.ToDictionary(c => c.Name, StringComparer.Ordinal);
+        });
+        var byOccurrence = lines.ToDictionary(l => (l.Card.Name, l.Number, l.Printed));
+        foreach (var row in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "NodePilot", "part1-lines.tsv")).Skip(1))
+        {
+            var fields = row.Split('\t');
+            var number = int.Parse(fields[1], System.Globalization.CultureInfo.InvariantCulture);
+            var key = (fields[0], number, fields[3]);
+            if (byOccurrence.TryGetValue(key, out var live))
+            {
+                byOccurrence[key] = live with { Crude = true, Frozen = true, Normalised = fields[4] };
+                continue;
+            }
+
+            var historical = archivedCards.Value[fields[0]];
+            var printed = PrintedLines.Of(historical).Single(p => p.Number == number && p.Text == fields[3]);
+            byOccurrence.Add(key, new SliceLine(historical, number, printed.Text,
+                fields[4], Crude: true, HistoricalOnly: true, Face: printed.Face, Section: printed.Section, Frozen: true));
+        }
+
+        return [.. byOccurrence.Values];
     }
 }

@@ -29,7 +29,7 @@ public static partial class TargetCandidateService
         // CR 105.2 / 202.3 / 205 — the target's colour, type and mana value
         // words still hold as it resolves ("nonblack creature").
         if (CharacteristicRider(description) == null && CardManaValueRider(description) == null
-            && KeywordAbilityRider(description) == null && SubtypeRider(description) == null) return category;
+            && KeywordAbilityRider(description) == null && CounterRider(description) == null && SubtypeRider(description) == null) return category;
         return o => category(o) && MeetsCharacteristicRiders(o, description);
     }
 

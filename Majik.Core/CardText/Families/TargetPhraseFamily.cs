@@ -1,13 +1,16 @@
+using System.Text.RegularExpressions;
+using Majik.Core.Cards.Types;
+using Majik.Core.Counters;
 using Majik.Core.Targeting;
+using Majik.Core.ValueObjects;
 
 namespace Majik.Core.CardText.Families;
 
 /// <summary>
 /// "target creature", "another target creature you control", "target attacking Zombie": one requirement of an ability's
-/// targets (CR 115.1, 601.2c, 602.2b). A target phrase is data the engine already reads (<see cref="TargetSpec.Target"/>); the
-/// family takes a phrase only when that reading leaves no word of it unread, so a restriction the engine would not
-/// apply is never read as if it were (<see cref="TargetCandidateService.UnreadRestriction"/>). The spec keeps the
-/// phrase as printed, its first letter lower case.
+/// targets (CR 115.1, 601.2c, 602.2b). The permanent selector holds the type, colour,
+/// status and controller terms. The source-exclusion rule and cardinality belong to the
+/// target slot. Rendering reads those fields independently of the prompt's display label.
 /// </summary>
 public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
 {
@@ -21,7 +24,8 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
     {
         Rules = ["CR 115.1", "CR 601.2c", "CR 602.2b", "CR 608.2b"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 115.1, 614.1: choosing a target is the controller's choice as the ability is put on the stack, not an event a replacement effect modifies")],
     };
 
     public TargetSpec? Read(Phrase phrase, IGrammar grammar)
@@ -31,10 +35,128 @@ public sealed class TargetPhraseFamily : INodeFamily<TargetSpec>
         if (text.Contains(" gets ") || text.Contains(" gains ") || text.Contains('.') || text.Contains(',')) return null;
         // The engine's target reader reads words; the card's own mark is no word to it, so "target green creature blocking ~"
         // would offer every blocking green creature and "target ~ creature" (Assembly-Worker) every creature (CR 115.1).
-        if (text.Contains(SelfReference.Mark, StringComparison.Ordinal)) return null;
+        var references = phrase.Card is null ? text : SelfReference.Normalise(phrase.Text, phrase.Card);
+        if (references.Contains(SelfReference.Mark, StringComparison.Ordinal)) return null;
         if (TargetCandidateService.UnreadRestriction(text) is not null) return null;
-        return TargetSpec.Target(text);
+        if (StatusOfTheFirstOfAList(text)) return null;
+        var another = text.StartsWith("another ", StringComparison.Ordinal);
+        var body = text[(another ? "another target ".Length : "target ".Length)..];
+        var filter = ReadFilter(body);
+        if (filter is null || WriteFilter(filter) != body) return null;
+        return new TargetSpec(Selector.Permanents(filter), 1, 1, new TargetRules(another)) { Description = text };
     }
 
-    public string Render(TargetSpec node, IRenderer renderer) => node.Description;
+    private static readonly string[] StatusWords = ["attacking", "blocking", "tapped", "untapped"];
+
+    /// <summary>"target attacking Wolf or Werewolf" (Ulrich's Kindred): a status word on the first noun of a list. The printed words
+    /// mean the status holds for each alternative, and the engine's reader applies it to the first alone (a Werewolf that is not
+    /// attacking is offered), so the family does not take the phrase (CR 115.1, 506.4, 110.5).</summary>
+    private static bool StatusOfTheFirstOfAList(string text)
+    {
+        var parts = text.Split(" or ", StringSplitOptions.None);
+        if (parts.Length < 2) return false;
+        var first = parts[0].Split(' ');
+        var status = first.Where(w => StatusWords.Contains(w)).ToList();
+        // "attacking or blocking creature" shares its noun: the first part has no noun of its own.
+        if (status.Count == 0 || first[^1] == status[^1]) return false;
+        return parts.Skip(1).Any(part => !status.All(part.Split(' ').Contains));
+    }
+
+    public string Render(TargetSpec node, IRenderer renderer)
+    {
+        if (node.Filter is not ZoneSelector { Zone: Zones.ZoneType.Battlefield } selector || node.Min != 1 || node.Max != 1
+            || node.Rules.DistinctFromRequest is not null || node.Rules.ControlledByRequest is not null)
+            throw new InvalidOperationException("Expected a single independent battlefield target.");
+        return (node.Rules.NotItsSource ? "another target " : "target ") + WriteFilter(selector.Filter);
+    }
+
+    // Post-nominal riders scope over the complete noun phrase. In the noun, "or" joins
+    // alternatives in the same slot ("red or green creature", "attacking or blocking creature").
+    private static readonly (string Text, ObjectFilter Filter)[] Suffixes =
+    [
+        (" with a +1/+1 counter on it", ObjectFilter.HasCounters(CounterType.PlusOnePlusOne)),
+        (" with a counter on it", ObjectFilter.HasCounters()),
+        (" without flying", !ObjectFilter.HasKeyword("flying")),
+        (" with flying", ObjectFilter.HasKeyword("flying")),
+        (" you control", ObjectFilter.YouControl),
+    ];
+
+    private static readonly ObjectFilter Colorless = !(ObjectFilter.Is(ManaColor.White) | ObjectFilter.Is(ManaColor.Blue)
+        | ObjectFilter.Is(ManaColor.Black) | ObjectFilter.Is(ManaColor.Red) | ObjectFilter.Is(ManaColor.Green));
+
+    private static ObjectFilter? ReadFilter(string text)
+    {
+        foreach (var (suffix, filter) in Suffixes)
+            if (text.EndsWith(suffix, StringComparison.Ordinal))
+                return ReadFilter(text[..^suffix.Length]) is { } noun ? noun & filter : null;
+        var power = Regex.Match(text, @"^(.+) with power (\d+) or (greater|less)$");
+        if (power.Success && int.TryParse(power.Groups[2].Value, out var n))
+            return ReadFilter(power.Groups[1].Value) is { } noun
+                ? noun & new ObjectFilter.PowerCompared(n, power.Groups[3].Value == "greater") : null;
+
+        var words = text.Split(' ');
+        ObjectFilter? result = null;
+        for (var i = 0; i < words.Length; i++)
+        {
+            if (Term(words[i]) is not { } group) return null;
+            while (i + 2 < words.Length && words[i + 1] == "or")
+            {
+                if (Term(words[i + 2]) is not { } alternative) return null;
+                group |= alternative;
+                i += 2;
+            }
+            result = result is null ? group : result & group;
+        }
+        return result;
+    }
+
+    private static ObjectFilter? Term(string word)
+    {
+        if (word == "attacking") return ObjectFilter.Attacking;
+        if (word == "blocking") return new ObjectFilter.Blocking();
+        if (word == "token") return ObjectFilter.Token;
+        if (word == "permanent") return ObjectFilter.Any;
+        if (word == "colorless") return Colorless;
+        if (word is "white" or "blue" or "black" or "red" or "green")
+            return ObjectFilter.Is(Enum.Parse<ManaColor>(word, true));
+        if (word is "legendary" or "snow") return ObjectFilter.Is(Enum.Parse<CardSupertype>(word, true));
+        if (word is "artifact" or "creature" or "planeswalker" or "land" or "enchantment")
+            return ObjectFilter.Is(Enum.Parse<CardType>(word, true));
+        var pt = word.Split('/');
+        if (pt.Length == 2 && int.TryParse(pt[0], out var p) && int.TryParse(pt[1], out var t))
+            return new ObjectFilter.ExactPt(p, t);
+        bool negative = word.StartsWith("non-", StringComparison.Ordinal);
+        var name = negative ? word[4..] : word;
+        if (name.Length == 0 || !char.IsUpper(name[0])
+            || !Enum.TryParse<CardSubtype>(name.Replace("-", ""), out var subtype)) return null;
+        return negative ? !ObjectFilter.Is(subtype) : ObjectFilter.Is(subtype);
+    }
+
+    private static string WriteFilter(ObjectFilter filter)
+    {
+        if (filter.Equals(Colorless)) return "colorless";
+        if (filter is ObjectFilter.And and)
+        {
+            foreach (var (suffix, term) in Suffixes)
+                if (and.B.Equals(term)) return WriteFilter(and.A) + suffix;
+            if (and.B is ObjectFilter.PowerCompared power)
+                return $"{WriteFilter(and.A)} with power {power.Value} or {(power.AtLeast ? "greater" : "less")}";
+            return $"{WriteFilter(and.A)} {WriteFilter(and.B)}";
+        }
+        return filter switch
+        {
+            ObjectFilter.Or or => $"{WriteFilter(or.A)} or {WriteFilter(or.B)}",
+            ObjectFilter.HasCardType type => type.Type.ToString().ToLowerInvariant(),
+            ObjectFilter.HasCardSupertype type => type.Supertype.ToString().ToLowerInvariant(),
+            ObjectFilter.HasCardSubtype type => type.Subtype == CardSubtype.AssemblyWorker ? "Assembly-Worker" : type.Subtype.ToString(),
+            ObjectFilter.Not { A: ObjectFilter.HasCardSubtype sub } => "non-" + WriteFilter(sub),
+            ObjectFilter.HasColor color => color.Color.ToString().ToLowerInvariant(),
+            ObjectFilter.ExactPt pt => $"{pt.Power}/{pt.Toughness}",
+            ObjectFilter.IsAttackingNow => "attacking",
+            ObjectFilter.Blocking => "blocking",
+            ObjectFilter.IsAToken => "token",
+            ObjectFilter.AnyObject => "permanent",
+            _ => throw new InvalidOperationException($"No target wording for {filter}."),
+        };
+    }
 }

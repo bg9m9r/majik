@@ -1,4 +1,6 @@
+using System.Collections.Frozen;
 using System.Text.RegularExpressions;
+using Majik.Core.Abilities;
 using Majik.Core.Definitions;
 
 namespace Majik.Core.CardText.Families;
@@ -11,8 +13,21 @@ namespace Majik.Core.CardText.Families;
 /// </summary>
 public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityDef>
 {
-    [GeneratedRegex(@"^(?<cost>[^:]+): (?<effect>[^:]+?)\.$")]
+    [GeneratedRegex(@"^(?:(?<word>[A-Z][A-Za-z' ]+?) — )?(?<cost>[^:—]+): (?<effect>[^:]+?)\.$")]
     private static partial Regex Printed();
+
+    /// <summary>Ability words (CR 207.2c) and the keywords newer than the engine's list: with the keywords of CR 702
+    /// (<see cref="KeywordNames"/>), the words before a dash that a rule or a printed condition goes with.</summary>
+    private static readonly FrozenSet<string> AbilityWords = new[]
+    {
+        "Adamant", "Bloodrush", "Channel", "Cohort", "Corrupted", "Coven", "Delirium", "Domain", "Federation", "Ferocious", "Formidable",
+        "Grandeur", "Hellbent", "Imprint", "Landfall", "Magecraft", "Metalcraft", "Morbid", "Paradox", "Parley", "Power-up", "Radiance",
+        "Raid", "Renew", "Strange new worlds", "Threshold",
+    }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>The word before a dash is more than flavor: the ability that follows is restricted by it or is not activated from the
+    /// battlefield, and the line is not read. Any other is a flavor word, which has no rules meaning (CR 207.2d).</summary>
+    internal static bool IsRulesWord(string word) => KeywordNames.TryCanonical(word, out _) || AbilityWords.Contains(word);
 
     public string Id => "frame.activated";
 
@@ -24,12 +39,14 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
     {
         Rules = ["CR 602.1", "CR 602.2", "CR 602.5a", "CR 118.3"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
     };
 
     public ActivatedAbilityDef? Read(Phrase phrase, IGrammar grammar)
     {
         if (Printed().Match(phrase.Text) is not { Success: true } m) return null;
+        var word = m.Groups["word"].Success ? m.Groups["word"].Value : null;
+        if (word is not null && IsRulesWord(word)) return null;
         var costs = new List<CostDef>();
         foreach (var part in m.Groups["cost"].Value.Split(", "))
         {
@@ -38,7 +55,7 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
         }
 
         if (grammar.Read<EffectDef>(NodeKind.Effect, phrase with { Text = m.Groups["effect"].Value }) is not { } effect) return null;
-        return new ActivatedAbilityDef(new Seq<CostDef>(costs), new Seq<Targeting.TargetSpec>(grammar.Targets), effect, TimingDef.AnyTime);
+        return new ActivatedAbilityDef(new Seq<CostDef>(costs), new Seq<Targeting.TargetSpec>(grammar.Targets), effect, TimingDef.AnyTime, word);
     }
 
     public string Render(ActivatedAbilityDef node, IRenderer renderer)
@@ -46,6 +63,6 @@ public sealed partial class ActivatedFrameFamily : INodeFamily<ActivatedAbilityD
         if (node.Timing != TimingDef.AnyTime) throw new InvalidOperationException("Only an ability at any time is read.");
         renderer.UseTargets([.. node.Targets]);
         var costs = string.Join(", ", node.Costs.Select(c => renderer.Render(NodeKind.Cost, c)));
-        return $"{costs}: {SliceInfo.Sentence(renderer.Render(NodeKind.Effect, node.Effect))}.";
+        return $"{(node.FlavorWord is null ? "" : node.FlavorWord + " — ")}{costs}: {SliceInfo.Sentence(renderer.Render(NodeKind.Effect, node.Effect))}.";
     }
 }

@@ -36,8 +36,12 @@ internal interface IDefinedEffect
 /// is being worked out, and the legacy service has no half of it to give
 /// (CR 613.8; the layer engine reads its view so far).</param>
 internal readonly record struct LiveScope(
-    Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false)
+    Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false, PermanentState? AttachmentState = null)
 {
+    /// <summary>What the source is attached to: the host an effect of a source that has left was given (CR 608.2h), else what it is
+    /// attached to now.</summary>
+    public Permanent? HostOfSource => AttachmentState is { } state ? state.CurrentHost : Source?.AttachedTo;
+
     /// <summary>The players whose zones a count looks in.</summary>
     public IEnumerable<Player> Players =>
         Effects?.PlayersProvider?.Invoke()

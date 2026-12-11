@@ -46,6 +46,12 @@ public abstract record ObjectFilter
     /// <summary>"With flying".</summary>
     public static ObjectFilter HasKeyword(string keyword) => new WithKeyword(keyword);
 
+    /// <summary>"With power 5 or greater" (CR 208.1): the object's power, through the layers, is at least <paramref name="value"/>.</summary>
+    public static ObjectFilter PowerAtLeast(int value) => new PowerCompared(value, AtLeast: true);
+
+    /// <summary>"With power 2 or less" (CR 208.1): the object's power, through the layers, is at most <paramref name="value"/>.</summary>
+    public static ObjectFilter PowerAtMost(int value) => new PowerCompared(value, AtLeast: false);
+
     /// <summary>"You control": the object's controller is the effect's.</summary>
     public static ObjectFilter YouControl { get; } = new ControlledByYou();
 
@@ -149,6 +155,16 @@ public abstract record ObjectFilter
         internal override CharacteristicSet Reads => CharacteristicSet.Abilities;
     }
 
+    internal sealed record PowerCompared(int Value, bool AtLeast) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            (obj.Zone != ZoneType.Battlefield || now.Types.Contains(CardType.Creature))
+            && now.Power is { } power && (AtLeast ? power >= Value : power <= Value);
+
+        // CR 208.3: a noncreature permanent has no power, even if its printed card does.
+        internal override CharacteristicSet Reads => CharacteristicSet.Types | CharacteristicSet.Power;
+    }
+
     internal sealed record ControlledByYou : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => now.Controller == scope.You;
@@ -197,6 +213,19 @@ public abstract record ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Attacking;
         internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record Blocking : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Blocking;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record ExactPt(int Power, int Toughness) : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            now.Types.Contains(CardType.Creature) && now.Power == Power && now.Toughness == Toughness;
+        internal override CharacteristicSet Reads => CharacteristicSet.Types | CharacteristicSet.Power | CharacteristicSet.Toughness;
     }
 
     internal sealed record InYourTurn : ObjectFilter

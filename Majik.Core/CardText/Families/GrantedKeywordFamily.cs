@@ -27,7 +27,7 @@ public sealed class GrantedKeywordFamily : INodeFamily<AbilityDef.Keyword>
     {
         Rules = ["CR 702.1", "CR 613.1f"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
     };
 
     public AbilityDef.Keyword? Read(Phrase phrase, IGrammar grammar)

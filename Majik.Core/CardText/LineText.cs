@@ -45,7 +45,5 @@ public static class LineText
     /// <paramref name="line"/> of <paramref name="card"/>: the name is the whole name or what stands before its comma.</summary>
     public static bool Prints(string rendered, string line, CardEntity? card) =>
         rendered == line
-        || (card is not null && rendered.Contains('~', StringComparison.Ordinal)
-            && (rendered.Replace("~", card.Name, StringComparison.Ordinal) == line
-                || rendered.Replace("~", card.Name.Split(',')[0], StringComparison.Ordinal) == line));
+        || (card is not null && rendered.Contains(SelfReference.Mark, StringComparison.Ordinal) && SelfReference.Normalise(line, card) == rendered);
 }
