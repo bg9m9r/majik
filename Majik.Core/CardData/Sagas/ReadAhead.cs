@@ -35,10 +35,7 @@ internal sealed class ReadAhead : IAbility
     {
         var abilities = EntryCounters.EnteringCopy(saga)?.Abilities
             ?? saga.PrintedAbilitiesOnFace(intent.EnteringFaceOrdinal).ToArray();
-        return abilities.OfType<ReadAhead>().Any() || IsGranted(controller)
-            ? Math.Max(SagaState.FinalChapterOf(abilities),
-                abilities.OfType<UnreadSagaChapter>().Select(c => c.Number).DefaultIfEmpty().Max())
-            : 0;
+        return abilities.OfType<ReadAhead>().Any() || IsGranted(controller) ? SagaState.FinalChapterOf(abilities) : 0;
     }
 
     internal static async ValueTask<int> ChooseAsync(Permanent saga, int final, Player player, ResolutionContext ctx)

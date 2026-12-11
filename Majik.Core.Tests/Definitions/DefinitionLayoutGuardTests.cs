@@ -23,7 +23,6 @@ public sealed partial class DefinitionLayoutGuardTests
         Layout.Adventure, // #5484
         Layout.Leveler, // #5382
         Layout.Class, // #5540
-        Layout.Saga, // #5540
         Layout.Case, // #5540
         Layout.Prepare, // #5488
         Layout.Mutate, // #5540
