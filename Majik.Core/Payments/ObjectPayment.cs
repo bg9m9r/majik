@@ -33,8 +33,14 @@ internal static class ObjectPayment
             IReadOnlyList<ICard> candidates, object? source, int count, CancellationToken ct)
         {
             if (Intent != BotIntent.Sacrifice)
-                return await CardChoice.ChooseForCostAsync(decisions, game, payer, candidates, count, Text, Intent, ct)
+            {
+                var noun = count == 1 ? "a card" : $"{count} cards";
+                var prompt = Intent == BotIntent.DiscardCost
+                    ? $"Choose {noun} to discard ({Text})"
+                    : $"Choose {count} card{(count == 1 ? "" : "s")} ({Text})";
+                return await CardChoice.ChooseForCostAsync(decisions, game, payer, candidates, count, prompt, Intent, ct)
                     .ConfigureAwait(false);
+            }
             var permanents = candidates.Cast<Permanent>().ToArray();
             return await SacrificeChoice.ChooseForCostAsync(decisions, game, payer, permanents, count,
                 $"Choose {SacrificeCostPrompt.What(Text, count, permanents)} to sacrifice ({Text})", source, ct)
