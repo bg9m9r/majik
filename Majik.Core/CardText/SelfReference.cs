@@ -39,12 +39,16 @@ public static class SelfReference
     public static bool IsWholeReference(string words, CardEntity? card) =>
         words == Mark || (card is not null && Normalise(words, card) == Mark);
 
-    private static IEnumerable<(string Name, bool BeforeATitle)> Names(CardEntity card) =>
-        new[] { (card.Name, TypeLine: card.TypeLine ?? string.Empty) }
-            .Concat(card.Name.Split(" // ").Zip((card.TypeLine ?? string.Empty).Split(" // ")))
-            .Concat(card.Faces.Select(f => (f.Name, f.TypeLine ?? string.Empty)))
-            .SelectMany(face => ShortForms(face.Item1, face.Item2))
-            .Where(n => n.Name.Length > 0).Distinct();
+    private static IEnumerable<(string Name, bool BeforeATitle)> Names(CardEntity card)
+    {
+        var typeLine = card.TypeLine ?? string.Empty;
+        var types = typeLine.Split(" // ");
+        // Every name the card has, each with the type line of its own face where the row says which that is.
+        var faces = new[] { (Name: card.Name, TypeLine: typeLine) }
+            .Concat(card.Name.Split(" // ").Select((name, i) => (Name: name, TypeLine: i < types.Length ? types[i] : typeLine)))
+            .Concat(card.Faces.Select(f => (Name: f.Name, TypeLine: f.TypeLine ?? string.Empty)));
+        return faces.SelectMany(face => ShortForms(face.Name, face.TypeLine)).Where(n => n.Name.Length > 0).Distinct();
+    }
 
     private static readonly string[] Titles = [" the ", " of "];
 
