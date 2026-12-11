@@ -67,7 +67,8 @@ internal sealed class ObjectCostSelection
     internal bool HasGroupConditions => !_group.Slots.IsDefaultOrEmpty
         || _group.Names != CostNames.Unrestricted || _group.MinimumTotalPower is not null || _group.Range is not null;
     internal bool NeedsGroupSearch => _group.Names != CostNames.Unrestricted
-        || _group.MinimumTotalPower is not null || _group.Range is not null;
+        || _group.MinimumTotalPower is not null;
+    internal bool UsesOnlyCountAndPower => _group.Slots.IsDefaultOrEmpty && _group.Names == CostNames.Unrestricted;
 
     private static void ValidateFilter(ObjectFilter filter)
     {
@@ -191,9 +192,9 @@ internal sealed class ObjectCostSelection
     internal IReadOnlyList<IReadOnlyList<ICard>>? Slots(Player payer, IReadOnlyList<ICard> candidates,
         IReadOnlyList<ICard> prefix)
     {
-        if (prefix.Count > Count) return null;
+        if (prefix.Count > MaximumCount) return null;
         if (_group.Slots.IsDefaultOrEmpty)
-            return Enumerable.Repeat(candidates, Count - prefix.Count).ToArray();
+            return Enumerable.Repeat(candidates, Math.Max(0, Count - prefix.Count)).ToArray();
         var scope = Scope(payer);
         if (prefix.Select((card, i) => FitsSlot(i, (Card)card, scope)).Any(fits => !fits)) return null;
         return Enumerable.Range(prefix.Count, Count - prefix.Count)
@@ -201,7 +202,8 @@ internal sealed class ObjectCostSelection
             .ToArray();
     }
 
-    internal IReadOnlyList<Card>? Complete(Player payer, IReadOnlyList<Card> candidates, IReadOnlyList<Card> prefix)
+    internal IReadOnlyList<Card>? Complete(Player payer, IReadOnlyList<Card> candidates, IReadOnlyList<Card> prefix,
+        Func<Card, bool>? tryReserve = null)
     {
         if (candidates.Count < Count || prefix.Count > MaximumCount || prefix.Distinct().Count() != prefix.Count)
             return null;
@@ -209,13 +211,10 @@ internal sealed class ObjectCostSelection
             return Slots(payer, candidates, prefix) is { } slots
                 && ObjectPayment.Match(slots, prefix.Contains) is { } matched
                 ? [.. prefix, .. matched.Cast<Card>()] : null;
-        if (!_group.Slots.IsDefaultOrEmpty || _group.Names != CostNames.Unrestricted)
+        if (!UsesOnlyCountAndPower || _group.MinimumTotalPower is not { } threshold)
             return Groups(payer, candidates, prefix).FirstOrDefault();
 
         var remaining = candidates.Where(card => !prefix.Contains(card));
-        if (_group.MinimumTotalPower is not { } threshold)
-            return prefix.Concat(remaining).Take(Math.Max(Count, prefix.Count)).ToArray();
-
         var picks = prefix.ToList();
         long power = prefix.Sum(card => (long)PaidObjectView.PowerOf(card));
         foreach (var candidate in remaining.Select(card => (Card: card, Power: PaidObjectView.PowerOf(card)))
@@ -223,6 +222,7 @@ internal sealed class ObjectCostSelection
         {
             if (picks.Count >= Count && power >= threshold) return picks;
             if (picks.Count == MaximumCount || (picks.Count >= Count && candidate.Power <= 0)) return null;
+            if (tryReserve?.Invoke(candidate.Card) == false) continue;
             picks.Add(candidate.Card);
             power += candidate.Power;
         }

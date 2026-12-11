@@ -140,15 +140,45 @@ public sealed class FilteredObjectCostProbeTests
 
         CanPay(12, 60).Should().BeTrue();
         CanPay(61, 60).Should().BeFalse();
+        CanPay(119, null, reserveCreature: true).Should().BeTrue();
+        CanPay(120, null, reserveCreature: true).Should().BeFalse();
 
-        bool CanPay(int threshold, int maximum)
+        bool CanPay(int threshold, int? maximum, bool reserveCreature = false)
         {
+            var context = new CostContext(source, payer);
             var cost = new CostDef.Sacrifice(ObjectFilter.Is(CardType.Creature), 1, "creatures with enough total power",
-                new ObjectCostGroup(MinimumTotalPower: threshold, Range: new(maximum))).Bind(new CostContext(source, payer));
-            var ability = new ActivatedAbility(source, payer, costs: [cost]);
+                new ObjectCostGroup(MinimumTotalPower: threshold, Range: new(maximum))).Bind(context);
+            var other = new CostDef.Sacrifice(ObjectFilter.Is(CardType.Creature), 1, "a creature").Bind(context);
+            var ability = new ActivatedAbility(source, payer, costs: reserveCreature ? [cost, other] : [cost]);
             source.AddAbility(ability);
             return offer.WhyNotActivate(ability) is null;
         }
+    }
+
+    [Fact]
+    public async Task ATotalPowerPromptLeavesTheOnlyCreatureThatPaysALaterPart()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var source = game.Place(payer, new Artifact("Power outlet", "{1}"));
+        var context = new CostContext(source, payer);
+        var group = new CostDef.Sacrifice(ObjectFilter.Is(CardType.Creature), 1, "creatures with total power 4 or greater",
+            new ObjectCostGroup(MinimumTotalPower: 4, Range: new(2))).Bind(context);
+        var named = new CostDef.Sacrifice(ObjectFilter.Named("Craw Wurm"), 1, "a creature named Craw Wurm").Bind(context);
+        var ability = new ActivatedAbility(source, payer, costs: [group, named]);
+        source.AddAbility(ability);
+        var wurm = game.Place(payer, "Craw Wurm");
+        var bears = game.Place(payer, "Grizzly Bears");
+        var bear = game.Place(payer, "Runeclaw Bear");
+        game.SetTurn(payer);
+        game.Script(payer).QueueChoice(options =>
+        {
+            options.Should().BeEquivalentTo(new object[] { bears, bear });
+            return [bears];
+        });
+
+        (await game.ActivateAsync(payer, ability)).Should().BeTrue();
+        foreach (var card in new[] { wurm, bears, bear }) card.Zone.Should().Be(ZoneType.Graveyard);
     }
 
     [Fact]

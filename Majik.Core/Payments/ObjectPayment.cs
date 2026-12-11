@@ -132,8 +132,24 @@ internal static class ObjectPayment
             var eligible = part.Eligible.Where(card => !unavailable(card) && (!used.Contains(card) || prefix.Contains(card)))
                 .Cast<Card>().ToArray();
             var selection = part.Selection!;
-            if (index == constrained.Count - 1 && slots.Count == 0)
-                return selection.Complete(payer, eligible, prefix.Cast<Card>().ToArray()) is not null;
+            if (index == constrained.Count - 1 && (slots.Count == 0 || selection.UsesOnlyCountAndPower))
+            {
+                // Sets that leave a matching for the ordinary slots form a matroid.
+                // Taking the highest power card that preserves a matching maximizes
+                // total power at each count, even when the slots share candidates.
+                var reserved = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
+                return selection.Complete(payer, eligible, prefix.Cast<Card>().ToArray(),
+                    slots.Count == 0 ? null : TryReserve) is not null;
+
+                bool TryReserve(Card card)
+                {
+                    reserved.Add(card);
+                    if (Match(slots, candidate => used.Contains(candidate) || reserved.Contains(candidate)) is not null)
+                        return true;
+                    reserved.Remove(card);
+                    return false;
+                }
+            }
 
             foreach (var group in selection.Groups(payer, eligible, prefix.Cast<Card>().ToArray()))
             {
