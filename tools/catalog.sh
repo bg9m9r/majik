@@ -4,6 +4,13 @@
 #
 #   tools/catalog.sh [--history FILE]
 #   tools/catalog.sh --inventory <row id | node id>...
+#   tools/catalog.sh --demand FILE [--decks FILE] [--no-build]
+#
+# The demand report writes Markdown to stdout. Use a local UTF-8 TSV of Commander-legal
+# cards (rank, name, optional type; optional header), or fetch one with
+# python tools/fetch-catalog-demand.py FILE. The optional JSON deck file is an array
+# of {name, code, date, commanders, cards}, with card names in the two arrays.
+# The report uses distinct cards, excludes basic lands, and keeps inputs local.
 #
 # --history FILE appends one line to FILE (date, commit, every figure of the summary and the throughput); the file
 # is created with its header row. The scheduled workflow (.github/workflows/catalog-history.yml)
@@ -17,16 +24,50 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 history=
 inventory=()
+demand=
+decks=
+build=1
+usage() {
+    echo "usage: tools/catalog.sh [--history FILE] | --inventory <id>... | --demand FILE [--decks FILE] [--no-build]" >&2
+    exit 2
+}
+
+input_path() {
+    if command -v cygpath >/dev/null; then
+        cygpath -aw "$1"
+    else
+        local directory
+        directory=$(cd -- "$(dirname -- "$1")" && pwd) || return
+        echo "$directory/$(basename -- "$1")"
+    fi
+}
 while (($#)); do
     case $1 in
         --history) history=${2:?--history needs a file}; shift 2 ;;
         --inventory) shift; (($#)) || { echo "usage: tools/catalog.sh --inventory <id>..." >&2; exit 2; }
             while (($#)); do inventory+=("$1"); shift; done ;;
-        *) echo "usage: tools/catalog.sh [--history FILE] | --inventory <id>..." >&2; exit 2 ;;
+        --demand) demand=$(input_path "${2:?--demand needs a file}"); shift 2 ;;
+        --decks) decks=$(input_path "${2:?--decks needs a file}"); shift 2 ;;
+        --no-build) build=; shift ;;
+        *) usage ;;
     esac
 done
 
+[[ ( -z $decks && -n $build ) || -n $demand ]] || usage
+[[ -z $demand || ( -z $history && ${#inventory[@]} == 0 ) ]] || usage
+
 cd "$root"
+if [[ -n $demand ]]; then
+    [[ -z $build ]] || dotnet build Majik.Core.Api.Tests --nologo -v q -clp:ErrorsOnly >&2
+    out=$(mktemp)
+    trap 'rm -f "$out"' EXIT
+    MAJIK_CATALOG_DEMAND="$demand" MAJIK_CATALOG_DECKS="$decks" MAJIK_CATALOG_DEMAND_OUT="$(input_path "$out")" \
+        tools/test-slot.sh -- dotnet test Majik.Core.Api.Tests --no-build --blame-hang-timeout 5m \
+        --filter 'FullyQualifiedName=Majik.Core.Api.Tests.Catalog.CatalogDemandTests.Report_IsWrittenWhenAsked' --nologo -v q >&2
+    cat "$out"
+    exit 0
+fi
+
 # The catalog reads the records embedded in Majik.Core: build first.
 dotnet build Majik.Core.Api.Tests --nologo -v q -clp:ErrorsOnly
 # On a developer PC the run takes a test slot; the scheduled workflow (CI) has a machine of its own.
