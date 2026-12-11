@@ -455,10 +455,6 @@ public partial class ZoneService
             // The first move of a card stands (CR 704.3: a creature that is
             // both a legend-rule loser and destroyed goes once).
             if (!_moving.Add(move.Card)) return;
-            // CR 603.10a — its body as it leaves, before
-            // anything of this event has moved (a lord dying with it).
-            if (move.From == ZoneType.Battlefield && move.Intent.ToZone != ZoneType.Battlefield)
-                (move.Card as Permanent)?.HoldAsItLeaves();
             _moves.Add(move);
         }
 
@@ -500,11 +496,8 @@ public partial class ZoneService
                     if (move.IsCurrent && !RefusedForALeaver(move.Card, move.Intent.ToZone, move.Intent.Controller)
                         && (awaited ? _prepared![move.Card] : zones.Prepare(move)) is { } ready)
                         prepared.Add(move.Card, ready);
-                    else if (move.Card is Permanent permanent)
-                    {
-                        permanent.ReleaseAsItLeaves();
-                        if (awaited) CopyGifts.AbandonEntry(permanent);
-                    }
+                    else if (awaited && move.Card is Permanent permanent)
+                        CopyGifts.AbandonEntry(permanent);
                 }
                 foreach (var (outgoing, incoming) in _exchanges ?? [])
                 {
@@ -512,25 +505,39 @@ public partial class ZoneService
                         && prepared.TryGetValue(incoming, out var enter) && enter.Move.Intent.ToZone == ZoneType.Battlefield) continue;
                     prepared.Remove(outgoing);
                     prepared.Remove(incoming);
-                    outgoing.ReleaseAsItLeaves();
                     CopyGifts.AbandonEntry(incoming);
                 }
-                // Rule 303.4f. Battlefield registrations may inspect a different entrant.
-                // Finish every placement and attachment before releasing entry observers.
-                foreach (var move in _moves)
-                    if (prepared.TryGetValue(move.Card, out var ready)) made.Add(Occurrence(ready.Move));
-                zones.MatchDepartures(made);
-                beforeCommit?.Invoke();
-                int index = 0;
+                // CR 603.10a, 608.2h. Freeze the body and copiable values only once
+                // every replacement and choice has settled, on the same board as the matches.
                 List<PendingMove>? entries = null;
-                foreach (var move in _moves)
+                try
                 {
-                    if (!prepared.TryGetValue(move.Card, out var ready)) continue;
-                    var enters = ready.Move.Intent.ToZone == ZoneType.Battlefield
-                        && move.From != ZoneType.Battlefield && move.Card is Card;
-                    made[index] = zones.Commit(ready, made[index], deferEntryNotification: enters);
-                    index++;
-                    if (enters) (entries ??= []).Add(ready.Move);
+                    foreach (var move in _moves)
+                    {
+                        if (!prepared.TryGetValue(move.Card, out var ready)) continue;
+                        made.Add(Occurrence(ready.Move));
+                        if (made[^1].Moved.LeavesBattlefield && move.Card is Permanent permanent)
+                            permanent.HoldAsItLeaves();
+                    }
+                    zones.MatchDepartures(made);
+                    beforeCommit?.Invoke();
+                    int index = 0;
+                    foreach (var move in _moves)
+                    {
+                        if (!prepared.TryGetValue(move.Card, out var ready)) continue;
+                        var enters = ready.Move.Intent.ToZone == ZoneType.Battlefield
+                            && move.From != ZoneType.Battlefield && move.Card is Card;
+                        made[index] = zones.Commit(ready, made[index], deferEntryNotification: enters);
+                        index++;
+                        if (enters) (entries ??= []).Add(ready.Move);
+                    }
+                }
+                catch
+                {
+                    foreach (var occurrence in made)
+                        if (occurrence.Moved.LeavesBattlefield && occurrence.Moved.DepartedCard is Permanent permanent)
+                            permanent.ReleaseAsItLeaves();
+                    throw;
                 }
                 if (entries is not null)
                     foreach (var entry in entries)

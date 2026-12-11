@@ -78,15 +78,15 @@ public sealed class CopiedFactoryDepartureTriggersGuardTests(ITestOutputHelper o
                 if (!donor.Abilities.OfType<ITriggeredAbility>().Any(t => t.Condition.EventType == typeof(CardMovedEvent)
                     || sacrifice && t.Condition.EventType == typeof(PermanentSacrificedEvent))) continue;
 
-                // CR 113.6. Bridge from Below and Curious Cadaver explicitly watch
-                // from the graveyard. The other factory departure abilities function
-                // on the battlefield, even when their source leaves with the object.
-                var functionalZone = face is "Bridge from Below" or "Curious Cadaver"
-                    ? ZoneType.Graveyard : ZoneType.Battlefield;
-                foreach (var watcher in donor.Abilities.OfType<ITriggeredAbility>()
-                    .Where(t => t.Condition.ZoneTiming == ZoneTriggerTiming.LookBack))
-                    if (!watcher.ActiveZones.SetEquals([functionalZone]))
-                        mismatches.Add($"{face}: expected a departure watcher only in {functionalZone}, got {string.Join(", ", watcher.ActiveZones)}");
+                // CR 113.6, 603.6c. Check each factory's functional zone independently
+                // of whether the particular departure below matches its condition.
+                foreach (var watcher in donor.Abilities.OfType<ITriggeredAbility>().Where(t =>
+                    t.Condition.EventType == typeof(CardMovedEvent) || t.Condition.EventType == typeof(PermanentSacrificedEvent)))
+                {
+                    var expectedZone = FunctionalZone(face, watcher.Condition.ZoneTiming);
+                    if (!watcher.ActiveZones.SetEquals([expectedZone]))
+                        mismatches.Add($"{face}: expected a {watcher.Condition.ZoneTiming} watcher only in {expectedZone}, got {string.Join(", ", watcher.ActiveZones)}");
+                }
 
                 // Give the printed control the same token characteristics as the copy.
                 // Check both against the scenario's expectation, including zero.
@@ -115,6 +115,15 @@ public sealed class CopiedFactoryDepartureTriggersGuardTests(ITestOutputHelper o
         covered.Should().BeGreaterThan(positive, "this sweep also exercises zero-firing scenarios");
         mismatches.Should().BeEmpty();
     }
+
+    private static ZoneType FunctionalZone(string face, ZoneTriggerTiming timing) => (face, timing) switch
+    {
+        ("Bridge from Below" or "Curious Cadaver", ZoneTriggerTiming.LookBack) => ZoneType.Graveyard,
+        ("Worldspine Wurm" or "Kozilek, Butcher of Truth", ZoneTriggerTiming.Arrival) => ZoneType.Graveyard,
+        ("Bloodghast" or "Creeping Chill" or "Narcomoeba" or "Ovalchase Daredevil"
+            or "Prized Amalgam" or "Sword of the Meek", ZoneTriggerTiming.Ordinary) => ZoneType.Graveyard,
+        _ => ZoneType.Battlefield,
+    };
 
     private static int ExpectedFirings(string face, ZoneType destination, bool sacrifice)
     {

@@ -1,6 +1,8 @@
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
+using Majik.Core.Counters;
+using Majik.Core.Services;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
 using Majik.Core.Effects;
@@ -95,6 +97,51 @@ public sealed class ZoneChangeTimingGamesTests
         departure.DepartedCard.Should().BeSameAs(first);
         departure.LkiController.Should().BeSameAs(game.Carol);
         second.Zone.Should().Be(ZoneType.Exile);
+    }
+
+    [Fact]
+    public async Task ADyingHeartfireHeroUsesItsPowerAfterReplacementsSettle()
+    {
+        using var game = new TestGame();
+        var hero = (Permanent)game.Place(game.Alice, "Heartfire Hero");
+        var forest = game.Place(game.Alice, "Forest");
+        game.Services.Replacements.Register(new ExileAndPutCounterOnHero(forest, hero));
+        var life = game.Bob.LifeTotal;
+        game.Services.Zones.MoveCardsTo([new(hero, ZoneType.Graveyard), new(forest, ZoneType.Graveyard)]);
+        await game.ResolveAsync();
+        game.Bob.LifeTotal.Should().Be(life - 2);
+    }
+
+    private sealed class ExileAndPutCounterOnHero(Card forest, Permanent hero) : IReplacementEffect<ZoneMoveIntent>
+    {
+        public object Tag => this;
+        public bool OneShot => false;
+        public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+            ReferenceEquals(intent.Card, forest) && intent.ToZone == ZoneType.Graveyard;
+        public ZoneMoveIntent Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
+            intent with { ToZone = ZoneType.Exile };
+        public ZoneMoveIntent Replace(ZoneMoveIntent intent, IReadOnlyList<object> history)
+        {
+            CountersService.Add(hero, CounterType.PlusOnePlusOne);
+            return Preview(intent, history);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHandCardMovingToTheLibraryLooksBackWhenAllPlayersCouldSeeIt(bool shownToAll)
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        var source = game.Place(game.Alice, "Forest");
+        var hand = game.Place(game.Bob, "Grizzly Bears", ZoneType.Hand);
+        var watcher = new TriggeredAbility(source, game.Alice,
+            Triggers.OnVisibleObjectPutIntoHandOrLibrary((move, _) => ReferenceEquals(move.DepartedCard, hand)));
+        game.Services.Triggers.RegisterTriggeredAbility(watcher);
+        using var reveal = shownToAll ? HandReveals.RevealToAll([hand]) : HandReveals.ShowTo(game.Alice, [hand]);
+        var fired = game.Record<TriggeredAbilityTriggeredEvent>();
+        game.Services.Zones.MoveCardsTo([new(source, ZoneType.Exile), new(hand, ZoneType.Library)]);
+        fired.Count(e => ReferenceEquals(e.Ability, watcher)).Should().Be(shownToAll ? 1 : 0);
     }
 
     [Fact]
