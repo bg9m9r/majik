@@ -123,12 +123,17 @@ public class ManaPaymentSearchBoundTests
     }
 
     [Fact]
-    public void SnowPips_ArePaidAsGeneric()
+    public void SnowPips_ArePaidOnlyByASnowSource()
     {
         Land("W");
+        var resolver = new ManaPaymentResolver();
 
-        new ManaPaymentResolver().TryAutoSelectSources(_alice, ManaCost.Parse("{S}"), out var payment)
-            .Should().BeTrue("{S} is treated as one generic mana");
-        payment.Sources.Should().HaveCount(1);
+        resolver.TryAutoSelectSources(_alice, ManaCost.Parse("{S}"), out _)
+            .Should().BeFalse("only mana from a snow source pays {S} (CR 107.4h)");
+
+        var snow = Land("U");
+        snow.AddSupertype(Majik.Core.Cards.Types.CardSupertype.Snow);
+        resolver.TryAutoSelectSources(_alice, ManaCost.Parse("{S}"), out var payment).Should().BeTrue();
+        payment.Sources.Should().ContainSingle().Which.Should().BeSameAs(snow);
     }
 }
