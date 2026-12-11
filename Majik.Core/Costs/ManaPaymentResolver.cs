@@ -247,6 +247,9 @@ public sealed partial class ManaPaymentResolver
         var chosen = projected?.CostObjects;
         try
         {
+            if (!Payments.ManaPaymentState.Start(payer)
+                .Advance(ability, spend: null, mana: projected?.ActivationPayment, objects: chosen).Any())
+                return null;
             if (chosen != null) Payments.ManaPaymentState.ApplyChoice(original, chosen);
             return await Services.ManaAbilityActivator.ProduceAsync(original, payer,
                 _eventBus, projected?.Bundle.Choices, view, ct, retain, projected?.ActivationPayment).ConfigureAwait(false);

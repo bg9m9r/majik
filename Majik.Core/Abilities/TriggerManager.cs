@@ -629,21 +629,20 @@ public class TriggerManager
     }
 
     /// <summary>
-    /// Evaluate state-change trigger conditions (Rule 603.2c). Called by
-    /// <see cref="Majik.Core.Rules.StateBasedActions"/> after each SBA pass.
-    /// Fires on the rising edge of each <see cref="StateChangeTriggerCondition"/>.
+    /// CR 603.8. A state trigger can fire again once its previous firing has left the stack.
+    /// Called by <see cref="Majik.Core.Rules.StateBasedActions"/> after each SBA pass.
     /// </summary>
     public void EvaluateStateChangeTriggers()
     {
         var snapshot = AbilitiesSnapshot();
         foreach (var ability in snapshot)
         {
-            if (ability.Condition is not StateChangeTriggerCondition sc)
+            if (ability is not TriggeredAbility state || state.Condition is not StateChangeTriggerCondition sc)
             {
                 continue;
             }
 
-            if (!sc.IsSatisfied())
+            if (!state.IsActiveFace() || IsUnresolved(state) || !sc.Holds())
             {
                 continue;
             }

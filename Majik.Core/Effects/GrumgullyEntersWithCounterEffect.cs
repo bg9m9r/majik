@@ -125,10 +125,10 @@ public sealed class GrumgullyEntersWithCounterEffect
         if (ReferenceEquals(intent.Card, _source)) return false;
 
         // Only creatures qualify.
-        if (!CurrentTypes.HasType(intent.Card, CardType.Creature)) return false;
+        if (!intent.EntersWithType(CardType.Creature)) return false;
 
         // "non-Human" — a creature with the Human subtype is excluded.
-        if (CurrentTypes.HasSubtype(intent.Card, CardSubtype.Human)) return false;
+        if (intent.EntersWithSubtype(CardSubtype.Human)) return false;
 
         // "creature YOU control" (CR 109.5) — the entering permanent's
         // controller must match Grumgully's current controller.

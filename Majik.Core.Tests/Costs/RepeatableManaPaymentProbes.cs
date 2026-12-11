@@ -225,6 +225,21 @@ public sealed class RepeatableManaPaymentProbes
     }
 
     [Fact]
+    public void AReplenishingFilterBoundsXWithoutLimitingAFixedCost()
+    {
+        using var game = new TestGame();
+        var filter = game.Place(game.Alice, new Artifact("Mana converter", ""));
+        filter.AddAbility(new ManaAbility(filter, game.Alice, ManaCost.Parse("{G}{G}"),
+            () => true, ManaAbilityCosts.PayMana(ManaCost.Parse("{1}")), tapsAsCost: false));
+        game.AddMana(game.Alice, "G");
+        var available = new ManaAvailability(PaymentContext.For(game.Alice));
+
+        available.Potential.Should().Be(256);
+        available.CanPayWithAnySource(ManaCost.Parse("{257}"), ManaSpendContext.None).Should().BeTrue();
+        game.Alice.ManaPool.Green.Should().Be(1);
+    }
+
+    [Fact]
     public async Task OneCardCannotBeDiscardedForTwoManaActivations()
     {
         using var game = new TestGame();

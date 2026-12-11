@@ -346,6 +346,8 @@ public static class StateSnapshotter
                 new SelectionSourceDto("Captured", selected.Definition.DefinitionKey, Print(selected.Definition)),
             physical?.Layout is Layout.ModalDfc or Layout.Transform && card.Zone == ZoneType.Battlefield
                 ? (concrete!.MdfcState?.IsBackFace == true ? 1 : 0) : null,
+            IsFlipped: card is Permanent { Zone: ZoneType.Battlefield } flipped
+                && (physical?.Layout == Layout.Flip || selected.IsFlip || flipped.IsFlipped) ? flipped.IsFlipped : null,
             UnlockedDoorOrdinals: card is Permanent { Zone: ZoneType.Battlefield } room && selected.IsRoom
                 ? new SelectedFaces(selected.Definition, room.UnlockedDoors).Ordinals.ToArray() : null);
         return new CardSnapshotDto(
@@ -427,7 +429,7 @@ public static class StateSnapshotter
             ColorOrder.Where(colorSet.Contains).Select(c => c.ToString()).ToList(),
             supertypes.Select(s => s.ToString()).ToList(),
             subtypes.Select(s => s.ToString()).ToList(),
-            card.Zone == ZoneType.Stack ? Majik.Core.Rules.SpellManaValue.Of(card) : card is Card c ? c.ManaCostValue.TotalValue : 0,
+            card.Zone == ZoneType.Stack ? Rules.SpellManaValue.Of(card) : Rules.SpellManaValue.With(card, x: 0),
             loyalty);
     }
 

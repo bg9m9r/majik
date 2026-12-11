@@ -207,7 +207,7 @@ rule	status	mechanism	owner
 110.4a	proved in a game	MoveThisCardFromGraveyardEffect; SagaBinder; ZoneKeywords	
 110.4b	implemented	TargetCandidateService	
 110.4c	not started		
-110.5	proved in a game	PermanentState; SagaBinder; ObjectState; ...	
+110.5	proved in a game	Permanent; PermanentState; SagaBinder; ...	
 110.5a	cited elsewhere		
 110.5b	proved in a game	ZoneService; CardDefRuntime; EarthbendAction; ...	
 110.5c	not started		
@@ -219,7 +219,7 @@ rule	status	mechanism	owner
 111.5	cited elsewhere		
 111.6	proved in a game	FinalityCounterReplacement; ZoneService; ZoneType	
 111.7	proved in a game	CardDefRuntime; PermanentSacrificedEvent; WheneverAPlayerSacrificesPermanentTriggerDef; ...	
-111.8	proved in a game	Costs; ExileUntilSourceLeaves; SacrificeAnArtifactCost; ...	
+111.8	proved in a game	Costs; ExileUntilSourceLeaves; ReturnTransformed; ...	
 111.9	not started		
 111.10	proved in a game	TokenFactory; ManlandBinder; CardDefRuntime; ...	
 111.10a	proved in a game	TokenFactory	
@@ -802,7 +802,7 @@ rule	status	mechanism	owner
 400.7b	not started		#5301
 400.7c	not started		#5301
 400.7d	proved in a game	Card; ObjectState; CastStamps; ...	
-400.7e	proved in a game	CardMovedEvent; EarthbendAction; ResolutionContext	
+400.7e	proved in a game	CardMovedEvent; EarthbendAction; OracleTriggeredAbilityBinder; ...	
 400.7f	not started		#5301
 400.7g	implemented	ObjectState	#5301
 400.7h	not started		#5301
@@ -1069,7 +1069,7 @@ rule	status	mechanism	owner
 603.2	proved in a game	OracleTriggeredAbilityBinder; Triggers; KeywordActionBinder; ...	
 603.2a	cited elsewhere		#5319
 603.2b	cited elsewhere		#5319
-603.2c	proved in a game	StateBasedActions; TriggerManager; BatchedTriggerCondition; ...	
+603.2c	proved in a game	StateBasedActions; BatchedTriggerCondition; CountersService; ...	
 603.2d	not started		#5310; #5319
 603.2e	proved in a game	ZoneService; Fx; OntoTheStack; ...	
 603.2f	not started		#5319
@@ -1097,7 +1097,7 @@ rule	status	mechanism	owner
 603.7f	not started		
 603.7g	not started		
 603.7h	not started		
-603.8	implemented	CounterType; StateWhenCountersGeTriggerDef; CardDefRuntime	#5329
+603.8	implemented	CounterType; StateWhenCountersGeTriggerDef; CardDefRuntime; ...	#5329
 603.9	implemented	Game; PlayerLostEvent	
 603.10	proved in a game	CardMovedEvent; ZoneService; Scenario	
 603.10a	proved in a game	ZoneService; CardMovedEvent; TriggerManager; ...	
@@ -2605,9 +2605,9 @@ rule	status	mechanism	owner
 710.1a	not started		
 710.1b	not started		
 710.1c	not started		
-710.2	not started		
+710.2	proved in a game	ReturnTransformed; ZoneMoveIntent	
 710.3	not started		
-710.4	not started		
+710.4	implemented	EffectDef; Permanent	
 710.5	not started		
 711.1	implemented	MultiFaceCard	
 711.2	proved in a game	PtEffects; ObjectFilter; OracleActivatedAbilityBinder; ...	

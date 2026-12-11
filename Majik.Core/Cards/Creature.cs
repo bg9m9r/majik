@@ -49,7 +49,7 @@ public class Creature : Permanent
 
     /// <inheritdoc/>
     public override (int Power, int Toughness)? CardPowerAndToughness() =>
-        UpBackFace is { IsCreature: false } ? null : (Power, Toughness);
+        UpBackFace is { IsCreature: false } || SelectedPrint is { IsFlip: true, Stats: null } ? null : (Power, Toughness);
 
     /// <inheritdoc/>
     public override void SetPrintedPowerToughness(int power, int toughness)

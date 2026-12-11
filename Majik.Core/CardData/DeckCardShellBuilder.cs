@@ -41,7 +41,9 @@ public static class DeckCardShellBuilder
         // The combined shell name remains the legacy factory's lookup key. Its physical
         // definition already has the individual faces, including on a replacement object.
         var row = entity.Faces.Count == 0 ? print.Faces[0].Printed : SeedFaces.Printed(SeedFaces.RowFace(entity));
-        if (print.Faces.Count > 1 && print.Layout != Majik.Core.Definitions.Layout.Split)
+        if (print.Layout == Majik.Core.Definitions.Layout.Flip)
+            row = print.Faces[0].Printed;
+        else if (print.Faces.Count > 1 && print.Layout != Majik.Core.Definitions.Layout.Split)
             row = print.Faces[0].Printed with { Name = entity.Name };
         var card = Shell(row, PickPrimaryType(row.Types), requireStats: false);
         card.PrintedDefinition = print;

@@ -3,7 +3,7 @@ using Majik.Core.Events;
 namespace Majik.Core.Abilities;
 
 /// <summary>
-/// Rule 603.2c: a state-change trigger condition. Unlike event triggers, these
+/// CR 603.8: a state trigger condition. Unlike event triggers, these
 /// observe a boolean predicate over the game state and fire on the
 /// false→true transition only. Stays "armed" while true; re-armed when the
 /// predicate returns to false.
@@ -28,6 +28,8 @@ public sealed class StateChangeTriggerCondition : ITriggerCondition
     }
 
     public bool Matches(GameEvent e, ITriggeredAbility ability) => false;
+
+    internal bool Holds() => _predicate();
 
     /// <summary>
     /// Returns true on the rising edge of the underlying predicate.

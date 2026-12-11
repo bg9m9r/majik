@@ -143,14 +143,14 @@ public partial class ZoneService
     /// </summary>
     public async ValueTask MoveCardAsync(
         ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
-        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null, AuraEntry? auraEntry = null)
+        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null, AuraEntry? auraEntry = null, bool entersFlipped = false)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
         if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
         if (IsTokenThatLeft(card, fromZone)) return;
         if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
-        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, AuraEntry = auraEntry };
+        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, EntersFlipped = entersFlipped, AuraEntry = auraEntry };
         // CR 122.6 — "to the battlefield with a counter on it".
         if (entersWith is { } counters) intent = intent.WithExtraCounter(counters.Type, counters.Amount);
         await ReplaceAndCommitAsync(card, fromZone, intent, ctx).ConfigureAwait(false);
@@ -857,7 +857,8 @@ public partial class ZoneService
         if (fromZone != ZoneType.Battlefield && finalToZone == ZoneType.Battlefield
             && intent.EnteringFaceOrdinal == 1 && card is Card { MdfcState: { } faces })
             faces.TurnBackFaceUpToEnter();
-        if (card is Card moving) moving.ChangeZone(finalToZone, enchant, deferEntryNotification);
+        if (card is Card moving) moving.ChangeZone(finalToZone, enchant, deferEntryNotification,
+            entersFlipped: intent.FlippedHalf is not null);
         else card.SetZone(finalToZone);
         if (enteringDoor is { } door) ((Permanent)card).SetDoor(door, true);
         if (faceDownLookers != null && finalToZone == ZoneType.Exile && card is Card exiledFaceDown)

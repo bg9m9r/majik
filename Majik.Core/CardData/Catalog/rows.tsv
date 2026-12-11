@@ -21014,7 +21014,7 @@ a3b5ff76ac9e	This creature can't be blocked except by Rogues.	unique	static		1	1
 a3b652c2eb9b	Equipped creature can block an additional creature each combat.	unique	static		1	1	0	0	Echo Circlet	not started		
 a3b845f102dd	{M}: Until your next turn, Volrath becomes a copy of target creature with a counter on it, except it's N/N and it has this ability.	unique	activated		1	1	0	0	Volrath, the Shapestealer	not started		
 a3baa355ac0f	Remove an indestructible counter from ~: Distribute N +N/+N counters among any number of target creatures you control. They gain trample until end of turn.	unique	activated		1	1	0	0	Myojin of Towering Might	not started		
-a3bab60ff6b8	{M}, {T}: Create a N/N green Snake creature token. If you control N or more creatures, flip this creature.	unique	activated		1	1	0	0	Orochi Eggwatcher // Shidako, Broodmistress	not started		
+a3bab60ff6b8	{M}, {T}: Create a N/N green Snake creature token. If you control N or more creatures, flip this creature.	unique	activated		1	1	1	0	Orochi Eggwatcher // Shidako, Broodmistress	implemented		
 a3bbfe3c48fe	Destroy target artifact. If you controlled that artifact, create N N/N red Phyrexian Goblin creature tokens.	unique	spell		1	1	1	0	Gleeful Demolition	implemented		
 a3be8a1fd9dc	When this creature enters, you may attach any number of Auras and Equipment you control to it.	unique	triggered		1	1	0	0	Heavenly Blademaster	not started		
 a3c07957be83	Domain — Enchanted creature gets +N/+N for each basic land type among lands you control.	unique	static		1	1	0	0	Strength of Unity	not started	#4890	
@@ -31399,7 +31399,7 @@ f2fe2421f6ed	When this creature enters, if you control another Wizard, this crea
 f300aaa4c075	When this creature enters, creatures target player controls get +N/+N until end of turn. Untap them.	unique	triggered		1	1	0	0	Great Oak Guardian	not started		
 f3011d9b9fbf	Pack tactics — Whenever Targ Nar attacks, if you attacked with creatures with total power N or greater this combat, attacking creatures get +N/+N until end of turn.	unique	triggered		1	1	0	0	Targ Nar, Demon-Fang Gnoll	not started		
 f301b2748ada	Prevent all combat damage that would be dealt to this creature by creatures blocking it.	unique	replacement		1	1	0	0	Armored Transport	not started		
-f303d1940152	{M}, Sacrifice a creature: Target creature gets +N/+N until end of turn.	unique	activated		1	1	0	0	Orochi Eggwatcher // Shidako, Broodmistress	not started		
+f303d1940152	{M}, Sacrifice a creature: Target creature gets +N/+N until end of turn.	unique	activated		1	1	1	1	Orochi Eggwatcher // Shidako, Broodmistress	proved (own test)		
 f3052be3358a	When this creature enters, draw N cards, then discard N cards. When you discard N or more nonland cards this way, tap up to that many target creatures and put a stun counter on each of them.	unique	triggered		1	1	0	0	Seasoned Cryomancer	not started		
 f30563b991f7	Whenever a player casts a blue spell, this creature gets +N/+N until end of turn.	unique	triggered		1	1	0	0	Glade Gnarr	not started		
 f305ed32acda	Sacrifice a creature: Target creature gets -N/-N until end of turn.	unique	activated		1	1	0	0	Phyrexian Plaguelord	not started		

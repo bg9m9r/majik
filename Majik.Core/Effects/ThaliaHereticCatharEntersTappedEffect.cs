@@ -86,7 +86,7 @@ public sealed class ThaliaHereticCatharEntersTappedEffect
             applies: (intent, _) =>
                 intent.ToZone == ZoneType.Battlefield
                 && intent.FromZone != ZoneType.Battlefield
-                && IsCreatureOrNonbasicLand(intent.Card)
+                && IsCreatureOrNonbasicLand(intent)
                 && ControlledByOpponentOfSource(intent),
             replace: static (intent, _) =>
                 intent.EntersTapped ? intent : intent with { EntersTapped = true },
@@ -122,10 +122,10 @@ public sealed class ThaliaHereticCatharEntersTappedEffect
     // CR 305.6 — a land is basic iff it has the Basic supertype. Anything
     // else with the Land card type is a nonbasic land. Creatures are matched
     // unconditionally (the printed text says "Creatures and nonbasic lands").
-    private static bool IsCreatureOrNonbasicLand(ICard card)
+    private static bool IsCreatureOrNonbasicLand(ZoneMoveIntent intent)
     {
-        if (CurrentTypes.HasType(card, CardType.Creature)) return true;
-        return CurrentTypes.HasType(card, CardType.Land) && !card.HasSupertype(CardSupertype.Basic);
+        if (intent.EntersWithType(CardType.Creature)) return true;
+        return intent.EntersWithType(CardType.Land) && !intent.Card.HasSupertype(CardSupertype.Basic);
     }
 
     // CR 109.5 / CR 102.2 — "your opponents control": the entering

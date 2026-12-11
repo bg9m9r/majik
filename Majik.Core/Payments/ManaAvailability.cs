@@ -79,9 +79,18 @@ internal sealed class ManaAvailability
 
     /// <summary>A colour-blind upper bound on mana for sizing X. The
     /// exact X still requires a legal ordered payment for its total cost.</summary>
-    public int Potential => _payer.ManaPool.Total + Sources.Sum(SourcePotential);
+    public int Potential
+    {
+        get
+        {
+            var available = Sources.Select(SourcePotential).ToArray();
+            var finite = _payer.ManaPool.Total + available.Sum(a => a.Finite);
+            return (int)Math.Min(int.MaxValue,
+                available.Any(a => a.CanReplenishItself) ? Math.Max(finite, RepeatableManaXCeiling) : finite);
+        }
+    }
 
-    private int SourcePotential(Source source)
+    private (long Finite, bool CanReplenishItself) SourcePotential(Source source)
     {
         var oneShot = source.Abilities.Where(a => !ManaPaymentState.MayRepeat(a)).ToList();
         var ordinary = oneShot.Where(a => a.TapsAsCost || a.CostSacrificesOnlyItsSource)
@@ -89,14 +98,16 @@ internal sealed class ManaAvailability
         var limited = oneShot.Where(a => !a.TapsAsCost && !a.CostSacrificesOnlyItsSource)
             .GroupBy(a => (ManaPaymentState.BaseAbility(a) as ManaAbility)?.OnceEachTurnLine)
             .Sum(group => group.Max(Output));
-        var repeated = source.Abilities.Where(ManaPaymentState.MayRepeat).GroupBy(a => a.ExtraCost)
-            .Sum(group => group.Max(a => (long)Output(a) * Capacity(a)));
-        return (int)Math.Min(int.MaxValue, ordinary + (long)limited + repeated);
+        var repeatable = source.Abilities.Where(ManaPaymentState.MayRepeat)
+            .Select(a => (Cost: a.ExtraCost, Output: Output(a), Capacity: Capacity(a))).ToArray();
+        var repeated = repeatable.GroupBy(a => a.Cost)
+            .Sum(group => group.Max(a => (long)a.Output * (a.Capacity ?? 0)));
+        return (ordinary + (long)limited + repeated, repeatable.Any(a => a.Output > 0 && a.Capacity is null));
 
         static int Output(IManaAbility ability) =>
             Math.Max(0, TriggeredMana.MaximumTotal(ability) - (ability.ExtraCost?.Mana?.CheapestTotal ?? 0));
 
-        int Capacity(IManaAbility ability)
+        int? Capacity(IManaAbility ability)
         {
             var limits = new List<int>();
             var cost = ability.ExtraCost;
@@ -110,7 +121,7 @@ internal sealed class ManaAvailability
                 limits.Add(tap.EligibleToTap(_payer).Count / Math.Max(1, tap.Requirement.Count));
             if (cost?.Component is IChooseCardsCost { CardCount: > 0 } cards)
                 limits.Add(cards.EligibleCards(_payer).Count / cards.CardCount);
-            return limits.Count == 0 ? RepeatableManaXCeiling : limits.Min();
+            return limits.Count == 0 ? null : limits.Min();
         }
     }
 

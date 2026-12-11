@@ -23,6 +23,17 @@ public class Permanent : Card
     /// <summary>The state of the object it is now (<see cref="IObjectView.Status"/>).</summary>
     internal PermanentState LiveState => State;
 
+    /// <summary>CR 110.5, 710.4. The status belongs to this battlefield object.</summary>
+    public bool IsFlipped => Zone == ZoneType.Battlefield && CurrentObject.Permanent?.IsFlipped == true;
+
+    internal void Flip()
+    {
+        State.IsFlipped = true;
+        ActiveEffects?.BumpGeneration();
+        SyncFaceRegistrations();
+        ActiveEffects?.SyncAbilityGrants();
+    }
+
     // Set once it has left the battlefield: the card's, not the object's.
     private bool _hasBeenOnTheBattlefield;
 

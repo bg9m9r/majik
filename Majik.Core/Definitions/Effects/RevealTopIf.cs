@@ -40,6 +40,17 @@ public abstract partial record EffectDef
         }
     }
 
+    /// <summary>CR 710.4. Flip this battlefield object once.</summary>
+    public sealed record FlipSelf : EffectDef
+    {
+        internal override ValueTask Resolve(EffectContext context)
+        {
+            if (!context.SourceHasLeft && context.Source is { Zone: ZoneType.Battlefield, IsFlipped: false } source)
+                source.Flip();
+            return ValueTask.CompletedTask;
+        }
+    }
+
     /// <summary>Rule 701.28. Convert this permanent if it is still the source object.</summary>
     public sealed record ConvertSelf : EffectDef
     {

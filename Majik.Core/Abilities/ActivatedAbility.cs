@@ -123,6 +123,7 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     public Player Controller { get; }
     // CR 707.7: the copy effect that supplied this set of linked abilities.
     internal Layers.Timestamp CopyEffect { get; set; }
+    internal int? CopiedFlipFace { get; set; }
 
     public DateTime Timestamp { get; private set; }
     internal void StartAsCopiedAbility()

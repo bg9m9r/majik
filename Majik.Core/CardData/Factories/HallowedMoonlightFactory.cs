@@ -150,7 +150,7 @@ public sealed class ExileNonCastCreatureUntilEndOfTurnReplacement
 
     public bool Applies(ZoneMoveIntent intent, IReadOnlyList<object> history) =>
         intent.ToZone == ZoneType.Battlefield
-        && intent.Card.HasType(CardType.Creature)
+        && intent.EntersWithType(CardType.Creature)
         && !intent.WasCast;
 
     public ZoneMoveIntent? Replace(ZoneMoveIntent intent, IReadOnlyList<object> history) =>

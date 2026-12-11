@@ -1,0 +1,5 @@
+card	line	proved by	text
+Orochi Eggwatcher // Shidako, Broodmistress	hash	6cf8c545f6f75098	
+Orochi Eggwatcher // Shidako, Broodmistress	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{2}{G} Creature — Snake Shaman // Legendary Creature — Snake Shaman 1/1
+Orochi Eggwatcher // Shidako, Broodmistress	1	-	Orochi Eggwatcher: {2}{G}, {T}: Create a 1/1 green Snake creature token. If you control ten or more creatures, flip this creature.
+Orochi Eggwatcher // Shidako, Broodmistress	2	PrintedFlipCardsInAGameTests.EggwatcherFlipsAndOffersShidakosActivation	Shidako, Broodmistress: {G}, Sacrifice a creature: Target creature gets +3/+3 until end of turn.
