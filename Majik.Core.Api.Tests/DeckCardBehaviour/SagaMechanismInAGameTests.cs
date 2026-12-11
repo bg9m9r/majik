@@ -365,21 +365,38 @@ public sealed class SagaMechanismInAGameTests
     }
 
     [Fact]
-    public async Task LoyaltyPaymentUsesThePlaneswalkerAndLeavesLoreOnTheSaga()
+    public async Task LoyaltyPlacementAndPaymentLeaveLoreOnTheSaga()
     {
-        var table = LiveTable.Create(new Seat(Battlefield: [Fable, "Heart of Kiran", "Liliana of the Veil"]), new Seat());
+        const string insect = "Nantuko Husk";
+        const string walker = "Grist, the Hunger Tide";
+        var table = LiveTable.Create(new Seat(
+            Battlefield: [Fable, "Heart of Kiran", "Liliana of the Veil", walker],
+            Library: [insect]), new Seat());
         var saga = (Permanent)table.In(table.Alice, ZoneType.Battlefield, Fable);
         var liliana = (Planeswalker)table.In(table.Alice, ZoneType.Battlefield, "Liliana of the Veil");
+        var grist = (Planeswalker)table.In(table.Alice, ZoneType.Battlefield, walker);
         var heart = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Heart of Kiran");
-        var start = liliana.Loyalty;
-        table.PreferTargets.Add(saga.InstanceId);
+        var lilianaStart = liliana.Loyalty;
+        var gristStart = grist.Loyalty;
+        table.PreferTargets.AddRange([saga.InstanceId, liliana.InstanceId]);
         var crew = heart.EffectiveAbilities.OfType<ActivatedAbility>()
             .Single(a => a.Costs.OfType<Majik.Core.Costs.RemoveLoyaltyCounterCost>().Any());
+        var plusOne = grist.EffectiveAbilities.OfType<LoyaltyAbility>().Single(a => a.LoyaltyChange == 1);
 
-        await table.RunAsync(table.InMain(() => new ActivateAbilityCommand(heart.InstanceId, crew.Id)));
+        await table.RunAsync(table.InMain(
+            () => new ActivateAbilityCommand(heart.InstanceId, crew.Id),
+            () =>
+            {
+                var lib = table.Alice.Zones.Library;
+                var husk = lib.GetCards().Single(c => c.Name == insect);
+                lib.RemoveCard(husk);
+                lib.InsertCardAt(0, husk);
+                return new ActivateLoyaltyAbilityCommand(grist.InstanceId, plusOne.Id);
+            }));
 
         table.Problems.Should().BeEmpty();
-        liliana.Loyalty.Should().Be(start - 1);
+        liliana.Loyalty.Should().Be(lilianaStart - 1);
+        grist.Loyalty.Should().Be(gristStart + 2, "the activation cost and the printed ability each put one loyalty counter");
         saga.SagaState!.LoreCounters.Should().Be(1);
         saga.Counters.Count(Majik.Core.Counters.CounterType.Loyalty).Should().Be(0);
     }
