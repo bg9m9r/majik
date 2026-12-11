@@ -46,11 +46,23 @@ public sealed record ZoneMoveIntent(
     internal bool Sacrificed { get; init; }
     public Services.AuraEntry? AuraEntry { get; init; }
 
+    // CR 710.2, 614.12. Only the physical flip card has an alternate half after a zone change.
+    internal bool EntersFlipped { get; init; }
+    internal Definitions.PrintedFace? FlippedHalf => EntersFlipped && ToZone == ZoneType.Battlefield
+        && Card is Permanent { PrintedDefinition: { Layout: Definitions.Layout.Flip, Faces.Count: 2 } print }
+        ? print.Faces[1].Printed : null;
+
+    internal bool EntersWithType(Cards.Types.CardType type) =>
+        FlippedHalf?.Types.Contains(type) ?? CurrentTypes.HasType(Card, type);
+    internal bool EntersWithSubtype(Cards.Types.CardSubtype type) =>
+        FlippedHalf?.Subtypes.Contains(type) ?? CurrentTypes.HasSubtype(Card, type);
+
     // CR 614.12, 712.14a and 702.145b. Read the face the permanent will enter with.
     internal int EnteringFaceOrdinal
     {
         get
         {
+            if (FlippedHalf is not null) return 1;
             if (Card is not Permanent { IsFaceDown: false, MdfcState: not null } card) return 0;
             if (card.UpFaceOrdinal == 1 || card.CastFace?.Selection == Definitions.FaceSelection.Back)
                 return 1;

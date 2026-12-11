@@ -74,10 +74,22 @@ public sealed class FrameBuildContext
         else _host.Replace(replacement);
     }
 
+    internal void WhileOnBattlefield(FrameDef frame, Func<Permanent, IReadOnlyList<ContinuousEffect>> build) =>
+        WhileOnBattlefield(() =>
+        {
+            var effects = build((Permanent)Card);
+            foreach (var effect in effects) Build.Services.Effects.Register(effect);
+            return () =>
+            {
+                foreach (var effect in effects) Build.Services.Effects.Unregister(effect);
+            };
+        }, frame);
+
     // CR 611.3a. Static effects and permissions follow the same face as abilities on the card.
-    internal void WhileOnBattlefield(Func<Action> register)
+    internal void WhileOnBattlefield(Func<Action> register, FrameDef? frame = null)
     {
-        if (_host is null) _card.AddBattlefieldRegistration(register, faceOrdinal: FaceOrdinal);
+        if (_host is null) _card.InstallBattlefieldRegistration(new Cards.BattlefieldRegistrations.Entry(register, false, FaceOrdinal)
+        { PrintedFrame = frame });
         else _host.WhileOnBattlefield(register);
     }
 }

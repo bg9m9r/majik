@@ -10,6 +10,8 @@ using Majik.Core.Counters;
 using Majik.Core.Decisions;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
+using Majik.Core.Effects;
+using Majik.Core.Targeting;
 using Majik.Core.Layers;
 using Majik.Core.Primitives;
 using Majik.Core.StateMachine;
@@ -31,6 +33,9 @@ internal static partial class PrintedFlipFaces
 
     [GeneratedRegex(@"^When you have ([1-9][0-9]*) or more life, flip ~\.$")]
     private static partial Regex LifeToFlip();
+
+    [GeneratedRegex("""^Creatures you control get \+([0-9]+)/\+([0-9]+) and have ([a-z]+) and "([^"]+\.)"$""")]
+    private static partial Regex CreatureGrant();
 
     internal static CardDefinition Read(CardDefinition print) =>
         new(print.Name, print.Layout, new Seq<FaceDef>(print.Faces.Select(ReadFace)), print.DefinitionKey);
@@ -57,11 +62,40 @@ internal static partial class PrintedFlipFaces
                 .Select(k => new PrintedTransformCreatureFaces.PrintedMarker(k));
 
         var text = SelfReference.Normalise(line, printed);
-        var frame = ReadTrigger(text, line) ?? ReadFlipActivation(text, line);
+        var frame = (FrameDef?)OracleTriggeredAbilityBinder.ReadWholeDiesTrigger(text)
+            ?? ReadTrigger(text, line) ?? ReadFlipActivation(text, line) ?? ReadCreatureGrant(line);
         if (frame is not null) return [frame];
         if (Grammar.Engine.ReadLine<ActivatedAbilityDef>(line, printed, out _) is { } activation)
             return [new PrintedTransformCreatureFaces.PrintedActivation(activation, line)];
         return [];
+    }
+
+    private static FrameDef? ReadCreatureGrant(string line)
+    {
+        if (CreatureGrant().Match(line) is not { Success: true } match) return null;
+        var keyword = PrintedKeywordLines.Parse(match.Groups[3].Value);
+        if (keyword is not [{ } marker] || !KeywordMarkers.IsReadFromMarker(marker.Name)) return null;
+        var grantedLine = match.Groups[4].Value;
+        // "This creature" inside the quotation refers to the recipient (CR 201.5).
+        var recipient = new CardEntity { Name = "~", TypeLine = "Creature" };
+        return Grammar.Engine.ReadLine<ActivatedAbilityDef>(grantedLine, recipient, out _) is { } ability
+            ? new CreatureBoostAndGrant(Number(match, 1), Number(match, 2), marker.Name, ability, grantedLine) : null;
+    }
+
+    internal sealed record CreatureBoostAndGrant(int Power, int Toughness, string GrantedKeyword,
+        ActivatedAbilityDef Ability, string GrantedLine) : FrameDef
+    {
+        internal override void Materialize(FrameBuildContext context)
+        {
+            context.WhileOnBattlefield(this, source =>
+            [
+                PtEffects.Lord(source, matchingSubtype: null, power: Power, toughness: Toughness,
+                    grantedKeywords: [GrantedKeyword], includeSelf: true),
+                AbilityEffects.PermanentsHave(source, ObjectFilter.Is(CardType.Creature) & ObjectFilter.YouControl,
+                    GrantedAbility.Activated(GrantedLine, bearer => Ability.Bind(bearer, bearer.Controller!, GrantedLine)),
+                    candidates: BattlefieldGroupGatherer.WholeBattlefield(() => source.Controller?.Game?.Players)),
+            ]);
+        }
     }
 
     private static FrameDef? ReadTrigger(string text, string line) => text switch

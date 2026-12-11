@@ -183,6 +183,9 @@ public static class PrintedStructure
                     if (proved?.GetValueOrDefault(number)?.Text == line.RecordText) continue;
                     var registrations = matchesFace && built is Card card
                         ? card.PrintedAbilitiesOnFace(ordinal, new FaceParagraph(line.Number, line.Text)).ToList() : [];
+                    if (matchesFace && built is Card permanent && permanent.BattlefieldRegistrationsMade.Any(entry =>
+                        entry.FaceOrdinal == ordinal && entry.PrintedFrame?.SourceParagraph == new FaceParagraph(line.Number, line.Text)))
+                        continue;
                     var rest = UnreadText(line.Text, face, registrations, row.Layout == "flip");
                     if (rest is not null) unread.Add($"{face.Name} [{line.Number}]: {rest}");
                 }
@@ -223,6 +226,9 @@ public static class PrintedStructure
         if (flip)
         {
             var frames = PrintedFlipFaces.ReadLine(line, printed).ToList();
+            if (frames.OfType<OracleTriggeredAbilityBinder.PrintedDiesTrigger>()
+                    .Any(frame => frame.EffectText == OracleTriggeredAbilityBinder.ReturnFlipped.Wording) &&
+                registrations.OfType<TriggeredAbility>().Any(a => a.Effects is [OracleTriggeredAbilityBinder.ReturnFlipped])) return null;
             if (registrations.OfType<TriggeredAbility>().Any(ability => ability.Effects is [PrintedFlipFaces.BoundTrigger bound]
                     && frames.Contains(bound.Frame with { SourceParagraph = null }))) return null;
             if (registrations.OfType<ActivatedAbility>().Any(ability => ability.Definition is ActivatedAbilityDef definition

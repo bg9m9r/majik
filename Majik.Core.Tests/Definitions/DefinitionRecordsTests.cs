@@ -77,6 +77,12 @@ public class DefinitionRecordsTests
         (typeof(EffectDef.FlipSelf), () => new EffectDef.FlipSelf()),
         (typeof(EffectDef.TokenAndFlip), () => new EffectDef.TokenAndFlip(1, 1, ManaColor.Green, CardSubtype.Snake, 10)),
         (typeof(EffectDef.DrawAndFlip), () => new EffectDef.DrawAndFlip(9)),
+        (typeof(OracleTriggeredAbilityBinder.PrintedDiesTrigger), () => new OracleTriggeredAbilityBinder.PrintedDiesTrigger(
+            "return it to the battlefield flipped")),
+        (typeof(PrintedFlipFaces.CreatureBoostAndGrant), () => new PrintedFlipFaces.CreatureBoostAndGrant(2, 2, "Flying",
+            new ActivatedAbilityDef(Seq.Of<CostDef>(new CostDef.Mana("{R}")), default,
+                EffectDef.Pump(new Affected.ThisObject(), QuantityDef.Of(1), QuantityDef.Of(0)), TimingDef.AnyTime),
+            "{R}: This creature gets +1/+0 until end of turn.")),
         (typeof(PrintedFlipFaces.FlipTrigger), () => new PrintedFlipFaces.FlipTrigger(PrintedFlipFaces.TriggerKind.Life, 30,
             "When you have 30 or more life, flip this creature.")),
         (typeof(PrintedFlipFaces.SpiritOrArcaneCounter), () => new PrintedFlipFaces.SpiritOrArcaneCounter(

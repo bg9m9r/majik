@@ -339,7 +339,7 @@ Hinterland Logger // Timber Shredder	transform	29b22d41-4c6e-46de-8553-983d05f12
 Hired Muscle // Scarmaker	flip	ea31c9a4-af4f-4cab-b53c-77ef4241d4a6	["Scarmaker [1]: Remove a ki counter from Scarmaker: Target creature gains fear until end of turn."]
 Hit // Run	split	2554a591-8592-4a9f-a4dc-eb9a7e6dc3eb
 Hollow Scavenger // Bakery Raid	adventure	4fad3816-41af-4fa4-85b4-ba37614ec848
-Homura, Human Ascendant // Homura's Essence	flip	fa023c32-2cec-416c-90b7-07b7a19c82d4	["Homura, Human Ascendant [1]: Homura can't block.","Homura, Human Ascendant [2]: When Homura dies, return it to the battlefield flipped.","Homura's Essence [1]: Creatures you control get +2/+2 and have flying and \"{R}: This creature gets +1/+0 until end of turn.\""]
+Homura, Human Ascendant // Homura's Essence	flip	fa023c32-2cec-416c-90b7-07b7a19c82d4	["Homura, Human Ascendant [1]: Homura can't block."]
 Honorbound Page // Forum's Favor	prepare	66ee56b9-aca8-4efa-b9b5-50717e0784a7
 Hookhand Mariner // Riphook Raider	transform	52def237-0374-4ab0-8c01-d0d00aaa324f	["Riphook Raider [1]: This creature can't be blocked by creatures with power 2 or less."]
 Horn of Valhalla // Ysgard's Call	adventure	d02179a0-a6b7-49ef-a73e-cf11cabb896f

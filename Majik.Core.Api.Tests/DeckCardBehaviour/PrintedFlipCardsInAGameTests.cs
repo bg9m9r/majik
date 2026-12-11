@@ -38,6 +38,130 @@ public sealed class PrintedFlipCardsGuardTests
 [Trait("NotAGuard", "Exercises flip instructions in a facade game.")]
 public sealed class PrintedFlipCardsInAGameTests
 {
+    private const string HomuraPrinting = "Homura, Human Ascendant // Homura's Essence";
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HomuraReturnsAsAnEnchantmentAndGrantsItsAbilities(bool threeSeats)
+    {
+        var attacker = new Seat(Hand: ["Murder", "Flickerwisp"],
+            Battlefield: ["Swamp", "Swamp", "Swamp", "Plains", "Plains", "Plains", "Authority of the Consuls"]);
+        var defender = new Seat(Battlefield: [HomuraPrinting, "Grizzly Bears", "Mountain"]);
+        var table = threeSeats ? LiveTable.Create(attacker, defender, new Seat()) : LiveTable.Create(attacker, defender);
+        using var facade = table.Facade;
+        var homura = (Permanent)table.In(table.Bob, ZoneType.Battlefield, HomuraPrinting);
+        var bear = (Permanent)table.In(table.Bob, ZoneType.Battlefield, "Grizzly Bears");
+        var original = homura.Ref;
+        var entries = new List<string>();
+        var transforms = 0;
+        facade.EventBus.Subscribe<PermanentFaceChanged>(_ => transforms++);
+        facade.EventBus.Subscribe<CardMovedEvent>(e =>
+        {
+            if (e.Card != homura || e.ToZone != ZoneType.Battlefield) return;
+            entries.Add(homura.Name);
+            if (e.FromZone == ZoneType.Graveyard)
+            {
+                Assert.Equal([CardType.Enchantment], homura.CardTypes);
+                Assert.Contains(CardSupertype.Legendary, homura.Supertypes);
+            }
+        });
+        table.PreferTargets.Add(homura.InstanceId);
+        var stage = 0;
+        await table.RunAsync(_ =>
+        {
+            if (!table.AliceTurn || !table.IsMain || table.StackCount != 0) return null;
+            if (stage == 0)
+            {
+                stage++;
+                return LiveTable.Cast(table.In(table.Alice, ZoneType.Hand, "Murder"));
+            }
+            if (stage == 2)
+            {
+                Assert.Equal(5, bear.GetEffectivePower());
+                stage++;
+                return LiveTable.Cast(table.In(table.Alice, ZoneType.Hand, "Flickerwisp"));
+            }
+            return null;
+        }, prompt =>
+        {
+            if (stage != 1 || homura.Zone != ZoneType.Battlefield || homura.Ref == original || table.StackCount != 0) return null;
+            Assert.Equal("Homura's Essence", homura.Name);
+            Assert.Equal([CardType.Enchantment], homura.CardTypes);
+            Assert.Contains(CardSupertype.Legendary, homura.Supertypes);
+            Assert.Equal("{4}{R}{R}", homura.ManaCost);
+            Assert.Equal([ManaColor.Red], CardColors.GetColors(homura));
+            Assert.False(homura.IsTapped);
+            Assert.True(Majik.Core.Combat.CombatAbilities.HasFlying(bear));
+            Assert.Equal(4, bear.GetEffectivePower());
+            var pump = Assert.Single(prompt.LegalActions!.ActivatableAbilities, a => a.PermanentInstanceId == bear.InstanceId);
+            stage++;
+            return new ActivateAbilityCommand(bear.InstanceId, pump.AbilityId);
+        });
+        Assert.True(table.Problems.Count == 0, string.Join("\n", table.Problems));
+        Assert.Equal(new[] { "Homura's Essence", "Homura, Human Ascendant" }, entries);
+        Assert.False(homura.IsFlipped);
+        Assert.Equal(0, transforms);
+        Assert.Equal(0, homura.MdfcState?.TransformCount ?? 0);
+        Assert.False(Majik.Core.Combat.CombatAbilities.HasFlying(bear));
+    }
+
+    [Fact]
+    public async Task ExilingHomuraInResponsePreventsItsReturn()
+    {
+        var table = LiveTable.Create(new Seat(Hand: ["Murder", "Cremate"],
+            Battlefield: ["Swamp", "Swamp", "Swamp", "Swamp"]), new Seat(Battlefield: [HomuraPrinting]));
+        using var facade = table.Facade;
+        var homura = table.In(table.Bob, ZoneType.Battlefield, HomuraPrinting);
+        table.PreferTargets.Add(homura.InstanceId);
+        var stage = 0;
+        await table.RunAsync(_ =>
+        {
+            if (!table.AliceTurn || !table.IsMain) return null;
+            if (stage == 0 && table.StackCount == 0)
+            {
+                stage++;
+                return LiveTable.Cast(table.In(table.Alice, ZoneType.Hand, "Murder"));
+            }
+            if (stage == 1 && homura.Zone == ZoneType.Graveyard && table.StackCount == 1)
+            {
+                stage++;
+                return LiveTable.Cast(table.In(table.Alice, ZoneType.Hand, "Cremate"));
+            }
+            return null;
+        });
+        Assert.True(table.Problems.Count == 0, string.Join("\n", table.Problems));
+        Assert.Equal(ZoneType.Exile, homura.Zone);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CopyOfHomuraReturnsAsItsOwnPrintingUnlessItIsAToken(bool token)
+    {
+        var table = LiveTable.Create(new Seat(Hand: ["Murder"],
+            Battlefield: ["Swamp", "Swamp", "Swamp", "Grizzly Bears"]), new Seat(Battlefield: [HomuraPrinting]));
+        using var facade = table.Facade;
+        var homura = (Permanent)table.In(table.Bob, ZoneType.Battlefield, HomuraPrinting);
+        var bear = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        if (token) bear = Assert.Single(TokenFactory.CreateCopies(homura, table.Alice));
+        else CopyEffects.RegisterCopy(table.Alice.Game!.Services.Effects, bear, homura);
+        Assert.Equal("Homura, Human Ascendant", bear.GetEffectiveName());
+        var before = bear.Ref;
+        table.PreferTargets.Add(bear.InstanceId);
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(table.In(table.Alice, ZoneType.Hand, "Murder"))));
+        Assert.True(table.Problems.Count == 0, string.Join("\n", table.Problems));
+        Assert.NotEqual(before, bear.Ref);
+        if (token)
+        {
+            Assert.DoesNotContain(bear, table.Alice.Zones.Battlefield.GetCards());
+            return;
+        }
+        Assert.Equal(ZoneType.Battlefield, bear.Zone);
+        Assert.False(bear.IsFlipped);
+        Assert.Equal("Grizzly Bears", bear.GetEffectiveName());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

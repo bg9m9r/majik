@@ -567,7 +567,7 @@ public partial class Card : ICard
         internal set => ChangeZone(value, null);
     }
 
-    internal void ChangeZone(ZoneType value, object? enchant, bool deferEntryNotification = false)
+    internal void ChangeZone(ZoneType value, object? enchant, bool deferEntryNotification = false, bool entersFlipped = false)
     {
         var previousZone = _zone;
         if (_pendingBehaviour is not null && previousZone != value) MaterializeBehaviour();
@@ -634,6 +634,7 @@ public partial class Card : ICard
             && previousZone != ZoneType.Battlefield
             && value == ZoneType.Battlefield)
         {
+            if (entersFlipped) entering.LiveState.IsFlipped = true;
             entering.ClearMarkedDamage();
             // Put there outside a zone-service move (a board built by
             // hand, no game): it still has its printed loyalty (CR 306.5b).

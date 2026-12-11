@@ -37,6 +37,28 @@ public static class OracleTriggeredAbilityBinder
     private static readonly Regex DiesLine = new(
         @"When\s+(?<ref>~|this creature)\s+dies\s*,\s*(?<effect>[^.]+)\.",
         RegexOptions.IgnoreCase);
+    // A printed face uses the same dies trigger and effect reader as a single-faced card.
+    internal static PrintedDiesTrigger? ReadWholeDiesTrigger(string text)
+    {
+        var match = DiesLine.Match(text);
+        return match.Success && match.Length == text.Length ? new(match.Groups["effect"].Value) : null;
+    }
+
+    internal sealed record PrintedDiesTrigger(string EffectText) : Majik.Core.Definitions.FrameDef
+    {
+        internal override void Materialize(Majik.Core.Definitions.FrameBuildContext context)
+        {
+            if (BuildDiesTrigger(EffectText, context.Card, context.Owner, null) is { } trigger) context.Add(trigger);
+        }
+    }
+
+    internal sealed class ReturnFlipped(Permanent source) : IEffect
+    {
+        internal const string Wording = "return it to the battlefield flipped";
+        public string Description => Wording;
+        public ValueTask ExecuteAsync(ResolutionContext context) => ReturnTransformed.FromGraveyardFlippedAsync(context, source);
+    }
+
     private static readonly Regex CombatDamagePlayer = new(
         @"Whenever\s+(?<ref>~|this creature)\s+deals\s+combat\s+damage\s+to\s+a\s+player\s*,\s*(?<effect>[^.]+)\.",
         RegexOptions.IgnoreCase);
@@ -370,21 +392,8 @@ public static class OracleTriggeredAbilityBinder
 
         foreach (Match m in DiesLine.Matches(text))
         {
-            var effectText = m.Groups["effect"].Value;
-            if (!BuildEffects(effectText, ctrl, source, allPlayers).Any()) continue;
-            // CR 603.6a: dies-trigger sources must be active in Graveyard too,
-            // because ZoneService moves the card before publishing CardMovedEvent.
-            // Mirror UndyingFactory's activeZones approach.
-            var hasDestroyLand = DestroyTargetLand.IsMatch(effectText);
-            var activeZones = hasDestroyLand
-                ? new[] { ZoneType.Battlefield, ZoneType.Graveyard }
-                : (IEnumerable<ZoneType>?)null;
-            yield return new TriggeredAbility(
-                source, ctrl,
-                Triggers.OnDies(source),
-                effects: new IEffect[] { ForTheController(effectText, source, allPlayers) },
-                activeZones: activeZones,
-                targetRequests: LineTargets(effectText, source, ctrl));
+            if (BuildDiesTrigger(m.Groups["effect"].Value, source, ctrl, allPlayers) is { } trigger)
+                yield return trigger;
         }
 
         foreach (Match m in CombatDamagePlayer.Matches(text))
@@ -903,6 +912,23 @@ public static class OracleTriggeredAbilityBinder
                 targetRequests: new[] { TargetOpponent(source, ctrl, Majik.Core.Cards.BotIntent.Token) });
             break; // one trigger per card
         }
+    }
+
+    private static TriggeredAbility? BuildDiesTrigger(string effectText, ICard source, Player controller,
+        IReadOnlyList<Player>? allPlayers)
+    {
+        // CR 400.7e. This return tracks the dying source, independent of who controlled it.
+        IEffect effect;
+        if (source is Permanent dying && effectText.Equals(ReturnFlipped.Wording, StringComparison.OrdinalIgnoreCase))
+            effect = new ReturnFlipped(dying);
+        else
+        {
+            if (!BuildEffects(effectText, controller, source, allPlayers).Any()) return null;
+            effect = ForTheController(effectText, source, allPlayers);
+        }
+        return new TriggeredAbility(source, controller, Triggers.OnDies(source), effects: [effect],
+            activeZones: DestroyTargetLand.IsMatch(effectText) ? [ZoneType.Battlefield, ZoneType.Graveyard] : null,
+            targetRequests: LineTargets(effectText, source, controller));
     }
 
     /// <summary>
