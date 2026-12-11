@@ -3,6 +3,8 @@ using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Costs;
+using Majik.Core.Mana;
+using Majik.Core.Payments;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Primitives;
@@ -66,17 +68,15 @@ public static class SacrificeCostPrompt
         CancellationToken ct = default)
     {
         if (costs == null || actor == null || decisions == null) return;
-        var taken = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
-        foreach (var cost in costs.ToList())
+        var parts = costs.ToArray();
+        if (parts.Any(ObjectPayment.ConsumesObjects))
         {
-            if (cost is IObjectSelectionCost selected)
-            {
-                var picks = await selected.Selection.ChooseAsync(actor, decisions, ctx, cost.Description, taken.Contains, ct, source)
-                    .ConfigureAwait(false);
-                if (cost is ISacrificeChoiceCost sacrifice) sacrifice.ChoosePermanents(picks.Cast<Permanent>().ToList());
-                foreach (var pick in picks) taken.Add(pick);
-                continue;
-            }
+            var total = TotalCost.Of(parts, actor, ManaSpendContext.ForAbilityCost(source as ICard)).WithoutMana();
+            await Payment.ChooseObjectPartsAsync(total, PaymentContext.For(actor), source, decisions, ctx, ct).ConfigureAwait(false);
+        }
+        var taken = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
+        foreach (var cost in parts.Where(part => !ObjectPayment.ConsumesObjects(part)))
+        {
             if (cost is ISacrificeChoiceCost choice)
             {
                 var picks = await ChooseAsync(choice, cost.Description, actor, source, decisions, ctx, ct).ConfigureAwait(false);
@@ -225,14 +225,6 @@ public static class SacrificeCostPrompt
         CancellationToken ct = default,
         IReadOnlySet<ICard>? excluded = null)
     {
-        if (cost is IObjectSelectionCost selected)
-        {
-            var choices = await selected.Selection.ChooseAsync(actor, decisions, ctx, costText,
-                excluded is null ? null : excluded.Contains, ct, source).ConfigureAwait(false);
-            var picksForCost = choices.Cast<Permanent>().ToList();
-            cost.ChoosePermanents(picksForCost);
-            return picksForCost;
-        }
         if (cost.SacrificeCount <= 0) return Array.Empty<Permanent>(); // "sacrifice 0 permanents": nothing to choose
         var all = cost.EligiblePermanents(actor);
         var eligible = all.Where(p => excluded?.Contains(p) != true).ToList();

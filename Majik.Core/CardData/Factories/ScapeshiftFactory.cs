@@ -20,7 +20,7 @@ namespace Majik.Core.CardData.Factories;
 /// ## Why it gets a bespoke factory
 /// Variable-count sacrifice cost composed with a variable-count library
 /// tutor — neither composes from the existing templates yet:
-/// - <see cref="Majik.Core.Costs.SacrificeFilteredCost"/> and
+/// - <see cref="Majik.Core.Costs.SacrificeAnotherCreatureCost"/> and
 ///   <see cref="Majik.Core.Costs.SacrificeBasicLandCost"/> are single-
 ///   target additional costs paid on cast; Scapeshift's sacrifice is
 ///   resolve-time and unbounded ("any number").

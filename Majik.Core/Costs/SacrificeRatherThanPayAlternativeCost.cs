@@ -62,7 +62,7 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
     /// <summary>CR 701.21a — the permanents of the kind the player controls
     /// (whoever owns them), least valuable first.</summary>
     public IReadOnlyList<Permanent> EligiblePermanents(Player player) =>
-        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsOfKind, new(null, IsCost: true));
+        player == null ? Array.Empty<Permanent>() : SacrificeChoice.Eligible(player, IsOfKind);
 
     /// <summary>CR 601.2h — stamp the player's choice; an empty list clears it.</summary>
     public void ChoosePermanents(IReadOnlyList<Permanent> chosen) =>
@@ -77,7 +77,7 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
         && c.All(p => IsStillEligible(p, caster));
 
     private bool IsStillEligible(Permanent p, Player caster) =>
-        SacrificeChoice.CanSacrifice(caster, p, new(null, IsCost: true)) && IsOfKind(p);
+        p.Zone == ZoneType.Battlefield && ReferenceEquals(p.Controller ?? p.Owner, caster) && IsOfKind(p);
 
     /// <summary>The permanents to sacrifice: the player's choice, or, when the
     /// eligible permanents are exactly the number needed, those. Null when
@@ -110,7 +110,7 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
     public void PayAtCast(ICard card, Player caster)
     {
         if (Picks(caster) is not { } picks) return;
-        SacrificeCostHelper.Sacrifice(caster, picks, card);
+        SacrificeCostHelper.Sacrifice(caster, picks);
     }
 
     /// <summary>Nothing to do on resolution: the cost was paid at cast.</summary>

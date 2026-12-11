@@ -31,10 +31,13 @@ internal static class SacrificeCostHelper
     /// same time: one event, with one batch of the returns it causes (CR 610.3d).
     /// </summary>
     public static void Sacrifice(Player payer, IReadOnlyList<ICard> permanents, ICard? source = null)
+        => Sacrifice(new(payer, new(source, IsCost: true)), permanents);
+
+    public static void Sacrifice(SacrificePayment payment, IReadOnlyList<ICard> permanents)
     {
         ArgumentNullException.ThrowIfNull(permanents);
-        using var together = ZoneService.SimultaneouslyIn(payer);
-        foreach (var permanent in permanents) Sacrifice(payer, permanent, source);
+        using var together = ZoneService.SimultaneouslyIn(payment.Payer);
+        foreach (var permanent in permanents) Sacrifice(payment, permanent);
     }
 
     /// <summary>
@@ -48,15 +51,18 @@ internal static class SacrificeCostHelper
     /// the permanent's controller at sacrifice time, CR 701.16a).</param>
     /// <param name="permanent">The permanent being sacrificed.</param>
     public static void Sacrifice(Player payer, ICard permanent, ICard? source = null)
+        => Sacrifice(new(payer, new(source, IsCost: true)), permanent);
+
+    public static void Sacrifice(SacrificePayment payment, ICard permanent)
     {
+        var (payer, cause) = payment;
         if (payer is null) throw new ArgumentNullException(nameof(payer));
         if (permanent is null) throw new ArgumentNullException(nameof(permanent));
 
         // CR 701.16a — only a permanent on the battlefield can be sacrificed.
         // Moving anything else would leave it in its real zone AND add it to
         // the graveyard (one card in two zones, CR 400.1).
-        var cause = new SacrificeCause(source, IsCost: true);
-        if (!SacrificeChoice.CanSacrifice(payer, permanent, cause))
+        if (!SacrificeChoice.CanSacrifice(payment, permanent))
             throw new InvalidOperationException(
                 $"Cannot sacrifice {permanent.Name}: {payer.Name} cannot sacrifice it for this cost (CR 701.21a).");
 

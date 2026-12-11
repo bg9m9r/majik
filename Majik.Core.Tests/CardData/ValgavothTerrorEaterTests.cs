@@ -32,7 +32,7 @@ namespace Majik.Core.Tests.CardData;
 ///  - Identity (exact mana cost / P-T / supertype / subtypes) — single assert.
 ///  - Flying + Lifelink keyword markers (CR 702.9 / CR 702.15).
 ///  - Ward—Sacrifice three nonland permanents (CR 702.21c) via the bound
-///    <see cref="WardEffect"/> charging a <see cref="SacrificeFilteredCost"/>(3).
+///    <see cref="WardEffect"/> charging a <see cref="SacrificeNNonlandPermanentsCost"/>(3).
 ///  - Replacement: an opponent's grave-bound card is exiled instead (CR 614),
 ///    funnelled through <see cref="ReplacementBus"/> on every
 ///    <see cref="ZoneMoveIntent"/> with destination Graveyard — "from anywhere".
@@ -85,8 +85,8 @@ public class ValgavothTerrorEaterTests
         v.SetController(_alice);
         var ward = ValgavothTerrorEaterFactory.BuildWardEffect(v);
 
-        ward.PaymentCost.Should().BeOfType<SacrificeFilteredCost>();
-        ((SacrificeFilteredCost)ward.PaymentCost).SacrificeCount.Should().Be(3);
+        ward.PaymentCost.Should().BeOfType<SacrificeNNonlandPermanentsCost>();
+        ((SacrificeNNonlandPermanentsCost)ward.PaymentCost).Count.Should().Be(3);
 
         // Bob has only two nonland permanents — he cannot pay the ward, so his
         // targeting spell is countered (CR 702.21f).

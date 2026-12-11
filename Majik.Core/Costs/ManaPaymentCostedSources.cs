@@ -18,7 +18,7 @@ public sealed partial class ManaPaymentResolver
     {
         // The suffix table is the compact form of the same search when one-shot
         // sources do not compete for any resource. No ordering can change its verdict.
-        if (spend is { Sacrifices: not null } or { ReservedLife: > 0 } || reservedLife > 0)
+        if (spend is { ObjectCosts: not null } or { ReservedLife: > 0 } || reservedLife > 0)
         {
             var payer = options.FirstOrDefault(group => group.Count != 0)?[0].Controller;
             if (payer != null && !ManaPaymentState.Start(payer, opening).CanFinish(spend, reservedLife, keepLastLife))
@@ -68,7 +68,7 @@ public sealed partial class ManaPaymentResolver
 
     private static bool HasSharedResources(IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaSpendContext? spend) =>
         options.Any(group => group.Any(ManaPaymentState.NeedsTracking) || ManaPaymentState.CanUseMoreThanOnce(group))
-        || (spend is { Sacrifices: not null } && options.Any(group => group.Any(a => a.CostSacrificesOnlyItsSource)));
+        || (spend is { ObjectCosts: not null } && options.Any(group => group.Any(a => a.CostSacrificesOnlyItsSource)));
 
     private static bool HasRepeatedSources(IReadOnlyList<IReadOnlyList<IManaAbility>> options)
     {
@@ -113,7 +113,11 @@ public sealed partial class ManaPaymentResolver
         var producers = groups.Select(group => group.Source).ToHashSet();
         var sacrificeCosts = groups.SelectMany(g => g.Abilities)
             .Select(ManaPaymentState.SacrificeOf).OfType<ISacrificeChoiceCost>().Distinct().ToArray();
-        var sacrificeEligible = sacrificeCosts.Concat(spend?.Sacrifices ?? []).Select(c => c.EligiblePermanents(payer).ToHashSet()).ToArray();
+        var sacrificeEligible = sacrificeCosts.Concat((spend?.ObjectCosts ?? []).OfType<ISacrificeChoiceCost>())
+            .Select(c => c.EligiblePermanents(payer).ToHashSet()).ToArray();
+        var groupSensitive = sacrificeCosts.Cast<object>().Concat(spend?.ObjectCosts ?? [])
+            .OfType<IObjectSelectionCost>().Any(c => c.Selection.HasGroupConditions);
+        var nominated = spend?.ObjectNominations?.Values.SelectMany(choice => choice.Objects).ToHashSet();
         var tapCosts = groups.SelectMany(g => g.Abilities).Select(a => a.ExtraCost?.Component)
             .OfType<ITapChoiceCost>().Distinct().ToArray();
         var tapEligible = tapCosts.Select(c => c.EligibleToTap(payer).ToHashSet()).ToArray();
@@ -148,7 +152,8 @@ public sealed partial class ManaPaymentResolver
 
         object Equivalence(ICard source)
         {
-            if (readsBoard || source is not Permanent { IsToken: true } token || producers.Contains(source)
+            if (readsBoard || groupSensitive || source is not Permanent { IsToken: true } token || producers.Contains(source)
+                || nominated?.Contains(source) == true
                 || token.Abilities.Any() || tapCosts.Any(tap => tap.Requirement.TotalPower != null))
                 return source;
             if (equivalent.TryGetValue(source, out var key)) return key;

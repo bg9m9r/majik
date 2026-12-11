@@ -24,12 +24,10 @@ internal sealed class PayCosts : PayCostsStage<CastProposal, CastStageContext>, 
 
     protected override CastProposal Paid(CastProposal proposal, PaymentReceipt receipt)
     {
-        if (proposal.Payment is { } payment)
-        {
-            StampWhatWasSpent(proposal, receipt);
-            payment.WhenPaid?.Invoke(receipt);
-        }
-        return proposal with { PaidObjects = receipt.PaidObjects };
+        if (proposal.Payment is not { } payment) return proposal;
+        StampWhatWasSpent(proposal, receipt);
+        payment.WhenPaid?.Invoke(receipt);
+        return proposal;
     }
 
     /// <summary>What the spell, and the permanent it becomes, knows about its

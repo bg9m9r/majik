@@ -202,6 +202,7 @@ public static class Payment
         if (cost.Spell is { } spell && cost.Alternative is { } alternative)
         {
             alternative.PayAtCast(spell, payer);
+            RememberObjects(alternative, cost.Parts.Length + cost.Additional.Length);
             yield return true;
         }
 
@@ -293,6 +294,68 @@ public static class Payment
         if (!request.AutoPayAvailable && cost.ManaToPay.PhyrexianPips.Count == 0 && !IsPayable(cost, context))
             return PaymentPlan.Empty;
         return await AskAsync(request, decisions, ctx, ct).ConfigureAwait(false);
+    }
+
+    internal static async Task<TotalCost> ChooseObjectPartsAsync(TotalCost cost, PaymentContext context,
+        object? source, IDecisions decisions, GameContext game, CancellationToken ct, PaymentPlan? fixedMana = null)
+    {
+        if (cost.Spend.ObjectCosts is not { } parts) return cost;
+        var payer = context.Payer;
+        ManaPaymentState? resources = null;
+        if (fixedMana is not null && ManaProblem(cost, fixedMana, context, out _, out resources) is { } problem)
+            throw new InvalidOperationException(problem.Text);
+        var nominations = cost.Spend.ObjectNominations is { } existing
+            ? new Dictionary<object, ObjectPayment.Nomination>(existing, ReferenceEqualityComparer.Instance)
+            : new Dictionary<object, ObjectPayment.Nomination>(ReferenceEqualityComparer.Instance);
+        cost = cost.WithSpend(cost.Spend with { ObjectNominations = nominations });
+        foreach (var component in parts)
+        {
+            if (nominations.ContainsKey(component)) continue;
+            if (ObjectPayment.Describe(component, payer) is not { } part) continue;
+            var chosen = new List<ICard>();
+            if (parts.Count == 1 && (resources is not null || cost.ManaToPay.IsZero))
+            {
+                bool Unavailable(ICard card) => resources?.IsUnavailable(card) == true
+                    || cost.Spend.Taken?.Contains(card) == true;
+                var picks = part.Selection is { } selection
+                    ? await selection.ChooseFilteredObjectsAsync(payer, decisions, game, part.Text, Unavailable, ct, source)
+                        .ConfigureAwait(false)
+                    : await part.AskAsync(payer, decisions, game, part.Eligible.Where(card => !Unavailable(card)).ToArray(),
+                        source, mayFinish: false, ct, part.Count).ConfigureAwait(false);
+                if (!part.Allows(payer, picks)) throw new InvalidOperationException($"Cannot pay {part.Text} (CR 118.3).");
+                nominations[component] = new(picks, Complete: true);
+                part.Choose(picks);
+                continue;
+            }
+
+            while (chosen.Count < part.Maximum)
+            {
+                var mayFinish = part.Allows(payer, chosen) && Allows(chosen, complete: true);
+                var options = part.Eligible.Where(card => !chosen.Contains(card) && Allows([.. chosen, card])).ToArray();
+                if (mayFinish && options.Length == 0) break;
+                if (options.Length == 0) throw new InvalidOperationException($"Cannot pay {part.Text} (CR 118.3).");
+                var pick = await part.AskAsync(payer, decisions, game, options, source, mayFinish, ct).ConfigureAwait(false);
+                if (mayFinish && pick.Count == 0) break;
+                chosen.Add(pick.Single());
+            }
+            nominations[component] = new(chosen, Complete: true);
+            part.Choose(chosen);
+
+            bool Allows(IReadOnlyList<ICard> prefix, bool complete = false)
+            {
+                nominations[component] = new(prefix, complete);
+                return fixedMana is null ? IsPayable(cost, context) : ManaProblem(cost, fixedMana, context, out _) is null;
+            }
+        }
+        return cost;
+    }
+
+    internal static async Task ChooseManaAbilityCostAsync(IManaAbility ability, Player payer, IDecisions decisions,
+        GameContext game, CancellationToken ct)
+    {
+        if (ManaPaymentState.CardChoiceOf(ability, payer)?.Cost is not ICost selected) return;
+        await ChooseObjectPartsAsync(TotalCost.Of([selected], payer, ManaSpendContext.ForAbilityCost(ability.Source as ICard)),
+            PaymentContext.For(payer), ability.Source, decisions, game, ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -433,7 +496,7 @@ public static class Payment
     internal static bool IsPayable(TotalCost cost, PaymentContext context, ManaAvailability mana, ICard? subject)
     {
         ArgumentNullException.ThrowIfNull(cost);
-        return UnpayablePart(cost, context.Payer) is null
+        return UnpayablePart(cost, context.Payer, checkReservations: false) is null
             && mana.CanPayWithAnySource(cost.Match, cost.Spend, cost.Spell ?? subject,
                 context.Exclude);
     }
@@ -494,34 +557,30 @@ public static class Payment
         for (var i = 0; i < choices.Length; i++)
         {
             if (choices[i] is not { } choice) continue;
-            var options = ManaPaymentState.Select(choice.Eligible, choice.Count, null, null).Where(objects =>
-                ManaProblem(request.Cost, plan with
-                {
-                    Activations = activations.SetItem(i, activations[i] with { CostObjects = objects }),
-                }, request.Context, out _) is null).ToList();
-            if (options.Count == 0) throw new CastCancelledException();
             var chosen = new List<ICard>();
-            while (chosen.Count < choice.Count)
+            while (chosen.Count < choice.Maximum)
             {
-                var candidates = options.SelectMany(c => c).Except(chosen).Distinct().ToList();
-                IReadOnlyList<ICard> pick;
-                if (choice.Intent == BotIntent.Sacrifice)
-                {
-                    var permanents = candidates.Cast<Permanent>().ToList();
-                    pick = await Primitives.SacrificeChoice.ChooseForCostAsync(decisions, ctx, payer, permanents, 1,
-                        $"Choose {SacrificeCostPrompt.What(choice.Text, 1, permanents)} to sacrifice ({choice.Text})", null, ct)
-                        .ConfigureAwait(false);
-                }
-                else
-                {
-                    pick = await Primitives.CardChoice.ChooseForCostAsync(decisions, ctx, payer, candidates, 1,
-                        choice.Text, choice.Intent, ct).ConfigureAwait(false);
-                }
+                var mayFinish = choice.Allows(payer, chosen) && Allows(chosen, complete: true);
+                var candidates = choice.Eligible.Where(card => !chosen.Contains(card) && Allows([.. chosen, card])).ToArray();
+                if (mayFinish && candidates.Length == 0) break;
+                if (candidates.Length == 0) throw new CastCancelledException();
+                var pick = await choice.AskAsync(payer, decisions, ctx, candidates, uses[i].Source, mayFinish, ct)
+                    .ConfigureAwait(false);
+                if (mayFinish && pick.Count == 0) break;
                 chosen.Add(pick.Single());
-                options = options.Where(o => o.Contains(chosen[^1])).ToList();
             }
             activations = activations.SetItem(i, activations[i] with { CostObjects = chosen });
             foreach (var resource in chosen) sacrificed?.Add(resource);
+
+            bool Allows(IReadOnlyList<ICard> objects, bool complete = false) =>
+                ManaProblem(request.Cost, plan with
+                {
+                    Activations = activations.SetItem(i, activations[i] with
+                    {
+                        CostObjects = complete ? objects : null,
+                        CostObjectPrefix = complete ? null : objects,
+                    }),
+                }, request.Context, out _) is null;
         }
         return plan with { Activations = activations };
     }
@@ -640,10 +699,13 @@ public static class Payment
 
     /// <summary>Why one of the <see cref="TotalCost.Parts"/> cannot be paid;
     /// null when each can (CR 118.3).</summary>
-    private static string? UnpayablePart(TotalCost cost, Player payer)
+    private static string? UnpayablePart(TotalCost cost, Player payer, bool checkReservations = true)
     {
+        if (checkReservations && cost.Spend.HasReservations && !ManaPaymentState.Start(payer).CanFinish(cost.Spend))
+            return "The costs cannot all be paid with the available objects and life (CR 118.3).";
         foreach (var part in cost.Parts)
         {
+            if (ObjectPayment.ConsumesObjects(part)) continue;
             if (!part.CanPay(payer)) return $"Cannot pay cost: {part.Description}";
         }
         return null;
@@ -797,7 +859,7 @@ public static class Payment
                 return state.CanFinish(spend, reservedLife) && accept(state.Pool) is { } result ? (current, result, state) : null;
             foreach (var option in options[depth])
             foreach (var (step, after) in state.Advance(option, spend, uses[depth].ActivationPayment, uses[depth].CostObjects,
-                         reservedLife: reservedLife, demand: demand))
+                         reservedLife: reservedLife, demand: demand, objectPrefix: uses[depth].CostObjectPrefix))
             {
                 if (uses[depth].Choices is { Count: > 0 } choices
                     && (step is not ProjectedManaAbility projection || !projection.Bundle.Choices.SequenceEqual(choices))) continue;

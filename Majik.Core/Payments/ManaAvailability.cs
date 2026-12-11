@@ -148,8 +148,7 @@ internal sealed class ManaAvailability
         ArgumentNullException.ThrowIfNull(cost);
         cost = cost.ForPaymentBy(_payer);
         var pool = _payer.SpendablePool(spend);
-        if (spend is { ReservedLife: > 0 } or { Sacrifices: not null }
-            && !ManaPaymentState.Start(_payer).CanFinish(spend)) return false;
+        if (spend.HasReservations && !ManaPaymentState.Start(_payer).CanFinish(spend)) return false;
         if (pool.CanPay(cost)) return true;
         // Across a hand, unrestricted independent taps have the same outputs for
         // every spell. A witness from that subset is sufficient; a miss still

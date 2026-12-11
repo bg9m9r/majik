@@ -11,7 +11,7 @@ public abstract partial record CostDef
     {
         public Discard(int count, ObjectFilter? filter = null, ObjectCostGroup? group = null)
         {
-            ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+            ArgumentOutOfRangeException.ThrowIfLessThan(count, group?.Range is null ? 1 : 0);
             Count = count;
             Filter = filter;
             Group = group;

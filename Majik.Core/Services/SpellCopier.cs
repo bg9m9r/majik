@@ -167,7 +167,6 @@ public static class SpellCopier
                 && !Cards.CurrentTypes.HasType(permanent, Cards.Types.CardType.Sorcery)
                 ? Effects.CopyEffects.CopiableValuesOf(permanent) : null),
             SourceObject = spell.SourceObject,
-            PaidObjects = spell.PaidObjects,
         };
         copy.CopyTargetsFrom(spell);
         return copy;

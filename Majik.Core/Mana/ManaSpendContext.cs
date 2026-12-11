@@ -1,5 +1,6 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Payments;
 using Majik.Core.Spells;
 
 namespace Majik.Core.Mana;
@@ -83,13 +84,22 @@ public readonly struct ManaSpendContext
     /// (<see cref="Tapped"/> has the rule).</summary>
     public IReadOnlyCollection<ICard>? Taken { get; private init; }
 
-    internal IReadOnlyList<Costs.ISacrificeChoiceCost>? Sacrifices { get; private init; }
+    internal IReadOnlyList<object>? ObjectCosts { get; private init; }
+    internal IReadOnlyDictionary<object, ObjectPayment.Nomination>? ObjectNominations { get; init; }
+    internal bool ReusesFixedObject { get; private init; }
     internal int ReservedLife { get; private init; }
+    internal bool HasReservations => ObjectCosts is not null || ReservedLife > 0 || ReusesFixedObject;
 
-    internal ManaSpendContext Reserving(IEnumerable<object> costs, int alternativeLife = 0)
+    internal ManaSpendContext Reserving(IEnumerable<object> costs, Players.Player payer, int alternativeLife = 0,
+        ICard? source = null)
     {
-        var parts = costs.ToArray();
-        var sacrifices = parts.OfType<Costs.ISacrificeChoiceCost>().Where(c => c.SacrificeCount > 0).ToArray();
+        var parts = costs.Select(cost => cost is Costs.OneOfAdditionalCost { ChosenCost: { } chosen } ? chosen : cost)
+            .ToArray();
+        if (parts.Length == 0)
+            return this with { ObjectCosts = null, ReservedLife = alternativeLife, ReusesFixedObject = false };
+        var objects = parts.Where(ObjectPayment.ConsumesObjects).ToArray();
+        foreach (var part in objects.OfType<Costs.IObjectSelectionCost>())
+            part.Selection.Bind(payer, source ?? Spell?.Card ?? AbilitySource);
         var life = alternativeLife + parts.Sum(c => c switch
         {
             Costs.PayLifeCost part => part.Amount,
@@ -98,14 +108,27 @@ public readonly struct ManaSpendContext
             Costs.PayXLifeAdditionalCost variable => variable.X,
             _ => 0,
         });
-        var reserved = this with { Sacrifices = sacrifices.Length == 0 ? null : sacrifices, ReservedLife = life };
+        var reserved = (this with { ObjectCosts = objects.Length == 0 ? null : objects, ReservedLife = life })
+            .Taking(Spell is { } spell && objects.Length > 0 ? [spell.Card] : null);
+        var fixedObjects = parts.Select(cost => cost switch
+        {
+            Costs.SacrificeSelfCost sacrifice => sacrifice.Self,
+            Costs.DiscardSelfCost discard => discard.Self,
+            Costs.AdditionalCost { CostType: Costs.AdditionalCostType.Sacrifice } additional => additional.Permanent,
+            _ => null,
+        }).OfType<ICard>().ToArray();
+        var alreadyTaken = Taken;
+        reserved = reserved.Taking(fixedObjects) with
+        {
+            ReusesFixedObject = fixedObjects.Distinct(ReferenceEqualityComparer.Instance).Count() != fixedObjects.Length
+                || fixedObjects.Any(card => alreadyTaken?.Contains(card, ReferenceEqualityComparer.Instance) == true),
+        };
         // The source may tap and then be sacrificed to this same total cost.
         // Only a sacrifice removes it from the other sacrifice choices (CR 601.2h).
         foreach (var part in parts.OfType<Costs.AdditionalCost>())
         {
             if (part.Permanent is not { } permanent) continue;
             if (part.CostType == Costs.AdditionalCostType.Tap) reserved = reserved.Withholding([permanent]);
-            if (part.CostType == Costs.AdditionalCostType.Sacrifice) reserved = reserved.Taking([permanent]);
         }
         return reserved;
     }

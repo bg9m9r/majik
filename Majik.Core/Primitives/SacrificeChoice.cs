@@ -7,6 +7,7 @@ using Majik.Core.Zones;
 namespace Majik.Core.Primitives;
 
 public readonly record struct SacrificeCause(ICard? Source, bool IsCost);
+public readonly record struct SacrificePayment(Player Payer, SacrificeCause Cause);
 
 /// <summary>
 /// CR 701.21a â€” "sacrifice a [kind]", as a cost or an instruction: the player
@@ -32,6 +33,9 @@ public static class SacrificeChoice
     public static bool CanSacrifice(Player? player, ICard permanent, SacrificeCause cause) =>
         player is not null && permanent.Zone == ZoneType.Battlefield
         && ReferenceEquals(permanent.Controller ?? permanent.Owner, player);
+
+    internal static bool CanSacrifice(SacrificePayment payment, ICard permanent) =>
+        CanSacrifice(payment.Payer, permanent, payment.Cause);
 
     /// <summary>
     /// Every permanent on the battlefield that <paramref name="player"/>
@@ -64,7 +68,10 @@ public static class SacrificeChoice
     /// gives up the first (<see cref="SacrificeTradePolicy"/>).</summary>
     public static IReadOnlyList<Permanent> Eligible(Player player, Func<Permanent, bool> kind,
         SacrificeCause cause = default) =>
-        SacrificeTradePolicy.LeastValuableFirst(Controlled(player).Where(p => CanSacrifice(player, p, cause) && kind(p)));
+        Eligible(new(player, cause), kind);
+
+    internal static IReadOnlyList<Permanent> Eligible(SacrificePayment payment, Func<Permanent, bool> kind) =>
+        SacrificeTradePolicy.LeastValuableFirst(Controlled(payment.Payer).Where(p => CanSacrifice(payment, p) && kind(p)));
 
     /// <summary>
     /// CR 601.2h / 602.2b â€” ask which <paramref name="count"/> permanents to
@@ -84,17 +91,19 @@ public static class SacrificeChoice
         int count,
         string description,
         object? source,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool mayFinish = false)
     {
         var ordered = SacrificeTradePolicy.LeastValuableFirst(eligible, source);
-        if (ordered.Count <= count) return ordered;
+        if (!mayFinish && ordered.Count <= count) return ordered;
         var chosen = await decisions.Ask(Majik.Core.Decisions.DeclarativeChoice.Of(payer, ctx, new ChoiceRequest(
             Kind: count == 1 ? ChoiceKind.PickOne : ChoiceKind.PickN,
             Description: description,
-            Min: count,
+            Min: mayFinish ? 0 : count,
             Max: count,
             Candidates: ordered.Cast<object>().ToList(),
-            Intent: BotIntent.Sacrifice)
+            Intent: BotIntent.Sacrifice,
+            Optional: mayFinish)
         { Cancellable = true }), ct).ConfigureAwait(false);
         return chosen.Cast<Permanent>().ToList();
     }

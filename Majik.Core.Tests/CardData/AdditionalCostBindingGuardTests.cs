@@ -100,7 +100,7 @@ public sealed class AdditionalCostBindingGuardTests
     [InlineData("sacrifice an artifact or discard a card", typeof(SacrificeAnArtifactOrDiscardCardAdditionalCost))]
     [InlineData("sacrifice a creature or pay {3}{B}", typeof(SacrificeCreatureOrPayManaAdditionalCost))]
     [InlineData("discard a card", typeof(DiscardACardAdditionalCost))]
-    [InlineData("discard a creature card", typeof(DiscardFilteredCost))]
+    [InlineData("discard a creature card", typeof(DiscardACreatureCardAdditionalCost))]
     [InlineData("discard two cards", typeof(DiscardCardsAdditionalCost))]
     [InlineData("discard X cards", typeof(DiscardXCardsAdditionalCost))]
     [InlineData("discard a card or pay 3 life", typeof(DiscardACardOrPayLifeAdditionalCost))]
@@ -109,15 +109,15 @@ public sealed class AdditionalCostBindingGuardTests
     [InlineData("exile six cards from your graveyard", typeof(ExileCardsFromGraveyardAdditionalCost))]
     [InlineData("reveal a Merfolk card from your hand or pay {3}", typeof(RevealCardOrPayManaAdditionalCost))]
     [InlineData("return a permanent you control to its owner's hand", typeof(ReturnAPermanentAdditionalCost))]
-    [InlineData("sacrifice a permanent", typeof(SacrificeFilteredCost))]
-    [InlineData("sacrifice a nonland permanent", typeof(SacrificeFilteredCost))]
-    [InlineData("sacrifice a creature or enchantment", typeof(SacrificeFilteredCost))]
-    [InlineData("sacrifice two creatures", typeof(SacrificeFilteredCost))]
+    [InlineData("sacrifice a permanent", typeof(SacrificePermanentsAdditionalCost))]
+    [InlineData("sacrifice a nonland permanent", typeof(SacrificePermanentsAdditionalCost))]
+    [InlineData("sacrifice a creature or enchantment", typeof(SacrificePermanentsAdditionalCost))]
+    [InlineData("sacrifice two creatures", typeof(SacrificePermanentsAdditionalCost))]
     [InlineData("exile a creature card from your graveyard", typeof(ExileGraveyardCardsAdditionalCost))]
     [InlineData("exile three creature cards from your graveyard", typeof(ExileGraveyardCardsAdditionalCost))]
     [InlineData("return a land you control to its owner's hand", typeof(ReturnPermanentYouControlAdditionalCost))]
     [InlineData("reveal a creature card from your hand", typeof(RevealACardAdditionalCost))]
-    [InlineData("discard a land card", typeof(DiscardFilteredCost))]
+    [InlineData("discard a land card", typeof(DiscardTypedCardAdditionalCost))]
     [InlineData("put a -1/-1 counter on a creature you control", typeof(MinusCounterOnCreatureAdditionalCost))]
     [InlineData("tap an untapped creature you control", typeof(TapUntappedPermanentsAdditionalCost))]
     [InlineData("tap three untapped white creatures you control", typeof(TapWhiteCreaturesAdditionalCost))]
@@ -146,7 +146,7 @@ public sealed class AdditionalCostBindingGuardTests
     public void OneOf_ReadsEachOption_AndAnd_ReadsBothCosts()
     {
         var oneOf = (OneOfAdditionalCost)AdditionalCostSentence.Parse("sacrifice a creature or enchantment or pay {2}", null)!.Single();
-        oneOf.Options.Should().ContainSingle().Which.Should().BeOfType<SacrificeFilteredCost>();
+        oneOf.Options.Should().ContainSingle().Which.Should().BeOfType<SacrificePermanentsAdditionalCost>();
         oneOf.ManaOption.Should().Be(Majik.Core.ValueObjects.ManaCost.Parse("{2}"));
 
         var three = (OneOfAdditionalCost)AdditionalCostSentence.Parse("sacrifice a creature, discard a card, or pay 4 life", null)!.Single();

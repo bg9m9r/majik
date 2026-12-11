@@ -79,9 +79,9 @@ public sealed class DiscardCostChoiceGuardTests(ITestOutputHelper output)
         {
             "DiscardACardCost", "DiscardFilteredCost", "DiscardCardsCost",
             // #4133 — the spell additional costs ask through the same card choice.
-            "DiscardACardAdditionalCost",
+            "DiscardACardAdditionalCost", "DiscardACreatureCardAdditionalCost",
             "DiscardACardOrPayLifeAdditionalCost", "DiscardACardOrPayManaAdditionalCost",
-            "EscalateDiscardAdditionalCost", "DiscardCardsAdditionalCost",
+            "EscalateDiscardAdditionalCost", "DiscardTypedCardAdditionalCost", "DiscardCardsAdditionalCost",
             "SacrificeAnArtifactOrDiscardCardAdditionalCost", "SacrificeCreatureOrDiscardCardAdditionalCost",
         });
     }

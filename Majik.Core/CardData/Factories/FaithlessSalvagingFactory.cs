@@ -42,7 +42,7 @@ namespace Majik.Core.CardData.Factories;
 ///   portion (CR 118.9), so v1 splits the cost the same way
 ///   <see cref="CabalTherapyFactory"/> does: the alt cost is
 ///   <see cref="ManaCost.Zero"/> and the discard rider ships as a
-///   separate <see cref="DiscardFilteredCost"/> that
+///   separate <see cref="DiscardACreatureCardAdditionalCost"/> that
 ///   callers thread through <see cref="Majik.Core.Game.SpellCastFlow"/>'s
 ///   <c>additionalCosts</c> parameter when flashbacking. The post-resolve
 ///   exile (CR 702.34b) runs through the cost's <c>OnResolved</c> hook.
@@ -153,8 +153,8 @@ public static class FaithlessSalvagingFactory
     /// match the shape <see cref="Majik.Core.Game.SpellCastFlow"/> threads
     /// through its <c>additionalCosts</c> parameter. v1 deterministically
     /// picks the first creature card in the caster's hand (mirrors
-    /// <see cref="DiscardFilteredCost"/>'s policy).
+    /// <see cref="DiscardACreatureCardAdditionalCost"/>'s policy).
     /// </summary>
     public static IReadOnlyList<IAdditionalCost> BuildFlashbackAdditionalCosts() =>
-        new IAdditionalCost[] { DiscardFilteredCost.CreatureCard() };
+        new IAdditionalCost[] { new DiscardACreatureCardAdditionalCost() };
 }

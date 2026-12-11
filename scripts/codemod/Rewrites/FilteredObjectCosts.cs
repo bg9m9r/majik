@@ -18,7 +18,6 @@ public sealed class FilteredObjectCosts : Rewrite
         ["SacrificeAnotherCreatureOrBloodTokenCost"] = (Sacrifice, "AnotherCreatureOrBlood"),
         ["SacrificeTwoArtifactsCost"] = (Sacrifice, "TwoArtifacts"),
         ["SacrificeTwoFoodsCost"] = (Sacrifice, "TwoFoods"),
-        ["SacrificeNNonlandPermanentsCost"] = (Sacrifice, "Nonland"),
     };
 
     public override string Name => "filtered-object-costs";

@@ -15,7 +15,7 @@ public abstract partial record CostDef
         {
             ArgumentNullException.ThrowIfNull(filter);
             ArgumentException.ThrowIfNullOrWhiteSpace(noun);
-            ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+            ArgumentOutOfRangeException.ThrowIfLessThan(count, group?.Range is null ? 1 : 0);
             Filter = filter;
             Count = count;
             Noun = noun;

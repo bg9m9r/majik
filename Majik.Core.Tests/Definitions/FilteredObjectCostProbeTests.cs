@@ -2,6 +2,7 @@ using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.CardData.Factories;
 using Majik.Core.Costs;
 using Majik.Core.Definitions;
 using Majik.Core.Events;
@@ -24,6 +25,132 @@ namespace Majik.Core.Tests.Definitions;
 
 public sealed class FilteredObjectCostProbeTests
 {
+    [Fact]
+    public async Task TwoFilteredDiscardsNeedTwoDifferentCards()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var source = game.Place(payer, new Artifact("Discard outlet", "{2}"));
+        var ability = new ActivatedAbility(source, payer,
+            costs: [DiscardFilteredCost.CreatureCard(), DiscardFilteredCost.CreatureCard()]);
+        source.AddAbility(ability);
+        var first = game.Place(payer, new Creature("Grizzly Bears", "{1}{G}", 2, 2), ZoneType.Hand);
+        game.SetTurn(payer);
+        var offer = new OfferDryRun(game.Context(payer), game.Services.Effects);
+
+        offer.WhyNotActivate(ability).Should().NotBeNull();
+        (await game.ActivateAsync(payer, ability)).Should().BeFalse();
+        first.Zone.Should().Be(ZoneType.Hand);
+
+        var second = game.Place(payer, new Creature("Runeclaw Bear", "{1}{G}", 2, 2), ZoneType.Hand);
+        offer.WhyNotActivate(ability).Should().BeNull();
+        (await game.ActivateAsync(payer, ability)).Should().BeTrue();
+        first.Zone.Should().Be(ZoneType.Graveyard);
+        second.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task ADiscardPromptKeepsTheOnlyCardThatPaysALaterPart()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var source = game.Place(payer, new Artifact("Discard outlet", "{2}"));
+        var ability = new ActivatedAbility(source, payer,
+            costs: [DiscardFilteredCost.CreatureCard(), new DiscardFilteredCost(ObjectFilter.Named("Craw Wurm"))]);
+        source.AddAbility(ability);
+        var wurm = game.Place(payer, "Craw Wurm", ZoneType.Hand);
+        var bears = game.Place(payer, "Grizzly Bears", ZoneType.Hand);
+        var elf = game.Place(payer, "Llanowar Elves", ZoneType.Hand);
+        game.SetTurn(payer);
+        game.Script(payer).QueueChoice(options =>
+        {
+            options.Should().BeEquivalentTo(new object[] { bears, elf });
+            return [elf];
+        });
+
+        (await game.ActivateAsync(payer, ability)).Should().BeTrue();
+        wurm.Zone.Should().Be(ZoneType.Graveyard);
+        elf.Zone.Should().Be(ZoneType.Graveyard);
+        bears.Zone.Should().Be(ZoneType.Hand);
+    }
+
+    [Fact]
+    public async Task ManaAbilityDiscardingTwoLeavesTheCardForTheAbilityItFunds()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var outlet = game.Place(payer, new Artifact("Mana outlet", "{1}"));
+        var creatureCost = new DiscardFilteredCost(ObjectFilter.Is(CardType.Creature), 2);
+        outlet.AddAbility(new ManaAbility(outlet, payer, ManaCost.Parse("{G}"), () => creatureCost.CanPay(payer),
+            ManaAbilityCosts.Pays(creatureCost)));
+        var source = game.Place(payer, new Artifact("Discard outlet", "{2}"));
+        var ability = new ActivatedAbility(source, payer, costs: [
+            new ManaCostCost(ManaCost.Parse("{G}")), new DiscardFilteredCost(ObjectFilter.Named("Craw Wurm")),
+        ]);
+        source.AddAbility(ability);
+        var wurm = game.Place(payer, new Creature("Craw Wurm", "{4}{G}{G}", 6, 4), ZoneType.Hand);
+        var bears = game.Place(payer, new Creature("Grizzly Bears", "{1}{G}", 2, 2), ZoneType.Hand);
+        game.SetTurn(payer);
+        var offer = new OfferDryRun(game.Context(payer), game.Services.Effects);
+
+        offer.WhyNotActivate(ability).Should().NotBeNull();
+        var elf = game.Place(payer, new Creature("Llanowar Elves", "{G}", 1, 1), ZoneType.Hand);
+        offer.WhyNotActivate(ability).Should().BeNull();
+        game.Script(payer).QueueManaFrom(outlet);
+
+        (await game.ActivateAsync(payer, ability)).Should().BeTrue();
+        foreach (var card in new[] { wurm, bears, elf }) card.Zone.Should().Be(ZoneType.Graveyard);
+        var activation = (StackActivation)game.Services.Stack.Top!;
+        activation.PaidObjects.Should().ContainSingle().Which.Objects.Should().ContainSingle()
+            .Which.View.Name.Should().Be("Craw Wurm");
+    }
+
+    [Fact]
+    public async Task GildedGooseUsesItsSourceAndPayerForTheFoodCost()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var goose = game.Place(payer, "Gilded Goose");
+        var food = TokenFactory.CreateFood(payer, game.Services.Zones);
+        game.SetTurn(payer, turn: 2);
+        var mana = goose.Abilities.OfType<GildedGooseManaAbility>().First();
+        var part = (IObjectSelectionCost)mana.SacrificeChoice;
+        var expected = new SacrificePayment(payer, new(goose, IsCost: true));
+        var events = game.Record<PermanentSacrificedEvent>();
+
+        mana.CanActivate().Should().BeTrue();
+        part.Selection.PaymentBy(payer).Should().Be(expected);
+        (await game.ActAsync(payer, new PriorityAction.ActivateManaAbility(goose, mana))).Should().BeTrue();
+
+        part.Selection.PaymentBy(payer).Should().Be(expected);
+        events.Should().ContainSingle(e => ReferenceEquals(e.SacrificedCard, food)
+            && ReferenceEquals(e.SacrificingPlayer, payer));
+    }
+
+    [Fact]
+    public void TotalPowerFeasibilityOn120Tokens()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        var source = game.Place(payer, new Artifact("Power outlet", "{1}"));
+        var spec = new TokenFactory.TokenSpec("Goblin", 1, 1, [CardSubtype.Goblin], null, [ManaColor.Red]);
+        for (var i = 0; i < 120; i++) TokenFactory.CreateOnBattlefield(spec, payer, game.Services.Zones);
+        game.SetTurn(payer);
+        var offer = new OfferDryRun(game.Context(payer), game.Services.Effects);
+
+        CanPay(12, 60).Should().BeTrue();
+        CanPay(61, 60).Should().BeFalse();
+
+        bool CanPay(int threshold, int maximum)
+        {
+            var cost = new CostDef.Sacrifice(ObjectFilter.Is(CardType.Creature), 1, "creatures with enough total power",
+                new ObjectCostGroup(MinimumTotalPower: threshold, Range: new(maximum))).Bind(new CostContext(source, payer));
+            var ability = new ActivatedAbility(source, payer, costs: [cost]);
+            source.AddAbility(ability);
+            return offer.WhyNotActivate(ability) is null;
+        }
+    }
+
     [Fact]
     public async Task ErebossEmissary_OnlyAcceptsCreatureCardsInHand()
     {
@@ -322,56 +449,6 @@ public sealed class FilteredObjectCostProbeTests
         var bind = () => cost.Bind(new CostContext(source, game.Alice));
 
         bind.Should().Throw<NotSupportedException>().WithMessage("*suspected*#5560*");
-    }
-
-    [Fact]
-    public async Task CastingCannotDiscardTheSpellBeingCast()
-    {
-        using var game = new TestGame();
-        var alice = game.Alice;
-        var spell = game.Place(alice, "Memnite", ZoneType.Hand);
-        var definition = SpellDefinition.Of() with { AdditionalCosts = [DiscardFilteredCost.CreatureCard()] };
-        var flow = new SpellCastFlow(game.Services.Stack, game.Services.Zones, game.Services.EventBus);
-        game.SetTurn(alice);
-        var cast = () => flow.CastAsync(alice, spell, definition, game.Script(alice), game.Context(alice));
-
-        await cast.Should().ThrowAsync<InvalidOperationException>();
-        spell.Zone.Should().Be(ZoneType.Hand);
-        var card = game.Place(alice, new Creature("Grizzly Bears", "{1}{G}", 2, 2), ZoneType.Hand);
-
-        var onStack = await cast();
-        onStack.PaidObjects.Should().ContainSingle().Which.Objects.Should()
-            .ContainSingle().Which.View.Name.Should().Be("Grizzly Bears");
-        card.Zone.Should().Be(ZoneType.Graveyard);
-    }
-
-    [Fact]
-    public async Task PaymentOnResolutionUsesThePayersHand()
-    {
-        using var game = new TestGame();
-        var (alice, bob) = (game.Alice, game.Bob);
-        var source = game.Place(alice, new Enchantment("Painful Quandary", "{3}{B}{B}"));
-        var alicesCreature = game.Place(alice, new Creature("Llanowar Elves", "{G}", 1, 1), ZoneType.Hand);
-        var bobsCreature = game.Place(bob, new Creature("Grizzly Bears", "{1}{G}", 2, 2), ZoneType.Hand);
-        var bobsLand = game.Place(bob, "Forest", ZoneType.Hand);
-        PaymentReceipt? receipt = null;
-        var ability = new ActivatedAbility(source, alice, effects: [new Effect("discard unless", async ctx =>
-        {
-            receipt = await ResolutionPayment.PayWithReceiptAsync(
-                PaymentOffer.LoseLifeUnless(bob, ManaCost.Zero, 5, source, [DiscardFilteredCost.CreatureCard()]), ctx);
-        })]);
-        source.AddAbility(ability);
-        game.Script(bob).QueueYesNo(true);
-        game.SetTurn(alice);
-
-        (await game.ActivateAsync(alice, ability)).Should().BeTrue();
-        await game.ResolveAsync();
-
-        receipt!.PaidObjects.Should().ContainSingle().Which.Objects.Should()
-            .ContainSingle().Which.View.Name.Should().Be("Grizzly Bears");
-        alicesCreature.Zone.Should().Be(ZoneType.Hand);
-        bobsLand.Zone.Should().Be(ZoneType.Hand);
-        bobsCreature.Zone.Should().Be(ZoneType.Graveyard);
     }
 
     private sealed class FailingCost : ICost

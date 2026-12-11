@@ -310,18 +310,19 @@ internal sealed class ActivationManaAbilities : ManaAbilitiesStage<ActivationPro
         ActivationProposal proposal, ActivationStageContext context, CancellationToken ct)
     {
         var source = proposal.What.Source as ICard;
-        // CR 601.2h / 701.21a — which creature a "sacrifice a creature" cost
-        // takes, which card a discard takes.
-        await SacrificeCostPrompt.ChooseForCostsAsync(
-            proposal.Costs, proposal.Activator, proposal.What.Source, Majik.Core.Decisions.AgentDecisions.Of(context.Agent), context.Game, ct).ConfigureAwait(false);
+        var decisions = Majik.Core.Decisions.AgentDecisions.Of(context.Agent);
+        var paying = proposal.Payer with { Exclude = TotalCost.SourceSpentBy(proposal.Costs, source) };
+        var cost = await Majik.Core.Payments.Payment.ChooseObjectPartsAsync(proposal.ToPay!, paying,
+            proposal.What.Source, decisions, context.Game, ct).ConfigureAwait(false);
+        await SacrificeCostPrompt.ChooseForCostsAsync(proposal.Costs.Where(c => !ObjectPayment.ConsumesObjects(c)),
+            proposal.Activator, proposal.What.Source, decisions, context.Game, ct).ConfigureAwait(false);
         // CR 732.1 — nothing is left to announce: the cancel of the prompts
         // above ends here, and the payment prompt has its own.
         context.Announcing.Dispose();
 
-        var paying = proposal.Payer with { Exclude = TotalCost.SourceSpentBy(proposal.Costs, source) };
         var plan = await Majik.Core.Payments.Payment.ChooseAsync(
-                proposal.ToPay!, paying, source, Majik.Core.Decisions.AgentDecisions.Of(context.Agent), context.Game, ct).ConfigureAwait(false)
+                cost, paying, source, decisions, context.Game, ct).ConfigureAwait(false)
             ?? throw new CastCancelledException();
-        return new(proposal with { Context = paying, Plan = plan }, proposal.ToPay!);
+        return new(proposal with { Context = paying, Plan = plan, ToPay = cost }, cost);
     }
 }
