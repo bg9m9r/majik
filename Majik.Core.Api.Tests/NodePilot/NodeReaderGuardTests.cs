@@ -319,6 +319,7 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     [InlineData("Tomb of Urami", "Legendary Land", "Tomb", false)]                           // no creature's or planeswalker's name
     [InlineData("Scion of the Ur-Dragon", "Legendary Creature — Dragon Avatar", "Scion", false)] // a creature type
     [InlineData("Zurgo Helmsmasher", "Legendary Creature — Orc Warrior", "Zurgo", false)]    // no title: not read
+    [InlineData("Shang-Chi and the Ten Rings", "Legendary Creature — Human Monk", "Shang-Chi and", false)]
     public void AShortName_IsReadOnlyWhenItIsTheCardsOwn_CR201_5c(string name, string typeLine, string subject, bool read = true)
     {
         var card = new Majik.Core.CardData.CardEntity { Name = name, TypeLine = typeLine };

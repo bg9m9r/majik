@@ -75,7 +75,8 @@ public static class SelfReference
         var title = Titles.Select(t => name.IndexOf(t, StringComparison.Ordinal)).Where(i => i > 0).DefaultIfEmpty(-1).Min();
         if (title < 0) yield break;
         var given = name[..title];
-        if (given is "The" or "A" or "An" || IsATypeWord(given)) yield break;
+        // "Shang-Chi and the Ten Rings": what stands before "the" is not a name that ends there.
+        if (given is "The" or "A" or "An" || given.EndsWith(" and", StringComparison.Ordinal) || IsATypeWord(given)) yield break;
         yield return (given, true);
     }
 
