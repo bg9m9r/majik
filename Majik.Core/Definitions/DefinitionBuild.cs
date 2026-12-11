@@ -51,6 +51,9 @@ public static class DefinitionBuild
             ?? throw new NotSupportedException($"{definition.Name}: the {definition.Layout} layout has no handler yet.");
         if (definition.Faces.Count != expectedFaces)
             throw new NotSupportedException($"{definition.Name}: {definition.Layout} needs {expectedFaces} printed faces.");
+        if (definition.Layout == Layout.Meld ? definition.Meld?.Includes(definition.Name) != true : definition.Meld is not null)
+            throw new NotSupportedException(
+                $"{definition.Name}: a meld card, and no other, names the meld pair it belongs to.");
 
         var printedTransformCreature = PrintedTransformCreatureFaces.CanBuild(definition);
         if (printedTransformCreature) definition = PrintedTransformCreatureFaces.Read(definition);
@@ -62,6 +65,9 @@ public static class DefinitionBuild
         var owner = context.Owner;
         card.SetOwner(owner);
         card.SetController(owner);
+        // CR 702.114a. A card of two faces reads its colour from the selected face (CardColors).
+        if (expectedFaces == 1 && definition.Faces[0].Abilities.OfType<AbilityDef.Keyword>().Any(k => k.Name == "Devoid"))
+            card.SetDevoid(true);
 
         if (expectedFaces == 2 || definition.Layout == Layout.Meld) card.PrintedDefinition = definition;
         // Which face is up. A modal card carries no way to cast or play its back from here (#5485).
@@ -115,7 +121,7 @@ public static class DefinitionBuild
             {
                 case AbilityDef.Keyword keyword:
                     // A keyword with a rule of its own (ward, flashback) expands through its family.
-                    // Devoid's is read from the printed face itself (CR 702.114, CardColors).
+                    // Devoid is read as the card's colour, not from the marker (CR 702.114, CardColors).
                     if (keyword.Value is not null
                         || keyword.Name != "Devoid" && !KeywordMarkers.IsReadFromMarker(keyword.Name))
                         throw new NotSupportedException(

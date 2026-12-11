@@ -9,7 +9,7 @@ namespace Majik.Core.Tests.Definitions;
 
 /// <summary>
 /// #5538. A layout a pool card uses has a handler in <see cref="DefinitionBuild"/>, or is on the list
-/// below. The list only shrinks: a layout that gets its handler leaves it, and none is added to it
+/// below beside its open item. The list only shrinks: a layout that gets its handler leaves it, and none is added to it
 /// (compared with main's copy of this file).
 /// </summary>
 [Trait("Category", "Guard")]
@@ -19,18 +19,18 @@ public sealed partial class DefinitionLayoutGuardTests
 
     private static readonly Layout[] NoHandlerYet =
     [
-        Layout.Split,
-        Layout.Adventure,
-        Layout.Leveler,
-        Layout.Class,
-        Layout.Saga,
-        Layout.Case,
-        Layout.Prepare,
-        Layout.Mutate,
-        Layout.Prototype,
+        Layout.Split, // #5483
+        Layout.Adventure, // #5484
+        Layout.Leveler, // #5382
+        Layout.Class, // #5540
+        Layout.Saga, // #5540
+        Layout.Case, // #5540
+        Layout.Prepare, // #5488
+        Layout.Mutate, // #5540
+        Layout.Prototype, // #5382
     ];
 
-    [GeneratedRegex(@"^        Layout\.(\w+),\s*$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^        Layout\.(\w+), // #\d+\s*$", RegexOptions.Multiline)]
     private static partial Regex Listed();
 
     [Fact]
@@ -49,7 +49,7 @@ public sealed partial class DefinitionLayoutGuardTests
     public void TheListOnlyShrinks()
     {
         Names(Ratchet.Working.Read(ThisFile)).Should().BeEquivalentTo(NoHandlerYet.Select(l => l.ToString()),
-            "the comparison with main reads this file");
+            "the comparison with main reads this file, and every entry names its open item");
         // Null in a tree with no history, and on the change that adds the list.
         if (Ratchet.Base?.Read(ThisFile) is not { } main) return;
 

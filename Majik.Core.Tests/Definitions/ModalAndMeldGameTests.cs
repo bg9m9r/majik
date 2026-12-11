@@ -3,9 +3,11 @@ using Majik.Core.Abilities;
 using Majik.Core.CardData;
 using Majik.Core.CardText;
 using Majik.Core.Cards;
+using Majik.Core.Cards.Types;
 using Majik.Core.Definitions;
 using Majik.Core.Effects;
 using Majik.Core.Tokens;
+using Majik.Core.ValueObjects;
 using Majik.Core.Zones;
 using Majik.TestSupport;
 using Xunit;
@@ -145,6 +147,52 @@ public sealed class ModalAndMeldGameTests
         CardColors.GetColors(copy).Should().BeEquivalentTo(CardColors.GetColors(card));
     }
 
+    [Theory]
+    [InlineData(Celebrant)]
+    [InlineData("Silundi Vision // Silundi Isle")]
+    [InlineData("Barkchannel Pathway // Tidechannel Pathway")]
+    public void AModalCardOffTheBattlefield_HasOnlyItsFrontsCharacteristics(string name)
+    {
+        // CR 712.8a. Nothing of the back shows in any of these zones, and nothing offers it (#5485).
+        using var game = new TestGame();
+        var print = Row(name).Print;
+        var (front, back) = (print.Faces[0].Printed, print.Faces[1].Printed);
+        var card = (Card)DefinitionBuild.Build(print, game.Alice);
+        var zone = ZoneType.Hand;
+        game.Place(game.Alice, card, zone);
+
+        foreach (var next in new[] { ZoneType.Library, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Hand })
+        {
+            card.Name.Should().Be(front.Name);
+            card.CardTypes.Should().BeEquivalentTo(front.Types);
+            card.Subtypes.Should().BeEquivalentTo(front.Subtypes);
+            card.ManaCostValue.TotalValue.Should().Be(ManaCost.Parse(front.ManaCost).TotalValue);
+            CardColors.GetColors(card).Should().BeEquivalentTo(front.ToCharacteristics().Colors);
+            card.HasType(CardType.Land).Should().Be(front.Types.Contains(CardType.Land));
+            card.Name.Should().NotContain(back.Name);
+            game.Services.Zones.MoveCard(card, zone, next);
+            zone = next;
+        }
+        card.MdfcState!.CanCastEitherFace.Should().BeFalse();
+    }
+
+    [Fact]
+    public void AMeldPair_IsReadFromTheLongestNameItsTextGives()
+    {
+        CardEntity Card(string name, string text) => new() { Name = name, Layout = "meld", OracleText = text };
+        var rows = new[]
+        {
+            Card("Ash, the Elder", ""), Card("Ash", ""), Card("Ember", ""), Card("Ember, Reborn", ""),
+            Card("Cinder", "If you both own and control Cinder and a creature named Ash, the Elder, exile them, then meld them into Ember, Reborn."),
+        };
+
+        MeldPairs.Link(rows);
+
+        rows[4].Meld.Should().Be(new MeldPair("Cinder", "Ash, the Elder", "Ember, Reborn"));
+        rows[1].Meld.Should().BeNull();
+        rows[2].Meld.Should().BeNull();
+    }
+
     // The cleanup step's turn-based action ends "until end of turn" (CR 514.2).
     private static Task EndTheTurn(TestGame game)
     {
@@ -164,7 +212,7 @@ public sealed class ModalAndMeldGameTests
         var faces = print.Faces.ToArray();
         faces[0] = new FaceDef(front.Printed,
             new(front.Abilities.Append(new PrintedTransformCreatureFaces.PrintedActivation(tree!, line))), front.Spell);
-        return new CardDefinition(print.Name, print.Layout, new(faces), print.DefinitionKey);
+        return new CardDefinition(print.Name, print.Layout, new(faces), print.DefinitionKey) { Meld = print.Meld };
     }
 
     private static Permanent Put(TestGame game, CardDefinition definition)

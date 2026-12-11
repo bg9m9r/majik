@@ -8,4 +8,7 @@ namespace Majik.Core.Definitions;
 /// <param name="Instructs">The front card whose ability melds the two.</param>
 /// <param name="Partner">The front card that ability names.</param>
 /// <param name="Result">The melded permanent's card.</param>
-public sealed record MeldPair(string Instructs, string Partner, string Result) : IDefinitionData;
+public sealed record MeldPair(string Instructs, string Partner, string Result) : IDefinitionData
+{
+    public bool Includes(string name) => name == Instructs || name == Partner || name == Result;
+}

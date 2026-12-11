@@ -15,8 +15,12 @@ internal static class MeldPairs
         foreach (var card in meld)
         {
             if (card.OracleText is not { } text || !text.Contains("meld them into ", StringComparison.Ordinal)) continue;
-            var result = meld.SingleOrDefault(other => text.Contains($"meld them into {other.Name}", StringComparison.Ordinal));
-            var partner = meld.SingleOrDefault(other => other != card && text.Contains($"named {other.Name}", StringComparison.Ordinal));
+            // The longest name that matches: one row's name can begin another's.
+            CardEntity? After(string words) => meld
+                .Where(other => other != card && text.Contains(words + other.Name, StringComparison.Ordinal))
+                .MaxBy(other => other.Name.Length);
+            var result = After("meld them into ");
+            var partner = After("named ");
             // A row the text does not settle stays untied; the pool's guard names it.
             if (result is null || partner is null) continue;
             card.Meld = partner.Meld = result.Meld = new MeldPair(card.Name, partner.Name, result.Name);
