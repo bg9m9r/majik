@@ -862,7 +862,7 @@ public sealed class TurnDriver
             if (!card.IsTapped) continue;
             if (Majik.Core.Effects.UntapStepRestrictions.ShouldSkipUntap(card, active)
                 || _continuousEffects?.PreventsUntapDuringStep(card) == true) continue;
-            if (_continuousEffects?.MayRemainTapped(card) == true
+            if (Majik.Core.Abilities.MayRemainTappedAbility.AppliesTo(card)
                 && _agents.TryGetValue(active, out var agent)
                 && await Majik.Core.Decisions.AgentDecisions.Of(agent).Ask(
                     new Majik.Core.Decisions.YesNo(active, new Majik.Core.Decisions.DecisionContext(

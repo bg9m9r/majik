@@ -551,8 +551,6 @@ public abstract record RuleChange
 
     internal sealed record CantUntapDuringStep : RuleChange;
 
-    internal sealed record MayRemainTapped : RuleChange;
-
     /// <summary>CR 702.171b — the permanent is saddled.</summary>
     internal sealed record Saddled : RuleChange;
 

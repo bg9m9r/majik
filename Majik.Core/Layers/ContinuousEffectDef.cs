@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using Majik.Core.Cards;
-using Majik.Core.Definitions;
 using Majik.Core.Players;
 using Majik.Core.Targeting;
 
@@ -87,17 +86,28 @@ public abstract record DurationDef
     /// <summary>CR 611.2b: all terms must hold continuously from resolution.</summary>
     public sealed record Conditional : DurationDef
     {
-        public Conditional(Seq<DurationCondition> conditions, string? sourceWords = null)
+        public Conditional(IEnumerable<DurationCondition> conditions, string? sourceWords = null)
         {
-            if (conditions.Count == 0) throw new ArgumentException("A duration needs a condition.", nameof(conditions));
-            Conditions = conditions;
+            Conditions = conditions.ToImmutableArray();
+            if (Conditions.IsEmpty) throw new ArgumentException("A duration needs a condition.", nameof(conditions));
             SourceWords = sourceWords;
         }
 
-        public Seq<DurationCondition> Conditions { get; }
+        public ImmutableArray<DurationCondition> Conditions { get; }
 
         // Self-reference as printed by the reader. The engine binds by DurationObject.
         public string? SourceWords { get; }
+
+        public bool Equals(Conditional? other) =>
+            other is not null && SourceWords == other.SourceWords && Conditions.SequenceEqual(other.Conditions);
+
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            hash.Add(SourceWords);
+            foreach (var condition in Conditions) hash.Add(condition);
+            return hash.ToHashCode();
+        }
     }
 
     private sealed record WhileAbilityExistsDuration : DurationDef;

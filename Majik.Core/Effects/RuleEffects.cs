@@ -134,10 +134,6 @@ public static class RuleEffects
         new(Definition(Selector.Source, new RuleChange.CantUntapDuringStep(), condition), Layer.Rules,
             target, you, durationSource: source) { Rule = new RuleBinding() };
 
-    /// <summary>CR 502.3: the controller can leave this permanent tapped.</summary>
-    public static DefinedStaticEffect MayRemainTapped(Permanent source) =>
-        Static(source, new RuleChange.MayRemainTapped(), new RuleBinding());
-
     private static DefinedEffect Lasting(Action remove, DurationDef duration) =>
         new(Definition(Selector.Permanents(), new RuleChange.Lasting(), duration), Layer.Rules, anchor: null)
         {

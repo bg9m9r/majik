@@ -17,28 +17,26 @@ internal sealed class BoundDuration(
 
     public bool ReadsPower { get; } = definition.Conditions.Any(t => t.State == DurationState.PowerAtMostOther);
 
-    public void Observe() => Ended |= !Holds(checkPower: true);
+    public void Observe(ContinuousEffectsService service) => Ended |= !Holds(service);
 
     // CR 732.1: a rolled-back action never changed the condition.
     public void Resume() => Ended = false;
 
-    public bool Holds(bool checkPower = false)
+    public bool Holds(ContinuousEffectsService? powerReader = null)
     {
         if (Ended) return false;
-        for (var i = 0; i < definition.Conditions.Count; i++)
+        for (var i = 0; i < definition.Conditions.Length; i++)
         {
             var term = definition.Conditions[i];
             var tracked = term.Object == DurationObject.Source ? _source : _affected;
             if (tracked?.Current is not { Zone: ZoneType.Battlefield } card) return false;
             if (term.State == DurationState.Tapped && card is not Permanent { IsTapped: true }) return false;
             if (term.State == DurationState.ControlledByYou && (you is null || card.Controller != you)) return false;
-            if (checkPower && term.State == DurationState.PowerAtMostOther)
+            if (powerReader is not null && term.State == DurationState.PowerAtMostOther)
             {
-                // CR 208.3: a noncreature permanent has no power to compare.
                 var other = term.Object == DurationObject.Source ? _affected : _source;
                 if (card is not Permanent left || other?.Current is not Permanent { Zone: ZoneType.Battlefield } right
-                    || !left.IsEffectivelyCreature() || !right.IsEffectivelyCreature()
-                    || left.GetEffectivePower() > right.GetEffectivePower()) return false;
+                    || !powerReader.PowerAtMost(left, right)) return false;
             }
         }
         return true;

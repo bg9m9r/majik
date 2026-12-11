@@ -133,7 +133,7 @@ public sealed class ConditionalDurationsInAGameTests
         using var game = new TestGame(alice: new TestSeat(Deck: ["Forest", "Forest"]));
         var source = game.Place(game.Alice, new Artifact("Duration source", "{1}"));
         var target = (Permanent)game.Place(game.Alice, "Grizzly Bears");
-        game.Services.Effects.Register(RuleEffects.MayRemainTapped(source));
+        source.AddAbility(new MayRemainTappedAbility(source));
         (await game.ActivateAsync(game.Alice, AddBoost(game.Game, game.Alice, source, all: true))).Should().BeTrue();
         await game.ResolveAsync();
         Fx.Tap(target, game.Alice);

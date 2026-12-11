@@ -260,6 +260,12 @@ public sealed partial class ContinuousEffectsService
         _boardRevision++;
     }
 
+    // CR 208.3: a noncreature permanent has no power. Observing the layer
+    // answers here cannot materialize abilities while a duration is evaluated.
+    internal bool PowerAtMost(Permanent left, Permanent right) => Observe(() =>
+        left.IsEffectivelyCreature() && right.IsEffectivelyCreature()
+        && left.GetEffectivePower() <= right.GetEffectivePower());
+
     private void EndFailedPowerDurations()
     {
         if (_powerDurations != 0) EndFailedDurations();
@@ -351,16 +357,11 @@ public sealed partial class ContinuousEffectsService
     // A simulation installs the registrations of an already-existing board.
     // Power conditions cannot be judged until the whole board is installed.
     internal bool RestoringSimulationEffects { private get; set; }
-    private bool _hasOptionalUntaps;
     private bool _endingConditionalEffects;
 
     internal bool PreventsUntapDuringStep(Permanent target) =>
         _conditionalEffects != 0 && _effects.Any(e =>
             DefinedEffects.RuleOf(e) is RuleChange.CantUntapDuringStep && e.IsLive() && e.AppliesTo(target));
-
-    internal bool MayRemainTapped(Permanent target) =>
-        _hasOptionalUntaps && !target.HasLostItsOwnAbilities && _effects.Any(e =>
-            DefinedEffects.RuleOf(e) is RuleChange.MayRemainTapped && e.IsLive() && e.AppliesTo(target));
 
     /// <summary>CR 611.2b: settle after a real change, before priority or SBAs.
     /// A control teardown can make more durations fail.</summary>
@@ -371,7 +372,7 @@ public sealed partial class ContinuousEffectsService
         try
         {
             for (var i = 0; i < _effects.Count; i++)
-                if (_effects[i] is DefinedEffect { Condition: { } duration }) duration.Observe();
+                if (_effects[i] is DefinedEffect { Condition: { } duration }) duration.Observe(this);
         }
         finally { _readingDurationConditions = false; }
         if (_endingConditionalEffects) return;
@@ -399,11 +400,10 @@ public sealed partial class ContinuousEffectsService
         if (effect is DefinedEffect { Condition: { } duration })
         {
             // CR 611.2b: a duration that failed before applying does nothing.
-            if (!RestoringSimulationEffects && !duration.Holds(checkPower: true)) return;
+            if (!RestoringSimulationEffects && !duration.Holds(this)) return;
             CountDuration(duration, 1);
         }
         if (effect is IDefinedEffect defined && defined.Def.ManaRead.ReadsPool) _hadPoolReader = true;
-        if (DefinedEffects.RuleOf(effect) is RuleChange.MayRemainTapped) _hasOptionalUntaps = true;
         _registeringCopy?.StampStaticAbility(effect);
         // CR 514.2 — stamp the registration turn so a controller-keyed "until
         // your next turn" effect can survive its own creation turn's untap and

@@ -453,7 +453,5 @@ public sealed class DefinedStaticEffect : StaticAbilityEffect, IDefinedEffect
         // The cloner rebinds the grant with the effect, so the copy's grant
         // holds the copy's bearers and the ability objects on them. An effect on
         // the rules asks functions bound to the live game and is not copied.
-        Rule is null || DefinedEffects.RuleOf(this) is RuleChange.MayRemainTapped
-            ? new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant) { Rule = Rule }
-            : null;
+        Rule is null ? new DefinedStaticEffect(_def, _layer, clonedSource, _namesSource, Grant) : null;
 }
