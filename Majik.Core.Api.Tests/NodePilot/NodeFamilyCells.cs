@@ -1,3 +1,4 @@
+using FluentAssertions;
 using Majik.Core.Api.Tests.Families;
 using Majik.Core.CardText;
 using Majik.Core.Definitions;
@@ -582,6 +583,22 @@ public sealed class GrantedKeywordCells
 {
     private const string F = "keyword.granted";
     private static readonly GrantedKeywordProof Proof = new();
+
+    /// <summary>CR 614.1a, 702.15b: what a given keyword causes is an event a replacement effect changes.</summary>
+    [Fact]
+    [ProvesFamily(F, Scenario.Replacement)]
+    public async Task Replacement_TheLifeAGivenLifelinkGains_IsReplaced()
+    {
+        using var game = CombatKeywordLinesInAGameTests.NewGame();
+        var bears = CombatKeywordLinesInAGameTests.Other(game, game.Alice, "Grizzly Bears");
+        EffectDef.GrantKeywords.GrantTo(bears, "lifelink");
+        await ScenarioKit.PutReplacement(game, game.Alice, ScenarioKit.LifeGainReplacement);
+
+        var fought = await CombatKeywordLinesInAGameTests.Fight(game, game.Alice, [bears]);
+
+        fought.DealtBy(bears, game.Bob).Should().Be(2);
+        game.Alice.LifeTotal.Should().Be(24, "Boon Reflection doubles the 2 life the given lifelink gains");
+    }
 
     [Fact]
     [ProvesFamily(F, Scenario.Baseline)]
