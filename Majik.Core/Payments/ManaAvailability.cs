@@ -1,7 +1,6 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Costs;
-using Majik.Core.Effects;
 using Majik.Core.Game;
 using Majik.Core.Mana;
 using Majik.Core.Players;
@@ -18,6 +17,10 @@ namespace Majik.Core.Payments;
 /// </summary>
 internal sealed class ManaAvailability
 {
+    // An optional sequence uses a finite announced count. This
+    // ceiling is for X hints and bot choices when a repeatable source can
+    // replenish its own activation price. Fixed costs still use their demand.
+    private const int RepeatableManaXCeiling = 256;
     private readonly Player _payer;
     private readonly PaymentContext _context;
     private List<Source>? _sources;
@@ -29,14 +32,10 @@ internal sealed class ManaAvailability
         _payer = context.Payer;
     }
 
-    /// <summary>One untapped permanent's mana abilities (each source is used once).</summary>
-    private sealed record Source(Permanent Permanent, IReadOnlyList<IManaAbility> Abilities)
+    /// <summary>The available abilities of a source, with its outputs cached for this offer.</summary>
+    private sealed record Source(ICard Card, IReadOnlyList<IManaAbility> Abilities)
     {
         private IReadOnlyList<IManaAbility>? _outputs;
-
-        // #3949 — net of what an ability costs in mana (a Signet adds one).
-        public int MaxTotal(Func<IManaAbility, int> output) =>
-            Math.Max(0, Abilities.Max(a => output(a) - (a.ExtraCost?.Mana?.CheapestTotal ?? 0)));
 
         /// <summary>CR 106.4 — this source with only the abilities whose mana
         /// <paramref name="spend"/> may spend; null when none is left.</summary>
@@ -44,11 +43,11 @@ internal sealed class ManaAvailability
         {
             // This snapshot prices all spells at one priority. The firings
             // belong to the board, while spending restrictions belong to a cost.
-            var outputs = Permanent.Controller?.Game?.Services.Triggers.HasManaAdded == true
+            var outputs = Card.Controller?.Game?.Services.Triggers.HasManaAdded == true
                 ? Abilities.SelectMany(a => ProjectedManaAbility.For(a, null, demand: demand)).ToArray()
                 : _outputs ??= Abilities.SelectMany(a => ProjectedManaAbility.For(a, null)).ToArray();
             var permitted = outputs.Where(a => !spend.Withholds(a)).Select(a => ProjectedManaAbility.ForSpend(a, spend)).ToList();
-            return permitted.Count == 0 ? null : new Source(Permanent, permitted);
+            return permitted.Count == 0 ? null : new Source(Card, permitted);
         }
     }
 
@@ -57,37 +56,63 @@ internal sealed class ManaAvailability
     private List<Source> Read()
     {
         var list = new List<Source>();
-        foreach (var card in _payer.Zones.Battlefield.GetCards())
+        foreach (var card in Payment.ManaSources(_payer))
         {
-            if (card is not Permanent permanent) continue;
             try
             {
-                var abilities = EffectiveManaAbilities.For(permanent, _context.Layers)
+                var abilities = Payment.AbilitiesOf(card, _context.Layers)
                     .Where(ManaPaymentResolver.CouldActivate)
                     // #4115 — a bot does not count a source that costs its last life.
                     .Where(a => !_payer.DeclinesLastLifeFor(a))
                     .ToList();
-                if (abilities.Count > 0) list.Add(new Source(permanent, abilities));
+                if (abilities.Count > 0) list.Add(new Source(card, abilities));
             }
             // A card-supplied gate that throws leaves that source out, not the answer.
             catch (Exception ex)
             {
-                EngineDiagnostics.ReportOnce(permanent, "ManaAvailability:source", ex,
-                    $"The mana abilities of '{permanent.Name}' threw; it is not counted as a mana source");
+                EngineDiagnostics.ReportOnce(card, "ManaAvailability:source", ex,
+                    $"The mana abilities of '{card.Name}' threw; it is not counted as a mana source");
             }
         }
         return list;
     }
 
-    /// <summary>Whether the permanent is one of the sources.</summary>
-    public bool IsSource(Permanent permanent) => Sources.Any(s => ReferenceEquals(s.Permanent, permanent));
+    /// <summary>A colour-blind upper bound on mana for sizing X. The
+    /// exact X still requires a legal ordered payment for its total cost.</summary>
+    public int Potential => _payer.ManaPool.Total + Sources.Sum(SourcePotential);
 
-    /// <summary>
-    /// Total mana the payer could make, colour-blind: the floating pool plus
-    /// the largest output of each source. A bound for an X, never a verdict on
-    /// a cost.
-    /// </summary>
-    public int Potential => _payer.ManaPool.Total + Sources.Sum(s => s.MaxTotal(TriggeredMana.MaximumTotal));
+    private int SourcePotential(Source source)
+    {
+        var oneShot = source.Abilities.Where(a => !ManaPaymentState.MayRepeat(a)).ToList();
+        var ordinary = oneShot.Where(a => a.TapsAsCost || a.CostSacrificesOnlyItsSource)
+            .Select(Output).DefaultIfEmpty(0).Max();
+        var limited = oneShot.Where(a => !a.TapsAsCost && !a.CostSacrificesOnlyItsSource)
+            .GroupBy(a => (ManaPaymentState.BaseAbility(a) as ManaAbility)?.OnceEachTurnLine)
+            .Sum(group => group.Max(Output));
+        var repeated = source.Abilities.Where(ManaPaymentState.MayRepeat).GroupBy(a => a.ExtraCost)
+            .Sum(group => group.Max(a => (long)Output(a) * Capacity(a)));
+        return (int)Math.Min(int.MaxValue, ordinary + (long)limited + repeated);
+
+        static int Output(IManaAbility ability) =>
+            Math.Max(0, TriggeredMana.MaximumTotal(ability) - (ability.ExtraCost?.Mana?.CheapestTotal ?? 0));
+
+        int Capacity(IManaAbility ability)
+        {
+            var limits = new List<int>();
+            var cost = ability.ExtraCost;
+            if (cost is { Life: > 0, DamageToController: 0 })
+                limits.Add(Math.Max(0, _payer.LifeTotal - (_payer.NeverPaysLastLifeForMana ? 1 : 0)) / cost.Life);
+            if (cost is { Energy: > 0 }) limits.Add(_payer.EnergyCounters / cost.Energy);
+            if (cost?.RemovedCounter is { } type && source.Card is Permanent permanent) limits.Add(permanent.Counters.Count(type));
+            if (ManaPaymentState.SacrificeOf(ability) is { SacrificeCount: > 0 } sacrifice)
+                limits.Add(sacrifice.EligiblePermanents(_payer).Count / sacrifice.SacrificeCount);
+            if (cost?.Component is ITapChoiceCost tap)
+                limits.Add(tap.EligibleToTap(_payer).Count / Math.Max(1, tap.Requirement.Count));
+            if (cost?.Component is IChooseCardsCost { CardCount: > 0 } cards)
+                limits.Add(cards.EligibleCards(_payer).Count / cards.CardCount);
+            return limits.Count == 0 ? RepeatableManaXCeiling : limits.Min();
+        }
+    }
 
     /// <summary>
     /// CR 601.2g-h — whether <paramref name="cost"/> can be paid under
@@ -104,10 +129,11 @@ internal sealed class ManaAvailability
         cost = cost.ForPaymentBy(_payer);
         if (without is { Count: > 0 }) spend = spend.Taking(without.Cast<ICard>().ToArray());
         var pool = _payer.SpendablePool(spend);
-        if (!ManaPaymentState.Start(_payer).CanFinish(spend)) return false;
+        if (spend is { ReservedLife: > 0 } or { Sacrifices: not null }
+            && !ManaPaymentState.Start(_payer).CanFinish(spend)) return false;
         if (pool.CanPay(cost)) return true;
         var sources = Sources
-            .Where(s => !ReferenceEquals(s.Permanent, _context.Exclude))
+            .Where(s => !ReferenceEquals(s.Card, _context.Exclude))
             .Select(s => s.For(spend, cost.MaximumManaPayment)).OfType<Source>().ToList();
         var options = sources.Select(s => s.Abilities).ToList();
         if (!options.Any(group => group.Any(ManaPaymentState.MayRepeat)))
@@ -118,6 +144,9 @@ internal sealed class ManaAvailability
 
         // CR 107.4f, 119.4: life for a Phyrexian pip is reserved before
         // spending any life on mana abilities.
+        if (cost.PhyrexianPips.Count == 0)
+            return ManaPaymentResolver.FindPayment(_payer.ManaPool, options, cost, spend,
+                everySource: false, keepLastLife: _payer.NeverPaysLastLifeForMana) != null;
         return cost.PhyrexianSplits().Any(split =>
             Rules.LifePayment.CanPay(_payer, 2 * split.Count)
             && ManaPaymentResolver.FindPayment(_payer.ManaPool, options, cost.PayPhyrexian(split), spend,

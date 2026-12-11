@@ -481,6 +481,18 @@ public class Player
     /// </summary>
     public Majik.Core.Zones.IZone Wishboard => Zones.Sideboard;
 
+    private readonly List<Mana.ManaPaymentPermission> _manaPaymentPermissions = [];
+
+    internal IReadOnlyList<Mana.ManaPaymentPermission> ManaPaymentPermissions => _manaPaymentPermissions;
+
+    internal void GrantManaPaymentPermission(Mana.ManaPaymentPermission permission)
+    {
+        _manaPaymentPermissions.Add(permission);
+        Game?.ReplayInstances.Created(permission);
+    }
+
+    internal void ExpireManaPaymentPermissions() => _manaPaymentPermissions.Clear();
+
     // ── Emblems (CR 114) ────────────────────────────────────────────────────
 
     private readonly List<Majik.Core.Cards.Emblem> _emblems = new();
@@ -1004,6 +1016,7 @@ public class Player
         // The copy's own units, their restrictions and riders bound to the
         // copy's cards, are made in RebindBehaviour.
         clone._manaPool = _manaPool;
+        clone._manaPaymentPermissions.AddRange(_manaPaymentPermissions.Select(permission => permission.CopyFor(clone)));
 
         // ── Boolean / flag bits ──────────────────────────────────────────────
         clone._hasLost = _hasLost;

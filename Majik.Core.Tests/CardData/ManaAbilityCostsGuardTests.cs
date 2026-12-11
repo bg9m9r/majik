@@ -55,8 +55,7 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             if (RefreshedCards.IsRefused(entity)) continue;
             var text = entity.OracleText ?? "";
             var costed = CostedManaLine.Matches(text)
-                .Where(m => m.Groups["cost"].Value.Trim() != "{T}" && m.Groups["cost"].Value.Contains("{T}")
-                    || m.Groups["cost"].Value.Contains("Pay") || ManaSymbol.IsMatch(m.Groups["cost"].Value))
+                .Where(m => m.Groups["cost"].Value.Trim() != "{T}")
                 .Where(m => !m.Groups["cost"].Value.TrimStart().StartsWith('+') && !m.Groups["cost"].Value.TrimStart().StartsWith('−'))
                 .ToList();
             if (costed.Count == 0) continue;
@@ -78,7 +77,7 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             }
             var abilities = card.Abilities.OfType<IManaAbility>().ToList();
 
-            foreach (var a in abilities.Where(a => a.HasAdditionalCost && a.ExtraCost is null && !a.CostSacrificesOrDiscards))
+            foreach (var a in abilities.Where(Majik.Core.Payments.ManaPaymentState.IsOpaque))
                 undeclared.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()}");
 
             foreach (Match line in costed)

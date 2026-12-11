@@ -446,7 +446,7 @@ public sealed class BotPlayerAgent : IPlayerAgent
     internal static bool CanPay(Player self, ManaCost cost, Majik.Core.Mana.ManaSpendContext? spend = null) =>
         PoolFor(self, spend).CanPay(cost)
         || Resolver(self).CanAutoPay(self, cost, exclude: null, spend)
-        || Resolver(self).SelectSourcesAllowing(self, cost, MadeToBeSpent, exclude: null, spend) is not null
+        || Resolver(self).SelectSourcesAllowing(self, cost, a => a.CostSacrificesOrDiscards, exclude: null, spend) is not null
         || (cost.PhyrexianPips.Count > 0 && SourcesThatPay(self, cost, spend) is not null);
 
     private static Majik.Core.Effects.ContinuousEffectsService? Layers(Player self) =>

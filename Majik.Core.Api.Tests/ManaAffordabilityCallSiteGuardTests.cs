@@ -38,6 +38,7 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Payments/Payment.cs", "CanPayWithAnySource")] = (1, AnySource),              // Payment.IsPayable: may any source pay (every offer and refusal of a payment that is not a cast: activation, attack tax, resolution; #4600)
         [("Majik.Bot/BotPlayerAgent.cs", "CanAutoPay")] = (3, AutoPay),                      // token pick; the X it can pay; a Phyrexian cost its sources cannot pay (#3885)
         [("Majik.Bot/BotPlayerAgent.cs", "SelectSourcesAllowing")] = (3, BotNames),          // token pick; the X it can pay
+        [("Majik.Core.Api/RemoteAgent.cs", "CanPayWithAnySource")] = (1, AnySource), // the largest X the player can pay
     };
 
     private static readonly Regex Call = new(

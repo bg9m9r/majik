@@ -335,9 +335,8 @@ public sealed partial class ManaPaymentResolver
         // Candidate untapped mana sources the player controls.
         var candidates = new List<(ICard Card, IReadOnlyList<IManaAbility> Abilities)>();
         var keepForLast = new List<(ICard Card, IReadOnlyList<IManaAbility> Abilities)>();
-        foreach (var card in payer.Zones.Battlefield.GetCards())
+        foreach (var card in Payments.Payment.ManaSources(payer))
         {
-            if (card is not Permanent perm) continue;
             // An ability that taps or sacrifices its own source cannot also
             // tap that source for mana (CR 602.2b, 605.3a).
             if (ReferenceEquals(card, exclude)) continue;
@@ -349,7 +348,7 @@ public sealed partial class ManaPaymentResolver
             // still offered when only such a source can pay.
             // #4023 — nor one that costs the player's last life (CR 119.4):
             // paying it is theirs to choose, by naming the source.
-            var all = EffectiveManaAbilities.For(perm, _layers);
+            var all = Payments.Payment.AbilitiesOf(card, _layers);
             bool Allowed(IManaAbility a) => (spend is null || !spend.Value.Withholds(a))
                 && ((!a.CostSacrificesOrDiscards && !CostsLastLife(a, payer)) || alsoAllow?.Invoke(a) == true);
             var abilities = all.Where(a => Allowed(a) && CouldActivate(a))

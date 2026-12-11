@@ -36,12 +36,29 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
     internal static ISacrificeChoiceCost? SacrificeOf(IManaAbility ability) =>
         (BaseAbility(ability) as ManaAbility)?.SacrificeChoiceCost ?? ability.ExtraCost?.Component as ISacrificeChoiceCost;
 
+    internal static (IReadOnlyList<ICard> Eligible, int Count, string Text, BotIntent Intent)? CardChoiceOf(
+        IManaAbility ability, Player payer)
+    {
+        if (SacrificeOf(ability) is { } sacrifice)
+            return (sacrifice.EligiblePermanents(payer), sacrifice.SacrificeCount,
+                (sacrifice as ICost)?.Description ?? "add mana", BotIntent.Sacrifice);
+        return ability.ExtraCost?.Component switch
+        {
+            IChooseCardToDiscardCost discard => (discard.EligibleDiscards(payer), 1, discard.Description, BotIntent.DiscardCost),
+            IChooseCardsCost cards => (cards.EligibleCards(payer), cards.CardCount, cards.Description, cards.ChoiceIntent),
+            _ => null,
+        };
+    }
+
     internal static void ApplyChoice(IManaAbility ability, IReadOnlyList<ICard>? objects)
     {
         switch (ability.ExtraCost?.Component)
         {
             case ITapChoiceCost tap:
                 tap.ChooseTapped(objects?.Cast<Permanent>().ToList());
+                return;
+            case IChooseCardToDiscardCost discard:
+                discard.Target = objects?.Single();
                 return;
             case IChooseCardsCost cards:
                 cards.ChooseCards(objects);
@@ -50,7 +67,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         SacrificeOf(ability)?.ChoosePermanents(objects?.Cast<Permanent>().ToList() ?? []);
     }
 
-    private static bool IsOpaque(IManaAbility ability) =>
+    internal static bool IsOpaque(IManaAbility ability) =>
         ability.HasAdditionalCost && (ability.ExtraCost is null or { Opaque: true })
         && !ability.CostSacrificesOnlyItsSource && BaseAbility(ability) is not ManaAbility { SacrificeChoiceCost: not null };
 
@@ -151,16 +168,12 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         ManaSpendContext? spend, IReadOnlyList<ICard>? named, Func<ICard, object>? equivalent)
     {
         var component = ability.ExtraCost?.Component;
-        var sacrifice = SacrificeOf(ability);
-        var tap = component as ITapChoiceCost;
-        var cards = component as IChooseCardsCost;
-        if (sacrifice != null)
+        if (CardChoiceOf(ability, Payer) is { } choice)
         {
-            foreach (var group in Select(sacrifice.EligiblePermanents(Payer).Where(c => CanTake(c, spend)),
-                         sacrifice.SacrificeCount, named, equivalent))
+            foreach (var group in Select(choice.Eligible.Where(c => CanTake(c, spend)), choice.Count, named, equivalent))
                 yield return (group, false);
         }
-        else if (tap != null)
+        else if (component is ITapChoiceCost tap)
         {
             var eligible = tap.EligibleToTap(Payer)
                 .Where(p => !Unavailable.Contains(p) && !Tapped.Contains(p) && !Reserved(spend?.Tapped, p) && !Reserved(spend?.Attacking, p))
@@ -177,12 +190,6 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
                 foreach (var group in Select(eligible, tap.Requirement.Count, named, equivalent))
                     yield return (group, true);
             }
-        }
-        else if (cards != null)
-        {
-            foreach (var group in Select(cards.EligibleCards(Payer).Where(c => CanTake(c, spend)),
-                         cards.CardCount, named, equivalent))
-                yield return (group, false);
         }
         else if (named is null or { Count: 0 }) yield return ([], false);
     }

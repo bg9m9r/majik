@@ -88,7 +88,15 @@ public class ManaAbility : IManaAbility
     public bool HasAdditionalCost => _additionalCostPayer is not null;
 
     /// <inheritdoc/>
-    public bool CostSacrificesOrDiscards { get; init; }
+    private readonly bool _sacrificesOrDiscards;
+
+    public bool CostSacrificesOrDiscards
+    {
+        get => _sacrificesOrDiscards || ExtraCost?.Component is Costs.ISacrificeChoiceCost
+            or Costs.IChooseCardToDiscardCost
+            or Costs.IChooseCardsCost { ChoiceIntent: Cards.BotIntent.DiscardCost or Cards.BotIntent.GraveyardExileCost };
+        init => _sacrificesOrDiscards = value;
+    }
 
     /// <summary>
     /// CR 602.5b, 605.1a — set when the ability reads "Activate only once each

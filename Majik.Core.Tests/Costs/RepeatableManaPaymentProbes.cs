@@ -1,6 +1,8 @@
 using FluentAssertions;
+using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Counters;
+using Majik.Core.Costs;
 using Majik.Core.Mana;
 using Majik.Core.Payments;
 using Majik.Core.ValueObjects;
@@ -180,6 +182,70 @@ public sealed class RepeatableManaPaymentProbes
 
         game.Place(game.Alice, "Grizzly Bears");
         Payment.IsPayable(total, PaymentContext.For(game.Alice)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ConvokeAndTheAltarMustUseDifferentCreatures()
+    {
+        using var game = new TestGame();
+        var altar = game.Place(game.Alice, "Phyrexian Altar");
+        var left = game.Place(game.Alice, "Plains");
+        var right = game.Place(game.Alice, "Plains");
+        var first = (Permanent)game.Place(game.Alice, "Grizzly Bears");
+        var spell = game.Place(game.Alice, "Conclave Tribunal", ZoneType.Hand);
+
+        (await game.CastAsync(game.Alice, spell)).Should().BeFalse();
+        first.IsTapped.Should().BeFalse();
+        first.Zone.Should().Be(ZoneType.Battlefield);
+
+        var second = game.Place(game.Alice, "Grizzly Bears");
+        game.Script(game.Alice).QueueChoice(_ => [first]);
+        game.Script(game.Alice).QueueManaFrom(left, right, altar);
+        (await game.CastAsync(game.Alice, spell)).Should().BeTrue();
+        first.IsTapped.Should().BeTrue();
+        first.Zone.Should().Be(ZoneType.Battlefield);
+        second.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public void NeutralFilterRevisitsArePruned()
+    {
+        using var game = new TestGame();
+        var filter = game.Place(game.Alice, new Artifact("Mana converter", ""));
+        foreach (var color in new[] { "G", "R" })
+        {
+            filter.AddAbility(new ManaAbility(filter, game.Alice, ManaCost.Parse(color),
+                () => true, ManaAbilityCosts.PayMana(ManaCost.Parse("{1}")), tapsAsCost: false));
+        }
+        game.AddMana(game.Alice, "G");
+
+        Offers(game, "{U}").Should().BeFalse();
+        game.Alice.ManaPool.Green.Should().Be(1);
+        ManaPaymentResolver.LastSearchStates.Should().BeLessThanOrEqualTo(2);
+    }
+
+    [Fact]
+    public async Task OneCardCannotBeDiscardedForTwoManaActivations()
+    {
+        using var game = new TestGame();
+        var source = game.Place(game.Alice, new Artifact("Discard for mana", ""));
+        foreach (var color in new[] { "U", "B" })
+        {
+            var cost = new DiscardACardCost();
+            source.AddAbility(new ManaAbility(source, game.Alice, ManaCost.Parse(color),
+                () => cost.CanPay(game.Alice), ManaAbilityCosts.Pays(cost), tapsAsCost: false));
+        }
+        var first = game.Place(game.Alice, "Forest", ZoneType.Hand);
+        Offers(game, "{U}{B}").Should().BeFalse();
+
+        var second = game.Place(game.Alice, "Forest", ZoneType.Hand);
+        var costToPay = TotalCost.OfMana(ManaCost.Parse("{U}{B}"), ManaSpendContext.None);
+        var context = PaymentContext.For(game.Alice);
+        Payment.Propose(costToPay, context).Should().BeNull();
+        var plan = Payment.PlanFrom(costToPay, context, [source]);
+        (await Payment.ExecuteAsync(costToPay, plan, context, game.Context())).Paid.Should().BeTrue();
+        first.Zone.Should().Be(ZoneType.Graveyard);
+        second.Zone.Should().Be(ZoneType.Graveyard);
     }
 
     [Theory]

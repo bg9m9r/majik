@@ -1,0 +1,4 @@
+card	line	proved by	text
+Channel	hash	f837c7f7c0ff7922	
+Channel	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost, TriggeredManaAbilitiesInAGameTests.ChannelPermissionPaysRepeatedlyAndCapsAtTheLifeAvailable	{G}{G} Sorcery
+Channel	1	TriggeredManaAbilitiesInAGameTests.ChannelPermissionPaysRepeatedlyAndCapsAtTheLifeAvailable	Until end of turn, any time you could activate a mana ability, you may pay 1 life. If you do, add {C}.

@@ -93,6 +93,7 @@ public readonly struct ManaSpendContext
         var life = parts.Sum(c => c switch
         {
             Costs.PayLifeCost part => part.Amount,
+            Costs.AdditionalCost part => part.LifeAmount,
             Costs.PayLifeAdditionalCost extra => extra.Amount,
             Costs.PayXLifeAdditionalCost variable => variable.X,
             _ => 0,
@@ -159,7 +160,7 @@ public readonly struct ManaSpendContext
         if (!ability.CostSacrificesOrDiscards) return false;
         return ability.CostSacrificesOnlyItsSource
             ? source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance)
-            : Payments.ManaPaymentState.SacrificeOf(ability) is null && ability.ExtraCost?.Component is not Costs.IChooseCardsCost;
+            : Payments.ManaPaymentState.SacrificeOf(ability) is null && ability.ExtraCost?.Component is not (Costs.IChooseCardsCost or Costs.IChooseCardToDiscardCost);
     }
 
     /// <summary>A spend with no spell and no ability context (CR 106.4 — a
