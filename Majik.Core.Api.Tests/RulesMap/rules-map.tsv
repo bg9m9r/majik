@@ -1782,9 +1782,9 @@ rule	status	mechanism	owner
 702.19	proved in a game	CombatDamageAssignment; KeywordMarkers	
 702.19a	not started		
 702.19b	proved in a game	CombatDamageAssignment; CombatDamageRecipient; DamageDivisionTargetDto; ...	
-702.19c	tested only		
+702.19c	proved in a game	CombatDamageAssignment; CombatDamageChoice; CombatDamageRecipient	
 702.19d	proved in a game	CombatDamageAssignment	
-702.19e	proved in a game	CombatDamageAssignment	
+702.19e	proved in a game	CombatState	
 702.19f	implemented	CombatDamageAssignment	
 702.19g	not started		
 702.20	tested only		
@@ -1799,8 +1799,8 @@ rule	status	mechanism	owner
 702.22b	proved in a game	BandingKeywords	
 702.22c	implemented	AttackOptionDto; AttackRequest; AttackerDeclaration; ...	
 702.22d	implemented	AttackRequest	
-702.22e	implemented	CardSnapshotDto; CombatState	
-702.22f	implemented	CardSnapshotDto; CombatState	
+702.22e	implemented	CombatState; BoardState; CardSnapshotDto; ...	
+702.22f	implemented	CombatState; BoardState; CardSnapshotDto; ...	
 702.22g	not started		
 702.22h	tested only		
 702.22i	proved in a game	CombatState	
