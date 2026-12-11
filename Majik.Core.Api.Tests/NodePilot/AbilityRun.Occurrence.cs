@@ -89,7 +89,7 @@ public sealed partial class AbilityRun
     {
         source.ClearSummoningSickness();
         if (source.IsTapped) source.Untap();
-        if (_host is not null) source.AttachTo(_host);
+        if (_host is not null && !ReferenceEquals(source.AttachedTo, _host)) source.AttachTo(_host);
         if (Variant == Variant.Copy)
         {
             source = CopyOf(source);
@@ -107,7 +107,12 @@ public sealed partial class AbilityRun
 
     private void PlaceOccurrence(Permanent source)
     {
-        if (source is Creature { BaseToughness: <= 0 })
+        if (_host is not null && source.GetEffectiveSubtypes().Contains(CardSubtype.Aura))
+        {
+            Game.Services.Zones.PutNewObjectOntoBattlefield(source, Owner, auraEntry: AuraEntry.AttachedTo(_host));
+            source.AttachedTo.Should().BeSameAs(_host, "the Aura enters attached to the legal host (CR 303.4f)");
+        }
+        else if (source is Creature { BaseToughness: <= 0 })
         {
             // CR 614.12, 704.5f, 707.2: use normal entry, including modular and other replacements.
             // A standing toughness bonus keeps both the donor and its fresh, counterless copy viable.

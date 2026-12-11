@@ -165,6 +165,7 @@ public sealed partial class AbilityRun
     }
 
     private Permanent? _targetWitness;
+    private ActivatedAbilityDef? _playedTree;
     private string? _cardName;
     private int _abilityIndex;
     internal int CandidateCount { get; private set; }
@@ -427,7 +428,7 @@ public sealed partial class AbilityRun
         var sources = UntappedManaSources();
         foreach (var source in sources) source.Tap();
         try { await Refused(why, targets); }
-        finally { foreach (var source in sources) source.Untap(); }
+        finally { foreach (var source in sources.Where(p => p.IsTapped)) source.Untap(); }
     }
 
     [GeneratedRegex(@"\{([^}]+)\}")]
@@ -513,6 +514,7 @@ public sealed partial class AbilityRun
     /// activate through the engine's frame and let it resolve.</summary>
     public async Task Play(ActivatedAbilityDef tree)
     {
+        _playedTree = tree;
         var game = Game;
         game.SetTurn(Active);
         if (Variant == Variant.Replaced) await ScenarioKit.PutReplacement(game, game.Bob, ScenarioKit.GraveyardReplacement);
@@ -639,7 +641,7 @@ public sealed partial class AbilityRun
         if (_cardName is null)
         {
             var fromDefinition = own.Where(a => a.Definition is ActivatedAbilityDef activated
-                && (_occurrence is null || Equals(activated, _tree))).ToList();
+                && (_occurrence is null || Equals(activated, _playedTree))).ToList();
             if (fromDefinition.Count != 1)
                 throw new InvalidOperationException($"{source.Name}: expected one intrinsic definition activation on the {(source.IsToken ? "token" : "permanent")}, found {fromDefinition.Count}");
             return fromDefinition[0];
