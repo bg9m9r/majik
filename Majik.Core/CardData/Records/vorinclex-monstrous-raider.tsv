@@ -1,0 +1,6 @@
+card	line	proved by	text
+Vorinclex, Monstrous Raider	hash	9e02e641dfb94214	
+Vorinclex, Monstrous Raider	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{4}{G}{G} Legendary Creature — Phyrexian Praetor 6/6
+Vorinclex, Monstrous Raider	1	family:combat-keyword(trample;haste)	Trample, haste
+Vorinclex, Monstrous Raider	2	CounterPlacementInAGameTests.LoreOnEntryAndAtPrecombatMain	If you would put one or more counters on a permanent or player, put twice that many of each of those kinds of counters on that permanent or player instead.
+Vorinclex, Monstrous Raider	3	CounterPlacementInAGameTests.LoreOnEntryAndAtPrecombatMain	If an opponent would put one or more counters on a permanent or player, they put half that many of each of those kinds of counters on that permanent or player instead, rounded down.

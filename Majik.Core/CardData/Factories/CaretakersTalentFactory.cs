@@ -220,9 +220,9 @@ public static class CaretakersTalentFactory
         var copyCondition = new EventTriggerCondition<ClassLevelUpEvent>((e, _) =>
             ReferenceEquals(e.Source, abilitySource) && e.ToLevel == 2);
 
-        var copyEffect = Effect.WithContext(
+        var copyEffect = new Effect(
             $"{CardName}: create a token that's a copy of target token you control",
-            rc => CreateCopyOfTargetToken(rc.You(abilitySource), copyTrigger, ResolvingGame.Zones(rc, zoneService)));
+            async rc => await EsikasChariotFactory.CreateCopyOfTargetToken(rc.You(abilitySource), copyTrigger, null, ResolvingGame.Zones(rc, zoneService), rc).ConfigureAwait(false));
 
         copyTrigger = new TriggeredAbility(
             source: card,
@@ -260,19 +260,4 @@ public static class CaretakersTalentFactory
             tokensOnly: true));
     }
 
-    /// <summary>
-    /// CR 706 copy-token effect — create a token that's a copy of the chosen
-    /// token <paramref name="controller"/> controls. Target resolution +
-    /// the lossy CR 706.2 copiable-values snapshot (name + base P/T + subtypes
-    /// + keyword names + colours) are delegated to
-    /// <see cref="EsikasChariotFactory.CreateCopyOfTargetToken"/> — the
-    /// identical "copy of target token you control" mechanic.
-    /// </summary>
-    private static Permanent? CreateCopyOfTargetToken(
-        Player controller, TriggeredAbility? trigger, ZoneService? zones) =>
-        EsikasChariotFactory.CreateCopyOfTargetToken(
-            controller: controller,
-            trigger: trigger,
-            picker: null,
-            zones: zones);
 }

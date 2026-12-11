@@ -167,13 +167,6 @@ public static class InnkeepersTalentFactory
         protected override bool Covers(TIntent intent) =>
             source.ClassState is { CurrentLevel: >= 3 }
             && source.Controller is { } you
-            && ReferenceEquals(PutBy(intent), you);
-
-        private static Player? PutBy(TIntent intent) => intent switch
-        {
-            CounterAddIntent permanent => permanent.PutBy,
-            PlayerCounterAddIntent player => player.PutBy,
-            _ => null,
-        };
+            && ReferenceEquals(intent.PutBy, you);
     }
 }

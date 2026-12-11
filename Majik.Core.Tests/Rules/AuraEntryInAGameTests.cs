@@ -359,7 +359,7 @@ public sealed class AuraEntryInAGameTests
     }
 
     [Fact]
-    public void CopyingATargetTokenYouControlCanChooseARoleAndGiveItsCopyAnotherHost()
+    public async Task CopyingATargetTokenYouControlCanChooseARoleAndGiveItsCopyAnotherHost()
     {
         using var game = new TestGame();
         var original = (Permanent)game.Place(game.Alice, "Grizzly Bears");
@@ -367,8 +367,9 @@ public sealed class AuraEntryInAGameTests
         var role = TokenFactory.CreatePredefined(PredefinedToken.RoyalRole, game.Alice, attachedTo: original).Single();
         game.Script(game.Alice).QueueFromPile(other);
 
-        var copy = Majik.Core.CardData.Factories.EsikasChariotFactory.CreateCopyOfTargetToken(
-            game.Alice, trigger: null, picker: _ => role, zones: game.Services.Zones);
+        var copy = await Majik.Core.CardData.Factories.EsikasChariotFactory.CreateCopyOfTargetToken(
+            game.Alice, trigger: null, picker: _ => role, zones: game.Services.Zones,
+            ctx: Majik.Core.Abilities.ResolutionContext.For(game.Alice, null, game.Context(), null));
 
         copy.Should().NotBeNull();
         copy!.Enchanted.Should().BeSameAs(other);

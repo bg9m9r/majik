@@ -1,7 +1,7 @@
 using Majik.Core.Decisions;
-using System.Text.RegularExpressions;
 using Majik.Core.Abilities;
-using Majik.Core.CardData;
+using Majik.Core.Costs;
+using Majik.Core.Definitions;
 using Majik.Core.CardData.Sagas;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -15,62 +15,9 @@ using Majik.Core.Primitives;
 
 namespace Majik.Core.CardData;
 
-/// <summary>
-/// CR 714 — Saga binder. Detects Saga-subtype permanents, parses the
-/// chapter list from their oracle text ("I —", "II —", "III, IV —",
-/// etc.) to determine the final chapter number, and attaches a
-/// <see cref="SagaState"/> with a generic per-chapter callback.
-///
-/// Per-card chapter effects (hardcoded by card.Name):
-///   - Urza's Saga: I+II → spawn a 0/0 colourless Construct artifact
-///     creature token with "This creature gets +1/+1 for each artifact
-///     you control" (CDA-style P/T effect registered on the supplied
-///     <see cref="ContinuousEffectsService"/> — token is a 0/0 SBA
-///     victim without it). III → search controller's library for an
-///     artifact card with mv ≤ 2, put it onto the battlefield, shuffle
-///     (CR 701.19a / 701.20a). After III resolves, the Saga
-///     self-sacrifices via the generic <see cref="SagaState"/> sacrifice
-///     SBA (CR 714.5 / 704.5r). The Saga is BOTH a Land and an
-///     Enchantment Saga — the primary runtime type is
-///     <see cref="Land"/> (preferred by <c>PickPrimaryType</c>) with
-///     <see cref="CardType.Enchantment"/> added via <c>AddCardType</c>;
-///     the implicit "{T}: Add {C}" mana ability lives on the printed
-///     oracle, so <see cref="OracleManaBinder"/> wires it on the
-///     production load path; the named-card factory wires it inline.
-///   - Fable of the Mirror-Breaker (// Reflection of Kiki-Jiki): I →
-///     spawn a 2/2 red Goblin Shaman token whose attack trigger creates a
-///     Treasure (CR 508.1f / 111.10), wired live when a TriggerManager
-///     is supplied; II → "you MAY discard up to two cards, then draw that many"
-///     (CR 701.7 — the controller's agent picks which cards to discard, or
-///     declines to honour the "you may"; the supplied chooser overrides it);
-///     III → exile this Saga and return it transformed into Reflection of
-///     Kiki-Jiki (CR 714.4 / 712.4) on the same physical card.
-///   - The Legend of Roku (// Avatar Roku): I → exile top 3 of library and
-///     grant a runtime exile-cast on each (Card.GrantRuntimeExileCast) so the
-///     controller may play them; the grant clears at the end of the
-///     controller's NEXT turn (CR 514.2) when an event bus is supplied (same
-///     Cleanup-counting shape as Light Up the Stage). II → add one mana of any
-///     color (chosen via the supplied color chooser; default {R}). III →
-///     exile this Saga and return it transformed into Avatar Roku
-///     (CR 714.4 / 712.4) on the same physical card.
-///   - All other Sagas: chapter callback is a no-op (per-card effect
-///     parsing is a future cut). The state still ticks so SBA
-///     sacrifices the Saga after the final chapter.
-/// </summary>
-public static class SagaBinder
+/// <summary>CR 714.2. Bind chapter thresholds and available chapter bodies to their printed faces.</summary>
+public static partial class SagaBinder
 {
-    private static readonly Regex ChapterMarker = new(
-        @"\b(?<r>I{1,3}V?|IV|V{1,3}I?|IX|X)\s*[—,–]",
-        RegexOptions.IgnoreCase);
-
-    /// <summary>
-    /// Bind a Saga's chapter handler. <paramref name="effects"/> is
-    /// required for Urza's Saga's Construct token P/T rider (CDA-style
-    /// "+1/+1 per artifact you control"); without it the token still
-    /// spawns but enters as a 0/0 (SBA 704.5f sweep). <paramref name="zones"/>
-    /// routes Urza's III tutor through <see cref="ZoneService"/> so ETB
-    /// triggers on the tutored artifact fire.
-    /// </summary>
     public static bool Bind(
         ICard card,
         CardEntity entity,
@@ -81,119 +28,98 @@ public static class SagaBinder
         Func<int>? fableRummageChoice = null,
         Func<ManaColor>? rokuColorChoice = null)
     {
-        if (card == null) throw new ArgumentNullException(nameof(card));
-        if (entity == null) throw new ArgumentNullException(nameof(entity));
-        if (card is not Permanent perm) return false;
-        if (!CurrentTypes.HasSubtype(card, CardSubtype.Saga)) return false;
+        ArgumentNullException.ThrowIfNull(card);
+        ArgumentNullException.ThrowIfNull(entity);
+        if (card is not Permanent { Owner: { } owner } perm) return false;
 
-        var text = entity.OracleText ?? string.Empty;
-        var finalChapter = ParseFinalChapter(text);
-        if (finalChapter < 1) finalChapter = 3; // safe default
-
-        Func<int, ResolutionContext, ValueTask> onChapter = card.Name switch
+        var print = perm.PrintedDefinition ?? entity.Print;
+        if (print is null ? !CurrentTypes.HasSubtype(perm, CardSubtype.Saga)
+                : !print.Faces.Any(f => f.Printed.Subtypes.Contains(CardSubtype.Saga)))
         {
-            "Urza's Saga" => MakeUrzasSagaChapterHandler(effects, zones),
-            "Fable of the Mirror-Breaker"
-                or "Fable of the Mirror-Breaker // Reflection of Kiki-Jiki"
-                => MakeFableChapterHandler(perm, zones, triggers, eventBus, fableRummageChoice),
-            "The Legend of Roku"
-                or "The Legend of Roku // Avatar Roku"
-                => MakeRokuChapterHandler(perm, zones, triggers, eventBus, rokuColorChoice),
-            "The Restoration of Eiganjo"
-                or "The Restoration of Eiganjo // Architect of Restoration"
-                => MakeEiganjoChapterHandler(perm, zones, triggers, eventBus),
-            "The Huntsman's Redemption"
-                => MakeHuntsmansRedemptionChapterHandler(zones, effects),
-            _ => (_, _) => ValueTask.CompletedTask, // generic saga: no effect, the state still ticks
-        };
+            if (print is null) ReadAhead.BindGrant(perm, entity.OracleText);
+            else for (var i = 0; i < print.Faces.Count; i++)
+                ReadAhead.BindGrant(perm, print.Faces[i].Printed.OracleText, i);
+            return false;
+        }
 
-        // CR 714.2b — when a TriggerManager is supplied, the chapter ability
-        // is routed through the stack (it can be responded to before it
-        // resolves); without one, SagaState runs the chapter synchronously
-        // (shape / direct-call tests). The Fable rummage chapter II prompts
-        // the controller's agent for the optional "discard up to two" choice
-        // (CR 701.7), so the rummage handler resolves the agent itself.
-        perm.SagaState = new SagaState(perm, finalChapter, onChapter, triggers);
-        return true;
+        foreach (var ability in perm.AbilitiesOfEveryFace.Where(a =>
+            a is ITriggeredAbility { Condition: SagaChapter } or UnreadSagaChapter or ReadAhead).ToArray())
+            perm.RemoveAbility(ability);
+
+        bool bound = false;
+        var faceCount = print?.Faces.Count ?? 1;
+        for (var ordinal = 0; ordinal < faceCount; ordinal++)
+        {
+            var face = print?.Faces[ordinal].Printed;
+            var text = face?.OracleText ?? entity.OracleText;
+            if (face is not null && !face.Subtypes.Contains(CardSubtype.Saga))
+            {
+                ReadAhead.BindGrant(perm, text, ordinal);
+                continue;
+            }
+
+            var name = (face?.Name ?? entity.Name).Split(" // ", 2)[0];
+            var resolve = LegacyBodies.TryGetValue(name, out var build)
+                ? build(new(perm, effects, zones, triggers, eventBus, fableRummageChoice, rokuColorChoice)) : null;
+            var frame = new FrameBuildContext(perm, ordinal);
+            foreach (var line in CardText.LineSplitter.Lines(text))
+            {
+                if (line.Section.Kind != CardText.SectionKind.Chapter) continue;
+                foreach (var label in line.Section.Label.Split(", "))
+                {
+                    int number = label switch
+                    {
+                        "I" => 1, "II" => 2, "III" => 3, "IV" => 4, "V" => 5, "VI" => 6,
+                        _ => throw new InvalidOperationException($"Unsupported Saga chapter number {label}."),
+                    };
+                    frame.Add(resolve is null
+                        ? new UnreadSagaChapter(number, line.Text)
+                        : SagaState.Chapter(perm, owner, number, resolve));
+                }
+            }
+            if (CardText.LineSplitter.Paragraphs(text).Any(p => p.Equals("Read ahead", StringComparison.OrdinalIgnoreCase)))
+                frame.Add(new ReadAhead());
+            bound = true;
+        }
+
+        if (bound) perm.SagaState ??= new SagaState(perm);
+        if (bound && perm.Zone == ZoneType.Battlefield) triggers?.BindCard(perm);
+        return bound;
     }
 
-    /// <summary>
-    /// Urza's Saga (Modern Horizons 2). Legendary Enchantment — Urza's
-    /// Saga, also a Land.
-    ///   I, II — Create a 0/0 colourless Construct artifact creature
-    ///           token with "This creature gets +1/+1 for each artifact
-    ///           you control."
-    ///   III   — Search your library for an artifact card with mana
-    ///           value 2 or less, put it onto the battlefield, then
-    ///           shuffle.
-    /// After III resolves the Saga sacrifices itself via the generic
-    /// SBA path (<see cref="SagaState.ShouldBeSacrificed"/> →
-    /// <c>SagaSacrificedCheck</c>; CR 714.5 / 704.5r).
-    ///
-    /// Construct shape is delegated to
-    /// <see cref="Majik.Core.Tokens.TokenFactory.CreateConstruct"/> — same
-    /// 0/0 colourless Construct artifact-creature token + CDA "+1/+1
-    /// per artifact you control" rider already in use by Karn, Scion of
-    /// Urza's -2.
-    ///
-    /// III tutor (v1): deterministic — pick the first artifact card in
-    /// the controller's library with <c>ManaCost.TotalValue ≤ 2</c>.
-    /// CR 701.20a shuffle wired via <see cref="LibraryShuffle"/>. Same
-    /// posture as <c>ChordOfCallingFactory</c>'s GSZ-style tutor when
-    /// no agent is registered.
-    /// </summary>
     private static Func<int, ResolutionContext, ValueTask> MakeUrzasSagaChapterHandler(
-        ContinuousEffectsService? effects,
-        ZoneService? zones) => (chapter, rc) =>
+        ContinuousEffectsService? effects, ZoneService? zones) => async (chapter, rc) =>
     {
         var controller = rc.Controller;
-        switch (chapter)
+        var liveZones = ResolvingGame.Zones(rc, zones);
+        var liveEffects = ResolvingGame.Effects(rc, effects);
+        if (chapter == 3)
         {
-            case 1:
-            case 2:
-                Majik.Core.Tokens.TokenFactory.CreateConstruct(controller, zones, effects);
-                break;
-            case 3:
-                UrzasSagaTutorArtifact(controller, zones);
-                break;
+            var eligible = controller.Zones.Library.GetCards().Where(static c =>
+                CurrentTypes.HasType(c, CardType.Artifact) && c.ManaCost is "{0}" or "{1}").ToArray();
+            var pick = await LibrarySearch.PromptOnlyAsync(rc, controller, eligible,
+                "an artifact card with mana cost {0} or {1}").ConfigureAwait(false);
+            if (pick is not null && liveZones is not null)
+                await liveZones.MoveCardAsync(pick, ZoneType.Library, ZoneType.Battlefield, rc, controller).ConfigureAwait(false);
+            LibraryShuffle.ShuffleLibrary(controller, "urzas-saga");
+            return;
         }
-        return ValueTask.CompletedTask;
+
+        // CR 113.7a / 400.7. A chapter can resolve after the Saga left,
+        // but it can only grant an ability to the object that triggered.
+        if (rc.Source is not Permanent { Zone: ZoneType.Battlefield } saga ||
+            rc.SourceObject != saga.Ref || liveEffects is null) return;
+        var grant = chapter == 1
+            ? GrantedAbility.Activated("{T}: Add {C}.",
+                static bearer => new ManaAbility(bearer, bearer.Controller!, ManaCost.Parse("C")))
+            : GrantedAbility.Activated("{2}, {T}: Create a Construct token.", static bearer =>
+                new ActivatedAbility(bearer, bearer.Controller!,
+                    effects: [Effect.WithContext("Create a Construct token", static activation =>
+                        Tokens.TokenFactory.CreateConstruct(activation.Controller,
+                            ResolvingGame.Zones(activation, null), ResolvingGame.Effects(activation, null)))],
+                    costs: [new ManaCostCost(ManaCost.Parse("2")), AdditionalCost.Tap(bearer)]));
+        liveEffects.Register(AbilityEffects.Gains(saga, grant, untilEndOfTurn: false));
     };
-
-    /// <summary>
-    /// CR 701.19a — search the controller's library for an artifact
-    /// card with mana value ≤ 2, put it onto the battlefield, then
-    /// shuffle (CR 701.20a). v1 deterministic picker — first matching
-    /// card by library order (same posture as
-    /// <see cref="StoneforgeMysticFactory"/>'s ETB tutor and
-    /// Chord-of-Calling's no-agent fallback). Routes the move through
-    /// <see cref="ZoneService.MoveCard"/> when available so ETB
-    /// triggers on the tutored artifact fire (CR 603.6a).
-    /// </summary>
-    private static void UrzasSagaTutorArtifact(Player controller, ZoneService? zones)
-    {
-        var pick = controller.Zones.Library.GetCards()
-            .FirstOrDefault(c =>
-                CurrentTypes.HasType(c, CardType.Artifact) &&
-                ManaCost.Parse(c.ManaCost).TotalValue <= 2);
-
-        if (pick != null)
-        {
-            if (zones != null)
-            {
-                zones.MoveCard(pick, ZoneType.Library, ZoneType.Battlefield, controller);
-            }
-            else
-            {
-                controller.Zones.Library.RemoveCard(pick);
-                controller.Zones.Battlefield.AddCard(pick);
-                pick.SetZone(ZoneType.Battlefield);
-                pick.SetController(controller);
-            }
-        }
-        // CR 701.20a — shuffle regardless of whether anything was found.
-        LibraryShuffle.ShuffleLibrary(controller, "urzas-saga");
-    }
 
     /// <summary>
     /// Fable of the Mirror-Breaker (NEO, {2}{R}) // Reflection of Kiki-Jiki.
@@ -220,7 +146,7 @@ public static class SagaBinder
         switch (chapter)
         {
             case 1:
-                FableCreateGoblinToken(controller, zones, triggers);
+                FableCreateGoblinToken(controller, ResolvingGame.Zones(rc, zones), ResolvingGame.Triggers(rc, triggers));
                 break;
             case 2:
                 await FableRummageAsync(controller, rummageChoice).ConfigureAwait(false);
@@ -389,7 +315,7 @@ public static class SagaBinder
         switch (chapter)
         {
             case 1:
-                RokuImpulseExile(controller, n: 3, eventBus);
+                RokuImpulseExile(controller, n: 3, ResolvingGame.EventBus(rc, eventBus));
                 break;
             case 2:
                 var color = colorChoice?.Invoke() ?? ManaColor.Red;
@@ -484,7 +410,7 @@ public static class SagaBinder
     /// controller's library for a basic Plains card (CR 305.6 — Basic supertype
     /// + Land card type + Plains subtype), put it into hand, then shuffle once.
     /// v1 deterministic picker — first matching basic Plains by library order
-    /// (same posture as <see cref="UrzasSagaTutorArtifact"/>). Routes the move
+    /// (same posture as the other Saga tutors). Routes the move
     /// through <see cref="ZoneService.MoveCard"/> when available.</summary>
     private static void EiganjoTutorBasicPlains(Player controller, ZoneService? zones)
     {
@@ -742,28 +668,5 @@ public static class SagaBinder
         ManaColor.Red => "R",
         ManaColor.Green => "G",
         _ => "R",
-    };
-
-    private static int ParseFinalChapter(string oracleText)
-    {
-        var max = 0;
-        foreach (Match m in ChapterMarker.Matches(oracleText))
-        {
-            var roman = m.Groups["r"].Value.ToUpperInvariant();
-            // Multi-chapter markers like "II, III —" set max via both.
-            foreach (var part in roman.Split(','))
-            {
-                var n = RomanToInt(part.Trim());
-                if (n > max) max = n;
-            }
-        }
-        return max;
-    }
-
-    private static int RomanToInt(string s) => s switch
-    {
-        "I" => 1, "II" => 2, "III" => 3, "IV" => 4, "V" => 5,
-        "VI" => 6, "VII" => 7, "VIII" => 8, "IX" => 9, "X" => 10,
-        _ => 0,
     };
 }

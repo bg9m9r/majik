@@ -110,7 +110,7 @@ public sealed class LegacyModalFaceTests
         var saga = card.SagaState!;
         for (int chapter = 0; chapter < saga.FinalChapter; chapter++)
         {
-            await saga.AdvanceAndChapterAsync();
+            await saga.PutLoreAndResolveAsync();
             await game.ResolveAsync();
         }
         card.Zone.Should().Be(ZoneType.Battlefield);

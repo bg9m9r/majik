@@ -185,7 +185,7 @@ public class CopiedDefinitionCardsGuardTests
             $"{path} must use the build carried by the source object");
         if (printedInstruction)
         {
-            code.Should().Contain("TokenFactory.CreateCopies(").And.Contain("sourceObject:");
+            code.Should().Contain("await TokenFactory.CreateCopiesAsync(").And.Contain("sourceObject:");
             // Scute Swarm also creates an ordinary Insect when its controller has fewer than six lands.
             if (path.EndsWith("/ScuteSwarmFactory.cs", StringComparison.Ordinal))
                 code = code.Replace("TokenFactory.CreateOnBattlefield(VanillaInsectSpec,", "", StringComparison.Ordinal);

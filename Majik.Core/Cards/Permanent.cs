@@ -210,8 +210,7 @@ public class Permanent : Card
     /// Set via <see cref="AttachSagaState"/>.</summary>
     public Majik.Core.CardData.Sagas.SagaState? SagaState
     {
-        get => UpFaceOrdinal == 1 && PrintedDefinition is { Faces.Count: 2 } print
-            && !print.Faces[1].Printed.Subtypes.Contains(CardSubtype.Saga) ? null : field;
+        get => !IsFaceDown && CurrentTypes.HasSubtype(this, CardSubtype.Saga) ? field ?? new(this) : null;
         internal set;
     }
 
@@ -690,7 +689,6 @@ public class Permanent : Card
         Unlink(gone, keepsHost: false);
         ClassState?.ResetToLevelOne(); // CR 716.2a
         TurnFrontFaceUpAsItLeaves(gone); // CR 712.8a
-        if (SagaState is { } saga) saga.ChapterTriggerOnStack = false;
         // CR 506.4 — a permanent that leaves the battlefield is removed from
         // combat. Nothing to do here: the game's combat names the object that
         // was attacking or blocking (CombatState, by ObjectRef), and this is no

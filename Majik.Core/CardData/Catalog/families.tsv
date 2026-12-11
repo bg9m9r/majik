@@ -56,6 +56,6 @@ transmute	1	0	14	14	per-card games	unowned	keyword		0/6	0	per-card games	not reg
 treasure	7	0	38	38	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 typecycling	9	0	104	104	per-card games	#5337	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 unearth	1	0	55	55	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
-unique	29405	205	29405	29425	-		triggered		-	-	-	
+unique	29405	207	29405	29425	-		triggered		-	-	-	
 young-hero-role	1	0	1	1	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 zone-ability	52	0	93	93	per-card games	unowned	activated		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)

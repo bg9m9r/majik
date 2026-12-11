@@ -287,13 +287,13 @@ public class EventBus : IEventBus
     private void SafeInvoke(Action body, GameEvent @event)
     {
         try { body(); }
-        catch (Exception ex) { OnHandlerError?.Invoke(ex, @event); }
+        catch (Exception ex) when (ex is not UnsupportedGameActionException) { OnHandlerError?.Invoke(ex, @event); }
     }
 
     private async Task SafeAwait(Func<Task> body, GameEvent @event)
     {
         try { await body().ConfigureAwait(false); }
-        catch (Exception ex) { OnHandlerError?.Invoke(ex, @event); }
+        catch (Exception ex) when (ex is not UnsupportedGameActionException) { OnHandlerError?.Invoke(ex, @event); }
     }
 
     private void SafeFireAndForget(Func<Task> body, GameEvent @event)

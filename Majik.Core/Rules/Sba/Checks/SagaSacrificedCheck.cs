@@ -4,7 +4,7 @@ using Majik.Core.Zones;
 
 namespace Majik.Core.Rules.Sba.Checks;
 
-/// <summary>CR 704.5r — Saga with all chapters complete → sacrifice.</summary>
+/// <summary>CR 704.5s — Saga with all chapters complete → sacrifice.</summary>
 public sealed class SagaSacrificedCheck : IStateBasedActionCheck
 {
     public string Name => "SagaSacrificed";

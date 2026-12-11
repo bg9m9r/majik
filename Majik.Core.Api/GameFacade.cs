@@ -1081,7 +1081,8 @@ public sealed partial class GameFacade : IDisposable
         lock (_liveReadLock)
             boundary = _engineRunning ? Volatile.Read(ref _recovery)! : CaptureBoundary(BuildState(null));
         return new(boundary.State, _log.Through(boundary.Accepted), _gameSeed ?? 0,
-            Seats.Select(p => p.Id).ToArray(), boundary.Names, boundary.Keys, _startingSeat);
+            Seats.Select(p => p.Id).ToArray(), boundary.Names, boundary.Keys, _startingSeat)
+        { EngineBuildId = GameSnapshot.CurrentEngineBuildId };
     }
 
     private sealed record RecoveryBoundary(GameStateDto State, int Accepted, IReadOnlyDictionary<Guid, string> Names,
@@ -1160,6 +1161,7 @@ public sealed partial class GameFacade : IDisposable
 
         return await ReplayInternalAsync(
             buildFreshFacade,
+            engineBuildId: snapshot.EngineBuildId,
             seed: snapshot.Seed,
             startingSeat: snapshot.StartingSeat ?? 0,
             originalSeatIds: snapshot.OriginalSeatIds,
@@ -1196,6 +1198,8 @@ public sealed partial class GameFacade : IDisposable
     /// board/decks the original started from (deck composition is reconstructable
     /// from the persisted match seed + deck snapshot).</param>
     /// <param name="seed">The pinned per-game RNG seed (<c>Match.GameSeed</c>).</param>
+    /// <param name="engineBuildId">The engine build recorded for this game, including an empty log.</param>
+    /// <param name="startingSeat">The original starting seat in setup order.</param>
     /// <param name="commandsSinceCheckpoint">The ordered command log to replay.</param>
     /// <param name="onFacadeCreated">Optional hook invoked the instant the fresh
     /// facade exists, BEFORE replay starts (tests attach a subscriber to prove
@@ -1204,6 +1208,8 @@ public sealed partial class GameFacade : IDisposable
         Func<GameFacade> buildFreshFacade,
         int seed,
         IReadOnlyList<LoggedCommand> commandsSinceCheckpoint,
+        string? engineBuildId,
+        int startingSeat = 0,
         Action<GameFacade>? onFacadeCreated = null,
         CancellationToken ct = default)
     {
@@ -1219,8 +1225,9 @@ public sealed partial class GameFacade : IDisposable
 
         return await ReplayInternalAsync(
             buildFreshFacade,
+            engineBuildId: engineBuildId,
             seed: seed,
-            startingSeat: 0,
+            startingSeat: startingSeat,
             originalSeatIds: [],
             instanceNames: null,
             instanceKeys: null,
@@ -1238,6 +1245,7 @@ public sealed partial class GameFacade : IDisposable
     /// </summary>
     private static async Task<GameFacade> ReplayInternalAsync(
         Func<GameFacade> buildFreshFacade,
+        string? engineBuildId,
         int seed,
         int startingSeat,
         IReadOnlyList<Guid> originalSeatIds,
@@ -1247,6 +1255,9 @@ public sealed partial class GameFacade : IDisposable
         Action<GameFacade>? onFacadeCreated,
         CancellationToken ct)
     {
+        if (engineBuildId != GameSnapshot.CurrentEngineBuildId)
+            throw new InvalidOperationException("This save is from a different version of Majik. Start a new game.");
+
         var facade = buildFreshFacade();
         onFacadeCreated?.Invoke(facade);
 

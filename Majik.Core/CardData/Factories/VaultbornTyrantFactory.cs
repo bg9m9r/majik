@@ -81,10 +81,10 @@ public static class VaultbornTyrantFactory
         triggers?.RegisterTriggeredAbility(etbTrigger);
 
         // The token copies this ability too. Its intervening "if" prevents a token death from triggering it.
-        var diesEffect = Effect.WithContext(
+        var diesEffect = new Effect(
             $"{CardName}: create an artifact token copy of it",
-            rc => TokenFactory.CreateCopies(abilitySource, rc.You(abilitySource), zones: ResolvingGame.Zones(rc, zones),
-                except: new CopyExceptions(AddTypes: [CardType.Artifact]), sourceObject: rc.SourceObject));
+            async rc => await TokenFactory.CreateCopiesAsync(abilitySource, rc.You(abilitySource), rc, zones: ResolvingGame.Zones(rc, zones),
+                except: new CopyExceptions(AddTypes: [CardType.Artifact]), sourceObject: rc.SourceObject).ConfigureAwait(false));
         var diesTrigger = new TriggeredAbility(
             source: card, controller: owner, condition: Triggers.OnDies(card),
             effects: [diesEffect], interveningIfFor: static firing => firing.Source is Permanent { IsToken: false },

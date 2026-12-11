@@ -194,27 +194,65 @@ public static class TokenFactory
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(controller);
         var created = new List<Permanent>();
-        CreateCopies(source, controller, count, zones ?? controller.Game?.Services.Zones, except, entersTapped, sourceObject, auraEntry, created);
+        zones ??= controller.Game?.Services.Zones;
+        foreach (var copy in PrepareCopies(source, controller, count, zones, except, sourceObject))
+        {
+            using (copy)
+                copy.Zones.PutNewObjectOntoBattlefield(copy.Token, controller: copy.Controller, entersTapped: entersTapped,
+                    auraEntry: auraEntry, onEntered: created.Add);
+        }
         return created;
     }
 
-    /// <summary>One instruction creates copies of several permanents simultaneously.
-    /// A later source's Aura copies choose against the same battlefield as the first one's.</summary>
-    internal static IReadOnlyList<Permanent> CreateCopiesOfEach(
-        IEnumerable<Permanent> sources, Player controller, int count, ZoneService? zones = null)
+    public static async ValueTask<IReadOnlyList<Permanent>> CreateCopiesAsync(Permanent source, Player controller,
+        ResolutionContext ctx, int count = 1, ZoneService? zones = null, CopyExceptions? except = null,
+        bool entersTapped = false, ObjectRef? sourceObject = null, AuraEntry? auraEntry = null)
+    {
+        var created = new List<Permanent>();
+        await PlaceCopiesAsync(source, controller, ctx, count, zones ?? controller.Game?.Services.Zones,
+            except, entersTapped, sourceObject, auraEntry, created).ConfigureAwait(false);
+        return created;
+    }
+
+    internal static async ValueTask<IReadOnlyList<Permanent>> CreateCopiesOfEachAsync(
+        IEnumerable<Permanent> sources, Player controller, int count, ResolutionContext ctx, ZoneService? zones = null)
     {
         zones ??= controller.Game?.Services.Zones;
         var created = new List<Permanent>();
         using var together = zones?.Simultaneously();
         foreach (var source in sources)
-            CreateCopies(source, controller, count, zones, null, false, null, null, created);
+            await PlaceCopiesAsync(source, controller, ctx, count, zones, null, false, null, null, created).ConfigureAwait(false);
         return created;
     }
 
-    private static void CreateCopies(Permanent source, Player controller, int count, ZoneService? zones,
-        CopyExceptions? except, bool entersTapped, ObjectRef? sourceObject, AuraEntry? auraEntry, List<Permanent> created)
+    private static async ValueTask PlaceCopiesAsync(Permanent source, Player controller, ResolutionContext ctx,
+        int count, ZoneService? zones, CopyExceptions? except, bool tapped, ObjectRef? sourceObject,
+        AuraEntry? attachment, List<Permanent> created)
     {
-        if (count <= 0) return;
+        foreach (var copy in PrepareCopies(source, controller, count, zones, except, sourceObject))
+        {
+            using (copy)
+                await copy.Zones.PutNewObjectOntoBattlefieldAsync(copy.Token, copy.Controller, ctx, ZoneType.None,
+                    tapped, attachment, created.Add).ConfigureAwait(false);
+        }
+    }
+
+    internal static IReadOnlyList<Permanent> CreateCopiesOfEach(
+        IEnumerable<Permanent> sources, Player controller, int count, ZoneService? zones = null)
+    {
+        zones ??= controller.Game?.Services.Zones;
+        var created = new List<Permanent>();
+        using (zones?.Simultaneously())
+            foreach (var source in sources)
+                foreach (var copy in PrepareCopies(source, controller, count, zones, null, null))
+                    using (copy) copy.Zones.PutNewObjectOntoBattlefield(copy.Token, copy.Controller, onEntered: created.Add);
+        return created;
+    }
+
+    private static IEnumerable<PreparedCopy> PrepareCopies(Permanent source, Player controller, int count,
+        ZoneService? zones, CopyExceptions? except, ObjectRef? sourceObject)
+    {
+        if (count <= 0) yield break;
         var copied = CopyEffects.CopiableValuesOf(source, except, sourceObject);
 
         // What a doubler sees; the tokens themselves are made below.
@@ -222,28 +260,38 @@ public static class TokenFactory
         var intent = new TokenCreationIntent(controller, asSpec, count);
         if ((controller.Replacements) is { } bus)
         {
-            if (bus.Apply(intent) is not { } replaced) return;
+            if (bus.Apply(intent) is not { } replaced) yield break;
             intent = replaced;
         }
 
         using var together = intent.Count > 1 ? zones?.Simultaneously() : null;
         for (var i = 0; i < intent.Count; i++)
         {
-            MintCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones, entersTapped, auraEntry, created.Add);
+            yield return PrepareCopy(intent.Spec == asSpec ? copied : null, intent.Spec, intent.Controller, zones);
         }
     }
 
     // Rule 111.12. A resolving permanent spell copy becomes a token without a creation event or doubler.
-    internal static void ResolvePermanentCopy(CopyEffects.Snapshot copy, Spells.Spell spell, ZoneService? zones)
+    internal static async ValueTask ResolvePermanentCopyAsync(CopyEffects.Snapshot copy, Spells.Spell spell, ZoneService? zones, ResolutionContext ctx)
     {
         var attachment = copy.Spec.Values.Subtypes.Contains(CardSubtype.Aura)
             ? AuraEntry.AttachedTo(spell.ChosenTargets.FirstOrDefault()) : null;
-        MintCopy(copy, AsTokenSpec(copy), spell.Controller, zones, false, attachment, static _ => { }, ZoneType.Stack);
+        using var entry = PrepareCopy(copy, AsTokenSpec(copy), spell.Controller, zones);
+        if (copy.Spec.Faces is { IsRoom: true } doors) entry.Token.SetCastFace(doors.AsSpellFace());
+        await entry.Zones.PutNewObjectOntoBattlefieldAsync(entry.Token, spell.Controller, ctx, ZoneType.Stack, false,
+            attachment, static _ => { }).ConfigureAwait(false);
     }
 
-    private static void MintCopy(
-        CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones, bool entersTapped,
-        AuraEntry? auraEntry, Action<Permanent> onEntered, ZoneType from = ZoneType.None)
+    private sealed record PreparedCopy(Permanent Token, Player Controller, ZoneService Zones, Action Abandon) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (Token.Zone != ZoneType.Battlefield)
+                Zones.AfterTheseMoves(() => { if (Token.Zone != ZoneType.Battlefield) Abandon(); });
+        }
+    }
+
+    private static PreparedCopy PrepareCopy(CopyEffects.Snapshot? copied, TokenSpec spec, Player controller, ZoneService? zones)
     {
         var game = controller.Game ?? Game.GameBuilder.BuildDetached();
         var build = new CopiedRegistrations(game.Services);
@@ -278,21 +326,7 @@ public static class TokenFactory
         // CR 707.9b — a subsequent copy also takes the exceptions in this snapshot.
         var effects = game.Services.Effects;
         var copy = CopyEffects.RegisterValues(effects, token, copied, false, ObjectTracking.NextBattlefieldObject, gifts, otherFace);
-        try
-        {
-            if (from == ZoneType.Stack && copied.Spec.Faces is { IsRoom: true } doors)
-                token.SetCastFace(doors.AsSpellFace());
-            ZoneService.PutNewObjectOntoBattlefield(token, controller, zones, from: from, entersTapped: entersTapped,
-                auraEntry: auraEntry, onEntered: onEntered);
-        }
-        finally
-        {
-            if (token.Zone != ZoneType.Battlefield)
-                (zones ?? game.Services.Zones).AfterTheseMoves(() =>
-                {
-                    if (token.Zone != ZoneType.Battlefield) effects.Unregister(copy);
-                });
-        }
+        return new PreparedCopy(token, controller, zones ?? game.Services.Zones, () => effects.Unregister(copy));
     }
 
     private static CopyEffects.Snapshot? PrepareCopyFaces(Permanent token, CopyEffects.Snapshot? copied)

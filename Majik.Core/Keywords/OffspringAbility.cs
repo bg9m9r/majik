@@ -44,13 +44,13 @@ public static class OffspringAbility
     {
         ArgumentNullException.ThrowIfNull(creature);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{creature.Name}: Offspring — create a 1/1 token copy if its cost was paid",
-            rc =>
+            async rc =>
             {
                 if (rc.SourceView(creature).Cast.WasOffspringPaid)
-                    TokenFactory.CreateCopies(creature, rc.You(creature), except: new CopyExceptions(PowerToughness: (TokenPower, TokenToughness)),
-                        sourceObject: rc.SourceObject);
+                    await TokenFactory.CreateCopiesAsync(creature, rc.You(creature), rc, except: new CopyExceptions(PowerToughness: (TokenPower, TokenToughness)),
+                        sourceObject: rc.SourceObject).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

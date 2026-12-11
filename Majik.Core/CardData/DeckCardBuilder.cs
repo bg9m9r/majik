@@ -207,7 +207,8 @@ public static class DeckCardBuilder
                 Route.ContextFactory => BuildFromContext(Name, Entity, owner, services!),
                 Route.Factory => FinishRoutedBuild(NamedCardFactory.Create(Name, owner, effects), Entity, owner,
                     replacements, effects, triggers, zones, eventBus),
-                Route.FrontFactory => BuildFront(Name, Entity, owner, replacements, effects),
+                Route.FrontFactory => FinishRoutedBuild(NamedCardFactory.Create(Name, owner, effects), Entity, owner,
+                    replacements, effects, triggers, zones, eventBus),
                 Route.Binder => BindShell(shell ?? DeckCardShellBuilder.Build(Entity!), Entity, owner,
                     replacements, effects, triggers, zones, eventBus),
                 _ => throw new InvalidOperationException($"Unknown deck build route {Route}."),
@@ -219,6 +220,14 @@ public static class DeckCardBuilder
             LibraryActionReplacement.Bind(built, Entity?.OracleText, replacements);
             AddNoMaximumHandSize(built, Entity);
             LegacyPermanentFaces.Bind(built, replacements, firstReplacement);
+            if (Entity is not null)
+            {
+                SagaBinder.Bind(built, Entity, effects, zones, triggers, eventBus);
+                // The shell classifier needs the completed ability set, including Saga chapters.
+                if (Route == Route.Binder && built is Card shellCard && VanillaShellClassifier.IsLikelyVanillaShell(built, Entity))
+                    shellCard.MarkAsVanillaShell();
+            }
+            if (Route == Route.FrontFactory && triggers is not null) BindTriggersToZone(built, triggers);
             return FinishSplitCard(built);
         }
     }
@@ -251,42 +260,12 @@ public static class DeckCardBuilder
         if (printed) permanent.AddAbility(new Majik.Core.Rules.NoMaximumHandSizeAbility(permanent));
     }
 
-    private static ICard BuildFront(string name, CardEntity? entity, Player owner,
-        ReplacementBus replacements, ContinuousEffectsService effects)
-    {
-        var built = NamedCardFactory.Create(name, owner, effects);
-        if (BuiltCard.AsCreature(built) is { } creature) creature.ActiveEffects = effects;
-        if (entity is not null)
-        {
-            PrintedCharacteristics.Apply(built, entity);
-            if (built is Card card)
-            {
-                var colors = CardColors.ParseScryfallColors(entity.Colors);
-                if (colors.Count > 0) card.SetColorIndicator(colors);
-            }
-            OverlayAdditiveBinders(built, entity, owner, replacements, effects);
-        }
-        return built;
-    }
-
     private static ICard BindShell(ICard shell, CardEntity? entity, Player owner,
         ReplacementBus replacements, ContinuousEffectsService effects, TriggerManager? triggers, ZoneService? zones, IEventBus? eventBus)
     {
         shell.SetOwner(owner);
         BindCardAbilities(shell, owner, entity, replacements, effects,
             triggers, zones, eventBus);
-
-        // Stamp IsVanillaShell ONLY on the non-routed binder-chain path. A card
-        // built through its [CardName] factory (the routed return above) is
-        // implemented by definition — its behaviour may live in off-card
-        // effects (continuous / replacement / CDA registered on a live service,
-        // not as card.Abilities), which the classifier cannot see, so stamping
-        // there false-flags cards like Blood Moon / Wild Nacatl / Pithing
-        // Needle. Only lands + factory-less cards reach here, where the card is
-        // fully bound and the classification is authoritative. Uses the same
-        // shared classifier as ScryfallCardFactory.Create.
-        if (entity != null && VanillaShellClassifier.IsLikelyVanillaShell(shell, entity))
-            (shell as Card)?.MarkAsVanillaShell();
 
         return shell;
     }
@@ -350,17 +329,6 @@ public static class DeckCardBuilder
 
         OverlayAdditiveBinders(built, entity, owner, replacements, effects, factoryRegisteredReplacements);
 
-        // CR 714.2b — re-bind a factory-attached Saga with the live
-        // TriggerManager / ZoneService / EventBus so chapter abilities go on
-        // the stack (an opponent can respond) and the Fable rummage prompts
-        // the controller's agent. Idempotent: SagaBinder.Bind overwrites the
-        // SagaState in place.
-        if (built is Majik.Core.Cards.Permanent sagaPerm
-            && sagaPerm.SagaState != null
-            && triggers != null)
-        {
-            Majik.Core.CardData.SagaBinder.Bind(built, entity, effects, zones, triggers, eventBus);
-        }
         return built;
     }
 
@@ -522,10 +490,6 @@ public static class DeckCardBuilder
             KeywordBinder.Bind(card, entity, controller, effects);
             OracleManaBinder.Bind(card, entity, controller);
             AffinityBinder.Bind(card, entity);
-            // CR 714.2b — pass live runtime services so Saga chapter
-            // abilities route through the stack (responder priority window)
-            // and the Fable rummage prompts the controller's agent.
-            SagaBinder.Bind(card, entity, effects, zones, triggers, eventBus);
             foreach (var trig in OracleTriggeredAbilityBinder.Bind(
                 card, entity, controller, allPlayers: null, eventBus: eventBus))
             {

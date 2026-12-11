@@ -9,8 +9,8 @@ namespace Majik.Core.Effects;
 /// CR 614.1c — "would-place-counters" intent. Effects like Hardened Scales
 /// ("If one or more +1/+1 counters would be put on a creature you control,
 /// that many plus one +1/+1 counters are put on it instead") are
-/// <see cref="CounterAmountReplacement{TIntent}"/>s over this: they change
-/// <see cref="Amount"/> and nothing else. Callers route counter placement
+/// <see cref="CounterAmountReplacement{TIntent}"/>s over this: their effect puts
+/// the modified <see cref="Amount"/> instead (CR 614.16). Callers route counter placement
 /// through <see cref="ReplacementBus"/> first, then commit by adding to
 /// the permanent's <see cref="Permanent.Counters"/>.
 ///
@@ -30,7 +30,7 @@ public sealed record CounterAddIntent(
     int Amount) : ICounterPlacementIntent<CounterAddIntent>
 {
     /// <inheritdoc />
-    public CounterAddIntent WithAmount(int amount) => this with { Amount = amount };
+    public CounterAddIntent WithAmount(int amount, bool byEffect) => this with { Amount = amount, ByEffect = byEffect };
 
     Player? IReplaceableEvent.AffectedPlayer => TargetController ?? Target.Owner;
 

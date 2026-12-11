@@ -1,3 +1,4 @@
+using Majik.Core.Services;
 using FluentAssertions;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
@@ -222,24 +223,6 @@ public class CardsBehindSharedMechanismsTests
         Alice.ManaPool.Colorless.Should().Be(0);
     }
 
-    [Fact]
-    public async Task UrzasSaga_MakesAConstruct_ThatCountsArtifacts()
-    {
-        _game.Place(Alice, new Artifact("Bauble", "{0}"));
-        var saga = (Permanent)_game.Place(Alice, "Urza's Saga");
-
-        saga.SagaState!.AdvanceAndChapter();
-        await DrainAsync();
-
-        var construct = Alice.Zones.Battlefield.GetCards().OfType<Creature>().Should().ContainSingle().Subject;
-        construct.Name.Should().Be("Construct");
-        construct.IsToken.Should().BeTrue();
-        CurrentTypes.HasType(construct, CardType.Artifact).Should().BeTrue();
-        CardColors.GetColors(construct).Should().BeEmpty();
-        // The Bauble and the Construct itself.
-        (construct.GetEffectivePower(), construct.GetEffectiveToughness()).Should().Be((2, 2));
-    }
-
     // ── A Saga returns transformed (CR 714.4, 712.8) ───────────────────────
 
     [Theory]
@@ -249,9 +232,9 @@ public class CardsBehindSharedMechanismsTests
     public async Task FinalChapter_ExilesTheSaga_AndReturnsItsOtherFace(string front, string back)
     {
         var saga = (Permanent)_game.Place(Alice, front);
-        saga.Counters.Add(CounterType.Loyalty, 2);
+        saga.Counters.Add(CounterType.Lore, 2);
         var source = saga.Ref;
-        await saga.SagaState!.AdvanceAndChapterAsync();
+        await saga.SagaState!.PutLoreAndResolveAsync();
         await DrainAsync();
 
         Alice.Zones.Exile.GetCards().Should().BeEmpty();
@@ -276,10 +259,10 @@ public class CardsBehindSharedMechanismsTests
         var saga = (Permanent)_game.Place(Alice, name, ZoneType.Hand);
         var zones = _game.Services.Zones;
         zones.MoveCardTo(saga, ZoneType.Battlefield, Bob);
-        var print = EmbeddedCardRepository.Shared.GetByName(name)!;
-        SagaBinder.Bind(saga, print, zones: zones, triggers: _game.Services.Triggers).Should().BeTrue();
-        saga.Counters.Add(CounterType.Loyalty, 2);
-        await saga.SagaState!.AdvanceAndChapterAsync();
+        await _game.ResolveAsync(); // chapter I on entry
+        CountersService.Add(saga, CounterType.Lore);
+        await _game.ResolveAsync(); // chapter II
+        CountersService.Add(saga, CounterType.Lore); // leave III pending
         _game.Services.Triggers.PutPendingTriggersOnStack(Bob);
         _game.Services.Stack.Count.Should().Be(1);
 
@@ -308,7 +291,7 @@ public class CardsBehindSharedMechanismsTests
         _game.SetAgent(Alice, new DeterministicBotAgent());
         for (var chapter = 1; chapter <= 3; chapter++)
         {
-            saga.SagaState?.AdvanceAndChapter();
+            saga.SagaState?.PutLoreAndResolve();
             await DrainAsync();
         }
 

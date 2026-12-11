@@ -282,7 +282,6 @@ public sealed class EntersWithCountersGuardTests
         new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["LoyaltyAbility.cs"] = "pays a +N loyalty cost",
-            ["SagaState.cs"] = "lore counters, kept under the loyalty name: the turn-based action (CR 714.3b)",
             ["BattleState.cs"] = "defense counters of a state no game attaches (#3976)",
             ["CardDefRuntime.cs"] = "an effect puts a loyalty counter on a permanent",
             ["Permanent.cs"] = "AddTransientLoyalty: pays a +N cost of a flipped planeswalker face",
