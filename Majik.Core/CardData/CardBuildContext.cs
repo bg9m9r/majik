@@ -143,9 +143,11 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
         var effects = made.All;
         if (effects.Count == 0) return card;
         var game = Services.Replacements;
+        // Held as any permanent, not as the kind of card built: one of another kind may copy it (CR 707.2).
+        var source = card as Majik.Core.Cards.Permanent;
         WhileOnBattlefield(card, () =>
         {
-            foreach (var e in effects) game.RegisterAny(e);
+            foreach (var e in effects) game.RegisterAny(e, source);
             return () =>
             {
                 foreach (var e in effects) game.UnregisterAny(e);

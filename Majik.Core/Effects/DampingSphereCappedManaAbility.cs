@@ -107,11 +107,30 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
             if (p == null) continue;
             foreach (var c in p.Zones.Battlefield.GetCards())
             {
-                if (c is Permanent permanent && string.Equals(c.Name, CardName, StringComparison.Ordinal)
-                    && !(permanent.ActiveEffects?.HasLostPrintedAbilities(permanent) ?? permanent.IsFaceDown))
+                if (c is Permanent permanent && HasTheCap(permanent))
                     return true;
             }
         }
         return false;
     }
+
+    // Asked of every permanent whenever mana is listed, so it allocates nothing.
+    private static bool HasTheCap(Permanent permanent)
+    {
+        var abilities = permanent.AbilitiesOfEveryFace;
+        for (var i = 0; i < abilities.Count; i++)
+            if (abilities[i] is DampingSphereLandAbility cap) return permanent.IsOnUpFace(cap);
+        return false;
+    }
+}
+
+/// <summary>"If a land is tapped for two or more mana, it produces {C} instead of any other type and
+/// amount." The static ability on Damping Sphere: it caps while a permanent has it.</summary>
+internal sealed class DampingSphereLandAbility(Permanent source) : Majik.Core.Abilities.IStaticAbility
+{
+    public object Source => source;
+    public Player Controller => source.Controller ?? source.Owner!;
+    public string Description => "If a land is tapped for two or more mana, it produces {C} instead.";
+    public bool IsActive() => source.Zone == Majik.Core.Zones.ZoneType.Battlefield;
+    public void ApplyEffect() { } // read by EffectiveManaAbilities
 }

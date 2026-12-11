@@ -595,6 +595,7 @@ public partial class Card : ICard
             && this is Permanent cardInGraveyard ? Effects.CopyEffects.CopiableValuesOf(cardInGraveyard) : null);
         var body = asItLeaves?.Body ?? default;
         var granted = asItLeaves?.Granted ?? [];
+        var lost = asItLeaves?.Lost;
         _zone = value;
         // CR 400.7 — an object that changes zones is a new object. This is
         // the one place that ends the old one: every move funnels through
@@ -616,7 +617,7 @@ public partial class Card : ICard
                 var cast = _object?.Cast;
                 var choices = _object?.Choices;
                 BecomeNewObject(previousZone, value);
-                var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness, granted);
+                var gone = (this as Permanent)?.OnBecameNewObject(previousZone, value, was, body.Power, body.Toughness, granted, lost);
                 Remember(departed, previousZone, value, gone, cast, choices, copiable);
             }
             // A new object's first zone (a token): it may have been created attached.
@@ -2786,18 +2787,22 @@ public partial class Card : ICard
     private System.Collections.ObjectModel.ReadOnlyCollection<IAbility>? _abilitiesView;
 
     /// <summary>
-    /// Abilities attached to this card (activated, triggered, static, mana).
+    /// The abilities this card has (activated, triggered, static, mana): those of the face that is up,
+    /// less the ones a permanent has lost (CR 613.1f).
     /// </summary>
     public IReadOnlyList<IAbility> Abilities
     {
         get
         {
             if (_pendingBehaviour is not null) MaterializeBehaviour();
-            if (HiddenFaceAbilities is not null || _sectionAbilities is not null || _abilities.Any(a => CopiedFlipFace(a) is not null || a is Abilities.TriggeredAbility { RoomDoorOrdinal: not null }))
-                return _abilities.Where(IsOnUpFace).ToList().AsReadOnly();
-            return _abilitiesView ??= _abilities.AsReadOnly();
+            var loss = (this as Permanent)?.CurrentAbilityLoss();
+            return loss is null ? AbilitiesOnUpFace : AbilitiesLeftBy(loss);
         }
     }
+
+    // Apart from the getter, which is read constantly: a lambda there would allocate on every read.
+    private IReadOnlyList<IAbility> AbilitiesLeftBy(Majik.Core.Effects.AbilityLoss loss) =>
+        _abilities.Where(a => IsOnShownFace(a) && !loss.Takes(a)).ToList().AsReadOnly();
 
     /// <summary>
     /// Attach an ability to this card. Used during card construction or by effects

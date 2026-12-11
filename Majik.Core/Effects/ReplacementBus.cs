@@ -20,6 +20,7 @@ public sealed class ReplacementBus
 {
     private readonly List<object> _effects = new();
     private readonly List<IDamagePreventionSuppressor> _suppressors = new();
+    private readonly Dictionary<object, Cards.Permanent> _staticOf = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>
     /// CR 616.1 — asks the affected player which of several replacement orders
@@ -95,16 +96,26 @@ public sealed class ReplacementBus
 
     /// <summary>#4006 — register a replacement whose intent type is known only
     /// at run time (one taken from <see cref="All"/>).</summary>
-    internal void RegisterAny(object effect)
+    /// <param name="staticOf">The permanent whose own static ability the effect comes from: it does not
+    /// apply while the permanent has lost its abilities (CR 611.3, 613.1f). Null for any other effect.</param>
+    internal void RegisterAny(object effect, Cards.Permanent? staticOf = null)
     {
         ArgumentNullException.ThrowIfNull(effect);
         if (!effect.GetType().GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IReplacementEffect<>)))
             throw new ArgumentException($"{effect.GetType().Name} is not a replacement effect.", nameof(effect));
         _effects.Add(effect);
+        if (staticOf is not null) _staticOf[effect] = staticOf;
     }
 
     /// <summary>#4006 — undo <see cref="RegisterAny"/>.</summary>
-    internal void UnregisterAny(object effect) => _effects.Remove(effect);
+    internal void UnregisterAny(object effect)
+    {
+        _effects.Remove(effect);
+        _staticOf.Remove(effect);
+    }
+
+    private bool ItsAbilityIsLost(object effect) =>
+        _staticOf.TryGetValue(effect, out var permanent) && permanent.HasLostItsOwnAbilities;
 
     /// <summary>CR 732.1 — while a cost is being paid, the "the next time" effects it used up
     /// (<see cref="Resume"/>); null otherwise.</summary>
@@ -298,7 +309,7 @@ public sealed class ReplacementBus
         void Consider(object raw, int registration = -1)
         {
             if (raw is not IReplacementEffect<TIntent> effect || AlreadyApplied(effect, history)
-                || (unpreventable && effect is IDamagePrevention) || !effect.Applies(intent, history))
+                || (unpreventable && effect is IDamagePrevention) || ItsAbilityIsLost(raw) || !effect.Applies(intent, history))
                 return;
 
             if (entering is not null && ReferenceEquals(effect.EntryAbilitySource, entering))

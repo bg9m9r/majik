@@ -102,8 +102,7 @@ public partial class Card
 
     private bool IsInAnOpenSection(IAbility ability) =>
         _sectionAbilities?.TryGetValue(ability, out var gate) != true
-        || this is Permanent p && gate.Holds(p.ClassState?.CurrentLevel ?? 1, p.IsSolved)
-            && p.ActiveEffects?.HasLostPrintedAbilities(p) != true;
+        || this is Permanent p && gate.Holds(p.ClassState?.CurrentLevel ?? 1, p.IsSolved);
 
     // CR 707.8: a single-faced object copying a double-faced permanent supplies only its up face.
     internal void KeepOnlyUpFace()
@@ -126,8 +125,19 @@ public partial class Card
         }
     }
 
-    /// <summary>False when <paramref name="ability"/> is printed on the face
-    /// that is not up.</summary>
+    /// <summary>The abilities of the face that is up, whether or not an effect has taken them: what the
+    /// layers start from and what is copied (CR 707.2). Game rules read <see cref="Abilities"/>.</summary>
+    internal IReadOnlyList<IAbility> AbilitiesOnUpFace
+    {
+        get
+        {
+            if (_pendingBehaviour is not null) MaterializeBehaviour();
+            if (HiddenFaceAbilities is not null || _sectionAbilities is not null || _abilities.Any(a => CopiedFlipFace(a) is not null || a is Abilities.TriggeredAbility { RoomDoorOrdinal: not null }))
+                return _abilities.Where(IsOnShownFace).ToList().AsReadOnly();
+            return _abilitiesView ??= _abilities.AsReadOnly();
+        }
+    }
+
     private static int? CopiedFlipFace(IAbility ability) => ability switch
     {
         ActivatedAbility activated => activated.CopiedFlipFace,
@@ -135,7 +145,16 @@ public partial class Card
         _ => null,
     };
 
-    internal bool IsOnUpFace(IAbility ability)
+    /// <summary>False when the card does not have <paramref name="ability"/> now: it is printed on the
+    /// face that is not up, in a section that is not open, or the permanent has lost it (CR 613.1f). Asked
+    /// by everything that uses an ability it already holds: triggering, activating, mana and loyalty.</summary>
+    internal bool IsOnUpFace(IAbility ability) => IsOnShownFace(ability) && !HasLost(ability);
+
+    // Only an ability on the card is one it can lose: a delayed trigger that names it is not (CR 603.7).
+    private bool HasLost(IAbility ability) =>
+        (this as Permanent)?.CurrentAbilityLoss() is { } loss && loss.Takes(ability) && _abilities.Contains(ability);
+
+    private bool IsOnShownFace(IAbility ability)
     {
         if (!IsInAnOpenSection(ability)) return false;
         if (CopiedFlipFace(ability) is { } half)
@@ -151,11 +170,12 @@ public partial class Card
                 || this is Permanent copiedRoom && copiedRoom.IsDoorUnlocked(ordinal));
     }
 
-    /// <summary>As <see cref="IsOnUpFace"/>, for the face that was up as the
-    /// card left the battlefield.</summary>
+    /// <summary>As <see cref="IsOnUpFace"/>, for the permanent as it last existed on the battlefield
+    /// (CR 603.10a).</summary>
     /// <param name="gone">The permanent that left, as it last existed.</param>
     internal bool WasOnFaceAsItLeft(IAbility ability, PermanentState? gone) =>
-        WasInAnOpenSection(ability, gone)
+        gone?.LostAbilities?.Contains(ability) != true
+        && WasInAnOpenSection(ability, gone)
         && (CopiedFlipFace(ability) is { } half ? half == (gone?.IsFlipped == true ? 1 : 0)
             : (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)?.ContainsKey(ability) != true);
 

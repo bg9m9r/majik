@@ -60,7 +60,7 @@ public static class BloodMoonFactory
         // is on the battlefield.
         // Nonbasic lands lose their rules-text abilities and tap for {R} only.
         ctx.WhileOnBattlefield(card, () => LandTypeSetting.Apply(
-            source, s.Effects, ObjectFilter.Is(CardType.Land) & !ObjectFilter.Is(CardSupertype.Basic), MountainOnly, s.Triggers));
+            source, s.Effects, ObjectFilter.Is(CardType.Land) & !ObjectFilter.Is(CardSupertype.Basic), MountainOnly));
 
         return card;
     }

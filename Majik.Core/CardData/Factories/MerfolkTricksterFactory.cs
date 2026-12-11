@@ -111,10 +111,11 @@ public static class MerfolkTricksterFactory
                 if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
                 var raw = chosen[0][0];
-                if (raw is not Creature target) return;
+                if (raw is not Permanent target) return;
 
-                // CR 608.2b — illegal-target check at resolution.
-                if (target.Zone != ZoneType.Battlefield) return;
+                // CR 608.2b — illegal-target check at resolution. A creature by its types now,
+                // so an animated land counts (CR 613.1d).
+                if (target.Zone != ZoneType.Battlefield || !target.IsEffectivelyCreature()) return;
 
                 // "Creature an opponent controls" — re-validate the
                 // controller relationship at resolution (CR 608.2b). The

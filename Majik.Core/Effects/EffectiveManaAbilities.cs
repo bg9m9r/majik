@@ -79,11 +79,13 @@ public static class EffectiveManaAbilities
         if (layers == null)
             return permanent.Abilities.OfType<IManaAbility>().ToList();
 
-        // Only lands are subject to the CR 305.6 retyping override.
-        // Non-land permanents keep their printed mana abilities until a
-        // future PR widens scope (Pithing Needle, etc.).
-        if (!CurrentTypes.HasType(permanent, CardType.Land))
-            return permanent.Abilities.OfType<IManaAbility>().ToList();
+        // CR 613.1f — what the permanent has lost, asked of the service its types are read from.
+        var loss = layers.LossOf(permanent);
+
+        // Only lands are subject to the CR 305.6 retyping override. And a permanent that has
+        // lost all abilities has no mana ability a land type gives either (CR 613.1f, 613.1d).
+        if (!CurrentTypes.HasType(permanent, CardType.Land) || loss?.RemovesAll == true)
+            return Listed(permanent, loss);
 
         // The printed side of the comparison: CR 305.6 gives a mana ability
         // for a basic land type the land has now and does not print.
@@ -99,11 +101,10 @@ public static class EffectiveManaAbilities
             var holder = controller ?? permanent.Controller
                 ?? throw new InvalidOperationException(
                     $"Cannot synthesize basic mana ability for {permanent.Name}: no controller set.");
-            var granted = layers.GrantedAbilityObjects(permanent, includeCopied: false);
             return effective
                 .Where(BasicLandManaColors.IsBasicLandSubtype)
                 .Select(st => (IManaAbility)BuildBasicMana(permanent, holder, st))
-                .Concat(permanent.Abilities.OfType<IManaAbility>().Where(a => granted?.Contains(a) == true))
+                .Concat(Listed(permanent, loss)) // only granted ones are left
                 .ToList();
         }
 
@@ -117,7 +118,7 @@ public static class EffectiveManaAbilities
             .ToList();
 
         if (newlyAcquiredBasics.Count == 0)
-            return permanent.Abilities.OfType<IManaAbility>().ToList();
+            return Listed(permanent, loss);
 
         // CR 305.6 vs 305.7 — additive (Urborg/Yavimaya) keeps printed
         // abilities and adds new basic mana; replacement (Blood Moon /
@@ -141,7 +142,7 @@ public static class EffectiveManaAbilities
         {
             // CR 305.7 — printed abilities preserved, basic mana for the
             // newly granted subtype added on top.
-            return permanent.Abilities.OfType<IManaAbility>()
+            return Listed(permanent, loss)
                 .Concat(synthesized)
                 .ToList();
         }
@@ -149,6 +150,15 @@ public static class EffectiveManaAbilities
         // CR 305.6 — printed abilities lost, basic mana gained per new
         // basic land subtype.
         return synthesized.ToList();
+    }
+
+    /// <summary>The mana abilities on <paramref name="permanent"/> that <paramref name="loss"/> leaves.</summary>
+    private static List<IManaAbility> Listed(Permanent permanent, AbilityLoss? loss)
+    {
+        var listed = permanent.Abilities.OfType<IManaAbility>().ToList();
+        if (loss is not null)
+            listed.RemoveAll(loss.Takes);
+        return listed;
     }
 
     private static ManaAbility BuildBasicMana(Permanent source, Player controller, CardSubtype basic)

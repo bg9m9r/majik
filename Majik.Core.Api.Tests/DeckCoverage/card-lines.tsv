@@ -118,7 +118,7 @@ Dalkovan Encampment	1	Static	present	entered untapped (the condition holds)	This
 Dalkovan Encampment	2	Mana	present	mana ability	{T}: Add {W}.
 Dalkovan Encampment	3	Activated	absent	activated: resolved with no change	{2}{W}, {T}: Whenever you attack this turn, create two 1/1 red Warrior creature tokens that are tapped and attacking. Sacrifice them at the beginning of the next end step.
 Damnation	1	SpellText	judged by the cast	spell text: judged by the cast	Destroy all creatures. They can't be regenerated.
-Damping Sphere	1	Static	cannot tell	no object of its shape; left over: 1 other, 2 event handlers	If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.
+Damping Sphere	1	Static	present	static ability or continuous effect	If a land is tapped for two or more mana, it produces {C} instead of any other type and amount.
 Damping Sphere	2	Static	cannot tell	no object of its shape; left over: 1 other, 2 event handlers	Each spell a player casts costs {1} more to cast for each other spell that player has cast this turn.
 Darkslick Shores	1	Static	present	entered tapped (Alice has many lands)	This land enters tapped unless you control two or fewer other lands.
 Darkslick Shores	2	Mana	present	mana ability	{T}: Add {U} or {B}.

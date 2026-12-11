@@ -2,4 +2,3 @@
 # effect class<TAB>characteristic<TAB>#issue<TAB>seen by (gate, soak, or a layer matrix cell Class.Method). It only falls. See LayerShadowBaseline.cs.
 DefinedStaticEffect(AddTypes)	subtypes	#4479	Cr613TypeLayerInAGameTests.Rule613_8a_BloodMoonCastAfterUrborg_UrborgIsAMountain_AndNoLandIsASwamp
 DefinedStaticEffect(SetLandSubtypes)	subtypes	#4479	Cr613TypeLayerInAGameTests.Rule613_8a_UrborgPlayedAfterBloodMoon_UrborgIsAMountain_AndNoLandIsASwamp
-DefinedStaticEffect(SetLandSubtypes)	keywords	#5019	Cr613TypeLayerInAGameTests.Rule305_7_KetriaTriomeUnderBloodMoon_IsOnlyAMountain
