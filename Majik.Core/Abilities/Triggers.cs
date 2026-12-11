@@ -37,10 +37,7 @@ public static class Triggers
     /// <summary>CR 603.10a, 400.2. Face-down objects on the battlefield or stack are still visible.</summary>
     public static ITriggerCondition OnVisibleObjectPutIntoHandOrLibrary(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>
         BeforeZoneChange(e => e.ToZone is ZoneType.Hand or ZoneType.Library
-            && (e.FromZone is ZoneType.Battlefield or ZoneType.Graveyard or ZoneType.Stack or ZoneType.Command
-                || e.FromZone == ZoneType.Exile && !e.LeftFaceDownExile
-                || e.FromZone == ZoneType.Hand && e.DepartedCard.Owner?.Game is { } game
-                    && game.Players.All(p => p.HasLost || HandReveals.IsVisibleTo(e.DepartedCard, p))), matches);
+            && e.FromZone != e.ToZone && e.VisibleBefore.Everyone, matches);
 
     /// <summary>CR 603.6c. The predicate reads <see cref="CardMovedEvent.ArrivedCard"/> in the graveyard.</summary>
     public static ITriggerCondition OnPutIntoGraveyardFromAnywhere(Func<CardMovedEvent, ITriggeredAbility, bool> matches) =>

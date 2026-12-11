@@ -819,7 +819,7 @@ rule	status	mechanism	owner
 400.11c	not started		
 400.12	not started		
 401.1	cited elsewhere		
-401.2	proved in a game	EffectQuestions; RemoteAgent	
+401.2	proved in a game	EffectQuestions; LibraryTopVisibility; RemoteAgent; ...	
 401.3	not started		
 401.4	proved in a game	EffectQuestions; DecisionReason; OracleTriggeredAbilityBinder	
 401.5	proved in a game	LibraryTopPlayPermissions; ZonePlayPermission	

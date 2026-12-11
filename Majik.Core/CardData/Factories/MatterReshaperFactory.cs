@@ -176,6 +176,7 @@ public static class MatterReshaperFactory
         var top = you.Zones.Library.GetCards().FirstOrDefault();
         if (top == null) return; // CR 701.16 — nothing to reveal.
 
+        using var showing = HiddenZoneReveals.Show([top], ZoneType.Library);
         eventBus?.Publish(new CardRevealedEvent(top, you, ZoneType.Library, CardName));
 
         // CR 110.4a — a permanent card has a permanent type; CR 202.3b — {X} counts 0 off the stack.

@@ -1,6 +1,7 @@
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
 using Majik.Core.Players;
+using Majik.Core.Rules;
 using Majik.Core.Zones;
 
 namespace Majik.Core.Events;
@@ -17,6 +18,8 @@ public class CardMovedEvent : GameEvent
     /// The card that was moved.
     /// </summary>
     public ICard Card { get; }
+
+    internal DepartureVisibility VisibleBefore { get; }
 
     internal ICardObservation? Departure { get; init; }
     internal ICardObservation? Arrival { get; set; }
@@ -126,13 +129,11 @@ public class CardMovedEvent : GameEvent
     // CR 603.7b, 400.2. Preserve hidden information when describing an occurrence.
     internal string OccurrenceLabel(Player chooser)
     {
-        var publicOrigin = FromZone is ZoneType.Battlefield or ZoneType.Graveyard or ZoneType.Stack or ZoneType.Command
-            || FromZone == ZoneType.Exile && !LeftFaceDownExile;
         var publicDestination = ToZone is ZoneType.Graveyard or ZoneType.Battlefield or ZoneType.Stack or ZoneType.Command
             || ToZone == ZoneType.Exile && ArrivedCard is Card { IsExiledFaceDown: false };
         var ownHand = ReferenceEquals(ArrivedCard.Owner, chooser) && (FromZone == ZoneType.Hand || ToZone == ZoneType.Hand);
         var name = publicDestination ? ArrivedCard.Name :
-            (publicOrigin || ownHand) && LeftFaceDown is null ? DepartedCard.Name : "Card";
+            (VisibleBefore.Includes(chooser) || ownHand) && LeftFaceDown is null ? DepartedCard.Name : "Card";
         // The public destination's position distinguishes identically named cards.
         var destination = ToZone.ToString();
         if ((publicDestination || ownHand && ToZone == ZoneType.Hand) && ArrivedCard is Card { HeldBy: { } held })
@@ -192,6 +193,7 @@ public class CardMovedEvent : GameEvent
         : base()
     {
         Card = card;
+        VisibleBefore = DepartureVisibility.Capture(card, fromZone, leftFaceDownExile);
         FromZone = fromZone;
         ToZone = toZone;
         LkiController = lkiController;
@@ -202,3 +204,55 @@ public class CardMovedEvent : GameEvent
 /// <summary>CR 708.5 / 406.3 — a face-down object that moved: its
 /// <see cref="Card.FaceDownId"/> and the players who could look at it.</summary>
 internal sealed record FaceDownDeparture(Guid Id, IReadOnlyList<Player> Lookers);
+
+/// <summary>CR 603.10a. The players who could see the object just before the event.
+/// Public zones expose even a face-down permanent as an object (CR 708.2).</summary>
+internal readonly struct DepartureVisibility
+{
+    private readonly IReadOnlyList<Player>? _viewers;
+    private readonly Player? _onlyViewer;
+    internal bool Everyone { get; }
+    internal IReadOnlyList<Player> Viewers => _viewers ?? (_onlyViewer is null ? [] : [_onlyViewer]);
+    internal bool Includes(Player viewer) => _viewers?.Contains(viewer) ?? ReferenceEquals(viewer, _onlyViewer);
+
+    private DepartureVisibility(IReadOnlyList<Player>? viewers, Player? onlyViewer, bool everyone)
+        => (_viewers, _onlyViewer, Everyone) = (viewers, onlyViewer, everyone);
+
+    internal static DepartureVisibility Capture(ICard card, ZoneType from, bool faceDownExile)
+    {
+        var owner = card.Owner;
+        IReadOnlyList<Player> seats = owner?.Game?.Players ?? (owner is null ? [] : [owner]);
+        var top = from == ZoneType.Library && owner is not null
+            ? LibraryTopPlayPermissions.VisibilityOf(card, owner) : LibraryTopVisibility.Hidden;
+        if (from is ZoneType.Battlefield or ZoneType.Stack or ZoneType.Graveyard or ZoneType.Command
+            || from == ZoneType.Exile && !faceDownExile || top == LibraryTopVisibility.Public)
+        {
+            for (int i = 0; i < seats.Count; i++)
+                if (seats[i].HasLost) return new(seats.Where(p => p.IsInGame).ToArray(), null, true);
+            return new(seats, null, true);
+        }
+        var granted = from is ZoneType.Hand or ZoneType.Library && HiddenZoneReveals.HasGrants(card);
+        if (!granted && !faceDownExile && from != ZoneType.Hand && top == LibraryTopVisibility.Hidden)
+            return default;
+
+        // Most hidden cards have a single viewer. Keep that seat directly and
+        // allocate a collection only when a second player can see the object.
+        Player? first = null;
+        List<Player>? several = null;
+        int playing = 0;
+        for (int i = 0; i < seats.Count; i++)
+        {
+            var player = seats[i];
+            if (player.HasLost) continue;
+            playing++;
+            bool visible = faceDownExile ? card is Card exiled && exiled.FaceDownExileLookers.Contains(player)
+                : ReferenceEquals(player, owner) && (from == ZoneType.Hand || top == LibraryTopVisibility.Controller)
+                    || granted && HiddenZoneReveals.GrantsSight(card, player);
+            if (!visible) continue;
+            if (first is null) first = player;
+            else (several ??= [first]).Add(player);
+        }
+        int seen = several?.Count ?? (first is null ? 0 : 1);
+        return new(several, first, seen > 0 && seen == playing);
+    }
+}

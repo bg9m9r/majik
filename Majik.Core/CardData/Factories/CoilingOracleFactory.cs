@@ -143,6 +143,7 @@ public static class CoilingOracleFactory
 
                 // CR 701.16 — public reveal. Publish event when bus is
                 // available so portal / log subscribers can flash the card.
+                using var showing = HiddenZoneReveals.Show([top], ZoneType.Library);
                 ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                     top, controller, ZoneType.Library, CardName));
 

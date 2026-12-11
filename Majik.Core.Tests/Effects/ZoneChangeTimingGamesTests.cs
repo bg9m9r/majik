@@ -167,6 +167,57 @@ public sealed class ZoneChangeTimingGamesTests
         fired.Count(e => ReferenceEquals(e.Ability, watcher)).Should().Be(shownToAll ? 1 : 0);
     }
 
+    [Theory]
+    [InlineData("Courser of Kruphix", true, true)]
+    [InlineData("Mystic Forge", true, false)]
+    [InlineData("Lantern of Insight", false, true)]
+    public void TopAndCoveredCardKeepTheirActualViewersAfterTheRevealSourceLeaves(string source, bool ownsLibrary, bool everyone)
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        using var scope = game.Game.EnterScope();
+        var reveal = game.Place(game.Alice, source);
+        var owner = ownsLibrary ? game.Alice : game.Bob;
+        var top = game.Place(owner, "Forest", ZoneType.Library);
+        var covered = game.Place(owner, "Mountain", ZoneType.Library);
+        var moved = game.Record<CardMovedEvent>();
+
+        game.Services.Zones.MoveCardsTo([new(reveal, ZoneType.Exile), new(top, ZoneType.Hand), new(covered, ZoneType.Hand)]);
+
+        var expected = everyone ? game.Players.ToArray() : [owner];
+        moved.Single(m => m.Card == top).VisibleBefore.Viewers.Should().BeEquivalentTo(expected);
+        moved.Single(m => m.Card == covered).VisibleBefore.Viewers.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheChosenCardKeepsTheAudienceOfThePile(bool reveals)
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        game.Place(game.Alice, "Forest", ZoneType.Library);
+        var chosen = game.Place(game.Alice, "Memnite", ZoneType.Library);
+        game.Script(game.Alice).QueueFromPile(chosen);
+        var moved = game.Record<CardMovedEvent>();
+        await RevealAndChoose.RevealTopAndChooseAsync(ResolutionContext.For(game.Alice, null, game.Context(), null),
+            game.Alice, 2, c => c == chosen, false, "Choose a card", ZoneType.Hand, ZoneType.Graveyard, "Choose", reveals);
+        var expected = reveals ? game.Players : [game.Alice];
+        moved.Single(e => e.Card == chosen).VisibleBefore.Viewers.Should().BeEquivalentTo(expected);
+        HandReveals.IsVisibleTo(chosen, game.Bob).Should().BeFalse();
+    }
+
+    [Fact]
+    public void TheHandOwnerAndOneViewerKeepTheirLookEvenAfterTheRevealEnds()
+    {
+        using var game = new TestGame(carol: new TestSeat());
+        var card = game.Place(game.Bob, "Forest", ZoneType.Hand);
+        var moved = game.Record<CardMovedEvent>();
+        using (HandReveals.ShowTo(game.Alice, [card]))
+            game.Services.Zones.MoveCardTo(card, ZoneType.Library);
+        var visibility = moved.Single().VisibleBefore;
+        visibility.Viewers.Should().BeEquivalentTo([game.Alice, game.Bob]);
+        visibility.Everyone.Should().BeFalse();
+    }
+
     [Fact]
     public void PeltCollectorComparesBothCreaturesBeforeTheElfLordDies()
     {

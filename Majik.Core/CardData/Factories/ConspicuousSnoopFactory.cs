@@ -113,7 +113,7 @@ public static class ConspicuousSnoopFactory
         // library", revealed, while Snoop is on the battlefield.
         ZonePlayPermissions.WhileOnBattlefield(
             card, LibraryTopPlayPermissions.Permission(
-                TopPlayFilter.Creatures, extraPredicate: IsGoblinCard));
+                TopPlayFilter.Creatures, LibraryTopVisibility.Public, extraPredicate: IsGoblinCard));
 
         return card;
     }

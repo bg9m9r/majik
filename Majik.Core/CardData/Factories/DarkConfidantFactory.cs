@@ -106,6 +106,7 @@ public static class DarkConfidantFactory
                 // CR 701.16 — reveal the card. We emit the event from the
                 // Library zone (the card hasn't moved yet at the moment of
                 // reveal).
+                using var showing = HiddenZoneReveals.Show([top], ZoneType.Library);
                 ResolvingGame.EventBus(rc, eventBus)?.Publish(new CardRevealedEvent(
                     top, you, ZoneType.Library, "Dark Confidant"));
 

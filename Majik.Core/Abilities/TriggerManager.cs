@@ -1077,8 +1077,7 @@ public class TriggerManager
         }
 
         var card = move.ArrivedCard;
-        if (!_boundCards.Contains(card) && OfEveryFace(card).Any()) _boundCards.Add(card);
-        if (_boundCards.Contains(card)) SyncCardRegistration(card);
+        if (SyncCardRegistration(card)) _boundCards.Add(card);
     }
 
     /// <summary>A transforming card's triggered abilities of both faces are
@@ -1087,12 +1086,17 @@ public class TriggerManager
     private static IEnumerable<ITriggeredAbility> OfEveryFace(ICard card) =>
         (card is Card concrete ? concrete.AbilitiesOfEveryFace : card.Abilities).OfType<ITriggeredAbility>();
 
-    private void SyncCardRegistration(ICard card)
+    private bool SyncCardRegistration(ICard card)
     {
-        foreach (var ability in OfEveryFace(card))
+        var abilities = card is Card concrete ? concrete.AbilitiesOfEveryFace : card.Abilities;
+        bool hasTrigger = false;
+        for (int i = 0; i < abilities.Count; i++)
         {
+            if (abilities[i] is not ITriggeredAbility ability) continue;
+            hasTrigger = true;
             if (ability.ActiveZones.Contains(card.Zone)) AddAbility(ability);
             else RemoveAbility(ability);
         }
+        return hasTrigger;
     }
 }

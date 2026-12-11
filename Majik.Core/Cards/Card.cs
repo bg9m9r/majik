@@ -50,6 +50,9 @@ public partial class Card : ICard
     /// written.</summary>
     internal ChoiceSlots ChoicesToWrite => CurrentObject.Choices ??= new ChoiceSlots();
 
+    internal List<HiddenZoneReveals.Grant>? Reveals => _object?.Reveals;
+    internal List<HiddenZoneReveals.Grant> RevealsToWrite => CurrentObject.Reveals ??= [];
+
     /// <summary>CR 602.5b — how often this object's ability printed as
     /// <paramref name="ability"/> was activated on turn
     /// <paramref name="turn"/>.</summary>
@@ -444,6 +447,12 @@ public partial class Card : ICard
             Owner = co;
         if (src.Controller is { } c && players.TryGetValue(c, out var cc))
             Controller = cc;   // internal setter — ActiveEffects is null on clones, so no cache bump
+
+        // CR 701.20. A fork has its own grants naming its own seats.
+        if (src.Reveals is { Count: > 0 } grants)
+            lock (grants)
+                foreach (var grant in grants)
+                    if (grant.Live(src)) RevealsToWrite.Add(grant.ForCopy(players));
 
         // CR 406.3 — who may look at a face-down exiled card, as cloned players.
         if (src.Lookers.Length > 0)
