@@ -1,3 +1,4 @@
+using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
@@ -24,6 +25,9 @@ public sealed record TargetChooser(Player Controller, object? Source = null, boo
     /// <summary>A triggered ability's "that player" for this firing
     /// (<see cref="SelectorView.ThatPlayer"/>).</summary>
     public Player? ThatPlayer { get; init; }
+
+    /// <summary>The source object when the ability entered the stack (CR 400.7, 707.10b).</summary>
+    internal ObjectRef? SourceObject { get; init; }
 }
 
 /// <summary>
@@ -85,7 +89,8 @@ public static class TargetEvaluator
         ArgumentNullException.ThrowIfNull(spec);
         var view = new SelectorView(game, chooser.Controller, chooser.X) { Source = chooser.Source, ThatPlayer = chooser.ThatPlayer };
         if (spec.Filter is not ZoneSelector { Zone: Zones.ZoneType.Battlefield } battlefield) return spec.Filter.Select(view);
-        var scope = new Effects.LiveScope(view.SourceCard as Cards.Permanent, chooser.Controller, chooser.Controller.Game?.Services.Effects);
+        var scope = new Effects.LiveScope(view.SourceCard as Cards.Permanent, chooser.Controller, chooser.Controller.Game?.Services.Effects)
+            { TargetSource = chooser.SourceObject };
         return [.. game.AllPlayers.SelectMany(player => player.Zones.Battlefield.GetCards().OfType<Cards.Permanent>())
             .Where(permanent => Effects.LiveDefinition.Matches(battlefield.Filter, scope, permanent))];
     }
@@ -101,7 +106,8 @@ public static class TargetEvaluator
         if (chooser.Self is not null ? ReferenceEquals(o, chooser.Self)
             : chooser.SourceIsSpell && chooser.Source is not null
               && o is Majik.Core.Spells.ISpell self && ReferenceEquals(self.Card, chooser.Source)) return false;
-        if (spec.Rules.NotItsSource && chooser.Source is not null && ReferenceEquals(o, chooser.Source)) return false;
+        if (spec.Rules.NotItsSource && (chooser.SourceObject is { } origin && o is Card card
+            ? card.Ref == origin : ReferenceEquals(o, chooser.Source))) return false;
         if (!TargetCandidateService.IsTargetableBy(o, chooser.Controller, chooser.Source)) return false;
         // CR 115.1 — the kind the phrase names. A gathered or fixed pool is the
         // filter itself (a card's own pool may hold what the phrase reader does

@@ -110,6 +110,44 @@ public sealed class TargetPhraseProof : TreeProof<TargetSpec>
 {
     public override string FamilyId => "filter.target";
 
+    // These target phrases also occur in effects and frames outside the
+    // activated-ability pilot. Play the target's own shape in the pilot frame.
+    public override IEnumerable<TargetSpec> PoolReadings => base.PoolReadings.Concat(
+        AdditionalPhrases.Select(phrase => Majik.Core.CardText.Grammar.Engine.Start()
+            .Read<TargetSpec>(Majik.Core.CardText.NodeKind.Filter, new(phrase))
+            ?? throw new InvalidOperationException($"Target reader refused {phrase}"))).Distinct();
+
+    private static readonly string[] AdditionalPhrases =
+    [
+        "target attacking Cleric, Rogue, Warrior, or Wizard",
+        "target attacking creature with power 3 or less",
+        "target tapped Merfolk",
+        "target tapped Merfolk or Kithkin",
+        "target tapped Merfolk or Kithkin creature",
+        "target enchanted creature",
+        "target enchanted creature or enchantment creature",
+        "target enchanted creature or enchantment creature you control",
+        "target enchanted permanent",
+        "target attacking, blocking, or tapped creature",
+        "target tapped or blocking creature",
+        "target tapped creature",
+        "target tapped creature you control",
+        "another target tapped creature",
+        "another target tapped creature you control",
+        "target untapped creature",
+        "target untapped creature you control",
+        "target nonattacking creature",
+        "another target nonattacking creature",
+        "another target nonattacking creature you control",
+        "target creature you control that's attacking alone",
+        "another target creature you control with toxic",
+        "target creature you control with flying",
+        "target creature you control without flying",
+        "target creature blocking this creature",
+        "target commander creature",
+        "target commander creature you control",
+    ];
+
     public override ActivatedAbilityDef Wrap(TargetSpec node) =>
         Ability([Pay], [node], PumpOf(new Affected.Target(0), new QuantityDef.Fixed(1), new QuantityDef.Fixed(1)));
 
@@ -126,12 +164,17 @@ public sealed class TargetPhraseProof : TreeProof<TargetSpec>
     public override IEnumerable<TargetSpec> Mutations(TargetSpec node)
     {
         var player = TargetSpec.Target("target player");
+        var filter = ((ZoneSelector)node.Filter).Filter;
         yield return node with { Min = 0 };
-        yield return node with { Max = 2 };
+        // CR 506.5 allows only one creature to be attacking alone. The
+        // printed maximum is checked by the round trip for this shape.
+        if (!HasTerm(filter, f => f is ObjectFilter.IsAttackingAlone)) yield return node with { Max = 2 };
         yield return node with { Filter = Selector.Permanents(ObjectFilter.Is(CardType.Land)) };
-        foreach (var filter in WithoutAWord(((ZoneSelector)node.Filter).Filter)) yield return node with { Filter = Selector.Permanents(filter) };
-        // A rules-only mutation must change what the game accepts on its own.
-        yield return node with { Rules = node.Rules with { NotItsSource = !node.Rules.NotItsSource } };
+        foreach (var mutant in WithoutAWord(filter)) yield return node with { Filter = Selector.Permanents(mutant) };
+        // CR 509.1g: a creature cannot block its own attack. In this shape,
+        // the round trip catches an added "another".
+        if (!HasTerm(filter, f => f is ObjectFilter.BlocksSource))
+            yield return node with { Rules = node.Rules with { NotItsSource = !node.Rules.NotItsSource } };
         yield return node with { Description = player.Description };
     }
 }

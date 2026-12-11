@@ -36,11 +36,11 @@ public static class TargetCollection
     /// </summary>
     private static IReadOnlyList<object> OnlyCompletable(
         IReadOnlyList<object> live, IReadOnlyList<TargetRequest> requests, int index,
-        GameContext ctx, Majik.Core.Players.Player chooser, object? source)
+        GameContext ctx, TargetChooser who)
     {
         var dependents = requests
             .Where((r, j) => j > index && r.ControlledByRequest == index && r.MinTargets > 0)
-            .Select(r => (Request: r, Pool: TargetEvaluator.Candidates(r.Spec, ctx, new TargetChooser(chooser, source))))
+            .Select(r => (Request: r, Pool: TargetEvaluator.Candidates(r.Spec, ctx, who)))
             .ToList();
         if (dependents.Count == 0) return live;
         var kept = live.Where(c =>
@@ -105,10 +105,11 @@ public static class TargetCollection
         int? requirementTotal = null,
         Majik.Core.Players.Player? thatPlayer = null,
         Func<object, bool>? payable = null,
-        int? announcedX = null) =>
+        int? announcedX = null,
+        Cards.ObjectRef? sourceObject = null) =>
         CollectCoreAsync(requests, card, ctx, agent is null ? null : Majik.Core.Decisions.AgentDecisions.Of(agent),
             offeredOnly: agent?.WantsSynthesizedTargetCandidates == true, throwOnInsufficient, ct, onSlotChosen,
-            labelSource, verb, chooser, legalCounts, requirementOffset, requirementTotal, thatPlayer, payable, announcedX);
+            labelSource, verb, chooser, legalCounts, requirementOffset, requirementTotal, thatPlayer, payable, announcedX, sourceObject);
 
     /// <summary><see cref="CollectAsync"/> for card code and what resolves for
     /// it: <paramref name="chooser"/> is asked through
@@ -124,7 +125,7 @@ public static class TargetCollection
         CollectCoreAsync(requests, card, ctx, decisions,
             offeredOnly: decisions is not null && Majik.Core.Decisions.OfferedOnly.PicksOnlyFromOffered(decisions, chooser),
             throwOnInsufficient, ct, onSlotChosen: null, labelSource: null, verb: "cast", chooser, legalCounts: null,
-            requirementOffset: 0, requirementTotal: null, thatPlayer: null, payable: null, announcedX: null);
+            requirementOffset: 0, requirementTotal: null, thatPlayer: null, payable: null, announcedX: null, sourceObject: null);
 
     private static async Task<List<IReadOnlyList<object>>> CollectCoreAsync(
         IReadOnlyList<TargetRequest> requests,
@@ -143,7 +144,8 @@ public static class TargetCollection
         int? requirementTotal,
         Majik.Core.Players.Player? thatPlayer,
         Func<object, bool>? payable,
-        int? announcedX)
+        int? announcedX,
+        Cards.ObjectRef? sourceObject)
     {
         var collected = new List<IReadOnlyList<object>>(requests?.Count ?? 0);
         if (requests == null || requests.Count == 0)
@@ -176,7 +178,8 @@ public static class TargetCollection
             var spec = req.Spec;
             var who = new TargetChooser(
                 chooser ?? ctx.Self, card ?? labelSource,
-                SourceIsSpell: throwOnInsufficient && verb == "cast" && card != null, X: announcedX) { ThatPlayer = thatPlayer };
+                SourceIsSpell: throwOnInsufficient && verb == "cast" && card != null, X: announcedX)
+                { ThatPlayer = thatPlayer, SourceObject = sourceObject };
             var live = TargetEvaluator.Candidates(spec, ctx, who);
             var ownPoolEmpty = req.Filter is null
                 ? req.LegalCandidates.Count == 0
@@ -207,7 +210,7 @@ public static class TargetCollection
             // controller ("target creature that player controls") needs a legal
             // choice of its own: offer only the picks it can be completed
             // for, so no seat proposes a player who controls no such creature.
-            live = OnlyCompletable(live, requests, collected.Count, ctx, chooser ?? ctx.Self, card ?? labelSource);
+            live = OnlyCompletable(live, requests, collected.Count, ctx, who);
 
             // CR 601.2f-h — a total that depends on the first target: only the
             // targets whose total can be paid, while there is one.

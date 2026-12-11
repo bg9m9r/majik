@@ -40,6 +40,10 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.Tapped,
         ObjectFilter.Attacking,
         new ObjectFilter.Blocking(),
+        new ObjectFilter.IsAttackingAlone(),
+        new ObjectFilter.BlocksSource(),
+        new ObjectFilter.IsCommander(),
+        new ObjectFilter.IsEnchanted(),
         new ObjectFilter.ExactPt(2, 2),
         ObjectFilter.DuringYourTurn,
         ObjectFilter.YouHaveCastNoSpellThisTurn,
@@ -87,29 +91,36 @@ public sealed class PtEffectsAsDataTests
         token.IsToken = true;
         var source = game.Place(game.Alice, new Artifact("Blade", "{2}"));
         source.AttachTo(elf);
+        var aura = game.Place(game.Alice, new Enchantment("Aura", "{G}", subtypes: [CardSubtype.Aura]));
+        aura.AttachTo(elf);
+        game.Game.Commanders.Designate(elf, game.Alice, cards: null);
         source.Counters.Add(CounterType.Charge, 3);
         game.Place(game.Alice, Creature("Dead", CardSubtype.Elf), ZoneType.Graveyard);
         game.SetTurn(game.Alice);
         other.Tap();
         LiveAttack.Declare(game.Alice, game.Bob, elf);
+        LiveAttack.Block(theirs, elf);
 
         using var scope = game.Game.EnterScope();
         var capture = LegacyBoard.Capture(game.Game);
         var view = capture.Compute();
-        var live = new LiveScope(source, game.Alice, game.Services.Effects);
-        var data = new EffectScope(view, source.Ref, game.Alice.Ref);
-        Permanent[] permanents = [elf, other, theirs, token, source];
+        Permanent[] permanents = [elf, other, theirs, token, source, aura];
 
-        foreach (var filter in Filters)
+        foreach (var bearer in new Permanent[] { source, elf })
         {
-            var picked = Selector.Permanents(filter).Select(data);
-            foreach (var permanent in permanents)
-                LiveDefinition.Matches(filter, live, permanent)
-                    .Should().Be(picked.Contains(permanent.Ref), $"{filter} of {permanent.Name}");
+            var live = new LiveScope(bearer, game.Alice, game.Services.Effects);
+            var data = new EffectScope(view, bearer.Ref, game.Alice.Ref);
+            foreach (var filter in Filters)
+            {
+                var picked = Selector.Permanents(filter).Select(data);
+                foreach (var permanent in permanents)
+                    LiveDefinition.Matches(filter, live, permanent)
+                        .Should().Be(picked.Contains(permanent.Ref), $"{filter} of {permanent.Name}");
+            }
+            foreach (var quantity in Quantities)
+                LiveDefinition.Evaluate(quantity, live)
+                    .Should().Be(quantity.Evaluate(data, bearer.Ref), quantity.ToString());
         }
-        foreach (var quantity in Quantities)
-            LiveDefinition.Evaluate(quantity, live)
-                .Should().Be(quantity.Evaluate(data, source.Ref), quantity.ToString());
     }
 
     /// <summary>A kind added without a case above is not held to anything.</summary>
