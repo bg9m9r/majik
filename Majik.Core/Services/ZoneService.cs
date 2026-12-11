@@ -215,7 +215,12 @@ public partial class ZoneService
             var intent = _replacements is null ? original
                 : await _replacements.ApplyAsync(original, ctx).ConfigureAwait(false);
             ReleaseReplacedEntry(original, intent);
-            if (intent is null || (intent.ToZone == original.FromZone && intent.ToZone != original.ToZone)) return null;
+            if (intent is null) return null;
+            if (intent.ToZone == original.FromZone && intent.ToZone != original.ToZone)
+            {
+                RestoreSameZone(card, original.FromZone);
+                return null;
+            }
             intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
             ctx.Ct.ThrowIfCancellationRequested();
             if ((card as Card)?.Ref != expected || RefusedForALeaver(card, intent.ToZone, intent.Controller))
@@ -830,9 +835,7 @@ public partial class ZoneService
     {
         if (intent.ToZone == fromZone && (requested ?? direct?.Zone.Type) is { } destination && destination != fromZone)
         {
-            // CR 400.7, 614.6. A redirect into the source zone leaves the same object there.
-            if (card is Card { HeldBy: null, RemovedFrom: { } removed } && removed.Zone.Type == fromZone)
-                removed.Zone.Place(card, removed.Index);
+            RestoreSameZone(card, fromZone);
             return;
         }
 
@@ -851,6 +854,13 @@ public partial class ZoneService
         }
 
         if (Prepare(move) is { } prepared) AnnounceTogether([Commit(prepared)]);
+    }
+
+    private static void RestoreSameZone(ICard card, ZoneType fromZone)
+    {
+        // CR 400.7, 614.6. A redirect into the source zone leaves the same object there.
+        if (card is Card { HeldBy: null, RemovedFrom: { } removed } && removed.Zone.Type == fromZone)
+            removed.Zone.Place(card, removed.Index);
     }
 
     // Only a prepared move can enter or announce. Rule 303.4f/g/i.
