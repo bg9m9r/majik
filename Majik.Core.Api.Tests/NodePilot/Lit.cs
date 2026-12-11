@@ -24,6 +24,10 @@ public sealed record Traits
     public bool IsSource { get; init; }
     public bool Attacking { get; init; }
     public bool Blocking { get; init; }
+    public bool AttackingAlone { get; init; }
+    public bool BlocksSource { get; init; }
+    public bool Commander { get; init; }
+    public bool Enchanted { get; init; }
     public string? Keyword { get; init; }
     public IReadOnlySet<string> PrintedKeywords { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     public bool Tapped { get; init; }
@@ -163,6 +167,34 @@ public abstract record Lit
         public override Traits Satisfy(Traits t) => t with { Blocking = true };
 
         public override Traits Violate(Traits t) => t with { Blocking = false };
+    }
+
+    public sealed record IsAttackingAlone : Lit
+    {
+        public override bool Eval(Traits t) => t.AttackingAlone;
+        public override Traits Satisfy(Traits t) => t with { Attacking = true, AttackingAlone = true };
+        public override Traits Violate(Traits t) => t with { Attacking = false, AttackingAlone = false };
+    }
+
+    public sealed record BlocksSource : Lit
+    {
+        public override bool Eval(Traits t) => t.BlocksSource;
+        public override Traits Satisfy(Traits t) => t with { Blocking = true, BlocksSource = true, Mine = false };
+        public override Traits Violate(Traits t) => t with { Blocking = true, BlocksSource = false, Mine = false };
+    }
+
+    public sealed record IsCommander : Lit
+    {
+        public override bool Eval(Traits t) => t.Commander;
+        public override Traits Satisfy(Traits t) => t with { Commander = true };
+        public override Traits Violate(Traits t) => t with { Commander = false };
+    }
+
+    public sealed record IsEnchanted : Lit
+    {
+        public override bool Eval(Traits t) => t.Enchanted;
+        public override Traits Satisfy(Traits t) => t with { Enchanted = true };
+        public override Traits Violate(Traits t) => t with { Enchanted = false };
     }
 
     public sealed record HasKeyword(string Keyword) : Lit
@@ -348,6 +380,20 @@ public static partial class TargetWords
         var always = new List<Signed>();
         if (m.Groups["another"].Success) always.Add(new Signed(new Lit.IsSource(), false));
 
+        foreach (var (rider, meaning, positive) in new (string, Lit, bool)[]
+        {
+            (" with toxic", new Lit.HasKeyword("toxic"), true),
+            (" with flying", new Lit.HasKeyword("flying"), true),
+            (" without flying", new Lit.HasKeyword("flying"), false),
+            (" that's attacking alone", new Lit.IsAttackingAlone(), true),
+            (" blocking this creature", new Lit.BlocksSource(), true),
+        })
+        {
+            if (!body.EndsWith(rider, StringComparison.Ordinal)) continue;
+            body = body[..^rider.Length];
+            always.Add(new Signed(meaning, positive));
+        }
+
         if (body.EndsWith(" with a +1/+1 counter on it", StringComparison.Ordinal))
         {
             always.Add(new Signed(new Lit.HasCounter("+1/+1"), true));
@@ -365,17 +411,6 @@ public static partial class TargetWords
             body = body[..^" you control".Length];
         }
 
-        if (body.EndsWith(" without flying", StringComparison.Ordinal))
-        {
-            always.Add(new Signed(new Lit.HasKeyword("flying"), false));
-            body = body[..^" without flying".Length];
-        }
-        else if (body.EndsWith(" with flying", StringComparison.Ordinal))
-        {
-            always.Add(new Signed(new Lit.HasKeyword("flying"), true));
-            body = body[..^" with flying".Length];
-        }
-
         if (PowerSuffix().Match(body) is { Success: true } p)
         {
             always.Add(new Signed(new Lit.PowerIs(int.Parse(p.Groups["n"].Value), p.Groups["dir"].Value == "greater"), true));
@@ -388,6 +423,15 @@ public static partial class TargetWords
             body = pt.Groups["rest"].Value;
         }
 
+        if (body == "enchanted creature or enchantment creature")
+        {
+            var creature = new Signed(new Lit.OfType(CardType.Creature), true);
+            return new Dnf([[.. always, creature, new Signed(new Lit.IsEnchanted(), true)],
+                [.. always, creature, new Signed(new Lit.OfType(CardType.Enchantment), true)]]);
+        }
+
+        body = body.Replace("nonattacking, nonblocking ", "nonattacking nonblocking ", StringComparison.Ordinal)
+            .Replace(", or ", " or ", StringComparison.Ordinal).Replace(", ", " or ", StringComparison.Ordinal);
         var words = body.Split(' ').ToList();
         var typeAlternatives = new List<Signed>();
         if (words.Count >= 2 && words[^2] == "creature" && words[^1] == "token")
@@ -435,6 +479,13 @@ public static partial class TargetWords
     {
         if (word == "attacking") return new Signed(new Lit.IsAttacking(), true);
         if (word == "blocking") return new Signed(new Lit.IsBlocking(), true);
+        if (word == "nonattacking") return new Signed(new Lit.IsAttacking(), false);
+        if (word == "nonblocking") return new Signed(new Lit.IsBlocking(), false);
+        if (word == "tapped") return new Signed(new Lit.IsTapped(), true);
+        if (word == "untapped") return new Signed(new Lit.IsTapped(), false);
+        if (word == "commander") return new Signed(new Lit.IsCommander(), true);
+        if (word == "enchanted") return new Signed(new Lit.IsEnchanted(), true);
+        if (word == "token") return new Signed(new Lit.IsToken(), true);
         if (ColorWords.Contains(word)) return new Signed(new Lit.OfColor(Enum.Parse<ManaColor>(word, ignoreCase: true)), true);
         if (word == "legendary") return new Signed(new Lit.OfSupertype(CardSupertype.Legendary), true);
         if (word == "snow") return new Signed(new Lit.OfSupertype(CardSupertype.Snow), true);

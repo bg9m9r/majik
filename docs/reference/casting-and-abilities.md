@@ -54,6 +54,10 @@ Dispatchers that collect targets must not swallow `CastCancelledException` as an
 
 ## Abilities + effects
 
+The target phrase reader builds a battlefield selector from the printed terms in `TargetSpec`. `TargetEvaluator` uses that selector to offer the choice and check it again on resolution (CR 601.2c, 602.2b, 608.2b). A status before a creature subtype list applies to the whole list. A list of statuses shares the noun that follows it. In "artifact creature or black creature", each branch keeps its own restriction. In "Saga or enchantment creature you control", either branch must be under the chooser's control. The reader refuses mixed nouns when it cannot establish the scope of a status or a trailing characteristic.
+
+"Attacking alone" reads the current attackers (CR 506.5). "Blocking this creature" reads the blocker assignment and the source object's identity (CR 509.1g, 509.4). A copied activation keeps its source, and an ability of a copied permanent uses the copy as its source (CR 707.2, 707.10b). "Commander" reads the designated card (CR 903.3).
+
 `Majik.Core/Abilities/` — the four ability shapes (`ActivatedAbility`, `TriggeredAbility` + `TriggerManager`, `StaticAbility` + `StaticAbilityManager`, `IReplacementEffect<T>` on the game's `ReplacementBus`, `Majik.Core/Effects/`) plus `ManaAbility`. Effects live under `Majik.Core/Effects/` (each `IEffect` is its own class; one-shot effects are also built inline via `Fx.Inline`). Costs (`Majik.Core/Costs/`), targeting (`Majik.Core/Targeting/`), spells (`Majik.Core/Spells/`) are separate subsystems composed by the cast and activation stages and by `ManaAbilityActivator` in `Majik.Core/Services/`.
 
 A granted ability's source is its bearer. Its "you" at resolution comes from `rc.Controller` or `rc.You(bearer)` (CR 109.5, 113.8, 603.3a). `GrantedAbilityPlayerCaptureGuardTests` checks that a builder uses the original player only to construct the ability. `RetireTriggeredAbility` removes its registration and preserves queued firings. `GrantedLeavesTheBattlefieldTriggerGuardTests` covers each grant route.

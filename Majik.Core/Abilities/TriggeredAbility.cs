@@ -639,7 +639,8 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
     /// slot, as the objects they are now, and whether it resolves at all.</summary>
     private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game) =>
         Majik.Core.Targeting.TargetEvaluator.Recheck(
-            TargetRequests, _held, game, new Majik.Core.Targeting.TargetChooser(Controller, Source as ICard, X: Firing.CastX ?? 0) { ThatPlayer = TriggeringPlayer });
+            TargetRequests, _held, game, new Majik.Core.Targeting.TargetChooser(Controller, Source as ICard, X: Firing.CastX ?? 0)
+            { ThatPlayer = TriggeringPlayer, SourceObject = SourceObject });
 
     /// <summary>
     /// CR 700.2d / CR 603.3 — store the mode index(es) chosen by the

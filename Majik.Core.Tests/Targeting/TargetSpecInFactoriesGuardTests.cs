@@ -98,6 +98,17 @@ public sealed class TargetSpecInFactoriesGuardTests(ITestOutputHelper output)
             .Should().BeEmpty("a hand-written target pool is replaced by a spec, never added (#4602)");
     }
 
+    [Fact]
+    public void DirectTargetTextReferences_OnlyFall()
+    {
+        var targetText = new Regex(@"\bTargetSpec\.Target\s*\(");
+        Ratchet.Rises("direct-target-text", tree => new Dictionary<string, int>
+        {
+            ["engine"] = tree.FilesContaining("Majik.Core", ".cs", "TargetSpec.Target")
+                .Sum(file => targetText.Matches(tree.Read(file) ?? string.Empty).Count),
+        }).Should().BeEmpty("target phrases migrate to typed filters (#5566)");
+    }
+
     /// <summary>The escape hatch is data too: a function that captures a
     /// player or a card would tie the spec to one game object, which is what
     /// the gatherers did.</summary>
