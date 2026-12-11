@@ -421,7 +421,9 @@ public sealed partial class AbilityRun
         foreach (var source in sources) source.Tap();
         // CR 107.4f, 119.4: life pays a Phyrexian symbol, and a player with 1 life cannot pay 2.
         var life = _lifeCanPay && You.LifeTotal > 1 ? You.LifeTotal - 1 : 0;
+        _settingLife = true;
         if (life > 0) You.LoseLife(life);
+        _settingLife = false;
         try { await Refused(why, targets); }
         finally
         {
@@ -434,6 +436,15 @@ public sealed partial class AbilityRun
     internal int ManaChoice { get; init; }
 
     private int _lifePaid;
+    private bool _settingLife;
+
+    /// <summary>CR 119.4, 614.1a: life paid is life lost, so an effect that replaces the loss applies to the payment (Bloodletter of Aclazotz:
+    /// twice that much). The cost asks for the same 2 life.</summary>
+    private int LifeLostToPay => Variant == Variant.Replaced ? 2 * _lifePaid : _lifePaid;
+
+    private void DoubleTheLifeYouLose() => Game.Services.Replacements.Register<LifeLossIntent>(
+        new LambdaReplacement<LifeLossIntent>((loss, _) => !_settingLife && ReferenceEquals(loss.Target, You),
+            (loss, _) => loss with { Amount = 2 * loss.Amount }));
 
     private bool _lifeCanPay => _tree.Costs.OfType<CostDef.Mana>().Any(m => m.Cost.Contains("/P}", StringComparison.Ordinal));
 
@@ -510,6 +521,7 @@ public sealed partial class AbilityRun
         var game = Game;
         game.SetTurn(Active);
         if (Variant == Variant.Replaced) await ScenarioKit.PutReplacement(game, game.Bob, ScenarioKit.GraveyardReplacement);
+        if (Variant == Variant.Replaced && _lifeCanPay) DoubleTheLifeYouLose();
         if (_occurrence is { } line)
             Source = await BuildOccurrence(line, tree);
         else BuildSource(tree);

@@ -188,7 +188,7 @@ public sealed partial class AbilityRun
         var after = Scene.Snapshot();
         // CR 119.4, 107.4f: the only life the ability takes is what its cost says.
         var yours = Game.Players.ToList().IndexOf(You);
-        after[yours].Life.Should().Be(_snapshot![yours].Life - _lifePaid, "its controller pays what the cost says and no other life");
+        after[yours].Life.Should().Be(_snapshot![yours].Life - LifeLostToPay, "its controller pays what the cost says and no other life");
         after[yours].Library.Should().Be(_snapshot[yours].Library, "its controller draws nothing");
         for (var i = 0; i < after.Seats.Count; i++)
         {

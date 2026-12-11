@@ -74,6 +74,10 @@ public sealed class ManaCostCells
     public Task ThreeSeats_TheControllerSitsThird_AndNoOtherSeatChanges() => NodeCells.Under(Proof, Variant.ThreeSeats);
 
     [Fact]
+    [ProvesFamily(F, Scenario.Replacement)]
+    public Task Replacement_LifePaidForASymbolIsLostTwiceOver_AndManaIsSpentAsPrinted() => NodeCells.Under(Proof, Variant.Replaced);
+
+    [Fact]
     [ProvesFamily(F, Scenario.Copy)]
     public Task Copy_ACopyOfThePermanentDoesItForItsController() => NodeCells.Copied(Proof);
 }
