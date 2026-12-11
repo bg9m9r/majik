@@ -34,24 +34,10 @@ namespace Majik.Core.CardData.Factories;
 /// - <b>Flying (CR 702.9)</b> + <b>Lifelink (CR 702.15)</b>:
 ///   <see cref="KeywordAbility"/> markers — combat helpers in
 ///   <see cref="Majik.Core.Combat.CombatAbilities"/> read them directly.
-/// - <b>Phyrexian alt-cost (CR 107.4f / CR 118.8)</b>: exposed via
-///   <see cref="PhyrexianAlternativeCost"/> — strips the single {B/P}
-///   pip from the printed cost, leaving {1} mana to pay and charging
-///   2 life. Callers (SpellCastFlow / tests) supply this as
-///   <c>alternativeCost</c> on cast. Same shape as
-///   <see cref="SurgicalExtractionFactory.PhyrexianAlternativeCost"/> /
-///   <see cref="DismemberFactory.PhyrexianAlternativeCost"/>.
+/// - Phyrexian mana (CR 107.4f): each {B/P} is paid with its colour or 2 life, the
+///   player's choice as for any cost.
 /// - A <see cref="KeywordAbility"/>("Phyrexian") marker is attached
 ///   for keyword-scan parity with Dismember / Surgical Extraction.
-///
-/// ## Deferred (v1 gaps)
-/// - Per-pip selectivity (pay the single phyrexian pip as mana while
-///   still using the phyrexian alt-cost path) — n/a here, Vault Skirge
-///   has exactly one phyrexian pip so the two paths
-///   ({1}{B} all mana vs. {1} + 2 life) are the only legal payments.
-/// - Bot-side probe / heuristics for picking between the {B} and the
-///   2-life payment — the engine relies on the caller to pass the
-///   alternative cost explicitly.
 /// </summary>
 [CardName("Vault Skirge")]
 public static class VaultSkirgeFactory
@@ -59,11 +45,7 @@ public static class VaultSkirgeFactory
     public const string CardName = "Vault Skirge";
 
     /// <summary>
-    /// Printed mana cost. The {B/P} symbol is parsed into a phyrexian pip
-    /// on the ManaCost value object; for runtime payment in the v1 engine
-    /// we treat the cost as {1}{B} (mana-pay) and the 2-life option via
-    /// <see cref="PhyrexianAlternativeCost"/>. Mirrors the Surgical
-    /// Extraction / Spellskite convention.
+    /// The printed mana cost, its Phyrexian symbol kept (CR 107.4f).
     /// </summary>
     public const string PrintedManaCost = "{1}{B/P}";
     public const int Power = 1;
@@ -100,22 +82,9 @@ public static class VaultSkirgeFactory
         card.AddAbility(new KeywordAbility("Lifelink", card, owner));
 
         // CR 107.4f / CR 118.8 — Phyrexian marker for keyword-scan
-        // parity with Dismember / Surgical Extraction. The runtime
-        // alt-cost itself is built by callers via
-        // PhyrexianAlternativeCost().
+        // parity with Dismember / Surgical Extraction.
         card.AddAbility(new KeywordAbility("Phyrexian", card, owner));
 
         return card;
     }
-
-    /// <summary>
-    /// Build the phyrexian alternative cost (pay {1} mana + 2 life
-    /// instead of {1}{B}) for a just-created Vault Skirge instance.
-    /// Caller passes this to <c>SpellCastFlow.CastAsync(...,
-    /// alternativeCost: ...)</c>. The remaining mana cost is {1}; the
-    /// life cost is 2 (one phyrexian pip × 2 life).
-    /// </summary>
-    public static PhyrexianManaAlternativeCost PhyrexianAlternativeCost()
-        => PhyrexianManaAlternativeCost.ForPrintedCost(
-            Majik.Core.ValueObjects.ManaCost.Parse(PrintedManaCost));
 }

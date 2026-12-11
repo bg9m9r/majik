@@ -83,7 +83,7 @@ public sealed class ConvokeAltCostProbe : IAlternativeCostProbe
         // payable pips (generic + coloured). X-only spells with no fixed
         // pips at probe time get a zero-pip count and are skipped here;
         // the cast-flow path still applies convoke once X is announced.
-        var pipBudget = printed.Generic
+        var pipBudget = printed.PlainGeneric
             + printed.White + printed.Blue + printed.Black
             + printed.Red + printed.Green;
         if (pipBudget <= 0) yield break;

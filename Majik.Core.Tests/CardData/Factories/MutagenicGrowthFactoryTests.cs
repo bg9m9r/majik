@@ -27,10 +27,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 /// - Card identity (Instant, green, {G} printed cost, owner/controller wired).
 /// - Phyrexian keyword marker attached for shape inspection.
 /// - NamedCardFactory dispatcher returns the correct shape.
-/// - Phyrexian alt-cost shape: 2 life, zero mana remainder.
 /// - Cast paying {G} (no alt-cost): target gets +2/+2; controller life unchanged.
-/// - Cast paying 2 life via PhyrexianManaAlternativeCost: target gets +2/+2;
-///   controller's life -2.
 /// - +2/+2 expires at end of turn (CR 514.2).
 /// - Fizzle: target not on battlefield at resolution → no-op (CR 608.2b).
 /// </summary>
@@ -79,17 +76,6 @@ public class MutagenicGrowthFactoryTests
     }
     // ── Phyrexian alt-cost shape ──────────────────────────────────────────────
 
-    [Fact]
-    public void PhyrexianAlternativeCost_TwoLifeZeroMana()
-    {
-        var alt = MutagenicGrowthFactory.PhyrexianAlternativeCost();
-
-        alt.LifeCost.Should().Be(2,
-            because: "{G/P} contributes one phyrexian pip = 2 life");
-        alt.AlternativeManaCost.Should().Be(ManaCost.Zero,
-            because: "{G/P} has no non-phyrexian component after stripping the pip");
-    }
-
     // ── Resolve effect ────────────────────────────────────────────────────────
 
     [Fact]
@@ -129,43 +115,6 @@ public class MutagenicGrowthFactoryTests
         bear.GetToughness().Should().Be(4);
         _alice.LifeTotal.Should().Be(startingLife,
             because: "Mutagenic Growth was cast paying mana, not life");
-    }
-
-    [Fact]
-    public async Task CastPayingTwoLife_TargetGetsPlusTwoPlusTwo_ControllerLosesTwoLife()
-    {
-        var bear = new Creature("Grizzly Bears", "{1}{G}", 2, 2)
-        { Owner = _alice, Controller = _alice };
-        bear.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(bear);
-
-        var svc = new ContinuousEffectsService();
-        bear.ActiveEffects = svc;
-
-        var mg = MutagenicGrowthFactory.Create(_alice);
-        mg.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(mg);
-
-        var startingLife = _alice.LifeTotal;
-        var phyrexian = MutagenicGrowthFactory.PhyrexianAlternativeCost();
-
-        var agent = new ScriptedAgent();
-        agent.QueueTargets(new[] { (object)bear });
-        agent.QueueMana(PaymentAnswer.Proposed);
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
-
-        await _flow.CastAsync(
-            _alice, mg,
-            MutagenicGrowthFactory.BuildDefinition(),
-            agent, ctx,
-            alternativeCost: phyrexian);
-
-        _resolver.ResolveTop(_stack);
-
-        bear.GetPower().Should().Be(4);
-        bear.GetToughness().Should().Be(4);
-        _alice.LifeTotal.Should().Be(startingLife - 2,
-            because: "phyrexian alt cost charges 2 life per {G/P} pip");
     }
 
     [Fact]

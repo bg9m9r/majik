@@ -260,19 +260,25 @@ public sealed class Cr613AbilityLayerInAGameTests
         var inkmoth = (Permanent)t.In(t.Alice, ZoneType.Battlefield, "Inkmoth Nexus");
         var animate = inkmoth.Abilities.OfType<ActivatedAbility>().First(a => a is not IManaAbility);
         CardSnapshotDto? animated = null, after = null;
+        var alice = Look.InMain(t,
+            () => new ActivateAbilityCommand(inkmoth.InstanceId, animate.Id),
+            () => { animated = Look.At(t, inkmoth); return null; });
         await t.RunAsync(
-            Look.InMain(t,
-                () => new ActivateAbilityCommand(inkmoth.InstanceId, animate.Id),
-                () => { animated = Look.At(t, inkmoth); return null; },
-                () => { after = Look.At(t, inkmoth); return null; }),
+            p =>
+            {
+                // Once the Trickster is in and its trigger has resolved, in the same turn.
+                if (after is null && t.StackCount == 0 && Look.Ready(t, p)
+                    && t.Bob.Zones.Battlefield.GetCards().Any(c => c.Name == "Merfolk Trickster"))
+                    after = Look.At(t, inkmoth);
+                return alice(p);
+            },
             BobTricksters(t, () => inkmoth, () => animated is not null));
 
         t.Problems.Should().BeEmpty();
         Keywords(animated!).Should().Contain(["Flying", "Infect"]);
-        inkmoth.IsTapped.Should().BeTrue("the Trickster's trigger resolved on Inkmoth");
         after!.Types.Should().Contain("Creature");
-        ExpectedFailure.Because(LayerIssues.StrippedSetIsCreatureClassOnly, () =>
-            Keywords(after).Should().BeEmpty("the Trickster's layer 6 effect is later than the animation's grants (CR 613.7)"));
+        Keywords(after).Should().BeEmpty("the Trickster's layer 6 effect is later than the animation's grants (CR 613.7)");
+        after.Abilities.Should().BeEmpty();
     }
 
     // ---- Row 10: granted abilities (CR 613.1f, 113.6) ----

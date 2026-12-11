@@ -10,8 +10,12 @@ namespace Majik.Core.Mana;
 internal sealed record ManaSelection(ObjectRef Source, Player Chooser, ManaCost Output, int? ReplacementOrder = null);
 internal sealed record ManaBundle(IReadOnlyList<ManaUnit> Units, IReadOnlyList<ManaSelection> Choices)
 {
-    internal ManaCost Output(ManaSpendContext? spend) =>
-        ManaCost.FromPool(ManaPool.CountOf(Units.Where(u => spend is null || u.CanSpendOn(spend.Value))));
+    internal ManaCost Output(ManaSpendContext? spend) => ManaCost.FromPool(Counts(spend));
+
+    /// <summary>The usable mana, with which of it is snow mana (an amount
+    /// written as a <see cref="ManaCost"/> does not say).</summary>
+    internal ManaCounts Counts(ManaSpendContext? spend) =>
+        ManaPool.CountOf(Units.Where(u => spend is null || u.CanSpendOn(spend.Value)));
 }
 
 /// <summary>CR 605.1b, 605.4a. Both the dry run and the live activation
@@ -275,7 +279,8 @@ internal static class TriggeredMana
 
     private static IReadOnlyList<ManaFiring> Apply(ManaFiring firing, ManaCost output, Action? retain)
     {
-        firing.Recipient.DepositMana(output, firing.Source, firing.Duration, firing.Restriction);
+        firing.Recipient.DepositMana(output, firing.Source, firing.Duration, firing.Restriction,
+            snow: ManaUnit.IsSnowSource(firing.Card));
         var added = AfterAddition(firing, output);
         if (firing.Rider?.Invoke() == false) retain?.Invoke();
         return added;

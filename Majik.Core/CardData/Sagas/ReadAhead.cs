@@ -23,13 +23,11 @@ internal sealed class ReadAhead : IAbility
     }
 
     private static bool IsGranted(Player? controller) => controller?.Zones.Battlefield.GetCards()
-        .OfType<Permanent>().Any(p => p.ActiveEffects?.HasLostPrintedAbilities(p) != true
-            && p.EffectiveAbilities.OfType<Grant>().Any()) == true;
+        .OfType<Permanent>().Any(p => p.Abilities.OfType<Grant>().Any()) == true;
 
     internal static bool IsRestricted(Permanent saga) =>
         saga.Controller?.Game?.Services.TurnState.PermanentsEnteredThisTurn.Contains(saga) == true
-        && (saga.ActiveEffects?.HasLostPrintedAbilities(saga) != true && saga.EffectiveAbilities.OfType<ReadAhead>().Any()
-            || IsGranted(saga.Controller));
+        && (saga.Abilities.OfType<ReadAhead>().Any() || IsGranted(saga.Controller));
 
     internal static int FinalChapter(ZoneMoveIntent intent, Permanent saga, Player? controller)
     {

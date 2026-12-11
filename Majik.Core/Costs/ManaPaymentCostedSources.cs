@@ -28,7 +28,7 @@ public sealed partial class ManaPaymentResolver
             return FindOrderedPayment(opening, options, cost, spend, everySource, required, manual, keepLastLife, reservedLife);
         var ordered = HasSharedResources(options, spend);
         var counts = spend is { } context ? opening.CountsFor(context) : opening.Counts;
-        bool Direct(IManaAbility a) => !manual || cost.HybridResolutions().Any(plain => Helps(plain, [], counts, a.ManaGenerated));
+        bool Direct(IManaAbility a) => !manual || cost.HybridResolutions().Any(plain => Helps(plain, counts, ProjectedManaAbility.CountsOf(a)));
         var free = options.Select(group => (IReadOnlyList<IManaAbility>)group.Where(a =>
             a.ExtraCost?.Mana is null && a is not ProjectedManaAbility { ManaGenerated.IsZero: true } && Direct(a)
             && (!ordered || a.TapsAsCost && !a.CostSacrificesOnlyItsSource && !ManaPaymentState.NeedsTracking(a)))
@@ -120,7 +120,7 @@ public sealed partial class ManaPaymentResolver
         var readsBoard = groups.Any(g => g.Abilities.Any(a =>
             ManaPaymentState.BaseAbility(a) is ManaAbility { ReadsPaymentState: true }));
         var equivalent = new Dictionary<ICard, object>();
-        var interchangeableTaps = new Dictionary<ICard, (string Name, ManaColor Color, ManaDuration Lasts)>();
+        var interchangeableTaps = new Dictionary<ICard, (string Name, ManaColor Color, ManaDuration Lasts, bool Snow)>();
         foreach (var (source, abilities, requiredUses) in groups)
         {
             if (requiredUses != 0 || abilities.Count != 1 || !source.Supertypes.Contains(CardSupertype.Basic)
@@ -128,7 +128,7 @@ public sealed partial class ManaPaymentResolver
                 || abilities[0] is ProjectedManaAbility { Bundle.Choices.Count: > 0 }
                 || sacrificeEligible.Concat(tapEligible).Any(set => set.Contains(source))) continue;
             if (ProjectedManaAbility.UnitsOf(abilities[0]) is [{ Restriction: null, Rider: null } unit])
-                interchangeableTaps.Add(source, (source.Name, unit.Color, unit.Lasts));
+                interchangeableTaps.Add(source, (source.Name, unit.Color, unit.Lasts, unit.Snow));
         }
 
         if (witnessOnly && filters.Length > 0)
@@ -177,11 +177,11 @@ public sealed partial class ManaPaymentResolver
             // trying every subset of the other lands that could also feed it.
             var candidates = groups.SelectMany(group => group.Abilities.Select(ability =>
             {
-                var contributes = !pays && cost.HybridResolutions().Any(plain => Helps(plain, [], counts, ability.ManaGenerated));
+                var contributes = !pays && cost.HybridResolutions().Any(plain => Helps(plain, counts, ProjectedManaAbility.CountsOf(ability)));
                 return (group.Source, Ability: ability, Required: pending[group.Source] > 0, Contributes: contributes);
             })).OrderByDescending(step => step.Required).ThenByDescending(step => step.Contributes)
                 .ThenByDescending(step => step.Ability.ExtraCost?.Mana != null).ToList();
-            var triedTaps = new HashSet<(string, ManaColor, ManaDuration)>();
+            var triedTaps = new HashSet<(string, ManaColor, ManaDuration, bool)>();
             foreach (var (source, ability, stillRequired, contributes) in candidates)
             {
                 if (witnessOnly && best != null) break;
@@ -189,7 +189,7 @@ public sealed partial class ManaPaymentResolver
                 if (interchangeableTaps.TryGetValue(source, out var tap) && !triedTaps.Add(tap)) continue;
                 if (!contributes && !(state.HasPaidResource && ManaPaymentState.HasVariableOutput(ability))
                     && !ProjectedManaAbility.UnitsOf(ability).Any(u => filterSpends.Any(u.CanSpendOn))
-                    && (!stillRequired || manual && !cost.HybridResolutions().Any(plain => Helps(plain, [], Count(opening), ability.ManaGenerated))))
+                    && (!stillRequired || manual && !cost.HybridResolutions().Any(plain => Helps(plain, Count(opening), ProjectedManaAbility.CountsOf(ability)))))
                     continue;
                 foreach (var (step, next) in state.Advance(ability, spend, keepLastLife: keepLastLife,
                              reservedLife: reservedLife, equivalent: Equivalence, demand: cost.MaximumManaPayment))
@@ -220,8 +220,8 @@ public sealed partial class ManaPaymentResolver
                 var output = ProjectedManaAbility.UnitsOf(path[i]);
                 if (path.Skip(i + 1).OfType<ProjectedManaAbility>().Any(p => p.ActivationPayment?.Any(output.Contains) == true))
                     continue;
-                var usable = ManaCost.FromPool(ManaPool.CountOf(output.Where(u => spend is null || u.CanSpendOn(spend.Value))));
-                if (usable.IsZero || !cost.HybridResolutions().Any(plain => Helps(plain, [], counts, usable))) return false;
+                var usable = ManaPool.CountOf(output.Where(u => spend is null || u.CanSpendOn(spend.Value)));
+                if (usable.IsEmpty || !cost.HybridResolutions().Any(plain => Helps(plain, counts, usable))) return false;
             }
             return true;
         }
@@ -242,9 +242,10 @@ public sealed partial class ManaPaymentResolver
             foreach (var line in state.UsedThisTurn.OrderBy(line => Ordinal(line.Item1)).ThenBy(line => line.Item2, StringComparer.Ordinal))
                 key.Append(Ordinal(line.Item1)).Append('/').Append(line.Item2).Append(',');
             key.Append(':');
-            foreach (var group in state.Pool.Units.GroupBy(u => ((int)u.Color, Restriction(u.Restriction)))
-                         .OrderBy(group => group.Key.Item1).ThenBy(group => group.Key.Item2))
-                key.Append(group.Key.Item1).Append('/').Append(group.Key.Item2).Append('/').Append(Math.Min(reserve, group.Count())).Append(',');
+            foreach (var group in state.Pool.Units.GroupBy(u => ((int)u.Color, Restriction(u.Restriction), u.Snow))
+                         .OrderBy(group => group.Key.Item1).ThenBy(group => group.Key.Item2).ThenBy(group => group.Key.Snow))
+                key.Append(group.Key.Item1).Append('/').Append(group.Key.Item2).Append(group.Key.Snow ? "s" : "").Append('/')
+                    .Append(Math.Min(reserve, group.Count())).Append(',');
             key.Append(':');
             foreach (var count in pending.Values) key.Append(count).Append(',');
             return key.ToString();

@@ -162,17 +162,6 @@ public class AlternativeCostPaidAtCastTests
     }
 
     [Fact]
-    public async Task PhyrexianMana_PaysTheLifeAtCast()
-    {
-        // Dismember, Mutagenic Growth.
-        var spell = ASpellInHand();
-
-        await CastWith(spell, PhyrexianManaAlternativeCost.ForPrintedCost(ManaCost.Parse("{B/P}{B/P}")));
-
-        _alice.LifeTotal.Should().Be(16, "CR 601.2h — 2 life for each Phyrexian pip, paid as the spell is cast");
-    }
-
-    [Fact]
     public async Task ExileACardWithManaValueX_ExilesItAtCast()
     {
         // Disrupting Shoal, Nourishing Shoal.

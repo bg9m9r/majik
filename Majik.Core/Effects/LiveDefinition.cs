@@ -157,8 +157,8 @@ internal static class LiveDefinition
     }
 
     /// <summary>A change to the type line (CR 613.1d), on the legacy working set.
-    /// The abilities a land loses to a new land type (CR 305.7) are not in the set:
-    /// the service answers them (<see cref="ContinuousEffectsService.LosesRulesTextAbilities"/>).</summary>
+    /// A new land type takes the land's abilities too (CR 305.7): its keywords leave the set here,
+    /// and a later grant adds its own again; the ability objects are the permanent's list's business.</summary>
     public static void Apply(TypeChange change, PermanentCharacteristics chars)
     {
         switch (change)
@@ -176,6 +176,7 @@ internal static class LiveDefinition
             case TypeChange.SetLandSubtypes land:
                 chars.Subtypes.RemoveWhere(LandSubtypes.All.Contains);
                 chars.Subtypes.UnionWith(land.LandTypes);
+                chars.ClearKeywords();
                 break;
             default:
                 throw Refused(change);

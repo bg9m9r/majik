@@ -26,7 +26,6 @@ public partial class CastOptionsInAGameTests
     [InlineData("delve")]
     [InlineData("convoke")]
     [InlineData("discarded")]
-    [InlineData("phyrexian")]
     [InlineData("adventure")]
     [InlineData("spectacle")]
     [InlineData("sacrificeLands")]
@@ -46,7 +45,6 @@ public partial class CastOptionsInAGameTests
             "delve" => new DelveAlternativeCost(ManaCost.Zero, []),
             "convoke" => new ConvokeAlternativeCost(ManaCost.Zero),
             "discarded" => new DiscardedThisTurnAlternativeCost("{0}", static _ => 1),
-            "phyrexian" => PhyrexianManaAlternativeCost.ForPrintedCost(ManaCost.Parse("{G/P}")),
             "adventure" => new AdventureAlternativeCost(ManaCost.Zero, isSorcerySpeed: false),
             "spectacle" => new SpectacleAlternativeCost(ManaCost.Zero, [t.Bob]),
             _ => new SacrificeTwoLandsAlternativeCost(CardSubtype.Forest),

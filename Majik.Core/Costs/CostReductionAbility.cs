@@ -649,7 +649,8 @@ public static class CostReduction
         // cheapest X, and the minimum applies to it too: Wrath of the Skies
         // under Trinisphere is {X}{1}{W}{W}, not castable with two Plains.
         if (minimumTotal > 0 && result.TotalValue < minimumTotal)
-            result = result.WithGeneric(newGeneric + minimumTotal - result.TotalValue);
+            // From the result's generic: {C} and {S} weren't reduced (CR 107.4h).
+            result = result.WithGeneric(result.Generic + minimumTotal - result.TotalValue);
         // #3885 — a Phyrexian pip paid with life is not mana: the minimum is
         // kept, so the mana left once the pips are announced is raised to it.
         return result.WithMinimumTotal(minimumTotal);

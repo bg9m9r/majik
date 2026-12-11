@@ -183,7 +183,10 @@ public class Permanent : Card
         // same Parse the printed cost went through). A copy overwrites the
         // Layer-1 mana-cost slot, so this picks up the copied source's value.
         var effective = ActiveEffects.EffectiveManaCost(this);
-        if (string.Equals(effective, ManaCost, StringComparison.Ordinal))
+        // CR 712.8e: a back face has no cost of its own. Its card counts the front face's, but a card
+        // that copies a back face counts none, also when its own back face is up.
+        if (string.Equals(effective, ManaCost, StringComparison.Ordinal)
+            && (effective.Length > 0 || Definitions.SelectedFaces.CopyOn(this) is null))
         {
             // No copy changed the cost — avoid a re-parse, reuse the printed VO.
             return ManaCostValue.TotalValue;
@@ -346,27 +349,38 @@ public class Permanent : Card
         _faceDownIntrinsicAbilities.Add(ability);
     }
 
-    /// <summary>
-    /// CR 708.2 — abilities visible to the engine for this permanent.
-    /// While <see cref="IsFaceDown"/> is true, this returns the empty
-    /// set even if native abilities are attached, AND any abilities
-    /// granted by manifest / morph (e.g. "turn face up for cost") plus
-    /// any abilities intrinsic to the face-down state (the cloak ward {2},
-    /// CR 702.168a — see <see cref="MarkFaceDownIntrinsicAbility"/>)
-    /// remain queryable via <see cref="Abilities"/> — those are the
-    /// face-down permanent's *only* abilities. Callers that need to
-    /// query a face-down permanent's playable abilities should use
-    /// the face-down-aware ability filter rather than
-    /// <see cref="Card.Abilities"/> directly.
-    /// </summary>
-    public IReadOnlyList<Majik.Core.Abilities.IAbility> EffectiveAbilities
-        => IsFaceDown
-            ? Abilities
-                .Where(a => a is Majik.Core.Abilities.FaceDownActivatedAbility
-                            || _faceDownIntrinsicAbilities.Contains(a))
-                .ToList()
-                .AsReadOnly()
-            : Abilities;
+    /// <summary><see cref="Card.Abilities"/>, which leaves out what a face-down permanent does not have.</summary>
+    public IReadOnlyList<Majik.Core.Abilities.IAbility> EffectiveAbilities => Abilities;
+
+    /// <summary>What it has lost of its abilities now (CR 613.1f, 305.7, 708.2); null for nothing.</summary>
+    internal Effects.AbilityLoss? CurrentAbilityLoss()
+    {
+        if (ActiveEffects is { } effects && (IsFaceDown || effects.CanTakeAbilities)) return effects.LossOf(this);
+        return IsFaceDown ? new Effects.AbilityLoss(false, FaceDownAbilitiesKept(removed: false)) : null;
+    }
+
+    /// <summary>Every ability of its own is gone (a later effect may have given it others). For an effect of a
+    /// static ability that has no ability object to ask for (<see cref="Effects.ReplacementBus"/>).</summary>
+    internal bool HasLostItsOwnAbilities => CurrentAbilityLoss() is not null;
+
+    /// <summary>A "loses all abilities" applies, which takes what a subtype gives too (CR 613.1f). For a
+    /// Siege's defeat ability (CR 310.11b), which is no object on the card (<see cref="Services.SiegeDefeat"/>).</summary>
+    internal bool HasLostTheAbilitiesItsTypesGive => CurrentAbilityLoss() is { RemovesAll: true };
+
+    /// <summary>CR 708.2a — the abilities of its own a face-down permanent keeps; null for a face-up one.
+    /// The action that turns it face up is no ability it has (CR 116.2b), so no effect takes that.</summary>
+    internal HashSet<Majik.Core.Abilities.IAbility>? FaceDownAbilitiesKept(bool removed)
+    {
+        if (!IsFaceDown) return null;
+        var kept = new HashSet<Majik.Core.Abilities.IAbility>(ReferenceEqualityComparer.Instance);
+        foreach (var ability in AbilitiesOfEveryFace)
+        {
+            if (ability is Majik.Core.Abilities.FaceDownActivatedAbility
+                || !removed && _faceDownIntrinsicAbilities.Contains(ability))
+                kept.Add(ability);
+        }
+        return kept;
+    }
 
     // -----------------------------------------------------------------------
     // CR 607.2a — cards exiled with this permanent (imprint among them)
@@ -676,7 +690,8 @@ public class Permanent : Card
     /// <param name="toughness">Toughness companion to <paramref name="power"/>.</param>
     internal PermanentState? OnBecameNewObject(
         ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness,
-        IReadOnlyList<Majik.Core.Effects.GrantedTrigger> grantedTriggers)
+        IReadOnlyList<Majik.Core.Effects.GrantedTrigger> grantedTriggers,
+        IReadOnlySet<Majik.Core.Abilities.IAbility>? lost)
     {
         if (from != ZoneType.Battlefield)
         {
@@ -692,6 +707,7 @@ public class Permanent : Card
         gone.Power = power;
         gone.Toughness = toughness;
         gone.GrantedTriggers = grantedTriggers;
+        gone.LostAbilities = lost;
         gone.Counters.OnMutated = null;
         _hasBeenOnTheBattlefield = true;
         // CR 301.5c, 303.4 — no attachment in either direction; state-based
@@ -736,14 +752,20 @@ public class Permanent : Card
         foreach (var attached in was.Attachments) attached.ActiveEffects?.BumpGeneration();
     }
 
-    /// <summary>Characteristics and granted triggers measured on the pre-event battlefield (CR 603.10a, 608.2h).</summary>
+    /// <summary>What a permanent was on the pre-event battlefield (CR 603.10a, 608.2h).</summary>
     internal readonly record struct Departure(
-        (int? Power, int? Toughness) Body, IReadOnlyList<Effects.GrantedTrigger> Granted, Effects.CopyEffects.Snapshot Copiable);
+        (int? Power, int? Toughness) Body, IReadOnlyList<Effects.GrantedTrigger> Granted, Effects.CopyEffects.Snapshot Copiable,
+        IReadOnlySet<Majik.Core.Abilities.IAbility>? Lost);
 
     private Departure? _heldAsItLeaves;
 
     private Departure ReadDeparture() =>
-        new(CurrentCreatureBody(), GrantedTriggersAsItLeaves(), Effects.CopyEffects.CopiableValuesOf(this));
+        new(CurrentCreatureBody(), GrantedTriggersAsItLeaves(), Effects.CopyEffects.CopiableValuesOf(this), LostAbilitiesNow());
+
+    private IReadOnlySet<Majik.Core.Abilities.IAbility>? LostAbilitiesNow() =>
+        CurrentAbilityLoss() is { } loss
+            ? AbilitiesOfEveryFace.Where(loss.Takes).ToHashSet<Majik.Core.Abilities.IAbility>(ReferenceEqualityComparer.Instance)
+            : null;
 
     // Rules 603.10a, 608.2h: all members of a simultaneous move see the same pre-event battlefield.
     internal void HoldAsItLeaves() => _heldAsItLeaves = ReadDeparture();

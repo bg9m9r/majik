@@ -1584,15 +1584,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         // builds it.
         var options = request.Options;
         _pendingPhyrexianPips = cost.PhyrexianPips;
-        var phyrexian = cost.PhyrexianPips.Count == 0 ? null
-            : cost.PhyrexianPips.Select(c => "{" + c switch
-            {
-                Majik.Core.ValueObjects.ManaColor.White => "W",
-                Majik.Core.ValueObjects.ManaColor.Blue => "U",
-                Majik.Core.ValueObjects.ManaColor.Black => "B",
-                Majik.Core.ValueObjects.ManaColor.Red => "R",
-                _ => "G",
-            } + "/P}").ToList();
+        var phyrexian = cost.PhyrexianPips.Count == 0 ? null : cost.PhyrexianSymbols().ToList();
 
         // CR 106.6, 605.3a — what a plan can name: each kind of unit, floating
         // or made by an ability the player could activate, under a key.
@@ -1610,7 +1602,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         var units = keys.Select(k => new ManaUnitDto(
             k.Value, Majik.Core.Payments.CostSymbol.Of(k.Key.Color).ToString(),
             k.Key.Source == default ? null : k.Key.Source.CardId,
-            floating.Count(u => u.Equals(k.Key)), k.Key.Restriction?.Description, k.Key.Rider?.Description)).ToList();
+            floating.Count(u => u.Equals(k.Key)), k.Key.Restriction?.Description, k.Key.Rider?.Description, k.Key.Snow)).ToList();
         var abilityOptions = abilities.Select((a, i) => new ManaAbilityOptionDto(
             StateSnapshotter.IdFor(a.Source, _player), ManaOptionNumber(a.Use, i), a.Ability.ManaGenerated.ToBraceString(),
             a.Makes.Select(u => keys[u]).ToList(), a.Ability.CostSacrificesOrDiscards)).ToList();
@@ -1690,7 +1682,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             if (!_pendingUnits.TryGetValue(a.Unit, out var unit))
                 throw new InvalidOperationException($"This prompt lists no unit of mana '{a.Unit}'.");
             if (!Majik.Core.Payments.CostSymbol.TryParse(a.Pays, out var pays))
-                throw new InvalidOperationException($"'{a.Pays}' is not a symbol a unit of mana pays; use {{W}}, {{U}}, {{B}}, {{R}}, {{G}}, {{C}} or {{1}}.");
+                throw new InvalidOperationException($"'{a.Pays}' is not a symbol a unit of mana pays; use {{W}}, {{U}}, {{B}}, {{R}}, {{G}}, {{C}}, {{S}} or {{1}}.");
             return new Majik.Core.Payments.UnitAssignment(unit, pays);
         });
         return new Majik.Core.Payments.PaymentPlan(

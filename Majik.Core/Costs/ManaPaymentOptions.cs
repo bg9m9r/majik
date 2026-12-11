@@ -101,9 +101,10 @@ public sealed partial class ManaPaymentResolver
         var costed = NeedsOrderedSearch(options, spend) || options.Any(group => group.Any(a => a.ExtraCost?.Mana != null));
         // Free sources commute: one successful plan with every helpful source
         // witnesses the entire list. With filters, require each source in turn.
+        var ways = WaysWithMana(cost);
         var helpful = options.Select(group => (IReadOnlyList<IManaAbility>)group.Where(a =>
             a is not ProjectedManaAbility { ManaGenerated.IsZero: true } &&
-            cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated))).ToList()).ToList();
+            ways.Any(plain => Helps(plain, pool, ProjectedManaAbility.CountsOf(a)))).ToList()).ToList();
         var allFree = !costed && ManualPlan(payer, cost, helpful.Where(g => g.Count > 0).ToList(), spend, true) != null;
         for (var i = 0; i < candidates.Count; i++)
         {
@@ -227,34 +228,55 @@ public sealed partial class ManaPaymentResolver
 
     /// <summary>The abilities of <paramref name="perm"/> that can be activated
     /// now, whose mana the payment may spend, and that make mana the cost still
-    /// needs after the floating pool (any plain resolution of its hybrid pips;
-    /// a Phyrexian pip can be paid with its colour).</summary>
-    private List<IManaAbility> HelpingAbilities(ICard source, ManaCost cost, ManaCounts pool, ManaSpendContext? spend) =>
-        Payments.Payment.AbilitiesOf(source, _layers)
+    /// needs after the floating pool (<see cref="WaysWithMana"/>).</summary>
+    private List<IManaAbility> HelpingAbilities(ICard source, ManaCost cost, ManaCounts pool, ManaSpendContext? spend)
+    {
+        var ways = WaysWithMana(cost);
+        return Payments.Payment.AbilitiesOf(source, _layers)
             .Where(a => (spend is null || !spend.Value.Withholds(a)) && CouldActivateInSequence(a))
             .SelectMany(a => ProjectedManaAbility.For(a, spend, demand: cost.MaximumManaPayment))
-            .Where(a => cost.HybridResolutions().Any(plain => Helps(plain, cost.PhyrexianPips, pool, a.ManaGenerated)))
+            .Where(a => ways.Any(plain => Helps(plain, pool, ProjectedManaAbility.CountsOf(a))))
             .ToList();
+    }
 
-    private static bool Helps(ManaCost plain, IReadOnlyList<ManaColor> phyrexian, ManaCounts pool, ManaCost output)
+    // Every way mana alone pays the cost: each Phyrexian pip with one of its
+    // colours (CR 107.4f), each hybrid pip with one of its halves (CR 107.4e).
+    private static IReadOnlyList<ManaCost> WaysWithMana(ManaCost cost) =>
+        cost.PayPhyrexian(Array.Empty<ManaColor>()).HybridResolutions();
+
+    private static bool Helps(ManaCost plain, ManaCounts pool, ManaCounts output)
     {
         // A dynamic ability shows nothing before it is activated (Cabal
         // Coffers): it may help, and the payment decides.
-        if (output.TotalValue == 0) return true;
-        int Phy(ManaColor c) => phyrexian.Count(p => p == c);
-        int needW = plain.White + Phy(ManaColor.White) - pool.White;
-        int needU = plain.Blue + Phy(ManaColor.Blue) - pool.Blue;
-        int needB = plain.Black + Phy(ManaColor.Black) - pool.Black;
-        int needR = plain.Red + Phy(ManaColor.Red) - pool.Red;
-        int needG = plain.Green + Phy(ManaColor.Green) - pool.Green;
+        if (output.IsEmpty) return true;
+        int needW = plain.White - pool.White;
+        int needU = plain.Blue - pool.Blue;
+        int needB = plain.Black - pool.Black;
+        int needR = plain.Red - pool.Red;
+        int needG = plain.Green - pool.Green;
         int usedColoured = Math.Min(pool.White, plain.White) + Math.Min(pool.Blue, plain.Blue)
             + Math.Min(pool.Black, plain.Black) + Math.Min(pool.Red, plain.Red) + Math.Min(pool.Green, plain.Green);
         int usedColourless = Math.Min(pool.Colorless, plain.Colorless);
         int needC = plain.Colorless - usedColourless;
-        int needGeneric = plain.Generic - plain.Colorless - (pool.Total - usedColoured - usedColourless);
+        var snowForSnow = Math.Min(plain.Snow, pool.SnowLeftAfter(plain));
+        int needGeneric = plain.PlainGeneric - (pool.Total - usedColoured - usedColourless - snowForSnow);
+        if (plain.Snow > snowForSnow && HelpsSnow(plain, pool, output)) return true;
         return (needW > 0 && output.White > 0) || (needU > 0 && output.Blue > 0) || (needB > 0 && output.Black > 0)
             || (needR > 0 && output.Red > 0) || (needG > 0 && output.Green > 0)
             || (needC > 0 && output.Colorless > 0) || needGeneric > 0;
+    }
+
+    // CR 107.4h — with {S} unpaid: snow mana pays it, and so does other mana
+    // that takes a pip floating snow mana would pay, freeing that for {S}.
+    private static bool HelpsSnow(ManaCost plain, ManaCounts pool, ManaCounts output)
+    {
+        if (output.SnowTotal > 0) return true;
+        return (plain.White > 0 && pool.Snow(ManaColor.White) > 0 && output.White > 0)
+            || (plain.Blue > 0 && pool.Snow(ManaColor.Blue) > 0 && output.Blue > 0)
+            || (plain.Black > 0 && pool.Snow(ManaColor.Black) > 0 && output.Black > 0)
+            || (plain.Red > 0 && pool.Snow(ManaColor.Red) > 0 && output.Red > 0)
+            || (plain.Green > 0 && pool.Snow(ManaColor.Green) > 0 && output.Green > 0)
+            || (plain.Colorless > 0 && pool.Snow(ManaColor.Colorless) > 0 && output.Colorless > 0);
     }
 
     /// <summary>#3885 — whether auto-pay pays <paramref name="cost"/> with no
@@ -276,7 +298,7 @@ public sealed partial class ManaPaymentResolver
     /// </summary>
     public static ManaPaymentProblem PhyrexianChoiceNeeded(ManaCost cost, IReadOnlyList<ManaColor> namedLife)
     {
-        var pips = string.Concat(cost.PhyrexianPips.Select(c => "{" + Letter(c) + "/P}"));
+        var pips = string.Concat(cost.PhyrexianSymbols());
         var named = namedLife.Count == 0 ? "no pip" : string.Concat(namedLife.Select(c => "{" + Letter(c) + "/P}"));
         return new(ManaPaymentProblemKind.NeedsChoice, Array.Empty<ICard>(),
             $"Your mana cannot pay {pips} of {cost.ToBraceString()} with {named} paid with life. Name the Phyrexian pips to pay with 2 life each (PhyrexianLifePips) and the sources for the rest, or cancel (CR 107.4f, 601.2b).");

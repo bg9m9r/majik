@@ -445,7 +445,8 @@ public static class OracleActivatedAbilityBinder
     private const string SacrificeTypedToken =
         @"Sacrifice (?:an?|another) [A-Za-z]+(?: creature)?(?: or [A-Za-z]+)?";
 
-    private const string ManaRunToken = @"(?:\{(?:\d+|[WUBRGC]|[WUBRG2]/[WUBRG])\})+";
+    // CR 107.4 — {S} (107.4h) and the Phyrexian symbols, hybrid ones too (107.4f).
+    private const string ManaRunToken = @"(?:\{(?:\d+|[WUBRGCS]|[WUBRG2]/[WUBRG]|[WUBRG](?:/[WUBRG])?/P)\})+";
 
     private const string CostToken =
         @"(?:\{T\}|" + ManaRunToken + "|" + RemoveCountersToken
@@ -1138,7 +1139,7 @@ public static class OracleActivatedAbilityBinder
 
     // "{2}{G}: Adapt 2." / "{2}{G}{W}: Populate." / "{1}{G}{W}, {T}: Populate."
     private static readonly Regex KeywordActionAbilityRegex = new(
-        @"^(?<cost>(?:\{[0-9WUBRGC]+\})+(?:, \{T\})?): (?:Adapt (?<n>[1-9]\d?)|Populate)\.$",
+        @"^(?<cost>(?:\{[0-9WUBRGCS]+\})+(?:, \{T\})?): (?:Adapt (?<n>[1-9]\d?)|Populate)\.$",
         RegexOptions.CultureInvariant);
 
     // Trailing parenthetical reminder text on an oracle line, e.g.

@@ -96,14 +96,16 @@ public sealed class SiegeBattlesTests
         await game.EnterAsync(game.Alice, siege);
         CountersService.RemoveAll(siege, CounterType.Defense);
         game.CheckStateBasedActions();
-        game.Services.Triggers.PendingCount.Should().Be(1);
+        // Its enters trigger and its defeat trigger (CR 310.11b).
+        game.Services.Triggers.PendingCount.Should().Be(2);
         siege.Zone.Should().Be(ZoneType.Battlefield);
         game.Services.Triggers.PutPendingTriggersOnStack(game.Alice);
         game.CheckStateBasedActions();
-        game.Services.Stack.Count.Should().Be(1);
+        game.Services.Stack.Count.Should().Be(2);
         siege.Zone.Should().Be(ZoneType.Battlefield);
+        game.Script(game.Alice).QueueYesNo(false);
         await game.ResolveAsync();
-        siege.Zone.Should().Be(ZoneType.Graveyard);
+        siege.Zone.Should().Be(ZoneType.Exile);
     }
 
     [Fact]
@@ -237,8 +239,13 @@ public sealed class SiegeBattlesTests
     {
         using var game = new TestGame();
         var siege = (Battle)await game.EnterAsync(game.Alice, Gobakhan);
-        siege.AddCardType(CardType.Creature);
-        siege.SetPrintedPowerToughness(1, 1);
+        using (game.Game.EnterScope())
+        {
+            game.Services.Effects.Register(Majik.Core.Effects.TypeEffects.Animation(siege, []));
+            game.Services.Effects.Register(Majik.Core.Effects.PtEffects.AnimatedBasePt(siege, 1, 1));
+        }
+        siege.IsEffectivelyCreature().Should().BeTrue();
+        siege.IsBattle.Should().BeTrue();
         siege.ClearSummoningSickness();
         var attacker = game.Place(game.Bob, new Creature("Attacker", "", 1, 1));
 

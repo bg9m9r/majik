@@ -170,6 +170,10 @@ public sealed class PermanentState
     /// (CR 400.7).</summary>
     internal IReadOnlyList<Majik.Core.Effects.GrantedTrigger> GrantedTriggers { get; set; } = [];
 
+    /// <summary>CR 603.10a, 613.1f — the abilities on the card that it did not have as it left the
+    /// battlefield; null for none. Set as it leaves.</summary>
+    internal IReadOnlySet<Majik.Core.Abilities.IAbility>? LostAbilities { get; set; }
+
     /// <summary>CR 603.10a / 712.8a — a transforming permanent left the
     /// battlefield back face up. Set as it leaves.</summary>
     internal bool LeftWithBackFaceUp { get; set; }
@@ -189,6 +193,7 @@ public sealed class PermanentState
         copy.AttachmentList = new();
         // Ability objects of the live game's triggers: a copy of the game keeps none.
         copy.GrantedTriggers = [];
+        copy.LostAbilities = null;
         return copy;
     }
 

@@ -27,6 +27,9 @@ internal static class ManaUnitSelection
         ManaColor.Colorless, ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green,
     ];
 
+    private static readonly (ManaColor Type, bool Snow)[] Classes =
+        Types.SelectMany(type => new[] { (type, true), (type, false) }).ToArray();
+
     /// <summary>How a permitted unit ranks for one spend; the lower is spent first.</summary>
     private enum Rank
     {
@@ -61,46 +64,54 @@ internal static class ManaUnitSelection
 
         // Hold back what the cost does not need, the least wanted first: mana
         // whose rider would be wasted, then mana that would be kept anyway,
-        // then flexible mana, then restricted mana.
+        // then flexible mana, then restricted mana. Snow mana and other mana
+        // of a type are held back apart (CR 107.4h), snow mana first.
         var free = offered;
-        foreach (var type in Types) HoldBack(type, Count(type, Rank.Unwanted));
-        foreach (var type in Types) HoldBack(type, Count(type, Rank.Lasting));
-        UseFirst(type => Count(type, Rank.Wanted) + Count(type, Rank.Restricted));
-        UseFirst(type => Count(type, Rank.Wanted));
+        foreach (var (type, snow) in Classes) HoldBack(type, snow, Count(type, snow, Rank.Unwanted));
+        foreach (var (type, snow) in Classes) HoldBack(type, snow, Count(type, snow, Rank.Lasting));
+        UseFirst((type, snow) => Count(type, snow, Rank.Wanted) + Count(type, snow, Rank.Restricted));
+        UseFirst((type, snow) => Count(type, snow, Rank.Wanted));
 
         var rest = free.Pay(cost).NewPool;
         var spent = new List<ManaUnit>();
         foreach (var type in Types)
         {
-            var count = free[type] - rest[type];
-            if (count <= 0) continue;
-            spent.AddRange(ranked.Where(r => r.Unit.Color == type).OrderBy(r => r.Rank).Take(count).Select(r => r.Unit));
+            foreach (var snow in new[] { false, true })
+            {
+                var count = Of(free, type, snow) - Of(rest, type, snow);
+                if (count <= 0) continue;
+                spent.AddRange(ranked.Where(r => r.Unit.Color == type && r.Unit.Snow == snow)
+                    .OrderBy(r => r.Rank).Take(count).Select(r => r.Unit));
+            }
         }
         return spent;
 
-        int Count(ManaColor type, Rank rank)
+        static int Of(ManaCounts counts, ManaColor type, bool snow) =>
+            snow ? counts.Snow(type) : counts[type] - counts.Snow(type);
+
+        int Count(ManaColor type, bool snow, Rank rank)
         {
             var n = 0;
             foreach (var r in ranked)
             {
-                if (r.Rank == rank && r.Unit.Color == type) n++;
+                if (r.Rank == rank && r.Unit.Color == type && r.Unit.Snow == snow) n++;
             }
             return n;
         }
 
         // Keep only the first-choice units of each type free, as far as the
         // cost can still be paid.
-        void UseFirst(Func<ManaColor, int> first)
+        void UseFirst(Func<ManaColor, bool, int> first)
         {
-            if (Types.Sum(first) == 0) return;
-            foreach (var type in Types) HoldBack(type, free[type] - first(type));
+            if (Classes.Sum(c => first(c.Type, c.Snow)) == 0) return;
+            foreach (var (type, snow) in Classes) HoldBack(type, snow, Of(free, type, snow) - first(type, snow));
         }
 
-        void HoldBack(ManaColor type, int atMost)
+        void HoldBack(ManaColor type, bool snow, int atMost)
         {
-            for (var held = 0; held < atMost && free[type] > 0; held++)
+            for (var held = 0; held < atMost && Of(free, type, snow) > 0; held++)
             {
-                var without = free.Without(type, 1);
+                var without = snow ? free.WithoutOneSnow(type) : free.Without(type, 1);
                 if (!without.CanPay(cost)) return;
                 free = without;
             }

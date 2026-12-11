@@ -50,6 +50,9 @@ public static class CardColors
             if (h.Color2 != ManaColor.Generic) set.Add(h.Color2);
         }
         foreach (var p in cost.PhyrexianPips) set.Add(p);
+        // CR 107.4f — a hybrid Phyrexian symbol is both of its colours.
+        foreach (var p in cost.PhyrexianPartners)
+            if (p != ManaColor.Generic) set.Add(p);
         return set;
     }
 

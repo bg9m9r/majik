@@ -116,7 +116,7 @@ public static partial class BotDecisionCodec
                     { Output = a.Output }).ToList(),
                 plan.Assignments.Select(a => new RecordedUnit(
                     Majik.Core.Payments.CostSymbol.Of(a.Unit.Color).ToString(), a.Unit.Source.CardId, a.Unit.Source.Incarnation,
-                    a.Unit.Restriction is not null, a.Unit.Rider is not null, a.Pays.ToString())).ToList(),
+                    a.Unit.Restriction is not null, a.Unit.Rider is not null, a.Pays.ToString()) { Snow = a.Unit.Snow }).ToList(),
                 plan.LifePips.Select(c => c.ToString()).ToList()));
     }
 
@@ -234,9 +234,11 @@ public static partial class BotDecisionCodec
         var assignments = recorded.Units.Select(u =>
         {
             var reference = new Majik.Core.Cards.ObjectRef(u.SourceId, u.Incarnation);
-            var unit = candidates.FirstOrDefault(c =>
+            // Snow only prefers: an older log did not record it.
+            var unit = candidates.Where(c =>
                     Majik.Core.Payments.CostSymbol.Of(c.Color).ToString() == u.Mana && c.Source == reference
                     && (c.Restriction is not null) == u.Restricted && (c.Rider is not null) == u.Rider)
+                .OrderByDescending(c => c.Snow == u.Snow).FirstOrDefault()
                 ?? throw Missing($"a unit of {u.Mana} from {u.SourceId}", "mana the payment could spend");
             if (!Majik.Core.Payments.CostSymbol.TryParse(u.Pays, out var pays)) throw Missing($"the symbol {u.Pays}", "cost symbols");
             return new Majik.Core.Payments.UnitAssignment(unit, pays);

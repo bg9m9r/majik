@@ -81,6 +81,7 @@ public sealed class TapForManaLinesInAGameTests
         var row = EmbeddedCardRepository.Shared.GetByName(name)!;
         var printed = Family.LinesOf(name).SelectMany(Options).ToList();
         printed.Should().OnlyHaveUniqueItems($"{name} prints each choice once");
+        var snow = IsSnow(row);
 
         foreach (var option in printed)
         {
@@ -96,7 +97,7 @@ public sealed class TapForManaLinesInAGameTests
             (await game.ActAsync(you, new PriorityAction.ActivateManaAbility(card, ability[0])))
                 .Should().BeTrue($"{name} taps for {option}");
 
-            you.ManaPool.Counts.Should().Be(ManaCounts.Of(mana), $"{name} adds exactly {option} (CR 605.1a, 106.4)");
+            you.ManaPool.Counts.Should().Be(ManaCounts.Of(mana, snow), $"{name} adds exactly {option} (CR 605.1a, 106.4)");
             card.IsTapped.Should().BeTrue("{T} is the cost (CR 107.5)");
             card.Zone.Should().Be(ZoneType.Battlefield);
             game.Services.Stack.GetAll().Where(o => o is not ITriggeredAbility)
@@ -109,7 +110,7 @@ public sealed class TapForManaLinesInAGameTests
             // drops such an activation without a word: the pool says so.
             foreach (var again in card.Abilities.OfType<IManaAbility>().ToList())
                 await game.ActAsync(you, new PriorityAction.ActivateManaAbility(card, again));
-            you.ManaPool.Counts.Should().Be(ManaCounts.Of(mana), $"{name} is tapped: no ability of it with {{T}} in its cost adds mana");
+            you.ManaPool.Counts.Should().Be(ManaCounts.Of(mana, snow), $"{name} is tapped: no ability of it with {{T}} in its cost adds mana");
         }
 
         // Nothing the card does not print: when every "{T}: Add" line of the
@@ -125,6 +126,10 @@ public sealed class TapForManaLinesInAGameTests
 
         await ACreatureThatJustArrived_CannotPay(row, variant);
     }
+
+    /// <summary>CR 107.4h — a snow permanent's mana is snow mana.</summary>
+    private static bool IsSnow(CardEntity row) => row.TypeLine.StartsWith("Snow ", StringComparison.Ordinal)
+        || row.TypeLine.Contains(" Snow ", StringComparison.Ordinal);
 
     /// <summary>CR 302.6 — a creature's {T} ability cannot be activated unless
     /// it has been under its controller's control since their most recent turn
@@ -150,7 +155,7 @@ public sealed class TapForManaLinesInAGameTests
         }
         else
         {
-            you.ManaPool.Counts.Should().Be(ManaCounts.Of(ability.ManaGenerated),
+            you.ManaPool.Counts.Should().Be(ManaCounts.Of(ability.ManaGenerated, IsSnow(row)),
                 $"{row.Name} pays {{T}} the turn it arrives ({(creature ? "haste, CR 702.10c" : "CR 302.6 is about creatures")})");
             card.IsTapped.Should().BeTrue();
         }

@@ -160,7 +160,7 @@ internal sealed class ManaAvailability
             _unrestrictedTaps ??= Sources.Select(s => s.Outputs(1)
                 .Where(a => a.TapsAsCost && !a.HasAdditionalCost && !a.CostSacrificesOrDiscards
                     && !ManaPaymentState.NeedsTracking(a) && ProjectedManaAbility.IsUnrestricted(a))
-                .Select(a => ManaCounts.Of(a.ManaGenerated)).Distinct().ToArray())
+                .Select(ProjectedManaAbility.CountsOf).Distinct().ToArray())
                 .Where(group => group.Length != 0).ToArray();
             if (cost.HybridResolutions().Any(plain =>
                     ManaPaymentResolver.SearchPayment(_unrestrictedTaps, pool, plain) != null))

@@ -20,15 +20,14 @@ internal abstract class TriggeredManaAbility(object source, Player controller, b
     internal SpendRestriction? SpendRestriction { get; } = restriction;
 
     internal bool Active => IsActiveFace()
-        && (ExpiresAtCleanup || Source is not ICard card || ActiveZones.Contains(card.Zone))
-        && (Source is not Permanent p || !(p.ActiveEffects?.HasLostPrintedAbilities(p) ?? p.IsFaceDown));
+        && (ExpiresAtCleanup || Source is not ICard card || ActiveZones.Contains(card.Zone));
 
     internal static bool AttachedLand(TriggeredManaAbility ability, ManaProduction production) =>
         ability.Source is Permanent aura && ReferenceEquals(aura.AttachedTo, production.Source)
         && production.Source is Permanent land && CurrentTypes.HasType(land, CardType.Land);
 
     internal static IReadOnlyList<ManaCost> OneOfProduced(ManaProduction production) =>
-        ManaUnit.Of(production.Mana, default, ManaDuration.Step, null, null)
+        ManaUnit.Of(production.Mana, default, ManaDuration.Step)
             .Select(u => u.Color).Distinct().Select(OneOfType).ToArray();
 
     internal static ManaCost OneOfType(ManaColor type) =>
@@ -86,5 +85,6 @@ internal sealed record ManaAddedEvent(Guid Player, ObjectRef Source, Guid? Contr
 internal sealed record ManaFiring(Player Controller, Player Recipient, Player Chooser, Card? Card, ObjectRef Source,
     IReadOnlyList<ManaCost> Options, SpendRestriction? Restriction, ManaDuration Duration, Func<bool>? Rider)
 {
-    internal IReadOnlyList<ManaUnit> Units(ManaCost output) => ManaUnit.Of(output, Source, Duration, Restriction, null);
+    internal IReadOnlyList<ManaUnit> Units(ManaCost output) =>
+        ManaUnit.Of(output, Source, Duration, Restriction, snow: ManaUnit.IsSnowSource(Card));
 }

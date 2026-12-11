@@ -130,6 +130,7 @@ internal static class CastCosts
     private static bool IsWithoutPaying(IAlternativeCost? proposed, ICard card) => proposed switch
     {
         CastFromExileAlternativeCost free => free.AlternativeManaCost.IsZero,
+        CastTransformedCost transformed => transformed.ConditionsHold(card, null!),
         RoomDoorCastCost { WithoutPayingManaCost: true } door => card is Card c && ReferenceEquals(c.PrintedDefinition, door.Print),
         SplitCardCastCost { WithoutPayingManaCost: true, Fused: false } split => IsHalfOf(split, card),
         AdventureAlternativeCost { WithoutPayingManaCost: true } adventure => IsAdventureOf(adventure, card),
@@ -188,17 +189,8 @@ internal static class CastCosts
             DiscardedThisTurnAlternativeCost discarded => concrete.PrintedDiscardedThisTurnCost is { } text
                 && discarded.AlternativeManaCost.Equals(ManaCost.Parse(text))
                 && game.TurnState?.DiscardsByPlayer(caster) > 0,
-            // CR 107.4f — the card's own Phyrexian symbols paid with life.
-            PhyrexianManaAlternativeCost phyrexian => IsPhyrexianPriceOf(concrete, phyrexian),
             _ => false,
         };
-    }
-
-    private static bool IsPhyrexianPriceOf(Card card, PhyrexianManaAlternativeCost proposed)
-    {
-        if (card.ManaCost?.Contains("/P", StringComparison.OrdinalIgnoreCase) != true) return false;
-        var own = PhyrexianManaAlternativeCost.ForPrintedCost(ManaCost.Parse(card.ManaCost));
-        return own.LifeCost == proposed.LifeCost && own.AlternativeManaCost.Equals(proposed.AlternativeManaCost);
     }
 
     // CR 118.8 — the optional additional costs a player may announce.

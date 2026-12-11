@@ -47,6 +47,10 @@ public enum CostSymbolKind
 
     /// <summary>{C} (CR 107.4c): only colorless mana pays it.</summary>
     Colorless,
+
+    /// <summary>{S} (CR 107.4h): only mana from a snow source pays it, of any
+    /// type.</summary>
+    Snow,
 }
 
 /// <summary>
@@ -57,7 +61,8 @@ public enum CostSymbolKind
 /// <param name="Kind">What it asks for.</param>
 /// <param name="Color">The colour of a <see cref="CostSymbolKind.Colored"/>
 /// symbol; <see cref="ManaColor.Generic"/> and <see cref="ManaColor.Colorless"/>
-/// for the other two kinds.</param>
+/// for <see cref="CostSymbolKind.Generic"/> and <see cref="CostSymbolKind.Colorless"/>,
+/// <see cref="ManaColor.Generic"/> for <see cref="CostSymbolKind.Snow"/>.</param>
 public readonly record struct CostSymbol(CostSymbolKind Kind, ManaColor Color)
 {
     /// <summary>One generic mana.</summary>
@@ -65,6 +70,9 @@ public readonly record struct CostSymbol(CostSymbolKind Kind, ManaColor Color)
 
     /// <summary>One {C}.</summary>
     public static CostSymbol Colorless => new(CostSymbolKind.Colorless, ManaColor.Colorless);
+
+    /// <summary>One {S}.</summary>
+    public static CostSymbol Snow => new(CostSymbolKind.Snow, ManaColor.Generic);
 
     /// <summary>One mana of <paramref name="color"/>.</summary>
     public static CostSymbol Of(ManaColor color) => color switch
@@ -75,7 +83,7 @@ public readonly record struct CostSymbol(CostSymbolKind Kind, ManaColor Color)
     };
 
     /// <summary>The symbol <paramref name="text"/> writes (<c>{W}</c>,
-    /// <c>{C}</c>, <c>{1}</c> for a generic mana); false when it is none.</summary>
+    /// <c>{C}</c>, <c>{S}</c>, <c>{1}</c> for a generic mana); false when it is none.</summary>
     public static bool TryParse(string? text, out CostSymbol symbol)
     {
         (symbol, var known) = text switch
@@ -86,16 +94,23 @@ public readonly record struct CostSymbol(CostSymbolKind Kind, ManaColor Color)
             "{R}" => (Of(ManaColor.Red), true),
             "{G}" => (Of(ManaColor.Green), true),
             "{C}" => (Colorless, true),
+            "{S}" => (Snow, true),
             "{1}" => (Generic, true),
             _ => (Generic, false),
         };
         return known;
     }
 
-    /// <summary>CR 107.4 — whether mana of <paramref name="type"/> pays this symbol.</summary>
+    /// <summary>CR 107.4 — whether <paramref name="unit"/> pays this symbol.</summary>
+    public bool IsPaidBy(ManaUnit unit) =>
+        Kind == CostSymbolKind.Snow ? unit.Snow : IsPaidBy(unit.Color);
+
+    /// <summary>CR 107.4 — whether mana of <paramref name="type"/> pays this
+    /// symbol, whatever made it: no type pays {S} (CR 107.4h).</summary>
     public bool IsPaidBy(ManaColor type) => Kind switch
     {
         CostSymbolKind.Generic => true,
+        CostSymbolKind.Snow => false,
         CostSymbolKind.Colorless => type == ManaColor.Colorless,
         _ => type == Color,
     };
@@ -104,6 +119,7 @@ public readonly record struct CostSymbol(CostSymbolKind Kind, ManaColor Color)
     {
         CostSymbolKind.Generic => "{1}",
         CostSymbolKind.Colorless => "{C}",
+        CostSymbolKind.Snow => "{S}",
         _ => "{" + Color switch
         {
             ManaColor.White => "W", ManaColor.Blue => "U", ManaColor.Black => "B",

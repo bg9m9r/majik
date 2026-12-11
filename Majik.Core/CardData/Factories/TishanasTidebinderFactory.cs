@@ -1,6 +1,7 @@
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
+using Majik.Core.Effects;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
 using Majik.Core.Stack;
@@ -49,21 +50,11 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ConsignToMemoryFactory"/>'s permissive target-controller
 ///   gate.
 ///
+/// - A countered ability's artifact, creature or planeswalker loses all
+///   abilities for as long as this creature remains on the battlefield
+///   (<see cref="AbilityEffects.LoseAllWhileRemains"/>, CR 613.1f).
+///
 /// ## Deferred (v1 gaps)
-/// - <b>Persistent ability-loss tied to LTB</b>: "If an ability of an
-///   artifact, creature, or planeswalker is countered this way, that
-///   permanent loses all abilities for as long as this creature remains
-///   on the battlefield." This is a permanent-scoped ability-removing
-///   continuous effect anchored to Tidebinder's lifetime on the
-///   battlefield (Layer 6 — CR 613.6). The engine's existing
-///   <see cref="AbilityEffects.LoseAll"/> is creature-scoped and battlefield-
-///   gated; broadening it to any permanent type (artifact / creature /
-///   planeswalker) plus an LTB-anchored expiry requires a new continuous-
-///   effect shape (or a generalised LTB-expiry hook on
-///   <see cref="AbilityEffects.LoseAll"/>). Same queue as Pithing Needle's
-///   permanent-scoped name suppression: v1 ships the counter; the
-///   ability-loss rider is documented as a follow-up so the engine has a
-///   clean unit of work when the continuous-effect primitive lands.
 /// - <b>Spell target</b>: the user spec hinted at countering "noncreature,
 ///   nonland spell an opponent controls"; that is NOT in Tidebinder's
 ///   printed oracle (Scryfall, LCI). The factory rejects spell targets at
@@ -113,6 +104,7 @@ public static class TishanasTidebinderFactory
         // triggered ability ("up to one" — MinTargets = 0).
         // ----------------------------------------------------------------
         TriggeredAbility? etbTrigger = null;
+        Permanent abilitySource = card;
 
         var etbEffect = Effect.WithContext(
             $"{CardName} — counter up to one target activated or triggered ability",
@@ -131,6 +123,7 @@ public static class TishanasTidebinderFactory
                 }
 
                 var raw = chosen[0][0];
+                var itsObject = Majik.Core.Stack.StackEntry.SourceObjectOf(raw);
 
                 // CR 608.2b — recheck legality at resolution.
                 // Legal targets: activated or triggered ability still on
@@ -139,15 +132,17 @@ public static class TishanasTidebinderFactory
                 // satisfied structurally.
                 switch (Majik.Core.Stack.StackEntry.Unwrap(raw))
                 {
-                    case ITriggeredAbility:
+                    case ITriggeredAbility triggered:
                         if (!stackInPlay.Contains((Majik.Core.Stack.IStackObject)raw)) return;
                         OracleSpellBinder.RemoveFromStack(stackInPlay, (Majik.Core.Stack.IStackObject)raw);
                         // CR 701.5b — countered ability ceases to exist.
+                        StripItsPermanent(rc, abilitySource, triggered.Source, itsObject);
                         return;
 
-                    case IActivatedAbility:
+                    case IActivatedAbility activated:
                         if (!stackInPlay.Contains((Majik.Core.Stack.IStackObject)raw)) return;
                         OracleSpellBinder.RemoveFromStack(stackInPlay, (Majik.Core.Stack.IStackObject)raw);
+                        StripItsPermanent(rc, abilitySource, activated.Source, itsObject);
                         return;
 
                     // Any other shape (spell, off-stack object) is
@@ -172,5 +167,17 @@ public static class TishanasTidebinderFactory
         card.AddAbility(etbTrigger);
 
         return card;
+    }
+
+    // "If an ability of an artifact, creature, or planeswalker is countered this way, that permanent loses
+    // all abilities for as long as this creature remains on the battlefield" (CR 611.2b: if this creature
+    // has left already, there is no effect). A permanent that left and came back is another one (CR 400.7).
+    private static void StripItsPermanent(ResolutionContext rc, Permanent tidebinder, object? source, ObjectRef? itsObject)
+    {
+        if (source is not Permanent permanent || !ResolutionContext.IsStillThatPermanent(permanent, itsObject)
+            || tidebinder.Zone != ZoneType.Battlefield || !rc.SourceIsStillThatPermanent(tidebinder)
+            || !(CurrentTypes.HasType(permanent, CardType.Artifact) || CurrentTypes.HasType(permanent, CardType.Creature)
+                || CurrentTypes.HasType(permanent, CardType.Planeswalker))) return;
+        permanent.ActiveEffects?.Register(AbilityEffects.LoseAllWhileRemains(permanent, tidebinder));
     }
 }

@@ -168,6 +168,16 @@ internal static class CastOptions
         }
     }
 
+    /// <summary>CR 712.11a — the one way to cast <paramref name="card"/> transformed: its back
+    /// face, if it is a transforming double-faced card.</summary>
+    internal static IEnumerable<CastOption> Transformed(ICard card)
+    {
+        if (card is not Card { PrintedDefinition: { Layout: Definitions.Layout.Transform, Faces.Count: 2 } print }) yield break;
+        var way = new CastTransformedCost(print);
+        yield return new CastOption("cast-transformed", card, card.Zone, AlternativeKind, way.AlternativeManaCost,
+            way.Description, way, Additional: null);
+    }
+
     /// <summary>
     /// CR 601.3 — the casts an effect permits from outside the hand
     /// (<see cref="PlayPermissions.Casts"/>): the top of the library, a

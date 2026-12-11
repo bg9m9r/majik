@@ -56,6 +56,44 @@ public sealed class BotLifePaymentTests
         Majik.Core.Players.Agents.BotLifePolicy.Refuses(action, self).Should().Be(refuses);
     }
 
+    /// <summary>CR 107.4f, 602.2b (#5452) — an activation's Phyrexian pip costs
+    /// the bot life only when its mana can't pay it.</summary>
+    [Theory]
+    [InlineData(20, false, false)]
+    [InlineData(2, false, true)]  // its last 2 life
+    [InlineData(2, true, false)]  // the Mountain pays
+    public void APhyrexianActivation_IsRefused_OnlyWhenTheLifeItNeedsIsLethal(int life, bool mountain, bool refuses)
+    {
+        using var game = new TestGame(alice: new(Life: life));
+        var eater = game.Place(game.Alice, "Immolating Souleater");
+        if (mountain) game.Place(game.Alice, "Mountain");
+        var ability = eater.Abilities.OfType<Majik.Core.Abilities.ActivatedAbility>().Single();
+
+        BotLifePolicy.Refuses(new PriorityAction.ActivateAbility(ability, Array.Empty<object>()), game.Alice)
+            .Should().Be(refuses);
+    }
+
+    /// <summary>CR 107.4h (#5451) — the bot pays {S} from its snow land and the
+    /// generic part from the other.</summary>
+    [Theory]
+    [InlineData("Snow-Covered Forest", "Forest")]
+    [InlineData("Forest", "Snow-Covered Forest")]
+    public async Task TheBot_PaysSnowFromItsSnowSource(string first, string second)
+    {
+        using var game = new TestGame();
+        game.Place(game.Alice, first);
+        game.Place(game.Alice, second);
+        var request = TestPayments.Request(game.Alice, "{1}{S}");
+        var bot = new HeuristicBotAgent();
+        var context = new Majik.Core.Game.GameContext(game.Alice, game.Players.ToList(), game.Alice, 1,
+            Majik.Core.StateMachine.StepStateType.PreCombatMain, game.Services.Stack);
+
+        var answer = await bot.ChoosePaymentAsync(context, request);
+
+        request.Check(answer).Should().BeNull("the bot's payment pays");
+        answer.Plan!.Assignments.Single(a => a.Pays == Majik.Core.Payments.CostSymbol.Snow).Unit.Snow.Should().BeTrue();
+    }
+
     private static Majik.Core.Cards.Land Basic(Player p, string name)
     {
         return (Majik.Core.Cards.Land)p.Game!.Place(p, p.Game.CreateCard(p, name), ZoneType.Battlefield);

@@ -87,10 +87,11 @@ public class ManaAbilityActivator
     {
         var choices = selections is null ? null : new Queue<ManaSelection>(selections);
         var source = ManaUnit.SourceOf(ability);
+        var snow = ManaUnit.IsSnowSource(ability);
         var produced = ability.ActivateWithPayment(activationPayment);
         if (player.Game is { } game)
             await game.Services.Triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
-        var (mana, firings) = Deposit(ability, player, eventBus, null, choices, source, produced);
+        var (mana, firings) = Deposit(ability, player, eventBus, null, choices, source, snow, produced);
         await TriggeredMana.ResolveAsync(firings, choices, view, ct, player, retain).ConfigureAwait(false);
         return mana;
     }
@@ -102,18 +103,19 @@ public class ManaAbilityActivator
         // A sacrifice cost moves the source to a new zone object. The unit
         // belongs to the object whose ability was activated (CR 106.3, 400.7).
         var source = ManaUnit.SourceOf(ability);
-        return Deposit(ability, player, eventBus, triggers, choices, source, ability.ActivateWithPayment(activationPayment));
+        var snow = ManaUnit.IsSnowSource(ability);
+        return Deposit(ability, player, eventBus, triggers, choices, source, snow, ability.ActivateWithPayment(activationPayment));
     }
 
     private static (ManaCost Mana, IReadOnlyList<ManaFiring> Firings) Deposit(
         IManaAbility ability, Player player, IEventBus? eventBus, TriggerManager? triggers,
-        Queue<ManaSelection>? choices, Cards.ObjectRef source, ManaCost produced)
+        Queue<ManaSelection>? choices, Cards.ObjectRef source, bool snow, ManaCost produced)
     {
         var mana = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, produced);
         var orders = ManaEventGraph.Outcomes(player, ability.Source, mana);
         var order = ManaEventGraph.ChooseOrder(player, orders, choices, source, false);
         mana = ManaEventGraph.Commit(player, ability.Source, orders[order]);
-        player.DepositMana(mana, source, ManaDuration.Step, ability.SpendRestriction, ability.Rider);
+        player.DepositMana(mana, source, ManaDuration.Step, ability.SpendRestriction, ability.Rider, snow);
         var firings = TriggeredMana.ForProduction(ability, player, mana, triggers);
         eventBus?.Publish(new ManaAbilityActivatedEvent(ability, player, mana));
         return (mana, firings);
@@ -124,7 +126,8 @@ public class ManaAbilityActivator
     /// activation takes back (CR 732.1).</summary>
     internal static IReadOnlyList<Majik.Core.Mana.ManaUnit> UnitsOf(IManaAbility ability, ManaCost produced)
     {
-        return ManaUnit.Of(produced, ManaUnit.SourceOf(ability), ManaDuration.Step, ability.SpendRestriction, ability.Rider);
+        return ManaUnit.Of(produced, ManaUnit.SourceOf(ability), ManaDuration.Step, ability.SpendRestriction, ability.Rider,
+            ManaUnit.IsSnowSource(ability));
     }
 
     /// <summary>

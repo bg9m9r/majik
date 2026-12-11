@@ -247,7 +247,7 @@ public static class CopyEffects
 
         // "AttacksThisCombat" represents an instruction for this combat, outside the copiable values.
         var granted = source.ActiveEffects?.GrantedAbilityObjects(source);
-        var keywords = source.Abilities.OfType<KeywordAbility>()
+        var keywords = source.AbilitiesOnUpFace.OfType<KeywordAbility>()
             .Where(k => k.Keyword != "AttacksThisCombat" && granted?.Contains(k) != true).ToList();
         var numbers = source.PrintedPowerToughness;
         var faces = SelectedFaces.Physical(source);
@@ -255,7 +255,8 @@ public static class CopyEffects
         {
             Name = source.Name,
             // A copy of a back face has no mana cost: mana value 0 (CR 202.3b).
-            ManaCost = source.UpBackFace is null ? source.ManaCost : "",
+            ManaCost = source.UpBackFace is not null
+                || faces is { Selection: FaceSelection.Back, Definition.Layout: Layout.Transform } ? "" : source.ManaCost,
             Colors = CardColors.GetColors(source).ToImmutableHashSet(),
             Types = source.PrintedCardTypes.ToImmutableHashSet(),
             Subtypes = source.PrintedSubtypes.ToImmutableHashSet(),
@@ -335,7 +336,7 @@ public static class CopyEffects
         var current = source.ActiveEffects is { } service ? CopyGifts.Latest(service, source) : null;
         var fromCopy = current?.Copy?.Abilities;
         var granted = fromCopy is null ? source.ActiveEffects?.GrantedAbilityObjects(source) : null;
-        return (fromCopy ?? source.Abilities)
+        return (fromCopy ?? source.AbilitiesOnUpFace)
             .Where(a => granted?.Contains(a) != true)
             .Where(a => a is not KeywordAbility)
             .ToList();

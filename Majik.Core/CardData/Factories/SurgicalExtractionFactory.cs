@@ -20,9 +20,9 @@ namespace Majik.Core.CardData.Factories;
 ///    player shuffles."
 ///
 /// ## Implemented (v1)
-/// - Instant card shape ({B/P} printed; engine treats the printed cost
-///   as <c>{B}</c> — paying mana — and exposes
-///   <see cref="PhyrexianAlternativeCost"/> for the 2-life alternative).
+/// - Instant card shape, printed cost {B/P}.
+/// - Phyrexian mana (CR 107.4f): each {B/P} is paid with its colour or 2 life, the
+///   player's choice as for any cost.
 /// - <see cref="BuildDefinition"/> wires the resolve effect:
 ///   * Validates that the chosen target is in a graveyard and is NOT a
 ///     basic land card (CR 601.2c — illegal targets prevent the cast).
@@ -32,18 +32,6 @@ namespace Majik.Core.CardData.Factories;
 /// - Card-name match is case-insensitive whitespace-insensitive
 ///   <see cref="StringComparison.OrdinalIgnoreCase"/>; the target itself
 ///   is included in the exile sweep (it shares its own name).
-/// - <see cref="PhyrexianAlternativeCost"/> static returns a freshly-built
-///   <see cref="Majik.Core.Costs.PhyrexianManaAlternativeCost"/> for
-///   callers (cast dispatcher / tests) that want to pay 2 life.
-///
-/// ## Deferred (v1 gaps)
-/// - Bot probe / heuristics for choosing between mana payment and life
-///   payment — the engine currently relies on the caller to pass the
-///   alternative cost explicitly.
-/// - Sub-pip selectivity (paying 1 mana + 1 phyrexian-as-life on multi-
-///   pip costs): n/a for Surgical (single pip), but
-///   <see cref="Majik.Core.Costs.PhyrexianManaAlternativeCost"/> only
-///   models "pay every pip with life", not per-pip mixing.
 /// </summary>
 [CardName("Surgical Extraction")]
 public static class SurgicalExtractionFactory
@@ -53,8 +41,7 @@ public static class SurgicalExtractionFactory
     /// <summary>
     /// The printed mana cost, Phyrexian pips kept (CR 107.4f): each is paid with
     /// mana of its colour or 2 life when the spell is cast (ManaPaymentResolver,
-    /// #3885). <see cref="PhyrexianAlternativeCost"/> is the all-life payment
-    /// as a separate cost, used only by unit tests.
+    /// #3885).
     /// </summary>
     public const string PrintedManaCost = "{B/P}";
 
@@ -184,16 +171,6 @@ public static class SurgicalExtractionFactory
                         }),
                 };
             });
-
-    /// <summary>
-    /// Build the phyrexian alternative cost (2 life instead of {B}) for a
-    /// just-created Surgical Extraction instance. Caller passes this to
-    /// <c>SpellCastFlow.CastAsync(..., alternativeCost: ...)</c>.
-    /// </summary>
-    public static Majik.Core.Costs.PhyrexianManaAlternativeCost
-        PhyrexianAlternativeCost() =>
-        Majik.Core.Costs.PhyrexianManaAlternativeCost.ForPrintedCost(
-            Majik.Core.ValueObjects.ManaCost.Parse("{B/P}"));
 
     private static bool IsBasicLand(ICard card) =>
         card.HasType(CardType.Land) && card.HasSupertype(CardSupertype.Basic);

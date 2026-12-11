@@ -21,6 +21,48 @@ namespace Majik.Core.Api.Tests;
 public partial class FactorySpellsInAGameTests
 {
     [Fact]
+    public async Task APhyrexianActivation_AsksWithThePromptSpellsUse_AndLifeMayBeChosen()
+    {
+        var alice = new Seat { Battlefield = ["Immolating Souleater"], Lands = [CardSubtype.Mountain], PhyrexianLifePips = [0] };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var mountain = (Permanent)t.Alice.Zones.Battlefield.GetCards().First(c => c.Name == "Mountain");
+        var views = new List<Majik.Core.Api.Dtos.ManaPaymentViewDto>();
+        t.Observe = p => { if (p.ManaPayment is { } m && p.PlayerId == t.Alice.Id) lock (views) views.Add(m); };
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Immolating Souleater", () => true) { From = ZoneType.Battlefield, Activate = true });
+
+        views.Should().NotBeEmpty();
+        views[0].PhyrexianPips.Should().Equal(["{R/P}"]);
+        t.Alice.LifeTotal.Should().Be(18, "the player chose life over the Mountain (CR 107.4f, 602.2b)");
+        mountain.IsTapped.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task ASnowActivation_TellsTheClientWhichManaIsSnow()
+    {
+        var alice = new Seat { Battlefield = ["Chilling Shade", "Snow-Covered Swamp", "Swamp"], AutoPay = true };
+        var bob = new Seat();
+        var t = Build(alice, bob);
+        var snow = (Permanent)t.Find(t.Alice, "Snow-Covered Swamp", ZoneType.Battlefield)!;
+        var views = new List<Majik.Core.Api.Dtos.ManaPaymentViewDto>();
+        t.Observe = p => { if (p.ManaPayment is { } m && p.PlayerId == t.Alice.Id) lock (views) views.Add(m); };
+
+        await Play(t, alice, bob, 1, 0,
+            new Step(true, "Chilling Shade", () => true) { From = ZoneType.Battlefield, Activate = true });
+
+        snow.IsTapped.Should().BeTrue("only the snow Swamp pays {S}");
+        ((Permanent)t.Find(t.Alice, "Swamp", ZoneType.Battlefield)!).IsTapped.Should().BeFalse();
+        views.Should().NotBeEmpty();
+        foreach (var view in views)
+        {
+            view.TotalCost.Should().Be("{S}");
+            view.Units.Should().Contain(u => u.Snow);
+        }
+    }
+
+    [Fact]
     public async Task Dismember_FromOneMountain_PaysBothPhyrexianPipsWithLife()
     {
         var alice = new Seat { Hand = ["Dismember"], Lands = [CardSubtype.Mountain], PhyrexianLifePips = [0, 1] };

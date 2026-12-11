@@ -101,6 +101,11 @@ public class TriggerManager
 
     public int PendingCount => _pending.Count;
 
+    /// <summary>The Siege defeat abilities of <paramref name="source"/> still waiting for the
+    /// stack, for a copy of its game.</summary>
+    internal void CarryWaitingDefeatsFrom(TriggerManager source, Func<TriggeredAbility, TriggeredAbility> rebind) =>
+        _pending.AddRange(source._pending.Where(Services.SiegeDefeat.Is).Select(waiting => rebind((TriggeredAbility)waiting)));
+
     // CR 704.5v, 714.4. Pending firings count before they are placed on the stack.
     internal bool HasUnresolvedAbility(ObjectRef source, Func<TriggeredAbility, bool>? filter = null)
     {
@@ -441,6 +446,9 @@ public class TriggerManager
             snapshot = WithLookBack(snapshot, left);
         if (batch is not null && theMove is not null)
             snapshot = batch.Seeing(snapshot, theMove, gameEvent is PermanentSacrificedEvent);
+        // CR 310.11b — a Siege's intrinsic ability comes with its subtype, not with a registration.
+        if (gameEvent is CountersRemovedEvent removal && Services.SiegeDefeat.For(removal) is { } defeat)
+            snapshot = [.. snapshot, defeat];
         var anotherTriggering = gameEvent as TriggeredAbilityTriggeredEvent;
         if (anotherTriggering is not null && ++_triggeringDepth > MaxTriggeringDepth)
         {

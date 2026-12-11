@@ -75,7 +75,6 @@ public static class PrintedStructure
     /// shrinks: a card that no longer differs must leave it.</summary>
     public static readonly IReadOnlyDictionary<string, string> KnownDifferences = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["Invasion of Alara // Awaken the Maelstrom"] = "#5506 the back spell's all-colors ability is pending the transformed cast path",
         ["The Aetherspark"] = ShellItem,
         ["Unlicensed Hearse"] = ShellItem,
     };
