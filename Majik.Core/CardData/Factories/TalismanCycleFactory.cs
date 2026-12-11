@@ -188,7 +188,7 @@ public static class TalismanCycleFactory
             source: talisman,
             controller: controller,
             manaGenerated: mana,
-            canActivateCheck: () => !talisman.IsTapped,
+            canActivateCheck: ManaRead.Cost(() => !talisman.IsTapped),
             additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
     }
 }

@@ -86,8 +86,8 @@ public static class BloomTenderFactory
         card.AddAbility(new ManaAbility(
             source: card,
             controller: owner,
-            manaGenerator: () => BuildVividMana(abilitySource.Controller ?? owner),
-            canActivateCheck: () => !abilitySource.IsTapped));
+            manaGenerator: ManaRead.Battlefield(abilitySource, BuildVividMana),
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         return card;
     }
@@ -103,8 +103,13 @@ public static class BloomTenderFactory
     {
         ArgumentNullException.ThrowIfNull(controller);
 
+        return BuildVividMana(controller.Zones.Battlefield.GetCards());
+    }
+
+    private static ManaCost BuildVividMana(IEnumerable<ICard> cards)
+    {
         var colors = new HashSet<ManaColor>();
-        foreach (var permanent in controller.Zones.Battlefield.GetCards().OfType<Permanent>())
+        foreach (var permanent in cards.OfType<Permanent>())
         {
             foreach (var color in permanent.GetEffectiveColors())
             {

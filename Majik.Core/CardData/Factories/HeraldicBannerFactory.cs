@@ -108,8 +108,8 @@ public static class HeraldicBannerFactory
         artifact.AddAbility(new ManaAbility(
             source: artifact,
             controller: owner,
-            manaGenerator: () => choice.SinglePip(),
-            canActivateCheck: () => !abilitySource.IsTapped,
+            manaGenerator: ManaRead.FixedChoice(choice.SinglePip),
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped),
             printedManaGenerated: choice.SinglePip(),
             spendRestriction: null,
             livePreview: () => choice.SinglePip()));

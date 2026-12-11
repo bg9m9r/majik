@@ -15,8 +15,8 @@ namespace Majik.Core.Tests.CardData;
 ///
 /// Land. Oracle text:
 ///   "{T}: Add {C}.
-///    {T}: Add {W}. Activate only if you control a Plains.
-///    {T}: Add {U}. Activate only if you control an Island."
+///    {T}: Add {W}. Activate only if you control an Island.
+///    {T}: Add {U}. Activate only if you control a Plains."
 /// </summary>
 public class NimbusMazeTests
 {
@@ -91,7 +91,7 @@ public class NimbusMazeTests
     }
 
     [Fact]
-    public void NimbusMaze_WhiteManaAbility_CanActivate_OnlyWithControlledPlains()
+    public void NimbusMaze_WhiteManaAbility_CanActivate_OnlyWithControlledIsland()
     {
         var land = NimbusMazeFactory.Create(_alice);
         land.SetZone(ZoneType.Battlefield);
@@ -100,19 +100,19 @@ public class NimbusMazeTests
             .Single(m => m.ManaGenerated.White == 1);
 
         white.CanActivate().Should().BeFalse(
-            "no Plains under controller → gated off");
+            "no Island under controller → gated off");
 
-        // Add a Plains under Alice's control.
-        var plains = NamedCardFactory.Create("Plains", _alice);
-        plains.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(plains);
+        // Add an Island under Alice's control.
+        var island = NamedCardFactory.Create("Island", _alice);
+        island.SetZone(ZoneType.Battlefield);
+        _alice.Zones.Battlefield.AddCard(island);
 
         white.CanActivate().Should().BeTrue(
-            "Alice now controls a Plains → gate opens");
+            "Alice now controls an Island → gate opens");
     }
 
     [Fact]
-    public void NimbusMaze_BlueManaAbility_CanActivate_OnlyWithControlledIsland()
+    public void NimbusMaze_BlueManaAbility_CanActivate_OnlyWithControlledPlains()
     {
         var land = NimbusMazeFactory.Create(_alice);
         land.SetZone(ZoneType.Battlefield);
@@ -121,25 +121,25 @@ public class NimbusMazeTests
             .Single(m => m.ManaGenerated.Blue == 1);
 
         blue.CanActivate().Should().BeFalse(
-            "no Island under controller → gated off");
-
-        var island = NamedCardFactory.Create("Island", _alice);
-        island.SetZone(ZoneType.Battlefield);
-        _alice.Zones.Battlefield.AddCard(island);
-
-        blue.CanActivate().Should().BeTrue(
-            "Alice now controls an Island → gate opens");
-    }
-
-    [Fact]
-    public void NimbusMaze_WhiteAbility_GatedOff_WhenTapped_EvenWithPlains()
-    {
-        var land = NimbusMazeFactory.Create(_alice);
-        land.SetZone(ZoneType.Battlefield);
+            "no Plains under controller → gated off");
 
         var plains = NamedCardFactory.Create("Plains", _alice);
         plains.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(plains);
+
+        blue.CanActivate().Should().BeTrue(
+            "Alice now controls a Plains → gate opens");
+    }
+
+    [Fact]
+    public void NimbusMaze_WhiteAbility_GatedOff_WhenTapped_EvenWithIsland()
+    {
+        var land = NimbusMazeFactory.Create(_alice);
+        land.SetZone(ZoneType.Battlefield);
+
+        var island = NamedCardFactory.Create("Island", _alice);
+        island.SetZone(ZoneType.Battlefield);
+        _alice.Zones.Battlefield.AddCard(island);
 
         var white = land.Abilities.OfType<ManaAbility>()
             .Single(m => m.ManaGenerated.White == 1);
@@ -168,21 +168,21 @@ public class NimbusMazeTests
     }
 
     [Fact]
-    public void NimbusMaze_OpponentsPlains_DoNotOpenWhiteGate()
+    public void NimbusMaze_OpponentsIsland_DoNotOpenWhiteGate()
     {
         var bob = new Player("Bob", 20);
         var land = NimbusMazeFactory.Create(_alice);
         land.SetZone(ZoneType.Battlefield);
 
-        // Bob controls a Plains; Alice does not.
-        var bobPlains = NamedCardFactory.Create("Plains", bob);
-        bobPlains.SetZone(ZoneType.Battlefield);
-        bob.Zones.Battlefield.AddCard(bobPlains);
+        // Bob controls an Island; Alice does not.
+        var bobIsland = NamedCardFactory.Create("Island", bob);
+        bobIsland.SetZone(ZoneType.Battlefield);
+        bob.Zones.Battlefield.AddCard(bobIsland);
 
         var white = land.Abilities.OfType<ManaAbility>()
             .Single(m => m.ManaGenerated.White == 1);
 
         white.CanActivate().Should().BeFalse(
-            "Bob's Plains doesn't open Alice's Nimbus Maze gate (controller, not any player)");
+            "Bob's Island doesn't open Alice's Nimbus Maze gate (controller, not any player)");
     }
 }

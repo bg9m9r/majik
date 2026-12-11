@@ -2,10 +2,12 @@ using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
+using Majik.Core.CardData.Factories;
 using Majik.Core.Cards;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Rules;
+using Majik.Core.Tokens;
 using Majik.Core.ValueObjects;
 using Xunit;
 using Xunit.Abstractions;
@@ -42,12 +44,31 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
     };
 
     [Fact]
+    public void GeneratedManaTokensDeclareTheirActivationAndOutputReads()
+    {
+        using var game = new TestGame();
+        var tokens = PredefinedToken.All.Where(t => t.MakesMana)
+            .SelectMany(t => TokenFactory.CreatePredefined(t, game.Alice))
+            .Append(TokenFactory.CreateEldraziSpawn(game.Alice))
+            .Append(EldraziSkyspawnerFactory.CreateEldraziScionToken(game.Alice));
+        foreach (var token in tokens)
+        {
+            var abilities = token.Abilities.OfType<ManaAbility>();
+            abilities.Should().NotBeEmpty().And.OnlyContain(a => !a.HasOpaqueCondition && !a.HasOpaqueOutput,
+                "the payment transition must know what each mana ability of {0} reads", token.Name);
+        }
+    }
+
+    [Fact]
     public void EveryManaAbilityWithACostBeyondTapping_DeclaresIt_AsPrinted()
     {
         var undeclared = new SortedSet<string>(StringComparer.Ordinal);
         var misbound = new SortedSet<string>(StringComparer.Ordinal);
         var unbound = new SortedSet<string>(StringComparer.Ordinal);
         var inventory = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var reads = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+        var opaqueReads = new SortedSet<string>(StringComparer.Ordinal);
+        var callbackOnly = new SortedSet<string>(StringComparer.Ordinal);
         int lines = 0, unbuildable = 0, unparsed = 0;
 
         foreach (var entity in Repo.Search(null, implementedOnly: false, limit: int.MaxValue))
@@ -55,11 +76,9 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             if (RefreshedCards.IsRefused(entity)) continue;
             var text = entity.OracleText ?? "";
             var costed = CostedManaLine.Matches(text)
-                .Where(m => m.Groups["cost"].Value.Trim() != "{T}" && m.Groups["cost"].Value.Contains("{T}")
-                    || m.Groups["cost"].Value.Contains("Pay") || ManaSymbol.IsMatch(m.Groups["cost"].Value))
+                .Where(m => m.Groups["cost"].Value.Trim() != "{T}")
                 .Where(m => !m.Groups["cost"].Value.TrimStart().StartsWith('+') && !m.Groups["cost"].Value.TrimStart().StartsWith('−'))
                 .ToList();
-            if (costed.Count == 0) continue;
             lines += costed.Count;
 
             ICard card;
@@ -78,8 +97,24 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             }
             var abilities = card.Abilities.OfType<IManaAbility>().ToList();
 
-            foreach (var a in abilities.Where(a => a.HasAdditionalCost && a.ExtraCost is null && !a.CostSacrificesOrDiscards))
-                undeclared.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()}");
+            var allFaces = card is Card concrete ? concrete.AbilitiesOfEveryFace.OfType<IManaAbility>() : abilities;
+            foreach (var a in allFaces.OfType<ManaAbility>())
+            {
+                if (a.ConditionRead is { } gate) Record($"Condition / {gate.From}");
+                if (a.OutputRead is { } amount) Record($"Output / {amount.From}");
+                void Record(string key)
+                {
+                    if (!reads.TryGetValue(key, out var names)) reads.Add(key, names = new(StringComparer.Ordinal));
+                    names.Add(entity.Name);
+                }
+                if (a.HasOpaqueCondition) opaqueReads.Add($"{entity.Name} | condition");
+                if (a.HasOpaqueOutput) opaqueReads.Add($"{entity.Name} | production");
+            }
+            foreach (var a in allFaces.Where(Majik.Core.Payments.ManaPaymentState.IsOpaque))
+            {
+                if (a.ExtraCost?.Other is { } note) callbackOnly.Add($"{entity.Name} | {note}");
+                else undeclared.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()}");
+            }
 
             foreach (Match line in costed)
             {
@@ -123,6 +158,20 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         foreach (var m in misbound) output.WriteLine($"MISBOUND {m}");
         foreach (var u in unbound) output.WriteLine($"UNBOUND {u}");
 
+        foreach (var (key, names) in reads)
+            output.WriteLine($"READ {key} ({names.Count} cards): {string.Join(" | ", names)}");
+        opaqueReads.Should().BeEquivalentTo(new[]
+        {
+            "Crypt of Agadeem | production",
+            "Fellwar Stone | condition", "Helga, Skittish Seer | production", "Marwyn, the Nurturer | production",
+            "Reflecting Pool | condition",
+        }, "every callback-only mana read is inventoried");
+        foreach (var entry in callbackOnly) output.WriteLine($"CALLBACK {entry}");
+        callbackOnly.Should().BeEquivalentTo(new[]
+        {
+            "Arena of Glory | Costs {R} from your mana pool; exerts it",
+            "Simian Spirit Guide | Exiles it from your hand",
+        }, "every callback-only cost or rider must be accounted for in the planner inventory");
         undeclared.Should().BeEmpty("every mana ability with a cost beyond {T} declares it (ManaAbilityCosts)");
         misbound.Where(m => !KnownMisbound.Contains(m.Split(':')[0])).Should().BeEmpty(
             "the abilities that make a costed line's mana carry exactly its printed mana and life cost");

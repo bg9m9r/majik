@@ -83,6 +83,33 @@ public readonly struct ManaSpendContext
     /// (<see cref="Tapped"/> has the rule).</summary>
     public IReadOnlyCollection<ICard>? Taken { get; private init; }
 
+    internal IReadOnlyList<Costs.ISacrificeChoiceCost>? Sacrifices { get; private init; }
+    internal int ReservedLife { get; private init; }
+
+    internal ManaSpendContext Reserving(IEnumerable<object> costs, int alternativeLife = 0)
+    {
+        var parts = costs.ToArray();
+        var sacrifices = parts.OfType<Costs.ISacrificeChoiceCost>().Where(c => c.SacrificeCount > 0).ToArray();
+        var life = alternativeLife + parts.Sum(c => c switch
+        {
+            Costs.PayLifeCost part => part.Amount,
+            Costs.AdditionalCost part => part.LifeAmount,
+            Costs.PayLifeAdditionalCost extra => extra.Amount,
+            Costs.PayXLifeAdditionalCost variable => variable.X,
+            _ => 0,
+        });
+        var reserved = this with { Sacrifices = sacrifices.Length == 0 ? null : sacrifices, ReservedLife = life };
+        // The source may tap and then be sacrificed to this same total cost.
+        // Only a sacrifice removes it from the other sacrifice choices (CR 601.2h).
+        foreach (var part in parts.OfType<Costs.AdditionalCost>())
+        {
+            if (part.Permanent is not { } permanent) continue;
+            if (part.CostType == Costs.AdditionalCostType.Tap) reserved = reserved.Withholding([permanent]);
+            if (part.CostType == Costs.AdditionalCostType.Sacrifice) reserved = reserved.Taking([permanent]);
+        }
+        return reserved;
+    }
+
     /// <summary>CR 508.1f, 508.1i — the creatures that tap to attack: they are
     /// tapped before mana abilities are activated for the attack's cost, so
     /// they make no mana for it. Null: none.</summary>
@@ -122,9 +149,9 @@ public readonly struct ManaSpendContext
     /// up (a Treasure chosen for "sacrifice three artifacts"). Tapping such a
     /// source for mana is legal: it is still there when costs are paid
     /// (Fireblast's Mountains);</item>
-    /// <item>it sacrifices or discards something the player chooses later
-    /// (Phyrexian Tower, Lion's Eye Diamond) while a cost uses anything: it
-    /// could take that object.</item>
+    /// <item>the eligible objects left cannot pay its sacrifice or discard
+    /// cost. An opaque choice leaves no guarantee that it can pay while
+    /// another cost keeps objects.</item>
     /// </list>
     /// </summary>
     public bool Withholds(Abilities.IManaAbility? ability)
@@ -137,10 +164,17 @@ public readonly struct ManaSpendContext
             && attacking.Contains(source, ReferenceEqualityComparer.Instance))
             return true;
         if (Tapped is null && Taken is null) return false;
-        if (source is not null && Tapped is { } tapped && tapped.Contains(source, ReferenceEqualityComparer.Instance)) return true;
+        if (source is not null && Tapped is { } tapped && tapped.Contains(source, ReferenceEqualityComparer.Instance)
+            && (ability.TapsAsCost || ability.CostSacrificesOnlyItsSource)) return true;
         if (!ability.CostSacrificesOrDiscards) return false;
-        return !ability.CostSacrificesOnlyItsSource
-            || (source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance));
+        if (ability.CostSacrificesOnlyItsSource)
+            return source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance);
+        if (Payments.ManaPaymentState.CardChoiceOf(ability, ability.Controller) is not { } choice) return true;
+        var reservedTapped = Tapped;
+        var reservedTaken = Taken;
+        return choice.Eligible.Count(c =>
+            reservedTapped?.Contains(c, ReferenceEqualityComparer.Instance) != true
+            && reservedTaken?.Contains(c, ReferenceEqualityComparer.Instance) != true) < choice.Count;
     }
 
     /// <summary>A spend with no spell and no ability context (CR 106.4 — a

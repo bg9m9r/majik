@@ -102,21 +102,21 @@ public static class IgnobleHierarchFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{B}"),
-            canActivateCheck: () => !abilitySource.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         // {T}: Add {R}
         card.AddAbility(new ManaAbility(
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{R}"),
-            canActivateCheck: () => !abilitySource.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         // {T}: Add {G}
         card.AddAbility(new ManaAbility(
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{G}"),
-            canActivateCheck: () => !abilitySource.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         // CR 702.83a — Exalted, built by the one shared builder (#4218):
         // it triggers only when exactly one creature you control is

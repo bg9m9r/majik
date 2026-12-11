@@ -160,12 +160,12 @@ public static class ArenaOfGloryFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("RR"),
-            canActivateCheck: () =>
+            canActivateCheck: ManaRead.Cost(() =>
             {
                 if (abilitySource.IsTapped) return false;
                 var controller = abilitySource.Controller ?? owner;
                 return controller.ManaPool.Red >= 1;
-            },
+            }),
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Mana: ManaCost.Parse("R"), Other: "Costs {R} from your mana pool; exerts it"), controller =>
             {
                 // The printed {R} is the declared mana, paid by the ability.

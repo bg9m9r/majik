@@ -14758,7 +14758,7 @@ row id	row	family	kind	rules	cards	lines	record cards	proved cards	examples	stat
 72fc500d3491	When this creature enters, if you control another Zombie, you may draw a card. If you do, discard a card.	unique	triggered		1	1	0	0	Lamplighter of Selhoff	not started		
 72fcd8aa7152	When this creature enters, target Forest becomes a N/N green Treefolk creature for as long as this creature remains on the battlefield. It's still a land.	unique	triggered		1	1	0	0	Awakener Druid	not started		
 72fe1148ab1d	{M}, {T}, Sacrifice this land: Draw a card if you control an artifact. Draw a card if you control an enchantment.	unique	activated		1	1	1	0	Roadside Reliquary	implemented		
-72fec5e169d8	Until end of turn, any time you could activate a mana ability, you may pay N life. If you do, add {C}.	candidate:72fec5e169d8	spell		2	2	0	0	Channel | Yavimaya Bloomsage // Channel	not started	unowned	
+72fec5e169d8	Until end of turn, any time you could activate a mana ability, you may pay N life. If you do, add {C}.	candidate:72fec5e169d8	spell		2	2	1	1	Channel | Yavimaya Bloomsage // Channel	proved (own test)	unowned	
 73020700c1da	When this creature enters, create a N/N red Mutant creature token.	unique	triggered		1	1	0	0	Mighty Mutanimals	not started		
 7302ffe7b17c	Tap N untapped creatures you control: Each opponent loses N life.	unique	activated		1	1	0	0	Siege Zombie	not started		
 730379b71b89	This creature enters with a time counter on it for each Island you control.	unique	replacement		1	1	0	0	Tidewalker	not started		

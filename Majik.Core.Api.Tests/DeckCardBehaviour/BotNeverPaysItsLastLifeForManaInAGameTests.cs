@@ -70,6 +70,19 @@ public sealed class BotNeverPaysItsLastLifeForManaInAGameTests
         On(t, costly).IsTapped.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    public async Task TwoIsletsCountTheirCombinedLifeCost(int life, bool casts)
+    {
+        var (t, zealot) = await BotTurn(life, "Ash Zealot", ["Fiery Islet", "Fiery Islet"]);
+
+        zealot.Zone.Should().Be(casts ? ZoneType.Battlefield : ZoneType.Hand);
+        t.Alice.LifeTotal.Should().Be(casts ? life - 2 : life);
+        t.Alice.Zones.Battlefield.GetCards().OfType<Permanent>().Where(p => p.Name == "Fiery Islet")
+            .Should().HaveCount(2).And.OnlyContain(p => p.IsTapped == casts);
+    }
+
     /// <summary>#4075 review D1, the bot path: the bot's auto-pay uses the
     /// fewest, cheapest sources with a cost.</summary>
     [Fact]

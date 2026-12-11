@@ -212,9 +212,9 @@ public sealed class CaveOfTemptationManaAbility : ManaAbility
             manaGenerated: ManaCost.Parse(colorPip),
             // CR 605.3a — the cost must be payable: on the battlefield,
             // untapped, and the pool can pay the printed {1}.
-            canActivateCheck: () => source.Zone == ZoneType.Battlefield
+            canActivateCheck: ManaRead.Cost(() => source.Zone == ZoneType.Battlefield
                 && !source.IsTapped
-                && controller.ManaPool.CanPay(ManaCost.Parse("1")),
+                && controller.ManaPool.CanPay(ManaCost.Parse("1"))),
             // CR 605.1 — pay {1} atomically with the self-tap.
             additionalCostPayer: ManaAbilityCosts.PayMana(ManaCost.Parse("1")))
     {

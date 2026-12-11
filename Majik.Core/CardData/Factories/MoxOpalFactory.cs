@@ -55,7 +55,6 @@ public static class MoxOpalFactory
             Cost,
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: null);
-        Permanent abilitySource = mox;
         mox.SetOwner(owner);
         mox.SetController(owner);
 
@@ -73,32 +72,11 @@ public static class MoxOpalFactory
                 source: mox,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => !abilitySource.IsTapped && MetalcraftActive(abilitySource)));
+                canActivateCheck: ManaRead.Battlefield(mox, cards =>
+                    cards.Count(c => CurrentTypes.HasType(c, CardType.Artifact)) >= 3)));
         }
 
         return mox;
     }
 
-    /// <summary>
-    /// CR 702.95 — Metalcraft is active for an object's controller when
-    /// they control three or more artifacts. Counts every artifact-type
-    /// permanent on the controller's battlefield (Mox Opal itself
-    /// included when it is on the battlefield).
-    /// </summary>
-    private static bool MetalcraftActive(Permanent mox)
-    {
-        var controller = mox.Controller;
-        if (controller == null) return false;
-
-        var count = 0;
-        foreach (var card in controller.Zones.Battlefield.GetCards())
-        {
-            if (card.HasType(CardType.Artifact))
-            {
-                count++;
-                if (count >= 3) return true;
-            }
-        }
-        return count >= 3;
-    }
 }

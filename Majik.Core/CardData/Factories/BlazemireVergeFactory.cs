@@ -67,7 +67,6 @@ public static class BlazemireVergeFactory
         // Identity + the unconditional {B} mana ability come from JSON.
         var definition = CardDefinitionLoader.FromEmbeddedResource("blazemire-verge");
         var land = (Land)CardDefinitionFactory.Build(definition, owner);
-        Permanent abilitySource = land;
 
         // ----------------------------------------------------------------
         // {T}: Add {R}. Activate only if you control a Swamp or a Mountain.
@@ -86,22 +85,7 @@ public static class BlazemireVergeFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("R"),
-            canActivateCheck: () =>
-            {
-                // Standard tap-cost gate: source must not already be tapped.
-                // (When canActivateCheck is supplied it replaces the default
-                // !IsTapped check — ManaAbility.CanActivate — so we must
-                // include the tap check explicitly here.)
-                if (abilitySource.IsTapped) return false;
-
-                // CR 605.4 — activation restriction: controller must control
-                // at least one permanent with subtype Swamp or Mountain.
-                // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
-                // with the Swamp or Mountain subtype qualifies.
-                return (abilitySource.Controller ?? owner).Zones.Battlefield.GetCards()
-                    .Any(c => c.HasSubtype(CardSubtype.Swamp)
-                           || c.HasSubtype(CardSubtype.Mountain));
-            }));
+            canActivateCheck: ManaRead.ControlsSubtype(land, CardSubtype.Swamp, CardSubtype.Mountain)));
 
         return land;
     }

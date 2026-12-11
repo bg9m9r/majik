@@ -128,8 +128,8 @@ public sealed class PaintedBluffsManaAbility : ManaAbility
             // applies the summoning-sickness/tap gate before this check; the
             // {T} mode never gates on zone either (same posture as
             // Survivors' Encampment / Springleaf Drum).
-            canActivateCheck: () => !source.IsTapped
-                && controller.ManaPool.CanPay(ManaCost.Parse(AdditionalCost)),
+            canActivateCheck: ManaRead.Cost(() => !source.IsTapped
+                && controller.ManaPool.CanPay(ManaCost.Parse(AdditionalCost))),
             // CR 602.2 — pay the {1} additional cost from the mana pool,
             // concurrently with the self-{T} (CR 605.1, no stack).
             additionalCostPayer: ManaAbilityCosts.PayMana(ManaCost.Parse(AdditionalCost)))

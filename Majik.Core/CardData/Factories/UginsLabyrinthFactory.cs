@@ -129,7 +129,7 @@ public static class UginsLabyrinthFactory
         land.AddAbility(new ManaAbility(
             land,
             owner,
-            manaGenerator: Output,
+            manaGenerator: ManaRead.FixedChoice(Output),
             canActivateCheck: null,
             printedManaGenerated: null,
             spendRestriction: null,

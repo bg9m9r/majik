@@ -74,8 +74,12 @@ public static class DefileFactory
     public static int CountSwamps(Player controller)
     {
         if (controller == null) return 0;
-        return controller.Zones.Battlefield.GetCards()
-            .OfType<Card>()
+        return CountSwampsOnBattlefield(controller.Zones.Battlefield.GetCards());
+    }
+
+    internal static int CountSwampsOnBattlefield(IEnumerable<ICard> cards)
+    {
+        return cards.OfType<Card>()
             .Count(c => c.HasType(CardType.Land) && c.HasSubtype(CardSubtype.Swamp));
     }
 

@@ -64,7 +64,7 @@ public static class BorealDruidFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{C}"),
-            canActivateCheck: () => !abilitySource.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         return card;
     }

@@ -161,12 +161,12 @@ public static class ThreeTreeCityFactory
         new(
             source: land,
             controller: controller(),
-            manaGenerator: () => chosenType() is { } chosen
-                ? BuildColorMana(color, CountCreaturesOfChosenType(controller(), chosen))
-                : ManaCost.Zero,
-            canActivateCheck: () =>
+            manaGenerator: ManaRead.Battlefield(land, cards => chosenType() is { } chosen
+                ? BuildColorMana(color, cards.Count(c => CurrentTypes.HasType(c, CardType.Creature) && CurrentTypes.HasSubtype(c, chosen)))
+                : ManaCost.Zero),
+            canActivateCheck: ManaRead.Cost(() =>
                 !land.IsTapped
-                && controller().ManaPool.CanPay(TapAdditionalCost),
+                && controller().ManaPool.CanPay(TapAdditionalCost)),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost));
 
     /// <summary>

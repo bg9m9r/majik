@@ -150,18 +150,9 @@ public static class ElvishArchdruidFactory
         card.AddAbility(new ManaAbility(
             source: card,
             controller: owner,
-            manaGenerator: () =>
-            {
-                var controller = abilitySource.Controller ?? owner;
-                int elfCount = controller.Zones.Battlefield.GetCards()
-                    .Count(c => c.HasSubtype(CardSubtype.Elf));
-
-                if (elfCount <= 0) return ManaCost.Zero;
-
-                // Build "{G}{G}...{G}" with elfCount green pips.
-                return ManaCost.Parse(string.Concat(Enumerable.Repeat("{G}", elfCount)));
-            },
-            canActivateCheck: () => !abilitySource.IsTapped));
+            manaGenerator: ManaRead.Battlefield(abilitySource, cards =>
+                ManaCost.Parse(new string('G', cards.Count(c => CurrentTypes.HasSubtype(c, CardSubtype.Elf))))),
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         return card;
     }

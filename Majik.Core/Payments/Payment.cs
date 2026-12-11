@@ -172,19 +172,14 @@ public static class Payment
         return true;
     }
 
-    /// <summary>The permanent <paramref name="use"/> activates an ability of;
-    /// null when it is not the payer's.</summary>
-    internal static ICard? SourceOf(ManaAbilityUse use, PaymentContext context) => Find(context.Payer, use.Source);
-
-    /// <summary>The source <paramref name="use"/> sacrifices by activating its
-    /// ability (a Treasure); null when it stays.</summary>
-    internal static ICard? SourceUsedUp(ManaAbilityUse use, PaymentContext context)
+    // Later cost choices use the very same snapshot that validated the mana
+    // plan, including a source that leaves when its last counter is removed.
+    internal static ManaPaymentState ResourcesAfter(TotalCost cost, PaymentPlan plan, PaymentContext context)
     {
-        if (Find(context.Payer, use.Source) is not { } source) return null;
-        var abilities = AbilitiesOf(source, context.Layers);
-        return use.Ability >= 0 && use.Ability < abilities.Count && abilities[use.Ability].CostSacrificesOnlyItsSource
-            ? source
-            : null;
+        if (plan.Activations.IsEmpty) return ManaPaymentState.Start(context.Payer);
+        var problem = ManaProblem(cost, plan, context, out _, out var after);
+        if (problem != null) throw new InvalidOperationException(problem.Text);
+        return after!;
     }
 
     /// <summary>
@@ -311,12 +306,13 @@ public static class Payment
             abilities.Add(options[use.Ability]);
         }
         var match = cost.MatchWith(life).ForPaymentBy(context.Payer);
-        return PickProjection(context.Payer, abilities, activations, cost.Spend, cost.Match.MaximumManaPayment,
+        return PickProjection(context.Payer, abilities, activations, cost.Spend, cost.Match.MaximumManaPayment, 2 * life.Count,
             pool => ManaUnitSelection.Select(pool, match, cost.Spend) is { } units
                 ? Assign(units, match) : null) is { } selected
             ? plan with { Assignments = selected.Result, Activations = selected.Abilities.Select((a, i) => activations[i] with
                 { Output = activations[i].Output ?? (a as ProjectedManaAbility)?.ChoiceIndex,
-                    ActivationPayment = (a as ProjectedManaAbility)?.ActivationPayment }).ToImmutableArray() }
+                    ActivationPayment = (a as ProjectedManaAbility)?.ActivationPayment,
+                    CostObjects = (a as ProjectedManaAbility)?.CostObjects }).ToImmutableArray() }
             : plan;
     }
 
@@ -330,16 +326,16 @@ public static class Payment
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(context);
         var offers = new List<ManaAbilityOffer>();
-        foreach (var card in context.Payer.Zones.Battlefield.GetCards())
+        foreach (var card in ManaSources(context.Payer))
         {
-            if (card is not Permanent permanent || ReferenceEquals(card, context.Exclude)) continue;
-            var abilities = AbilitiesOf(permanent, context.Layers);
+            if (ReferenceEquals(card, context.Exclude)) continue;
+            var abilities = AbilitiesOf(card, context.Layers);
             for (var i = 0; i < abilities.Count; i++)
             {
                 var ability = abilities[i];
                 if (cost.Spend.Withholds(ability) || !ManaPaymentResolver.CouldActivate(ability)) continue;
                 foreach (var output in ProjectedManaAbility.For(ability, spend: null, demand: cost.Match.MaximumManaPayment))
-                    offers.Add(new ManaAbilityOffer(permanent, ManaAbilityUse.Of(permanent, i) with
+                    offers.Add(new ManaAbilityOffer(card, ManaAbilityUse.Of(card, i) with
                         { Output = (output as ProjectedManaAbility)?.ChoiceIndex }, output,
                         ProjectedManaAbility.UnitsOf(output)));
             }
@@ -366,7 +362,7 @@ public static class Payment
         ArgumentNullException.ThrowIfNull(cost);
         return UnpayablePart(cost, context.Payer) is null
             && mana.CanPayWithAnySource(cost.Match, cost.Spend, cost.Spell ?? subject,
-                context.Exclude is Permanent spent ? new HashSet<Permanent> { spent } : null);
+                context.Exclude);
     }
 
     /// <summary>
@@ -394,9 +390,8 @@ public static class Payment
             request), ct).ConfigureAwait(false);
         if (answer.IsCancelled) return null;
         var plan = answer.Plan ?? request.Proposal ?? PaymentPlan.Empty;
-        try { await ChooseSacrificesAsync(request, plan, decisions, ctx, sacrificed, ct).ConfigureAwait(false); }
+        try { return await ChooseSacrificesAsync(request, plan, decisions, ctx, sacrificed, ct).ConfigureAwait(false); }
         catch (CastCancelledException) { return null; }
-        return plan;
     }
 
     /// <summary>
@@ -406,25 +401,56 @@ public static class Payment
     /// before any is activated. Cancel throws
     /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
     /// </summary>
-    public static Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
+    public static Task<PaymentPlan> ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
         GameContext ctx, CancellationToken ct = default) =>
         ChooseSacrificesAsync(request, plan, decisions, ctx, sacrificed: null, ct);
 
-    private static async Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
+    private static async Task<PaymentPlan> ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
         GameContext ctx, ICollection<ICard>? sacrificed, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(plan);
-        if (plan.Activations.IsEmpty) return;
-        if (ManaProblem(request.Cost, plan, request.Context, out var uses) is not null) return;
-        var sacrifices = uses.Select(u => u.Ability is ProjectedManaAbility p ? p.Ability : u.Ability).OfType<ManaAbility>()
-            .Select(a => a.SacrificeChoiceCost).OfType<ISacrificeChoiceCost>().Distinct().ToList();
-        foreach (var sacrifice in sacrifices)
+        if (plan.Activations.IsEmpty || ManaProblem(request.Cost, plan, request.Context, out var uses) is not null)
+            return plan;
+        var payer = request.Context.Payer;
+        var choices = uses.Select(use => ManaPaymentState.CardChoiceOf(use.Ability, payer)).ToArray();
+        if (choices.All(choice => choice is null)) return plan;
+
+        var activations = plan.Activations.Select((use, index) => choices[index] is null ? use : use with { CostObjects = null })
+            .ToImmutableArray();
+        for (var i = 0; i < choices.Length; i++)
         {
-            var chosen = await SacrificeCostPrompt.ChooseAsync(sacrifice,
-                (sacrifice as ICost)?.Description ?? "add mana", request.Context.Payer, null, decisions, ctx, ct).ConfigureAwait(false);
-            foreach (var permanent in chosen) sacrificed?.Add(permanent);
+            if (choices[i] is not { } choice) continue;
+            var options = ManaPaymentState.Select(choice.Eligible, choice.Count, null, null).Where(objects =>
+                ManaProblem(request.Cost, plan with
+                {
+                    Activations = activations.SetItem(i, activations[i] with { CostObjects = objects }),
+                }, request.Context, out _) is null).ToList();
+            if (options.Count == 0) throw new CastCancelledException();
+            var chosen = new List<ICard>();
+            while (chosen.Count < choice.Count)
+            {
+                var candidates = options.SelectMany(c => c).Except(chosen).Distinct().ToList();
+                IReadOnlyList<ICard> pick;
+                if (choice.Intent == BotIntent.Sacrifice)
+                {
+                    var permanents = candidates.Cast<Permanent>().ToList();
+                    pick = await Primitives.SacrificeChoice.ChooseForCostAsync(decisions, ctx, payer, permanents, 1,
+                        $"Choose {SacrificeCostPrompt.What(choice.Text, 1, permanents)} to sacrifice ({choice.Text})", null, ct)
+                        .ConfigureAwait(false);
+                }
+                else
+                {
+                    pick = await Primitives.CardChoice.ChooseForCostAsync(decisions, ctx, payer, candidates, 1,
+                        choice.Text, choice.Intent, ct).ConfigureAwait(false);
+                }
+                chosen.Add(pick.Single());
+                options = options.Where(o => o.Contains(chosen[^1])).ToList();
+            }
+            activations = activations.SetItem(i, activations[i] with { CostObjects = chosen });
+            foreach (var resource in chosen) sacrificed?.Add(resource);
         }
+        return plan with { Activations = activations };
     }
 
     // ------------------------------------------------------------------
@@ -437,6 +463,13 @@ public static class Payment
     private static ManaPaymentProblem? ManaProblem(TotalCost cost, PaymentPlan plan, PaymentContext context,
         out List<(ICard Source, IManaAbility Ability)> uses)
     {
+        return ManaProblem(cost, plan, context, out uses, out _);
+    }
+
+    private static ManaPaymentProblem? ManaProblem(TotalCost cost, PaymentPlan plan, PaymentContext context,
+        out List<(ICard Source, IManaAbility Ability)> uses, out ManaPaymentState? after)
+    {
+        after = null;
         var payer = context.Payer;
         uses = new List<(ICard, IManaAbility)>(plan.Activations.Length);
 
@@ -462,9 +495,6 @@ public static class Payment
             if (context.Exclude is { } exclude && ReferenceEquals(source, exclude))
                 return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { source },
                     $"{source.Name} is tapped or sacrificed by {cost.What}'s own cost, so it cannot also pay its mana (CR 602.2b).");
-            if (uses.Any(u => ReferenceEquals(u.Source, source)))
-                return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source },
-                    $"{source.Name} is named twice; a payment activates each source once. Activate it before casting to float more mana (CR 605.3a).");
             var abilities = AbilitiesOf(source, context.Layers);
             if (abilities.Count == 0)
                 return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source }, $"{source.Name} has no mana ability.");
@@ -474,7 +504,7 @@ public static class Payment
             if (cost.Spend.Withholds(ability))
                 return new(ManaPaymentProblemKind.SourceSpentByCost, new[] { source },
                     $"{source.Name} is used by another cost of {cost.What}, so it cannot also pay its mana (CR 601.2h).");
-            if (!ManaPaymentResolver.CouldActivate(ability))
+            if (!ManaPaymentResolver.CouldActivateInSequence(ability))
                 return new(ManaPaymentProblemKind.SourceCannotPay, new[] { source },
                     $"{source.Name}'s mana ability cannot be activated now (CR 605.3a).");
             uses.Add((source, ability));
@@ -487,11 +517,17 @@ public static class Payment
         // The pool once the abilities have made their mana, each one's own
         // mana cost paid from what was made before it (#3949).
         var units = plan.Units.ToList();
-        var selected = PickProjection(payer, uses.Select(u => u.Ability).ToList(), plan.Activations, spend: null, cost.Match.MaximumManaPayment,
+        var selected = PickProjection(payer, uses.Select(u => u.Ability).ToList(), plan.Activations, cost.Spend,
+            cost.Match.MaximumManaPayment, 2 * life.Count,
             pool => pool.Remove(units).Total == pool.Total - units.Count ? (bool?)true : null);
         if (selected is null)
+        {
+            if (uses.Where(u => u.Ability.TapsAsCost).GroupBy(u => u.Source).FirstOrDefault(g => g.Count() > 1) is { } repeated)
+                return new(ManaPaymentProblemKind.SourceCannotPay, [repeated.Key],
+                    $"{repeated.Key.Name} is named twice with a tap cost (CR 605.3a).");
             return new(ManaPaymentProblemKind.SourcesDoNotPay, named,
-                $"That payment for {cost.What} spends mana you would not have (CR 601.2h).");
+                $"That payment for {cost.What} spends resources or mana you would not have (CR 601.2g-h).");
+        }
         for (var i = 0; i < uses.Count; i++)
             uses[i] = (uses[i].Source, selected.Value.Abilities[i]);
 
@@ -507,7 +543,11 @@ public static class Payment
         var paid = SymbolCounts(plan.Assignments.Select(a => a.Pays));
         foreach (var plain in cost.MatchWith(life).ForPaymentBy(payer).HybridResolutions())
         {
-            if (paid.SequenceEqual(SymbolCounts(plain))) return null;
+            if (paid.SequenceEqual(SymbolCounts(plain)))
+            {
+                after = selected.Value.After;
+                return null;
+            }
         }
         return DoNotPay();
     }
@@ -680,23 +720,26 @@ public static class Payment
 
     // CR 605.4a, 106.4 — an explicit choice also governs mana left in
     // the pool. Legacy plans with no choice infer it from the units spent.
-    private static (IManaAbility[] Abilities, T Result)? PickProjection<T>(Player payer,
+    private static (IManaAbility[] Abilities, T Result, ManaPaymentState After)? PickProjection<T>(Player payer,
         IReadOnlyList<IManaAbility> abilities, IReadOnlyList<ManaAbilityUse> uses,
-        ManaSpendContext? spend, int demand, Func<ManaPool, T?> accept) where T : struct
+        ManaSpendContext? spend, int demand, int reservedLife, Func<ManaPool, T?> accept) where T : struct
     {
         var options = abilities.Select((a, i) => ProjectedManaAbility.For(a, spend, uses[i].Output, includeFeeders: true, demand: demand)
-            .Where(p => uses[i].Choices is not { Count: > 0 } || p is ProjectedManaAbility projected && projected.Bundle.Choices.SequenceEqual(uses[i].Choices!)).ToArray()).ToArray();
+            .ToArray()).ToArray();
         if (options.Any(o => o.Length == 0)) return null;
         var current = new IManaAbility[options.Length];
-        return Pick(0, payer.ManaPool);
+        return Pick(0, ManaPaymentState.Start(payer));
 
-        (IManaAbility[], T)? Pick(int depth, ManaPool pool)
+        (IManaAbility[], T, ManaPaymentState)? Pick(int depth, ManaPaymentState state)
         {
             if (depth == options.Length)
-                return accept(pool) is { } result ? (current, result) : null;
+                return state.CanFinish(spend, reservedLife) && accept(state.Pool) is { } result ? (current, result, state) : null;
             foreach (var option in options[depth])
-            foreach (var (step, after) in ActivateFrom(pool, option, uses[depth].ActivationPayment))
+            foreach (var (step, after) in state.Advance(option, spend, uses[depth].ActivationPayment, uses[depth].CostObjects,
+                         reservedLife: reservedLife, demand: demand))
             {
+                if (uses[depth].Choices is { Count: > 0 } choices
+                    && (step is not ProjectedManaAbility projection || !projection.Bundle.Choices.SequenceEqual(choices))) continue;
                 current[depth] = step;
                 if (Pick(depth + 1, after) is { } found) return found;
             }
@@ -759,7 +802,7 @@ public static class Payment
         }
         return Use(0);
 
-        ManaAbilityUse Use(int index) => new(RefOf(source), index) { Output = projected?.ChoiceIndex, Choices = projected?.Bundle.Choices, ActivationPayment = projected?.ActivationPayment };
+        ManaAbilityUse Use(int index) => new(RefOf(source), index) { Output = projected?.ChoiceIndex, Choices = projected?.Bundle.Choices, ActivationPayment = projected?.ActivationPayment, CostObjects = projected?.CostObjects };
     }
 
     private static IManaAbility Underlying(IManaAbility ability) =>
@@ -773,9 +816,12 @@ public static class Payment
     /// <summary>The payer's object <paramref name="reference"/> names: a
     /// permanent they control, or a card of theirs with a mana ability in
     /// another zone.</summary>
+    internal static IEnumerable<ICard> ManaSources(Player payer) =>
+        payer.Zones.Battlefield.GetCards().OfType<Permanent>().Cast<ICard>().Concat(payer.ManaPaymentPermissions);
+
     private static ICard? Find(Player payer, ObjectRef reference)
     {
-        foreach (var card in payer.Zones.Battlefield.GetCards())
+        foreach (var card in ManaSources(payer))
         {
             if (card is Card c && c.Ref == reference) return card;
         }

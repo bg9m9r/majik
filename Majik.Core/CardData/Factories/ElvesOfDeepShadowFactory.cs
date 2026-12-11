@@ -81,7 +81,7 @@ public static class ElvesOfDeepShadowFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("B"),
-            canActivateCheck: () => !abilitySource.IsTapped,
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped),
             additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
 
         return card;

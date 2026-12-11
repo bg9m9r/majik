@@ -174,6 +174,12 @@ public static class PriorityLegalActions
             }
         }
 
+        foreach (var permission in self.ManaPaymentPermissions)
+        {
+            if (permission.Abilities.OfType<IManaAbility>().Any(SafeCanActivate))
+                abilities.Add(new AbilityRefDto(permission.InstanceId, Guid.Empty, ManaKind));
+        }
+
         return new(new LegalActionsDto(lands, casts, abilities, castOptions.Select(ToDto).ToList(), unavailable,
             doorOptions), castOptions, doors);
     }

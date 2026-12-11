@@ -40,10 +40,10 @@ internal static class TriggeredMana
     internal static int MaximumTotal(IManaAbility ability) =>
         Project(ability, compact: true).Select(b => b.Units.Count).DefaultIfEmpty().Max();
 
-    internal static IEnumerable<ManaBundle> Project(IManaAbility ability, bool compact, int demand = 1)
+    internal static IEnumerable<ManaBundle> Project(IManaAbility ability, bool compact, int demand = 1, ManaCost? production = null)
     {
         var player = ability.Controller;
-        var raw = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, ability.ManaGenerated);
+        var raw = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, production ?? ability.ManaGenerated);
         var services = player.Game?.Services;
         var readerLive = services?.Effects.ManaReaderRevision != null;
         // With a live comparison even a simple activation could give a source a new type.

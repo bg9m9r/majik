@@ -49,7 +49,6 @@ public static class RiverpyreVergeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land("Riverpyre Verge");
-        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -74,22 +73,7 @@ public static class RiverpyreVergeFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("U"),
-            canActivateCheck: () =>
-            {
-                // Standard tap-cost gate: source must not already be tapped.
-                // (When canActivateCheck is supplied it replaces the default
-                // !IsTapped check — ManaAbility.CanActivate — so we must
-                // include the tap check explicitly here.)
-                if (abilitySource.IsTapped) return false;
-
-                // CR 605.4 — activation restriction: controller must control
-                // at least one permanent with subtype Island or Mountain.
-                // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
-                // with the Island or Mountain subtype qualifies.
-                return (abilitySource.Controller ?? owner).Zones.Battlefield.GetCards()
-                    .Any(c => c.HasSubtype(CardSubtype.Island)
-                           || c.HasSubtype(CardSubtype.Mountain));
-            }));
+            canActivateCheck: ManaRead.ControlsSubtype(land, CardSubtype.Island, CardSubtype.Mountain)));
 
         return land;
     }

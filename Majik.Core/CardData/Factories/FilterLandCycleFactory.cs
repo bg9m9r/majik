@@ -160,7 +160,7 @@ public static class FilterLandCycleFactory
             source: land,
             controller: controller,
             manaGenerated: output,
-            canActivateCheck: () => !land.IsTapped && controller.ManaPool.CanPay(oneGeneric),
+            canActivateCheck: ManaRead.Cost(() => !land.IsTapped && controller.ManaPool.CanPay(oneGeneric)),
             additionalCostPayer: ManaAbilityCosts.PayMana(oneGeneric)));
     }
 }

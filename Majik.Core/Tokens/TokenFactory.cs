@@ -737,7 +737,7 @@ public static class TokenFactory
             source: token,
             controller: controller,
             manaGenerated: Majik.Core.ValueObjects.ManaCost.Parse("C"),
-            canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
+            canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield),
             additionalCostPayer: _ => SacrificeToken(abilitySource),
             tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
 
@@ -757,9 +757,9 @@ public static class TokenFactory
     /// decides the amount — no re-binding of the Treasure's abilities when a
     /// modifier enters or leaves.
     /// </summary>
-    private static ManaCost BuildTreasureMana(string pip, Player controller)
+    private static ManaCost BuildTreasureMana(string pip, IEnumerable<ICard> battlefield)
     {
-        var multiplier = TreasureManaModifierStaticAbility.ManaMultiplierFor(controller);
+        var multiplier = TreasureManaModifierStaticAbility.OnBattlefield(battlefield);
         return ManaCost.Parse(string.Concat(Enumerable.Repeat($"{{{pip}}}", multiplier)));
     }
 
@@ -805,10 +805,9 @@ public static class TokenFactory
         new(
             source: source,
             controller: controller,
-            manaGenerator: () => BuildTreasureMana(pip, controller),
-            canActivateCheck: () => !source.IsTapped && source.Zone == ZoneType.Battlefield,
-            additionalCostPayer: _ => SacrificeToken(source),
-            printedManaGenerated: ManaCost.Parse(pip))
+            manaGenerator: ManaRead.Battlefield(source, cards => BuildTreasureMana(pip, cards)),
+            canActivateCheck: ManaRead.Cost(() => !source.IsTapped && source.Zone == ZoneType.Battlefield),
+            additionalCostPayer: _ => SacrificeToken(source))
         {
             CostSacrificesOrDiscards = true,
             CostSacrificesOnlyItsSource = true,
@@ -823,7 +822,7 @@ public static class TokenFactory
             source: source,
             controller: controller,
             manaGenerated: ManaCost.Parse(pip),
-            canActivateCheck: () => source.Zone == ZoneType.Battlefield,
+            canActivateCheck: ManaRead.Cost(() => source.Zone == ZoneType.Battlefield),
             additionalCostPayer: _ => SacrificeToken(source),
             tapsAsCost: false)
         {

@@ -169,6 +169,6 @@ public static class MarwynTheNurturerFactory
                 // Build "{G}{G}...{G}" with `power` green pips.
                 return ManaCost.Parse(string.Concat(Enumerable.Repeat("{G}", power)));
             },
-            canActivateCheck: () => !card.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => !card.IsTapped)));
     }
 }

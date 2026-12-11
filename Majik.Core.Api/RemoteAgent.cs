@@ -415,11 +415,10 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 // the colour picks among that permanent's mana abilities.
                 var source = ResolveCard(ama.PermanentInstanceId);
                 RequireOfferedAbility(source, Guid.Empty, PriorityLegalActions.ManaKind);
-                var permanent = (Permanent)source;
-                var manaAbilities = permanent.Abilities.OfType<IManaAbility>().ToList();
-                var chosen = PickManaAbility(permanent, manaAbilities, ama.Color);
+                var manaAbilities = source.Abilities.OfType<IManaAbility>().ToList();
+                var chosen = PickManaAbility(source, manaAbilities, ama.Color);
                 complete = Done<PriorityAction>(tcs, 
-                    new PriorityAction.ActivateManaAbility(permanent, chosen));
+                    new PriorityAction.ActivateManaAbility(source, chosen));
                 break;
             }
             case ActivateAbilityCommand aac:
@@ -848,7 +847,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// requested colour or if the empty-string shortcut is ambiguous.
     /// </summary>
     private static IManaAbility PickManaAbility(
-        Permanent permanent,
+        ICard permanent,
         IReadOnlyList<IManaAbility> abilities,
         string color)
     {
@@ -1328,8 +1327,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// Upper bound on X for a spell being cast with {X} in its mana cost
     /// (CR 601.2b / 601.2f): the largest X whose total cost (X for each {X}
     /// symbol, then every tax, reduction and minimum such as Trinisphere's)
-    /// the floating mana plus one activation of every untapped mana source
-    /// covers, by <see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>,
+    /// the shared payment search can pay, by <see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>,
     /// the rule the bots use. Null when the source has no {X} mana cost or is
     /// already on the battlefield (X chosen during resolution or for an
     /// activated ability: the engine knows no bound there). A hint only: it
@@ -1343,9 +1341,10 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         }
         try
         {
-            var available = PriorityLegalActions.PotentialMana(_player, Layers);
+            var mana = new Majik.Core.Payments.ManaAvailability(new Majik.Core.Payments.PaymentContext(_player, Layers));
+            var spend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, _player);
             return Majik.Core.Costs.CostReduction.LargestAffordableX(
-                card, _player, ctx?.AllPlayers, total => total.CheapestTotal <= available, upTo: available) ?? 0;
+                card, _player, ctx?.AllPlayers, total => mana.CanPayWithAnySource(total, spend, card), upTo: mana.Potential) ?? 0;
         }
         catch (InvalidOperationException)
         {
