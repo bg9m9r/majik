@@ -321,7 +321,8 @@ public class StackResolver
             CurrentTypes.HasType(card, Cards.Types.CardType.Land) ||
             CurrentTypes.HasType(card, Cards.Types.CardType.Enchantment) ||
             CurrentTypes.HasType(card, Cards.Types.CardType.Artifact) ||
-            CurrentTypes.HasType(card, Cards.Types.CardType.Planeswalker))
+            CurrentTypes.HasType(card, Cards.Types.CardType.Planeswalker) ||
+            CurrentTypes.HasType(card, Cards.Types.CardType.Battle))
         {
             return ZoneType.Battlefield;
         }

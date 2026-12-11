@@ -88,6 +88,7 @@ public class StateBasedActions
             if (game is null) continue;
             game.TakeUpConcessions();
             Keywords.DayboundNightbound.Reconcile(game);
+            game.Combat?.ReconcileBattleTypes();
         }
 
         // CR 101.4, 616.1 — state-based actions are performed at once (CR

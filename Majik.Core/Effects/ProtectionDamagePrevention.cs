@@ -25,7 +25,7 @@ public sealed class ProtectionDamagePrevention : IDamagePrevention
     public bool Applies(DamageIntent intent, IReadOnlyList<object> history)
     {
         if (intent.Amount <= 0) return false;
-        object? target = (object?)intent.TargetCreature ?? (object?)intent.TargetPlaneswalker ?? intent.TargetPlayer;
+        var target = intent.Target;
         return Rules.Protection.IsProtectedFrom(target, intent.Source);
     }
 

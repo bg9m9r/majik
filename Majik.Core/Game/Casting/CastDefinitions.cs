@@ -24,7 +24,8 @@ internal static class CastDefinitions
         var permanent = CurrentTypes.HasType(card, CardType.Creature)
             || CurrentTypes.HasType(card, CardType.Artifact)
             || CurrentTypes.HasType(card, CardType.Enchantment)
-            || CurrentTypes.HasType(card, CardType.Planeswalker);
+            || CurrentTypes.HasType(card, CardType.Planeswalker)
+            || CurrentTypes.HasType(card, CardType.Battle);
         return permanent ? Plain() : null;
     }
 

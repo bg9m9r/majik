@@ -169,6 +169,7 @@ public partial class ZoneService
 
         // #4425 — CR 616.1: the entering permanent's controller orders the
         // counter-placement replacements for its entry counters (CR 122.6).
+        intent = await BattleProtection.BeforeEntryAsync(intent, ctx).ConfigureAwait(false);
         intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
         CommitMove(card, fromZone, intent, direct: direct, onEntered: onEntered, decisions: ctx.Decisions);
     }
@@ -433,6 +434,8 @@ public partial class ZoneService
         {
             card.HeldBy?.RemoveCard(card);
             var madeThere = card.Zone == destination.Type;
+            var setup = new ZoneMoveIntent(card, ZoneType.Library, destination.Type, destination.Player);
+            var protector = BattleProtection.BeforeEntry(setup).BattleProtectorId;
             // Controller first, so what it registers as it arrives reads it.
             TakeController(card, destination.Type, destination.Player);
             destination.Place(card, index: null);
@@ -441,7 +444,8 @@ public partial class ZoneService
             if (madeThere) card.StampAsSetUp(Majik.Core.Game.TimestampAuthority.For(card));
             if (destination.Type == ZoneType.Battlefield && card is Permanent permanent)
             {
-                EntryCounters.PlaceOnSetUpBoard(permanent); // CR 306.5b
+                permanent.BattleProtectorId ??= protector;
+                EntryCounters.PlaceOnSetUpBoard(permanent); // CR 306.5b, 310.4b
                 permanent.ClearSummoningSickness();         // CR 302.6
             }
         }
@@ -761,6 +765,7 @@ public partial class ZoneService
         // counter-placement replacements before the permanent is on the
         // battlefield, so its own (Winding Constrictor, Conclave Mentor) do not
         // apply to them. A no-op when MoveCardAsync already resolved them.
+        intent = BattleProtection.BeforeEntry(intent);
         intent = EntryCounters.Resolve(intent, _replacements);
         // CR 603.10a — what it was immediately before the move.
         var lki = CaptureLki(card, fromZone);
@@ -893,6 +898,7 @@ public partial class ZoneService
             // the counter-placement replacements (Doubling Season, Hardened
             // Scales, CR 614.12), in the order its controller chose (CR 616.1):
             // EntryCounters is the one place entry counters are placed.
+            if (fromZone != ZoneType.Battlefield) permanent.BattleProtectorId = intent.BattleProtectorId;
             entryCounters = EntryCounters.Place(permanent, intent, _replacements);
         }
 

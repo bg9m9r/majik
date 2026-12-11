@@ -125,7 +125,8 @@ public static class EntryCounters
         if (intent.Card is not Permanent p) return false;
         permanent = p;
         return intent.PlusOneCountersOnEnter > 0 || intent.CountersOnEnter.Values.Any(n => n > 0)
-            || IntrinsicLoyalty(intent, permanent) > 0 || IntrinsicLore(intent, permanent) > 0;
+            || IntrinsicLoyalty(intent, permanent) > 0 || IntrinsicLore(intent, permanent) > 0
+            || IntrinsicDefense(intent, permanent) > 0;
     }
 
     /// <summary>CR 306.5b — the loyalty counters the permanent's own printed
@@ -144,12 +145,24 @@ public static class EntryCounters
             : CurrentTypes.HasSubtype(permanent, CardSubtype.Saga)) ? 1 : 0;
     }
 
+    // CR 310.4b. Read the selected face and any copy replacement before entry.
+    private static int IntrinsicDefense(ZoneMoveIntent intent, Permanent permanent)
+    {
+        if (intent.FromZone == ZoneType.Battlefield || permanent.IsFaceDown) return 0;
+        if (EnteringCopy(permanent)?.ActiveValues?.Spec is { } copy)
+            return copy.Values.Types.Contains(CardType.Battle) ? copy.PrintedDefense ?? 0 : 0;
+        if (permanent.PrintedDefinition is { } print)
+            return print.Faces[intent.EnteringFaceOrdinal].Printed.Defense ?? 0;
+        return permanent is Battle battle ? battle.StartingDefense : 0;
+    }
+
     internal static CopyGifts? EnteringCopy(Permanent permanent) => permanent.ActiveEffects is { } effects
         ? CopyGifts.Latest(effects, permanent, asEntering: true)?.Copy : null;
 
     private static ZoneMoveIntent WithIntrinsic(ZoneMoveIntent intent, Permanent permanent, int lore) =>
         intent.WithExtraCounter(CounterType.Loyalty, IntrinsicLoyalty(intent, permanent))
-            .WithExtraCounter(CounterType.Lore, lore);
+            .WithExtraCounter(CounterType.Lore, lore)
+            .WithExtraCounter(CounterType.Defense, IntrinsicDefense(intent, permanent));
 
     /// <summary>
     /// A permanent put on a battlefield that is being set up, not moved onto it
@@ -161,6 +174,9 @@ public static class EntryCounters
     {
         if (permanent.PrintedLoyalty is { } loyalty && permanent.Counters.Count(CounterType.Loyalty) == 0)
             permanent.Counters.Add(CounterType.Loyalty, loyalty);
+        var setup = new ZoneMoveIntent(permanent, ZoneType.Library, ZoneType.Battlefield);
+        if (IntrinsicDefense(setup, permanent) is > 0 and var defense && permanent.Counters.Count(CounterType.Defense) == 0)
+            permanent.Counters.Add(CounterType.Defense, defense);
     }
 
     private static Player? EnteringController(ZoneMoveIntent intent, Permanent permanent) =>

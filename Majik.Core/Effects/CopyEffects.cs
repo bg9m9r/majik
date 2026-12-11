@@ -265,6 +265,8 @@ public static class CopyEffects
             Enchant = source.PrintedSubtypes.Contains(CardSubtype.Aura) && CardData.AuraEnchant.Printed(source) is { } enchant
                 ? "Enchant " + enchant.Description["target ".Length..] : null,
             Faces = Definitions.SelectedFaces.Physical(source),
+            PrintedDefense = Definitions.SelectedFaces.Physical(source)?.Printed.FirstOrDefault()?.Defense
+                ?? (source as Battle)?.StartingDefense,
             BackFaceLoyalty = source is not Planeswalker ? source.UpBackFace?.Loyalty : null,
         };
         var build = source.BackFaceOf?.PrintedBuild ?? source.PrintedBuild;

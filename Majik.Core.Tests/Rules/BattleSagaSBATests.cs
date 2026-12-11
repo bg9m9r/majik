@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Majik.Core.CardData.Battles;
+using Majik.Core.Counters;
 using Majik.Core.CardData.Sagas;
 using Majik.Core.Cards;
 using Majik.Core.Events;
@@ -19,8 +19,7 @@ public class BattleSagaSBATests
     [Fact]
     public void Battle_AtZeroDefense_SBAMovesToGraveyard()
     {
-        var b = _game.Place(_alice, new Enchantment("Siege", "3R"));
-        b.BattleState = new BattleState(b, initialDefense: 0);
+        var b = _game.Place(_alice, new Battle("Battle", "3R", 0));
 
         _sba.CheckStateBasedActions(new[] { _alice }, new ICard[] { b });
 
@@ -30,8 +29,8 @@ public class BattleSagaSBATests
     [Fact]
     public void Battle_PositiveDefense_Stays()
     {
-        var b = _game.Place(_alice, new Enchantment("Siege", "3R"));
-        b.BattleState = new BattleState(b, initialDefense: 3);
+        var b = _game.Place(_alice, new Battle("Battle", "3R", 3));
+        b.Counters.Count(CounterType.Defense).Should().Be(3);
 
         _sba.CheckStateBasedActions(new[] { _alice }, new ICard[] { b });
 

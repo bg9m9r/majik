@@ -45,6 +45,7 @@ public sealed record ZoneMoveIntent(
     /// the move is made, so no caller has to (#5315).</summary>
     internal bool Sacrificed { get; init; }
     public Services.AuraEntry? AuraEntry { get; init; }
+    internal Guid? BattleProtectorId { get; init; }
 
     // CR 710.2, 614.12. Only the physical flip card has an alternate half after a zone change.
     internal bool EntersFlipped { get; init; }

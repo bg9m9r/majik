@@ -45,6 +45,7 @@ public static class DefinitionBuild
 
         var printedTransformCreature = PrintedTransformCreatureFaces.CanBuild(definition);
         if (printedTransformCreature) definition = PrintedTransformCreatureFaces.Read(definition);
+        if (PrintedSiegeFaces.CanBuild(definition)) definition = PrintedSiegeFaces.Read(definition);
         var printedFlip = definition.Layout == Layout.Flip;
         if (printedFlip) definition = PrintedFlipFaces.Read(definition);
         var front = definition.Faces[0].Printed;
@@ -61,7 +62,8 @@ public static class DefinitionBuild
             card.MdfcState = new MdfcState(front.Name, back.Name, new BackFaceCharacteristics(
                 back.Name, back.Types.Contains(CardType.Creature), back.Power ?? 0, back.Toughness ?? 0,
                 back.Types, back.Subtypes, back.Supertypes, colors: [.. back.ToCharacteristics().Colors],
-                loyalty: back.Loyalty, oracleText: back.OracleText));
+                loyalty: back.Loyalty, oracleText: back.OracleText,
+                hasPrintedPowerToughness: back.PrintedPower is not null || back.PrintedToughness is not null || back.Types.Contains(CardType.Creature)));
         }
         var readFaces = printedTransformCreature || printedFlip ? definition.Faces.ToArray() : null;
         for (var i = 0; i < expectedFaces; i++)

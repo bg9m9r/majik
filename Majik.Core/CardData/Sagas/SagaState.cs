@@ -22,7 +22,7 @@ public sealed class SagaState(Permanent source)
         .OfType<ITriggeredAbility>().Select(a => (a.Condition as SagaChapter)?.Number ?? 0).DefaultIfEmpty().Max();
 
     public bool ChapterTriggerOnStack =>
-        (source.Controller ?? source.Owner)?.Game?.Services.Triggers.HasUnresolvedChapter(source.Ref) == true;
+        (source.Controller ?? source.Owner)?.Game?.Services.Triggers.HasUnresolvedAbility(source.Ref, static ability => ability.Condition is SagaChapter) == true;
 
     public bool ShouldBeSacrificed() =>
         CurrentTypes.HasSubtype(source, CardSubtype.Saga) && FinalChapter is > 0 and var final

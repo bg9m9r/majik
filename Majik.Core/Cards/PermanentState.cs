@@ -58,6 +58,7 @@ public sealed class PermanentState
 
     internal bool IsFlipped { get; set; }
     internal int UnlockedDoorBits { get; set; }
+    internal Guid? BattleProtectorId { get; set; }
 
     /// <summary>See <see cref="Card.FaceDownId"/>. Set exactly while
     /// <see cref="IsFaceDown"/> is.</summary>

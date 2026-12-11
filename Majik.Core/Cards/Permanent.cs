@@ -202,9 +202,14 @@ public class Permanent : Card
     /// Null for a card and for a token made another way.</summary>
     public Majik.Core.Tokens.TokenFactory.TokenSpec? TokenDefinition { get; internal set; }
 
-    /// <summary>Optional Battle-card tracker. SBA 704.5n consults this.
-    /// Set via <see cref="AttachBattleState"/>.</summary>
-    public Majik.Core.CardData.Battles.BattleState? BattleState { get; internal set; }
+    /// <summary>CR 310.8. A designation belongs to this battlefield object.</summary>
+    internal Guid? BattleProtectorId
+    {
+        get => State.BattleProtectorId;
+        set => State.BattleProtectorId = value;
+    }
+
+    internal bool IsBattle => CurrentTypes.HasType(this, CardType.Battle);
 
     /// <summary>Optional Saga-card tracker. SBA 704.5r consults this.
     /// Set via <see cref="AttachSagaState"/>.</summary>
@@ -380,13 +385,6 @@ public class Permanent : Card
     internal IReadOnlyList<ICard> ExiledWithActiveAbilities(bool imprintedOnly = false) =>
         ExiledBy(Ref, imprintedOnly, ActiveCopyEffect);
 
-    /// <summary>Attach a Battle tracker (CR 310) to this permanent.</summary>
-    public void AttachBattleState(Majik.Core.CardData.Battles.BattleState state)
-    {
-        ArgumentNullException.ThrowIfNull(state);
-        BattleState = state;
-    }
-
     /// <summary>Attach a Saga tracker (CR 714) to this permanent.</summary>
     public void AttachSagaState(Majik.Core.CardData.Sagas.SagaState state)
     {
@@ -524,7 +522,7 @@ public class Permanent : Card
         IsToken = src.IsToken;
         TokenDefinition = src.TokenDefinition; // immutable record
         // ActiveEffects: left null — cloned game does not wire up the layer service.
-        // BattleState / SagaState / ClassState: complex attached trackers — skipped for sim v1.
+        // SagaState / ClassState: complex attached trackers — skipped for sim v1.
         // AttachedTo / Attachments: re-linked in a later pass (Task 5).
     }
 

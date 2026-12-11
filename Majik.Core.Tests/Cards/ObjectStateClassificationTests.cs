@@ -50,7 +50,7 @@ public class ObjectStateClassificationTests
         "Permanent._heldAsItLeaves",
         "Creature._basePower", "Creature._baseToughness",
         "Permanent._printedPowerToughness", "Permanent._definedPowerToughness", "Permanent._powerToughnessModifier",
-        "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",
+        "Battle.StartingDefense", "Planeswalker.StartingLoyalty", "ManifestedCreature.UnderlyingCard",
         "Permanent.IsToken", "Permanent.TokenDefinition", "Permanent.ActiveEffects", "Permanent.AdditionalLandPlaysGranted",
         "Permanent._faceDownIntrinsicAbilities",
     ];
@@ -60,7 +60,7 @@ public class ObjectStateClassificationTests
     private static readonly string[] PerObject =
     [
         "Card._object", "Permanent._hasBeenOnTheBattlefield",
-        "Permanent.SagaState", "Permanent.ClassState", "Permanent.BattleState",
+        "Permanent.SagaState", "Permanent.ClassState",
     ];
 
     /// <summary>Side tables keyed by a card or ability: wiring, caches and a
