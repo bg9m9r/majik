@@ -36,6 +36,14 @@ public sealed class LegacyFaceSaveTests
     }
 
     [Fact]
+    public async Task RefusesAnUnversionedGameWithASagaOnTheBackOfASorcery()
+    {
+        var replay = () => GameFacade.FromSnapshot(Read(), () => LiveTable.Create(
+            new Seat(Hand: ["Esper Origins // Summon: Esper Maduin"]), new Seat()).Facade);
+        await replay.Should().ThrowAsync<InvalidOperationException>().WithMessage("*save*Saga rules*");
+    }
+
+    [Fact]
     public async Task RestoresTheFrontTargetWhoseSavedNameIsTheBack()
     {
         var old = Read();

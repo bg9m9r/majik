@@ -1169,8 +1169,8 @@ public sealed partial class GameFacade : IDisposable
                 {
                     p.Zones.Library, p.Zones.Hand, p.Zones.Battlefield, p.Zones.Graveyard,
                     p.Zones.Exile, p.Zones.Stack, p.Zones.Command, p.Zones.Sideboard,
-                }).SelectMany(z => z.GetCards()).OfType<Permanent>().Any(p =>
-                    p.SagaState is not null || p.PrintedDefinition?.Faces.Any(f =>
+                }).SelectMany(z => z.GetCards()).OfType<Card>().Any(card =>
+                    card is Permanent { SagaState: not null } || card.PrintedDefinition?.Faces.Any(f =>
                         f.Printed.Subtypes.Contains(Cards.Types.CardSubtype.Saga)) == true))
             {
                 game.Dispose();
