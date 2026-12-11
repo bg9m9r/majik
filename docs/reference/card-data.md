@@ -48,7 +48,7 @@ A deck card, sideboard card or card built by name carries its physical print in 
 
 Flip printings (CR 710) build both halves through the face materializer. The battlefield object's flipped status selects its alternate name, types, text and stats. Its top half supplies its mana cost and colors. Copies carry both halves and select using the receiving permanent's own status. The missing-face ledger lists each unsupported printed paragraph.
 
-`DefinitionBuild` handles the normal, transform, flip, modal double-faced, meld and Saga layouts; `DefinitionLayoutGuardTests` lists the pool's layouts it has no handler for, and that list only shrinks. A modal card is built as its front with both faces' abilities on their own face. The build adds no way to cast or play the back: the casting and land paths own that (#5485), and an instant or sorcery front is not an object that can enter the battlefield yet. A meld card is one printed face tied to its pair in `CardDefinition.Meld` (read from the card data, `MeldPairs`); the build refuses a meld card without its pair. The melded result is a card of its own, never a face of either front (CR 712.4). No meld action exists yet.
+`DefinitionBuild` handles the normal, transform, flip, modal double-faced, meld, Saga, Class and Case layouts; `DefinitionLayoutGuardTests` lists the pool's layouts it has no handler for, and that list only shrinks. A modal card is built as its front with both faces' abilities on their own face. The build adds no way to cast or play the back: the casting and land paths own that (#5485), and an instant or sorcery front is not an object that can enter the battlefield yet. A meld card is one printed face tied to its pair in `CardDefinition.Meld` (read from the card data, `MeldPairs`); the build refuses a meld card without its pair. The melded result is a card of its own, never a face of either front (CR 712.4). No meld action exists yet.
 
 `Card.Definition` identifies a card whose behavior was built by L5. A factory or binder can carry the same printed fields while its existing implementation and proof gates govern play. Both routes use the same typed shell constructor. Physical printing comparisons and runtime characteristic comparisons run over the cards returned by the player deck build.
 
@@ -69,9 +69,20 @@ the chapter numbers it names and the effect the grammar reads from it, read
 ahead, and a Saga creature's keywords. `FaceDef.FinalChapter` is the greatest
 number those lines name. A chapter whose effect the grammar cannot read is on
 the card as an unread chapter: it still counts towards the final chapter
-(CR 714.2d) and refuses the card. Class levels and Case sections get frames of
-their own beside `ChapterDef` (#5540). Deck cards of the pool are still built
+(CR 714.2d) and refuses the card. Deck cards of the pool are still built
 by their factories or the binder.
+
+Class and Case faces are read the same way, by the sections the line splitter
+gives (`PrintedClassAndCaseFaces`). A `ClassLevelDef` is one level bar: its
+level, its cost and the abilities under it (CR 716.2a); it feeds the one level
+mechanism, `ClassState` and `ClassLevelUp`. A `CaseToSolveDef` is the "To solve"
+line and its `ConditionDef`; it is the one way a permanent becomes solved
+(`Permanent.IsSolved`, CR 719.3a). A `CaseSolvedDef` is the "Solved" section.
+The permanent has a section's abilities only at that level or higher, or while
+solved, and none of them once it has lost its abilities (`SectionGate`). Level
+and solved belong to the permanent: neither is copied, and a new object has
+neither. A line or condition the grammar cannot read refuses the card (#5544).
+A section cannot hold a static or replacement ability yet (#5544).
 
 Lore is a named counter kind. EntryCounters adds it to the incoming Saga
 through the ordinary counter replacements (CR 122.6, 714.3a). Precombat main

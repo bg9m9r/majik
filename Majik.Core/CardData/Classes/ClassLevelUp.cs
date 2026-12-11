@@ -24,8 +24,8 @@ public static class ClassLevelUp
     /// hook leaves it false so the event is published once.
     /// </summary>
     public static ActivatedAbility Ability(
-        Enchantment card, Player owner, ClassState classState, int targetLevel,
-        string cardName, bool publishOnResolve = false)
+        Permanent card, Player owner, ClassState classState, int targetLevel,
+        string cardName, bool publishOnResolve = false, string? label = null)
     {
         ArgumentNullException.ThrowIfNull(card);
         ArgumentNullException.ThrowIfNull(owner);
@@ -39,7 +39,8 @@ public static class ClassLevelUp
             costs: new ICost[] { new ManaCostCost(classState.CostFor(targetLevel)) },
             effects: new IEffect[] { step },
             sorcerySpeed: true,
-            canActivateCheck: () => classState.CanLevelUpTo(targetLevel));
+            canActivateCheck: () => classState.CanLevelUpTo(targetLevel))
+        { Label = label };
     }
 
     /// <summary>The resolution of "Level N": moves the Class up one level, if it is
@@ -55,7 +56,9 @@ public static class ClassLevelUp
             var from = state.CurrentLevel;
             // CR 716.4 — LevelUpTo refuses anything but the next level.
             if (!state.LevelUpTo(targetLevel)) return ValueTask.CompletedTask;
-            if (publish)
+            // The abilities of the new level are there now (CR 716.2a).
+            self.ActiveEffects?.BumpGeneration();
+            if (publish && state.OnLevelUp is null)
                 ResolvingGame.EventBus(rc, null)?.Publish(new ClassLevelUpEvent(self, rc.You(self), from, targetLevel));
             return ValueTask.CompletedTask;
         }

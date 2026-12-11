@@ -59,6 +59,9 @@ public sealed class PermanentState
     internal bool IsFlipped { get; set; }
     internal int UnlockedDoorBits { get; set; }
 
+    /// <summary>CR 719.3b — the solved designation: not an ability and no copiable value.</summary>
+    internal bool IsSolved { get; set; }
+
     /// <summary>See <see cref="Card.FaceDownId"/>. Set exactly while
     /// <see cref="IsFaceDown"/> is.</summary>
     internal Guid? FaceDownId { get; set; }
@@ -166,6 +169,10 @@ public sealed class PermanentState
     /// <summary>CR 603.10a / 712.8a — a transforming permanent left the
     /// battlefield back face up. Set as it leaves.</summary>
     internal bool LeftWithBackFaceUp { get; set; }
+
+    /// <summary>CR 603.10a, 716.2b — the level of a Class as it left the battlefield; 1 for a permanent with
+    /// none (716.2d). Set as it leaves.</summary>
+    internal int LeftAtClassLevel { get; set; } = 1;
 
     /// <summary>A copy for a simulated game. The attachment links are re-made
     /// against the copied cards (<see cref="Permanent.RelinkReferences"/>).</summary>

@@ -2348,11 +2348,11 @@ rule	status	mechanism	owner
 702.168d	not started		
 702.168e	not started		
 702.168f	not started		
-702.169	proved in a game	Card; BargainAdditionalCost; OffspringAbility; ...	
+702.169	proved in a game	Card; BargainAdditionalCost; CaseSolvedDef; ...	
 702.169a	proved in a game	OffspringAdditionalCost; BargainAdditionalCost; Card; ...	
 702.169b	proved in a game	OffspringAbility; BargainAdditionalCost; OffspringAdditionalCost; ...	
 702.169c	not started		
-702.169d	not started		
+702.169d	tested only		
 702.170	proved in a game	UnimplementedCards	
 702.170a	not started		
 702.170b	not started		
@@ -2701,11 +2701,11 @@ rule	status	mechanism	owner
 715.3c	not started		
 715.4	proved in a game	AdventureState; AdventureAlternativeCost; CardNameChoice	
 716.1	implemented	ClassState	
-716.2	proved in a game	ClassLevelUpEvent; ClassState; LineSplitter	
-716.2a	proved in a game	Permanent; ClassState	
-716.2b	not started		
+716.2	proved in a game	LineSplitter; ClassLevelUpEvent; ClassState	
+716.2a	proved in a game	ClassState; Permanent; BecomesClassLevelDef; ...	
+716.2b	proved in a game	ClassLevelDef; Permanent; PermanentState	
 716.2c	cited elsewhere		
-716.3	proved in a game	ClassLevelUp	
+716.3	proved in a game	ClassLevelUp; PrintedClassAndCaseFaces	
 716.3a	not started		
 716.3b	not started		
 716.3c	not started		
@@ -2733,9 +2733,9 @@ rule	status	mechanism	owner
 719.2	not started		
 719.2a	not started		
 719.3	not started		
-719.3a	not started		
-719.3b	not started		
-719.3c	not started		
+719.3a	proved in a game	CaseToSolveDef; ConditionDef; Permanent; ...	
+719.3b	proved in a game	Permanent; PermanentState	
+719.3c	proved in a game	Card; CaseSolvedDef; FrameBuildContext; ...	
 719.3d	not started		
 719.4	not started		
 719.5	not started		

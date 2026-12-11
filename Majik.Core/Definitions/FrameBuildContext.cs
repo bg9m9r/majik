@@ -54,8 +54,39 @@ public sealed class FrameBuildContext
     /// <summary>Put an ability on the card, or on the copy for as long as it lasts.</summary>
     internal void Add(IAbility ability)
     {
+        if (_gate is { } gate) _card.GateAbility(ability, gate);
         if (_host is not null) _host.Add(ability);
         else _card.AddFaceAbility(FaceOrdinal, ability, SourceParagraph);
+    }
+
+    // Set while the abilities of a section are materialized.
+    private SectionGate? _gate;
+
+    /// <summary>The abilities printed in a section of a Class or a Case: the permanent has them only while
+    /// <paramref name="gate"/> holds (CR 716.2a, 719.3c).</summary>
+    internal void AddSection(SectionGate gate, Seq<FrameDef> frames)
+    {
+        var (paragraph, outer) = (SourceParagraph, _gate);
+        _gate = gate;
+        foreach (var frame in frames)
+        {
+            SourceParagraph = frame.SourceParagraph;
+            frame.Materialize(this);
+        }
+        (SourceParagraph, _gate) = (paragraph, outer);
+    }
+
+    /// <summary>One ability under <paramref name="gate"/>.</summary>
+    internal void Add(IAbility ability, SectionGate gate)
+    {
+        _card.GateAbility(ability, gate);
+        Add(ability);
+    }
+
+    private void RefuseInASection()
+    {
+        if (_gate is not null)
+            throw new NotSupportedException($"{_card.Name}: a section's replacement or static ability has no frame yet.");
     }
 
     // The existing binder returns unattached abilities. Put them on this face or
@@ -76,6 +107,7 @@ public sealed class FrameBuildContext
     /// <summary>Register a replacement effect for the card, or for the copy for as long as it lasts.</summary>
     internal void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class
     {
+        RefuseInASection();
         if (_host is null)
             Build.Services.Replacements.Register(new FaceReplacement<TIntent>(_card, FaceOrdinal, replacement));
         else _host.Replace(replacement);
@@ -95,6 +127,7 @@ public sealed class FrameBuildContext
     // CR 611.3a. Static effects and permissions follow the same face as abilities on the card.
     internal void WhileOnBattlefield(Func<Action> register, FrameDef? frame = null)
     {
+        RefuseInASection();
         if (_host is null) _card.InstallBattlefieldRegistration(new Cards.BattlefieldRegistrations.Entry(register, false, FaceOrdinal)
         { PrintedFrame = frame });
         else _host.WhileOnBattlefield(register);
