@@ -37,7 +37,7 @@ public static class PlayerCountersService
         int amount,
         ReplacementBus? replacements,
         IEventBus? eventBus = null,
-        Player? putBy = null)
+        Player? putBy = null, bool byEffect = true)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(type);
@@ -48,6 +48,7 @@ public static class PlayerCountersService
         var intent = new PlayerCounterAddIntent(target, type, amount)
         {
             PutBy = putBy ?? CountersService.PutBy(target),
+            ByEffect = byEffect,
         };
 
         if (replacements != null)

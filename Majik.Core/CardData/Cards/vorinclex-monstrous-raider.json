@@ -1,0 +1,10 @@
+{
+  "name": "Vorinclex, Monstrous Raider",
+  "types": ["Creature"],
+  "supertypes": ["Legendary"],
+  "subtypes": ["Phyrexian", "Praetor"],
+  "manaCost": "{4}{G}{G}",
+  "power": 6,
+  "toughness": 6,
+  "keywords": ["Trample", "Haste"]
+}

@@ -32,7 +32,7 @@ public sealed class FrameBuildContext
     internal FrameBuildContext(Card card, CardBuildContext build, int faceOrdinal, IFrameHost? host = null)
     {
         _card = card;
-        Build = build;
+        _build = build;
         _host = host;
         FaceOrdinal = faceOrdinal;
     }
@@ -40,7 +40,14 @@ public sealed class FrameBuildContext
     /// <summary>The card being built, or the permanent that is the copy.</summary>
     public ICard Card => _card;
 
-    public CardBuildContext Build { get; }
+    internal FrameBuildContext(Card card, int faceOrdinal)
+    {
+        _card = card;
+        FaceOrdinal = faceOrdinal;
+    }
+
+    private readonly CardBuildContext? _build;
+    public CardBuildContext Build => _build ?? throw new InvalidOperationException("This face has no build services.");
 
     public Player Owner => Build.Owner;
 

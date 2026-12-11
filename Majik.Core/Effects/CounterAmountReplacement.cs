@@ -15,8 +15,14 @@ public interface ICounterPlacementIntent<TSelf> : IReplaceableEvent where TSelf 
     /// <summary>How many counters would be put.</summary>
     int Amount { get; }
 
-    /// <summary>The same event with <paramref name="amount"/> counters.</summary>
-    TSelf WithAmount(int amount);
+    /// <summary>The player putting the counters (CR 122.6).</summary>
+    Players.Player? PutBy { get; }
+
+    /// <summary>Whether an effect puts the counters (CR 614.16).</summary>
+    bool ByEffect { get; }
+
+    /// <summary>The placement after a replacement changes its amount and cause.</summary>
+    TSelf WithAmount(int amount, bool byEffect);
 }
 
 /// <summary>How counters read, and which the affected player wants.</summary>
@@ -59,6 +65,8 @@ public sealed class CounterAmountChange
 
     /// <summary>"Twice that many" (Doubling Season).</summary>
     public static CounterAmountChange Twice { get; } = new("twice that many", n => n * 2);
+
+    public static CounterAmountChange HalfRoundedDown { get; } = new("half that many, rounded down", n => n / 2);
 
     /// <summary>"That many minus one" (Vizier of Remedies).</summary>
     public static CounterAmountChange MinusOne { get; } = new("that many minus one", n => n - 1);
@@ -109,7 +117,8 @@ public abstract class CounterAmountReplacement<TIntent> : IReplacementEffect<TIn
         intent.Amount > 0 && _source.Zone == ZoneType.Battlefield && Covers(intent);
 
     public TIntent? Replace(TIntent intent, IReadOnlyList<object> history) =>
-        intent.WithAmount(Change.Apply(intent.Amount));
+        // CR 614.16, 616.1f: the replacement effect puts the counters in the modified event.
+        intent.WithAmount(Change.Apply(intent.Amount), byEffect: true);
 
     /// <summary>Whether this card's text names the placement: the kind of
     /// counter, and who or what would get it.</summary>
@@ -130,4 +139,29 @@ public sealed class ConditionalCounterAmountReplacement<TIntent> : CounterAmount
     }
 
     protected override bool Covers(TIntent intent) => _covers(intent);
+}
+
+/// <summary>CR 122.6. The two clauses of a replacement that distinguishes
+/// who puts counters, for either kind of recipient.</summary>
+internal static class CounterPlacementByPlayer
+{
+    internal static Action Register(Permanent source, ReplacementBus bus, CounterAmountChange own, CounterAmountChange opponents)
+    {
+        var registered = new List<object>();
+        Add<CounterAddIntent>();
+        Add<PlayerCounterAddIntent>();
+        return () => registered.ForEach(bus.UnregisterAny);
+
+        void Add<T>() where T : class, ICounterPlacementIntent<T>
+        {
+            var you = new ConditionalCounterAmountReplacement<T>(source, own, i =>
+                i.PutBy is { } player && player == source.Controller);
+            var others = new ConditionalCounterAmountReplacement<T>(source, opponents, i =>
+                i.PutBy is { } player && source.Controller is { } controller && player != controller);
+            bus.Register(you);
+            bus.Register(others);
+            registered.Add(you);
+            registered.Add(others);
+        }
+    }
 }

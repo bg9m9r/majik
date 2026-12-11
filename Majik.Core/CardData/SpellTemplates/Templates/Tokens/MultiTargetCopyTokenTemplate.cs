@@ -62,11 +62,11 @@ public sealed class MultiTargetCopyTokenTemplate : ISpellTemplate
             Modes: Array.Empty<string>(),
             HasVariableX: false,
             TargetRequests: targets,
-            EffectFactory: p => new IEffect[] { Effect.WithContext($"multi copy ({pool})", rc =>
+            EffectFactory: p => new IEffect[] { new Effect($"multi copy ({pool})", async rc =>
             {
                 var you = rc.YouOf(caster);
                 var sources = ResolveSources(pool, you, resolver, p);
-                TokenFactory.CreateCopiesOfEach(sources, you, 1);
+                await TokenFactory.CreateCopiesOfEachAsync(sources, you, 1, rc).ConfigureAwait(false);
             }) });
     }
 

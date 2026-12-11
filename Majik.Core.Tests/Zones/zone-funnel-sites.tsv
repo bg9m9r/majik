@@ -499,7 +499,7 @@ set-after-add	CardData/OracleLandActivatedAbilityBinder.cs	3
 set-after-add	CardData/OracleLoyaltyAbilityBinder.cs	1
 set-after-add	CardData/OracleSpellBinder.cs	2
 set-after-add	CardData/OracleTriggeredAbilityBinder.cs	5
-set-after-add	CardData/SagaBinder.cs	6
+set-after-add	CardData/SagaBinder.cs	5
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/ExpressiveIterationTemplate.cs	1
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/RevealUntilArtifactToBattlefieldTemplate.cs	1
 set-after-add	CardData/SpellTemplates/Templates/Bespoke/SacrificeCostTemplates.cs	2

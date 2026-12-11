@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -9,7 +10,8 @@ using Xunit;
 
 public class SagaProgressionTests
 {
-    private readonly Player _alice = new("Alice", 20);
+    private readonly TestGame _game = new();
+    private Player _alice => _game.Alice;
 
     private Enchantment MakeSaga()
     {
@@ -17,7 +19,7 @@ public class SagaProgressionTests
             supertypes: new[] { CardSupertype.Legendary },
             subtypes: new[] { CardSubtype.Saga })
         { Owner = _alice, Controller = _alice, Zone = ZoneType.Battlefield };
-        _alice.Zones.Battlefield.AddCard(saga);
+        _game.Place(_alice, saga);
         return saga;
     }
 
@@ -26,13 +28,13 @@ public class SagaProgressionTests
     {
         var saga = MakeSaga();
         var firedChapters = new List<int>();
-        var state = new SagaState(saga, finalChapter: 3,
-            onChapter: ch => firedChapters.Add(ch));
+        var state = saga.AddSagaChapters(3,
+            record: firedChapters.Add);
         saga.SagaState = state;
 
-        state.AdvanceAndChapter();
+        state.PutLoreAndResolve();
         firedChapters.Should().Equal(1);
-        state.AdvanceAndChapter();
+        state.PutLoreAndResolve();
         firedChapters.Should().Equal(1, 2);
     }
 
@@ -40,20 +42,19 @@ public class SagaProgressionTests
     public void ShouldBeSacrificed_FalseWhileChapterTriggerOnStack()
     {
         var saga = MakeSaga();
-        var state = new SagaState(saga, finalChapter: 3);
+        var state = saga.AddSagaChapters(3);
         saga.SagaState = state;
 
         // Advance to final chapter
-        state.AdvanceAndChapter(); // ch 1
-        state.AdvanceAndChapter(); // ch 2
-        state.AdvanceAndChapter(); // ch 3
+        state.PutLoreAndResolve(); // ch 1
+        state.PutLoreAndResolve(); // ch 2
+        Majik.Core.Services.CountersService.Add(saga, Majik.Core.Counters.CounterType.Lore);
+        state.ShouldBeSacrificed().Should().BeFalse("the final chapter is pending");
 
-        // Engine signals the chapter trigger is on the stack; SBA defers.
-        state.ChapterTriggerOnStack = true;
-        state.ShouldBeSacrificed().Should().BeFalse();
+        _game.Services.Triggers.PutPendingTriggersOnStack(_alice);
+        state.ShouldBeSacrificed().Should().BeFalse("the final chapter is on the stack");
 
-        // Once the trigger resolves and stack flag cleared, SBA acts.
-        state.ChapterTriggerOnStack = false;
+        _game.Services.Resolver.ResolveTop(_game.Services.Stack);
         state.ShouldBeSacrificed().Should().BeTrue();
     }
 
@@ -61,12 +62,12 @@ public class SagaProgressionTests
     public void StateBasedActions_SacrificesCompletedSaga()
     {
         var saga = MakeSaga();
-        var state = new SagaState(saga, finalChapter: 2);
+        var state = saga.AddSagaChapters(2);
         saga.SagaState = state;
-        state.AdvanceAndChapter();
-        state.AdvanceAndChapter();
+        state.PutLoreAndResolve();
+        state.PutLoreAndResolve();
 
-        var sba = new StateBasedActions();
+        var sba = _game.Services.StateBasedActions;
         sba.CheckStateBasedActions(new[] { _alice },
             _alice.Zones.Battlefield.GetCards().ToList());
 

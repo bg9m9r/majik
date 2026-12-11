@@ -4377,9 +4377,6 @@ new ReplacementBus	CardData/Factories/UrborgVolcanoFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/UrzaLordHighArtificerFactoryTests.cs	1
 new ContinuousEffectsService	CardData/Factories/UrzaLordHighArtificerFactoryTests.cs	2
 new Player	CardData/Factories/UrzaLordHighArtificerFactoryTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/UrzasSagaFactoryTests.cs	1
-new ContinuousEffectsService	CardData/Factories/UrzasSagaFactoryTests.cs	7
-new Player	CardData/Factories/UrzasSagaFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/UtterEndTests.cs	4
 new Player	CardData/Factories/UtterEndTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/Factories/ValakutAwakeningFactoryTests.cs	6
@@ -5011,7 +5008,7 @@ new Stack	CardData/HulkingRaptorFactoryTests.cs	1
 new TriggerManager	CardData/HulkingRaptorFactoryTests.cs	1
 Card.Zone.set	CardData/HuntsmansRedemptionSagaTests.cs	8
 new ContinuousEffectsService	CardData/HuntsmansRedemptionSagaTests.cs	2
-new Player	CardData/HuntsmansRedemptionSagaTests.cs	2
+new Player	CardData/HuntsmansRedemptionSagaTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/HurkylsRecallTests.cs	5
 new Player	CardData/HurkylsRecallTests.cs	2
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/IchorWellspringTests.cs	6
@@ -5852,7 +5849,6 @@ new ContinuousEffectsService	CardData/RestlessVinestalkTests.cs	3
 new Player	CardData/RestlessVinestalkTests.cs	1
 new ReplacementBus	CardData/RestlessVinestalkTests.cs	1
 Card.Zone.set	CardData/RestorationOfEiganjoSagaTests.cs	4
-new Player	CardData/RestorationOfEiganjoSagaTests.cs	1
 new Player	CardData/RestrictedManaLinesStayRestrictedTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/RiftBoltTests.cs	6
 new EventBus	CardData/RiftBoltTests.cs	1
@@ -5892,14 +5888,7 @@ CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SacCostCentralSeamBusTe
 new Player	CardData/SacCostCentralSeamBusTests.cs	1
 new Player	CardData/SacrificeChoiceEffectGuardTests.cs	1
 Card.Zone.set	CardData/SagaBinderNamedCardsTests.cs	1
-new Player	CardData/SagaBinderNamedCardsTests.cs	1
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SagaLoreCounterFunnelTests.cs	1
-new Player	CardData/SagaLoreCounterFunnelTests.cs	1
-new ReplacementBus	CardData/SagaLoreCounterFunnelTests.cs	1
 Card.Zone.set	CardData/SagaProgressionTests.cs	1
-new Player	CardData/SagaProgressionTests.cs	1
-new StateBasedActions	CardData/SagaProgressionTests.cs	1
-new Player	CardData/Sagas/SagaStateTests.cs	1
 Card.Zone.set	CardData/SaiOfTheShinobiFactoryTests.cs	13
 new Player	CardData/SaiOfTheShinobiFactoryTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/SakuraTribeElderTests.cs	9
@@ -6407,12 +6396,9 @@ new Player	CardData/ThaliaGuardianOfThrabenTests.cs	4
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ThaliasLancersTests.cs	5
 new Player	CardData/ThaliasLancersTests.cs	4
 Card.Zone.set	CardData/TheLegendOfRokuTests.cs	1
-new EventBus	CardData/TheLegendOfRokuTests.cs	1
-new Player	CardData/TheLegendOfRokuTests.cs	1
-new Stack	CardData/TheLegendOfRokuTests.cs	4
-new StackResolver	CardData/TheLegendOfRokuTests.cs	4
-new TriggerManager	CardData/TheLegendOfRokuTests.cs	4
-new ZoneService	CardData/TheLegendOfRokuTests.cs	1
+new Stack	CardData/TheLegendOfRokuTests.cs	3
+new StackResolver	CardData/TheLegendOfRokuTests.cs	3
+new TriggerManager	CardData/TheLegendOfRokuTests.cs	3
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/TheMeathookMassacreTests.cs	9
 new ContinuousEffectsService	CardData/TheMeathookMassacreTests.cs	3
 new Player	CardData/TheMeathookMassacreTests.cs	2
@@ -6425,11 +6411,11 @@ new Player	CardData/TheUnderworldCookbookTests.cs	1
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ThievesGuildEnforcerTests.cs	12
 new ContinuousEffectsService	CardData/ThievesGuildEnforcerTests.cs	5
 new Player	CardData/ThievesGuildEnforcerTests.cs	3
-CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ThingInTheIceTests.cs	8
-new EventBus	CardData/ThingInTheIceTests.cs	5
+CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ThingInTheIceTests.cs	4
+new EventBus	CardData/ThingInTheIceTests.cs	4
 new Player	CardData/ThingInTheIceTests.cs	2
-new Stack	CardData/ThingInTheIceTests.cs	5
-new TriggerManager	CardData/ThingInTheIceTests.cs	5
+new Stack	CardData/ThingInTheIceTests.cs	4
+new TriggerManager	CardData/ThingInTheIceTests.cs	4
 CardInternalExtensions.SetZone(ICard, ZoneType)	CardData/ThirdPathIconoclastTests.cs	5
 new EventBus	CardData/ThirdPathIconoclastTests.cs	5
 new Player	CardData/ThirdPathIconoclastTests.cs	2

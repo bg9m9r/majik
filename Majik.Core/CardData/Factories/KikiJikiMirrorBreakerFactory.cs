@@ -145,7 +145,7 @@ public static class KikiJikiMirrorBreakerFactory
         ActivatedAbility? tapAbility = null;
         var tapEffect = new Effect(
             $"{CardName}: create a haste token copy of another target nonlegendary creature you control, exile EOT",
-            ctx =>
+            async ctx =>
             {
                 var triggersInPlay = ResolvingGame.Triggers(ctx, triggers);
                 // RE-SOURCE-SAFE (agatha-kiki-jiki-token-copy-of-target-bespoke-rebind):
@@ -161,9 +161,9 @@ public static class KikiJikiMirrorBreakerFactory
                     ? ctx.ChosenTargets
                     : (tapAbility?.ChosenTargets
                         ?? (IReadOnlyList<IReadOnlyList<object>>)Array.Empty<IReadOnlyList<object>>());
-                if (chosen.Count == 0 || chosen[0].Count == 0) return ValueTask.CompletedTask;
+                if (chosen.Count == 0 || chosen[0].Count == 0) return;
 
-                if (chosen[0][0] is not Creature original) return ValueTask.CompletedTask;
+                if (chosen[0][0] is not Creature original) return;
 
                 // The live source after a RebindTo (= the bearer); the captured
                 // `card` is the ctx-less legacy Execute() fallback only.
@@ -175,16 +175,16 @@ public static class KikiJikiMirrorBreakerFactory
                 // still on the battlefield) gate at resolve, measured against
                 // the live source + controller so the re-homed copy means
                 // "another than the BEARER, that the BEARER's controller controls".
-                if (original.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
-                if (ReferenceEquals(original, self)) return ValueTask.CompletedTask;          // "another"
-                if (original.HasSupertype(CardSupertype.Legendary)) return ValueTask.CompletedTask;   // "nonlegendary"
-                if (!ReferenceEquals(original.Controller, controller)) return ValueTask.CompletedTask; // "you control"
+                if (original.Zone != ZoneType.Battlefield) return;
+                if (ReferenceEquals(original, self)) return;          // "another"
+                if (original.HasSupertype(CardSupertype.Legendary)) return;   // "nonlegendary"
+                if (!ReferenceEquals(original.Controller, controller)) return; // "you control"
 
                 // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
-                var token = TokenFactory.CreateCopies(
-                    original, controller, 1, ResolvingGame.Zones(ctx, zoneService),
-                    new CopyExceptions(AddKeywords: ["Haste"])).FirstOrDefault();
-                if (token is null) return ValueTask.CompletedTask;
+                var token = (await TokenFactory.CreateCopiesAsync(
+                    original, controller, ctx, 1, ResolvingGame.Zones(ctx, zoneService),
+                    new CopyExceptions(AddKeywords: ["Haste"])).ConfigureAwait(false)).FirstOrDefault();
+                if (token is null) return;
 
                 // CR 702.10b — Haste lets the token attack immediately.
                 token.HasSummoningSickness = false;
@@ -232,7 +232,7 @@ public static class KikiJikiMirrorBreakerFactory
                     triggersInPlay.RegisterDelayed(delayed);
                 }
 
-                return ValueTask.CompletedTask;
+                return;
             });
 
         tapAbility = new ActivatedAbility(

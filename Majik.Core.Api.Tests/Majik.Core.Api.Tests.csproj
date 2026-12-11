@@ -37,6 +37,8 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Fixtures/legacy-delver-save.json" />
+    <EmbeddedResource Include="Fixtures/legacy-fable-save.json" />
+    <EmbeddedResource Include="Fixtures/legacy-vorinclex-save.json" />
   </ItemGroup>
 
   <Import Project="..\Majik.Core.Analyzers\BannedApi.Tests.props" />

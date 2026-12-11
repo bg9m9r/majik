@@ -40,7 +40,7 @@ public sealed class PopulateEffect(Player? controllerAsBuilt = null) : IEffect
     {
         var you = KeywordActionEffects.You(ctx, controllerAsBuilt);
         if (you is null) return;
-        await PopulateAction.PopulateAsync(you, ctx.Decisions, ctx.Ct).ConfigureAwait(false);
+        await PopulateAction.PopulateAsync(you, ctx.Decisions, ctx.Ct, ctx).ConfigureAwait(false);
     }
 }
 

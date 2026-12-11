@@ -51,3 +51,24 @@ A deck card, sideboard card or card built by name carries its physical print in 
 For a creature-to-creature transform print with the supported turn instructions, the deck build and definition build use the same face materializer. The reader supplies each ordinal's frames to the face materializer used by the normal build, copies and tokens. The missing-face ledger checks each transform paragraph against the pool row in face order. The face index records the source paragraph when a printed frame installs an ability. The guard compares the installed keyword, fixed mana outputs or typed activation with the printed instruction. An opaque registration needs a current real-game line proof. Unread text appears under its face and line, including the missing words in a partially registered keyword list. The playability gate still requires proof for every line.
 
 The seed exporter preserves `color_indicator` separately from face colors, and reads printed defense on each face. The data refresh for #5481 matched the existing rows to the December 10, 2026 Scryfall Oracle Cards release by Oracle ID and face ordinal, and checked reversible rows against their individual printing IDs.
+
+## Sagas
+
+A Saga's chapter thresholds are abilities on the face that prints them. The
+shared printed-line splitter supplies the numerals, including grouped chapters.
+The five legacy effect bodies are a shrink-only baseline. A face with unread
+chapter text stays refused until its body has a real-game proof (#3845).
+
+Lore is a named counter kind. EntryCounters adds it to the incoming Saga
+through the ordinary counter replacements (CR 122.6, 714.3a). Precombat main
+adds it through CountersService as a turn-based action (CR 714.3b). Chapter
+abilities match the committed counter event and use the ordinary trigger
+queue and stack (CR 603.3, 714.2b). The sacrifice check uses the current
+final chapter and the live pending and stack entries for that battlefield
+object (CR 714.4, 704.5s). The facade exposes the counter kind as Lore.
+
+An awaited entry asks for the starting chapter when the Saga has read ahead.
+The deck gate refuses cards that print or grant read ahead until immediate
+returns can also await that choice (#4801). Replay requires the original engine build. Snapshots and standalone log
+recovery check the saved module identities of the engine and its API before
+creating a game, including when the log is empty.

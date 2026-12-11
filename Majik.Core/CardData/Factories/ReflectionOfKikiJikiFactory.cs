@@ -172,7 +172,7 @@ public static class ReflectionOfKikiJikiFactory
 
     // --- Copy-token activation body (CR 706.2 / 603.7) ---------------------
 
-    private static ValueTask ResolveCopyTokenActivation(
+    private static async ValueTask ResolveCopyTokenActivation(
         ResolutionContext ctx,
         ActivatedAbility? tapAbility,
         Permanent card,
@@ -188,10 +188,10 @@ public static class ReflectionOfKikiJikiFactory
         var controller = ctx.Controller ?? self.Controller ?? owner;
 
         var original = ResolveLegalTarget(ctx, tapAbility, self, controller);
-        if (original == null) return ValueTask.CompletedTask;
+        if (original == null) return;
 
-        var token = SpawnHasteCopyToken(original, controller, zoneService);
-        if (token is null) return ValueTask.CompletedTask;
+        var token = await SpawnHasteCopyToken(original, controller, zoneService, ctx).ConfigureAwait(false);
+        if (token is null) return;
 
         // CR 603.7 — delayed end-step trigger sacrifices the spawned token.
         if (triggers != null)
@@ -199,7 +199,7 @@ public static class ReflectionOfKikiJikiFactory
             RegisterEndStepSacrifice(self, controller, token, zoneService, triggers);
         }
 
-        return ValueTask.CompletedTask;
+        return;
     }
 
     private static Creature? ResolveLegalTarget(
@@ -229,14 +229,13 @@ public static class ReflectionOfKikiJikiFactory
         return original;
     }
 
-    private static Permanent? SpawnHasteCopyToken(
+    private static async ValueTask<Permanent?> SpawnHasteCopyToken(
         Creature original,
         Player controller,
-        ZoneService? zoneService)
+        ZoneService? zoneService, ResolutionContext ctx)
     {
         // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
-        var token = TokenFactory.CreateCopies(
-            original, controller, 1, zoneService, new CopyExceptions(AddKeywords: ["Haste"])).FirstOrDefault();
+        var token = (await TokenFactory.CreateCopiesAsync(original, controller, ctx, zones: zoneService, except: new CopyExceptions(AddKeywords: ["Haste"])).ConfigureAwait(false)).FirstOrDefault();
         if (token is null) return null;
 
         // CR 702.10b — Haste lets the token attack immediately.

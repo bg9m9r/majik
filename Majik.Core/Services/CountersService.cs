@@ -75,11 +75,12 @@ public static class CountersService
         }
 
         if (intent.Amount <= 0) return 0;
+        var before = target.Counters.Count(intent.Type);
         target.Counters.Add(intent.Type, intent.Amount);
 
         // One event per placement, however many counters (CR 603.2c), so an
         // ability that triggers on "one or more" fires once.
-        eventBus?.Publish(new CounterAddedEvent(intent.Target, intent.Type, intent.Amount));
+        eventBus?.Publish(new CounterAddedEvent(intent.Target, intent.Type, intent.Amount, before));
 
         return intent.Amount;
     }

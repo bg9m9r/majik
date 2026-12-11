@@ -250,7 +250,7 @@ public static class DamageFunnel
                 // CR 120.3, 702.164c — toxic: combat damage also gives its
                 // total toxic value, to the player dealt it (CR 614.9).
                 if (combat) poison += info?.Toxic ?? 0;
-                if (poison > 0) p.AddPoisonCounters(poison, putBy: info?.Controller);
+                if (poison > 0) p.AddPoisonCounters(poison, putBy: info?.Controller, byEffect: false);
                 break;
             // CR 120.3c / 120.3e — a planeswalker that is also a creature has
             // the damage marked as well (MarkDamage removes the loyalty too).

@@ -63,7 +63,7 @@ public class TriggerManager
     /// decrement when it leaves. See <see cref="Effects.TorporOrbStaticEffect"/>.
     /// </summary>
     public int CreatureEtbTriggerSuppressionCount { get; set; }
-    private readonly List<(object Token, Func<object?, bool> Suppressed)> _sourceSuppressions = new();
+    private readonly List<(object Token, Func<ITriggeredAbility, bool> Suppressed)> _sourceSuppressions = new();
 
     /// <summary>
     /// CR 305.7 / 113.10 — suppress the triggered abilities of every source
@@ -75,8 +75,11 @@ public class TriggerManager
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(suppressed);
-        _sourceSuppressions.Add((token, suppressed));
+        AddAbilitySuppression(token, a => suppressed(a.Source));
     }
+
+    internal void AddAbilitySuppression(object token, Func<ITriggeredAbility, bool> suppressed) =>
+        _sourceSuppressions.Add((token, suppressed));
 
     public void RemoveSourceSuppression(object token) =>
         _sourceSuppressions.RemoveAll(e => ReferenceEquals(e.Token, token));
@@ -97,6 +100,14 @@ public class TriggerManager
     }
 
     public int PendingCount => _pending.Count;
+
+    // CR 714.4. Pending firings count before they are placed on the stack.
+    internal bool HasUnresolvedChapter(ObjectRef source)
+    {
+        bool IsChapter(Majik.Core.Stack.IStackObject item) => item is TriggeredAbility
+            { Condition: CardData.Sagas.SagaChapter, SourceObject: { } origin } && origin == source;
+        return _pending.Any(IsChapter) || _stack.GetAll().Any(IsChapter);
+    }
 
     /// <summary>The abilities that triggered since <see cref="PendingCount"/>
     /// was <paramref name="mark"/> and wait for the stack.</summary>
@@ -209,10 +220,7 @@ public class TriggerManager
     /// <summary>
     /// Place an already-triggered ability directly onto the pending queue
     /// (CR 603.3) without matching it against a game event. Used by engine
-    /// surfaces that know an ability has triggered for game-state reasons the
-    /// event bus does not model — notably a Saga chapter ability, which the
-    /// engine fires when the lore counter reaches the chapter number
-    /// (CR 714.2b). The ability is drained onto the stack on the next
+    /// surfaces that finish a reflexive trigger. The ability is drained onto the stack on the next
     /// <see cref="PutPendingTriggersOnStack"/> / <c>...Async</c> call, exactly
     /// like an event-matched trigger, so an opponent receives a priority
     /// window before it resolves.
@@ -224,6 +232,8 @@ public class TriggerManager
             throw new ArgumentNullException(nameof(ability));
         }
 
+        if (ability.Condition is CardData.Sagas.SagaChapter)
+            throw new InvalidOperationException("A Saga chapter requires a matching lore counter event (CR 714.2b).");
         (ability as TriggeredAbility)?.NameSourceObject(null);
         Queue(ability);
     }
@@ -446,7 +456,7 @@ public class TriggerManager
     }
 
     private bool ActiveMana(TriggeredManaAbility a) => a.Active && !a.Controller.HasLost
-        && !_sourceSuppressions.Any(s => s.Suppressed(a.Source));
+        && !_sourceSuppressions.Any(s => s.Suppressed(a));
 
     private int _onAnotherTriggering;
     private int _triggeringDepth;
@@ -503,7 +513,7 @@ public class TriggerManager
                 continue;
             }
 
-            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability.Source)))
+            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability)))
             {
                 RestoreEarlier();
                 continue;
@@ -638,7 +648,7 @@ public class TriggerManager
                 continue;
             }
 
-            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability.Source)))
+            if (_sourceSuppressions.Count > 0 && _sourceSuppressions.Any(s => s.Suppressed(ability)))
             {
                 continue;
             }

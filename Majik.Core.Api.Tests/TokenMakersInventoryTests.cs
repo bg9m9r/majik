@@ -23,6 +23,8 @@ public sealed class TokenMakersInventoryTests(ITestOutputHelper output)
 {
     private static readonly Dictionary<string, string> Paths = new()
     {
+        ["TokenFactory.CreateCopiesAsync"] = "awaited copy entry through ZoneService; AuraEntryInAGameTests.CopyingATargetTokenYouControlCanChooseARoleAndGiveItsCopyAnotherHost",
+        ["TokenFactory.CreateCopiesOfEachAsync"] = "SagaMechanismInAGameTests.DoppelgangsFableCopyEntersWithItsChosenChapter",
         ["TokenFactory.CreateOnBattlefield"] = "same funnel; Grist's Insect (GameMadeTokensInAGameTests.Grist_TheInsectToken_IsPumpedByGiantGrowth)",
         ["TokenFactory.CreateEldraziSpawn"] = "GameMadeTokensInAGameTests: Mutagenic Growth, Dismember, Earthshaker Khenra, Bonesplitter, Intangible Virtue, Blood Artist on a Spawn",
         ["TokenFactory.CreateArmy"] = "GameMadeTokensInAGameTests.OrcishBowmasters_TheOrcArmy_IsPumpedByGiantGrowth",

@@ -34,8 +34,10 @@
       "list": []
     },
     "other": {
-      "count": 0,
-      "list": []
+      "count": 3,
+      "list": [
+        "UnreadSagaChapter"
+      ]
     }
   },
   "replacements": {

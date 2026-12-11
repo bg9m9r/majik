@@ -58,10 +58,40 @@ public static class BlockingCalls
         }
     }
 
-    public static int AdvanceAndChapter([NotNull] this SagaState? saga, bool byEffect = false)
+    public static SagaState AddSagaChapters(this Permanent source, int finalChapter, Action<int>? record = null)
+    {
+        source.AddSubtype(Majik.Core.Cards.Types.CardSubtype.Saga);
+        var owner = source.Owner ?? throw new InvalidOperationException("Set the Saga's owner before adding chapters.");
+        for (int number = 1; number <= finalChapter; number++)
+            source.AddAbility(SagaState.Chapter(source, owner, number, (chapter, _) =>
+            {
+                record?.Invoke(chapter);
+                return ValueTask.CompletedTask;
+            }));
+        owner.Game?.Services.Triggers.BindCard(source);
+        return new SagaState(source);
+    }
+
+    public static int PutLoreAndResolve([NotNull] this SagaState? saga) =>
+        saga.PutLoreAndResolveAsync().Sync();
+
+    public static async ValueTask<int> PutLoreAndResolveAsync([NotNull] this SagaState? saga)
     {
         ArgumentNullException.ThrowIfNull(saga);
-        return saga.AdvanceAndChapterAsync(byEffect).Sync();
+        var source = saga.Source;
+        var controller = source.Controller ?? throw new InvalidOperationException("A Saga needs a controller.");
+        var services = (controller.Game ?? throw new InvalidOperationException("Put lore in a TestGame.")).Services;
+        services.Triggers.BindCard(source);
+        CountersService.Add(source, Majik.Core.Counters.CounterType.Lore, byEffect: false);
+        await ResolveQueuedChaptersAsync(controller).ConfigureAwait(false);
+        return saga.LoreCounters;
+    }
+
+    public static Task ResolveQueuedChaptersAsync(Player controller)
+    {
+        var services = (controller.Game ?? throw new InvalidOperationException("Resolve chapters in a TestGame.")).Services;
+        services.Triggers.PutPendingTriggersOnStack(controller);
+        return services.Resolver.ResolveAllAsync(services.Stack, AgentRegistry.Get);
     }
 
     public static ICard? Resolve(this WishTutorEffect wish, Player caster) =>

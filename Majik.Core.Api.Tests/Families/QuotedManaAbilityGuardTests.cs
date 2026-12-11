@@ -31,7 +31,7 @@ public sealed class QuotedManaAbilityGuardTests(ITestOutputHelper output)
     private static readonly string[] QuotesItsOwn =
     [
         "Dryad Arbor", "Honored Hierarch", "Machine God's Effigy",
-        "Orochi Merge-Keeper", "Urza's Saga",
+        "Orochi Merge-Keeper",
     ];
 
     private static IReadOnlyList<string> TheClass() => EmbeddedCardRepository.Shared
@@ -48,7 +48,7 @@ public sealed class QuotedManaAbilityGuardTests(ITestOutputHelper output)
     public void NoCard_HasTheManaAbilityItQuotes()
     {
         var cards = TheClass();
-        cards.Should().Contain(["Paradise Mantle", "Abundant Growth", "Argothian Opportunist"]).And.HaveCountGreaterThan(50);
+        cards.Should().Contain(["Paradise Mantle", "Abundant Growth", "Argothian Opportunist", "Urza's Saga"]).And.HaveCountGreaterThan(50);
         output.WriteLine($"{cards.Count} cards of the pool quote a mana ability and print none of their own");
 
         var wrong = new List<string>();

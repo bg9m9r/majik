@@ -124,7 +124,7 @@ public static class RiteOfReplicationFactory
 
                 return new IEffect[]
                 {
-                    new Effect("Rite of Replication: create token copies of target creature", () =>
+                    new Effect("Rite of Replication: create token copies of target creature", async rc =>
                     {
                         // CR 608.2b — illegal-on-resolution check. If the chosen
                         // object is no longer a creature, the token creation is a
@@ -134,7 +134,7 @@ public static class RiteOfReplicationFactory
                         // CR 707.2 — `count` tokens with every copiable value of the creature, under
                         // the effect's controller (the caster), not the source's owner (1 un-kicked,
                         // 5 kicked; CR 702.33b).
-                        TokenFactory.CreateCopies(src, caster, count);
+                        await TokenFactory.CreateCopiesAsync(src, caster, rc, count).ConfigureAwait(false);
                     }),
                 };
             });

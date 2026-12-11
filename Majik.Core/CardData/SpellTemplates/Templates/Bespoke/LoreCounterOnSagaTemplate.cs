@@ -9,15 +9,7 @@ using Majik.Core.Targeting;
 
 namespace Majik.Core.CardData.SpellTemplates.Templates.Bespoke;
 
-/// <summary>
-/// "Put a lore counter on target Saga you control." / "Remove a lore counter
-/// from target Saga you control." (Clash of the Eikons' modes 2 and 3.)
-/// CR 714.2b — putting a lore counter on a Saga triggers the chapter for the
-/// new count, so the put form goes through <see cref="Majik.Core.CardData.Sagas.SagaState.AdvanceAndChapter"/>;
-/// removing one triggers nothing. Lore counters live in the Loyalty slot
-/// (<see cref="Majik.Core.CardData.Sagas.SagaState.LoreCounters"/>). The
-/// target is re-checked on resolution: still a Saga its controller controls.
-/// </summary>
+/// <summary>Put or remove one lore counter on a Saga you control (CR 714.2b).</summary>
 public sealed class LoreCounterOnSagaTemplate : ISpellTemplate
 {
     private static readonly Regex Pattern = new(
@@ -58,12 +50,13 @@ public sealed class LoreCounterOnSagaTemplate : ISpellTemplate
                 var target = ctx.Resolver(p.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect(put ? "put a lore counter on target Saga" : "remove a lore counter from target Saga", async rc =>
+                    new Effect(put ? "put a lore counter on target Saga" : "remove a lore counter from target Saga", rc =>
                     {
-                        if (target is not Permanent { SagaState: { } saga } perm) return;
-                        if (!ReferenceEquals(perm.Controller, rc.YouOf(caster))) return;
-                        if (put) await saga.AdvanceAndChapterAsync(byEffect: true).ConfigureAwait(false);
-                        else if (saga.LoreCounters > 0) CountersService.Remove(perm, CounterType.Loyalty, 1);
+                        if (target is not Permanent { SagaState: { } saga } perm) return ValueTask.CompletedTask;
+                        if (!ReferenceEquals(perm.Controller, rc.YouOf(caster))) return ValueTask.CompletedTask;
+                        if (put) CountersService.Add(perm, CounterType.Lore);
+                        else if (saga.LoreCounters > 0) CountersService.Remove(perm, CounterType.Lore, 1);
+                        return ValueTask.CompletedTask;
                     }),
                 };
             });

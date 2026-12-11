@@ -142,13 +142,13 @@ public static class EsikasChariotFactory
         // ----------------------------------------------------------------
         TriggeredAbility? attackTrigger = null;
 
-        var attackEffect = Effect.WithContext(
+        var attackEffect = new Effect(
             $"{CardName}: create a token that's a copy of target token you control",
-            ctx => CreateCopyOfTargetToken(
+            async ctx => await CreateCopyOfTargetToken(
                 controller: ctx.You(abilitySource),
                 trigger: attackTrigger,
                 picker: copyTargetPicker,
-                zones: ResolvingGame.Zones(ctx, zoneService)));
+                zones: ResolvingGame.Zones(ctx, zoneService), ctx: ctx).ConfigureAwait(false));
 
         var copyTargetRequest = TargetRequest.For(TargetSpec.Target("target token you control"));
 
@@ -214,11 +214,11 @@ public static class EsikasChariotFactory
     /// factories reuse the identical mechanic verbatim — e.g.
     /// <see cref="CaretakersTalentFactory"/>'s becomes-level-2 trigger.</para>
     /// </summary>
-    internal static Permanent? CreateCopyOfTargetToken(
+    internal static async ValueTask<Permanent?> CreateCopyOfTargetToken(
         Player controller,
         TriggeredAbility? trigger,
         Func<Player, Permanent?>? picker,
-        ZoneService? zones)
+        ZoneService? zones, ResolutionContext ctx)
     {
         var target = trigger?.ChosenTargets.FirstOrDefault() is { Count: > 0 } chosen
             ? chosen[0] as Permanent
@@ -226,6 +226,6 @@ public static class EsikasChariotFactory
         if (target is not { IsToken: true, Zone: ZoneType.Battlefield } || target.Controller != controller) return null;
 
         // CR 707.2 — a token with every copiable value of the target token.
-        return TokenFactory.CreateCopies(target, controller, 1, zones).FirstOrDefault();
+        return (await TokenFactory.CreateCopiesAsync(target, controller, ctx, zones: zones).ConfigureAwait(false)).FirstOrDefault();
     }
 }

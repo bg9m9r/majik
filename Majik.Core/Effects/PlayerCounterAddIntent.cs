@@ -30,13 +30,15 @@ public sealed record PlayerCounterAddIntent(
     int Amount) : ICounterPlacementIntent<PlayerCounterAddIntent>
 {
     /// <inheritdoc />
-    public PlayerCounterAddIntent WithAmount(int amount) => this with { Amount = amount };
+    public PlayerCounterAddIntent WithAmount(int amount, bool byEffect) => this with { Amount = amount, ByEffect = byEffect };
 
     /// <summary>CR 122.1 — the player who puts these counters on the player: the
     /// controller of the spell or ability that resolves and gives them, or of
     /// the infect or toxic source that deals the damage (CR 120.3b, 702.90b).
     /// Null when nothing names one. See <see cref="CounterAddIntent.PutBy"/>.</summary>
     public Player? PutBy { get; init; }
+
+    public bool ByEffect { get; init; } = true;
 
     Player? IReplaceableEvent.AffectedPlayer => Target;
 

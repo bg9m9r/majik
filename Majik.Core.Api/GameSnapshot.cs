@@ -38,6 +38,13 @@ public sealed record GameSnapshot(
     IReadOnlyDictionary<Guid, Majik.Core.Game.ReplayInstanceKey>? InstanceKeys = null,
     int? StartingSeat = null)
 {
+    /// <summary>Engine build recorded at capture. Missing on older saves.</summary>
+    public string? EngineBuildId { get; init; }
+
+    /// <summary>Compiler-assigned module IDs cover the rules, embedded pool and replay implementation.</summary>
+    public static string CurrentEngineBuildId { get; } =
+        $"{typeof(Majik.Core.Game.Game).Module.ModuleVersionId:N}/{typeof(GameFacade).Module.ModuleVersionId:N}";
+
     /// <summary>Read from a two-seat snapshot saved before <see cref="SeatIds"/>;
     /// never written.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

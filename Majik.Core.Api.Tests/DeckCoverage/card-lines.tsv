@@ -637,9 +637,9 @@ Unearth	1	SpellText	judged by the cast	spell text: judged by the cast	Return tar
 Unearth	2	Keyword:Cycling	present	activated: resolved and changed the game	Cycling {2}
 Urza's Mine	1	Mana	present	mana ability	{T}: Add {C}. If you control an Urza's Power-Plant and an Urza's Tower, add {C}{C} instead.
 Urza's Power Plant	1	Mana	present	mana ability	{T}: Add {C}. If you control an Urza's Mine and an Urza's Tower, add {C}{C} instead.
-Urza's Saga	1	Chapter	cannot tell	no object of its shape; left over: 1 unmatched mana, 2 event handlers	I — This Saga gains "{T}: Add {C}."
-Urza's Saga	2	Chapter	cannot tell	no object of its shape; left over: 1 unmatched mana, 2 event handlers	II — This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'"
-Urza's Saga	3	Chapter	cannot tell	no object of its shape; left over: 1 unmatched mana, 2 event handlers	III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.
+Urza's Saga	1	Chapter	present	triggered ability	I — This Saga gains "{T}: Add {C}."
+Urza's Saga	2	Chapter	present	triggered ability	II — This Saga gains "{2}, {T}: Create a 0/0 colorless Construct artifact creature token with 'This token gets +1/+1 for each artifact you control.'"
+Urza's Saga	3	Chapter	present	triggered ability	III — Search your library for an artifact card with mana cost {0} or {1}, put it onto the battlefield, then shuffle.
 Urza's Tower	1	Mana	present	mana ability	{T}: Add {C}. If you control an Urza's Mine and an Urza's Power-Plant, add {C}{C}{C} instead.
 Utopia Sprawl	1	Keyword:Enchant	cannot tell	marker from the card data only; the factory's wiring is not judged here	Enchant Forest
 Utopia Sprawl	2	Static	cannot tell	the permanent never reached the battlefield	As this Aura enters, choose a color.

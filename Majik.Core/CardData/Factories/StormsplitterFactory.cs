@@ -132,13 +132,14 @@ public static class StormsplitterFactory
             && (e.Spell.Card.HasType(CardType.Instant)
                 || e.Spell.Card.HasType(CardType.Sorcery)));
 
-        var tokenEffect = Effect.WithContext(
+        var tokenEffect = new Effect(
             $"{CardName}: create a token copy of this creature, exile it at the next end step (whenever you cast an instant or sorcery spell)",
-            rc =>
+            async rc =>
             {
                 var controller = rc.You(abilitySource);
-                var token = CreateSelfCopyToken(abilitySource, controller, ResolvingGame.Zones(rc, zoneService), rc.SourceObject);
+                var token = (await TokenFactory.CreateCopiesAsync(abilitySource, controller, rc, zones: ResolvingGame.Zones(rc, zoneService), sourceObject: rc.SourceObject).ConfigureAwait(false)).FirstOrDefault();
                 if (token is null) return;
+                token.HasSummoningSickness = false;
                 RegisterEndStepExile(token, controller, ResolvingGame.Triggers(rc, triggers), ResolvingGame.Zones(rc, zoneService));
             });
 

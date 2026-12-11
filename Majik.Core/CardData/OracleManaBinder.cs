@@ -878,11 +878,16 @@ public static class OracleManaBinder
     /// card's own abilities. The quotation marks are left, so no clause is
     /// spliced across a removal.
     /// </summary>
-    private static string StripQuotedGrants(string oracleText) =>
-        !oracleText.Contains('"')
+    private static string StripQuotedGrants(string oracleText)
+    {
+        // CR 714.2. A chapter's text takes effect when its trigger resolves.
+        if (oracleText.Contains(" — ", StringComparison.Ordinal))
+            oracleText = string.Join('\n', oracleText.Split('\n').Where(static line => !CardText.LineSplitter.IsChapter(line)));
+        return !oracleText.Contains('"')
             ? oracleText
             : QuotedAbilityRegex.Replace(oracleText, quoted =>
                 GivenToThisCardRegex.IsMatch(oracleText[..quoted.Index]) ? quoted.Value : "\"\"");
+    }
 
 
     /// <summary>

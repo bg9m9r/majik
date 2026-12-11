@@ -112,7 +112,7 @@ public static class CacklingCounterpartFactory
                 var target = resolver(chosen.Targets[0][0]);
                 return new IEffect[]
                 {
-                    new Effect("Cackling Counterpart: create a token copy of target creature you control", () =>
+                    new Effect("Cackling Counterpart: create a token copy of target creature you control", async rc =>
                     {
                         // CR 608.2b — illegal-on-resolution check. If the chosen
                         // object is no longer a creature, the token creation is a
@@ -121,7 +121,7 @@ public static class CacklingCounterpartFactory
 
                         // CR 707.2 — a token with every copiable value of the creature, abilities
                         // included, under the caster's control (the controller of the effect creating it).
-                        TokenFactory.CreateCopies(src, caster);
+                        await TokenFactory.CreateCopiesAsync(src, caster, rc).ConfigureAwait(false);
                     }),
                 };
             });
