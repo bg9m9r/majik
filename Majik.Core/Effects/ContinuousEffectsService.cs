@@ -359,6 +359,7 @@ public sealed partial class ContinuousEffectsService
         effect.NoteSourceObject();
         _effects.Add(effect);
         NoteAbilityTaker(effect);
+        TrackSelfAbilityGrant(effect);
         if (effect.Layer == Layer.Copy) HasRegisteredCopyEffect = true;
         effect.OnRegistered(this);
         // CR 613 — an effect's existence/applicability frequently gates on its
@@ -402,6 +403,7 @@ public sealed partial class ContinuousEffectsService
         if (_effects.Remove(effect))
         {
             _abilityTakers.Remove(effect);
+            UntrackSelfAbilityGrant(effect);
             effect.OnExpired();
             // Log-only removal surface — only when an effect was actually
             // dropped (no spurious line for unregistering an unknown effect).
@@ -560,7 +562,7 @@ public sealed partial class ContinuousEffectsService
             return result;
         }
 
-        var chars = SeedPrintedCharacteristics(permanent);
+        var chars = SeedPrintedCharacteristics(permanent, SelfGrantedKeywords(permanent));
 
         // CR 613.1f / 613.6e — reconcile every Layer-6 ability-grant before
         // we walk the layer pipeline. If the grant's source has lost its abilities
@@ -1103,6 +1105,7 @@ public sealed partial class ContinuousEffectsService
         if (_effects.Contains(effect)) return;
         _effects.Add(effect);
         NoteAbilityTaker(effect);
+        TrackSelfAbilityGrant(effect);
         if (effect is DefinedEffect { Control: { } control } defined) control.Resume(defined);
         BumpGeneration();
     }
@@ -1121,6 +1124,7 @@ public sealed partial class ContinuousEffectsService
             if (!ended(e)) return false;
             dropped.Add(e);
             _abilityTakers.Remove(e);
+            UntrackSelfAbilityGrant(e);
             return true;
         });
         EndedSince?.AddRange(dropped);
@@ -1196,11 +1200,14 @@ public sealed partial class ContinuousEffectsService
     /// </summary>
     public void SyncAbilityGrants()
     {
-        if (_observing) return; // it changes the bearers: not from a watcher
-        foreach (var effect in _effects)
+        if (_observing || _syncingAbilityGrants) return;
+        _syncingAbilityGrants = true;
+        try
         {
-            if (DefinedEffects.GrantOf(effect) is { } grant) Sync(effect, grant);
+            foreach (var effect in _effects)
+                if (DefinedEffects.GrantOf(effect) is { } grant) Sync(effect, grant);
         }
+        finally { _syncingAbilityGrants = false; }
     }
 
     internal void SyncAbilityGrant(ContinuousEffect effect)
@@ -1239,7 +1246,9 @@ public sealed partial class ContinuousEffectsService
 
         void Consider(Permanent? permanent)
         {
-            if (permanent is not { Zone: Majik.Core.Zones.ZoneType.Battlefield } || !effect.AppliesTo(permanent)) return;
+            if (permanent is null) return;
+            if (permanent.Zone != Majik.Core.Zones.ZoneType.Battlefield && effect is not DefinedStaticEffect { SelfGrant: not null }) return;
+            if (!effect.AppliesTo(permanent)) return;
             // CR 613.7 — "loses all abilities" takes what is earlier; a later grant stays.
             if (LatestRemovalOf(permanent) is { } removed
                 && (grant.IsCopiedValue || removed.CompareTo(effect.Timestamp) > 0)) return;
@@ -1549,7 +1558,7 @@ public sealed partial class ContinuousEffectsService
 
     private IReadOnlySet<string> EffectiveKeywordsCore(Permanent creature)
     {
-        var chars = SeedPrintedCharacteristics(creature);
+        var chars = SeedPrintedCharacteristics(creature, SelfGrantedKeywords(creature));
         var counters = KeywordCounters.On(creature);
 
         if (_effects.Count == 0)

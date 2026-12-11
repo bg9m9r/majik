@@ -321,7 +321,7 @@ public static class OracleManaBinder
         return [];
     }
 
-    private static string StripLevelBands(string text) => LevelBands.Replace(text, string.Empty);
+    internal static string StripLevelBands(string text) => LevelBands.Replace(text, string.Empty);
 
     private static readonly Regex LevelBands = new(
         @"^LEVEL \d+(?:-\d+|\+)[ 	]*$[\s\S]*", RegexOptions.Multiline | RegexOptions.CultureInvariant);
@@ -360,8 +360,7 @@ public static class OracleManaBinder
                 foreach (var output in ReadUnrestrictedTapManaLine(line[Keywords.SpeedRules.MaxSpeedPrefix.Length..].Trim()))
                 {
                     var ability = new ManaAbility(card, controller, output);
-                    concrete.RequireMaxSpeed(ability);
-                    concrete.AddAbility(ability);
+                    concrete.AddAbility(Keywords.SpeedRules.Grant(ability));
                 }
             }
             text = string.Join('\n', ordinary);

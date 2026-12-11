@@ -72,11 +72,11 @@ internal static class PrintedCastOptions
             var maxSpeedCast = Keywords.SpeedRules.MaxSpeedPrefix + Majik.Core.Definitions.GraveyardCastPermissionDef.Wording;
             if (costText.Contains(maxSpeedCast, StringComparison.Ordinal)
                 && costText.Split('\n').Any(line => line.Trim() == maxSpeedCast)
-                && !withCosts.CopiableAbilitiesOnUpFace.Any(a => a is Majik.Core.Definitions.GraveyardCastPermissionDef.GraveyardCastPermission))
+                && !withCosts.Abilities.OfType<Effects.ConditionalSelfGrant>()
+                    .Any(a => a.Ability is Majik.Core.Definitions.GraveyardCastPermissionDef.GraveyardCastPermission))
             {
                 var ability = new Majik.Core.Definitions.GraveyardCastPermissionDef.GraveyardCastPermission();
-                withCosts.RequireMaxSpeed(ability);
-                withCosts.AddAbility(ability);
+                withCosts.AddAbility(Keywords.SpeedRules.Grant(ability));
             }
             // CR 601.3, 118.8 — "You may cast this card from your graveyard
             // by [cost] in addition to paying its other costs".

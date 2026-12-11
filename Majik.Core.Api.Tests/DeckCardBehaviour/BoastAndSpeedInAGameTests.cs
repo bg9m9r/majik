@@ -110,7 +110,7 @@ public sealed class BoastAndSpeedInAGameTests
         game.Alice.Speed.Should().Be(1);
         game.Bob.Speed.Should().Be(0);
         var target = game.Place(game.Alice, new Creature("Sprinter", "", 2, 2));
-        var activation = source.AbilitiesOfEveryFace.OfType<ActivatedAbility>().Single();
+        var activation = DeclaredMaxSpeedActivations(source).Single();
         Offered().Should().BeFalse();
         (await game.ActivateAsync(game.Alice, activation, target)).Should().BeFalse();
         game.Script(game.Alice).DiscardQueuedAnswers();
@@ -150,6 +150,20 @@ public sealed class BoastAndSpeedInAGameTests
     }
 
     [Fact]
+    public async Task ACopyWithStartYourEnginesStartsItsControllersSpeed()
+    {
+        using var game = new TestGame();
+        var source = (Permanent)game.Place(game.Alice, "Amonkhet Raceway");
+        var copy = game.Place(game.Bob, new Creature("Copier", "", 1, 2));
+        CopyEffects.RegisterCopy(game.Services.Effects, copy, source);
+        copy.HasEffectiveKeyword(SpeedRules.Start).Should().BeTrue();
+        game.Bob.Speed.Should().Be(0);
+
+        await game.ResolveAsync();
+        game.Bob.Speed.Should().Be(1);
+    }
+
+    [Fact]
     public async Task MaxSpeedWorksForAbilitiesInTheGraveyard()
     {
         using var game = new TestGame();
@@ -163,7 +177,7 @@ public sealed class BoastAndSpeedInAGameTests
         new MaxSpeedDef(frame).Materialize(context);
         new MaxSpeedDef(new GraveyardCastPermissionDef()).Materialize(context);
         game.Place(game.Alice, source, ZoneType.Graveyard);
-        var ability = source.AbilitiesOfEveryFace.OfType<ActivatedAbility>().Single();
+        var ability = DeclaredMaxSpeedActivations(source).Single();
 
         var before = PriorityLegalActions.Build(game.Context(game.Alice), game.Services.Effects);
         before.CastableCardIds.Should().NotContain(source.InstanceId);
@@ -216,7 +230,7 @@ public sealed class BoastAndSpeedInAGameTests
         var surveyor = game.Place(game.Alice, name, ZoneType.Graveyard);
         var draw = game.Place(game.Alice, "Forest", ZoneType.Library);
         game.AddMana(game.Alice, "{3}");
-        var ability = surveyor.AbilitiesOfEveryFace.OfType<ActivatedAbility>()
+        var ability = DeclaredMaxSpeedActivations(surveyor)
             .Should().ContainSingle(a => a.ActivatedFrom == ZoneType.Graveyard).Which;
         surveyor.Abilities.Should().NotContain(ability);
         (await game.ActivateAsync(game.Alice, ability)).Should().BeFalse();
@@ -278,14 +292,21 @@ public sealed class BoastAndSpeedInAGameTests
     [Theory]
     [InlineData(1)]
     [InlineData(4)]
-    public async Task CauldronCannotGrantTheBattlefieldOnlyManaAbilityOfAnExiledCatalyzer(int speed)
+    public Task CauldronCannotGrantTheBattlefieldOnlyManaAbilityOfAnExiledCatalyzer(int speed) =>
+        CauldronOmitsAConditionalManaAbilityInExile("Endrider Catalyzer", speed);
+
+    [Fact]
+    public Task CauldronCannotGrantTheManaAbilityFromAnExiledTreespeakersLevelBand() =>
+        CauldronOmitsAConditionalManaAbilityInExile("Joraga Treespeaker", speed: 0);
+
+    private static async Task CauldronOmitsAConditionalManaAbilityInExile(string name, int speed)
     {
         var table = LiveTable.Create(new Seat(Battlefield: ["Agatha's Soul Cauldron", "Grizzly Bears"],
-            Graveyard: ["Endrider Catalyzer"]), new Seat());
+            Graveyard: [name]), new Seat());
         using var facade = table.Facade;
         SpeedRules.Change(table.Alice, speed);
         var cauldron = table.In(table.Alice, ZoneType.Battlefield, "Agatha's Soul Cauldron");
-        var exiled = table.In(table.Alice, ZoneType.Graveyard, "Endrider Catalyzer");
+        var exiled = table.In(table.Alice, ZoneType.Graveyard, name);
         var bears = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
         table.TargetOrder.Enqueue(exiled.InstanceId);
         table.PreferTargets.Add(bears.InstanceId);
@@ -372,12 +393,69 @@ public sealed class BoastAndSpeedInAGameTests
         Check(true);
         SpeedRules.Change(game.Bob, -1);
         Check(false);
+        SpeedRules.Change(game.Alice, 4);
+        var copyOfCopy = game.Place(game.Bob, new Creature("Second copier", "", 1, 2));
+        CopyEffects.RegisterCopy(game.Services.Effects, copyOfCopy, copy);
+        source.HasEffectiveKeyword("Lifelink").Should().BeTrue();
+        copyOfCopy.HasEffectiveKeyword("Lifelink").Should().BeFalse();
+        copy.ChangeController(game.Alice);
+        Check(true);
+        copy.ChangeController(game.Bob);
+        Check(false);
+
+        var token = TokenFactory.CreateCopies(source, game.Alice).Single();
+        token.Abilities.OfType<KeywordAbility>().Should().ContainSingle(a => a.Keyword == "Lifelink");
+        token.HasEffectiveKeyword("Lifelink").Should().BeTrue();
+        token.ChangeController(game.Bob);
+        token.HasEffectiveKeyword("Lifelink").Should().BeFalse();
+
+        var fork = Majik.Core.Simulation.SandboxGame.From(game.Players, new Majik.Core.Random.GameRandom(1),
+            _ => new ScriptedAgent(), game.Services.Stack, game.Services.TurnState);
+        using (fork.Game.EnterScope())
+        {
+            SpeedRules.Change(fork.State.PlayerFor(game.Bob), 1);
+            var forkedCopy = fork.State.PlayerFor(game.Bob).Zones.Battlefield.CardsView
+                .OfType<Permanent>().Single(c => c.InstanceId == copy.InstanceId);
+            forkedCopy.Abilities.OfType<KeywordAbility>().Should().ContainSingle(a => a.Keyword == "Lifelink");
+            forkedCopy.HasEffectiveKeyword("Lifelink").Should().BeTrue();
+        }
+        Check(false);
 
         void Check(bool expected)
         {
             copy.Abilities.OfType<KeywordAbility>().Any(a => a.Keyword == "Lifelink").Should().Be(expected);
             copy.HasEffectiveKeyword("Lifelink").Should().Be(expected);
         }
+    }
+
+    [Fact]
+    public void RemovingOneKeywordChangesBothViewsOfTheSelfGrant()
+    {
+        using var game = new TestGame();
+        var source = game.Place(game.Alice, new Creature("Keyword bearer", "", 2, 2));
+        source.AddAbility(SpeedRules.Grant(new KeywordAbility("Lifelink", source, game.Alice)));
+        SpeedRules.Change(game.Alice, 4);
+        source.Abilities.OfType<KeywordAbility>().Should().ContainSingle();
+
+        var removal = new DefinedEffect(ContinuousEffectDef.Of(Selector.Source,
+            new LayerPart.Abilities(AbilityChange.RemoveKeyword("Lifelink"))), Layer.Abilities, source);
+        game.Services.Effects.Register(removal);
+        source.HasEffectiveKeyword("Lifelink").Should().BeFalse();
+        source.Abilities.OfType<KeywordAbility>().Should().BeEmpty();
+        game.Services.Effects.Unregister(removal);
+        source.Abilities.OfType<KeywordAbility>().Should().ContainSingle();
+    }
+
+    [Fact]
+    public void ALevelBandSelfGrantChangesTheAbilityListBeforeACharacteristicRead()
+    {
+        using var game = new TestGame();
+        var source = (Permanent)game.Place(game.Alice, "Joraga Treespeaker");
+        source.Abilities.OfType<IManaAbility>().Should().BeEmpty();
+        source.Counters.Add(Majik.Core.Counters.CounterType.Level, 1);
+        source.Abilities.OfType<IManaAbility>().Should().ContainSingle();
+        source.Counters.Remove(Majik.Core.Counters.CounterType.Level, 1);
+        source.Abilities.OfType<IManaAbility>().Should().BeEmpty();
     }
 
     [Fact]
@@ -406,4 +484,9 @@ public sealed class BoastAndSpeedInAGameTests
         source.GetEffectivePower().Should().Be(7);
         source.Abilities.OfType<IManaAbility>().Should().ContainSingle();
     }
+
+    // Keep the child identity to exercise the validator before the grant gives it to the source.
+    private static IEnumerable<ActivatedAbility> DeclaredMaxSpeedActivations(Card source) =>
+        source.AbilitiesOfEveryFace.OfType<ConditionalSelfGrant>()
+            .Select(grant => grant.Ability).OfType<ActivatedAbility>();
 }

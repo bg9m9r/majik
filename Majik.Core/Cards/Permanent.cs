@@ -714,7 +714,6 @@ public class Permanent : Card
         // actions (704.5m/n) then deal with what was attached to it.
         gone.EndLinks();
         Unlink(gone, keepsHost: false);
-        gone.LeftAtMaxSpeed = Controller?.HasMaxSpeed == true;
         gone.LeftAtClassLevel = ClassState?.CurrentLevel ?? 1;
         ClassState?.ResetToLevelOne(); // CR 716.2a
         TurnFrontFaceUpAsItLeaves(gone); // CR 712.8a

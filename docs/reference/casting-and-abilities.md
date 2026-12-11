@@ -30,7 +30,7 @@ Payment commands echo the option number from the prompt. A distinct number ident
 
 Boast (CR 702.142) uses the activated ability's keyword identity. The source object's attack history and its own uses of that ability are checked by the normal activation stages. An effect like Birgi's alters the number of uses. The activation announcement identifies a boast for triggered abilities that ask.
 
-Start your engines! starts a player at speed 1 during state-based actions (CR 704.5z). The player keeps their own speed and advances through a triggered ability when an opponent loses life on their turn (CR 702.179). Max speed (CR 702.178) grants an ability while the player's speed is 4. The card's ability-presence checks apply this to ordinary activations, mana abilities, triggers and the static abilities read from the card, including abilities that work in the graveyard.
+Start your engines! starts a player at speed 1 during state-based actions (CR 704.5z). The player keeps their own speed and advances through a triggered ability when an opponent loses life on their turn (CR 702.179). Max speed is a copiable static ability that grants its child in layer 6 while the current controller has speed 4 (CR 613.1f, 702.178 and 707.2). The same self-grant supplies ability and keyword queries. It functions on the battlefield by default and in the zone the granted ability specifies, such as the graveyard for a Surveyor. A card outside the battlefield or stack reads its owner's speed (CR 109.5).
 
 ## Paying mana (CR 601.2g–h, 605.3a)
 

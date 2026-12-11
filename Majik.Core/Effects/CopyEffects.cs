@@ -247,7 +247,7 @@ public static class CopyEffects
 
         // "AttacksThisCombat" represents an instruction for this combat, outside the copiable values.
         var granted = source.ActiveEffects?.GrantedAbilityObjects(source);
-        var keywords = source.CopiableAbilitiesOnUpFace.OfType<KeywordAbility>().Where(k => !source.RequiresMaxSpeed(k))
+        var keywords = source.AbilitiesOnUpFace.OfType<KeywordAbility>()
             .Where(k => k.Keyword != "AttacksThisCombat" && granted?.Contains(k) != true).ToList();
         var numbers = source.PrintedPowerToughness;
         var faces = SelectedFaces.Physical(source);
@@ -336,9 +336,9 @@ public static class CopyEffects
         var current = source.ActiveEffects is { } service ? CopyGifts.Latest(service, source) : null;
         var fromCopy = current?.Copy?.Abilities;
         var granted = fromCopy is null ? source.ActiveEffects?.GrantedAbilityObjects(source) : null;
-        return (fromCopy ?? source.CopiableAbilitiesOnUpFace)
+        return (fromCopy ?? source.AbilitiesOnUpFace)
             .Where(a => granted?.Contains(a) != true)
-            .Where(a => a is not KeywordAbility || source.RequiresMaxSpeed(a))
+            .Where(a => a is not KeywordAbility)
             .ToList();
     }
 
@@ -377,7 +377,7 @@ public static class CopyEffects
         if (build is not null) return BindPrinted(build.Printed, target, controller, build.Binding);
 
         if (copied.CreateAbilities is { } make)
-            return make(target, controller).Where(a => a is not KeywordAbility || target.RequiresMaxSpeed(a));
+            return make(target, controller).Where(a => a is not KeywordAbility);
 
         return BindPrinted(source, target, controller,
             Simulation.SimRebinder.ForCopiedAbility(source, target, source.Owner ?? controller, controller));
@@ -397,6 +397,7 @@ public static class CopyEffects
             {
                 case TriggeredAbility trigger: trigger.StartAsCopiedAbility(); break;
                 case ActivatedAbility activated: activated.StartAsCopiedAbility(); break;
+                case ConditionalSelfGrant grant: grant.StartAsCopiedAbility(); break;
             }
             copy ??= ability switch
             {
@@ -405,7 +406,6 @@ public static class CopyEffects
                 _ => null,
             };
             if (copy is null) continue;
-            if (source.RequiresMaxSpeed(ability)) target.RequireMaxSpeed(copy);
             yield return copy;
         }
     }

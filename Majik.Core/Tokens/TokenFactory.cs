@@ -166,7 +166,7 @@ public static class TokenFactory
             Supertypes: values.Supertypes.ToArray(),
             Abilities: (token, controller) => numbered
                 .Select(k => (IAbility)new KeywordAbility(k.Keyword, token, controller, arg: k.Value))
-                .Concat(makeAbilities?.Invoke(token, controller).Where(a => a is not KeywordAbility || token.RequiresMaxSpeed(a)) ?? []));
+                .Concat(makeAbilities?.Invoke(token, controller).Where(a => a is not KeywordAbility) ?? []));
     }
 
     /// <summary>

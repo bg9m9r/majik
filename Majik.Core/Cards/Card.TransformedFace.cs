@@ -97,14 +97,19 @@ public partial class Card
 
     // CR 716.2a, 719.3c: the abilities printed in a section, each with what the permanent must be to have it.
     private Dictionary<IAbility, SectionGate>? _sectionAbilities;
-    private HashSet<IAbility>? _maxSpeedAbilities;
+    private List<Effects.ConditionalSelfGrant>? _selfGrants;
 
-    internal void RequireMaxSpeed(IAbility ability) => (_maxSpeedAbilities ??= new(ReferenceEqualityComparer.Instance)).Add(ability);
+    private Effects.ContinuousEffectsService? SelfGrantService(Permanent permanent) =>
+        permanent.ActiveEffects ?? (Controller ?? Owner)?.Game?.Services.Effects;
 
-    internal bool RequiresMaxSpeed(IAbility ability) => _maxSpeedAbilities?.Contains(ability) == true;
+    internal bool HasStaticSelfGrant(Effects.ConditionalSelfGrant grant) =>
+        this is Permanent { IsFaceDown: false } && _abilities.Contains(grant) && IsOnShownFace(grant);
 
-    private bool HasThisAbilityAtCurrentSpeed(IAbility ability) =>
-        !RequiresMaxSpeed(ability) || _abilities.Contains(ability) && Keywords.SpeedRules.HasMaxSpeed(this);
+    internal bool HasAttachedAbility(IAbility ability)
+    {
+        if (this is Permanent { ActiveEffects: { } effects } permanent) effects.SyncSelfAbilityGrants(permanent);
+        return _abilities.Contains(ability) && IsOnUpFace(ability);
+    }
 
     internal void GateAbility(IAbility ability, SectionGate gate) => (_sectionAbilities ??= new())[ability] = gate;
 
@@ -140,16 +145,6 @@ public partial class Card
         get
         {
             if (_pendingBehaviour is not null) MaterializeBehaviour();
-            if (_maxSpeedAbilities is not null) return CopiableAbilitiesOnUpFace.Where(HasThisAbilityAtCurrentSpeed).ToList().AsReadOnly();
-            return CopiableAbilitiesOnUpFace;
-        }
-    }
-
-    internal IReadOnlyList<IAbility> CopiableAbilitiesOnUpFace
-    {
-        get
-        {
-            if (_pendingBehaviour is not null) MaterializeBehaviour();
             if (HiddenFaceAbilities is not null || _sectionAbilities is not null || _abilities.Any(a => CopiedFlipFace(a) is not null || a is Abilities.TriggeredAbility { RoomDoorOrdinal: not null }))
                 return _abilities.Where(IsOnShownFace).ToList().AsReadOnly();
             return _abilitiesView ??= _abilities.AsReadOnly();
@@ -160,13 +155,23 @@ public partial class Card
     {
         ActivatedAbility activated => activated.CopiedFlipFace,
         TriggeredAbility triggered => triggered.CopiedFlipFace,
+        Effects.ConditionalSelfGrant grant => grant.CopiedFlipFace,
         _ => null,
     };
 
     /// <summary>False when the card does not have <paramref name="ability"/> now: it is printed on the
     /// face that is not up, in a section that is not open, or the permanent has lost it (CR 613.1f). Asked
     /// by everything that uses an ability it already holds: triggering, activating, mana and loyalty.</summary>
-    internal bool IsOnUpFace(IAbility ability) => IsOnShownFace(ability) && HasThisAbilityAtCurrentSpeed(ability) && !HasLost(ability);
+    internal bool IsOnUpFace(IAbility ability)
+    {
+        // A retained reference to the child is usable only while the layer-six grant attaches it.
+        if (_selfGrants is { Count: > 0 } && _selfGrants.Exists(grant => ReferenceEquals(grant.Ability, ability)))
+        {
+            if (this is Permanent { ActiveEffects: { } effects } permanent) effects.SyncSelfAbilityGrants(permanent);
+            if (!_abilities.Contains(ability)) return false;
+        }
+        return IsOnShownFace(ability) && !HasLost(ability);
+    }
 
     // Only an ability on the card is one it can lose: a delayed trigger that names it is not (CR 603.7).
     private bool HasLost(IAbility ability) =>
@@ -175,6 +180,9 @@ public partial class Card
     private bool IsOnShownFace(IAbility ability)
     {
         if (!IsInAnOpenSection(ability)) return false;
+        if (ability is Effects.ConditionalSelfGrant && this is Permanent { ActiveEffects: { } effects } permanent
+            && Effects.CopyGifts.Latest(effects, permanent)?.Copy is { } copy && !copy.Abilities.Contains(ability))
+            return false;
         if (CopiedFlipFace(ability) is { } half)
             return half == (this is Permanent { IsFlipped: true } ? 1 : 0);
         if (this is Permanent room && PrintedDefinition is { Layout: Definitions.Layout.Split } split
@@ -193,7 +201,6 @@ public partial class Card
     /// <param name="gone">The permanent that left, as it last existed.</param>
     internal bool WasOnFaceAsItLeft(IAbility ability, PermanentState? gone) =>
         gone?.LostAbilities?.Contains(ability) != true
-        && (!RequiresMaxSpeed(ability) || gone?.LeftAtMaxSpeed == true)
         && WasInAnOpenSection(ability, gone)
         && (CopiedFlipFace(ability) is { } half ? half == (gone?.IsFlipped == true ? 1 : 0)
             : (gone?.LeftWithBackFaceUp == true ? _frontFaceAbilities : _backFaceAbilities)?.ContainsKey(ability) != true);
@@ -230,6 +237,6 @@ public partial class Card
         if (source._frontFaceAbilities is { } front) _frontFaceAbilities = new(front);
         if (source._backFaceAbilities is { } back) _backFaceAbilities = new(back);
         if (source._sectionAbilities is { } sections) _sectionAbilities = new(sections);
-        if (source._maxSpeedAbilities is { } speed) _maxSpeedAbilities = new(speed, ReferenceEqualityComparer.Instance);
+        _selfGrants = source._selfGrants is { } grants ? [.. grants] : null;
     }
 }

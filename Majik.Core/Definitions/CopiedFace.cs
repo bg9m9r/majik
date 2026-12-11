@@ -42,6 +42,7 @@ internal static class CopiedFace
         {
             if (ability is ActivatedAbility activated) activated.CopiedFlipFace = flipFace;
             if (ability is TriggeredAbility triggered) triggered.CopiedFlipFace = flipFace;
+            if (ability is ConditionalSelfGrant grant) grant.CopiedFlipFace = flipFace;
             gifts.Add(ability);
         }
 

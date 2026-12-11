@@ -1523,7 +1523,8 @@ public static class OracleActivatedAbilityBinder
             // Restricted timing, additional costs and calculated X may use the older self-pump reading.
             var ability = frame?.Bind(permanent, controller, line)
                 ?? (restricted ? null : TryBuildSelfPump(line, entity.Name, permanent, controller));
-            if (ability is not null) permanent.AddAbility(ability);
+            if (ability is not null)
+                permanent.AddAbility(frame?.MaxSpeed == true ? Keywords.SpeedRules.Grant(ability) : ability);
         }
     }
 

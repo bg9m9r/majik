@@ -52,12 +52,13 @@ public sealed class FrameBuildContext
     public Player Owner => Build.Owner;
 
     /// <summary>Put an ability on the card, or on the copy for as long as it lasts.</summary>
-    internal void Add(IAbility ability)
+    internal IAbility Add(IAbility ability, bool atMaxSpeed = false)
     {
+        if (_maxSpeed || atMaxSpeed) ability = Keywords.SpeedRules.Grant(ability);
         if (_gate is { } gate) _card.GateAbility(ability, gate);
-        if (_maxSpeed) _card.RequireMaxSpeed(ability);
         if (_host is not null) _host.Add(ability);
         else _card.AddFaceAbility(FaceOrdinal, ability, SourceParagraph);
+        return ability is ConditionalSelfGrant grant ? grant.Ability : ability;
     }
 
     // Set while the abilities of a section are materialized.
@@ -126,16 +127,18 @@ public sealed class FrameBuildContext
     }
 
     private sealed class ReplacementAbility : IAbility;
+    private sealed class StaticAbility : IAbility;
 
     internal void WhileOnBattlefield(FrameDef frame, Func<Permanent, IReadOnlyList<ContinuousEffect>> build)
     {
         var maxSpeed = _maxSpeed;
+        var requirement = maxSpeed ? Add(new StaticAbility()) : null;
         WhileOnBattlefield(() =>
         {
             var effects = build((Permanent)Card);
             foreach (var effect in effects)
             {
-                if (maxSpeed) effect.MaxSpeedSource = _card;
+                if (requirement is not null) effect.RequiredAbility = (_card, requirement);
                 Build.Services.Effects.Register(effect);
             }
             return () =>

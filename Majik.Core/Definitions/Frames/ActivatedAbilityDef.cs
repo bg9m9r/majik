@@ -53,7 +53,7 @@ public sealed record ActivatedAbilityDef : FrameDef
 
     internal override void Materialize(FrameBuildContext context)
     {
-        context.Add(Bind(context.Card, context.Owner));
+        context.Add(Bind(context.Card, context.Owner), atMaxSpeed: MaxSpeed);
     }
 
     internal ActivatedAbility Bind(Cards.ICard card, Players.Player owner, string? printedLine = null)
@@ -74,7 +74,6 @@ public sealed record ActivatedAbilityDef : FrameDef
             Label = printedLine ?? FlavorWord,
             KeywordName = Boast ? Keywords.BoastAbility.Keyword : null,
         };
-        if (MaxSpeed) ((Cards.Card)card).RequireMaxSpeed(ability);
         return ability;
     }
 

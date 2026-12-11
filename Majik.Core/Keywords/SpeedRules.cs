@@ -28,10 +28,23 @@ public static class SpeedRules
         public void Withdrawn(ITriggeredAbility firing) => firing.Controller.LastSpeedTriggerTurn = _previousTurn;
     }
 
-    internal static bool HasStartAbility(Permanent card) =>
-        !card.IsFaceDown && card.Abilities.OfType<KeywordAbility>().Any(ability => ability.Keyword == Start);
+    internal static bool HasStartAbility(Permanent card)
+    {
+        if (card.IsFaceDown) return false;
+        // This state-based check runs for every permanent of a player without speed.
+        // Skip the keyword pass unless the object has the marker or a copy can supply it.
+        var abilities = card.Abilities;
+        for (var i = 0; i < abilities.Count; i++)
+            if (abilities[i] is KeywordAbility { Keyword: Start }) return card.HasEffectiveKeyword(Start);
 
-    internal static bool HasMaxSpeed(ICard card) =>
+        return card.ActiveEffects is { } effects
+            && Effects.CopyGifts.Latest(effects, card)?.Copy?.ActiveValues?.Spec.Values.HasKeyword(Start) == true
+            && card.HasEffectiveKeyword(Start);
+    }
+
+    internal static Effects.ConditionalSelfGrant Grant(IAbility ability) => new(ability, HasMaxSpeed);
+
+    private static bool HasMaxSpeed(ICard card) =>
         (card.Zone is Zones.ZoneType.Battlefield or Zones.ZoneType.Stack ? card.Controller : card.Owner)
         is { HasMaxSpeed: true };
 
@@ -44,6 +57,7 @@ public static class SpeedRules
         player.Speed = speed;
         if (player.Game is not { } game) return;
         game.Services.Effects.BumpGeneration();
+        if (before == 4 || speed == 4) game.Services.Effects.SyncAbilityGrants();
         if (before == 0) RegisterTrigger(player, game.Services.Triggers);
     }
 

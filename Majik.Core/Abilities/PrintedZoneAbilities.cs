@@ -108,7 +108,7 @@ public static class PrintedZoneAbilities
         var owner = card.Owner ?? controller;
         if (owner.Game?.Services is not { } services) return;
 
-        var built = card.Abilities.OfType<ActivatedAbility>()
+        var built = card.Abilities.Select(a => a is Effects.ConditionalSelfGrant grant ? grant.Ability : a).OfType<ActivatedAbility>()
             .Where(a => a.KeywordName is null && ActivationZone.IsOffBattlefield(a))
             .Select(ActivationZone.Of)
             .ToHashSet();
@@ -116,12 +116,7 @@ public static class PrintedZoneAbilities
         {
             if (built.Contains(line.Zone)) continue;
             if (Build(card, entity, owner, services, line) is not { } ability) continue;
-            if (line.AbilityWord == SpeedRules.MaxSpeed)
-            {
-                if (card is not Card concrete) continue;
-                concrete.RequireMaxSpeed(ability);
-            }
-            card.AddAbility(ability);
+            card.AddAbility(line.AbilityWord == SpeedRules.MaxSpeed ? SpeedRules.Grant(ability) : ability);
         }
     }
 

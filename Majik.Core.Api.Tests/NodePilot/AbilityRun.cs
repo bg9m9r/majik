@@ -537,7 +537,9 @@ public sealed partial class AbilityRun
         if (_occurrence?.Section.Kind == CardText.SectionKind.LevelBand) ExerciseBand();
         if (_tree.MaxSpeed)
         {
-            var inactive = Source.AbilitiesOfEveryFace.OfType<ActivatedAbility>().Where(a => a.Definition is ActivatedAbilityDef { MaxSpeed: true });
+            var inactive = Source.AbilitiesOfEveryFace.OfType<ConditionalSelfGrant>()
+                .Select(grant => grant.Ability).OfType<ActivatedAbility>()
+                .Where(a => a.Definition is ActivatedAbilityDef { MaxSpeed: true });
             foreach (var ability in inactive)
                 Source.Abilities.Should().NotContain(ability, "CR 702.178a: the source lacks the ability below max speed");
             if (_cardName is null)

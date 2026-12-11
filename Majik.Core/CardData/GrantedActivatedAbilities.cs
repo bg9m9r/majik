@@ -58,6 +58,12 @@ public static class GrantedActivatedAbilities
         foreach (var card in cards)
         {
             var oracleText = oracleLookup(card.Name)?.OracleText;
+            if (oracleText is not null) oracleText = OracleManaBinder.StripLevelBands(oracleText);
+            // CR 702.178a — the printed paragraph is a static grant, not an activation
+            // that the text fallback may rebuild. Only the live ability list holds its child.
+            if (oracleText?.Contains(Keywords.SpeedRules.MaxSpeedPrefix, StringComparison.Ordinal) == true)
+                oracleText = string.Join('\n', oracleText.Split('\n').Where(line =>
+                    !line.TrimStart().StartsWith(Keywords.SpeedRules.MaxSpeedPrefix, StringComparison.Ordinal)));
 
             foreach (var manaCost in OracleManaBinder.ParseTapManaCosts(oracleText))
             {
