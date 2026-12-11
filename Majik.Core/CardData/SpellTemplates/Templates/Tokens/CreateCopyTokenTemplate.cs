@@ -57,13 +57,13 @@ public sealed class CreateCopyTokenTemplate : ISpellTemplate
             EffectFactory: p =>
             {
                 var target = resolver(p.Targets[0][0]);
-                return new IEffect[] { Effect.WithContext("create copy token", rc =>
+                return new IEffect[] { new Effect("create copy token", async rc =>
                 {
                     if (target is not Creature src) return;
                     // Spawn under the spell's caster, not the source's owner —
                     // CR 707.2: a copy token's controller is the controller
                     // of the effect creating it.
-                    TokenFactory.CreateCopies(src, rc.YouOf(caster));
+                    await TokenFactory.CreateCopiesAsync(src, rc.YouOf(caster), rc).ConfigureAwait(false);
                 }) };
             });
     }

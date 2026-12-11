@@ -94,11 +94,43 @@ public sealed class SagaMechanismInAGameTests
     }
 
     [Fact]
-    public async Task DoppelgangsFableCopyEntersWithItsOwnChapterOne()
+    public async Task UngatedReadAheadOnAnImmediateReturnFaultsOnlyThatGame()
     {
         var table = LiveTable.Create(
-            new Seat(Hand: ["Doppelgang"], Battlefield: [Fable, "Forest", "Island", "Island", "Forest", "Forest"]),
+            new Seat(Hand: ["Banishing Light"], Battlefield: ["Plains", "Plains", "Plains"]),
+            new Seat(Hand: ["Disenchant"], Battlefield: [Fable, "Barbara Wright", "Plains", "Plains"]));
+        var light = table.In(table.Alice, ZoneType.Hand, "Banishing Light");
+        var fable = (Permanent)table.In(table.Bob, ZoneType.Battlefield, Fable);
+        var disenchant = table.In(table.Bob, ZoneType.Hand, "Disenchant");
+        table.ModeAnswer = 1;
+        table.PreferTargets.Add(fable.InstanceId);
+        var destroyed = false;
+
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(light)), _ =>
+        {
+            if (destroyed || fable.Zone != ZoneType.Exile || table.StackCount > 0) return null;
+            destroyed = true;
+            table.PreferTargets.Clear();
+            table.PreferTargets.Add(light.InstanceId);
+            return LiveTable.Cast(disenchant);
+        });
+
+        table.Problems.Should().ContainSingle().Which.Should().Match("*game faulted:*Read ahead*#4801*");
+        destroyed.Should().BeTrue();
+        light.Zone.Should().Be(ZoneType.Graveyard);
+        fable.Zone.Should().Be(ZoneType.Exile);
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task DoppelgangsFableCopyEntersWithItsChosenChapter(bool readAhead, int expected)
+    {
+        string[] battlefield = [Fable, "Forest", "Island", "Island", "Forest", "Forest"];
+        var table = LiveTable.Create(
+            new Seat(Hand: ["Doppelgang"], Battlefield: readAhead ? [.. battlefield, "Barbara Wright"] : battlefield),
             new Seat());
+        table.ModeAnswer = 1;
         var original = (Permanent)table.In(table.Alice, ZoneType.Battlefield, Fable);
         var doppelgang = table.In(table.Alice, ZoneType.Hand, "Doppelgang");
         table.PreferTargets.Add(original.InstanceId);
@@ -109,7 +141,7 @@ public sealed class SagaMechanismInAGameTests
         var copy = table.Alice.Zones.Battlefield.GetCards().OfType<Permanent>()
             .Should().ContainSingle(p => p.IsToken && p.GetEffectiveName() == Fable).Subject;
         copy.SagaState.Should().NotBeNull();
-        copy.SagaState!.LoreCounters.Should().Be(1);
+        copy.SagaState!.LoreCounters.Should().Be(expected);
     }
 
     [Theory]

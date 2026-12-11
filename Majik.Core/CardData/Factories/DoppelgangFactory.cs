@@ -126,10 +126,12 @@ public static class DoppelgangFactory
             {
                 new Effect(
                     $"{CardName}: for each of X target permanents, create X token copies.",
-                    () => Resolve(
-                        caster,
-                        p.Targets.Count == 0 ? Array.Empty<object>() : p.Targets[0],
-                        zones: null)),
+                    async rc =>
+                    {
+                        var targets = p.Targets.Count == 0 ? Array.Empty<object>() : p.Targets[0];
+                        var sources = targets.OfType<Permanent>().Where(card => card.Zone == ZoneType.Battlefield);
+                        await TokenFactory.CreateCopiesOfEachAsync(sources, rc.YouOf(caster), targets.Count, rc).ConfigureAwait(false);
+                    }),
             });
     }
 

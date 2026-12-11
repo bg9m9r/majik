@@ -5,6 +5,7 @@ using Majik.Core.Cards.Types;
 using Majik.Core.CardData.Sagas;
 using Majik.Core.Counters;
 using Majik.Core.Effects;
+using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Zones;
 
@@ -65,7 +66,7 @@ public static class EntryCounters
         if (lore > 0 && ReadAhead.FinalChapter(intent, permanent, controller) > 0)
         {
             CopyGifts.AbandonEntry(permanent);
-            throw new NotSupportedException("A read-ahead Saga needs an asynchronous battlefield entry.");
+            throw new UnsupportedGameActionException($"Read ahead on {permanent.Name} requires an awaited battlefield entry (#4801).");
         }
         foreach (var (type, amount) in Requested(WithIntrinsic(intent, permanent, lore)))
         {

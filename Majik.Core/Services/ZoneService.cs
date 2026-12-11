@@ -153,6 +153,12 @@ public partial class ZoneService
         var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, AuraEntry = auraEntry };
         // CR 122.6 — "to the battlefield with a counter on it".
         if (entersWith is { } counters) intent = intent.WithExtraCounter(counters.Type, counters.Amount);
+        await ReplaceAndCommitAsync(card, fromZone, intent, ctx).ConfigureAwait(false);
+    }
+
+    private async ValueTask ReplaceAndCommitAsync(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
+        ResolutionContext ctx, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
+    {
         if (_replacements != null)
         {
             var replaced = await _replacements.ApplyAsync(intent, ctx).ConfigureAwait(false);
@@ -164,7 +170,7 @@ public partial class ZoneService
         // #4425 — CR 616.1: the entering permanent's controller orders the
         // counter-placement replacements for its entry counters (CR 122.6).
         intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
-        CommitMove(card, fromZone, intent, decisions: ctx.Decisions);
+        CommitMove(card, fromZone, intent, direct: direct, onEntered: onEntered, decisions: ctx.Decisions);
     }
 
     /// <summary>CR 111.8 — a token that has left the battlefield can't move to
@@ -599,24 +605,7 @@ public partial class ZoneService
         Card obj, Player controller, ZoneType from = ZoneType.None, bool entersTapped = false, int plusOneCounters = 0,
         AuraEntry? auraEntry = null, Action<Permanent>? onEntered = null)
     {
-        ArgumentNullException.ThrowIfNull(obj);
-        ArgumentNullException.ThrowIfNull(controller);
-        // CR 800.4b — no token is created under the control of a player who
-        // has left the game, and no object is put onto the battlefield there.
-        if (controller.HasLost)
-        {
-            if (obj is Permanent refused) CopyGifts.AbandonEntry(refused);
-            return;
-        }
-        controller.Game?.ReplayInstances.Created(obj);
-        obj.StartAsNewObjectIn(from);
-        // CR 122.6 — "create a token with N +1/+1 counters on it": the counters it enters with.
-        var intent = BuildIntent(obj, from, ZoneType.Battlefield, controller) with
-        {
-            EntersTapped = entersTapped,
-            PlusOneCountersOnEnter = Math.Max(0, plusOneCounters),
-            AuraEntry = auraEntry,
-        };
+        if (NewObjectEntry(obj, controller, from, entersTapped, plusOneCounters, auraEntry) is not { } intent) return;
         if (_replacements != null)
         {
             var replaced = _replacements.Apply(intent);
@@ -624,8 +613,35 @@ public partial class ZoneService
             if (replaced is null) return;
             intent = replaced;
         }
-
         CommitMove(obj, from, intent, direct: ((Zone)controller.Zones.Battlefield, null), onEntered: onEntered);
+    }
+
+    internal ValueTask PutNewObjectOntoBattlefieldAsync(Card obj, Player controller, ResolutionContext ctx,
+        ZoneType from, bool entersTapped, AuraEntry? auraEntry, Action<Permanent> onEntered) =>
+        NewObjectEntry(obj, controller, from, entersTapped, 0, auraEntry) is { } intent
+            ? ReplaceAndCommitAsync(obj, from, intent, ctx, ((Zone)controller.Zones.Battlefield, null), onEntered)
+            : ValueTask.CompletedTask;
+
+    private ZoneMoveIntent? NewObjectEntry(Card obj, Player controller, ZoneType from, bool entersTapped, int plusOneCounters, AuraEntry? auraEntry)
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        ArgumentNullException.ThrowIfNull(controller);
+        // CR 800.4b — no token is created under the control of a player who
+        // has left the game, and no object is put onto the battlefield there.
+        if (controller.HasLost)
+        {
+            if (obj is Permanent refused) CopyGifts.AbandonEntry(refused);
+            return null;
+        }
+        controller.Game?.ReplayInstances.Created(obj);
+        obj.StartAsNewObjectIn(from);
+        // CR 122.6 — "create a token with N +1/+1 counters on it": the counters it enters with.
+        return BuildIntent(obj, from, ZoneType.Battlefield, controller) with
+        {
+            EntersTapped = entersTapped,
+            PlusOneCountersOnEnter = Math.Max(0, plusOneCounters),
+            AuraEntry = auraEntry,
+        };
     }
 
     /// <summary>

@@ -37,6 +37,17 @@ public static class UnimplementedCards
     /// </summary>
     public static readonly IReadOnlyDictionary<string, Gap> Lines = new Dictionary<string, Gap>(StringComparer.Ordinal)
     {
+        ["Barbara Wright"] = new(4801, "Sagas you control have read ahead."),
+        ["Braids's Frightful Return"] = new(4801, "Read ahead"),
+        ["Founding the Third Path"] = new(4801, "Read ahead"),
+        ["Love Song of Night and Day"] = new(4801, "Read ahead"),
+        ["The Cruelty of Gix"] = new(4801, "Read ahead"),
+        ["The Elder Dragon War"] = new(4801, "Read ahead"),
+        ["The Phasing of Zhalfir"] = new(4801, "Read ahead"),
+        ["The Weatherseed Treaty"] = new(4801, "Read ahead"),
+        ["The World Spell"] = new(4801, "Read ahead"),
+        ["Urza Assembles the Titans"] = new(4801, "Read ahead"),
+        ["Yotia Declares War"] = new(4801, "Read ahead"),
         // #4912 — built with targets or effects the card does not print (CR 115.1), found by #4908's pool guard.
         ["Animation Module"] = new(4912, "{3}, {T}: Choose a counter on target permanent or player. Give that permanent or player another counter of that kind."),
         ["Bloodtithe Harvester"] = new(4912, "{T}, Sacrifice this creature: Target creature gets -X/-X until end of turn, where X is twice the number of Blood tokens you control. Activate only as a sorcery."),

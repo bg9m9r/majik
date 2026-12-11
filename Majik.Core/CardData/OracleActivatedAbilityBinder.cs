@@ -2824,7 +2824,7 @@ public static class OracleActivatedAbilityBinder
 
         var copyEffect = new Effect(
             description,
-            ctx =>
+            async ctx =>
             {
                 // Read the chosen target off the resolving context, falling back to
                 // the ability's recorded ChosenTargets for the legacy sync path.
@@ -2832,8 +2832,8 @@ public static class OracleActivatedAbilityBinder
                     ? ctx.ChosenTargets
                     : (ability?.ChosenTargets
                         ?? (IReadOnlyList<IReadOnlyList<object>>)Array.Empty<IReadOnlyList<object>>());
-                if (chosen.Count == 0 || chosen[0].Count == 0) return ValueTask.CompletedTask;
-                if (chosen[0][0] is not Permanent original || !original.IsEffectivelyCreature()) return ValueTask.CompletedTask;
+                if (chosen.Count == 0 || chosen[0].Count == 0) return;
+                if (chosen[0][0] is not Permanent original || !original.IsEffectivelyCreature()) return;
 
                 // The live source after an Agatha RebindTo (= the bearer); the
                 // captured bearer/controller are the ctx-less Execute() fallback.
@@ -2843,18 +2843,18 @@ public static class OracleActivatedAbilityBinder
                 // CR 608.2b — resolve-time legality recheck, measured against the
                 // live source + controller (so under Agatha the re-home means
                 // "another nonlegendary creature the BEARER's controller controls").
-                if (original.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
-                if (requireAnother && ReferenceEquals(original, self)) return ValueTask.CompletedTask;  // "another"
-                if (original.HasSupertype(CardSupertype.Legendary)) return ValueTask.CompletedTask;     // "nonlegendary"
-                if (!ReferenceEquals(original.Controller, liveController)) return ValueTask.CompletedTask; // "you control"
+                if (original.Zone != ZoneType.Battlefield) return;
+                if (requireAnother && ReferenceEquals(original, self)) return;  // "another"
+                if (original.HasSupertype(CardSupertype.Legendary)) return;     // "nonlegendary"
+                if (!ReferenceEquals(original.Controller, liveController)) return; // "you control"
 
                 // CR 701.21 — prefer the ambient ZoneService (token-ETB triggers
                 // fire) when wired; else TokenFactory falls back to a raw zone add.
                 var zones = ZoneServiceRegistry.Get(liveController);
                 // CR 707.2, 707.9a — a token with every copiable value of the creature, except it has haste.
-                var token = TokenFactory.CreateCopies(
-                    original, liveController, 1, zones, new CopyExceptions(AddKeywords: ["Haste"])).FirstOrDefault();
-                if (token is null) return ValueTask.CompletedTask;
+                var token = (await TokenFactory.CreateCopiesAsync(
+                    original, liveController, ctx, 1, zones, new CopyExceptions(AddKeywords: ["Haste"])).ConfigureAwait(false)).FirstOrDefault();
+                if (token is null) return;
 
                 // CR 702.10b — haste lets the token act immediately.
                 token.HasSummoningSickness = false;
@@ -2901,7 +2901,7 @@ public static class OracleActivatedAbilityBinder
                     triggers.RegisterDelayed(delayed);
                 }
 
-                return ValueTask.CompletedTask;
+                return;
             });
 
         ability = new ActivatedAbility(

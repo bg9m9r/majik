@@ -182,12 +182,12 @@ public static class MirrorpoolFactory
         // under Mirrorpool's controller.
         // ----------------------------------------------------------------
         ActivatedAbility? copyCreatureAbility = null;
-        var copyCreatureEffect = Effect.WithContext(
+        var copyCreatureEffect = new Effect(
             $"{CardName}: create a token that's a copy of target creature you control",
-            rc =>
+            async rc =>
             {
                 if (copyCreatureAbility == null) return;
-                CreateTokenCopyOfTarget(abilitySource, owner, copyCreatureAbility, ResolvingGame.Zones(rc, zones));
+                await CreateTokenCopyOfTarget(abilitySource, owner, copyCreatureAbility, ResolvingGame.Zones(rc, zones), rc).ConfigureAwait(false);
             });
 
         copyCreatureAbility = new ActivatedAbility(
@@ -249,11 +249,11 @@ public static class MirrorpoolFactory
     /// battlefield creature the controller controls. v1 lossy — later changes to
     /// the original aren't tracked (same posture as Kiki-Jiki / Splinter Twin).
     /// </summary>
-    private static void CreateTokenCopyOfTarget(
+    private static async ValueTask CreateTokenCopyOfTarget(
         Permanent source,
         Player owner,
         ActivatedAbility ability,
-        ZoneService? zones)
+        ZoneService? zones, ResolutionContext ctx)
     {
         var chosen = ability.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -266,6 +266,6 @@ public static class MirrorpoolFactory
         if (!ReferenceEquals(original.Controller, controller)) return; // "you control"
 
         // CR 707.2 — a token with every copiable value of the creature.
-        TokenFactory.CreateCopies(original, controller, 1, zones);
+        await TokenFactory.CreateCopiesAsync(original, controller, ctx, zones: zones).ConfigureAwait(false);
     }
 }
