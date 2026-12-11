@@ -146,7 +146,7 @@ rule	status	mechanism	owner
 107.4a	tested only		
 107.4b	proved in a game	ManaCounts; CostSymbolKind; ManaCost; ...	
 107.4c	proved in a game	ManaCost; MadnessCatalog; ManaCounts; ...	
-107.4d	not started		
+107.4d	cited elsewhere		
 107.4e	proved in a game	ManaCost; ManaPaymentResolver; Payment; ...	
 107.4f	proved in a game	ManaCost; ManaPaymentResolver; Payment; ...	
 107.4g	cited elsewhere		
@@ -598,7 +598,7 @@ rule	status	mechanism	owner
 207.2a	implemented	EntersAsCopyBinder	
 207.2b	not started		
 207.2c	proved in a game	LandActivatedAbilityBinder; ActivatedAbilityDef; ActivatedFrameFamily; ...	
-207.2d	implemented	PrintedZoneAbilities	
+207.2d	proved in a game	ActivatedFrameFamily; PrintedZoneAbilities	
 207.3	not started		
 207.4	not started		
 207.5	not started		
@@ -2312,7 +2312,7 @@ rule	status	mechanism	owner
 702.158c	not started		
 702.158d	not started		
 702.158e	not started		
-702.159	not started		
+702.159	tested only		
 702.159a	not started		
 702.159b	not started		
 702.160	not started		
