@@ -15,9 +15,22 @@ namespace Majik.Core.Definitions;
 /// runtime object each frame makes (<see cref="FrameDef.Materialize"/>), and nothing else.
 /// The builder refuses layouts and authored abilities it cannot materialize. A printed
 /// transform frame registers its abilities on their face with the paragraph they came from.
+/// A two-faced card is built as its front, with both faces' abilities on their own face; the
+/// casting and land paths decide what reaches the other one. A meld card is one printed face,
+/// tied to its pair (<see cref="CardDefinition.Meld"/>); the melded result is a card of its
+/// own, never a face of either front (CR 712.4).
 /// </summary>
 public static class DefinitionBuild
 {
+    /// <summary>How many printed faces a card of this layout is built with; null for a layout
+    /// the builder has no handler for.</summary>
+    internal static int? PrintedFaceCount(Layout layout) => layout switch
+    {
+        Layout.Normal or Layout.Meld => 1,
+        Layout.Transform or Layout.Flip or Layout.ModalDfc => 2,
+        _ => null,
+    };
+
     /// <summary>The card for <paramref name="owner"/>, built against the game the owner sits in or, for a
     /// player in none, a game of its own that nothing else sees (as the by-name build of a card is).</summary>
     public static ICard Build(CardDefinition definition, Player owner)
@@ -34,12 +47,8 @@ public static class DefinitionBuild
         if (ReferenceEquals(NamedCardFactory.DeclaredDefinitionOf(definition.Name), definition))
             definition = context.Entity?.Print ?? NamedCardFactory.DefinitionOf(definition.Name)!;
 
-        var expectedFaces = definition.Layout switch
-        {
-            Layout.Normal => 1,
-            Layout.Transform or Layout.Flip => 2,
-            _ => throw new NotSupportedException($"{definition.Name}: the {definition.Layout} layout has no handler yet."),
-        };
+        var expectedFaces = PrintedFaceCount(definition.Layout)
+            ?? throw new NotSupportedException($"{definition.Name}: the {definition.Layout} layout has no handler yet.");
         if (definition.Faces.Count != expectedFaces)
             throw new NotSupportedException($"{definition.Name}: {definition.Layout} needs {expectedFaces} printed faces.");
 
@@ -49,12 +58,15 @@ public static class DefinitionBuild
         if (printedFlip) definition = PrintedFlipFaces.Read(definition);
         var front = definition.Faces[0].Printed;
         var card = DeckCardShellBuilder.Shell(front,
-            printedTransformCreature ? CardType.Creature : front.Types[0], requireStats: true);
+            DeckCardShellBuilder.PickPrimaryType(front.Types) ?? front.Types[0], requireStats: true);
         var owner = context.Owner;
         card.SetOwner(owner);
         card.SetController(owner);
 
-        if (expectedFaces == 2) card.PrintedDefinition = definition;
+        if (expectedFaces == 2 || definition.Layout == Layout.Meld) card.PrintedDefinition = definition;
+        // Which face is up. A modal card carries no way to cast or play its back from here (#5485).
+        if (definition.Layout == Layout.ModalDfc)
+            card.MdfcState = new MdfcState(front.Name, definition.Faces[1].Printed.Name);
         if (definition.Layout == Layout.Transform)
         {
             var back = definition.Faces[1].Printed;
@@ -103,7 +115,9 @@ public static class DefinitionBuild
             {
                 case AbilityDef.Keyword keyword:
                     // A keyword with a rule of its own (ward, flashback) expands through its family.
-                    if (keyword.Value is not null || !KeywordMarkers.IsReadFromMarker(keyword.Name))
+                    // Devoid's is read from the printed face itself (CR 702.114, CardColors).
+                    if (keyword.Value is not null
+                        || keyword.Name != "Devoid" && !KeywordMarkers.IsReadFromMarker(keyword.Name))
                         throw new NotSupportedException(
                             $"{definition.Name}: the keyword {keyword.Name} is more than a marker the rules read; its family brings it.");
                     if (markers) frames.Add(new KeywordAbility(keyword.Name, card, owner));
