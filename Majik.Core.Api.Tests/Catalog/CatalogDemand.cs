@@ -59,7 +59,7 @@ internal static class CatalogDemand
     }
 
     // The owner baseline uses the engine's refusal reason for these three breakdowns.
-    private static (Coverage Status, string Reason, UnprovedCard? Proof) Inspect(string name, CardEntity? entity)
+    internal static (Coverage Status, string Reason, UnprovedCard? Proof) Inspect(string name, CardEntity? entity)
     {
         // The name predicate also serves tokens and hand-made cards, which may be absent from the pool.
         if (entity is null) return (Coverage.NoDefinition, "Card absent from the embedded pool.", null);
@@ -137,7 +137,8 @@ internal static class CatalogDemand
         }
     }
 
-    internal static string Report(Demand[] demand, Deck[] decks, AbilityCatalog.Result catalog, string folder)
+    internal static string Report(Demand[] demand, Deck[] decks, AbilityCatalog.Result catalog, string folder,
+        int planTop = 1_000, CatalogPilotSnapshot? pilot = null)
     {
         var units = File.ReadLines(Path.Combine(folder, "next.tsv")).Skip(1)
             .Select(l => l.Split('\t')).Select(f => new Unit(f[1], f[2], f[8],
@@ -258,6 +259,12 @@ internal static class CatalogDemand
         Row("Playable", "Wholly shared among remaining wordings or mechanisms", "With one-off work");
         Divider(3);
         Row(Math.Min(1_000, popular.Length) - unplayable.Length, shared, unplayable.Length - shared);
+        var targets = decks.Length == 0
+            ? popular.Take(planTop).ToDictionary(p => p.Card.Name, _ => 1, StringComparer.Ordinal)
+            : deckCards.ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var planningDecks = byDeck.Select(d => new CatalogNodePlan.Deck(d.Deck.Name, [.. d.Cards.Select(c => c.Name)])).ToArray();
+        CatalogNodePlan.Write(catalog, dependencies, targets, planningDecks, pilot, text, Row, Divider);
+
         text.AppendLine().AppendLine("## Top 20 by demand and today's catalog order").AppendLine();
         text.AppendLine("Impact shows cards completed / fractional share. Deck columns count one copy per deck. "
             + "Completion projects full printed-text coverage and assumes the standard per-card checks pass. "
@@ -281,7 +288,7 @@ internal static class CatalogDemand
             foreach (var (deck, members) in byDeck.OrderBy(d => d.Cards.Count(c => c.Work is not null)))
                 Row(deck.Name, deck.Code, deck.Date, string.Join(", ", deck.Commanders), members.Length, members.Count(c => c.Work is not null));
 
-            text.AppendLine().AppendLine("## Recommended deck order and projected completion after L11").AppendLine();
+            text.AppendLine().AppendLine("## Earlier whole-wording shortlist for comparison").AppendLine();
             text.AppendLine("The forecast assumes the pilot delivers the combat-keyword and tap-for-mana families (#5382). "
                 + "Each step is ranked again against the work still open.").AppendLine();
             Row("Step", "Unit", "Remaining deck impact", "Cards newly covered", "Decks newly covered", "Closest deck cards left", "Declared dependencies");
@@ -335,7 +342,7 @@ internal static class CatalogDemand
         return text.ToString();
     }
 
-    private static string[] IssueIds(string text) => [.. Issue.Matches(text).Select(m => m.Value).Distinct(StringComparer.Ordinal)];
+    internal static string[] IssueIds(string text) => [.. Issue.Matches(text).Select(m => m.Value).Distinct(StringComparer.Ordinal)];
 
     private static string RowUnit(AbilityCatalog.Row row) => row.Family switch
     {

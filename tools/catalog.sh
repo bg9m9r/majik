@@ -4,13 +4,16 @@
 #
 #   tools/catalog.sh [--history FILE]
 #   tools/catalog.sh --inventory <row id | node id>...
-#   tools/catalog.sh --demand FILE [--decks FILE] [--no-build]
+#   tools/catalog.sh --demand FILE [--decks FILE | --top N] [--pilot REV] [--no-build]
 #
 # The demand report writes Markdown to stdout. Use a local UTF-8 TSV of Commander-legal
 # cards (rank, name, optional type; optional header), or fetch one with
 # python tools/fetch-catalog-demand.py FILE. The optional JSON deck file is an array
 # of {name, code, date, commanders, cards}, with card names in the two arrays.
 # The report uses distinct cards, excludes basic lands, and keeps inputs local.
+# --top selects the popularity cohort for node planning (default 1000).
+# --pilot reads the frozen L11 comparison from a local Git revision of PR #5460.
+# Fetch it with git fetch origin refs/pull/5460/head and pass --pilot FETCH_HEAD.
 #
 # --history FILE appends one line to FILE (date, commit, every figure of the summary and the throughput); the file
 # is created with its header row. The scheduled workflow (.github/workflows/catalog-history.yml)
@@ -26,9 +29,11 @@ history=
 inventory=()
 demand=
 decks=
+top=
+pilot=
 build=1
 usage() {
-    echo "usage: tools/catalog.sh [--history FILE] | --inventory <id>... | --demand FILE [--decks FILE] [--no-build]" >&2
+    echo "usage: tools/catalog.sh [--history FILE] | --inventory <id>... | --demand FILE [--decks FILE | --top N] [--pilot REV] [--no-build]" >&2
     exit 2
 }
 
@@ -48,23 +53,36 @@ while (($#)); do
             while (($#)); do inventory+=("$1"); shift; done ;;
         --demand) demand=$(input_path "${2:?--demand needs a file}"); shift 2 ;;
         --decks) decks=$(input_path "${2:?--decks needs a file}"); shift 2 ;;
+        --top) top=$2; shift 2 ;;
+        --pilot) pilot=$2; shift 2 ;;
         --no-build) build=; shift ;;
         *) usage ;;
     esac
 done
 
-[[ ( -z $decks && -n $build ) || -n $demand ]] || usage
+[[ ( -z $decks && -z $top && -z $pilot && -n $build ) || -n $demand ]] || usage
+[[ -z $top || ( -z $decks && $top =~ ^[1-9][0-9]*$ ) ]] || usage
 [[ -z $demand || ( -z $history && ${#inventory[@]} == 0 ) ]] || usage
 
 cd "$root"
 if [[ -n $demand ]]; then
     [[ -z $build ]] || dotnet build Majik.Core.Api.Tests --nologo -v q -clp:ErrorsOnly >&2
-    out=$(mktemp)
-    trap 'rm -f "$out"' EXIT
-    MAJIK_CATALOG_DEMAND="$demand" MAJIK_CATALOG_DECKS="$decks" MAJIK_CATALOG_DEMAND_OUT="$(input_path "$out")" \
+    tmp=$(mktemp -d)
+    trap 'rm -f "$tmp/report.md" "$tmp/part1-lines.tsv" "$tmp/unread.tsv"; rmdir "$tmp"' EXIT
+    pilot_dir=
+    pilot_revision=
+    if [[ -n $pilot ]]; then
+        pilot_revision=$(git rev-parse --verify --end-of-options "$pilot^{commit}")
+        for file in part1-lines.tsv unread.tsv; do
+            git show "$pilot_revision:Majik.Core.Api.Tests/NodePilot/$file" > "$tmp/$file"
+        done
+        pilot_dir=$(input_path "$tmp")
+    fi
+    MAJIK_CATALOG_DEMAND="$demand" MAJIK_CATALOG_DECKS="$decks" MAJIK_CATALOG_DEMAND_OUT="$(input_path "$tmp/report.md")" \
+        MAJIK_CATALOG_PILOT_DIR="$pilot_dir" MAJIK_CATALOG_PILOT_REV="$pilot_revision" MAJIK_CATALOG_PLAN_TOP="${top:-1000}" \
         tools/test-slot.sh -- dotnet test Majik.Core.Api.Tests --no-build --blame-hang-timeout 5m \
         --filter 'FullyQualifiedName=Majik.Core.Api.Tests.Catalog.CatalogDemandTests.Report_IsWrittenWhenAsked' --nologo -v q >&2
-    cat "$out"
+    cat "$tmp/report.md"
     exit 0
 fi
 

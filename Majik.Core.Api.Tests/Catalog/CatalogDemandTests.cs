@@ -1,3 +1,4 @@
+using System.Globalization;
 using Xunit;
 
 namespace Majik.Core.Api.Tests.Catalog;
@@ -61,6 +62,13 @@ public sealed class CatalogDemandTests
         using var input = File.OpenText(path);
         var demand = CatalogDemand.ReadDemand(input);
         var decks = string.IsNullOrWhiteSpace(deckPath) ? [] : CatalogDemand.ReadDecks(deckPath);
-        File.WriteAllText(output, CatalogDemand.Report(demand, decks, AbilityCatalog.Build(), AbilityCatalog.Folder()));
+        var top = int.Parse(Environment.GetEnvironmentVariable(CatalogPilotSnapshot.TopVariable) ?? "1000", CultureInfo.InvariantCulture);
+        if (top < 1) throw new InvalidDataException("The planning cohort must contain at least one card.");
+        var pilotDirectory = Environment.GetEnvironmentVariable(CatalogPilotSnapshot.DirectoryVariable);
+        var pilot = string.IsNullOrEmpty(pilotDirectory) ? null : CatalogPilotSnapshot.Read(
+            Environment.GetEnvironmentVariable(CatalogPilotSnapshot.RevisionVariable)!,
+            File.ReadLines(Path.Combine(pilotDirectory, "part1-lines.tsv")),
+            File.ReadLines(Path.Combine(pilotDirectory, "unread.tsv")));
+        File.WriteAllText(output, CatalogDemand.Report(demand, decks, AbilityCatalog.Build(), AbilityCatalog.Folder(), top, pilot));
     }
 }
