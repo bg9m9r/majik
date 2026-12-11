@@ -55,6 +55,7 @@ public sealed class LoyaltyAbility : IAbility
     /// </summary>
     public Permanent Source { get; }
     public int LoyaltyChange { get; }
+    internal bool RemovesVariableLoyalty { get; init; }
 
     /// <summary>
     /// Stable identity for this loyalty ability, assigned at construction.
@@ -180,7 +181,7 @@ public sealed class LoyaltyAbility : IAbility
         return trade.GivesUp.Count > 0 && SacrificeTradePolicy.AcceptsTrade(ctx, trade);
     }
 
-    public string Description => SignedDescription(LoyaltyChange);
+    public string Description => RemovesVariableLoyalty ? "-X" : SignedDescription(LoyaltyChange);
 
     private static string SignedDescription(int change) => change switch
     {
@@ -196,7 +197,9 @@ public sealed class LoyaltyAbility : IAbility
     /// cost. The sorcery-speed timing window is enforced separately by the
     /// enumerator / dispatcher.
     /// </summary>
-    public bool CanActivate()
+    public bool CanActivate() => CanActivate(0);
+
+    internal bool CanActivate(int x)
     {
         if (Source.LoyaltyAbilityActivatedThisTurn) return false;
         // CR 606.3, 602.5 — a loyalty ability is an activated ability: a static
@@ -207,7 +210,8 @@ public sealed class LoyaltyAbility : IAbility
         // real planeswalker; the transient body for a flipped creature-front
         // DFC). No loyalty body at all → cannot activate a loyalty ability.
         if (Source.GetEffectiveLoyalty() is not { } loyalty) return false;
-        if (LoyaltyChange < 0 && loyalty + LoyaltyChange < 0) return false;
+        var change = RemovesVariableLoyalty ? -x : LoyaltyChange;
+        if (change < 0 && loyalty + change < 0) return false;
         // A "+N" cost can't be paid where counters can't be put (Solemnity on
         // a planeswalker that is also a creature).
         if (LoyaltyChange > 0 && !Majik.Core.Services.CountersService.CanPut(Source, Majik.Core.Counters.CounterType.Loyalty))
@@ -221,17 +225,20 @@ public sealed class LoyaltyAbility : IAbility
     /// on the stack, BEFORE the stack object's effects resolve. Throws if the
     /// ability cannot currently be activated.
     /// </summary>
-    public void PayLoyaltyCost()
+    public void PayLoyaltyCost() => PayLoyaltyCost(0);
+
+    internal void PayLoyaltyCost(int x)
     {
-        if (!CanActivate())
+        if (!CanActivate(x))
             throw new InvalidOperationException("Loyalty ability cannot be activated");
 
         // CR 606.3/606.5 — pay through the Permanent-level loyalty surface.
         // For a real Planeswalker these route to its authoritative Loyalty
         // field (overrides); for a flipped creature-front DFC they mutate the
         // transient loyalty body.
-        if (LoyaltyChange > 0) Source.AddTransientLoyalty(LoyaltyChange);
-        else if (LoyaltyChange < 0) Source.RemoveTransientLoyalty(-LoyaltyChange);
+        var change = RemovesVariableLoyalty ? -x : LoyaltyChange;
+        if (change > 0) Source.AddTransientLoyalty(change);
+        else if (change < 0) Source.RemoveTransientLoyalty(-change);
 
         Source.LoyaltyAbilityActivatedThisTurn = true;
     }

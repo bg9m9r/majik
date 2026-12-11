@@ -148,7 +148,7 @@ public static class MurderousRiderFactory
                 var resolved = targetResolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Swift End: destroy target creature or planeswalker; you lose 2 life", () =>
+                    new Effect("Swift End: destroy target creature or planeswalker; you lose 2 life", async rc =>
                     {
                         // CR 701.7 — destroy → owner's graveyard. CR 608.2b
                         // illegal-target check: must still be a Creature or
@@ -159,7 +159,7 @@ public static class MurderousRiderFactory
                             && (permanent.HasType(CardType.Creature)
                                 || permanent.HasType(CardType.Planeswalker)))
                         {
-                            OracleSpellBinder.MoveToGraveyard(permanent, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                            await OracleSpellBinder.MoveToGraveyardAsync(permanent, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }
 
                         // CR 119.3 — caster loses 2 life as part of the same

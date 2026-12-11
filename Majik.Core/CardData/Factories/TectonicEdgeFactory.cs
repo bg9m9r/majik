@@ -126,9 +126,9 @@ public static class TectonicEdgeFactory
         ActivatedAbility? destroyAbility = null;
         var destroyEffect = new Effect(
             $"{CardName}: destroy target nonbasic land (opponent controls 4+ lands)",
-            ctx =>
+            async ctx =>
             {
-                if (destroyAbility == null) return ValueTask.CompletedTask;
+                if (destroyAbility == null) return;
 
                 // #4601 — the sacrifice is a cost paid on activation (SacrificeSelfCost,
                 // CR 602.2b / 601.2h), so it is paid even when the target becomes
@@ -149,24 +149,22 @@ public static class TectonicEdgeFactory
                 var controller = abilitySource.Controller ?? owner;
                 if (!OpponentControlsFourOrMoreLands(controller, ctx.Game?.AllPlayers))
                 {
-                    return ValueTask.CompletedTask;
+                    return;
                 }
 
                 // Destroy half — gate the chosen target (CR 608.2b — illegal
                 // target → the destroy does nothing for that target).
-                if (destroyAbility.ChosenTargets.Count == 0) return ValueTask.CompletedTask;
-                if (destroyAbility.ChosenTargets[0].Count == 0) return ValueTask.CompletedTask;
+                if (destroyAbility.ChosenTargets.Count == 0) return;
+                if (destroyAbility.ChosenTargets[0].Count == 0) return;
 
                 var chosen = destroyAbility.ChosenTargets[0][0];
-                if (chosen is not ICard target) return ValueTask.CompletedTask;
-                if (!target.HasType(CardType.Land)) return ValueTask.CompletedTask;
-                if (target.HasSupertype(CardSupertype.Basic)) return ValueTask.CompletedTask;
-                if (target.Owner == null) return ValueTask.CompletedTask;
-                if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                if (chosen is not ICard target) return;
+                if (!target.HasType(CardType.Land)) return;
+                if (target.HasSupertype(CardSupertype.Basic)) return;
+                if (target.Owner == null) return;
+                if (target.Zone != ZoneType.Battlefield) return;
 
-                DestroyToOwnersGraveyard(target);
-
-                return ValueTask.CompletedTask;
+                await DestroyToOwnersGraveyardAsync(target, ctx).ConfigureAwait(false);
             });
 
         destroyAbility = new ActivatedAbility(
@@ -228,14 +226,12 @@ public static class TectonicEdgeFactory
         return false;
     }
 
-    private static void DestroyToOwnersGraveyard(ICard card)
+    private static async ValueTask DestroyToOwnersGraveyardAsync(ICard card, ResolutionContext rc)
     {
         var ownerOfCard = card.Owner;
         if (ownerOfCard == null) return;
 
         var holder = card.Controller ?? ownerOfCard;
-        holder.Zones.Battlefield.RemoveCard(card);
-        ownerOfCard.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

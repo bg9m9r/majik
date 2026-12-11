@@ -91,7 +91,7 @@ public static class CondemnFactory
                 {
                     new Effect(
                         $"{CardName}: bottom target attacking creature on its owner's library; its controller gains life equal to its toughness",
-                        () => Resolve(resolved)),
+                        rc => ResolveAsync(resolved, rc)),
                 };
             });
     }
@@ -100,7 +100,7 @@ public static class CondemnFactory
     // Resolution body
     // -------------------------------------------------------------------------
 
-    private static void Resolve(object resolved)
+    private static async ValueTask ResolveAsync(object resolved, ResolutionContext rc)
     {
         // CR 608.2b — illegal-target re-check: only act when the resolved
         // target is still a Creature on the battlefield.
@@ -117,15 +117,8 @@ public static class CondemnFactory
         // controller" at resolution (CR 608.2b last-known-information).
         var targetController = target.Controller ?? target.Owner;
 
-        // Put on the BOTTOM of its OWNER's library (CR 701.x). Zone.AddCard
-        // appends to the bottom of the underlying list — the engine's
-        // library-bottom primitive (see TurntimberSymbiosisFactory).
-        var owner = target.Owner;
-        if (owner != null)
-        {
-            owner.Zones.Battlefield.RemoveCard(target);
-            owner.Zones.Library.AddCard(target);
-        }
+        // Put on the BOTTOM of its OWNER's library (CR 401.7).
+        await Fx.MoveToLibraryAsync(target, rc).ConfigureAwait(false);
 
         // Lifegain to the relocated creature's controller (CR 119.3).
         if (targetController != null && lifeAmount > 0)

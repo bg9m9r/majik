@@ -138,7 +138,7 @@ public class BlastZoneTests
 
         // X is read off the live ResolutionContext (ctx.ChosenX), threaded from
         // ActivatedAbility.ChosenX set at activation — no captured Func.
-        chargeAbility.SetChosenX(3);
+        chargeAbility = chargeAbility.WithAnnouncedX(3);
         ResolveWithGame(chargeAbility, _alice);
 
         land.Counters.Count(CounterType.Charge).Should().Be(3,

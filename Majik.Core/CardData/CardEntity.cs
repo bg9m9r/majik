@@ -157,6 +157,8 @@ public sealed class CardEntity
 
     // Assigned when the seed is indexed. Reversible printings share the ordinary Oracle record.
     internal CardEntity? CanonicalRow { get; set; }
+    // Assigned when the seed is indexed: the card data names the pair across three rows.
+    internal Majik.Core.Definitions.MeldPair? Meld { get; set; }
     internal string? FaceImportDiagnostic { get; set; }
 
     private Majik.Core.Definitions.CardDefinition? _printedDefinition;

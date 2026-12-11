@@ -134,10 +134,7 @@ public sealed class SacrificeTwoArtifactsCost : ICost, IRebindableCost, ISacrifi
                 $"Cannot pay {Description}: only {picks.Count} eligible artifact(s) available.");
         }
 
-        foreach (var pick in picks)
-        {
-            SacrificeCostHelper.Sacrifice(player, pick);
-        }
+        SacrificeCostHelper.Sacrifice(player, picks);
 
         Targets = picks;
     }

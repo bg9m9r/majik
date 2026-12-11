@@ -140,8 +140,9 @@ public sealed class ChaosAgent : Majik.TestSupport.StubAgent, IPlayerAgent
             var available = PriorityLegalActions.PotentialMana(_self, _facade.ContinuousEffects) - fixedPips;
             return _rng.Next(Math.Max(0, available) + 1);
         }
+        var way = ctx.Stack.BeingCast.LastOrDefault(c => ReferenceEquals(c.Card, source))?.Alternative;
         var largest = Majik.Bot.Search.XCastRule.LargestAffordableX(ctx, _self, source);
-        var allowed = Enumerable.Range(0, largest + 1).Where(x => CostReduction.IsXAllowed(source, _self, x)).ToList();
+        var allowed = Enumerable.Range(0, largest + 1).Where(x => CostReduction.IsXAllowed(source, _self, x, way)).ToList();
         return allowed.Count > 0 ? One(allowed) : 0;
     }
 

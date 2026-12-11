@@ -90,14 +90,14 @@ public static class Unearth
         // resolves in a main phase, or in an end step that has already begun:
         // the next end step to begin is the one meant either way (CR 603.7c).
         var unearthed = TrackedObject.Of(card);
-        var exile = Effect.WithContext(
+        var exile = new Effect(
             $"{Keyword}: exile {card.Name}",
-            rc =>
+            async rc =>
             {
                 if (unearthed?.Current is not Permanent { Zone: ZoneType.Battlefield } still) return;
                 var holder = still.Controller ?? still.Owner;
-                ResolvingGame.Zones(rc, ZoneServiceRegistry.Get(holder))
-                    ?.MoveCard(still, ZoneType.Battlefield, ZoneType.Exile, holder);
+                await (ResolvingGame.Zones(rc, ZoneServiceRegistry.Get(holder))
+                    ?.MoveCardAsync(still, ZoneType.Battlefield, ZoneType.Exile, rc, holder) ?? ValueTask.CompletedTask).ConfigureAwait(false);
             });
         ResolvingGame.Triggers(ctx, null)?.RegisterDelayed(new DelayedTriggeredAbility(
             source: card,

@@ -213,9 +213,9 @@ public static class EmrakulTheWorldAnewFactory
                 && e.FromZone == ZoneType.Battlefield
                 && e.ToZone != ZoneType.Battlefield);
 
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: sacrifice all creatures you control (CR 603.6d)",
-            rc =>
+            async rc =>
             {
                 var controller = rc.You(card); // CR 603.10a, 109.5: its controller as it left
                 if (controller == null) return;
@@ -227,17 +227,7 @@ public static class EmrakulTheWorldAnewFactory
                 var creatures = Majik.Core.Primitives.SacrificeChoice.Controlled(controller)
                     .OfType<Creature>()
                     .ToList();
-                foreach (var creature in creatures)
-                {
-                    if (bus is not null)
-                    {
-                        Majik.Core.Primitives.Fx.Sacrifice(creature);
-                    }
-                    else
-                    {
-                        Majik.Core.Primitives.Fx.Sacrifice(creature);
-                    }
-                }
+                await Majik.Core.Primitives.Fx.SacrificeAsync(creatures.ToList<ICard>(), rc).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(

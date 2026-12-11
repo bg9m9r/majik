@@ -4,6 +4,7 @@ using Majik.Core.Decisions;
 using Majik.Core.Game;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Spells;
 using Majik.Core.Targeting;
 using Majik.Core.ValueObjects;
@@ -143,7 +144,7 @@ public static class AetherGustFactory
                 {
                     new Effect(
                         "Aether Gust — put target red/green spell or permanent on top or bottom of its owner's library",
-                        _ => ResolveAsync(resolved, stack, chooseTop)),
+                        rc => ResolveAsync(resolved, stack, chooseTop, rc)),
                 };
             });
     }
@@ -151,7 +152,8 @@ public static class AetherGustFactory
     private static async ValueTask ResolveAsync(
         object resolved,
         Majik.Core.Stack.Stack? stack,
-        Func<Player, ValueTask<bool>>? chooseTop)
+        Func<Player, ValueTask<bool>>? chooseTop,
+        ResolutionContext rc)
     {
         // Resolve the target into the card to move + the owner that decides
         // top/bottom + the zone-removal side effect.
@@ -198,8 +200,10 @@ public static class AetherGustFactory
         }
         else if (card.Zone == ZoneType.Battlefield)
         {
-            var src = (card is Permanent p && p.Controller != null) ? p.Controller : owner;
-            src.Zones.Battlefield.RemoveCard(card);
+            // CR 109.4 — its owner chooses; then it moves (CR 610.3).
+            var top = chooseTop != null && await chooseTop(owner).ConfigureAwait(false);
+            await Fx.MoveToLibraryAsync(card, rc, top ? 0 : null).ConfigureAwait(false);
+            return;
         }
         else
         {

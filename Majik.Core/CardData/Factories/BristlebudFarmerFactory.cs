@@ -189,7 +189,7 @@ public static class BristlebudFarmerFactory
                 // gap). The SacrificeAFoodCost picks + sacrifices the first
                 // Food the controller controls.
                 var foodCost = new UnderworldCookbookFactory.SacrificeAFoodCost();
-                if (!Majik.Core.Primitives.ResolutionPayment.PayChosen(controller, foodCost))
+                if (!await Majik.Core.Primitives.ResolutionPayment.PayChosenAsync(ctx, controller, foodCost).ConfigureAwait(false))
                 {
                     // No Food → "if you do" fails; mill + recur don't happen.
                     return;

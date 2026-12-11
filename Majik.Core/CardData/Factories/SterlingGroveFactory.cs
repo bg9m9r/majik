@@ -136,7 +136,7 @@ public static class SterlingGroveFactory
                 var controller = abilitySource.Controller ?? abilitySource.Owner ?? owner;
 
                 // Self-sacrifice (CR 701.16) — controller's battlefield -> owner's graveyard.
-                SacrificeToOwnersGraveyard(abilitySource, continuousEffects?.EventBus);
+                await SacrificeToOwnersGraveyardAsync(abilitySource, continuousEffects?.EventBus, ctx).ConfigureAwait(false);
 
                 await TutorEnchantmentToTopOfLibraryAsync(controller, ctx).ConfigureAwait(false);
             });
@@ -166,7 +166,7 @@ public static class SterlingGroveFactory
     /// already left the battlefield (idempotent — protects against
     /// double-fire from a re-resolved ability).
     /// </summary>
-    private static void SacrificeToOwnersGraveyard(Permanent self, IEventBus? eventBus)
+    private static async ValueTask SacrificeToOwnersGraveyardAsync(Permanent self, IEventBus? eventBus, ResolutionContext rc)
     {
         var ownerOfSelf = self.Owner;
         if (ownerOfSelf == null) return;
@@ -178,14 +178,12 @@ public static class SterlingGroveFactory
         // moved the card, so this closure no-ops (single publish either way).
         if (eventBus != null)
         {
-            Fx.Sacrifice(self);
+            await Fx.SacrificeAsync(self, rc).ConfigureAwait(false);
             return;
         }
 
         var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(self, rc).ConfigureAwait(false);
     }
 
     /// <summary>

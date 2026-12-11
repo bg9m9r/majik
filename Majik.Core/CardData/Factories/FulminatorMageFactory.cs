@@ -97,7 +97,7 @@ public static class FulminatorMageFactory
         ActivatedAbility? destroyAbility = null;
         var destroyEffect = new Effect(
             "Fulminator Mage: destroy target nonbasic land",
-            () =>
+            async rc =>
             {
                 if (destroyAbility == null) return;
 
@@ -115,7 +115,7 @@ public static class FulminatorMageFactory
                 if (target.Owner == null) return;
                 if (target.Zone != ZoneType.Battlefield) return;
 
-                DestroyToOwnersGraveyard(target);
+                await DestroyToOwnersGraveyardAsync(target, rc).ConfigureAwait(false);
             });
 
         destroyAbility = new ActivatedAbility(
@@ -139,14 +139,12 @@ public static class FulminatorMageFactory
     /// primitive used by <see cref="WastelandFactory"/> / Boseiju's
     /// channel and the destroy-land spell templates.
     /// </summary>
-    private static void DestroyToOwnersGraveyard(ICard card)
+    private static async ValueTask DestroyToOwnersGraveyardAsync(ICard card, ResolutionContext rc)
     {
         var ownerOfCard = card.Owner;
         if (ownerOfCard == null) return;
 
         var holder = card.Controller ?? ownerOfCard;
-        holder.Zones.Battlefield.RemoveCard(card);
-        ownerOfCard.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

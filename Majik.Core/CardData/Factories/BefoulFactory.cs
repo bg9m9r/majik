@@ -98,7 +98,7 @@ public static class BefoulFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target land or nonblack creature",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // Branch 1: target is a Land on the battlefield.
@@ -106,9 +106,9 @@ public static class BefoulFactory
                             {
                                 if (land.Zone != ZoneType.Battlefield) return;
                                 // CR 701.7 + "it can't be regenerated" rider.
-                                OracleSpellBinder.MoveToGraveyard(
+                                await OracleSpellBinder.MoveToGraveyardAsync(
                                     land,
-                                    ZoneMoveReason.DestroyNoRegeneration);
+                                    ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                                 return;
                             }
 
@@ -119,9 +119,9 @@ public static class BefoulFactory
                                 // CR 105 — colour from mana cost pips; nonblack = no {B} pip.
                                 if (CardColors.GetColors(creature).Contains(ManaColor.Black)) return;
                                 // CR 701.7 + "it can't be regenerated" rider.
-                                OracleSpellBinder.MoveToGraveyard(
+                                await OracleSpellBinder.MoveToGraveyardAsync(
                                     creature,
-                                    ZoneMoveReason.DestroyNoRegeneration);
+                                    ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                                 return;
                             }
 

@@ -77,6 +77,7 @@ public sealed class TestGame : IDisposable
             SeatingSeed = seatingSeed,
         });
         ModalProofReplay.Observe(Game);
+        ReturnsBeforeActions.Observe(Game, finding => throw new InvalidOperationException(finding));
         foreach (var player in Game.Players)
         {
             _agents[player] = _scripts[player] = new ScriptedAgent { PlainAnswers = true };
@@ -162,6 +163,16 @@ public sealed class TestGame : IDisposable
         using var scope = Game.EnterScope();
         Services.Zones.MoveCard(card, ZoneType.Hand, ZoneType.Battlefield, player);
         return card;
+    }
+
+    /// <summary><paramref name="permanent"/> leaves the battlefield now, by the awaited move: the
+    /// cards it held "until it leaves" are back when this returns (CR 610.3).</summary>
+    public void Leave(ICard permanent, ZoneType to)
+    {
+        ArgumentNullException.ThrowIfNull(permanent);
+        using var scope = Game.EnterScope();
+        Services.Zones.MoveCardAsync(permanent, ZoneType.Battlefield, to,
+            Majik.Core.Abilities.ResolutionContext.For(permanent.Controller ?? permanent.Owner ?? Alice, null, null, chosenTargets: null)).Sync();
     }
 
     /// <summary><see cref="Enter{T}"/> for a real card by name.</summary>

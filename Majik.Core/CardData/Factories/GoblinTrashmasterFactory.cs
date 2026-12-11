@@ -140,7 +140,7 @@ public static class GoblinTrashmasterFactory
         ActivatedAbility? sacAbility = null;
         var sacEffect = new Effect(
             $"{CardName}: sacrifice a Goblin + destroy target artifact",
-            () =>
+            async rc =>
             {
                 // CR 602.1b — pay the cost first. No Goblin to sacrifice ⇒
                 // the ability could not have been activated; clean no-op.
@@ -160,7 +160,7 @@ public static class GoblinTrashmasterFactory
 
                 // CR 701.7 — destroy. Indestructible (CR 702.12) cancels;
                 // active regeneration shield (CR 701.15) is consumed.
-                OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             });
 
         sacAbility = new ActivatedAbility(

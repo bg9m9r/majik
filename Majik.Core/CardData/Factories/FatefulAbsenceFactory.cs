@@ -143,7 +143,7 @@ public static class FatefulAbsenceFactory
                     new Effect(
                         $"{CardName}: destroy target creature or planeswalker; "
                             + "its controller investigates",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // Illegal target → the whole instruction (destroy
@@ -161,9 +161,9 @@ public static class FatefulAbsenceFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) handled via the
                             // Destroy-reason gate in MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.Destroy);
+                                Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
 
                             // "Its controller investigates." CR 701.39 —
                             // create one Clue token under that controller.

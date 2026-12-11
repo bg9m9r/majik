@@ -45,7 +45,7 @@ public sealed class PermanentState
 
     /// <summary>CR 610.3 - second one-shot effects created when a card was exiled
     /// until this object leaves the battlefield.</summary>
-    internal Action? ReturnsOnDeparture { get; set; }
+    internal List<Primitives.DepartureHold>? ReturnsOnDeparture { get; set; }
 
     /// <summary>CR 122 — the counters on it.</summary>
     public CounterCollection Counters { get; private set; } = new();
@@ -59,6 +59,9 @@ public sealed class PermanentState
     internal bool IsFlipped { get; set; }
     internal int UnlockedDoorBits { get; set; }
     internal Guid? BattleProtectorId { get; set; }
+
+    /// <summary>CR 719.3b — the solved designation: not an ability and no copiable value.</summary>
+    internal bool IsSolved { get; set; }
 
     /// <summary>See <see cref="Card.FaceDownId"/>. Set exactly while
     /// <see cref="IsFaceDown"/> is.</summary>
@@ -168,6 +171,10 @@ public sealed class PermanentState
     /// battlefield back face up. Set as it leaves.</summary>
     internal bool LeftWithBackFaceUp { get; set; }
 
+    /// <summary>CR 603.10a, 716.2b — the level of a Class as it left the battlefield; 1 for a permanent with
+    /// none (716.2d). Set as it leaves.</summary>
+    internal int LeftAtClassLevel { get; set; } = 1;
+
     /// <summary>A copy for a simulated game. The attachment links are re-made
     /// against the copied cards (<see cref="Permanent.RelinkReferences"/>).</summary>
     internal PermanentState CopyFor(Permanent? owner)
@@ -179,6 +186,16 @@ public sealed class PermanentState
         copy.AttachmentList = new();
         // Ability objects of the live game's triggers: a copy of the game keeps none.
         copy.GrantedTriggers = [];
+        return copy;
+    }
+
+    /// <summary>A copy for the same permanent in the same game: every link stays.</summary>
+    internal PermanentState CopyInPlace(Permanent owner)
+    {
+        var copy = (PermanentState)MemberwiseClone();
+        copy.Counters = Counters.Copy();
+        copy.BelongsTo(owner);
+        copy.AttachmentList = [.. AttachmentList];
         return copy;
     }
 

@@ -99,7 +99,7 @@ public static class ObscuraStorefrontFactory
                     question: string.Empty,
                     intent: BotIntent.None,
                     // CR 701.21 — "sacrifice it": this land to its owner's graveyard.
-                    action: () => ValueTask.FromResult(ctx.SourceIsStillThatPermanent(abilitySource) && SacrificeToOwnersGraveyard(abilitySource)),
+                    action: () => Fx.SacrificeIfYouControlAsync(ctx, abilitySource, controller),
                     trigger: () => ReflexiveTrigger.Create(abilitySource, controller,
                         "Search your library for a basic Plains, Island, or Swamp card, put it onto the battlefield tapped, then shuffle and you gain 1 life",
                         new IEffect[]
@@ -117,22 +117,6 @@ public static class ObscuraStorefrontFactory
 
         land.AddAbility(etb);
         return land;
-    }
-
-    /// <summary>CR 701.21 — sacrifice this land. Returns whether it was
-    /// sacrificed (false when it already left the battlefield), which gates
-    /// the reflexive trigger (CR 603.12).</summary>
-    private static bool SacrificeToOwnersGraveyard(Permanent self)
-    {
-        var ownerOfSelf = self.Owner;
-        if (ownerOfSelf == null) return false;
-        if (self.Zone != ZoneType.Battlefield) return false;
-
-        var holder = self.Controller ?? ownerOfSelf;
-        holder.Zones.Battlefield.RemoveCard(self);
-        ownerOfSelf.Zones.Graveyard.AddCard(self);
-        self.SetZone(ZoneType.Graveyard);
-        return true;
     }
 
     /// <summary>

@@ -95,7 +95,7 @@ public static class PongifyFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature + create 3/3 Ape token",
-                        () =>
+                        async rc =>
                         {
                             if (raw is not Permanent target || !target.IsEffectivelyCreature()) return;
 
@@ -111,7 +111,7 @@ public static class PongifyFactory
                             // rider honoured via DestroyNoRegeneration:
                             // indestructible (CR 702.12) still cancels;
                             // regeneration shield (CR 701.15) is bypassed.
-                            OracleSpellBinder.MoveToGraveyard(target, Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration);
+                            await OracleSpellBinder.MoveToGraveyardAsync(target, Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
 
                             // CR 111.4 / CR 111.6 — token creation. The
                             // controller of the destroyed creature gets a

@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Deferred (v1 gaps)
 /// - <b>Ambient X-stamping on the cast axis</b>: the cast restriction reads
-///   <see cref="Card.PendingCastX"/> for split / X-cost spells. Cast paths that
+///   cast X for split / X-cost spells. Cast paths that
 ///   don't stamp X before validation (some alternative-cast flows) treat X as 0
 ///   on this axis — the same posture as the other mana-value-sensitive rails.
 /// - <b>Bot agent surface</b>: the heuristic bot's cast / block planners do not

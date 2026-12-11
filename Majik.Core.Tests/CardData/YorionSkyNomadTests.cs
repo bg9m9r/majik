@@ -119,8 +119,8 @@ public class YorionSkyNomadTests
         var enchantment = PlaceOnBattlefield(new Enchantment("Curse", "{1}{W}"), _alice);
         var land = PlaceOnBattlefield(new Land("Plains"), _alice);
 
-        var exiled = YorionSkyNomadFactory.ResolveEtb(
-            yorion, _alice, eventBus: null, triggers: null, zoneService: null, pickPermanents: null);
+        var exiled = YorionSkyNomadFactory.ResolveEtbAsync(
+            yorion, _alice, eventBus: null, triggers: null, zoneService: null, pickPermanents: null, ctx: Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         exiled.Should().Contain(bear);
         exiled.Should().Contain(enchantment);
@@ -141,8 +141,8 @@ public class YorionSkyNomadTests
 
         var bobBear = PlaceOnBattlefield(new Creature("Bob's Bear", "{1}{G}", 2, 2), _bob);
 
-        var exiled = YorionSkyNomadFactory.ResolveEtb(
-            yorion, _alice, eventBus: null, triggers: null, zoneService: null, pickPermanents: null);
+        var exiled = YorionSkyNomadFactory.ResolveEtbAsync(
+            yorion, _alice, eventBus: null, triggers: null, zoneService: null, pickPermanents: null, ctx: Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         exiled.Should().NotContain(bobBear);
         bobBear.Zone.Should().Be(ZoneType.Battlefield);
@@ -161,8 +161,8 @@ public class YorionSkyNomadTests
         _alice.Zones.Battlefield.AddCard(stolenBear);
         stolenBear.SetZone(ZoneType.Battlefield);
 
-        var exiled = YorionSkyNomadFactory.ResolveEtb(
-            yorion, _alice, eventBus: null, triggers: null, zoneService: null, pickPermanents: null);
+        var exiled = YorionSkyNomadFactory.ResolveEtbAsync(
+            yorion, _alice, eventBus: null, triggers: null, zoneService: null, pickPermanents: null, ctx: Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         exiled.Should().NotContain(stolenBear,
             "Yorion requires 'you own AND control' — stolen creatures fail the own check");
@@ -177,9 +177,9 @@ public class YorionSkyNomadTests
         var bear1 = PlaceOnBattlefield(new Creature("Bear 1", "{1}{G}", 2, 2), _alice);
         var bear2 = PlaceOnBattlefield(new Creature("Bear 2", "{1}{G}", 2, 2), _alice);
 
-        var exiled = YorionSkyNomadFactory.ResolveEtb(
+        var exiled = YorionSkyNomadFactory.ResolveEtbAsync(
             yorion, _alice, eventBus: null, triggers: null, zoneService: null,
-            pickPermanents: (_, _) => new[] { (Permanent)bear1 });
+            pickPermanents: (_, _) => new[] { (Permanent)bear1 }, ctx: Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         exiled.Should().ContainSingle().Which.Should().BeSameAs(bear1);
         bear1.Zone.Should().Be(ZoneType.Exile);
@@ -192,8 +192,8 @@ public class YorionSkyNomadTests
         var yorion = YorionSkyNomadFactory.Create(_alice);
         PlaceOnBattlefield(yorion, _alice);
 
-        var exiled = YorionSkyNomadFactory.ResolveEtb(
-            yorion, _alice, eventBus: null, triggers: null, zoneService: null, pickPermanents: null);
+        var exiled = YorionSkyNomadFactory.ResolveEtbAsync(
+            yorion, _alice, eventBus: null, triggers: null, zoneService: null, pickPermanents: null, ctx: Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         exiled.Should().BeEmpty();
     }

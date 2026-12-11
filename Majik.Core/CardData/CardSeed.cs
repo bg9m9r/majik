@@ -101,6 +101,7 @@ internal static class CardSeed
             }
             alias.CanonicalRow = canonical;
         }
+        MeldPairs.Link(entities);
         return entities;
     }
 }

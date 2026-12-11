@@ -214,7 +214,7 @@ public static class BounceLandCycleFactory
                         .ConfigureAwait(false)
                     : candidates[0];
 
-                Fx.BounceToHand(pick, ResolvingGame.Zones(ctx, zoneService));
+                await Fx.BounceToHandAsync(pick, ctx, ResolvingGame.Zones(ctx, zoneService)).ConfigureAwait(false);
             });
 
         var etbTrigger = new TriggeredAbility(

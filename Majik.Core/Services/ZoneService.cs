@@ -76,6 +76,18 @@ public partial class ZoneService
         MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard, controller: null, entersTapped: false, sacrificed: true);
     }
 
+    /// <summary>CR 701.21a, 610.3 - sacrifice <paramref name="cards"/> as one event and make the
+    /// returns it causes. A card that is not on the battlefield is not sacrificed.</summary>
+    internal ValueTask SacrificeAsync(ICard card, ResolutionContext ctx) => SacrificeAsync([card], ctx);
+
+    /// <summary><inheritdoc cref="SacrificeAsync(ICard, ResolutionContext)"/></summary>
+    internal ValueTask SacrificeAsync(IReadOnlyList<ICard> cards, ResolutionContext ctx)
+    {
+        ArgumentNullException.ThrowIfNull(cards);
+        return MoveCardsToAsync(cards.Where(card => card.Zone == ZoneType.Battlefield)
+            .Select(card => new ZoneMove(card, ZoneType.Graveyard) { Sacrificed = true }).ToArray(), ctx);
+    }
+
     private void MoveCard(ICard card, ZoneType fromZone, ZoneType toZone, Player? controller, bool entersTapped, bool sacrificed, AuraEntry? auraEntry = null)
     {
         card = Revealed(card);
@@ -91,7 +103,7 @@ public partial class ZoneService
             intent = replaced;
         }
 
-        CommitMove(card, fromZone, intent);
+        CommitMove(card, fromZone, intent, requested: toZone);
     }
 
     /// <summary>
@@ -130,7 +142,7 @@ public partial class ZoneService
             intent = replaced;
         }
 
-        CommitMove(card, fromZone, intent, faceDownLookers: mayLook);
+        CommitMove(card, fromZone, intent, faceDownLookers: mayLook, requested: ZoneType.Exile);
     }
 
     /// <summary>
@@ -141,37 +153,97 @@ public partial class ZoneService
     /// <c>await</c> the controller's agent rather than blocking a thread-pool
     /// thread. Non-prompting replacements behave identically to the sync path.
     /// </summary>
-    public async ValueTask MoveCardAsync(
+    public ValueTask MoveCardAsync(
         ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
-        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null, AuraEntry? auraEntry = null, bool entersFlipped = false)
+        Player? controller = null, bool entersTapped = false, (CounterType Type, int Amount)? entersWith = null, AuraEntry? auraEntry = null, bool entersFlipped = false) =>
+        MoveCardAsync(card, fromZone, toZone, ctx, controller, entersTapped, entersWith, auraEntry, entersFlipped, castX: null);
+
+    internal ValueTask MoveResolvedSpellAsync(Spells.ISpell spell, ZoneType destination, ResolutionContext ctx, AuraEntry? attachment) =>
+        MoveCardAsync(spell.Card, spell.Card.Zone, destination, ctx,
+            destination == ZoneType.Battlefield ? spell.Controller : null, false, null, attachment, false,
+            destination == ZoneType.Battlefield ? spell.ChosenX : null);
+
+    private ValueTask MoveCardAsync(
+        ICard card, ZoneType fromZone, ZoneType toZone, ResolutionContext ctx,
+        Player? controller, bool entersTapped, (CounterType Type, int Amount)? entersWith, AuraEntry? auraEntry, bool entersFlipped, int? castX)
     {
         ArgumentNullException.ThrowIfNull(ctx);
         card = Revealed(card);
-        if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
-        if (IsTokenThatLeft(card, fromZone)) return;
-        if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
-        var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, EntersFlipped = entersFlipped, AuraEntry = auraEntry };
-        // CR 122.6 — "to the battlefield with a counter on it".
-        if (entersWith is { } counters) intent = intent.WithExtraCounter(counters.Type, counters.Amount);
-        await ReplaceAndCommitAsync(card, fromZone, intent, ctx).ConfigureAwait(false);
+        var intent = IntentFor(new ZoneMove(card, toZone, controller, entersTapped)
+        {
+            EntersWith = entersWith,
+            AuraEntry = auraEntry,
+            EntersFlipped = entersFlipped,
+            CastX = castX,
+        }, fromZone);
+        return intent is null ? ValueTask.CompletedTask : MoveTogetherAsync([new(intent)], ctx);
     }
 
-    private async ValueTask ReplaceAndCommitAsync(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
-        ResolutionContext ctx, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
+    private ZoneMoveIntent? IntentFor(ZoneMove move, ZoneType from)
     {
-        if (_replacements != null)
+        if (AlreadyMovingTogether(move.Card) || IsTokenThatLeft(move.Card, from)
+            || RefusedForALeaver(move.Card, move.To, move.Controller)) return null;
+        var intent = BuildIntent(move.Card, from, move.To, move.Controller) with
         {
-            var replaced = await _replacements.ApplyAsync(intent, ctx).ConfigureAwait(false);
-            ReleaseReplacedEntry(intent, replaced);
-            if (replaced is null) return;
-            intent = replaced;
-        }
+            EntersTapped = move.EntersTapped,
+            EntersFlipped = move.EntersFlipped,
+            AuraEntry = move.AuraEntry,
+            Sacrificed = move.Sacrificed,
+            CastX = move.CastX,
+        };
+        return move.EntersWith is { } counters ? intent.WithExtraCounter(counters.Type, counters.Amount) : intent;
+    }
 
-        // #4425 — CR 616.1: the entering permanent's controller orders the
-        // counter-placement replacements for its entry counters (CR 122.6).
-        intent = await BattleProtection.BeforeEntryAsync(intent, ctx).ConfigureAwait(false);
-        intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
-        CommitMove(card, fromZone, intent, direct: direct, onEntered: onEntered, decisions: ctx.Decisions);
+    private ICard? _askingForEntry;
+
+    private async ValueTask<PreparedMove?> PrepareMoveAsync(ZoneMoveIntent original, ResolutionContext ctx,
+        (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
+    {
+        var card = original.Card;
+        var expected = (card as Card)?.Ref;
+        var previous = _askingForEntry;
+        if (original.ToZone == ZoneType.Battlefield)
+        {
+            _askingForEntry = card;
+            ctx = ctx with { EntryTarget = card };
+        }
+        try
+        {
+            var intent = _replacements is null ? original
+                : await _replacements.ApplyAsync(original, ctx).ConfigureAwait(false);
+            ReleaseReplacedEntry(original, intent);
+            if (intent is null) return null;
+            if (intent.ToZone == original.FromZone && intent.ToZone != original.ToZone)
+            {
+                RestoreSameZone(card, original.FromZone);
+                return null;
+            }
+            // CR 310.11a, 614.12: the protector is chosen once the replacements have settled what
+            // enters, and before its counters are resolved.
+            intent = await BattleProtection.BeforeEntryAsync(intent, ctx).ConfigureAwait(false);
+            // #4425 — CR 616.1: the entering permanent's controller orders the counter-placement
+            // replacements for its entry counters (CR 122.6).
+            intent = await EntryCounters.ResolveAsync(intent, _replacements, ctx).ConfigureAwait(false);
+            ctx.Ct.ThrowIfCancellationRequested();
+            if ((card as Card)?.Ref != expected || RefusedForALeaver(card, intent.ToZone, intent.Controller))
+            {
+                ReleaseReplacedEntry(original, null);
+                return null;
+            }
+            var move = new PendingMove(card, original.FromZone, intent, CaptureLki(card, original.FromZone),
+                null, direct, onEntered, null, expected);
+            var ready = await PrepareAsync(move, ctx).ConfigureAwait(false);
+            ctx.Ct.ThrowIfCancellationRequested();
+            if (move.IsCurrent && !RefusedForALeaver(card, intent.ToZone, intent.Controller)) return ready;
+            ReleaseReplacedEntry(original, null);
+            return null;
+        }
+        catch
+        {
+            ReleaseReplacedEntry(original, null);
+            throw;
+        }
+        finally { _askingForEntry = previous; }
     }
 
     /// <summary>CR 111.8 — a token that has left the battlefield can't move to
@@ -617,14 +689,28 @@ public partial class ZoneService
             if (replaced is null) return;
             intent = replaced;
         }
-        CommitMove(obj, from, intent, direct: ((Zone)controller.Zones.Battlefield, null), onEntered: onEntered);
+        CommitMove(obj, from, intent, direct: ((Zone)controller.Zones.Battlefield, null), onEntered: onEntered,
+            requested: ZoneType.Battlefield);
     }
 
     internal ValueTask PutNewObjectOntoBattlefieldAsync(Card obj, Player controller, ResolutionContext ctx,
-        ZoneType from, bool entersTapped, AuraEntry? auraEntry, Action<Permanent> onEntered) =>
+        ZoneType from, bool entersTapped, AuraEntry? auraEntry, Action<Permanent> onEntered, int? castX = null) =>
         NewObjectEntry(obj, controller, from, entersTapped, 0, auraEntry) is { } intent
-            ? ReplaceAndCommitAsync(obj, from, intent, ctx, ((Zone)controller.Zones.Battlefield, null), onEntered)
+            ? MoveTogetherAsync([new(intent with { CastX = castX }, ((Zone)controller.Zones.Battlefield, null), onEntered)], ctx)
             : ValueTask.CompletedTask;
+
+    /// <summary>Rule 111.1. New objects created by one instruction enter as one event.</summary>
+    internal ValueTask PutNewObjectsOntoBattlefieldAsync(IReadOnlyList<NewEntry> entries, ResolutionContext ctx, bool entersTapped,
+        AuraEntry? auraEntry, Action<Permanent> onEntered)
+    {
+        var planned = new List<PlannedMove>(entries.Count);
+        foreach (var (obj, controller) in entries)
+            if (NewObjectEntry(obj, controller, ZoneType.None, entersTapped, 0, auraEntry) is { } intent)
+                planned.Add(new(intent, ((Zone)controller.Zones.Battlefield, null), onEntered));
+        return MoveTogetherAsync(planned, ctx);
+    }
+
+    internal readonly record struct NewEntry(Card Object, Player Controller);
 
     private ZoneMoveIntent? NewObjectEntry(Card obj, Player controller, ZoneType from, bool entersTapped, int plusOneCounters, AuraEntry? auraEntry)
     {
@@ -739,6 +825,17 @@ public partial class ZoneService
         await zones.MoveCardAsync(card, card.Zone, ZoneType.Battlefield, ctx, controller, tapped).ConfigureAwait(false);
     }
 
+    /// <summary>The same for several cards, which enter at the same time (CR 101.4, 613.7m).
+    /// Each names its controller.</summary>
+    public static ValueTask PutOntoBattlefieldAsync(
+        IReadOnlyList<ZoneMove> entries, ResolutionContext ctx, ZoneService? zones = null)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        if (entries.Count == 0) return ValueTask.CompletedTask;
+        zones ??= ZoneServiceRegistry.Get(entries[0].Controller) ?? Game.GameBuilder.BuildDetached().Services.Zones;
+        return zones.MoveCardsToAsync(entries, ctx);
+    }
+
     /// <summary>Diagnostics (#3929): a replacement that needs a choice met a
     /// direct add and was not applied (see <see cref="CommitDirectMove"/>).</summary>
     internal event Action<ICard, object>? ChoiceReplacementSkipped;
@@ -746,8 +843,12 @@ public partial class ZoneService
     /// <summary>#4142 — a choice replacement applied on a path that cannot ask
     /// (the synchronous MoveCard) reports that it chose nothing, the same
     /// diagnostic as a direct add that skipped it.</summary>
-    internal void ReportChoiceSkipped(ICard card, object replacement) =>
+    internal void ReportChoiceSkipped(ICard card, object replacement)
+    {
         ChoiceReplacementSkipped?.Invoke(card, replacement);
+        if (ReferenceEquals(card, _askingForEntry) && card.Owner?.Game != null)
+            throw new InvalidOperationException($"Awaited entry for {card.Name} skipped a replacement choice.");
+    }
 
     /// <summary>Diagnostics (#3929): a card's zone changed in a live game
     /// without a commit here, so the move was not replaced or announced.
@@ -757,10 +858,22 @@ public partial class ZoneService
     internal void NoteZoneChangeOutsideCommit(ICard card, ZoneType from, ZoneType to) =>
         ZoneChangedOutsideCommit?.Invoke(card, from, to);
 
+    /// <summary>Diagnostics: an announced move of a cost was taken back (CR 732.1), so the
+    /// object may make it again. Raised once the object is where it was.</summary>
+    internal event Action<ICard>? MoveTakenBack;
+
+    internal void NoteMoveTakenBack(ICard card) => MoveTakenBack?.Invoke(card);
+
     private void CommitMove(ICard card, ZoneType fromZone, ZoneMoveIntent intent,
         IReadOnlyCollection<Player>? faceDownLookers = null, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null,
-        Decisions.IDecisions? decisions = null)
+        Decisions.IDecisions? decisions = null, ZoneType? requested = null)
     {
+        if (intent.ToZone == fromZone && (requested ?? direct?.Zone.Type) is { } destination && destination != fromZone)
+        {
+            RestoreSameZone(card, fromZone);
+            return;
+        }
+
         // #4425 — CR 614.12: entry counters are checked against the
         // counter-placement replacements before the permanent is on the
         // battlefield, so its own (Winding Constrictor, Conclave Mentor) do not
@@ -777,6 +890,13 @@ public partial class ZoneService
         }
 
         if (Prepare(move) is { } prepared) AnnounceTogether([Commit(prepared)]);
+    }
+
+    private static void RestoreSameZone(ICard card, ZoneType fromZone)
+    {
+        // CR 400.7, 614.6. A redirect into the source zone leaves the same object there.
+        if (card is Card { HeldBy: null, RemovedFrom: { } removed } && removed.Zone.Type == fromZone)
+            removed.Zone.Place(card, removed.Index);
     }
 
     // Only a prepared move can enter or announce. Rule 303.4f/g/i.
@@ -925,6 +1045,7 @@ public partial class ZoneService
             LkiCardTypes = lki.Types,
             LkiSubtypes = lki.Subtypes,
             Departure = lki.Departure,
+            CastX = finalToZone == ZoneType.Battlefield ? intent.CastX : null,
             Arrival = card.Owner?.Game?.ObserveCard?.Invoke(card, finalToZone),
             Departed = departing is { } ended ? ((Card)card).Memory?.Of(ended) : null,
             LeftFaceDown = lki.LeftFaceDown,

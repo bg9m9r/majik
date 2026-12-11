@@ -272,9 +272,9 @@ public static class GoryosVengeanceFactory
         // CR 603.7c / 400.7 — "it" is the object that entered: one that left and
         // came back since is a new object, and the delayed exile does not follow it.
         var entered = About.Objects(pick);
-        var exileEffect = Effect.WithContext(
+        var exileEffect = new Effect(
             $"{CardName}: exile {pick.Name} at next end step",
-            rc =>
+            async rc =>
             {
                 var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
                 if (pick.Zone != ZoneType.Battlefield) return;
@@ -289,14 +289,12 @@ public static class GoryosVengeanceFactory
                 var exileOwner = pick.Owner ?? caster;
                 if (zoneServiceInPlay != null)
                 {
-                    zoneServiceInPlay.MoveCard(
-                        pick, ZoneType.Battlefield, ZoneType.Exile, exileOwner);
+                    await zoneServiceInPlay.MoveCardAsync(
+                        pick, ZoneType.Battlefield, ZoneType.Exile, rc, exileOwner).ConfigureAwait(false);
                 }
                 else
                 {
-                    bfPlayer.Zones.Battlefield.RemoveCard(pick);
-                    exileOwner.Zones.Exile.AddCard(pick);
-                    pick.SetZone(ZoneType.Exile);
+                    await Fx.MoveToExileAsync(pick, rc).ConfigureAwait(false);
                 }
             });
 

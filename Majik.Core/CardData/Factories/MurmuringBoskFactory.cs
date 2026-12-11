@@ -173,7 +173,7 @@ public static class MurmuringBoskFactory
             source: land,
             controller: controller,
             manaGenerated: mana,
-            canActivateCheck: () => !land.IsTapped,
+            canActivateCheck: ManaRead.Cost(() => !land.IsTapped),
             additionalCostPayer: ManaAbilityCosts.DealsDamage(1)));
     }
 

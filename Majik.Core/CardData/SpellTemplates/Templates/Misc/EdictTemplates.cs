@@ -214,7 +214,7 @@ public static class Edict
                         // CR 701.16 — a sacrifice ignores indestructible and
                         // regeneration. With a bus the sacrifice is published
                         // for the sacrificing player (CR 701.16a).
-                        EachPlayer.Sacrifice(rc, chosen, eventBus);
+                        await EachPlayer.SacrificeAsync(rc, chosen).ConfigureAwait(false);
                     }),
                 };
             });

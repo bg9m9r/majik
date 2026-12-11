@@ -41,7 +41,9 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
     /// <summary>The line as read from the card.</summary>
     public EntersAsCopy Line => _line;
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
+    public ReplacementStep Step => ReplacementStep.EnterAsCopy;
     public object? Tag => this;
 
     /// <summary>#3929 — "you may have it enter as a copy": a player's choice.</summary>
@@ -75,7 +77,7 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
     {
         if (!Offer(intent, out var target, out var controller, out var candidates)) return intent;
 
-        var chosen = await ctx.Decisions
+        var chosen = await (ctx.DecisionsOf(controller) ?? ctx.Decisions)
             .Ask(Question(controller, candidates, ctx.Game), ctx.Ct).ConfigureAwait(false);
         return Enter(intent, target, chosen as Permanent);
     }

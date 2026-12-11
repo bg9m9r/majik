@@ -150,10 +150,7 @@ public static class SettleTheWreckageFactory
 
                         // CR 701.18 — exile each attacker. Non-destroy
                         // move; indestructible / regeneration do not gate.
-                        foreach (var atk in attackers)
-                        {
-                            OracleSpellBinder.MoveToExile(atk);
-                        }
+                        await OracleSpellBinder.MoveToExileAsync(attackers.ToList<ICard>(), ctx).ConfigureAwait(false);
 
                         // N = count of attackers actually exiled (CR
                         // 608.2c — effect resolves with the final values).

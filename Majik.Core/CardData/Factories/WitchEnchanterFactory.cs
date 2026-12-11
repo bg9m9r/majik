@@ -141,9 +141,9 @@ public static class WitchEnchanterFactory
         // ----------------------------------------------------------------
         TriggeredAbility? etb = null;
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName}: destroy target artifact or enchantment an opponent controls",
-            rc => ResolveDestroy(rc.You(abilitySource), opponentList, etb));
+            async rc => await ResolveDestroyAsync(rc.You(abilitySource), opponentList, etb, rc).ConfigureAwait(false));
 
         etb = new TriggeredAbility(
             source: card,
@@ -198,10 +198,10 @@ public static class WitchEnchanterFactory
     /// controller does NOT control (CR 109.5 / CR 608.2b) before destroying
     /// (CR 701.7).
     /// </summary>
-    private static void ResolveDestroy(
+    private static async ValueTask ResolveDestroyAsync(
         Player you,
         IReadOnlyList<Player> opponents,
-        TriggeredAbility? etb)
+        TriggeredAbility? etb, ResolutionContext rc)
     {
         Permanent? picked = null;
 
@@ -230,6 +230,6 @@ public static class WitchEnchanterFactory
 
         // CR 701.7 — destroy. Indestructible (CR 702.12) cancels; active
         // regeneration shield (CR 701.15) is consumed.
-        OracleSpellBinder.MoveToGraveyard(picked, ZoneMoveReason.Destroy);
+        await OracleSpellBinder.MoveToGraveyardAsync(picked, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

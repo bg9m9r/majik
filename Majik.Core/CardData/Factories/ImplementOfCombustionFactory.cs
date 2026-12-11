@@ -123,9 +123,9 @@ public static class ImplementOfCombustionFactory
         // paid.
         // ----------------------------------------------------------------
         ActivatedAbility? damageAbility = null;
-        var damageEffect = Effect.WithContext(
+        var damageEffect = new Effect(
             "Implement of Combustion: 1 damage to target player or planeswalker + sac self",
-            rc =>
+            async rc =>
             {
                 if (damageAbility != null
                     && damageAbility.ChosenTargets.Count > 0
@@ -135,7 +135,7 @@ public static class ImplementOfCombustionFactory
                     Fx.DealDamageAny(target, 1);
                 }
 
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
             });
 
         damageAbility = new ActivatedAbility(
@@ -199,18 +199,16 @@ public static class ImplementOfCombustionFactory
     /// publish-nothing direct-zone-move posture.
     /// </para>
     /// </summary>
-    private static void SacrificeSelf(Permanent impl, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent impl, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (impl.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(impl);
+            await Fx.SacrificeAsync(impl, rc).ConfigureAwait(false);
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(impl);
-        owner.Zones.Graveyard.AddCard(impl);
-        impl.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(impl, rc).ConfigureAwait(false);
     }
 }

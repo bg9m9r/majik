@@ -110,8 +110,7 @@ public abstract class SacrificeRatherThanPayAlternativeCost : IAlternativeCost, 
     public void PayAtCast(ICard card, Player caster)
     {
         if (Picks(caster) is not { } picks) return;
-        foreach (var p in picks.ToList())
-            SacrificeCostHelper.Sacrifice(caster, p);
+        SacrificeCostHelper.Sacrifice(caster, picks);
     }
 
     /// <summary>Nothing to do on resolution: the cost was paid at cast.</summary>

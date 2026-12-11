@@ -61,6 +61,18 @@ public static class OracleManaBinder
         RegexOptions.IgnoreCase | RegexOptions.Multiline);
 
     // One option of such a line's output list: "{R}{G}".
+    private static readonly Regex CounterReplacesTapOutput = new(
+        @"\{T\}: Add (\{[WUBRGC]\})\. If [^\n.]+ has an? (\w+) counter on it, instead add one mana of any color\.",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    internal static void BindCounterOutput(Permanent permanent, Player controller, ManaCost ordinary, Counters.CounterType kind)
+    {
+        permanent.AddAbility(new ManaAbility(permanent, controller, ordinary, ManaRead.Counters(permanent, kind, static n => n == 0)));
+        foreach (var pip in "WUBRG")
+            permanent.AddAbility(new ManaAbility(permanent, controller, ManaCost.Parse(pip.ToString()),
+                ManaRead.Counters(permanent, kind, static n => n > 0)));
+    }
+
     private static readonly Regex ManaOptionRegex = new(@"^(?:\{[WUBRGC]\})+$", RegexOptions.IgnoreCase);
 
     // {T}: Add {R}.  or  {T}: Add {R}{R}.  or  {T}: Add one {G}.
@@ -109,7 +121,7 @@ public static class OracleManaBinder
     // life-floor gate is the precise CR 119.4 reading — payable at exactly
     // 1 life (drops to 0), NOT the stricter "> 1" HorizonLandBinder gate.
     private static readonly Regex PayLifeAnyColorRegex = new(
-        @"\{T\}\s*,\s*Pay\s+1\s+life\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color",
+        @"\{T\}\s*,\s*Pay\s+1\s+life\s*:\s*Add\s+one\s+mana\s+of\s+any\s+color\.(?:\s*Activate only if you control an (?<type>artifact)\.)?",
         RegexOptions.IgnoreCase);
 
     // {T}, Remove a mining counter from this land: Add one mana of any color.
@@ -403,6 +415,13 @@ public static class OracleManaBinder
             // activation (CR 102.4 — controller excluded). Lands are never routed
             // through their [CardName] factory, so this binder is the only prod
             // path for the rider (v1-deferrals #3b residual b).
+            if (CounterReplacesTapOutput.Match(text) is { Success: true } replacement)
+            {
+                var name = replacement.Groups[2].Value;
+                var kind = new Counters.CounterType(char.ToUpperInvariant(name[0]) + name[1..]);
+                BindCounterOutput(payLifeLand, controller, ManaCost.Parse(replacement.Groups[1].Value), kind);
+                text = text.Replace(replacement.Value, string.Empty, StringComparison.Ordinal);
+            }
             var grove = EachOpponentGainsLifeDualManaRegex.Match(text);
             if (grove.Success)
             {
@@ -445,12 +464,12 @@ public static class OracleManaBinder
                     source: payLifeLand,
                     controller: controller,
                     manaGenerated: ManaCost.Parse("C"),
-                    canActivateCheck: () =>
+                    canActivateCheck: ManaRead.Cost(() =>
                     {
                         if (payLifeLand.IsTapped) return false;
                         var c = payLifeLand.Controller ?? controller;
                         return Majik.Core.Rules.LifePayment.CanPay(c, 2);
-                    },
+                    }),
                     additionalCostPayer: ManaAbilityCosts.PayLife(2));
                 boseiju.Rider = new Mana.ManaRider(
                     "if that mana is spent on an instant or sorcery spell, that spell can't be countered",
@@ -489,7 +508,7 @@ public static class OracleManaBinder
             // gate is the precise CR 119.4 reading (>= 1 — payable at exactly
             // 1 life), distinct from HorizonLandBinder's stricter > 1 gate, so
             // it is built inline here rather than reusing AttachPayLifeMana.
-            if (PayLifeAnyColorRegex.IsMatch(text))
+            if (PayLifeAnyColorRegex.Match(text) is { Success: true } anyColor)
             {
                 foreach (var color in new[] { "W", "U", "B", "R", "G" })
                 {
@@ -498,15 +517,12 @@ public static class OracleManaBinder
                         source: payLifeLand,
                         controller: controller,
                         manaGenerated: mana,
-                        canActivateCheck: () =>
-                        {
-                            if (payLifeLand.IsTapped) return false;
-                            var c = payLifeLand.Controller ?? controller;
-                            return Majik.Core.Rules.LifePayment.CanPay(c, 1);
-                        },
+                        canActivateCheck: anyColor.Groups["type"].Success
+                            ? ManaRead.Battlefield(payLifeLand, cards => cards.Any(c => CurrentTypes.HasType(c, CardType.Artifact)))
+                            : ManaRead.Cost(() => !payLifeLand.IsTapped),
                         additionalCostPayer: ManaAbilityCosts.PayLife(1)));
                 }
-                return;
+                text = text.Replace(anyColor.Value, string.Empty, StringComparison.Ordinal);
             }
 
             // Gemstone Mine: "{T}, Remove a mining counter from this land: Add
@@ -543,7 +559,7 @@ public static class OracleManaBinder
             card.AddAbility(condition is null
                 ? new ManaAbility(card, controller, cost)
                 : new ManaAbility(card, controller, cost,
-                    () => card is Permanent { IsTapped: false } && condition(card.Controller ?? controller)));
+                    ManaRead.ControlsSubtype((Permanent)card, condition)));
         }
     }
 
@@ -558,7 +574,7 @@ public static class OracleManaBinder
     /// <paramref name="text"/> that adds <paramref name="cost"/>, as a check of
     /// the controller's battlefield; null when that line has none.
     /// </summary>
-    internal static Func<Player, bool>? ControlledTypeConditionFor(string text, ManaCost cost)
+    internal static CardSubtype[]? ControlledTypeConditionFor(string text, ManaCost cost)
     {
         foreach (Match m in ControlledTypeManaCondition.Matches(text))
         {
@@ -569,7 +585,7 @@ public static class OracleManaBinder
                 .Select(g => Enum.TryParse<CardSubtype>(g.Value, ignoreCase: true, out var t) ? t : (CardSubtype?)null)
                 .ToList();
             if (types.Any(t => t is null)) continue; // a type the engine does not know: leave the line as printed-only
-            return p => p.Zones.Battlefield.GetCards().Any(c => types.Any(t => CurrentTypes.HasSubtype(c, t!.Value)));
+            return types.Select(t => t!.Value).ToArray();
         }
         return null;
     }
@@ -595,7 +611,7 @@ public static class OracleManaBinder
                     source: permanent,
                     controller: controller,
                     manaGenerated: produced,
-                    canActivateCheck: () => !permanent.IsTapped,
+                    canActivateCheck: ManaRead.Cost(() => !permanent.IsTapped),
                     additionalCostPayer: ManaAbilityCosts.PayMana(cost)));
             }
         }
@@ -650,8 +666,8 @@ public static class OracleManaBinder
             source: land,
             controller: controller,
             manaGenerated: ManaCost.Parse(color),
-            canActivateCheck: () => !land.IsTapped,
-            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Each opponent gains 1 life"), activator =>
+            canActivateCheck: ManaRead.Cost(() => !land.IsTapped),
+            additionalCostPayer: ManaAbilityCosts.WithEffect("Each opponent gains 1 life", activator =>
             {
                 // CR 102.4 — "each opponent" of the ability's controller, read
                 // from the live player set at activation. The controller passed
@@ -717,11 +733,11 @@ public static class OracleManaBinder
                 source: land,
                 controller: controller,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () =>
+                canActivateCheck: ManaRead.Cost(() =>
                     !land.IsTapped
                     && land.Zone == Majik.Core.Zones.ZoneType.Battlefield
-                    && land.Counters.Count(Majik.Core.Counters.CounterType.Mining) >= 1,
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Removes a mining counter"), _ => RemoveMiningCounterAndMaybeSacrifice(land, controller))));
+                    && land.Counters.Count(Majik.Core.Counters.CounterType.Mining) >= 1),
+                additionalCostPayer: ManaAbilityCosts.RemovesCounter(Majik.Core.Counters.CounterType.Mining, "Removes a mining counter", _ => RemoveMiningCounterAndMaybeSacrifice(land, controller), sacrificesWhenEmpty: true)));
         }
     }
 
@@ -738,13 +754,7 @@ public static class OracleManaBinder
         CountersService.Remove(land, Majik.Core.Counters.CounterType.Mining, 1);
 
         if (land.Counters.Count(Majik.Core.Counters.CounterType.Mining) > 0) return;
-        if (land.Zone != Majik.Core.Zones.ZoneType.Battlefield) return;
-
-        var holder = land.Controller ?? controller;
-        var graveyardOwner = land.Owner ?? controller;
-        holder.Zones.Battlefield.RemoveCard(land);
-        graveyardOwner.Zones.Graveyard.AddCard(land);
-        land.SetZone(Majik.Core.Zones.ZoneType.Graveyard);
+        ManaAbilityCosts.SacrificeSource(land);
     }
 
     /// <summary>
@@ -837,8 +847,8 @@ public static class OracleManaBinder
         land.AddAbility(new ManaAbility(
             source: land,
             controller: controller,
-            manaGenerator: () => choice.SinglePip(),
-            canActivateCheck: () => !land.IsTapped,
+            manaGenerator: ManaRead.FixedChoice(choice.SinglePip),
+            canActivateCheck: ManaRead.Cost(() => !land.IsTapped),
             printedManaGenerated: choice.SinglePip(),
             spendRestriction: null,
             // CR 614.12 — the colour is stamped onto the holder AFTER this
@@ -864,8 +874,8 @@ public static class OracleManaBinder
             land.AddAbility(new ManaAbility(
                 source: land,
                 controller: controller,
-                manaGenerator: () => choice.DoublePip(),
-                canActivateCheck: () => !land.IsTapped,
+                manaGenerator: ManaRead.FixedChoice(choice.DoublePip),
+                canActivateCheck: ManaRead.Cost(() => !land.IsTapped),
                 printedManaGenerated: choice.DoublePip(),
                 spendRestriction: landAbilitiesOnly,
                 livePreview: () => choice.DoublePip()));

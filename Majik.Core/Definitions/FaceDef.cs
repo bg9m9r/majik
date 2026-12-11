@@ -33,4 +33,7 @@ public sealed record FaceDef : IDefinitionData
     public Seq<Layers.AbilityDef> Abilities { get; }
 
     public SpellDef? Spell { get; }
+
+    /// <summary>CR 714.2d. The greatest chapter number of the face's chapter lines; 0 with none.</summary>
+    public int FinalChapter => Abilities.OfType<ChapterDef>().SelectMany(line => line.Chapters).DefaultIfEmpty().Max();
 }

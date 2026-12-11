@@ -114,9 +114,9 @@ public static class ByForceFactory
             {
                 new Effect(
                     $"{CardName}: destroy X target artifacts.",
-                    () => Resolve(p.Targets.Count == 0
+                    async rc => await ResolveAsync(p.Targets.Count == 0
                         ? Array.Empty<object>()
-                        : p.Targets[0])),
+                        : p.Targets[0], rc).ConfigureAwait(false)),
             });
     }
 
@@ -127,31 +127,17 @@ public static class ByForceFactory
     /// Exposed for direct invocation by tests / bots without driving the full
     /// cast flow.
     /// </summary>
-    public static IReadOnlyList<Permanent> Resolve(IReadOnlyList<object> chosenTargets)
+    public static async ValueTask<IReadOnlyList<Permanent>> ResolveAsync(
+        IReadOnlyList<object> chosenTargets, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(chosenTargets);
 
-        var destroyed = new List<Permanent>();
-        foreach (var raw in chosenTargets)
-        {
-            // CR 608.2b — resolution-time legality re-check.
-            if (raw is not Permanent perm) continue;
-            if (perm.Zone != ZoneType.Battlefield) continue;
-            // Oracle constraint: must still be an artifact (CR 301 / 608.2b).
-            if (!perm.HasType(CardType.Artifact)) continue;
-
-            // CR 701.7 — Destroy. Indestructible (CR 702.12) and regeneration
-            // (CR 701.15) are honoured by the Destroy-reason gate in
-            // MoveToGraveyard; such a permanent stays on the battlefield and is
-            // not recorded as destroyed.
-            Fx.MoveToGraveyard(perm, ZoneMoveReason.Destroy);
-
-            if (perm.Zone != ZoneType.Battlefield)
-            {
-                destroyed.Add(perm);
-            }
-        }
-
-        return destroyed;
+        // CR 608.2b — only a target that is still an artifact on the battlefield.
+        var leaving = chosenTargets.OfType<Permanent>()
+            .Where(perm => perm.Zone == ZoneType.Battlefield && perm.HasType(CardType.Artifact)).ToList();
+        // CR 701.8 — they are destroyed together. One that is indestructible (CR 702.12)
+        // or regenerates (CR 701.15) stays and is not among those destroyed.
+        await Fx.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
+        return leaving.Where(perm => perm.Zone != ZoneType.Battlefield).ToList();
     }
 }

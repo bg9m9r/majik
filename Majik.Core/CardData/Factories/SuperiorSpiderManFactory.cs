@@ -119,6 +119,8 @@ public static class SuperiorSpiderManFactory
     /// </summary>
     private sealed class MindSwapReplacement : IReplacementEffect<ZoneMoveIntent>
     {
+        public ReplacementStep Step => ReplacementStep.EnterAsCopy;
+
         // What it copies changes the object, not the move.
         public ZoneMoveIntent? Preview(ZoneMoveIntent intent, IReadOnlyList<object> history) => intent;
 
@@ -131,6 +133,7 @@ public static class SuperiorSpiderManFactory
             _effects = effects ?? throw new ArgumentNullException(nameof(effects));
         }
 
+        public ICard EntryAbilitySource => _card;
         public bool OneShot => false;
         public object? Tag => this;
 
@@ -161,7 +164,7 @@ public static class SuperiorSpiderManFactory
 
             // "When you do, exile that card." — CR 614 rider: the source card is
             // exiled from its graveyard as a consequence of the copy.
-            OracleSpellBinder.MoveToExile(source);
+            Majik.Core.Spells.SpellStackExit.MoveWithoutEvents(source, ZoneType.Exile);
 
             return intent;
         }

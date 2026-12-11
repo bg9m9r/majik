@@ -154,17 +154,15 @@ public class StateBasedActionsTests
     {
         // A "destroyer" check moves a creature to the graveyard on its first
         // executed pass (returns true → loop continues, ctx is rebuilt). A
-        // downstream "recorder" check captures the zone it observes for that
-        // creature on each pass via the shared ctx.Permanents projection.
-        // After the gated rebuild, the recorder must observe the post-move
-        // zone — proving the shared projection refreshes when a card moved.
+        // "recorder" check notes on each pass whether ctx.Permanents holds that
+        // creature. CR 704.3 — a pass looks at the battlefield as it is when the
+        // pass starts, so the second one no longer has it.
         var alice = _game.Alice;
         var doomed = _game.Place(alice, new Creature("Doomed", "1G", 2, 2));
 
         // Recorder runs BEFORE the destroyer: it captures battlefield on the
         // first pass, the destroyer then moves the card (returns true → the
-        // loop iterates and the coordinator rebuilds the shared projection),
-        // and on the second pass the recorder observes the post-move zone.
+        // loop iterates), and the second pass starts without it.
         var recorder = new ZoneRecorderCheck(doomed);
         var destroyer = new OneShotMoveCheck(() => _zoneService.MoveCard(doomed, ZoneType.Battlefield, ZoneType.Graveyard));
 
@@ -177,9 +175,7 @@ public class StateBasedActionsTests
             new List<Player> { alice },
             new List<ICard> { doomed });
 
-        // Pass 1: recorder sees Battlefield (before the destroyer fires).
-        // Pass 2 (after the gated rebuild): recorder sees Graveyard.
-        recorder.ObservedZones.Should().ContainInOrder(ZoneType.Battlefield, ZoneType.Graveyard);
+        recorder.Seen.Should().Equal(true, false);
     }
 
     [Fact]
@@ -202,8 +198,7 @@ public class StateBasedActionsTests
             new List<ICard> { bear });
 
         // Single quiescent pass → recorded exactly once, on battlefield.
-        recorder.ObservedZones.Should().ContainSingle()
-            .Which.Should().Be(ZoneType.Battlefield);
+        recorder.Seen.Should().Equal(true);
     }
 
     /// <summary>Test check: moves a card to a target zone the first time it
@@ -234,7 +229,7 @@ public class StateBasedActionsTests
     private sealed class ZoneRecorderCheck : IStateBasedActionCheck
     {
         private readonly Creature _tracked;
-        public List<ZoneType> ObservedZones { get; } = new();
+        public List<bool> Seen { get; } = new();
 
         public ZoneRecorderCheck(Creature tracked) { _tracked = tracked; }
         public string Name => "ZoneRecorder";
@@ -243,10 +238,7 @@ public class StateBasedActionsTests
 
         private bool Run(SbaContext context)
         {
-            foreach (var c in context.Permanents)
-            {
-                if (ReferenceEquals(c, _tracked)) ObservedZones.Add(c.Zone);
-            }
+            Seen.Add(context.Permanents.Contains(_tracked));
             return false;
         }
     }

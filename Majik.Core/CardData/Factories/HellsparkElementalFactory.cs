@@ -163,12 +163,12 @@ public static class HellsparkElementalFactory
         // Elemental wording). CR 500.4 / CR 701.16 — sacrifice =
         // controller's battlefield → owner's graveyard.
         // ----------------------------------------------------------------
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName}: at the beginning of the end step, sacrifice this creature",
-            rc =>
+            async rc =>
             {
                 if (rc.SourceIsStillThatPermanent(abilitySource))
-                    SacrificeSelf(abilitySource, owner, ResolvingGame.Zones(rc, zoneService), ResolvingGame.EventBus(rc, eventBus));
+                    await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.Zones(rc, zoneService), rc, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false);
             });
 
         var sacTrigger = new TriggeredAbility(
@@ -199,8 +199,8 @@ public static class HellsparkElementalFactory
     /// through <see cref="ZoneService.MoveCard"/> when supplied, else a bare
     /// owner-routed move.
     /// </summary>
-    private static void SacrificeSelf(
-        Permanent card, Player owner, ZoneService? zoneService, IEventBus? eventBus = null)
+    private static async ValueTask SacrificeSelfAsync(
+        Permanent card, Player owner, ZoneService? zoneService, ResolutionContext rc, IEventBus? eventBus = null)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var bfPlayer = card.Controller ?? owner;
@@ -209,17 +209,15 @@ public static class HellsparkElementalFactory
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(card);
+            await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
         }
         else if (zoneService != null)
         {
-            zoneService.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard, bfPlayer);
+            await zoneService.MoveCardAsync(card, ZoneType.Battlefield, ZoneType.Graveyard, rc, bfPlayer).ConfigureAwait(false);
         }
         else
         {
-            bfPlayer.Zones.Battlefield.RemoveCard(card);
-            graveyardOwner.Zones.Graveyard.AddCard(card);
-            card.SetZone(ZoneType.Graveyard);
+            await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
         }
     }
 }

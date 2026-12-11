@@ -126,9 +126,9 @@ public static class WitchbaneOrbFactory
             condition: Triggers.OnEnterBattlefieldSelf(orb),
             effects: new IEffect[]
             {
-                Effect.WithContext(
+                new Effect(
                     $"{CardName}: destroy all Curses attached to you",
-                    rc => DestroyCursesAttachedTo(rc.You(abilitySource))),
+                    async rc => await DestroyCursesAttachedToAsync(rc.You(abilitySource), rc).ConfigureAwait(false)),
             },
             interveningIf: null,
             activeZones: new[] { ZoneType.Battlefield });
@@ -148,7 +148,7 @@ public static class WitchbaneOrbFactory
     /// the engine-model note on the type). Never throws, never destroys a
     /// non-Curse.
     /// </summary>
-    private static void DestroyCursesAttachedTo(Player controller)
+    private static async ValueTask DestroyCursesAttachedToAsync(Player controller, ResolutionContext rc)
     {
         // Scan the controller's battlefield for Curse permanents the engine
         // can resolve as attached to this player. CR 701.7.
@@ -162,22 +162,17 @@ public static class WitchbaneOrbFactory
             .Where(_ => false)
             .ToList();
 
-        foreach (var curse in cursesAttachedToPlayer)
-        {
-            DestroyToOwnersGraveyard(curse);
-        }
+        await Majik.Core.Primitives.Fx.MoveToGraveyardAsync(cursesAttachedToPlayer.ToList<ICard>(), ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 
     /// <summary>
     /// CR 701.7 — move <paramref name="card"/> from the battlefield to its
     /// owner's graveyard. Idempotent.
     /// </summary>
-    private static void DestroyToOwnersGraveyard(Permanent card)
+    private static async ValueTask DestroyToOwnersGraveyardAsync(Permanent card, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var owner = card.Owner ?? card.Controller;
-        card.Controller?.Zones.Battlefield.RemoveCard(card);
-        owner?.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

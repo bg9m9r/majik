@@ -155,6 +155,8 @@ public class StackResolver
             }
 
             // Fire resolution event
+            if (top.Controller.Game is { } liveGame)
+                await liveGame.Services.Triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
             _eventBus?.Publish(new StackObjectResolvedEvent(top) { EntryId = topEntryId });
 
             // Check state-based actions after resolution (Rule 704.1)
@@ -252,8 +254,7 @@ public class StackResolver
                 && CurrentTypes.HasSubtype(aura, Cards.Types.CardSubtype.Aura)
                 ? AuraEntry.AttachedTo(spell is Spells.Spell targeted ? targeted.ChosenTargets.FirstOrDefault() : aura.Enchanted)
                 : null;
-            await _zoneService.MoveCardAsync(card, card.Zone, destinationZone, ctx,
-                destinationZone == ZoneType.Battlefield ? spell.Controller : null, auraEntry: attachment)
+            await _zoneService.MoveResolvedSpellAsync(spell, destinationZone, ctx, attachment)
                 .ConfigureAwait(false);
         }
         else

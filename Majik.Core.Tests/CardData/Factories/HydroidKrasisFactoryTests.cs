@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -151,7 +152,6 @@ public class HydroidKrasisFactoryTests
         // The spell is on the stack when "When you cast this spell" resolves.
         _alice.Zones.Hand.AddCard(c); // start anywhere; PendingCastX drives X
         c.SetZone(ZoneType.Stack);
-        c.SetPendingCastX(x);
 
         // Stock the library so the draws have cards to take.
         for (var i = 0; i < 10; i++)
@@ -167,7 +167,7 @@ public class HydroidKrasisFactoryTests
 
         var cast = c.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Condition is EventTriggerCondition<SpellCastEvent>);
-        foreach (var e in cast.Effects) e.Execute();
+        cast.WithCastX(x).Resolve();
 
         (_alice.LifeTotal - lifeBefore).Should().Be(expectedHalf,
             $"gain half X (={x}) life, rounded DOWN (CR 119.3 / 107.16)");
@@ -184,7 +184,6 @@ public class HydroidKrasisFactoryTests
         var c = HydroidKrasisFactory.Create(_alice);
         _alice.Zones.Hand.AddCard(c);
         c.SetZone(ZoneType.Stack);
-        c.SetPendingCastX(4);
 
         for (var i = 0; i < 4; i++)
         {
@@ -196,11 +195,10 @@ public class HydroidKrasisFactoryTests
 
         var cast = c.Abilities.OfType<TriggeredAbility>()
             .Single(t => t.Condition is EventTriggerCondition<SpellCastEvent>);
-        foreach (var e in cast.Effects) e.Execute();
+        var spell = new Majik.Core.Spells.Spell(c, _alice) { ChosenX = 4 };
+        cast.WithCastX(spell.ChosenX.Value).Resolve();
 
-        c.PendingCastX.Should().Be(4,
-            "the cast trigger reads X but does not consume it — the binder " +
-            "needs it for the ETB counters");
+        spell.ChosenX.Should().Be(4, "the cast trigger's choice does not consume the spell's X");
     }
 
     // ── ETB +1/+1 counters: owned by the binder (CR 614.1d) ─────────────
@@ -235,10 +233,10 @@ public class HydroidKrasisFactoryTests
         c.SetController(_alice);
         _alice.Zones.Stack.AddCard(c);
         c.SetZone(ZoneType.Stack);
-        c.SetPendingCastX(4);
+
 
         var zones = new ZoneService(eventBus: null, replacements: bus);
-        zones.MoveCard(c, ZoneType.Stack, ZoneType.Battlefield, _alice);
+        zones.EnterFromSpell(c, _alice, 4);
 
         c.Counters.Count(CounterType.PlusOnePlusOne).Should().Be(4,
             "Hydroid Krasis enters WITH X (=4) +1/+1 counters per CR 614.1d");

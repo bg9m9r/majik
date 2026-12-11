@@ -69,7 +69,7 @@ public static class StaticPrisonFactory
                 // sacrificed; once it has left there is nothing to keep.
                 if (ctx.SourceIsStillThatPermanent(abilitySource) && !await PaysToKeep(ctx, controller).ConfigureAwait(false)
                     && ctx.SourceIsStillThatPermanent(abilitySource))
-                    Sacrifice(abilitySource, controller, ResolvingGame.EventBus(ctx, eventBus));
+                    await SacrificeAsync(abilitySource, controller, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
             });
 
         var keepTrigger = new TriggeredAbility(
@@ -93,10 +93,10 @@ public static class StaticPrisonFactory
 
     /// <summary>CR 701.17a — sacrificed through the resolving game's bus (the
     /// one its players are seated in), so the move is announced there.</summary>
-    private static void Sacrifice(Permanent card, Player controller, IEventBus? bus)
+    private static async ValueTask SacrificeAsync(Permanent card, Player controller, IEventBus? bus, ResolutionContext rc)
     {
         // CR 701.21a — only if the controller still controls it (#4225).
-        Fx.SacrificeIfYouControl(card, controller);
+        await Fx.SacrificeIfYouControlAsync(card, controller, rc).ConfigureAwait(false);
     }
 
     private static async ValueTask<bool> PaysToKeep(ResolutionContext ctx, Player controller)

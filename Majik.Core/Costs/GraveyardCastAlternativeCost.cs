@@ -78,8 +78,9 @@ public sealed class GraveyardCastAlternativeCost : IAlternativeCost
         return true;
     }
 
-    /// <summary>The gate is asked again once X and the targets are announced,
-    /// before anything is paid (CR 601.2e).</summary>
+    internal bool AllowsAnnouncement(ICard card, Player caster, int x) => _gate?.CanCast(card, caster, x) != false;
+
+    /// <summary>Confirm the permission is still available before payment (CR 601.2h).</summary>
     public bool CanPayAtCast(ICard card, Player caster) => _gate?.CanCast(card, caster) != false;
 
     /// <summary>
@@ -113,6 +114,9 @@ public interface IGraveyardCastGate
     /// <summary>Return true if the alt cost is currently legal for this
     /// caster + card. False short-circuits <see cref="GraveyardCastAlternativeCost.CanCastFor"/>.</summary>
     bool CanCast(ICard card, Player caster);
+
+    /// <summary>Judge the proposed spell after its X is announced (CR 601.2e).</summary>
+    bool CanCast(ICard card, Player caster, int x) => CanCast(card, caster);
 
     /// <summary>Called from <see cref="GraveyardCastAlternativeCost.OnResolved"/>
     /// after the spell resolves. Used to consume a "once per turn" slot.</summary>

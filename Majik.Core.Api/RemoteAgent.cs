@@ -24,7 +24,7 @@ namespace Majik.Core.Api;
 /// or from the wrong player throws — the caller is expected to mirror the
 /// engine's current expectation.
 /// </summary>
-public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen
+public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen, Majik.Core.Decisions.IEntryPromptScreen
 {
     private readonly Player _player;
     private readonly Func<Guid, ICard?>? _cardLookup;
@@ -415,11 +415,10 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 // the colour picks among that permanent's mana abilities.
                 var source = ResolveCard(ama.PermanentInstanceId);
                 RequireOfferedAbility(source, Guid.Empty, PriorityLegalActions.ManaKind);
-                var permanent = (Permanent)source;
-                var manaAbilities = permanent.Abilities.OfType<IManaAbility>().ToList();
-                var chosen = PickManaAbility(permanent, manaAbilities, ama.Color);
+                var manaAbilities = source.Abilities.OfType<IManaAbility>().ToList();
+                var chosen = PickManaAbility(source, manaAbilities, ama.Color);
                 complete = Done<PriorityAction>(tcs, 
-                    new PriorityAction.ActivateManaAbility(permanent, chosen));
+                    new PriorityAction.ActivateManaAbility(source, chosen));
                 break;
             }
             case ActivateAbilityCommand aac:
@@ -848,7 +847,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// requested colour or if the empty-string shortcut is ambiguous.
     /// </summary>
     private static IManaAbility PickManaAbility(
-        Permanent permanent,
+        ICard permanent,
         IReadOnlyList<IManaAbility> abilities,
         string color)
     {
@@ -1328,8 +1327,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     /// Upper bound on X for a spell being cast with {X} in its mana cost
     /// (CR 601.2b / 601.2f): the largest X whose total cost (X for each {X}
     /// symbol, then every tax, reduction and minimum such as Trinisphere's)
-    /// the floating mana plus one activation of every untapped mana source
-    /// covers, by <see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>,
+    /// the shared payment search can pay, by <see cref="Majik.Core.Costs.CostReduction.LargestAffordableX"/>,
     /// the rule the bots use. Null when the source has no {X} mana cost or is
     /// already on the battlefield (X chosen during resolution or for an
     /// activated ability: the engine knows no bound there). A hint only: it
@@ -1343,9 +1341,11 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         }
         try
         {
-            var available = PriorityLegalActions.PotentialMana(_player, Layers);
+            var mana = new Majik.Core.Payments.ManaAvailability(new Majik.Core.Payments.PaymentContext(_player, Layers));
+            var spend = Majik.Core.Mana.ManaSpendContext.ForProspectiveCast(card, _player);
             return Majik.Core.Costs.CostReduction.LargestAffordableX(
-                card, _player, ctx?.AllPlayers, total => total.CheapestTotal <= available, upTo: available) ?? 0;
+                card, _player, ctx?.AllPlayers, total => mana.CanPayWithAnySource(total, spend, card), upTo: mana.Potential,
+                alternative: ctx?.Stack.FindCast(card)?.Alternative) ?? 0;
         }
         catch (InvalidOperationException)
         {
@@ -2410,12 +2410,18 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
     private Task<T> Prompt<T>(CancellationToken ct, params Type[] acceptedKinds) =>
         Prompt<T>(whenClosed: null, ct, acceptedKinds);
 
+    // Some card decisions have no prompt token (e.g. opening-hand reveals).
+    // They still need to release the game when its driver is cancelled.
+    internal CancellationToken GameCancellation { private get; set; }
+
     /// <param name="whenClosed">The answer a closed seat gives (CR 104.3a) for
     /// a prompt whose type has no decline value of its own: the plainest legal
     /// answer, so that a game that goes on without this player (CR 800.4) is
     /// never cancelled by their leaving. Null: <see cref="Decline{T}"/>'s.</param>
     private Task<T> Prompt<T>(Func<T>? whenClosed, CancellationToken ct, params Type[] acceptedKinds)
     {
+        if (!ct.CanBeCanceled) ct = GameCancellation;
+
         TaskCompletionSource<T> tcs;
         PromptPayload? payload;
         lock (_closeLock)
@@ -2436,13 +2442,27 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 return tcs.Task;
             }
 
-            ct.Register(() => tcs.TrySetCanceled(ct));
             _pending = tcs;
             _pendingKinds = acceptedKinds;
             _pendingAbort = () => Decline(tcs, whenClosed);
+            if (_entryPrompt.Value is null) ct.Register(() => tcs.TrySetCanceled(ct));
+            else ct.Register(() =>
+            {
+                lock (_closeLock)
+                {
+                    if (ReferenceEquals(_pending, tcs)) ClearPendingState();
+                    tcs.TrySetCanceled(ct);
+                }
+            });
             // Captured with the prompt: an answer clears _pendingPayload, and
             // one can arrive as soon as the first observer has seen the prompt.
             payload = _pendingPayload;
+            if (_entryPrompt.Value is { } entry)
+            {
+                var label = payload?.Label ?? entry.Prompt;
+                if (entry.EarlierEntryChoices is { } earlier) label = $"{label} ({earlier})";
+                payload = (payload ?? new PromptPayload()) with { Label = label };
+            }
             if (_notice != null)
             {
                 payload = (payload ?? new PromptPayload()) with { Notice = _notice };
@@ -2462,6 +2482,28 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         catch { /* observer fault must not abort the engine */ }
 
         return DeliverUnlessClosed(tcs.Task, whenClosed);
+    }
+
+    private readonly AsyncLocal<Majik.Core.Decisions.DecisionContext?> _entryPrompt = new();
+
+    async Task<T> Majik.Core.Decisions.IEntryPromptScreen.PresentEntryAsync<T>(
+        Majik.Core.Decisions.Decision<T> decision, Func<Task<T>> ask)
+    {
+        var previous = _entryPrompt.Value;
+        _entryPrompt.Value = decision.Context;
+        try
+        {
+            var answer = decision.Read(await ask().ConfigureAwait(false));
+            // A seat that closes while it is asked answers as the question itself
+            // defaults, which is always legal: an optional payment is declined, a
+            // mandatory choice takes its first legal option (CR 104.3a, 614.12).
+            return !IsClosed || decision.Check(answer).IsLegal ? answer : decision.Fallback;
+        }
+        catch (Exception unanswered) when (IsClosed && unanswered is not OperationCanceledException)
+        {
+            return decision.Fallback;
+        }
+        finally { _entryPrompt.Value = previous; }
     }
 
     /// <summary>Runs on the engine flow right before <see cref="PromptRequested"/>
@@ -2512,9 +2554,7 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 Decline(delivered, whenClosed);
                 return;
             }
-            if (t.IsCanceled) delivered.TrySetCanceled();
-            else if (t.IsFaulted) delivered.TrySetException(t.Exception!.InnerExceptions);
-            else delivered.TrySetResult(t.Result);
+            delivered.TrySetFromTask(t);
         }
     }
 

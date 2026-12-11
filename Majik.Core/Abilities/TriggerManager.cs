@@ -126,6 +126,28 @@ public class TriggerManager
         }
     }
 
+    /// <summary>
+    /// CR 732.1 — the action returned undoes what has triggered, what is owed (CR 610.3) and
+    /// which delayed abilities have been used up since now. The cards are back already.
+    /// </summary>
+    internal Action<IEnumerable<ICard>> RememberForReversal()
+    {
+        var waiting = _pending.ToList();
+        var delayed = _abilities.OfType<DelayedTriggeredAbility>().ToList();
+        return restored =>
+        {
+            // A player who left meanwhile took theirs out (CR 800.4d); the order of the rest stands.
+            var still = 0;
+            foreach (var ability in waiting)
+                if (still < _pending.Count && ReferenceEquals(_pending[still], ability)) still++;
+            Withdraw(QueuedSince(still));
+            _returns.Clear();
+            foreach (var ability in delayed) AddAbility(ability);
+            foreach (var card in restored)
+                if (_boundCards.Contains(card)) SyncCardRegistration(card);
+        };
+    }
+
     public bool IsRegistered(ITriggeredAbility ability) => _abilities.Contains(ability);
 
     /// <summary>Add to the registered set, marking the snapshot dirty if membership changed.</summary>
@@ -276,35 +298,67 @@ public class TriggerManager
     internal IEnumerable<ITriggeredAbility> WaitingOrDelayed =>
         _pending.Concat(_abilities.Where(a => a is DelayedTriggeredAbility or TriggeredManaAbility { ExpiresAtCleanup: true }));
 
-    // CR 610.3 — "until" returns whose event happened during a resolution;
-    // made once that object has finished resolving.
-    private readonly Queue<Action> _atOnceAfterResolution = new();
+    private readonly Queue<IReadOnlyList<Primitives.DepartureHold>> _returns = new();
+    internal Func<Player, GameContext>? ReturnView { get; set; }
 
     // Rule 610.3d. All returns caused by the same departure event are simultaneous,
     // even when different sources held the cards or a copy ability was overwritten.
     private void QueueReturns(IReadOnlyList<CardMovedEvent> moves)
     {
-        Action? returns = null;
+        List<Primitives.DepartureHold>? returns = null;
         foreach (var move in moves)
         {
             if (move.LastKnown is not { ReturnsOnDeparture: { } release } departed) continue;
             departed.ReturnsOnDeparture = null;
-            returns += release;
+            (returns ??= []).AddRange(release);
         }
         if (returns is null) return;
-        var owner = moves[0].Card.Owner;
-        _atOnceAfterResolution.Enqueue(() =>
-        {
-            using var together = ZoneService.SimultaneouslyIn(owner);
-            returns();
-        });
+        _returns.Enqueue(returns);
+        if (ActionBeforeReturn is not null) _owedBy = new System.Diagnostics.StackTrace();
     }
 
-    private void MakeReturnsAfterResolution()
+    private int _returning;
+    private System.Diagnostics.StackTrace? _owedBy;
+
+    /// <summary>
+    /// CR 610.3 - a game action started while the immediate return of an earlier departure
+    /// was still owed: what began, and where the departure was made. The awaited move makes
+    /// its returns itself, so this can only come from a synchronous departure with a later
+    /// instruction. The test harness fails a game on it.
+    /// </summary>
+    internal event Action<string, System.Diagnostics.StackTrace?>? ActionBeforeReturn;
+
+    internal void NoteActionBeforeReturn(string action)
     {
-        while (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null)
+        if (_returns.Count != 0 && _returning == 0) ActionBeforeReturn?.Invoke(action, _owedBy);
+    }
+
+    /// <summary>A checkpoint of the game (a pass of state-based actions, triggers going onto
+    /// the stack) begins: whatever is still owed comes first.</summary>
+    internal ValueTask SettleReturnsAsync(string checkpoint, CancellationToken ct)
+    {
+        NoteActionBeforeReturn(checkpoint);
+        return DrainReturnsAsync(ct: ct);
+    }
+
+    /// <summary>CR 610.3d. The producer awaits the consequences after publishing the complete event.</summary>
+    internal async ValueTask DrainReturnsAsync(ResolutionContext? ctx = null, CancellationToken ct = default)
+    {
+        while (_returns.TryDequeue(out var holds))
         {
-            _atOnceAfterResolution.Dequeue()();
+            var pending = holds.Where(hold => hold.CanReturn).ToArray();
+            if (pending.Length == 0) continue;
+            var owner = pending[0].Owner;
+            var zones = ZoneServiceRegistry.Get(owner) ?? Game.GameBuilder.BuildDetached().Services.Zones;
+            var context = ctx is { Controller: not null } ? ctx
+                : ResolutionContext.For(owner, null, ReturnView?.Invoke(owner), chosenTargets: null, ctx?.Ct ?? ct);
+            context.Ct.ThrowIfCancellationRequested();
+            _returning++;
+            try
+            {
+                await zones.CommitReturnsAsync(pending.Select(hold => hold.Move).ToArray(), context).ConfigureAwait(false);
+            }
+            finally { _returning--; }
         }
     }
 
@@ -684,6 +738,8 @@ public class TriggerManager
         if (activePlayer == null) throw new ArgumentNullException(nameof(activePlayer));
         if (agents == null) throw new ArgumentNullException(nameof(agents));
 
+        NoteActionBeforeReturn("triggered abilities go onto the stack");
+
         if (_pending.Count == 0)
         {
             return false;
@@ -792,7 +848,7 @@ public class TriggerManager
                             var one = await Targeting.TargetCollection.CollectAsync(
                                 new[] { req.AsChosenMode() }, card: ta.Source as Cards.ICard,
                                 ctx, agent, throwOnInsufficient: false, ct, chooser: ta.Controller,
-                                legalCounts: oneCount, thatPlayer: ta.TriggeringPlayer);
+                                legalCounts: oneCount, thatPlayer: ta.TriggeringPlayer, announcedX: ta.Firing.CastX ?? 0);
                             collected.Add(one.Count > 0 ? one[0] : Array.Empty<object>());
                             legalCounts.Add(oneCount.Count > 0 ? oneCount[0] : -1);
                         }
@@ -808,7 +864,7 @@ public class TriggerManager
                             ct,
                             chooser: ta.Controller,
                             legalCounts: legalCounts,
-                            thatPlayer: ta.TriggeringPlayer);
+                            thatPlayer: ta.TriggeringPlayer, announcedX: ta.Firing.CastX ?? 0);
                     }
                     ta.SetChosenTargets(collected);
 
@@ -925,7 +981,7 @@ public class TriggerManager
         _onAnotherTriggering = 0;
         foreach (var dropped in _pending.OfType<TriggeredAbility>()) dropped.ForgetQueuedFirings();
         _pending.Clear();
-        _atOnceAfterResolution.Clear();
+        _returns.Clear();
         _boundCards.Clear();
     }
 
@@ -939,16 +995,16 @@ public class TriggerManager
             return;
         }
 
+        if (_returns.Count != 0 && e is CardMovedEvent or CardDrawnEvent or LifeChangedEvent
+                or Majik.Core.Domain.DomainEvents.DamageDealtEvent)
+            NoteActionBeforeReturn(e is CardMovedEvent m ? $"{m.Card.Name} moves {m.FromZone} -> {m.ToZone}" : e.GetType().Name);
+
         // CR 610.3: a resolved exile ends when its source object leaves, independently
         // of the abilities it had when the move was announced.
         if (e is CardMovedEvent { Simultaneous: null, LastKnown.ReturnsOnDeparture: not null } single)
             QueueReturns([single]);
         else if (e is CardsMovedTogetherEvent batch)
             QueueReturns(batch.Moves.Moves);
-
-        // CR 610.3 — the resolving object has finished (StackObjectResolvedEvent
-        // is announced after it): make the "until" returns it caused.
-        if (_atOnceAfterResolution.Count > 0 && _stack.CurrentlyResolving == null) MakeReturnsAfterResolution();
 
         // #5293 — the moves of one simultaneous event (CR 603.10a).
         if (e is CardsMovedTogetherEvent together)

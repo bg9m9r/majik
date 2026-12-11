@@ -1,0 +1,10 @@
+static class Wicked
+{
+    static Effect Build(Permanent target) => new Effect("pay", () => Resolve(target, 2));
+
+    private static void Resolve(Permanent target, int amount)
+    {
+        Fx.MoveToGraveyard(target, "sacrifice");
+        Fx.CreateMap(target.Controller);
+    }
+}

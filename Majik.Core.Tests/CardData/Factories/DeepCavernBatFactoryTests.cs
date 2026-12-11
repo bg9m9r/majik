@@ -131,7 +131,7 @@ public class DeepCavernBatFactoryTests : IDisposable
         foreach (var e in etb.Effects) e.Execute();
         spell.Zone.Should().Be(ZoneType.Exile);
 
-        _game.Services.Zones.MoveCard(bat, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(bat, ZoneType.Graveyard);
 
         spell.Zone.Should().Be(ZoneType.Hand,
             "LTB returns the exiled card to its owner's hand (CR 603.6c)");
@@ -146,7 +146,7 @@ public class DeepCavernBatFactoryTests : IDisposable
         bat.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(bat);
 
-        _game.Services.Zones.MoveCard(bat, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(bat, ZoneType.Graveyard);
 
         _bob.Zones.Hand.GetCards().Should().BeEmpty();
     }

@@ -1,0 +1,3 @@
+in a simultaneous scope
+a lambda no effect runs
+in a method other files can call

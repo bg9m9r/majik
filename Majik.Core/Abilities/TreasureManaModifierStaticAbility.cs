@@ -98,15 +98,13 @@ public sealed class TreasureManaModifierStaticAbility : IStaticAbility
     /// Identical-shape modifiers overwrite rather than compound (CR 613.2), so
     /// two Goldspans still give 2, not 4.
     /// </summary>
-    public static int ManaMultiplierFor(Player? controller)
-    {
-        if (controller == null)
-        {
-            return 1;
-        }
+    public static int ManaMultiplierFor(Player? controller) =>
+        controller is null ? 1 : OnBattlefield(controller.Zones.Battlefield.GetCards());
 
+    internal static int OnBattlefield(IEnumerable<ICard> battlefield)
+    {
         var multiplier = 1;
-        foreach (var card in controller.Zones.Battlefield.GetCards())
+        foreach (var card in battlefield)
         {
             if (card is not Permanent permanent)
             {

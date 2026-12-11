@@ -105,11 +105,11 @@ public static class AvatarOfWoeFactory
         ActivatedAbility? ability = null;
         var destroyEffect = new Effect(
             $"{CardName}: destroy target creature (can't be regenerated)",
-            ctx =>
+            async ctx =>
             {
                 if (ctx.ChosenTargets.Count == 0 || ctx.ChosenTargets[0].Count == 0)
                 {
-                    return ValueTask.CompletedTask;
+                    return;
                 }
 
                 // CR 608.2b — the target must still be a battlefield creature.
@@ -119,10 +119,8 @@ public static class AvatarOfWoeFactory
                     // CR 701.7 / 701.15 — destroy; "can't be regenerated" =>
                     // DestroyNoRegeneration (no shield consumed). CR 702.12b
                     // Indestructible still cancels the move.
-                    Fx.MoveToGraveyard(chosen, ZoneMoveReason.DestroyNoRegeneration);
+                    await Fx.MoveToGraveyardAsync(chosen, ZoneMoveReason.DestroyNoRegeneration, ctx).ConfigureAwait(false);
                 }
-
-                return ValueTask.CompletedTask;
             });
 
         ability = new ActivatedAbility(

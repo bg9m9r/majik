@@ -5,6 +5,7 @@ using Majik.Core.Counters;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Services;
+using Majik.Core.Players.Agents;
 using Majik.Core.Zones;
 
 namespace Majik.Core.CardData.Sagas;
@@ -18,8 +19,13 @@ public sealed class SagaState(Permanent source)
     public int FinalChapter => source.IsFaceDown || source.ActiveEffects?.HasLostPrintedAbilities(source) == true
         ? 0 : FinalChapterOf(source.EffectiveAbilities);
 
-    internal static int FinalChapterOf(IEnumerable<IAbility> abilities) => abilities
-        .OfType<ITriggeredAbility>().Select(a => (a.Condition as SagaChapter)?.Number ?? 0).DefaultIfEmpty().Max();
+    // CR 714.2d. A chapter whose effect is not read is still a chapter ability of the Saga.
+    internal static int FinalChapterOf(IEnumerable<IAbility> abilities) => abilities.Select(ability => ability switch
+    {
+        ITriggeredAbility { Condition: SagaChapter chapter } => chapter.Number,
+        UnreadSagaChapter unread => unread.Number,
+        _ => 0,
+    }).DefaultIfEmpty().Max();
 
     public bool ChapterTriggerOnStack =>
         (source.Controller ?? source.Owner)?.Game?.Services.Triggers.HasUnresolvedAbility(source.Ref, static ability => ability.Condition is SagaChapter) == true;
@@ -29,10 +35,10 @@ public sealed class SagaState(Permanent source)
         && LoreCounters >= final && !ChapterTriggerOnStack;
 
     internal static ITriggeredAbility Chapter(Permanent saga, Player owner, int number,
-        Func<int, ResolutionContext, ValueTask> resolve) =>
+        Func<int, ResolutionContext, ValueTask> resolve, IEnumerable<TargetRequest>? targetRequests = null) =>
         new TriggeredAbility(saga, owner, new SagaChapter(number),
             effects: [new Effect($"Saga chapter {number} ({saga.PrintedName})", rc => resolve(number, rc))],
-            activeZones: [ZoneType.Battlefield]);
+            activeZones: [ZoneType.Battlefield], targetRequests: targetRequests);
 }
 
 /// <summary>CR 714.2b and 702.155a. A chapter sees the actual lore placement.</summary>

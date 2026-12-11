@@ -49,18 +49,18 @@ public sealed record LandSearchRider(Func<ICard, bool> Finds, string Description
     /// <summary>"Destroy target X. Its controller may search …" (CR 701.8).</summary>
     public ValueTask DestroyThenSearchAsync(ResolutionContext ctx, Permanent target, string sourceName) =>
         RemoveThenSearchAsync(ctx, target, sourceName,
-            () => Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy));
+            () => Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, ctx));
 
     /// <summary>"Exile target X. Its controller may search …" (CR 701.13).</summary>
     public ValueTask ExileThenSearchAsync(ResolutionContext ctx, Permanent target, string sourceName) =>
-        RemoveThenSearchAsync(ctx, target, sourceName, () => Fx.MoveToExile(target));
+        RemoveThenSearchAsync(ctx, target, sourceName, () => Fx.MoveToExileAsync(target, ctx));
 
     private async ValueTask RemoveThenSearchAsync(
-        ResolutionContext ctx, Permanent target, string sourceName, Action remove)
+        ResolutionContext ctx, Permanent target, string sourceName, Func<ValueTask> remove)
     {
         // Read before the move: off the battlefield it has no controller (CR 109.4).
         var controller = target.Controller ?? target.Owner;
-        remove();
+        await remove().ConfigureAwait(false);
         if (controller != null) await SearchAsync(ctx, controller, sourceName).ConfigureAwait(false);
     }
 

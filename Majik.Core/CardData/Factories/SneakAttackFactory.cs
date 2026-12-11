@@ -258,15 +258,15 @@ public static class SneakAttackFactory
         if (triggers == null) return;
 
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName}: sacrifice {pick.Name} at next end step",
-            rc =>
+            async rc =>
             {
                 // CR 701.21a — only a permanent you control can be sacrificed.
                 if (pick.Zone != ZoneType.Battlefield) return;
                 if (!ReferenceEquals(pick.Controller, controller)) return;
-                if (ResolvingGame.EventBus(rc, null) is { } bus) Majik.Core.Primitives.Fx.Sacrifice(pick);
-                else Majik.Core.Primitives.Fx.Sacrifice(pick);
+                if (ResolvingGame.EventBus(rc, null) is { } bus) await Majik.Core.Primitives.Fx.SacrificeAsync(pick, rc).ConfigureAwait(false);
+                else await Majik.Core.Primitives.Fx.SacrificeAsync(pick, rc).ConfigureAwait(false);
             });
 
         var delayed = new DelayedTriggeredAbility(

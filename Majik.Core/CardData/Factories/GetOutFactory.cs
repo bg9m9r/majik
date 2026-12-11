@@ -198,7 +198,7 @@ public static class GetOutFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         Player caster) =>
-        new Effect($"{CardName} — return one or two creatures/enchantments you own to your hand", () =>
+        new Effect($"{CardName} — return one or two creatures/enchantments you own to your hand", async rc =>
         {
             if (p.Targets.Count <= ModeReturn) return;
             var slot = p.Targets[ModeReturn];
@@ -206,6 +206,7 @@ public static class GetOutFactory
 
             // CR — "one or two target …"; never act on more than two.
             var count = Math.Min(slot.Count, MaxReturnTargets);
+            var leaving = new List<ICard>();
             for (var i = 0; i < count; i++)
             {
                 var resolved = resolver(slot[i]);
@@ -222,9 +223,9 @@ public static class GetOutFactory
                 // opponent's permanent.)
                 if (!ReferenceEquals(target.Owner, caster)) continue;
 
-                // CR 701.20 — return to its owner's hand (= your hand, since
-                // you own it).
-                Fx.BounceToHand(target);
+                leaving.Add(target);
             }
+            // CR 701.20 — they return to their owner's hand together.
+            await Fx.BounceToHandAsync(leaving, rc).ConfigureAwait(false);
         });
 }

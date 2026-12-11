@@ -129,6 +129,9 @@ public static partial class TargetCandidateService
     /// "Mana value X" (Kozilek's Command) reads <paramref name="x"/>, the X
     /// announced for the spell being cast (CR 601.2b, before its targets,
     /// 601.2c); with no X known yet the rider is not applied.</summary>
+    internal static bool ReadsAnnouncedManaValue(string description) =>
+        CardManaValue.Match(description.ToLowerInvariant()).Groups[1].Value == "x";
+
     internal static Func<ICard, bool>? CardManaValueRider(string? description, int? x = null)
     {
         var m = CardManaValue.Match((description ?? string.Empty).ToLowerInvariant());

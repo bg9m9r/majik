@@ -185,7 +185,12 @@ public static class CardNameChoice
                     SourceName = sourceCardName,
                 },
                 SuggestNames(ctx.Game, chooser, nonlandOnly),
-                nonlandOnly),
+                nonlandOnly)
+            {
+                // CR 614.12 - an entry always has a name to fall back on, also while nothing
+                // has been seen yet.
+                Default = ctx.EntryTarget is null ? string.Empty : SearchNames(null, nonlandOnly, limit: 1)[0],
+            },
             ctx.Ct).ConfigureAwait(false);
         return Nameable(name, nonlandOnly);
     }
@@ -298,6 +303,7 @@ public sealed class ChooseCardNameReplacement : IReplacementEffect<ZoneMoveInten
         _zones = zones;
     }
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
     public object? Tag => this;
     public bool RequiresChoice => true;

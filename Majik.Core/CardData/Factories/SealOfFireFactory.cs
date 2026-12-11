@@ -55,7 +55,7 @@ namespace Majik.Core.CardData.Factories;
 ///   cost-payer. The effects-aware <c>Create(Player, ContinuousEffectsService)</c>
 ///   overload threads <c>effects.EventBus</c> so the production
 ///   <c>GameFacade</c> build wires it. The resolve closure's
-///   <see cref="SacrificeSelf"/> is now a harmless idempotent fallback — in
+///   <see cref="SacrificeSelfAsync"/> is now a harmless idempotent fallback — in
 ///   the live activation path the cost already moved the Seal, so it no-ops
 ///   (single publish either way). Regression: <c>ArtifactEnchantmentSacrificeBusTests</c>.
 /// </summary>
@@ -113,9 +113,9 @@ public static class SealOfFireFactory
         // the 2 damage through Fx.DealDamageAny (CR 306.7 loyalty route).
         // ----------------------------------------------------------------
         ActivatedAbility? pingAbility = null;
-        var pingEffect = Effect.WithContext(
+        var pingEffect = new Effect(
             $"{CardName}: 2 damage to any target + sac self",
-            rc =>
+            async rc =>
             {
                 if (pingAbility != null
                     && pingAbility.ChosenTargets.Count > 0
@@ -125,7 +125,7 @@ public static class SealOfFireFactory
                     Fx.DealDamageAny(target, PingDamage);
                 }
 
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
             });
 
         pingAbility = new ActivatedAbility(
@@ -160,18 +160,16 @@ public static class SealOfFireFactory
     /// way). Mirrors <see cref="SealOfCleansingFactory"/>'s bus-aware
     /// self-sac fallback.</para>
     /// </summary>
-    private static void SacrificeSelf(Permanent seal, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent seal, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (seal.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(seal);
+            await Fx.SacrificeAsync(seal, rc).ConfigureAwait(false);
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(seal);
-        owner.Zones.Graveyard.AddCard(seal);
-        seal.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(seal, rc).ConfigureAwait(false);
     }
 }

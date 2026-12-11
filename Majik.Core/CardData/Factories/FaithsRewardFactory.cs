@@ -43,7 +43,7 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="ZoneService"/> is supplied each returned permanent's ETB
 ///   publishes <see cref="Majik.Core.Events.CardMovedEvent"/> so
 ///   downstream ETB triggers (Soul Warden / Mentor of the Meek /
-///   Hangarback Walker's PendingCastX is null → 0 counters as expected
+///   Hangarback Walker's X is 0 → 0 counters as expected
 ///   for a non-cast entry) fire.
 /// - <b>TurnState plumbing</b>: this PR adds
 ///   <see cref="TurnState.RecordPermanentMovedToGraveyard"/> +

@@ -13,7 +13,6 @@ CacklingProwlerFactory.cs	1	puts +1/+1 counters on itself
 CatharCommandoFactory.cs	1	sacrifices, exiles or moves itself
 CausticCaterpillarFactory.cs	1	sacrifices, exiles or moves itself
 CaveOfTemptationFactory.cs	1	sacrifices, exiles or moves itself
-ChromaticStarFactory.cs	1	sacrifices, exiles or moves itself
 CindervinesFactory.cs	1	sacrifices, exiles or moves itself
 CoalitionRelicFactory.cs	2	removes its own charge counters for mana
 CodexShredderFactory.cs	1	sacrifices, exiles or moves itself
@@ -31,9 +30,7 @@ ExpeditionMapFactory.cs	1	sacrifices, exiles or moves itself
 FearOfTheDarkFactory.cs	1	pumps or grants abilities to itself
 FeloniousRageFactory.cs	1	checks a target or another object, not the source
 FoundryStreetDenizenFactory.cs	1	pumps or grants abilities to itself
-GemstoneMineFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile); sacrifices, exiles or moves itself
 GlissaSunslayerFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
-GoldhoundFactory.cs	1	sacrifices, exiles or moves itself
 GraspingDunesFactory.cs	1	sacrifices, exiles or moves itself
 HangarbackWalkerFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 HeartfireHeroFactory.cs	1	acts only on itself (a +1/+1 counter)
@@ -48,7 +45,6 @@ KnightOfTheEbonLegionFactory.cs	1	puts +1/+1 counters on itself
 KroxaTitanFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 LanternOfInsightFactory.cs	1	sacrifices, exiles or moves itself
 LifesparkSpellbombFactory.cs	1	sacrifices, exiles or moves itself
-LotusBloomFactory.cs	1	sacrifices, exiles or moves itself
 MaraudingMakoFactory.cs	1	puts +1/+1 counters on itself
 MausoleumWandererFactory.cs	1	sacrifices, exiles or moves itself
 MimeoplasmReveredOneFactory.cs	1	exiles cards to put counters on itself as it enters
@@ -87,7 +83,6 @@ SoulGuideLanternFactory.cs	1	sacrifices, exiles or moves itself
 StormsplitterFactory.cs	2	acts only on itself (counters, transform, tap, sacrifice, exile)
 SunbeamSpellbombFactory.cs	1	sacrifices, exiles or moves itself
 SungoldSentinelFactory.cs	1	pumps or grants abilities to itself
-TerrarionFactory.cs	1	sacrifices, exiles or moves itself
 TheStoneBrainFactory.cs	1	sacrifices, exiles or moves itself
 TheUnderworldCookbookFactory.cs	1	sacrifices, exiles or moves itself
 TravelersAmuletFactory.cs	1	sacrifices, exiles or moves itself
@@ -99,7 +94,6 @@ WayfarersBaubleFactory.cs	1	sacrifices, exiles or moves itself
 WeddingAnnouncementFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 WeddingInvitationFactory.cs	1	sacrifices, exiles or moves itself
 WickedWolfFactory.cs	1	fights (CR 701.14b: no fight once it has left)
-WildCantorFactory.cs	1	sacrifices, exiles or moves itself
 WildwoodMentorFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 WishclawTalismanFactory.cs	1	acts only on itself (counters, transform, tap, sacrifice, exile)
 YavimayaElderFactory.cs	1	sacrifices, exiles or moves itself

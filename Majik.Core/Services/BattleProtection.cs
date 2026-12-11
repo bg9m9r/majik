@@ -25,7 +25,7 @@ internal static class BattleProtection
         if (candidates.Count <= 1) return WithProtector(intent, candidates.Count == 1 ? candidates[0] : null);
         var controller = intent.Controller ?? intent.Card.Controller ?? intent.Card.Owner!;
         var chosen = await ctx.Decisions.ChooseOpponent(controller, candidates, Question(intent.Card),
-            ctx.Game?.AsSeenBy(controller), ct: ctx.Ct).ConfigureAwait(false);
+            ctx.Game?.AsSeenBy(controller), source: intent.Card, ct: ctx.Ct).ConfigureAwait(false);
         return WithProtector(intent, chosen);
     }
 

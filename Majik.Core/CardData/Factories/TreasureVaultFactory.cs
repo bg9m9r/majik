@@ -50,7 +50,7 @@ namespace Majik.Core.CardData.Factories;
 /// <see cref="ManaCostCost"/> <c>{X}{X}</c> + <see cref="AdditionalCost.Tap"/>
 /// + <see cref="AdditionalCost.Sacrifice"/>. The engine has no live
 /// X-payment ledger, so the caller supplies an
-/// <paramref name="treasureXValueProvider"/> sampled at resolution to decide
+/// the announced X sampled at resolution to decide
 /// how many Treasures to mint (mirrors Blast Zone's <c>chargeXValueProvider</c>).
 /// On resolution the effect:
 ///   (1) snapshots X (default 0 in the shape-only path — "activate for X=0",
@@ -86,10 +86,10 @@ public static class TreasureVaultFactory
     /// <see cref="NamedCardFactory"/> dispatch tests.
     /// </summary>
     public static Land Create(Player owner) =>
-        Create(owner, treasureXValueProvider: null, zoneService: null);
+        Create(owner, zoneService: null);
 
     /// <summary>
-    /// Construct Treasure Vault. When <paramref name="treasureXValueProvider"/>
+    /// Construct Treasure Vault. When the announced X
     /// is supplied, the {X}{X}, {T}, Sacrifice ability mints that many Treasure
     /// tokens at resolution (callers wire this to the activation-time X value);
     /// otherwise X defaults to 0. When <paramref name="zoneService"/> is
@@ -98,7 +98,6 @@ public static class TreasureVaultFactory
     /// </summary>
     public static Land Create(
         Player owner,
-        Func<int>? treasureXValueProvider,
         ZoneService? zoneService)
     {
         ArgumentNullException.ThrowIfNull(owner);
@@ -122,12 +121,12 @@ public static class TreasureVaultFactory
         // engine level, so the effect moves the land to the graveyard so
         // visible state matches), then mint X Treasures.
         // ----------------------------------------------------------------
-        var mintEffect = Effect.WithContext(
+        var mintEffect = new Effect(
             $"{CardName}: create X Treasure tokens ({{X}}{{X}}, {{T}}, Sacrifice)",
-            rc =>
+            async rc =>
             {
                 var controller = abilitySource.Controller ?? owner;
-                var x = treasureXValueProvider?.Invoke() ?? 0;
+                var x = rc.ChosenX ?? 0;
 
                 // Sacrifice payment (CR 701.16) — move Treasure Vault to its
                 // owner's graveyard so SBAs + visible state line up. The
@@ -136,9 +135,7 @@ public static class TreasureVaultFactory
                 // activated, before it resolves).
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(abilitySource);
-                    owner.Zones.Graveyard.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Graveyard);
+                    await Majik.Core.Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // CR 111.10 — each Treasure is a colourless artifact token

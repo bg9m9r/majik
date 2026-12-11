@@ -77,7 +77,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 117.1a / 307.5).
 /// - <b>Charge-counter activation X value</b>: read off the live resolution
 ///   context (<see cref="ResolutionContext.ChosenX"/>, threaded from
-///   <c>ActivatedAbility.ChosenX</c> set at activation). Null/none → 0.
+///   <c>StackActivation.ChosenX</c> set at activation). Null/none → 0.
 /// - <b>"Can't be regenerated" rider</b>: implicit at v1 — no regenerate
 ///   prompt exists.
 /// - <b>Multi-battlefield scan</b>: same shape as Pernicious Deed —
@@ -134,7 +134,7 @@ public static class BlastZoneFactory
     /// <para>
     /// The {X}{X}, {T} charge-counter activation reads its X off the live
     /// resolution context (<see cref="ResolutionContext.ChosenX"/>, threaded
-    /// from <c>ActivatedAbility.ChosenX</c>), and the {3}, {T}, Sacrifice sweep
+    /// from <c>StackActivation.ChosenX</c>), and the {3}, {T}, Sacrifice sweep
     /// reads every player's battlefield off <c>ctx.Game.AllPlayers</c> — no
     /// captured resolver, so both are correct on the routed prod build (#2551
     /// land cleanup; the prod build dispatches the single-arg overload, which
@@ -176,7 +176,7 @@ public static class BlastZoneFactory
                 if (abilitySource.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
                 // Read the activation-time X off the live context
                 // (ResolutionContext.ChosenX, threaded from
-                // ActivatedAbility.ChosenX). Null/none → 0 (pay {0}{0}{T} for no
+                // StackActivation.ChosenX). Null/none → 0 (pay {0}{0}{T} for no
                 // counters; legal but useless). No captured Func, so correct on
                 // the routed prod build (#2551 land cleanup).
                 var x = ctx.ChosenX ?? 0;
@@ -209,7 +209,7 @@ public static class BlastZoneFactory
         // ----------------------------------------------------------------
         var sweepEffect = new Effect(
             $"{CardName}: destroy each nonland permanent with mv = charge counters",
-            ctx =>
+            async ctx =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(ctx, eventBus);
                 // Snapshot the charge count BEFORE the sacrifice — once
@@ -230,16 +230,7 @@ public static class BlastZoneFactory
                 // no-ops there (single publish either way).
                 if (abilitySource.Zone == ZoneType.Battlefield && !ctx.SourceHasLeft(abilitySource))
                 {
-                    if (eventBusInPlay != null)
-                    {
-                        Fx.Sacrifice(abilitySource);
-                    }
-                    else
-                    {
-                        owner.Zones.Battlefield.RemoveCard(abilitySource);
-                        owner.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
                 }
 
                 // "Each nonland permanent" — read every player's battlefield
@@ -249,6 +240,7 @@ public static class BlastZoneFactory
                 var players = ctx.Game?.AllPlayers
                     ?? (IReadOnlyList<Player>)new[] { owner };
 
+                var leaving = new List<ICard>();
                 foreach (var p in ApnapOrdering.PlayersThisTurn(players))
                 {
                     if (p == null) continue;
@@ -268,13 +260,10 @@ public static class BlastZoneFactory
                         // shape-only tests with untyped controllers still
                         // surface the destruction visibly.
                         var victimOwner = v.Owner ?? p;
-                        p.Zones.Battlefield.RemoveCard(v);
-                        victimOwner.Zones.Graveyard.AddCard(v);
-                        v.SetZone(ZoneType.Graveyard);
+                        leaving.Add(v);
                     }
                 }
-
-                return ValueTask.CompletedTask;
+                await Fx.MoveToGraveyardAsync(leaving, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
             });
 
         land.AddAbility(new ActivatedAbility(

@@ -168,6 +168,7 @@ public static class BlasphemousEdictFactory
                 : null,
             agentSelector is null ? null : new Majik.Core.Decisions.AgentDecisions(agentSelector, rc.Decisions)).ConfigureAwait(false);
 
+        var leaving = new List<ICard>();
         foreach (var player in EachPlayer.Of(rc))
         {
             var theirs = chosen.Where(c => ReferenceEquals(c.Player, player)).Select(c => c.Answer).FirstOrDefault()
@@ -175,8 +176,9 @@ public static class BlasphemousEdictFactory
             foreach (var creature in theirs)
             {
                 // CR 701.16 — sacrifice bypasses Indestructible / regeneration.
-                if (creature.Zone == ZoneType.Battlefield) Fx.Sacrifice(creature);
+                if (creature.Zone == ZoneType.Battlefield) leaving.Add(creature);
             }
         }
+        await Fx.SacrificeAsync(leaving, rc).ConfigureAwait(false);
     }
 }

@@ -45,7 +45,7 @@ internal sealed class ProposeTheSpell : ICastStage
         IReadOnlyList<ITriggeredAbility> fired = Array.Empty<ITriggeredAbility>();
         // Registered before the move, so the move's CardMovedEvent can name the
         // stack entry the card becomes.
-        context.Stack.BeginCast(card, caster, context.NextId());
+        context.Stack.BeginCast(card, caster, context.NextId(), proposal.Alternative);
         context.Journal.Record(() =>
         {
             context.Stack.EndCast(card);

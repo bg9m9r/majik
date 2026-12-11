@@ -199,9 +199,9 @@ public static class FblthpTheLostFactory
                 && ReferenceEquals(concrete.TargetObject, abilitySource));
         });
 
-        var shuffleEffect = Effect.WithContext(
+        var shuffleEffect = new Effect(
             $"{CardName}: shuffle self into owner's library",
-            ctx =>
+            async ctx =>
             {
                 // CR 603.7c — idempotent: if Fblthp is already gone from
                 // the battlefield (the targeting spell resolved and destroyed
@@ -212,8 +212,7 @@ public static class FblthpTheLostFactory
 
                 if (ctx.SourceIsStillThatPermanent(abilitySource))
                 {
-                    ownerPlayer.Zones.Battlefield.RemoveCard(abilitySource);
-                    ownerPlayer.Zones.Library.AddCard(abilitySource);
+                    await Fx.MoveToLibraryAsync(abilitySource, ctx).ConfigureAwait(false);
                 }
 
                 // CR 701.20a — "shuffle Fblthp into its owner's library"

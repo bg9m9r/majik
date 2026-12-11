@@ -151,7 +151,7 @@ public sealed class DecisionChannel : IDecisions
         ArgumentNullException.ThrowIfNull(decision);
         return SeatFor(decision.For) is { } seat
             ? AskOf(seat.Decider, seat.Kind, decision, ct)
-            : Task.FromResult(TakeFallback(decision, AnswerOrigin.FallbackNoDecider, NextSequence()));
+            : Task.FromResult(TakeFallback(decision, kind: null, AnswerOrigin.FallbackNoDecider, NextSequence()));
     }
 
     /// <summary>
@@ -228,11 +228,11 @@ public sealed class DecisionChannel : IDecisions
             }
             catch (UnansweredDecisionException)
             {
-                return TakeFallback(decision, AnswerOrigin.FallbackNotUnderstood, sequence);
+                return TakeFallback(decision, kind, AnswerOrigin.FallbackNotUnderstood, sequence);
             }
             catch (OperationCanceledException) when (limit is { IsCancellationRequested: true } && !ct.IsCancellationRequested)
             {
-                return TakeFallback(decision, AnswerOrigin.FallbackTimedOut, sequence);
+                return TakeFallback(decision, kind, AnswerOrigin.FallbackTimedOut, sequence);
             }
 
             var check = decision.Check(answer);
@@ -265,6 +265,7 @@ public sealed class DecisionChannel : IDecisions
                     (decision.Context.SourceName is { } source ? $"{source}: " : "")
                         + $"{decision.For?.Name} answered a decision with something it does not allow; the fallback was taken");
             }
+            RequireEntryAnswer(decision, kind, AnswerOrigin.FallbackIllegalAnswer);
             return Take(decision, decision.Corrected(answer), AnswerOrigin.FallbackIllegalAnswer, sequence);
         }
     }
@@ -276,8 +277,20 @@ public sealed class DecisionChannel : IDecisions
         return limit;
     }
 
-    private TAnswer TakeFallback<TAnswer>(Decision<TAnswer> decision, AnswerOrigin origin, int sequence) =>
-        Take(decision, decision.Fallback, origin, sequence);
+    private TAnswer TakeFallback<TAnswer>(Decision<TAnswer> decision, SeatKind? kind, AnswerOrigin origin, int sequence)
+    {
+        RequireEntryAnswer(decision, kind, origin);
+        return Take(decision, decision.Fallback, origin, sequence);
+    }
+
+    // A program or a missing seat that leaves an entry question unanswered is a defect. A
+    // person's client that never gives a legal answer is not: the game goes on with the
+    // decision's own legal default.
+    private static void RequireEntryAnswer(Decision decision, SeatKind? kind, AnswerOrigin origin)
+    {
+        if (decision.Context.Entering is not null && kind != SeatKind.Remote)
+            throw new UnansweredEntryDecisionException(decision.For, origin);
+    }
 
     private TAnswer Take<TAnswer>(Decision<TAnswer> decision, TAnswer answer, AnswerOrigin origin, int sequence)
     {
@@ -326,3 +339,6 @@ internal sealed class ChannelAgents(DecisionChannel channel, IReadOnlyDictionary
 
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
+
+internal sealed class UnansweredEntryDecisionException(Player player, AnswerOrigin origin)
+    : InvalidOperationException($"Entry choice for {player.Name} was unanswered ({origin}).");

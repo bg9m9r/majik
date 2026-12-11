@@ -83,7 +83,7 @@ public static class DimirSignetFactory
             source: signet,
             controller: owner,
             manaGenerated: output,
-            canActivateCheck: () => !abilitySource.IsTapped && owner.ManaPool.CanPay(oneGeneric),
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped && owner.ManaPool.CanPay(oneGeneric)),
             additionalCostPayer: ManaAbilityCosts.PayMana(oneGeneric)));
 
         return signet;

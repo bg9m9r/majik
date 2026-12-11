@@ -204,12 +204,7 @@ public static class AjaniNacatlPariahFactory
                     sacrificed.AddRange(nonland.Where(p => !kept.Contains(p)).Select(p => (p, opponent)));
                 }
                 // All choices are made before anything is sacrificed.
-                var bus = ResolvingGame.EventBus(rc, null);
-                foreach (var (permanent, by) in sacrificed)
-                {
-                    if (bus is null) Fx.Sacrifice(permanent);
-                    else Fx.Sacrifice(permanent);
-                }
+                await Fx.SacrificeAsync(sacrificed.Select(chosen => chosen.Item1).ToList<ICard>(), rc).ConfigureAwait(false);
             }),
         });
 

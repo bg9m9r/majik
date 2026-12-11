@@ -110,8 +110,7 @@ public class PerniciousDeedTests
     public void PerniciousDeed_Activate_X2_DestroysMv2OrLessAcrossAllBattlefields()
     {
         var deed = PerniciousDeedFactory.Create(
-            _alice,
-            xValueProvider: () => 2);
+            _alice);
         _alice.Zones.Battlefield.AddCard(deed);
         deed.SetZone(ZoneType.Battlefield);
 
@@ -150,7 +149,7 @@ public class PerniciousDeedTests
         // Resolve through a live GameContext so the sweep reads
         // ctx.Game.AllPlayers (the production path) — both battlefields.
         var ability = deed.Abilities.OfType<ActivatedAbility>().Single();
-        ContextResolve.Resolve(ability, _alice, _alice, _bob);
+        ContextResolve.Resolve(ability.WithAnnouncedX(2), _alice, _alice, _bob);
 
         aliceBear.Zone.Should().Be(ZoneType.Graveyard,
             "Alice's mv-2 creature is destroyed (mv ≤ 2)");
@@ -185,8 +184,7 @@ public class PerniciousDeedTests
     public void PerniciousDeed_Activate_X0_OnlyDestroysMv0Permanents()
     {
         var deed = PerniciousDeedFactory.Create(
-            _alice,
-            xValueProvider: () => 0);
+            _alice);
         _alice.Zones.Battlefield.AddCard(deed);
         deed.SetZone(ZoneType.Battlefield);
 
@@ -203,7 +201,7 @@ public class PerniciousDeedTests
         bird.SetZone(ZoneType.Battlefield);
 
         var ability = deed.Abilities.OfType<ActivatedAbility>().Single();
-        ContextResolve.Resolve(ability, _alice, _alice);
+        ContextResolve.Resolve(ability.WithAnnouncedX(0), _alice, _alice);
 
         bauble.Zone.Should().Be(ZoneType.Graveyard,
             "mv-0 artifact destroyed at X = 0");

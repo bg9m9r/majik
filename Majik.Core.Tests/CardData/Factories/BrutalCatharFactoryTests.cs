@@ -189,7 +189,7 @@ public class BrutalCatharFactoryTests : IDisposable
         bobsCreature.Zone.Should().Be(ZoneType.Exile);
 
         // LTB — Brutal Cathar leaves the battlefield.
-        _game.Services.Zones.MoveCard(cathar, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(cathar, ZoneType.Graveyard);
 
         bobsCreature.Zone.Should().Be(ZoneType.Battlefield,
             "LTB returns the exiled creature when the Cathar leaves");
@@ -206,7 +206,7 @@ public class BrutalCatharFactoryTests : IDisposable
         cathar.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(cathar);
 
-        _game.Services.Zones.MoveCard(cathar, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(cathar, ZoneType.Graveyard);
 
         _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }

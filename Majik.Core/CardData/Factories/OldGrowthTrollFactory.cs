@@ -189,12 +189,12 @@ public static class OldGrowthTrollFactory
     {
         var controller = host.Controller ?? host.Owner!;
 
-        var tokenEffect = Effect.WithContext(
+        var tokenEffect = new Effect(
             $"{CardName} Aura: sacrifice the enchanted Forest, create a tapped 4/4 green Troll Warrior with trample",
-            rc =>
+            async rc =>
             {
                 // Self-sacrifice the land (CR 701.16) — Tectonic Edge posture.
-                SacrificeHost(host);
+                await SacrificeHostAsync(host, rc).ConfigureAwait(false);
 
                 // CR 111 / 111.4 — create one tapped 4/4 green Troll Warrior
                 // creature token with trample for the controller.
@@ -227,14 +227,12 @@ public static class OldGrowthTrollFactory
     /// (CR 701.16 — Sacrifice). The Aura attached to it leaves play with it
     /// (CR 704.5n / 303.4); the grant lifecycle drops as the Aura's
     /// <see cref="Permanent.AttachedTo"/> goes null / off-battlefield.</summary>
-    private static void SacrificeHost(Permanent host)
+    private static async ValueTask SacrificeHostAsync(Permanent host, ResolutionContext rc)
     {
         var ownerOf = host.Owner ?? host.Controller;
         if (ownerOf == null) return;
         if (host.Zone != ZoneType.Battlefield) return;
 
-        ownerOf.Zones.Battlefield.RemoveCard(host);
-        ownerOf.Zones.Graveyard.AddCard(host);
-        host.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.SacrificeAsync(host, rc).ConfigureAwait(false);
     }
 }

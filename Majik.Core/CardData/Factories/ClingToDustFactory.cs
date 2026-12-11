@@ -98,7 +98,7 @@ public static class ClingToDustFactory
         Player caster,
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect("Cling to Dust — exile target card from a graveyard; gain 3 life if it was a creature card, otherwise draw a card", () =>
+        new Effect("Cling to Dust — exile target card from a graveyard; gain 3 life if it was a creature card, otherwise draw a card", async rc =>
         {
             if (p.Targets.Count == 0 || p.Targets[0].Count == 0) return;
             if (resolver(p.Targets[0][0]) is not ICard card) return;
@@ -111,7 +111,7 @@ public static class ClingToDustFactory
             // graveyard, read before the move.
             var wasCreature = CurrentTypes.HasType(card, CardType.Creature);
 
-            OracleSpellBinder.MoveToExile(card);
+            await OracleSpellBinder.MoveToExileAsync(card, rc).ConfigureAwait(false);
 
             if (wasCreature) Fx.GainLife(caster, LifeGained);
             else Fx.DrawCards(caster, 1);

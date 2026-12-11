@@ -98,12 +98,12 @@ public static class BottleGnomesFactory
         // CR 602.1 — activated ability; CR 118.5 — sacrifice as a cost;
         // CR 119.3 — lifegain is a discrete event. No mana, no {T}.
         // ----------------------------------------------------------------
-        var effect = Effect.WithContext(
+        var effect = new Effect(
             $"{CardName}: sacrifice self + gain {LifeGain} life",
-            rc =>
+            async rc =>
             {
                 var controller = abilitySource.Controller ?? owner;
-                SacrificeSelf(abilitySource, controller, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, controller, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
 
                 // CR 119.3 — lifegain fired unconditionally per the printed
                 // "You gain 3 life". The gnomes is already gone (sacrifice
@@ -134,10 +134,9 @@ public static class BottleGnomesFactory
     /// guarded so a cost-already-paid re-entry is a no-op (the cost-seam publish
     /// and this resolve publish never both fire).
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player controller, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player controller, IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
-        if (eventBus != null) Primitives.Fx.Sacrifice(card);
-        else Primitives.Fx.Sacrifice(card);
+        await Primitives.Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

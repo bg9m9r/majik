@@ -131,6 +131,23 @@ public class Player
         };
     }
 
+    /// <summary>CR 732.1 — this player's life, counters, mana and what is counted this turn, as
+    /// they are now; the action returned puts them back, announcing nothing.</summary>
+    internal Action RememberForReversal()
+    {
+        var (life, lost, gained, damaged) = (LifeTotal, LifeLostThisTurn, LifeGainedThisTurn, _damageIncidentsThisTurn);
+        var (poison, energy, drawn, pool) = (PoisonCounters, EnergyCounters, CardsDrawnThisTurn, _manaPool);
+        var counters = _otherCounters.ToList();
+        return () =>
+        {
+            (LifeTotal, LifeLostThisTurn, LifeGainedThisTurn, _damageIncidentsThisTurn) = (life, lost, gained, damaged);
+            (PoisonCounters, EnergyCounters, CardsDrawnThisTurn, _manaPool) = (poison, energy, drawn, pool);
+            _otherCounters.Clear();
+            foreach (var (type, count) in counters) _otherCounters[type] = count;
+            Game?.Services.Effects.PoolChanged();
+        };
+    }
+
     /// <summary>CR 119.3 — total life gained this turn ("if you gained life
     /// this turn"), counted before the gain's triggered abilities are checked
     /// and reset with <see cref="LifeLostThisTurn"/>.</summary>
@@ -480,6 +497,18 @@ public class Player
     /// <see cref="CompanionUsedThisGame"/>.
     /// </summary>
     public Majik.Core.Zones.IZone Wishboard => Zones.Sideboard;
+
+    private readonly List<Mana.ManaPaymentPermission> _manaPaymentPermissions = [];
+
+    internal IReadOnlyList<Mana.ManaPaymentPermission> ManaPaymentPermissions => _manaPaymentPermissions;
+
+    internal void GrantManaPaymentPermission(Mana.ManaPaymentPermission permission)
+    {
+        _manaPaymentPermissions.Add(permission);
+        Game?.ReplayInstances.Created(permission);
+    }
+
+    internal void ExpireManaPaymentPermissions() => _manaPaymentPermissions.Clear();
 
     // ── Emblems (CR 114) ────────────────────────────────────────────────────
 
@@ -1004,6 +1033,7 @@ public class Player
         // The copy's own units, their restrictions and riders bound to the
         // copy's cards, are made in RebindBehaviour.
         clone._manaPool = _manaPool;
+        clone._manaPaymentPermissions.AddRange(_manaPaymentPermissions.Select(permission => permission.CopyFor(clone)));
 
         // ── Boolean / flag bits ──────────────────────────────────────────────
         clone._hasLost = _hasLost;

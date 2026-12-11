@@ -35,4 +35,8 @@ public sealed partial record CardDefinition : IDefinitionData, IPrintedCardBuild
     public Layout Layout { get; }
 
     public Seq<FaceDef> Faces { get; }
+
+    /// <summary>The meld pair this card belongs to, as a front card of it or as the melded result;
+    /// null for every other card.</summary>
+    public MeldPair? Meld { get; init; }
 }

@@ -21,7 +21,7 @@ public static class TargetFeasibility
     /// own targets exist (each chosen mode demands its printed minimum); any
     /// other spell needs every request satisfied.
     /// </summary>
-    public static bool HasLegalTargets(SpellDefinition definition, GameContext ctx, object? source = null)
+    public static bool HasLegalTargets(SpellDefinition definition, GameContext ctx, object? source = null, int? announcedX = null)
     {
         ArgumentNullException.ThrowIfNull(definition);
         var requests = definition.TargetRequests;
@@ -37,7 +37,7 @@ public static class TargetFeasibility
             return choosable >= Math.Max(1, definition.MinModes);
         }
 
-        return HasLegalTargets(requests, ctx, source, sourceIsSpell: true);
+        return HasLegalTargets(requests, ctx, source, sourceIsSpell: true, announcedX: announcedX);
     }
 
     /// <summary>CR 601.2c / 602.2b — every request has at least its minimum
@@ -46,11 +46,11 @@ public static class TargetFeasibility
     /// whose qualities protection reads (CR 702.16b); null when unknown.</param>
     /// <param name="sourceIsSpell">The source is the card of a spell (CR 115.5).</param>
     public static bool HasLegalTargets(IReadOnlyList<TargetRequest> requests, GameContext ctx,
-        object? source = null, bool sourceIsSpell = false)
+        object? source = null, bool sourceIsSpell = false, int? announcedX = null)
     {
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentNullException.ThrowIfNull(ctx);
-        var who = new TargetChooser(ctx.Self, source, sourceIsSpell);
+        var who = new TargetChooser(ctx.Self, source, sourceIsSpell, announcedX);
         IReadOnlyList<object> Candidates(TargetRequest r) => TargetEvaluator.Candidates(r.Spec, ctx, who);
         for (var i = 0; i < requests.Count; i++)
         {

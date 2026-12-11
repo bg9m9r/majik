@@ -197,14 +197,14 @@ public static class CrypticCommandFactory
     private static IEffect BuildBounceEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect("Cryptic Command — return target permanent to owner's hand", () =>
+        new Effect("Cryptic Command — return target permanent to owner's hand", async rc =>
         {
             if (p.Targets.Count <= ModeBounce) return;
             var slot = p.Targets[ModeBounce];
             if (slot.Count == 0) return;
             var resolved = resolver(slot[0]);
             if (resolved is not ICard card) return;
-            ReturnToOwnersHand(card);
+            await Fx.BounceToHandAsync(card, rc).ConfigureAwait(false);
         });
 
     private static IEffect BuildTapOpponentsEffect(Player caster, ChosenSpellParams p) =>
@@ -227,20 +227,4 @@ public static class CrypticCommandFactory
     private static IEffect BuildDrawEffect(Player caster) =>
         new Effect("Cryptic Command — draw a card", async ctx =>
             await Fx.DrawCardsAsync(caster, 1, ctx).ConfigureAwait(false));
-
-    private static void ReturnToOwnersHand(ICard card)
-    {
-        var owner = card.Owner;
-        if (owner != null)
-        {
-            if (card.Zone == ZoneType.Battlefield)
-                owner.Zones.Battlefield.RemoveCard(card);
-            else if (card.Zone == ZoneType.Graveyard)
-                owner.Zones.Graveyard.RemoveCard(card);
-            else if (card.Zone == ZoneType.Exile)
-                owner.Zones.Exile.RemoveCard(card);
-            owner.Zones.Hand.AddCard(card);
-        }
-        card.SetZone(ZoneType.Hand);
-    }
 }

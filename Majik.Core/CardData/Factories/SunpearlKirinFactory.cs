@@ -118,9 +118,9 @@ public static class SunpearlKirinFactory
                 min: 0, max: 1),
             BotIntent.Bounce);
 
-        var etbEffect = Effect.WithContext(
+        var etbEffect = new Effect(
             $"{CardName} — return up to one other target nonland permanent you control to its owner's hand; if it was a token, draw a card",
-            rc => ResolveBounceTrigger(etbTrigger, abilitySource, rc.You(abilitySource), ResolvingGame.Zones(rc, zones)));
+            async rc => await ResolveBounceTriggerAsync(etbTrigger, abilitySource, rc.You(abilitySource), ResolvingGame.Zones(rc, zones), rc).ConfigureAwait(false));
 
         etbTrigger = new TriggeredAbility(
             source: card,
@@ -138,11 +138,11 @@ public static class SunpearlKirinFactory
 
     // --- Bounce resolve (CR 608.2b / 701.20 / 603.10) --------------------
 
-    private static void ResolveBounceTrigger(
+    private static async ValueTask ResolveBounceTriggerAsync(
         TriggeredAbility? etbTrigger,
         Permanent card,
         Player owner,
-        ZoneService? zones)
+        ZoneService? zones, ResolutionContext rc)
     {
         var target = ResolveLegalBounceTarget(etbTrigger, card, owner);
         if (target == null) return;
@@ -154,7 +154,7 @@ public static class SunpearlKirinFactory
 
         // CR 701.20 — return to its owner's hand. ZoneService-routed when
         // supplied so CardMovedEvent fires (LTB listeners / replacements).
-        Fx.BounceToHand(target, zones);
+        await Fx.BounceToHandAsync(target, rc, zones).ConfigureAwait(false);
 
         // "If it was a token, draw a card." — the Kirin's controller.
         if (wasToken)

@@ -96,11 +96,11 @@ public static class BontusLastReckoningFactory
 
         return new IEffect[]
         {
-            Effect.WithContext(
+            new Effect(
                 $"{CardName}: destroy all creatures; lands you control skip your next untap step.",
-                rc =>
+                async rc =>
                 {
-                    DestroyAllCreatures(allPlayers);
+                    await DestroyAllCreaturesAsync(allPlayers, rc).ConfigureAwait(false);
                     SkipLandsNextUntap(caster, ResolvingGame.EventBus(rc, eventBus));
                 }),
         };
@@ -110,10 +110,11 @@ public static class BontusLastReckoningFactory
     // Clause 1 — Destroy all creatures (CR 701.7, plain destroy)
     // -----------------------------------------------------------------------
 
-    private static void DestroyAllCreatures(IReadOnlyList<Player> allPlayers)
+    private static async ValueTask DestroyAllCreaturesAsync(IReadOnlyList<Player> allPlayers, ResolutionContext rc)
     {
         // Snapshot every battlefield up front — MoveToGraveyard mutates the
         // source zone in place.
+        var leaving = new List<ICard>();
         foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
         {
             if (pl == null) continue;
@@ -125,10 +126,10 @@ public static class BontusLastReckoningFactory
                 // CR 701.7 — plain Destroy. No "can't be regenerated" rider on
                 // Bontu's, so regeneration (CR 701.15) and indestructible
                 // (CR 702.12) both apply.
-                OracleSpellBinder.MoveToGraveyard(
-                    c, Majik.Core.Zones.ZoneMoveReason.Destroy);
+                leaving.Add(c);
             }
         }
+        await OracleSpellBinder.MoveToGraveyardAsync(leaving, Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 
     // -----------------------------------------------------------------------

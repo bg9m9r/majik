@@ -350,6 +350,30 @@ public class PrintedAlternativeCostTests
         ((Permanent)card).EffectiveAbilities.OfType<Majik.Core.Abilities.IManaAbility>();
 
     [Fact]
+    public void SnuffOutAndTheManaForTrinisphereMustLeaveEnoughLifeForBothCosts()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        game.SetTurn(payer);
+        game.Enter(game.Bob, "Trinisphere");
+        game.Place(game.Bob, "Grizzly Bears");
+        game.Place(payer, "Swamp");
+        game.Place(payer, "Forest");
+        var islet = (Permanent)game.Place(payer, "Fiery Islet");
+        var spell = game.Place(payer, "Snuff Out", ZoneType.Hand);
+        var alternative = PrintedAlternativeCost.For(((Card)spell).PrintedAlternativeCost!);
+        string? Refusal() => new Majik.Core.Game.Offering.OfferDryRun(game.Context(), game.Services.Effects)
+            .WhyNotCast(spell, alternative, null);
+
+        payer.SetLifeTotal(4);
+        Refusal().Should().NotBeNull();
+        payer.LifeTotal.Should().Be(4);
+        islet.IsTapped.Should().BeFalse();
+        payer.SetLifeTotal(5);
+        Refusal().Should().BeNull();
+    }
+
+    [Fact]
     public void TheCastsSpend_WithholdsWhatItsOtherCostsUse_ByOneRule()
     {
         using var game = new TestGame();
@@ -371,7 +395,7 @@ public class PrintedAlternativeCostTests
         ManaAbilitiesOf(treasure).Should().OnlyContain(a => taken.Withholds(a),
             "a Treasure sacrificed for mana could not be sacrificed to the cost");
         ManaAbilitiesOf(tower).Where(a => a.CostSacrificesOrDiscards).Should().NotBeEmpty()
-            .And.OnlyContain(a => taken.Withholds(a), "the Tower could sacrifice what the cost takes");
+            .And.OnlyContain(a => !taken.Withholds(a), "the Tower can sacrifice the creature the cost leaves");
 
         // Tapped by a cost (convoke, improvise): the same rule.
         var tapped = spend.Withholding(new ICard[] { bears, treasure });

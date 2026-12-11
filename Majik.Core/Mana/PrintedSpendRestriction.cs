@@ -76,7 +76,7 @@ public static class PrintedSpendRestriction
         if (!body.StartsWith("to ", StringComparison.OrdinalIgnoreCase)) return null;
         body = body[3..].Trim();
 
-        var spellTests = new List<Func<ICard, bool>>();
+        var spellTests = new List<Func<Majik.Core.Spells.ISpell, bool>>();
         var abilityTests = new List<Func<ICard?, bool>>();
         var description = new List<string>();
         foreach (var clause in ClauseSplit.Split(body))
@@ -111,7 +111,7 @@ public static class PrintedSpendRestriction
         var abilities = abilityTests.ToArray();
         var restriction = new SpendRestriction(
             string.Join(" or ", description),
-            spell => spells.Any(t => t(spell.Card)),
+            spell => spells.Any(t => t(spell)),
             abilities.Length == 0 ? null : ctx => abilities.Any(t => t(ctx.AbilitySource)));
         return new Printed(restriction, m.Groups["uncounterable"].Success);
     }
@@ -143,34 +143,34 @@ public static class PrintedSpendRestriction
     // "a creature spell of the chosen type", "creature spells with mana value 4
     // or greater or creature spells with {X} in their mana costs", "an instant
     // or sorcery spell", "colorless Eldrazi spells".
-    private static List<Func<ICard, bool>>? SpellAlternatives(string phrase, ICard source)
+    private static List<Func<Majik.Core.Spells.ISpell, bool>>? SpellAlternatives(string phrase, ICard source)
     {
         // "N or greater" is one qualifier, not two alternatives.
         phrase = ManaValueAtLeast.Replace(phrase, " with mana value ${n}+");
         var parts = AlternativeSplit.Split(phrase).Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
-        var result = new List<Func<ICard, bool>>();
+        var result = new List<Func<Majik.Core.Spells.ISpell, bool>>();
         var anyQualifier = false;
         var anyBare = false;
         foreach (var part in parts)
         {
-            var tests = new List<Func<ICard, bool>>();
+            var tests = new List<Func<Majik.Core.Spells.ISpell, bool>>();
             var words = part;
             if (Regex.Match(words, @"\s+with\s+mana\s+value\s+(?<n>\d+)\+", RegexOptions.IgnoreCase) is { Success: true } mv)
             {
                 var n = int.Parse(mv.Groups["n"].Value, System.Globalization.CultureInfo.InvariantCulture);
-                tests.Add(card => Majik.Core.Rules.SpellManaValue.Of(card) >= n); // CR 202.3
+                tests.Add(spell => Majik.Core.Rules.SpellManaValue.Of(spell) >= n); // CR 202.3
                 words = words.Remove(mv.Index, mv.Length);
                 anyQualifier = true;
             }
             if (WithX.Match(words) is { Success: true } x)
             {
-                tests.Add(card => ManaCost.Parse(card.ManaCost).HasX); // CR 107.3
+                tests.Add(spell => ManaCost.Parse(spell.Card.ManaCost).HasX); // CR 107.3
                 words = words.Remove(x.Index, x.Length);
                 anyQualifier = true;
             }
             if (OfTheChosenType.Match(words) is { Success: true } chosen)
             {
-                tests.Add(card => IsOfChosenType(card, source));
+                tests.Add(spell => IsOfChosenType(spell.Card, source));
                 words = words.Remove(chosen.Index, chosen.Length);
                 anyQualifier = true;
             }
@@ -183,7 +183,7 @@ public static class PrintedSpendRestriction
             foreach (var token in tokens)
             {
                 if (Characteristic(token) is not { } test) return null;
-                tests.Add(test);
+                tests.Add(spell => test(spell.Card));
             }
             result.Add(card => tests.All(t => t(card)));
         }

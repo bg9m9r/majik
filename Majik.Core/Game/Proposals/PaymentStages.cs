@@ -65,13 +65,16 @@ internal abstract class PayCostsStage<TProposal, TContext> : IStage<TProposal, T
 {
     public string Rule => "601.2h";
 
-    public Task<TProposal> RunAsync(TProposal proposal, TContext context, CancellationToken ct)
+    public async Task<TProposal> RunAsync(TProposal proposal, TContext context, CancellationToken ct)
     {
-        var receipt = Majik.Core.Payments.Payment.PayActivated(
-            proposal.ToPay!, proposal.Plan, proposal.Context!, proposal.Mana!);
+        var before = PaidCosts.Remember(proposal.ToPay!, proposal.Plan, proposal.Context!);
+        if (before is not null) context.Journal.Record(before.Undo);
+        var receipt = await Majik.Core.Payments.Payment.PayActivatedAsync(
+            proposal.ToPay!, proposal.Plan, proposal.Context!, proposal.Mana!, ct).ConfigureAwait(false);
         if (!receipt.Paid) throw new InvalidOperationException(receipt.Failure);
+        before?.Paid();
         Paid(proposal, receipt);
-        return Task.FromResult(proposal);
+        return proposal;
     }
 
     /// <summary>What the object being proposed keeps of its payment.</summary>

@@ -27,9 +27,8 @@ namespace Majik.Core.CardData.Factories;
 ///   <see cref="SpellCastFlow"/>. Bot discovery via
 ///   <see cref="Majik.Core.Players.Agents.DelveAltCostProbe"/>.
 /// - <b>Variable X</b>: <see cref="SpellDefinition.HasVariableX"/> is true
-///   so <see cref="SpellCastFlow"/> prompts for an X choice and stamps it
-///   onto the card via <see cref="Card.SetPendingCastX"/>. The chosen X
-///   also flows into <see cref="ChosenSpellParams.X"/>.
+///   so <see cref="SpellCastFlow"/> prompts for an X choice, which the
+///   effect reads from <see cref="ChosenSpellParams.X"/>.
 /// - <b>Counter unless pay {X}</b>: mirrors the Mana Leak / Mystical Dispute
 ///   shape, with the pay-cost generic side equal to the chosen X. At
 ///   resolution the target spell's controller is auto-prompted for {X};
@@ -51,7 +50,7 @@ public static class LogicKnotFactory
 
     /// <summary>
     /// Printed mana cost. The {X} is collected at cast time and contributes
-    /// to MV via <see cref="Card.PendingCastX"/> / <see cref="ChosenSpellParams.X"/>.
+    /// to MV via cast X / <see cref="ChosenSpellParams.X"/>.
     /// </summary>
     public const string PrintedManaCost = "{X}{U}{U}";
 
@@ -69,7 +68,7 @@ public static class LogicKnotFactory
     /// Build the "counter target spell unless its controller pays {X}"
     /// SpellDefinition. X is read from <see cref="ChosenSpellParams.X"/>
     /// (preferred) and falls back to the card's
-    /// <see cref="Card.PendingCastX"/> for paths that hand-build the
+    /// cast X for paths that hand-build the
     /// params without the X field set.
     /// </summary>
     /// <param name="targetResolver">Resolves the raw target token chosen
@@ -94,8 +93,7 @@ public static class LogicKnotFactory
                 var raw = p.Targets[0][0];
                 var resolved = targetResolver(raw);
                 // CR 107.3 — X in costs equals the value the caster
-                // chose. Read from ChosenSpellParams.X; fall back to
-                // the card's PendingCastX stamp for hand-built params.
+                // chose. Read from ChosenSpellParams.X.
                 var xChoice = p.X ?? 0;
                 return new IEffect[]
                 {
@@ -104,11 +102,6 @@ public static class LogicKnotFactory
                         if (stack == null || resolved is not ISpell spell) return;
 
                         var x = xChoice;
-                        if (x == 0 && spell.Card is Card concrete
-                            && ObjectViews.Of(concrete, (spell as Majik.Core.Spells.Spell)?.SourceObject).Cast.PendingCastX is { } stamped)
-                        {
-                            x = stamped;
-                        }
 
                         var unlessCost = ManaCost.Zero.AddGenericCost(x);
 

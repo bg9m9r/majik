@@ -181,7 +181,7 @@ public static class EachPlayer
             (player, _) => SacrificeDecision(
                 rc, player, SacrificeChoice.Eligible(player, kind).Cast<ICard>().ToList(), prompt),
             through).ConfigureAwait(false);
-        return Sacrifice(rc, chosen, eventBus);
+        return await SacrificeAsync(rc, chosen).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -189,22 +189,18 @@ public static class EachPlayer
     /// (<see cref="SacrificeDecision"/>) together: every choice was made
     /// before any permanent leaves. Returns what was sacrificed, by whom.
     /// </summary>
-    public static IReadOnlyList<Answered<Permanent>> Sacrifice(
-        ResolutionContext rc, IEnumerable<Answered<ICard?>> chosen, IEventBus? eventBus = null)
+    public static async Task<IReadOnlyList<Answered<Permanent>>> SacrificeAsync(
+        ResolutionContext rc, IEnumerable<Answered<ICard?>> chosen)
     {
         ArgumentNullException.ThrowIfNull(rc);
         ArgumentNullException.ThrowIfNull(chosen);
-        var bus = ResolvingGame.EventBus(rc, eventBus);
         var sacrificed = new List<Answered<Permanent>>();
-        // CR 101.4, 603.10a — the chosen permanents are sacrificed at the same time (#5293).
-        using var together = ZoneService.SimultaneouslyIn(rc.Controller);
         foreach (var (player, pick) in chosen)
-        {
-            if (pick is not Permanent permanent || permanent.Zone != ZoneType.Battlefield) continue;
-            if (bus is null) Fx.Sacrifice(permanent);
-            else Fx.Sacrifice(permanent);
-            sacrificed.Add(new Answered<Permanent>(player, permanent));
-        }
+            if (pick is Permanent { Zone: ZoneType.Battlefield } permanent)
+                sacrificed.Add(new Answered<Permanent>(player, permanent));
+        // CR 101.4, 603.10a — the chosen permanents are sacrificed at the same time (#5293).
+        await Fx.MoveToGraveyardAsync(
+            sacrificed.Select(s => (ICard)s.Answer).ToList(), ZoneMoveReason.Sacrifice, rc).ConfigureAwait(false);
         return sacrificed;
     }
 

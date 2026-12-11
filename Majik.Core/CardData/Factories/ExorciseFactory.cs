@@ -127,7 +127,7 @@ public static class ExorciseFactory
                 {
                     Fx.Inline(
                         "Exorcise — exile target artifact, enchantment, or creature with power 4 or greater",
-                        () =>
+                        async rc =>
                         {
                             if (resolved is not Permanent target) return;
 
@@ -140,7 +140,7 @@ public static class ExorciseFactory
 
                             // CR 701.20 — exile (not "destroy"); Indestructible
                             // does not protect against exile.
-                            Fx.MoveToExile(target);
+                            await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
                         }),
                 };
             });

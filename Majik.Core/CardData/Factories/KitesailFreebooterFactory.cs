@@ -154,7 +154,7 @@ public static class KitesailFreebooterFactory
                 if (pick == null) return; // no matching card → no exile.
 
                 // CR 701.21 — exile from hand until Kitesail Freebooter leaves.
-                until.Exile(etbTrigger, pick);
+                await until.ExileAsync(ctx, pick, etbTrigger).ConfigureAwait(false);
             });
 
         etbTrigger = new TriggeredAbility(

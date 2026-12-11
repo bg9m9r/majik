@@ -7,6 +7,7 @@ using Majik.Core.Effects;
 using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.Players.Agents;
+using Majik.Core.Primitives;
 using Majik.Core.Rules;
 using Majik.Core.Zones;
 using Majik.Core.Targeting;
@@ -228,17 +229,14 @@ public static class HopeOfGhirapurFactory
         // ----------------------------------------------------------------
         ActivatedAbility? sacAbility = null;
 
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName}: sacrifice self, target damaged player can't cast noncreature spells until your next turn",
-            rc =>
+            async rc =>
             {
                 // ---- Sacrifice self (CR 701.16) ----
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
-                    owner.Zones.Battlefield.RemoveCard(abilitySource);
-                    var sacOwner = abilitySource.Owner ?? owner;
-                    sacOwner.Zones.Graveyard.AddCard(abilitySource);
-                    abilitySource.SetZone(ZoneType.Graveyard);
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // ---- Register the per-player noncreature restriction ----

@@ -139,7 +139,7 @@ public static class VraskasContemptFactory
                 {
                     new Effect(
                         $"{CardName}: exile target creature or planeswalker, gain {LifeGain} life",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check of
                             // the exile target. Illegal target → skip the
@@ -153,7 +153,7 @@ public static class VraskasContemptFactory
                                 // CR 701.21 — Exile. Not a destroy, so
                                 // indestructible (CR 702.12) / regeneration
                                 // (CR 701.15) don't protect the target.
-                                OracleSpellBinder.MoveToExile(target);
+                                await OracleSpellBinder.MoveToExileAsync(target, rc).ConfigureAwait(false);
                             }
 
                             // CR 119.3 — the caster gains 2 life. Untargeted

@@ -533,6 +533,41 @@ public sealed class TurnState
         }
     }
 
+    /// <summary>CR 732.1 — the action returned makes this turn's counts what they are now.</summary>
+    internal Action RememberForReversal()
+    {
+        var (died, left) = (CreaturesDiedThisTurn, PermanentsLeftBattlefieldThisTurn);
+        var restore = new List<Action>();
+        Keep(_creaturesDiedByController);
+        Keep(_permanentsLeftByController);
+        Keep(_cardsDrawnByPlayer);
+        Keep(_landsEnteredByController);
+        Keep(_cyclesByPlayer);
+        Keep(_discardsByPlayer);
+        var entered = _permanentsEnteredThisTurn.ToArray();
+        var buried = _permanentsToGraveyardByController.ToDictionary(seat => seat.Key, seat => new HashSet<ICard>(seat.Value));
+        return () =>
+        {
+            (CreaturesDiedThisTurn, PermanentsLeftBattlefieldThisTurn) = (died, left);
+            foreach (var each in restore) each();
+            _permanentsEnteredThisTurn.Clear();
+            _permanentsEnteredThisTurn.UnionWith(entered);
+            _permanentsToGraveyardByController.Clear();
+            foreach (var (seat, cards) in buried) _permanentsToGraveyardByController[seat] = cards;
+        };
+
+        void Keep(Dictionary<Guid, int> counts)
+        {
+            if (counts.Count == 0) { restore.Add(counts.Clear); return; }
+            var was = counts.ToArray();
+            restore.Add(() =>
+            {
+                counts.Clear();
+                foreach (var (seat, count) in was) counts[seat] = count;
+            });
+        }
+    }
+
     /// <summary>
     /// Reset all counters at the start of each turn (called by
     /// <see cref="TurnDriver"/> before the untap step).

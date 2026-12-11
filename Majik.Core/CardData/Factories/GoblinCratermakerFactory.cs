@@ -116,9 +116,9 @@ public static class GoblinCratermakerFactory
         // Mode A — {1}, Sac: ~ deals 2 damage to target creature.
         // ----------------------------------------------------------------
         ActivatedAbility? damageAbility = null;
-        var damageEffect = Effect.WithContext(
+        var damageEffect = new Effect(
             $"{CardName} — Mode A: 2 damage to target creature + sac self",
-            rc =>
+            async rc =>
             {
                 if (damageAbility != null
                     && damageAbility.ChosenTargets.Count > 0
@@ -129,7 +129,7 @@ public static class GoblinCratermakerFactory
                     Fx.DealDamage(target, DamageAmount);
                 }
 
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(rc, eventBus), rc).ConfigureAwait(false);
             });
 
         damageAbility = new ActivatedAbility(
@@ -155,9 +155,9 @@ public static class GoblinCratermakerFactory
         // standard Destroy reason.
         // ----------------------------------------------------------------
         ActivatedAbility? destroyAbility = null;
-        var destroyEffect = Effect.WithContext(
+        var destroyEffect = new Effect(
             $"{CardName} — Mode B: destroy target colorless nonland permanent + sac self",
-            ctx =>
+            async ctx =>
             {
                 if (destroyAbility != null
                     && destroyAbility.ChosenTargets.Count > 0
@@ -165,10 +165,10 @@ public static class GoblinCratermakerFactory
                     && destroyAbility.ChosenTargets[0][0] is Permanent target
                     && IsLegalDestroyTarget(target))
                 {
-                    Fx.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                    await Fx.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
                 }
 
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
             });
 
         destroyAbility = new ActivatedAbility(
@@ -212,18 +212,16 @@ public static class GoblinCratermakerFactory
     /// activation path the cost already moved + published, so this no-ops
     /// (single publish either way). Null bus = bare owner-routed move.
     /// </summary>
-    private static void SacrificeSelf(Permanent cratermaker, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent cratermaker, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (cratermaker.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(cratermaker);
+            await Fx.SacrificeAsync(cratermaker, rc).ConfigureAwait(false);
             return;
         }
 
-        owner.Zones.Battlefield.RemoveCard(cratermaker);
-        owner.Zones.Graveyard.AddCard(cratermaker);
-        cratermaker.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(cratermaker, rc).ConfigureAwait(false);
     }
 }

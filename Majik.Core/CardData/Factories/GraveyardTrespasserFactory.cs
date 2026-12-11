@@ -159,12 +159,11 @@ public static class GraveyardTrespasserFactory
                 + (perCreatureDrain
                     ? "for each creature card exiled, each opponent loses 1 / you gain 1"
                     : "if a creature card was exiled, each opponent loses 1 / you gain 1"),
-                ctx =>
+                async ctx =>
                 {
                     // The players are those of the game the ability resolves in
                     // (#4812): a deck-built card is given none at build.
-                    ResolveExileAndDrain(abilitySource, owner, ctx.Game?.AllPlayers ?? players, maxCards, perCreatureDrain);
-                    return ValueTask.CompletedTask;
+                    await ResolveExileAndDrainAsync(abilitySource, owner, ctx.Game?.AllPlayers ?? players, maxCards, perCreatureDrain, ctx).ConfigureAwait(false);
                 });
 
         void AttachPair(string face, int maxCards, bool perCreatureDrain, Action<IAbility> attach)
@@ -203,12 +202,12 @@ public static class GraveyardTrespasserFactory
     /// deterministic target pick — prefers creature cards in any graveyard so
     /// the rider is meaningful.
     /// </summary>
-    private static void ResolveExileAndDrain(
+    private static async ValueTask ResolveExileAndDrainAsync(
         Permanent card,
         Player owner,
         IReadOnlyList<Player>? players,
         int maxCards,
-        bool perCreatureDrain)
+        bool perCreatureDrain, ResolutionContext rc)
     {
         // CR 113.7a, 603.6a — the ability resolves even if its source has left the battlefield.
 
@@ -228,10 +227,7 @@ public static class GraveyardTrespasserFactory
         var creatureCardsExiled = pool.Count(c => c.HasType(CardType.Creature));
 
         // CR 701.10 — exile the chosen cards from their graveyards.
-        foreach (var target in pool)
-        {
-            Fx.MoveToExile(target);
-        }
+        await Fx.MoveToExileAsync(pool.ToList<ICard>(), rc).ConfigureAwait(false);
 
         if (creatureCardsExiled == 0) return;
 

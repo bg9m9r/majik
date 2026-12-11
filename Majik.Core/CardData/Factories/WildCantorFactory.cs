@@ -90,31 +90,11 @@ public static class WildCantorFactory
                 source: cantor,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield,
-                additionalCostPayer: _ => SacrificeCantor(abilitySource),
+                canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield),
+                additionalCostPayer: _ => ManaAbilityCosts.SacrificeSource(abilitySource),
                 tapsAsCost: false) { CostSacrificesOrDiscards = true, CostSacrificesOnlyItsSource = true });
         }
 
         return cantor;
-    }
-
-    /// <summary>
-    /// CR 701.16 — sacrifice: the controller moves their permanent from the
-    /// battlefield to its owner's graveyard. Idempotent: if Wild Cantor has
-    /// already been moved (defensive — shouldn't happen given the
-    /// canActivateCheck gate) we no-op. Mirrors
-    /// <see cref="LotusPetalFactory"/>'s inline-cost closure.
-    /// </summary>
-    private static void SacrificeCantor(Permanent cantor)
-    {
-        if (cantor.Zone != ZoneType.Battlefield) return;
-
-        var controller = cantor.Controller;
-        var owner = cantor.Owner;
-        if (controller == null || owner == null) return;
-
-        controller.Zones.Battlefield.RemoveCard(cantor);
-        owner.Zones.Graveyard.AddCard(cantor);
-        cantor.SetZone(ZoneType.Graveyard);
     }
 }

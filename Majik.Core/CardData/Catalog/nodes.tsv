@@ -8136,7 +8136,6 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 4d0ad864a1e4	effect	The first <F> you cast during each of your turns costs {M} less to cast	unique	crude split	1	0	0	Momo, Friendly Flier	not started
 4d0fbc5393ce	filter	black or red creature you control	candidate:4d0fbc5393ce	crude split	2	0	0	Lava Zombie | Razing Snidd	not started
 4d1075b35d37	quantity	equal to the number of eon counters on it	unique	crude split	1	0	0	Out of the Tombs	not started
-4d165096ea00	effect	Sacrifice after III.)	unique	crude split	1	0	0	Those Old Scientists	not started
 4d1a39e95d15	effect	Put a +N/+N counter on each Soldier you control	unique	crude split	1	0	0	Valiant Veteran	not started
 4d1b66404a6e	trigger	Whenever you cast a <F> other than your first <F> each turn	unique	crude split	1	0	0	Arcbound Tracker	not started
 4d1bbf32ffe2	effect	<F> costs {X} less to cast, where X is the greatest number of <F>	unique	crude split	1	0	0	Cavern-Hoard Dragon	not started
@@ -14718,7 +14717,6 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 8d43f31c41ca	effect	You may move a loyalty counter from this <F> onto that <F>	unique	crude split	1	0	0	Gatewatch Beacon	not started
 8d43f814e294	condition	damage from a <F> source is prevented this way	unique	crude split	1	0	0	Comeuppance	not started
 8d45aa413a43	effect	Zombies you control get +N/+N <DUR>	candidate:8d45aa413a43	crude split	2	0	0	In Oketra's Name | Temmet, Naktamun's Will	not started
-8d46939889ac	effect	Step, add a lore counter	unique	crude split	1	0	0	Those Old Scientists	not started
 8d49ca436386	effect	You may copy the other	unique	crude split	1	0	0	Spellweaver Helix	not started
 8d4af4d6c7dc	effect	You may put a power and toughness sticker on a <F>	unique	crude split	1	0	0	Lineprancers	not started
 8d4b8d00f9c2	effect	Chandra deals X damage to each of up to N targets	unique	crude split	1	0	0	Chandra, Hope's Beacon	not started
@@ -16606,7 +16604,6 @@ node id	kind	reading	family	source	cards	record cards	completes	examples	status
 9f9d31f965b0	quantity	for each velocity counter on this <F>	unique	crude split	1	0	0	Tornado	not started
 9f9eeff9de96	effect	You may sacrifice a <F> rather than pay this <F>'s mana cost	candidate:9f9eeff9de96	crude split	5	3	0	Flare of Cultivation | Flare of Denial | Flare of Duplication	implemented
 9fa3a4a3c931	effect	Switch target <F>'s power and toughness <DUR>	candidate:9fa3a4a3c931	crude split	9	0	9	About Face | Crookclaw Transmuter | Dwarven Thaumaturgist	not started
-9faa8138f8b1	effect	(As this Saga enters and after your draw	unique	crude split	1	0	0	Those Old Scientists	not started
 9faaa3022da1	effect	You may return it to your hand	candidate:9faaa3022da1	crude split	2	0	0	Infesting Radroach | Zodiac Dragon	not started
 9fab561257f7	effect	<F> may put an <F> from their hand onto the battlefield	candidate:9fab561257f7	crude split	3	1	3	Braids, Conjurer Adept | Metamorphose | Show and Tell	implemented
 9facaf82c725	trigger	Whenever you claim the prize of an Attraction	unique	crude split	1	0	0	The Most Dangerous Gamer	not started
@@ -18514,7 +18511,7 @@ b2208a8475e8	effect	If <COND>, look at that <F>'s hand and you may cast a <F> fr
 b226fd0a5ded	filter	colorless equipment artifact token named neuroflux heirloom with "equipped creature gets +n/+n" and equip {m}	unique	crude split	1	0	0	Gwyndala, the Progeny	not started
 b2284473c487	effect	Search your library for a <F> with mana value X or less, where X is N plus the sacrificed <F>'s mana value	unique	crude split	1	1	0	Eldritch Evolution	implemented
 b2291cbbc7ec	condition	you control a commander	candidate:b2291cbbc7ec	crude split	7	0	3	Biowaste Blob | Deadly Rollick | Deflecting Swat	not started
-b22c63407359	effect	If <COND>, add {C}	candidate:b22c63407359	crude split	2	0	0	Channel | Yavimaya Bloomsage // Channel	not started
+b22c63407359	effect	If <COND>, add {C}	candidate:b22c63407359	crude split	2	1	0	Channel | Yavimaya Bloomsage // Channel	implemented
 b22e2485e4ba	trigger	Whenever you attack	candidate:b22e2485e4ba	crude split	100	9	27	Adeline, Resplendent Cathar | Alora, Merry Thief | Apothecary White	implemented
 b22e30884ae5	effect	Then destroy each <F> that was dealt damage <DUR>	unique	crude split	1	0	0	Swift Demise	not started
 b235584e45b7	effect	{M} — Destroy any number of target <F> with different controllers	unique	crude split	1	0	0	Cloud's Limit Break	not started
@@ -22588,7 +22585,7 @@ d8da8b80dde7	quantity	for each <F> in your hand <DUR>	unique	crude split	1	0	0	R
 d8dd7cab466a	effect	If <COND>, you may play the exiled <F> without paying its mana cost	unique	crude split	1	0	0	Widespread Thieving	not started
 d8ddfbc04570	filter	creature or enchantment you control	candidate:d8ddfbc04570	crude split	2	1	0	Heliod, Sun-Crowned | Rite of Harmony	implemented
 d8df9971f696	filter	blue and black zombie rogue creature token	candidate:d8df9971f696	crude split	3	0	1	Geralf, the Fleshwright | Outlaw Stitcher | Rictus Robber	not started
-d8e0c9e5fcdd	condition	you do	candidate:d8e0c9e5fcdd	crude split	1070	66	340	Aang's Iceberg | Abandon Attachments | Abomination of Gudul	implemented
+d8e0c9e5fcdd	condition	you do	candidate:d8e0c9e5fcdd	crude split	1070	67	340	Aang's Iceberg | Abandon Attachments | Abomination of Gudul	implemented
 d8e2b887a565	trigger	When you sacrifice this <F>	candidate:d8e2b887a565	crude split	8	1	5	Biolume Egg // Biolume Serpent | Daemogoth Woe-Eater | Disturbing Mirth	implemented
 d8e39733dd85	effect	If <COND>, choose a color before the game begins	candidate:d8e39733dd85	crude split	3	0	2	Clara Oswald | Faceless One | The Prismatic Piper	not started
 d8e3c08f289f	effect	Otherwise, it gains <KW> <DUR>	unique	crude split	1	0	0	Stolen Vitality	not started
@@ -25242,7 +25239,7 @@ f20ce0167351	effect	Activate only if a <F> died under your control <DUR>	unique	
 f20d4108a061	effect	N target <F> exchange life totals	candidate:f20d4108a061	crude split	2	0	0	Profane Transfusion | Soul Conduit	not started
 f21409e6e00d	effect	If <COND>, return a <F> exiled with this <F> to the battlefield	unique	crude split	1	0	0	Purgatory	not started
 f2150a7b6c40	effect	Other Humans you control get +N/+N <QTY>	unique	crude split	1	0	0	Kyler, Sigardian Emissary	not started
-f2179b9991f1	effect	Until end of turn, any time you could activate a mana ability, you may pay N life	candidate:f2179b9991f1	crude split	2	0	0	Channel | Yavimaya Bloomsage // Channel	not started
+f2179b9991f1	effect	Until end of turn, any time you could activate a mana ability, you may pay N life	candidate:f2179b9991f1	crude split	2	1	0	Channel | Yavimaya Bloomsage // Channel	implemented
 f2227d88cf0c	effect	You have <KW> of your <F>	unique	crude split	1	0	0	Absolute Virtue	not started
 f222aea089d9	condition	defending <F> controls an <F> or an <F>	unique	crude split	1	0	0	Godhunter Octopus	not started
 f22629edd86d	trigger	Whenever another <F> is put into a graveyard from the battlefield	candidate:f22629edd86d	crude split	9	1	6	Charforger | Forgehammer Centurion | Magnetic Mine	implemented

@@ -128,7 +128,7 @@ public static class BoneShardsFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature or planeswalker",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality check.
                             // Target must still be a creature or
@@ -146,7 +146,7 @@ public static class BoneShardsFactory
                             // (CR 702.12) cancels; active regeneration
                             // shield (CR 701.15) IS consumed (printed
                             // text does not say "can't be regenerated").
-                            OracleSpellBinder.MoveToGraveyard(permanent, ZoneMoveReason.Destroy);
+                            await OracleSpellBinder.MoveToGraveyardAsync(permanent, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             },

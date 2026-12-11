@@ -183,6 +183,44 @@ public sealed class UncalledOverloadGuardTests
         Check(found, FactoriesFile, line => line, (_, _) => false);
     }
 
+    private const string ValueInputsFile = "Majik.Core.Tests/CardData/factory-value-inputs.tsv";
+
+    private static readonly HashSet<string> ServiceTypes = new(StringComparer.Ordinal)
+    {
+        "ContinuousEffectsService", "ReplacementBus", "TriggerManager", "IEventBus", "EventBus",
+        "ZoneService", "Stack", "TurnManager", "GameRandom", "LandDropTracker", "GameServices",
+    };
+
+    [Fact]
+    public void FactoryValueInputsOnlyShrink()
+    {
+        var actual = UncalledOverloadScan.Factories()
+            .SelectMany(factory => factory.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                .Where(m => m.Name == "Create" && typeof(ICard).IsAssignableFrom(m.ReturnType))
+                .Select(m => m.GetParameters())
+                .Where(ps => ps is [var owner, _, ..] && owner.ParameterType == typeof(Player))
+                .SelectMany(ps => ps.Skip(1))
+                .Where(p => !ServiceTypes.Contains(p.ParameterType.Name) && p.ParameterType != typeof(string[])
+                    && !(p.Position == 1 && p.ParameterType == typeof(string)))
+                .SelectMany(p => factory.GetCustomAttributes<CardNameAttribute>().Select(a => (a.Name, p.Name!))))
+            .ToHashSet();
+
+        var rows = Ratchet.Rows(Ratchet.Working.Read(ValueInputsFile)).ToList();
+        rows.Should().OnlyContain(r => r.Length == 3 && !string.IsNullOrWhiteSpace(r[2]));
+        var allowed = rows.Select(r => (r[0], r[1])).ToHashSet();
+        actual.Should().BeEquivalentTo(allowed, "every value an overload takes is accounted for by name and parameter");
+        rows.Count.Should().Be(allowed.Count, "each exception is unique");
+        actual.Should().NotContain(row => row.Item2 == "xValueProvider"
+            || row.Item2 == "treasureXValueProvider" || row.Item2 == "attackerLookup");
+
+        // The initial inventory is established by #4100. Once it is on main,
+        // the comparison rejects new rows even if the count falls overall.
+        if (Ratchet.Base?.Read(ValueInputsFile) is { } baseline)
+        {
+            allowed.Should().BeSubsetOf(Ratchet.Rows(baseline).Select(r => (r[0], r[1])));
+        }
+    }
+
     private static bool HasParameterNoGamePasses(Type factory)
     {
         var creates = factory.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)

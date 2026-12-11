@@ -124,9 +124,9 @@ public static class VampireHexmageFactory
         // counter type to zero (CR 122.5 — "remove all counters").
         // ----------------------------------------------------------------
         ActivatedAbility? removeAbility = null;
-        var removeEffect = Effect.WithContext(
+        var removeEffect = new Effect(
             $"{CardName}: sacrifice self + remove all counters from target permanent",
-            rc =>
+            async rc =>
             {
                 var eventBusInPlay = ResolvingGame.EventBus(rc, eventBus);
                 // Sacrifice payment — battlefield → owner's graveyard.
@@ -136,8 +136,7 @@ public static class VampireHexmageFactory
                 if (abilitySource.Zone == ZoneType.Battlefield)
                 {
                     var controller = abilitySource.Controller ?? owner;
-                    if (eventBusInPlay != null) Primitives.Fx.Sacrifice(abilitySource);
-                    else Primitives.Fx.Sacrifice(abilitySource);
+                    await Primitives.Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 if (removeAbility == null) return;

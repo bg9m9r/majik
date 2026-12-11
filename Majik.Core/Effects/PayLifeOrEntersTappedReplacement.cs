@@ -31,6 +31,7 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
         _life = life;
     }
 
+    public ICard EntryAbilitySource => _land;
     public bool OneShot => false;
     public object? Tag => this;
 
@@ -65,7 +66,8 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
     {
         var controller = intent.Controller ?? _land.Owner;
         // CR 119.4 — a player can pay life only up to their life total.
-        if (controller is null || !Majik.Core.Rules.LifePayment.CanPay(controller, _life)) return intent with { EntersTapped = true };
+        if (controller is null || !(ctx.EntryBatch?.CanPayLife(controller, _life)
+            ?? Majik.Core.Rules.LifePayment.CanPay(controller, _life))) return intent with { EntersTapped = true };
 
         var decisions = ctx.DecisionsOf(controller);
         if (decisions is null) return intent with { EntersTapped = true };
@@ -81,7 +83,7 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
         {
             throw;
         }
-        catch
+        catch when (!ctx.IsAwaitedEntry)
         {
             // An agent fault declines the optional payment.
             return intent with { EntersTapped = true };
@@ -90,7 +92,8 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
         if (!pay) return intent with { EntersTapped = true };
 
         // CR 118.8 / 119.4 — the life is paid.
-        Majik.Core.Primitives.Fx.PayLife(controller, _life);
+        if (ctx.EntryBatch is { } batch) batch.ReserveLife(controller, _life);
+        else Majik.Core.Primitives.Fx.PayLife(controller, _life);
         // Paying only avoids this land's own "enters tapped": an effect that
         // puts it onto the battlefield tapped, or another replacement, stands.
         return intent;

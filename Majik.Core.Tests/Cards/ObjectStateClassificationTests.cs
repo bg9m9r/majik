@@ -32,7 +32,7 @@ public class ObjectStateClassificationTests
     private static readonly string[] TheCard =
     [
         "Card.InstanceId", "Card.PrintedBuild", "Card._legacyPrint", "Card.Owner", "Card._controller", "Card.PrintedName",
-        "Card._abilities", "Card._abilitiesView", "Card._nextTriggerSlot", "Card._frontFaceAbilities", "Card._backFaceAbilities",
+        "Card._abilities", "Card._abilitiesView", "Card._nextTriggerSlot", "Card._frontFaceAbilities", "Card._backFaceAbilities", "Card._sectionAbilities",
         "Card._backFaceLoyaltyAbilities", "Card._pendingBehaviour", "Card._battlefieldRegistrations",
         "Card._cardTypes", "Card._cardTypesView", "Card._supertypes", "Card._supertypesView",
         "Card._subtypes", "Card._subtypesView", "Card._offBattlefieldTypes", "Card._offBattlefieldSubtypes",
@@ -132,7 +132,7 @@ public class ObjectStateClassificationTests
     // ---- PermanentState itself ------------------------------------------
 
     /// <summary>Written only on the record of an object that has left.</summary>
-    private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp", "GrantedTriggers"];
+    private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp", "LeftAtClassLevel", "GrantedTriggers"];
 
     /// <summary>Links and collections, checked by name below.</summary>
     private static readonly string[] Links = ["Host", "EnchantOnly", "PlayerHost", "Counters", "AttachmentList"];
@@ -151,7 +151,7 @@ public class ObjectStateClassificationTests
             var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
             object value = type == typeof(bool) ? property.Name != "HasSummoningSickness"
                 : type == typeof(int) ? 3
-                : type == typeof(Action) ? (Action)(() => { })
+                : type == typeof(List<Majik.Core.Primitives.DepartureHold>) ? new List<Majik.Core.Primitives.DepartureHold>()
                 : type == typeof(DateTime) ? DateTime.UnixEpoch
                 : type == typeof(Guid) ? Guid.NewGuid()
                 : type == typeof(IReadOnlyList<Majik.Core.Effects.GrantedTrigger>) ? new Majik.Core.Effects.GrantedTrigger[1]
@@ -419,14 +419,12 @@ public class ObjectStateClassificationTests
         var bear = Bear();
         bear.SetZone(ZoneType.Hand);
         bear.SetZone(ZoneType.Graveyard);
-        bear.SetPendingCastX(3);
         bear.GrantRuntimeFlashback(ManaCost.Parse("{1}"));
         bear.GrantRuntimeEscape(ManaCost.Parse("{1}"), 3);
         bear.SetWasCast(true);
 
         bear.SetZone(ZoneType.Hand);
 
-        bear.PendingCastX.Should().BeNull();
         bear.RuntimeFlashbackCost.Should().BeNull();
         bear.RuntimeEscapeCost.Should().BeNull();
         bear.WasCast.Should().BeFalse();
@@ -448,7 +446,6 @@ public class ObjectStateClassificationTests
 
         alice.Zones.Exile.RemoveCard(bear);
         bear.SetZone(ZoneType.Stack);
-        bear.SetPendingCastX(2);
         bear.SetWasKicked(true);
         bear.SetZone(ZoneType.Exile);
         alice.Zones.Exile.AddCard(bear);
@@ -457,7 +454,6 @@ public class ObjectStateClassificationTests
         bear.IsExiledFaceDown.Should().BeTrue();
         bear.FaceDownExileLookers.Should().Equal(alice);
         bear.RuntimeExileCastAllowedCaster.Should().BeSameAs(alice);
-        bear.PendingCastX.Should().BeNull();
         bear.WasKicked.Should().BeFalse();
         ObjectViews.Of(bear, null).Cast.WasKicked.Should().BeFalse("the attempt never happened");
     }

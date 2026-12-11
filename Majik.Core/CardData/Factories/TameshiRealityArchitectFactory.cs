@@ -357,9 +357,7 @@ public sealed class ReturnALandCost : ICost
         }
         else
         {
-            holder.Zones.Battlefield.RemoveCard(land);
-            owner.Zones.Hand.AddCard(land);
-            land.SetZone(ZoneType.Hand);
+            Fx.BounceToHand(land);
         }
     }
 }

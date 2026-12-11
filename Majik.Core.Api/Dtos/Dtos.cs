@@ -420,7 +420,11 @@ public sealed record StackObjectDto(
     // #4118 — a spell's card (CR 112.1, 601.2a): its characteristics on the
     // stack, as for any card. Null for an ability, and for a spell of a
     // face-down card to a player who may not look at it.
-    CardSnapshotDto? Card = null);
+    CardSnapshotDto? Card = null)
+{
+    /// <summary>The X announced for an activated or loyalty ability (CR 602.2b), if any.</summary>
+    public int? ChosenX { get; init; }
+}
 
 /// <summary>A reference to a chosen target. <see cref="Kind"/> is "Card"
 /// (<see cref="Id"/> = the card's InstanceId), "Player" (the player id) or

@@ -82,7 +82,7 @@ public static class SimianSpiritGuideFactory
             source: guide,
             controller: owner,
             manaGenerated: ManaCost.Parse("R"),
-            canActivateCheck: () => abilitySource.Zone == ZoneType.Hand,
+            canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Hand),
             additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Exiles it from your hand"), _ => ExileFromHand(abilitySource)),
             tapsAsCost: false));
 

@@ -203,9 +203,9 @@ public static class BerserkFactory
         // CR 603.7c / 400.7 — "that creature" is this object. The ability
         // resolves either way (it stops listening for the attack).
         var berserked = About.Watching(target);
-        var destroyEffect = Effect.WithContext(
+        var destroyEffect = new Effect(
             $"{CardName}: destroy {target.Name} at next end step if attacked",
-            rc =>
+            async rc =>
             {
                 // Unsubscribe so the listener doesn't outlive the spell.
                 ResolvingGame.EventBus(rc, bus).Unsubscribe(onAttack);
@@ -215,7 +215,7 @@ public static class BerserkFactory
                 // CR 701.7 — destroy. Indestructible (CR 702.12) +
                 // regeneration (CR 701.15) honoured by the
                 // Destroy-reason gate in MoveToGraveyard.
-                OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+                await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
             });
 
         var delayed = new DelayedTriggeredAbility(

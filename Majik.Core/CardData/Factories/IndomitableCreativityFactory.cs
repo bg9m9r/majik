@@ -127,9 +127,9 @@ public static class IndomitableCreativityFactory
             {
                 new Effect(
                     $"{CardName}: destroy X target artifacts/creatures + reveal-until-permanent per destroyed",
-                    () => Resolve(p.Targets.Count == 0
+                    async rc => await ResolveAsync(p.Targets.Count == 0
                         ? Array.Empty<object>()
-                        : p.Targets[0])),
+                        : p.Targets[0], rc).ConfigureAwait(false)),
             });
     }
 
@@ -142,38 +142,25 @@ public static class IndomitableCreativityFactory
     /// fizzled at the destroy step (CR 608.2b — illegal target → its
     /// share of the rider effect is skipped).
     /// </summary>
-    public static IndomitableCreativityResolution Resolve(IReadOnlyList<object> chosenTargets)
+    public static async ValueTask<IndomitableCreativityResolution> ResolveAsync(
+        IReadOnlyList<object> chosenTargets, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(chosenTargets);
 
         // Pass 1 — destroy each chosen target that's still a legal
         // (Artifact or Creature) permanent on the battlefield. Record
         // its controller for the reveal pass.
-        var destroyed = new List<Permanent>();
-        var controllers = new List<Player>();
-        foreach (var raw in chosenTargets)
-        {
-            if (raw is not Permanent perm) continue;
-            if (perm.Zone != ZoneType.Battlefield) continue;
-            if (!(perm.HasType(CardType.Artifact) || perm.HasType(CardType.Creature))) continue;
+        var chosen = chosenTargets.OfType<Permanent>()
+            .Where(perm => perm.Zone == ZoneType.Battlefield
+                && (perm.HasType(CardType.Artifact) || perm.HasType(CardType.Creature)) && perm.Controller != null)
+            .Select(perm => (Permanent: perm, Controller: perm.Controller!)).ToList();
 
-            var controllerSnapshot = perm.Controller;
-
-            // CR 701.7 — Destroy. Indestructible (CR 702.12) cancels;
-            // regeneration shield (CR 701.15) is consumed normally
-            // (no "can't be regenerated" rider on Creativity).
-            var preZone = perm.Zone;
-            Fx.MoveToGraveyard(perm, ZoneMoveReason.Destroy);
-
-            // Only count the destroy when the permanent actually left
-            // the battlefield (indestructible / regen → still on
-            // battlefield → no reveal trigger per "destroyed this way").
-            if (perm.Zone != ZoneType.Battlefield && controllerSnapshot != null)
-            {
-                destroyed.Add(perm);
-                controllers.Add(controllerSnapshot);
-            }
-        }
+        // CR 701.8 — they are destroyed together; indestructible (CR 702.12) and
+        // regeneration (CR 701.15) count. Only what left was "destroyed this way".
+        await Fx.MoveToGraveyardAsync(chosen.Select(c => c.Permanent).ToList(), ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
+        chosen.RemoveAll(c => c.Permanent.Zone == ZoneType.Battlefield);
+        var destroyed = chosen.Select(c => c.Permanent).ToList();
+        var controllers = chosen.Select(c => c.Controller).ToList();
 
         // Pass 2 — for each permanent that was actually destroyed, its
         // controller reveals until a nonland permanent card. CR 701.20a

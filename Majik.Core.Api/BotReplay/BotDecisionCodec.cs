@@ -25,7 +25,7 @@ namespace Majik.Core.Api.BotReplay;
 /// anything else throws <see cref="UnsupportedBotDecisionException"/> at
 /// encode time so a record is never silently wrong.</para>
 /// </summary>
-public static class BotDecisionCodec
+public static partial class BotDecisionCodec
 {
     private const string ExileCastAltCostType = "exile-cast";
     private const string MultikickerCostType = "multikicker";

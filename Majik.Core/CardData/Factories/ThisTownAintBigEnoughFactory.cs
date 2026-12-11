@@ -168,7 +168,7 @@ public static class ThisTownAintBigEnoughFactory
                 {
                     new Effect(
                         "This Town Ain't Big Enough — return up to two target nonland permanents to their owners' hands",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2c — resolve each chosen target
                             // independently; an illegal-at-resolution pick
@@ -176,13 +176,13 @@ public static class ThisTownAintBigEnoughFactory
                             // no-op without affecting the other target.
                             foreach (var raw in rawTargets)
                             {
-                                Resolve(raw, zoneService);
+                                await ResolveAsync(raw, zoneService, rc).ConfigureAwait(false);
                             }
                         }),
                 };
             });
 
-    private static void Resolve(object raw, ZoneService? zoneService)
+    private static async ValueTask ResolveAsync(object raw, ZoneService? zoneService, ResolutionContext rc)
     {
         // CR 608.2b — target must still be a permanent on the battlefield.
         if (raw is not Permanent target) return;
@@ -199,14 +199,11 @@ public static class ThisTownAintBigEnoughFactory
         // CR 701.10 — return to owner's hand.
         if (zoneService != null)
         {
-            zoneService.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+            await zoneService.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
         }
         else
         {
-            controller.Zones.Battlefield.RemoveCard(target);
-            targetOwner.Zones.Hand.AddCard(target);
-            target.SetZone(ZoneType.Hand);
-            target.SetController(targetOwner);
+            await Majik.Core.Primitives.Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
         }
     }
 }

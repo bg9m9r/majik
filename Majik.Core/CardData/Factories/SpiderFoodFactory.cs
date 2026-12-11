@@ -154,7 +154,7 @@ public static class SpiderFoodFactory
                 {
                     new Effect(
                         $"{CardName}: destroy up to one artifact/enchantment/flier; create a Food token",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check for
                             // the destroy half only. A missing/illegal target
@@ -166,9 +166,9 @@ public static class SpiderFoodFactory
                                 // CR 701.7 — Destroy. Indestructible (CR 702.12)
                                 // / regeneration (CR 701.15) honoured via the
                                 // Destroy-reason gate.
-                                OracleSpellBinder.MoveToGraveyard(
+                                await OracleSpellBinder.MoveToGraveyardAsync(
                                     target,
-                                    Majik.Core.Zones.ZoneMoveReason.Destroy);
+                                    Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                             }
 
                             // CR 111.10 — create one Food token for the caster.

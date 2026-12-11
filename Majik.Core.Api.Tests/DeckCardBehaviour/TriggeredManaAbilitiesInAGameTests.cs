@@ -28,6 +28,41 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 public sealed class TriggeredManaAbilitiesInAGameTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [Fact]
+    public async Task FloatTwoManaFromATappedPrismBeforeCasting()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Pentad Prism"], Hand: ["Mind Stone"]), new());
+        var prism = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Pentad Prism");
+        var stone = table.In(table.Alice, ZoneType.Hand, "Mind Stone");
+        var resolved = false;
+        await table.RunAsync(table.InMain(() =>
+        {
+            prism.Tap();
+            prism.Counters.Add(Majik.Core.Counters.CounterType.Charge, 2);
+            return new PassPriorityCommand();
+        }, () => new ActivateManaAbilityCommand(prism.InstanceId, "U"),
+            () => new ActivateManaAbilityCommand(prism.InstanceId, "B"),
+            () => { table.Alice.ManaPool.Total.Should().Be(2); return LiveTable.Cast(stone); },
+            () => { resolved = stone.Zone == ZoneType.Battlefield; return null; }));
+        table.Problems.Should().BeEmpty();
+        resolved.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task FloatTwoManaFromChannelBeforeCasting()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Forest", "Forest"], Hand: ["Channel", "Mind Stone"]), new());
+        var channel = table.In(table.Alice, ZoneType.Hand, "Channel");
+        var stone = table.In(table.Alice, ZoneType.Hand, "Mind Stone");
+        var resolved = false;
+        GameCommand Activate() => new ActivateManaAbilityCommand(table.Alice.ManaPaymentPermissions.Single().InstanceId, "C");
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(channel), Activate, Activate,
+            () => { table.Alice.ManaPool.Total.Should().Be(2); return LiveTable.Cast(stone); },
+            () => { resolved = stone.Zone == ZoneType.Battlefield; return null; }));
+        table.Problems.Should().BeEmpty();
+        resolved.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task FalseDawnWhitePaysTwilightMiresActivation()
     {
         using var game = new TestGame();
@@ -831,6 +866,90 @@ public sealed class TriggeredManaAbilitiesInAGameTests(Xunit.Abstractions.ITestO
             (await Payment.ExecuteAsync(request.Cost, answer.Plan ?? request.Proposal!, request.Context, game.Context())).Paid
                 .Should().BeTrue($"seed {seed}, sample {sample}, {name}");
         }
+    }
+
+    [Fact]
+    public async Task TriggeredManaFeedsTwoActivationsOfOneRefractor()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        var forest = (Permanent)game.Place(alice, "Forest");
+        ((Permanent)game.Enter(alice, "Overgrowth")).AttachTo(forest);
+        game.Place(alice, "Forest");
+        var filter = game.Place(alice, "Energy Refractor");
+        var total = TotalCost.OfMana(ManaCost.Parse("{U}{B}"), ManaSpendContext.None);
+        var context = PaymentContext.For(alice);
+
+        Payment.IsPayable(total, context).Should().BeTrue();
+        var plan = Payment.Propose(total, context);
+
+        plan.Should().NotBeNull();
+        plan!.Activations.Count(use => use.Source == filter.Ref).Should().Be(2);
+        (await Payment.ExecuteAsync(total, plan, context, game.Context())).Paid.Should().BeTrue();
+        alice.ManaPool.IsEmpty.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task BotChoosesXFromRepeatedPrismActivations()
+    {
+        using var game = new TestGame();
+        var alice = game.Alice;
+        game.SetTurn(alice);
+        var prism = (Permanent)game.Place(alice, "Pentad Prism");
+        prism.Counters.Add(Majik.Core.Counters.CounterType.Charge, 4);
+        var ballista = (Permanent)game.Place(alice, "Walking Ballista", ZoneType.Hand);
+        var bot = new BotPlayerAgent(alice, new BotConfig("generic", PrioritySearchEnabled: false));
+        game.SetAgent(alice, bot);
+        PriorityLegalActions.PotentialMana(alice, game.Services.Effects).Should().Be(4);
+        (await bot.ChooseXAsync(game.Context(), ballista)).Should().Be(2);
+
+        (await game.CastAsync(alice, ballista)).Should().BeTrue();
+        game.SetAgent(alice, game.Script(alice));
+        await game.ResolveAsync();
+
+        ballista.Zone.Should().Be(ZoneType.Battlefield);
+        ballista.Counters.Count(Majik.Core.Counters.CounterType.PlusOnePlusOne).Should().Be(2);
+        prism.Counters.Count(Majik.Core.Counters.CounterType.Charge).Should().Be(0);
+    }
+
+    [Fact]
+    [Majik.Core.Api.Tests.DeckValidation.Validates("Channel", 1)]
+    public async Task ChannelPermissionPaysRepeatedlyAndCapsAtTheLifeAvailable()
+    {
+        using var game = new TestGame(format: Majik.Core.Rules.GameFormat.Vintage);
+        var alice = game.Alice;
+        game.SetTurn(alice);
+        alice.SetLifeTotal(4);
+        var channel = game.Place(alice, "Channel", ZoneType.Hand);
+        channel.ManaCost.Should().Be("{G}{G}");
+        channel.HasType(Majik.Core.Cards.Types.CardType.Sorcery).Should().BeTrue();
+        var spell = game.Place(alice, "Matter Reshaper", ZoneType.Hand);
+        game.AddMana(alice, "GG");
+
+        new Majik.Core.Game.Offering.OfferDryRun(game.Context(), game.Services.Effects).WhyNotCast(channel, null, null).Should().BeNull();
+        (await game.CastAsync(alice, channel)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        var permission = alice.ManaPaymentPermissions.Should().ContainSingle().Subject;
+        game.Game.TryGet(permission.Ref).Should().BeSameAs(permission);
+        var clone = Majik.Core.Simulation.GameStateCloner.Clone([alice, game.Bob]);
+        var copiedPermission = clone.Players[0].ManaPaymentPermissions.Should().ContainSingle().Subject;
+        copiedPermission.Ref.Should().Be(permission.Ref);
+        copiedPermission.Abilities.OfType<IManaAbility>().Should().ContainSingle().Which.Controller.Should().BeSameAs(clone.Players[0]);
+
+        var context = PaymentContext.For(alice);
+        var colors = ManaSpendContext.ForProspectiveCast(spell, alice);
+        Payment.IsPayable(TotalCost.OfMana(ManaCost.Parse("{5}"), colors), context).Should().BeFalse();
+        alice.LifeTotal.Should().Be(4);
+        (await game.CastAsync(alice, spell)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        spell.Zone.Should().Be(ZoneType.Battlefield);
+        alice.LifeTotal.Should().Be(1);
+        alice.ManaPool.IsEmpty.Should().BeTrue();
+
+        await game.PlayOnAsync(alice, turn: 1, lastTurn: 1);
+        game.Game.TryGet(permission.Ref).Should().BeNull();
     }
 
     [Fact]

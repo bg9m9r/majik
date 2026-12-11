@@ -133,7 +133,7 @@ public static class CruxOfFateFactory
                 async ctx =>
                 {
                     var mode = await PickModeAsync(caster, ctx).ConfigureAwait(false);
-                    ResolveChoice(allPlayers, mode);
+                    await ResolveChoiceAsync(allPlayers, mode, ctx).ConfigureAwait(false);
                 }),
         };
     }
@@ -180,31 +180,18 @@ public static class CruxOfFateFactory
     /// CR 701.15 are consumed normally). Exposed for direct invocation by
     /// tests / bots without driving the full resolution pipeline.
     /// </summary>
-    public static void ResolveChoice(IReadOnlyList<Player> allPlayers, int mode)
+    public static ValueTask ResolveChoiceAsync(IReadOnlyList<Player> allPlayers, int mode, ResolutionContext ctx)
     {
         ArgumentNullException.ThrowIfNull(allPlayers);
 
         var dragonsOnly = mode == DestroyDragons;
 
-        foreach (var pl in ApnapOrdering.PlayersThisTurn(allPlayers))
-        {
-            if (pl == null) continue;
-
-            // Snapshot — MoveToGraveyard mutates the source battlefield in
-            // place.
-            var creatures = pl.Zones.Battlefield.GetCards()
-                .Creatures()
-                .Where(c => c.HasSubtype(CardSubtype.Dragon) == dragonsOnly)
-                .ToList();
-
-            foreach (var c in creatures)
-            {
-                // CR 701.7 — destroy. No "can't be regenerated" rider, so the
-                // default Destroy reason: indestructible (CR 702.12) and
-                // regeneration shields (CR 701.15) gate normally at the binder.
-                OracleSpellBinder.MoveToGraveyard(
-                    c, Majik.Core.Zones.ZoneMoveReason.Destroy);
-            }
-        }
+        // CR 701.8 — they are destroyed together. No "can't be regenerated" rider, so
+        // indestructible (CR 702.12) and regeneration shields (CR 701.15) count.
+        return OracleSpellBinder.MoveToGraveyardAsync(
+            ApnapOrdering.PlayersThisTurn(allPlayers).Where(pl => pl != null)
+                .SelectMany(pl => pl.Zones.Battlefield.GetCards().Creatures())
+                .Where(c => c.HasSubtype(CardSubtype.Dragon) == dragonsOnly).ToList<ICard>(),
+            Majik.Core.Zones.ZoneMoveReason.Destroy, ctx);
     }
 }

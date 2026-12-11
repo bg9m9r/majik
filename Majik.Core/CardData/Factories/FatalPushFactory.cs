@@ -116,7 +116,7 @@ public static class FatalPushFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature if its mana value is at most {BaseManaValueLimit} ({RevoltManaValueLimit} with Revolt active)",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             // CR 205.1b / 613.1d — a creature by current type (#4348).
@@ -139,9 +139,9 @@ public static class FatalPushFactory
                             // CR 701.7 — Destroy. Indestructible (CR 702.12)
                             // and regeneration (CR 701.15) handled via the
                             // Destroy-reason gate in MoveToGraveyard.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                ZoneMoveReason.Destroy);
+                                ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
                         }),
                 };
             });

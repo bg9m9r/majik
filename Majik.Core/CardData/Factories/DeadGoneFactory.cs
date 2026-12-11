@@ -167,10 +167,10 @@ public static class DeadGoneFactory
                 var raw = chosen.Targets[0][0];
                 return new IEffect[]
                 {
-                    Fx.Inline("Gone: return target creature you don't control to its owner's hand", () =>
+                    Fx.Inline("Gone: return target creature you don't control to its owner's hand", async rc =>
                     {
                         var live = resolver(raw);
-                        ResolveBounce(live, caster);
+                        await ResolveBounceAsync(live, caster, rc).ConfigureAwait(false);
                     }),
                 };
             });
@@ -182,7 +182,7 @@ public static class DeadGoneFactory
     /// controlled by a player OTHER than the caster, else the spell does
     /// nothing.
     /// </summary>
-    private static void ResolveBounce(object live, Player caster)
+    private static async ValueTask ResolveBounceAsync(object live, Player caster, ResolutionContext rc)
     {
         if (live is not Permanent target || !target.IsEffectivelyCreature()) return;
         if (target.Zone != ZoneType.Battlefield) return;
@@ -195,9 +195,6 @@ public static class DeadGoneFactory
         if (owner == null) return;
 
         // CR 701.10 — return to its owner's hand.
-        controller.Zones.Battlefield.RemoveCard(target);
-        owner.Zones.Hand.AddCard(target);
-        target.SetZone(ZoneType.Hand);
-        target.SetController(owner);
+        await Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
     }
 }

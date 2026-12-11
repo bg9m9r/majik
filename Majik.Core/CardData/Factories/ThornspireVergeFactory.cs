@@ -59,7 +59,6 @@ public static class ThornspireVergeFactory
         ArgumentNullException.ThrowIfNull(owner);
 
         var land = new Land("Thornspire Verge");
-        Permanent abilitySource = land;
         land.SetOwner(owner);
         land.SetController(owner);
 
@@ -84,22 +83,7 @@ public static class ThornspireVergeFactory
             source: land,
             controller: owner,
             manaGenerated: ManaCost.Parse("G"),
-            canActivateCheck: () =>
-            {
-                // Standard tap-cost gate: source must not already be tapped.
-                // (When canActivateCheck is supplied it replaces the default
-                // !IsTapped check — ManaAbility.CanActivate — so we must
-                // include the tap check explicitly here.)
-                if (abilitySource.IsTapped) return false;
-
-                // CR 605.4 — activation restriction: controller must control
-                // at least one permanent with subtype Mountain or Forest.
-                // CR 305.6 / 205.3i — any permanent (land, creature-land, etc.)
-                // with the Mountain or Forest subtype qualifies.
-                return (abilitySource.Controller ?? owner).Zones.Battlefield.GetCards()
-                    .Any(c => c.HasSubtype(CardSubtype.Mountain)
-                           || c.HasSubtype(CardSubtype.Forest));
-            }));
+            canActivateCheck: ManaRead.ControlsSubtype(land, CardSubtype.Mountain, CardSubtype.Forest)));
 
         return land;
     }

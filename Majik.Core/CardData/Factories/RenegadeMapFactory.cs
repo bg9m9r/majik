@@ -113,7 +113,7 @@ public static class RenegadeMapFactory
             async ctx =>
             {
                 var controller = abilitySource.Controller ?? owner;
-                SacrificeSelf(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus));
+                await SacrificeSelfAsync(abilitySource, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
                 await TutorOneBasicToHandAsync(controller, ctx).ConfigureAwait(false);
             });
 
@@ -145,20 +145,18 @@ public static class RenegadeMapFactory
     /// owner-routed move. In the live activation path the cost already moved
     /// the map, so this closure no-ops (single publish either way).
     /// </summary>
-    private static void SacrificeSelf(Permanent map, Player owner, IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent map, Player owner, IEventBus? eventBus, ResolutionContext rc)
     {
         if (map.Zone != ZoneType.Battlefield) return;
 
         if (eventBus != null)
         {
-            Fx.Sacrifice(map);
+            await Fx.SacrificeAsync(map, rc).ConfigureAwait(false);
             return;
         }
 
         var controller = map.Controller ?? owner;
-        controller.Zones.Battlefield.RemoveCard(map);
-        owner.Zones.Graveyard.AddCard(map);
-        map.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(map, rc).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -8,6 +8,7 @@ using Majik.Core.Events;
 using Majik.Core.Players;
 using Majik.Core.StateMachine;
 using Majik.Core.Zones;
+using Majik.TestSupport;
 using Xunit;
 using Creature = Majik.Core.Cards.Creature;
 
@@ -73,58 +74,47 @@ public class GorgonRecluseFactoryTests
         c.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1);
     }
 
-    // ── Trigger condition: blocks a nonblack creature ───────────────────────
+    // ── The delayed destruction (CR 603.7, 511.2) ───────────────────────────
 
-    [Fact]
-    public void Blocks_NonblackCreature_SchedulesEndOfCombatDestroy()
+    // Alice's Gorgon Recluse blocks or is blocked by each of Bob's creatures, and its triggers resolve.
+    private static async Task<Permanent[]> InCombat(TestGame game, bool blocks, params string[] names)
     {
-        var attacker = CreatureOn(_bob, "Grizzly Bears", "{1}{G}");
-
-        var gorgon = GorgonRecluseFactory.Create(_alice, _bus, triggers: null);
-        _alice.Zones.Battlefield.AddCard(gorgon);
-        gorgon.SetZone(ZoneType.Battlefield);
-
-        var trigger = GetCombatTrigger(gorgon);
-
-        // Gorgon Recluse is declared as a blocker of the green attacker.
-        trigger.Condition.Matches(
-            new CreatureBlocksEvent(gorgon, attacker), trigger).Should().BeTrue();
-
-        // Resolving the trigger only SCHEDULES the destroy (CR 603.7) — the
-        // attacker is untouched until the end-of-combat step.
-        foreach (var e in trigger.Effects) e.Execute();
-        attacker.Zone.Should().Be(ZoneType.Battlefield);
-
-        // End-of-combat step begins for the active player → destroy fires.
-        _bus.Publish(new StepStartedEvent(StepStateType.EndOfCombat, _alice));
-
-        attacker.Zone.Should().Be(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.GetCards().Should().Contain(attacker);
+        var gorgon = (Creature)game.Enter(game.Alice, "Gorgon Recluse");
+        var others = names.Select(name => (Creature)game.Place(game.Bob, name)).ToArray();
+        foreach (var other in others)
+            game.Services.EventBus.Publish(blocks
+                ? new CreatureBlocksEvent(gorgon, other) : new CreatureBlocksEvent(other, gorgon));
+        await game.ResolveAsync();
+        others.Should().OnlyContain(c => c.Zone == ZoneType.Battlefield, "they are destroyed only at end of combat");
+        return others;
     }
 
-    // ── Trigger condition: becomes blocked by a nonblack creature ───────────
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheCreature_IsDestroyedAtEndOfThisCombat_AlsoOnTheOpponentsTurn(bool blocks)
+    {
+        using var game = new TestGame();
+        game.SetTurn(blocks ? game.Bob : game.Alice, StepStateType.DeclareBlockers);
+        var others = await InCombat(game, blocks, "Grizzly Bears");
+
+        await game.BeginStepAsync(StepStateType.EndOfCombat);
+        await game.ResolveAsync();
+
+        others[0].Zone.Should().Be(ZoneType.Graveyard);
+    }
 
     [Fact]
-    public void BecomesBlockedBy_NonblackCreature_SchedulesEndOfCombatDestroy()
+    public async Task EachOfTwoBlockers_IsDestroyed()
     {
-        var blocker = CreatureOn(_bob, "Grizzly Bears", "{1}{G}");
+        using var game = new TestGame();
+        game.SetTurn(game.Alice, StepStateType.DeclareBlockers);
+        var others = await InCombat(game, blocks: false, "Grizzly Bears", "Bear Cub");
 
-        var gorgon = GorgonRecluseFactory.Create(_alice, _bus, triggers: null);
-        _alice.Zones.Battlefield.AddCard(gorgon);
-        gorgon.SetZone(ZoneType.Battlefield);
+        await game.BeginStepAsync(StepStateType.EndOfCombat);
+        await game.ResolveAsync();
 
-        var trigger = GetCombatTrigger(gorgon);
-
-        // Gorgon Recluse (the attacker) becomes blocked by the green blocker.
-        trigger.Condition.Matches(
-            new CreatureBlocksEvent(blocker, gorgon), trigger).Should().BeTrue();
-
-        foreach (var e in trigger.Effects) e.Execute();
-        blocker.Zone.Should().Be(ZoneType.Battlefield);
-
-        _bus.Publish(new StepStartedEvent(StepStateType.EndOfCombat, _alice));
-
-        blocker.Zone.Should().Be(ZoneType.Graveyard);
+        others.Should().OnlyContain(c => c.Zone == ZoneType.Graveyard);
     }
 
     // ── Black creature does NOT trigger ─────────────────────────────────────
@@ -145,31 +135,19 @@ public class GorgonRecluseFactoryTests
             new CreatureBlocksEvent(gorgon, blackAttacker), trigger).Should().BeFalse();
     }
 
-    // ── Resolution-time legality re-check (CR 608.2b) ───────────────────────
+    // ── CR 603.7c: the creature that left is another object ──────────────────
 
     [Fact]
-    public void Destroy_NoOp_WhenTargetLeftBattlefieldBeforeEndOfCombat()
+    public async Task ACreatureThatLeftBeforeEndOfCombat_IsLeftAlone()
     {
-        var attacker = CreatureOn(_bob, "Grizzly Bears", "{1}{G}");
+        using var game = new TestGame();
+        game.SetTurn(game.Alice, StepStateType.DeclareBlockers);
+        var others = await InCombat(game, blocks: false, "Grizzly Bears");
+        game.Leave(others[0], ZoneType.Hand);
 
-        var gorgon = GorgonRecluseFactory.Create(_alice, _bus, triggers: null);
-        _alice.Zones.Battlefield.AddCard(gorgon);
-        gorgon.SetZone(ZoneType.Battlefield);
+        await game.BeginStepAsync(StepStateType.EndOfCombat);
+        await game.ResolveAsync();
 
-        var trigger = GetCombatTrigger(gorgon);
-        trigger.Condition.Matches(
-            new CreatureBlocksEvent(gorgon, attacker), trigger).Should().BeTrue();
-        foreach (var e in trigger.Effects) e.Execute();
-
-        // The attacker leaves combat (e.g. bounced) before end of combat.
-        _bob.Zones.Battlefield.RemoveCard(attacker);
-        _bob.Zones.Hand.AddCard(attacker);
-        attacker.SetZone(ZoneType.Hand);
-
-        Action act = () => _bus.Publish(new StepStartedEvent(StepStateType.EndOfCombat, _alice));
-        act.Should().NotThrow();
-
-        attacker.Zone.Should().Be(ZoneType.Hand);
-        _bob.Zones.Graveyard.GetCards().Should().NotContain(attacker);
+        others[0].Zone.Should().Be(ZoneType.Hand);
     }
 }

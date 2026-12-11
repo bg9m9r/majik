@@ -74,9 +74,11 @@ public class StateBasedActions
     /// state-change triggers (CR 603.2c). Returns true when at least one
     /// state-based action was performed (CR 514.3a reads this at cleanup).
     /// </summary>
-    public async ValueTask<bool> CheckStateBasedActionsAsync(IEnumerable<Player> players, IEnumerable<ICard> allCards)
+    /// <para>CR 704.3 - each pass looks at the battlefield as it is when the pass starts, so
+    /// this reads it itself: no caller hands in the cards to check.</para>
+    public async ValueTask<bool> CheckStateBasedActionsAsync(IEnumerable<Player> players, CancellationToken ct = default)
     {
-        if (players == null || allCards == null) return false;
+        if (players == null) return false;
 
         // CR 104.3a — a player may concede at any time; one who did since the
         // last check leaves the game now, before anything is checked. Not a
@@ -86,10 +88,13 @@ public class StateBasedActions
         foreach (var game in seated.Select(p => p.Game).Distinct())
         {
             if (game is null) continue;
-            game.TakeUpConcessions();
+            await game.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
             Keywords.DayboundNightbound.Reconcile(game);
             game.Combat?.ReconcileBattleTypes();
         }
+
+        if (_triggerManager is not null)
+            await _triggerManager.SettleReturnsAsync("a pass of state-based actions", ct).ConfigureAwait(false);
 
         // CR 101.4, 616.1 — state-based actions are performed at once (CR
         // 704.3): where that leaves several players something to choose (the
@@ -103,8 +108,9 @@ public class StateBasedActions
             // turn, or before the first turn), a list made seat by seat is
             // already in it.
             ReferenceEquals(playerList, seated)
-                ? allCards.ToList()
-                : ApnapOrdering.By(allCards.ToList(), static c => c.Controller, seated, active);
+                ? Battlefield().ToList()
+                : ApnapOrdering.By(Battlefield().ToList(), static c => c.Controller, seated, active);
+        IEnumerable<ICard> Battlefield() => seated.SelectMany(p => p.Zones.Battlefield.GetCards());
 
         var ctx = new SbaContext(
             playerList,
@@ -132,6 +138,8 @@ public class StateBasedActions
                     if (await check.ExecuteAsync(ctx).ConfigureAwait(false)) anyExecuted = true;
                 }
             }
+            if (_triggerManager is not null)
+                await _triggerManager.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
             performed |= anyExecuted;
             // Only re-materialize the world (and invalidate the shared
             // Permanents/Creatures projections) when a check actually moved a

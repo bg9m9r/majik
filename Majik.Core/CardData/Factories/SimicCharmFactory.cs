@@ -230,7 +230,7 @@ public static class SimicCharmFactory
         ChosenSpellParams p,
         Func<object, object> resolver,
         ZoneService? zoneService) =>
-        Effect.WithContext("Simic Charm — return target creature to its owner's hand", rc =>
+        new Effect("Simic Charm — return target creature to its owner's hand", async rc =>
         {
             var zoneServiceInPlay = ResolvingGame.Zones(rc, zoneService);
             if (p.Targets.Count <= ModeBounce) return;
@@ -250,14 +250,11 @@ public static class SimicCharmFactory
             // CR 701.10 — return to owner's hand.
             if (zoneServiceInPlay != null)
             {
-                zoneServiceInPlay.MoveCard(target, ZoneType.Battlefield, ZoneType.Hand);
+                await zoneServiceInPlay.MoveCardAsync(target, ZoneType.Battlefield, ZoneType.Hand, rc).ConfigureAwait(false);
             }
             else
             {
-                controller.Zones.Battlefield.RemoveCard(target);
-                targetOwner.Zones.Hand.AddCard(target);
-                target.SetZone(ZoneType.Hand);
-                target.SetController(targetOwner);
+                await Majik.Core.Primitives.Fx.BounceToHandAsync(target, rc).ConfigureAwait(false);
             }
         });
 }

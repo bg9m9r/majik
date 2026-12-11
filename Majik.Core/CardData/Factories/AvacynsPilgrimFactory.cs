@@ -67,7 +67,7 @@ public static class AvacynsPilgrimFactory
             source: card,
             controller: owner,
             manaGenerated: ManaCost.Parse("{W}"),
-            canActivateCheck: () => !abilitySource.IsTapped));
+            canActivateCheck: ManaRead.Cost(() => !abilitySource.IsTapped)));
 
         return card;
     }

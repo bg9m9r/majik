@@ -77,7 +77,7 @@ public static class SnapbackFactory
                 var resolved = targetResolver(raw);
                 return new IEffect[]
                 {
-                    new Effect("Snapback — return target creature to its owner's hand", () =>
+                    new Effect("Snapback — return target creature to its owner's hand", async rc =>
                     {
                         // CR 701.10 — return: source zone → owner's hand.
                         // CR 608.2b — illegal target (target moved off the
@@ -85,7 +85,7 @@ public static class SnapbackFactory
                         if (resolved is not ICard card) return;
                         if (card.Owner == null) return;
                         if (card.Zone != ZoneType.Battlefield) return;
-                        Fx.BounceToHand(card, zoneService);
+                        await Fx.BounceToHandAsync(card, rc, zoneService).ConfigureAwait(false);
                     }),
                 };
             });

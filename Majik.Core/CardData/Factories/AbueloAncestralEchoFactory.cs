@@ -158,12 +158,12 @@ public static class AbueloAncestralEchoFactory
     {
         ActivatedAbility? ability = null;
 
-        var blinkEffect = Effect.WithContext(
+        var blinkEffect = new Effect(
             $"{CardName}: exile another target creature/artifact you control; return at next end step (CR 603.7)",
-            rc =>
+            async rc =>
             {
                 if (ability == null) return;
-                ExecuteExileAndDelayedReturn(ability, card, owner, ResolvingGame.Triggers(rc, triggers));
+                await ExecuteExileAndDelayedReturnAsync(ability, card, owner, ResolvingGame.Triggers(rc, triggers), rc).ConfigureAwait(false);
             });
 
         ability = new ActivatedAbility(
@@ -203,11 +203,11 @@ public static class AbueloAncestralEchoFactory
     /// <c>target.Owner</c>'s zones (CR 108.3 / CR 614), which may differ from
     /// the current controller if the permanent was control-swapped.
     /// </summary>
-    private static void ExecuteExileAndDelayedReturn(
+    private static async ValueTask ExecuteExileAndDelayedReturnAsync(
         ActivatedAbility ability,
         Permanent source,
         Player owner,
-        TriggerManager? triggers)
+        TriggerManager? triggers, ResolutionContext rc)
     {
         var chosen = ability.ChosenTargets;
         if (chosen.Count == 0 || chosen[0].Count == 0) return;
@@ -226,9 +226,7 @@ public static class AbueloAncestralEchoFactory
         var targetOwner = target.Owner ?? controller;
 
         // CR 701.21 — Exile. Owner-routed zone moves so LTB events fire.
-        targetOwner.Zones.Battlefield.RemoveCard(target);
-        targetOwner.Zones.Exile.AddCard(target);
-        target.SetZone(ZoneType.Exile);
+        await Majik.Core.Primitives.Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
         // CR 603.7 — register a delayed end-step return.
         // Skipped when no TriggerManager is wired (shape-only tests).
@@ -237,7 +235,7 @@ public static class AbueloAncestralEchoFactory
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
         var returnEffect = new Effect(
             $"{CardName}: return exiled permanent to owner's battlefield at next end step (CR 603.7)",
-            () =>
+            async returning =>
             {
                 // CR 111.8 — tokens cease to exist when they leave the
                 // battlefield; guard defensively so a token blink no-ops
@@ -246,10 +244,7 @@ public static class AbueloAncestralEchoFactory
 
                 // "under its owner's control" (CR 108.3) — route through the
                 // owner's zones; correctly handles a control-swapped permanent.
-                targetOwner.Zones.Exile.RemoveCard(target);
-                targetOwner.Zones.Battlefield.AddCard(target);
-                target.SetZone(ZoneType.Battlefield);
-                target.SetController(targetOwner);   // owner's control
+                await Majik.Core.Services.ZoneService.PutOntoBattlefieldAsync(target, targetOwner, returning).ConfigureAwait(false);
             });
 
         var delayed = new DelayedTriggeredAbility(

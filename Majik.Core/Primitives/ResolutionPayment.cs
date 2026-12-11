@@ -70,7 +70,7 @@ public static class ResolutionPayment
 
         var decisions = ctx.DecisionsOf(payer);
         // No seat to ask: the historical posture (pay from the pool if able).
-        if (decisions is null) return Payment.PayFromPool(cost, context).Paid;
+        if (decisions is null) return (await Payment.PayFromPoolAsync(cost, context, ctx.Ct).ConfigureAwait(false)).Paid;
 
         var game = ctx.Game?.AsSeenBy(payer);
         var whether = new YesNo(
@@ -141,11 +141,12 @@ public static class ResolutionPayment
     /// Pay the costs of a "you may [cost]. If you do" whose choice the caller
     /// has made, from the floating mana. True when paid.
     /// </summary>
-    public static bool PayChosen(Player payer, params ICost[] costs)
+    public static async ValueTask<bool> PayChosenAsync(ResolutionContext ctx, Player payer, params ICost[] costs)
     {
+        ArgumentNullException.ThrowIfNull(ctx);
         ArgumentNullException.ThrowIfNull(payer);
-        return Payment.PayFromPool(
-            TotalCost.Of(costs, payer, ManaSpendContext.None), PaymentContext.For(payer)).Paid;
+        return (await Payment.PayFromPoolAsync(
+            TotalCost.Of(costs, payer, ManaSpendContext.None), PaymentContext.For(payer), ctx.Ct).ConfigureAwait(false)).Paid;
     }
 
     private static TotalCost CostOf(Player payer, ManaCost mana, IReadOnlyList<ICost> otherCosts, string? what, ManaSpendContext spend) =>

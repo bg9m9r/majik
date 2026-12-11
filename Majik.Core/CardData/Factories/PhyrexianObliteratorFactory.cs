@@ -126,7 +126,7 @@ public static class PhyrexianObliteratorFactory
             async rc =>
             {
                 if (rc.TriggeringAmount is not (> 0 and var amount) || rc.TriggeringPlayer is not { } chooser) return;
-                await SacrificeAsync(chooser, amount, ResolvingGame.EventBus(rc, eventBus)).ConfigureAwait(false);
+                await SacrificeAsync(chooser, amount, rc).ConfigureAwait(false);
             });
 
         var trigger = new TriggeredAbility(
@@ -167,36 +167,25 @@ public static class PhyrexianObliteratorFactory
     /// is available; deterministic first-permanent fallback otherwise. The
     /// count clamps to the number of permanents controlled (CR 701.16e).
     /// </summary>
-    private static async ValueTask SacrificeAsync(Player chooser, int count, IEventBus? eventBus)
+    private static async ValueTask SacrificeAsync(Player chooser, int count, ResolutionContext rc)
     {
         var decisions = PlayerDecisions.Of(chooser);
 
-        for (var i = 0; i < count; i++)
+        var leaving = new List<ICard>();
+        while (leaving.Count < count)
         {
-            // Re-snapshot each iteration — the previous sacrifice removed a
-            // permanent, so the candidate list shrinks.
             // CR 701.21a — every permanent the chooser controls, whoever owns it.
-            var candidates = SacrificeChoice.Eligible(chooser, _ => true)
+            var candidates = SacrificeChoice.Eligible(chooser, p => !leaving.Contains(p))
                 .Cast<ICard>()
                 .ToList();
-            if (candidates.Count == 0) return; // CR 701.16e — nothing left.
+            if (candidates.Count == 0) break; // CR 701.16e — nothing left.
 
             var pick = decisions.IsSeated(chooser)
                 ? await decisions.FromBattlefieldAsync(chooser, candidates, BotIntent.Sacrifice).ConfigureAwait(false)
                 : candidates[0];
-            // CR 701.16a — the chooser (the permanent's controller) is the
-            // sacrificing player. Publish a PermanentSacrificedEvent when a
-            // bus is supplied so aristocrat payoffs (It That Betrays, Mayhem
-            // Devil) observe the sacrifice; else the bare publish-nothing
-            // overload (legacy posture).
-            if (eventBus != null)
-            {
-                Fx.Sacrifice(pick);
-            }
-            else
-            {
-                Fx.Sacrifice(pick);
-            }
+            leaving.Add(pick);
         }
+        // CR 701.21a — "that many permanents" are sacrificed together.
+        await Fx.SacrificeAsync(leaving, rc).ConfigureAwait(false);
     }
 }

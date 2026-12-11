@@ -170,7 +170,7 @@ public class IndomitableCreativityFactoryTests
             c.SetZone(ZoneType.Library);
         }
 
-        var result = IndomitableCreativityFactory.Resolve(new object[] { aliceCreature, bobArtifact });
+        var result = IndomitableCreativityFactory.ResolveAsync(new object[] { aliceCreature, bobArtifact }, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         result.Destroyed.Should().HaveCount(2);
         result.Reveals.Should().HaveCount(2);
@@ -195,7 +195,7 @@ public class IndomitableCreativityFactoryTests
         land.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(land);
 
-        var result = IndomitableCreativityFactory.Resolve(new object[] { land });
+        var result = IndomitableCreativityFactory.ResolveAsync(new object[] { land }, Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
 
         result.Destroyed.Should().BeEmpty();
         result.Reveals.Should().BeEmpty();
@@ -205,7 +205,7 @@ public class IndomitableCreativityFactoryTests
     [Fact]
     public void Resolve_NoTargets_CleanNoOp()
     {
-        var result = IndomitableCreativityFactory.Resolve(Array.Empty<object>());
+        var result = IndomitableCreativityFactory.ResolveAsync(Array.Empty<object>(), Majik.Core.Abilities.ResolutionContext.Legacy).Sync();
         result.Destroyed.Should().BeEmpty();
         result.Reveals.Should().BeEmpty();
     }

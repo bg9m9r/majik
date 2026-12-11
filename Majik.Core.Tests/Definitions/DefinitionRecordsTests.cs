@@ -69,9 +69,22 @@ public class DefinitionRecordsTests
         (typeof(EndStepTransform), () => new EndStepTransform(3,
             "At the beginning of your end step, if you gained 3 or more life this turn, transform this creature.")),
         (typeof(AsEntersChoiceDef), Choice),
+        (typeof(ChapterDef), () => new ChapterDef(Seq.Of(1, 2), "I, II — Target creature gains flying until end of turn.",
+            EffectDef.Grant(new Affected.Target(0), "Flying"), Seq.Of(TargetSpec.Target("target creature")))),
+        (typeof(ReadAheadDef), () => new ReadAheadDef()),
+        (typeof(ClassLevelDef), () => new ClassLevelDef(2, new CostDef.Mana("{1}{R}"),
+            Seq.Of<FrameDef>(new UnreadSectionLineDef("You have no maximum hand size.")))),
+        (typeof(BecomesClassLevelDef), () => new BecomesClassLevelDef(2, "When this Class becomes level 2, target creature gains flying until end of turn.",
+            EffectDef.Grant(new Affected.Target(0), "Flying"), Seq.Of(TargetSpec.Target("target creature")))),
+        (typeof(CaseToSolveDef), () => new CaseToSolveDef("To solve: You control three or more artifacts.",
+            new ConditionDef.YouControlAtLeast(3, ObjectFilter.Is(CardType.Artifact)))),
+        (typeof(CaseSolvedDef), () => new CaseSolvedDef(Seq.Of<FrameDef>(new UnreadSectionLineDef("Solved: You win.")))),
+        (typeof(UnreadSectionLineDef), () => new UnreadSectionLineDef("You have no maximum hand size.")),
+        (typeof(ConditionDef.YouControlAtLeast), () => new ConditionDef.YouControlAtLeast(3, ObjectFilter.Is(CardType.Artifact))),
         (typeof(UnlockBounceDef), () => new UnlockBounceDef(0)),
         (typeof(CombatHitDrawDef), () => new CombatHitDrawDef(1)),
         (typeof(ControllerStepDef), () => new ControllerStepDef(Majik.Core.StateMachine.StepStateType.Upkeep, new EffectDef.TransformSelf())),
+        (typeof(EffectDef.PayLifeForManaUntilEndOfTurn), () => new EffectDef.PayLifeForManaUntilEndOfTurn(1, "{C}")),
         (typeof(EffectDef.ExileTopForPlay), () => new EffectDef.ExileTopForPlay(2)),
         (typeof(EffectDef.TransformSelf), () => new EffectDef.TransformSelf()),
         (typeof(EffectDef.FlipSelf), () => new EffectDef.FlipSelf()),
@@ -104,7 +117,7 @@ public class DefinitionRecordsTests
     [Fact]
     public void EveryRecordOfADefinitionIsCovered_ByAMakerHere()
     {
-        var bases = new[] { typeof(CostDef), typeof(EffectDef), typeof(Affected), typeof(QuantityDef), typeof(LinkDef), typeof(FrameDef) };
+        var bases = new[] { typeof(CostDef), typeof(EffectDef), typeof(Affected), typeof(QuantityDef), typeof(LinkDef), typeof(FrameDef), typeof(ConditionDef) };
         var concrete = typeof(CardDefinition).Assembly.GetTypes()
             .Where(t => !t.IsAbstract && bases.Any(b => b.IsAssignableFrom(t)) && t != typeof(CardDefinition))
             .Concat([typeof(FaceDef), typeof(PrintedFace), typeof(SpellDef), typeof(ModeDef), typeof(TimingDef), typeof(CardDefinition)])

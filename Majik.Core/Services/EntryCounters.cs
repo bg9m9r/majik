@@ -138,11 +138,7 @@ public static class EntryCounters
     private static int IntrinsicLore(ZoneMoveIntent intent, Permanent permanent)
     {
         if (intent.FromZone == ZoneType.Battlefield || permanent.IsFaceDown) return 0;
-        if (EnteringCopy(permanent)?.ActiveValues?.Spec.Values is { } values)
-            return values.Subtypes.Contains(CardSubtype.Saga) ? 1 : 0;
-        return (intent.EnteringFaceOrdinal != permanent.UpFaceOrdinal && permanent.PrintedDefinition is { } print
-            ? print.Faces[intent.EnteringFaceOrdinal].Printed.Subtypes.Contains(CardSubtype.Saga)
-            : CurrentTypes.HasSubtype(permanent, CardSubtype.Saga)) ? 1 : 0;
+        return intent.EntersWithSubtype(CardSubtype.Saga) ? 1 : 0;
     }
 
     // CR 310.4b. Read the selected face and any copy replacement before entry.
@@ -184,7 +180,7 @@ public static class EntryCounters
 
     /// <summary>Each kind of counter the permanent would enter with, +1/+1
     /// first; +1/+1 counters from both channels are one placement.</summary>
-    private static IEnumerable<(CounterType Type, int Amount)> Requested(ZoneMoveIntent intent)
+    internal static IEnumerable<(CounterType Type, int Amount)> Requested(ZoneMoveIntent intent)
     {
         var plusOne = intent.PlusOneCountersOnEnter
             + (intent.CountersOnEnter.TryGetValue(CounterType.PlusOnePlusOne, out var n) ? n : 0);

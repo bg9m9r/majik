@@ -72,7 +72,7 @@ public sealed class RevealHandMayChooseTemplate : ISpellTemplate
                     var cards = tp.Zones.Hand.GetCards().Where(eligible).ToList();
                     var pick = await HandChoice.ChooseAmongAsync(ctx, tp, cards, optional: true).ConfigureAwait(false);
                     if (pick is null) return;
-                    if (toExile) Majik.Core.Primitives.Fx.MoveToExile(pick);
+                    if (toExile) await Majik.Core.Primitives.Fx.MoveToExileAsync(pick, ctx).ConfigureAwait(false);
                     else Majik.Core.Primitives.Fx.DiscardCard(tp, pick, wasCost: false, eventBus);
                 }) };
             });

@@ -225,6 +225,18 @@ public class Permanent : Card
     /// <see cref="Majik.Core.CardData.Classes.ClassState.CurrentLevel"/>.</summary>
     public Majik.Core.CardData.Classes.ClassState? ClassState { get; internal set; }
 
+    /// <summary>CR 719.3b — whether this permanent is solved. It stays so until it leaves the battlefield
+    /// (it is this object's state, CR 400.7).</summary>
+    public bool IsSolved => State.IsSolved;
+
+    /// <summary>CR 719.3a — it becomes solved (<see cref="Majik.Core.Definitions.CaseToSolveDef"/>).</summary>
+    internal void Solve()
+    {
+        if (State.IsSolved) return;
+        LiveState.IsSolved = true;
+        ActiveEffects?.BumpGeneration();
+    }
+
     /// <summary>Mark this permanent as a token (CR 111). Tokens are
     /// removed off-battlefield by SBA 704.5d.</summary>
     public void MarkAsToken() => IsToken = true;
@@ -522,7 +534,8 @@ public class Permanent : Card
         IsToken = src.IsToken;
         TokenDefinition = src.TokenDefinition; // immutable record
         // ActiveEffects: left null — cloned game does not wire up the layer service.
-        // SagaState / ClassState: complex attached trackers — skipped for sim v1.
+        ClassState = src.ClassState; // CR 716.2b: shared until RebindBehaviour gives the copy its own.
+        // SagaState: a complex attached tracker — skipped for sim v1.
         // AttachedTo / Attachments: re-linked in a later pass (Task 5).
     }
 
@@ -685,6 +698,7 @@ public class Permanent : Card
         // actions (704.5m/n) then deal with what was attached to it.
         gone.EndLinks();
         Unlink(gone, keepsHost: false);
+        gone.LeftAtClassLevel = ClassState?.CurrentLevel ?? 1;
         ClassState?.ResetToLevelOne(); // CR 716.2a
         TurnFrontFaceUpAsItLeaves(gone); // CR 712.8a
         // CR 506.4 — a permanent that leaves the battlefield is removed from

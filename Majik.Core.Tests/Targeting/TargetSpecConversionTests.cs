@@ -26,8 +26,9 @@ public sealed class TargetSpecConversionTests
     {
         using var game = new TestGame();
         var fireball = new Sorcery("Fireball", "{X}{R}");
-        fireball.SetPendingCastX(x);
-        var spell = game.PushSpell(game.Bob, fireball);
+        game.Place(game.Bob, fireball, Majik.Core.Zones.ZoneType.Stack);
+        var spell = new Majik.Core.Spells.Spell(fireball, game.Bob) { ChosenX = x };
+        game.Services.Stack.Push(spell);
         var queller = SpellQuellerFactory.Create(game.Alice);
         var request = queller.Abilities.OfType<TriggeredAbility>()
             .Single(a => a.TargetRequests.Count > 0).TargetRequests[0];

@@ -14,6 +14,7 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
     private readonly List<(Action Give, Action Take)> _registrations = [];
     private readonly List<ContinuousEffect> _effects = [];
     private readonly List<IAbility> _abilities = [];
+    private List<IReplacementEffect>? _replacements;
     private bool _active;
 
     internal IReadOnlyList<IAbility> Abilities => _abilities;
@@ -27,6 +28,10 @@ internal sealed class CopyGifts(Permanent target, ObjectTracking tracking)
 
     internal void Add(Action give, Action take) => _registrations.Add((give, take));
     internal void Add(ContinuousEffect effect) => _effects.Add(effect);
+
+    internal void RecordReplacement(IReplacementEffect effect) => (_replacements ??= []).Add(effect);
+
+    internal bool Carries(IReplacementEffect replacement) => _replacements?.Contains(replacement) == true;
 
     internal void OwnBattlefieldEntry(Cards.BattlefieldRegistrations.Entry entry)
     {

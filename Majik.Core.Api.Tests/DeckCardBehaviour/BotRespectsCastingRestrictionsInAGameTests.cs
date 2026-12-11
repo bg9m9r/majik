@@ -57,7 +57,7 @@ public sealed class BotRespectsCastingRestrictionsInAGameTests(ITestOutputHelper
         t.Facade.EventBus.Subscribe<SpellCastEvent>(e =>
         {
             if (ReferenceEquals(e.Spell.Controller, t.Bob))
-                casts.Enqueue((e.Spell.Card.Name, (e.Spell.Card as Majik.Core.Cards.Card)?.PendingCastX ?? 0));
+                casts.Enqueue((e.Spell.Card.Name, e.Spell.ChosenX ?? 0));
         });
 
         var cast = false;

@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Game;
@@ -26,8 +27,16 @@ namespace Majik.Core.Api.BotReplay;
 /// degrade: the answer is returned unrecorded (the live game continues; a
 /// later rehydrate stops gracefully at the gap) — never a corrupt record.</para>
 /// </summary>
-public sealed class RecordingPlayerAgent : IPlayerAgent
+public sealed class RecordingPlayerAgent : IPlayerAgent, IEntryDecisionAgent
 {
+    async Task<T> IEntryDecisionAgent.DecideEntryAsync<T>(Decision<T> decision, CancellationToken ct)
+    {
+        var prompt = BotDecisionCodec.EntryPrompt(decision);
+        var answer = await IEntryDecisionAgent.DecideWith(_inner, decision, ct).ConfigureAwait(false);
+        return await RecordAsync(answer, BotDecisionKind.Entry,
+            value => new EntryPayload(prompt, BotDecisionCodec.EncodeEntryAnswer(value))).ConfigureAwait(false);
+    }
+
     private readonly IPlayerAgent _inner;
     private readonly Func<BotDecisionRecord, Task> _record;
     private readonly Action<UnsupportedBotDecisionException>? _onUnsupported;
@@ -71,7 +80,10 @@ public sealed class RecordingPlayerAgent : IPlayerAgent
             return answer;
         }
 
-        await _record(new BotDecisionRecord(_botSeq, kind, payload)).ConfigureAwait(false);
+        await _record(new BotDecisionRecord(_botSeq, kind, payload)
+        {
+            Version = BotDecisionRecord.CurrentVersion,
+        }).ConfigureAwait(false);
         _botSeq++;
         return answer;
     }

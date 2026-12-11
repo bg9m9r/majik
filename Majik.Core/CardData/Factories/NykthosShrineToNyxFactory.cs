@@ -116,11 +116,11 @@ public static class NykthosShrineToNyxFactory
         land.AddAbility(new ManaAbility(
             source: land,
             controller: owner,
-            manaGenerator: () => BuildColorMana(
-                chosenColor, ComputeDevotionToColor(owner, chosenColor)),
-            canActivateCheck: () =>
+            manaGenerator: ManaRead.Battlefield(abilitySource, cards => BuildColorMana(
+                chosenColor, cards.OfType<Card>().Sum(c => Game.Devotion.Symbols(c.ManaCostValue, [chosenColor])))),
+            canActivateCheck: ManaRead.Cost(() =>
                 !abilitySource.IsTapped
-                && owner.ManaPool.CanPay(TapAdditionalCost),
+                && owner.ManaPool.CanPay(TapAdditionalCost)),
             additionalCostPayer: ManaAbilityCosts.PayMana(TapAdditionalCost)));
 
         return land;

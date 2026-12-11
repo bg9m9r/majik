@@ -161,7 +161,7 @@ public sealed class TriggeredManaBindingGuardTests
 
         uses.Should().BeEquivalentTo(new[]
         {
-            "ManaAbilityActivator.cs:ProduceBase",       // publishes the event
+            "ManaAbilityActivator.cs:Deposit",           // publishes after an activation cost and its returns
             "TriggeredManaAbility.cs:",                  // immediate registration
             "ManabarbsFactory.cs:Create",                // damage
             "ForbiddenOrchardFactory.cs:Create",         // targeted Spirit token

@@ -46,7 +46,6 @@ public sealed class SacrificePermanentsCost : ICost, ISacrificeChoiceCost
         // CR 601.2h — the player's choice; never the first ones found.
         if (picks is null)
             throw new InvalidPlayerActionException($"Cannot pay {Description}: the permanents were not chosen (CR 601.2h).");
-        foreach (var pick in picks.ToList())
-            SacrificeCostHelper.Sacrifice(player, pick);
+        SacrificeCostHelper.Sacrifice(player, picks);
     }
 }

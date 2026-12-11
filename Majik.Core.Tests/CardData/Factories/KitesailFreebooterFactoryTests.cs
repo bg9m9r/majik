@@ -169,7 +169,7 @@ public class KitesailFreebooterFactoryTests : IDisposable
         spell.Zone.Should().Be(ZoneType.Exile);
 
         // LTB — Freebooter leaves the battlefield.
-        _game.Services.Zones.MoveCard(pirate, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(pirate, ZoneType.Graveyard);
 
         spell.Zone.Should().Be(ZoneType.Hand,
             "LTB returns the exiled card to its owner's hand");
@@ -184,7 +184,7 @@ public class KitesailFreebooterFactoryTests : IDisposable
         pirate.SetZone(ZoneType.Battlefield);
         _alice.Zones.Battlefield.AddCard(pirate);
 
-        _game.Services.Zones.MoveCard(pirate, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(pirate, ZoneType.Graveyard);
 
         _bob.Zones.Hand.GetCards().Should().BeEmpty();
     }

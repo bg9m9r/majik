@@ -31,6 +31,8 @@ internal sealed record ActivationProposal : IPayingProposal
     // ── CR 601.2b-d ─────────────────────────────────────────────────────
 
     /// <summary>The activation cost, with the announced X.</summary>
+    public int? X { get; init; }
+
     public IReadOnlyList<ICost> Costs { get; init; } = Array.Empty<ICost>();
 
     public IReadOnlyList<IReadOnlyList<object>> Targets { get; init; } = Array.Empty<IReadOnlyList<object>>();

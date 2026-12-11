@@ -191,7 +191,7 @@ public static class RipApartFactory
     private static IEffect BuildDestroyEffect(
         ChosenSpellParams p,
         Func<object, object> resolver) =>
-        new Effect($"{CardName} — destroy target artifact or enchantment", () =>
+        new Effect($"{CardName} — destroy target artifact or enchantment", async rc =>
         {
             if (p.Targets.Count <= ModeDestroy) return;
             var slot = p.Targets[ModeDestroy];
@@ -210,6 +210,6 @@ public static class RipApartFactory
             // CR 701.7 — Destroy. Indestructible (CR 702.12) and regeneration
             // (CR 701.15) are honoured via the Destroy-reason gate in
             // MoveToGraveyard; Rip Apart does not print "can't be regenerated".
-            OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
+            await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
         });
 }

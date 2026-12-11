@@ -92,10 +92,10 @@ public static class SunbeamSpellbombFactory
         // ----------------------------------------------------------------
         var lifegainEffect = new Effect(
             "Sunbeam Spellbomb: gain 5 life + sac self",
-            () =>
+            async rc =>
             {
                 Fx.GainLife(owner, LifeGainAmount);
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
             });
 
         var lifegainAbility = new ActivatedAbility(
@@ -115,9 +115,9 @@ public static class SunbeamSpellbombFactory
         // ----------------------------------------------------------------
         var drawEffect = new Effect(
             "Sunbeam Spellbomb: draw a card + sac self",
-            () =>
+            async rc =>
             {
-                SacrificeSelf(abilitySource, owner);
+                await SacrificeSelfAsync(abilitySource, owner, rc).ConfigureAwait(false);
 
                 Fx.DrawCards(owner, 1);
             });
@@ -143,11 +143,9 @@ public static class SunbeamSpellbombFactory
     /// Mirrors the Aether Spellbomb sacrifice closure — the generic
     /// <see cref="AdditionalCost.Pay"/> sacrifice path is a stub.
     /// </summary>
-    private static void SacrificeSelf(Permanent spellbomb, Player owner)
+    private static async ValueTask SacrificeSelfAsync(Permanent spellbomb, Player owner, ResolutionContext rc)
     {
         if (spellbomb.Zone != ZoneType.Battlefield) return;
-        owner.Zones.Battlefield.RemoveCard(spellbomb);
-        owner.Zones.Graveyard.AddCard(spellbomb);
-        spellbomb.SetZone(ZoneType.Graveyard);
+        await Fx.SacrificeAsync(spellbomb, rc).ConfigureAwait(false);
     }
 }

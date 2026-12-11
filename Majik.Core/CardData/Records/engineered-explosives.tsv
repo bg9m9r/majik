@@ -1,5 +1,5 @@
 card	line	proved by	text
 Engineered Explosives	hash	841fa78464e19220	
-Engineered Explosives	0	-	{X} Artifact
-Engineered Explosives	1	-	Sunburst
-Engineered Explosives	2	-	{2}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.
+Engineered Explosives	0	CharacteristicsInAGameTests.EveryCard_HasItsPrintedCharacteristics_AndCost	{X} Artifact
+Engineered Explosives	1	AnnouncedXInAGameTests.Explosives_CountsColorsAndDestroysNonlandsAtThatManaValue	Sunburst
+Engineered Explosives	2	AnnouncedXInAGameTests.Explosives_CountsColorsAndDestroysNonlandsAtThatManaValue	{2}, Sacrifice this artifact: Destroy each nonland permanent with mana value equal to the number of charge counters on this artifact.

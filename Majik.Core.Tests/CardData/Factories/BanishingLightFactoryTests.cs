@@ -151,7 +151,7 @@ public class BanishingLightFactoryTests : IDisposable
         bobsCreature.Zone.Should().Be(ZoneType.Exile);
 
         // LTB — Banishing Light leaves the battlefield.
-        _game.Services.Zones.MoveCard(light, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(light, ZoneType.Graveyard);
 
         bobsCreature.Zone.Should().Be(ZoneType.Battlefield,
             "LTB returns the exiled card to the battlefield");
@@ -169,7 +169,7 @@ public class BanishingLightFactoryTests : IDisposable
         _alice.Zones.Battlefield.AddCard(light);
 
         // No ETB run — LTB should no-op without throwing.
-        _game.Services.Zones.MoveCard(light, ZoneType.Battlefield, ZoneType.Graveyard);
+        _game.Leave(light, ZoneType.Graveyard);
 
         _bob.Zones.Battlefield.GetCards().Should().BeEmpty();
     }

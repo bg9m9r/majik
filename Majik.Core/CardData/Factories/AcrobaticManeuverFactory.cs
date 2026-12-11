@@ -123,7 +123,7 @@ public static class AcrobaticManeuverFactory
                 {
                     new Effect(
                         $"{CardName}: exile target creature you control, return it, then draw a card",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check
                             // for the FLICKER half. The draw is unconditional.
@@ -136,9 +136,7 @@ public static class AcrobaticManeuverFactory
                                 var targetOwner = target.Owner ?? caster;
 
                                 // CR 701.21 — Exile.
-                                targetOwner.Zones.Battlefield.RemoveCard(target);
-                                targetOwner.Zones.Exile.AddCard(target);
-                                target.SetZone(ZoneType.Exile);
+                                await Fx.MoveToExileAsync(target, rc).ConfigureAwait(false);
 
                                 // CR 614 — return under the owner's control,
                                 // same resolution. Re-entered card is a new

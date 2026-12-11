@@ -43,7 +43,7 @@ public static class CommanderIdentityMana
                 source: permanent,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(letter.ToString()),
-                canActivateCheck: () => !permanent.IsTapped && (IdentityOf(permanent.Controller ?? owner) & colour) != 0));
+                canActivateCheck: ManaRead.FixedChoice(() => (IdentityOf(permanent.Controller ?? owner) & colour) != 0)));
         }
     }
 }

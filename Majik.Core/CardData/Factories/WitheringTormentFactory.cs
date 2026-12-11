@@ -135,7 +135,7 @@ public static class WitheringTormentFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target creature or enchantment; you lose {LifeLoss} life",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check. If
                             // the target is illegal the entire spell does
@@ -149,9 +149,9 @@ public static class WitheringTormentFactory
                             // regeneration (CR 701.15) honoured via the
                             // Destroy-reason gate in MoveToGraveyard (Withering
                             // Torment does NOT print "can't be regenerated").
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.Destroy);
+                                Majik.Core.Zones.ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
 
                             // CR 119.3 — "You lose 2 life." Fixed amount applied
                             // to the caster.

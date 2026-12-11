@@ -210,13 +210,13 @@ public static class FootstepsOfTheGoryoFactory
         var resolvedAt = Majik.Core.Game.LogicalClockScope.Current.NextTimestamp();
         var sacrificeEffect = new Effect(
             $"{CardName}: sacrifice {creature.Name} at next end step",
-            () =>
+            async rc =>
             {
                 if (creature.Zone != ZoneType.Battlefield) return;
 
                 // CR 701.16 — sacrifice: owner's battlefield → owner's
                 // graveyard. Bypasses indestructible (CR 702.12b).
-                Fx.MoveToGraveyard(creature, ZoneMoveReason.Sacrifice);
+                await Fx.MoveToGraveyardAsync(creature, ZoneMoveReason.Sacrifice, rc).ConfigureAwait(false);
             });
 
         var delayed = new DelayedTriggeredAbility(

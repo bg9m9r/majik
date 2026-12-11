@@ -153,15 +153,15 @@ public static class HurkylsRecallFactory
                 {
                     new Effect(
                         $"{CardName}: return all artifacts target player owns to their hand",
-                        () => Resolve(resolved, players, zoneService)),
+                        async rc => await ResolveAsync(resolved, players, zoneService, rc).ConfigureAwait(false)),
                 };
             });
     }
 
-    private static void Resolve(
+    private static async ValueTask ResolveAsync(
         object resolved,
         IReadOnlyList<Player> allPlayers,
-        ZoneService? zoneService)
+        ZoneService? zoneService, ResolutionContext rc)
     {
         // CR 608.2b — resolution-time legality re-check. The chosen target must
         // still resolve to a player, else the spell does nothing.
@@ -178,42 +178,6 @@ public static class HurkylsRecallFactory
                            && ReferenceEquals(perm.Owner, target))
             .ToList();
 
-        foreach (var perm in toBounce)
-        {
-            // CR 608.2b — guard against a same-step move having already pulled
-            // this permanent off the battlefield.
-            if (perm.Zone != ZoneType.Battlefield) continue;
-
-            ReturnToOwnersHand(perm, zoneService);
-        }
-    }
-
-    /// <summary>
-    /// CR 701.10 — return a single artifact to its owner's hand. When a
-    /// <see cref="ZoneService"/> is supplied the move is routed through it so
-    /// replacement effects / zone-change events fire; otherwise raw zone
-    /// manipulation is used (same posture as <see cref="EchoingTruthFactory"/>).
-    /// The owner is always the target player (the sweep is ownership-keyed), so
-    /// "to their hand" is satisfied; the artifact is removed from whichever
-    /// battlefield it currently sits on (owner's or an opponent's).
-    /// </summary>
-    private static void ReturnToOwnersHand(Permanent perm, ZoneService? zoneService)
-    {
-        var owner = perm.Owner;
-        if (owner == null) return;
-
-        var controller = perm.Controller ?? owner;
-
-        if (zoneService != null)
-        {
-            zoneService.MoveCard(perm, ZoneType.Battlefield, ZoneType.Hand);
-        }
-        else
-        {
-            controller.Zones.Battlefield.RemoveCard(perm);
-            owner.Zones.Hand.AddCard(perm);
-            perm.SetZone(ZoneType.Hand);
-            perm.SetController(owner);
-        }
+        await Majik.Core.Primitives.Fx.BounceToHandAsync(toBounce.ToList<ICard>(), rc).ConfigureAwait(false);
     }
 }

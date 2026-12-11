@@ -1,3 +1,4 @@
+using Majik.Core.Abilities;
 using FluentAssertions;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -30,7 +31,8 @@ public class ExileUntilDepartureInAGameTests
         source.Zone.Should().Be(ZoneType.Battlefield);
         game.Alice.Zones.Exile.GetCards().Should().Contain(bears);
 
-        game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.Services.Zones.MoveCardAsync(source, ZoneType.Battlefield, ZoneType.Graveyard,
+            ResolutionContext.For(game.Alice, null, null, chosenTargets: null));
 
         // CR 610.3, 610.3c: check before passing priority or resolving anything else.
         bears.Zone.Should().Be(ZoneType.Battlefield);
@@ -53,7 +55,8 @@ public class ExileUntilDepartureInAGameTests
         await game.ResolveAsync();
         source.Zone.Should().Be(ZoneType.Battlefield);
 
-        game.Services.Zones.MoveCard(source, ZoneType.Battlefield, ZoneType.Graveyard);
+        await game.Services.Zones.MoveCardAsync(source, ZoneType.Battlefield, ZoneType.Graveyard,
+            ResolutionContext.For(game.Alice, null, null, chosenTargets: null));
         await game.ResolveAsync();
 
         game.Bob.Zones.Exile.GetCards().Should().Contain(bears);

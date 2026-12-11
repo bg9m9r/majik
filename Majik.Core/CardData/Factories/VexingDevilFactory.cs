@@ -208,16 +208,16 @@ public static class VexingDevilFactory
 
                     if (eventBusInPlay != null)
                     {
-                        Fx.Sacrifice(abilitySource);
+                        await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
                     }
                     else if (zoneServiceInPlay != null)
                     {
-                        zoneServiceInPlay.MoveCard(
-                            abilitySource, ZoneType.Battlefield, ZoneType.Graveyard, owner);
+                        await zoneServiceInPlay.MoveCardAsync(
+                            abilitySource, ZoneType.Battlefield, ZoneType.Graveyard, ctx, owner).ConfigureAwait(false);
                     }
                     else
                     {
-                        Fx.Sacrifice(abilitySource);
+                        await Fx.SacrificeAsync(abilitySource, ctx).ConfigureAwait(false);
                     }
                     return;
                 }

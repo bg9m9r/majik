@@ -386,9 +386,10 @@ public static class PrintedStructure
                 Ordered(ColoursOf(Normalise(adventure.ManaCost.ToBraceString()))), [], [adventure.AdventureType.ToString()], ["Adventure"], "", "", ""));
         if (c.MdfcState?.CastableBackFace is { } back)
             faces.Add(OfCard(back.BuildCard(owner ?? throw new ArgumentNullException(nameof(owner), "a modal double-faced card's back face is built for an owner"))));
-        if (c.Definition is { Layout: Layout.Flip, Faces.Count: 2 } flip)
+        // A card built from its definition carries its second face there.
+        if (c.Definition is { Layout: Layout.Flip or Layout.ModalDfc, Faces.Count: 2 } twoFaced)
         {
-            var alternate = flip.Faces[1].Printed;
+            var alternate = twoFaced.Faces[1].Printed;
             faces.Add(new(alternate.Name, Normalise(alternate.ManaCost),
                 Ordered((alternate.PrintedColors ?? new Seq<Majik.Core.ValueObjects.ManaColor>(alternate.ToCharacteristics().Colors)).Select(ColourLetter)),
                 alternate.Supertypes.Select(s => s.ToString()).Order(StringComparer.Ordinal).ToArray(),

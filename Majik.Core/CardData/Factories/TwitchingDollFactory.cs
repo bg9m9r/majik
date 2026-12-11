@@ -129,9 +129,9 @@ public static class TwitchingDollFactory
                 source: doll,
                 controller: owner,
                 manaGenerated: ManaCost.Parse(color),
-                canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
-                                        && !abilitySource.IsTapped,
-                additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Puts a nest counter on it"), _ =>
+                canActivateCheck: ManaRead.Cost(() => abilitySource.Zone == ZoneType.Battlefield
+                                        && !abilitySource.IsTapped),
+                additionalCostPayer: ManaAbilityCosts.WithEffect("Puts a nest counter on it", _ =>
                 {
                     if (abilitySource.Zone != ZoneType.Battlefield) return;
                     CountersService.Add(abilitySource, CounterType.Nest, 1); // CR 122
@@ -153,9 +153,9 @@ public static class TwitchingDollFactory
         // through Fx.Sacrifice when a bus is wired so the resolve-only path
         // publishes PermanentSacrificedEvent (CR 701.16a) exactly once.
         // ----------------------------------------------------------------
-        var sacEffect = Effect.WithContext(
+        var sacEffect = new Effect(
             $"{CardName}: create a 2/2 green Spider token with reach for each counter",
-            rc =>
+            async rc =>
             {
                 var controller = abilitySource.Controller ?? owner;
 
@@ -164,16 +164,7 @@ public static class TwitchingDollFactory
 
                 if (abilitySource.Zone == ZoneType.Battlefield && !rc.SourceHasLeft(abilitySource))
                 {
-                    if (eventBus != null)
-                    {
-                        Fx.Sacrifice(abilitySource);
-                    }
-                    else
-                    {
-                        controller.Zones.Battlefield.RemoveCard(abilitySource);
-                        controller.Zones.Graveyard.AddCard(abilitySource);
-                        abilitySource.SetZone(ZoneType.Graveyard);
-                    }
+                    await Fx.SacrificeAsync(abilitySource, rc).ConfigureAwait(false);
                 }
 
                 // Tokens land via the null-zones raw battlefield path — token-

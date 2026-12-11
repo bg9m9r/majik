@@ -101,7 +101,7 @@ public static class EncroachingWastesFactory
         ActivatedAbility? destroyAbility = null;
         var destroyEffect = new Effect(
             $"{CardName}: destroy target nonbasic land",
-            () =>
+            async rc =>
             {
                 if (destroyAbility == null) return;
 
@@ -119,7 +119,7 @@ public static class EncroachingWastesFactory
                 if (card.Owner == null) return;
                 if (card.Zone != ZoneType.Battlefield) return;
 
-                DestroyToOwnersGraveyard(card);
+                await DestroyToOwnersGraveyardAsync(card, rc).ConfigureAwait(false);
             });
 
         destroyAbility = new ActivatedAbility(
@@ -146,14 +146,12 @@ public static class EncroachingWastesFactory
     /// Move the destroyed target <paramref name="card"/> from the battlefield
     /// to its owner's graveyard. Mirrors Wasteland's destroy primitive.
     /// </summary>
-    private static void DestroyToOwnersGraveyard(ICard card)
+    private static async ValueTask DestroyToOwnersGraveyardAsync(ICard card, ResolutionContext rc)
     {
         var ownerOfCard = card.Owner;
         if (ownerOfCard == null) return;
 
         var holder = card.Controller ?? ownerOfCard;
-        holder.Zones.Battlefield.RemoveCard(card);
-        ownerOfCard.Zones.Graveyard.AddCard(card);
-        card.SetZone(ZoneType.Graveyard);
+        await Majik.Core.Primitives.Fx.MoveToGraveyardAsync(card, ZoneMoveReason.Destroy, rc).ConfigureAwait(false);
     }
 }

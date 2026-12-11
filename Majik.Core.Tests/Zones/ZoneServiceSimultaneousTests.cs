@@ -37,6 +37,23 @@ public sealed class ZoneServiceSimultaneousTests
         together.Should().ContainSingle().Which.Moves.Moves.Should().Equal(moved);
     }
 
+    /// <summary>#5516 — an event is prepared as a whole: an awaited move that would join
+    /// moves already waiting is refused by name, and those moves are still made.</summary>
+    [Fact]
+    public async Task AnAwaitedMove_CannotJoinASynchronousEvent()
+    {
+        var bears = Bears(2);
+        using (_game.Services.Zones.Simultaneously())
+        {
+            _game.Services.Zones.MoveCardTo(bears[0], ZoneType.Graveyard);
+            var mixed = async () => await _game.Services.Zones.MoveCardsToAsync(
+                [new ZoneMove(bears[1], ZoneType.Graveyard)], Majik.Core.Abilities.ResolutionContext.Legacy);
+            await mixed.Should().ThrowAsync<InvalidOperationException>().WithMessage("*MoveCardsToAsync*CR 101.4*");
+        }
+        bears[0].Zone.Should().Be(ZoneType.Graveyard);
+        bears[1].Zone.Should().Be(ZoneType.Battlefield);
+    }
+
     [Fact]
     public void InsideTheScope_NothingMoves_UntilItEnds()
     {

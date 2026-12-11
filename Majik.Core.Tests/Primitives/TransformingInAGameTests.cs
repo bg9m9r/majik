@@ -164,7 +164,17 @@ public sealed class TransformingInAGameTests
         game.Alice.SpendablePool(Majik.Core.Mana.ManaSpendContext.None).CanPay(Majik.Core.ValueObjects.ManaCost.Parse("{1}")).Should().BeFalse();
         card.Name.Should().Be("Fixture Vehicle");
         CurrentTypes.HasType(card, CardType.Creature).Should().BeFalse();
+        var original = (Majik.Core.Spells.Spell)game.Services.Stack.Top!;
+        var registered = game.Services.Effects.RegisteredEffects.Count();
+        SpellCopier.PushCopyOfTopSpell(game.Services.Stack, original, game.Bob);
+        game.Services.Effects.RegisteredEffects.Should().HaveCount(registered);
+        var copy = (Majik.Core.Spells.Spell)game.Services.Stack.Top!;
+        Majik.Core.Rules.SpellManaValue.Of(copy).Should().Be(8);
         await game.ResolveAsync();
+        var token = game.Bob.Zones.Battlefield.GetCards().OfType<Permanent>().Single(p => p.IsToken);
+        token.MdfcState!.IsBackFace.Should().BeTrue();
+        token.Name.Should().Be("Fixture Vehicle");
+        Majik.Core.Rules.SpellManaValue.Of(token).Should().Be(8);
 
         card.Zone.Should().Be(ZoneType.Battlefield);
         card.Name.Should().Be("Fixture Vehicle");

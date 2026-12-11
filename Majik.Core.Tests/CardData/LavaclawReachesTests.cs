@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Abilities;
 using Majik.Core.CardData;
@@ -74,15 +75,14 @@ public class LavaclawReachesTests
         var land = LavaclawReachesFactory.Create(
             _alice,
             effects,
-            replacements: null,
-            xValueProvider: () => 2);
+            replacements: null);
         land.SetZone(ZoneType.Battlefield);
 
         var animate = land.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
             .Cast<ActivatedAbility>()
             .Single();
-        animate.Resolve();
+        animate.WithAnnouncedX(2).Resolve();
 
         var animateEffect = GetRegisteredEffects(effects)
             .OfType<LavaclawReachesAnimateEffect>().SingleOrDefault();
@@ -112,14 +112,14 @@ public class LavaclawReachesTests
     {
         var effects = new ContinuousEffectsService();
         var land = LavaclawReachesFactory.Create(
-            _alice, effects, replacements: null, xValueProvider: () => 0);
+            _alice, effects, replacements: null);
         land.SetZone(ZoneType.Battlefield);
 
         var animate = land.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
             .Cast<ActivatedAbility>()
             .Single();
-        animate.Resolve();
+        animate.WithAnnouncedX(0).Resolve();
 
         var ptEffect = GetRegisteredEffects(effects)
             .OfType<LavaclawReachesBecomesPTEffect>().Single();
@@ -133,14 +133,14 @@ public class LavaclawReachesTests
     {
         var effects = new ContinuousEffectsService();
         var land = LavaclawReachesFactory.Create(
-            _alice, effects, replacements: null, xValueProvider: () => 3);
+            _alice, effects, replacements: null);
         land.SetZone(ZoneType.Battlefield);
 
         var animate = land.Abilities
             .Where(a => a.GetType() == typeof(ActivatedAbility))
             .Cast<ActivatedAbility>()
             .Single();
-        animate.Resolve();
+        animate.WithAnnouncedX(3).Resolve();
 
         effects.ExpireEndOfTurn();
 

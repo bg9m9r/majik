@@ -89,7 +89,7 @@ public static class DarkBanishingFactory
                 {
                     new Effect(
                         $"{CardName}: destroy target nonblack creature, can't be regenerated",
-                        () =>
+                        async rc =>
                         {
                             // CR 608.2b — resolution-time legality re-check.
                             if (resolved is not Permanent target || !target.IsEffectivelyCreature()) return;
@@ -102,9 +102,9 @@ public static class DarkBanishingFactory
                             // the creature cannot regenerate from this effect.
                             // Indestructible (CR 702.12) is still honoured by the
                             // destroy gate.
-                            OracleSpellBinder.MoveToGraveyard(
+                            await OracleSpellBinder.MoveToGraveyardAsync(
                                 target,
-                                Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration);
+                                Majik.Core.Zones.ZoneMoveReason.DestroyNoRegeneration, rc).ConfigureAwait(false);
                         }),
                 };
             });

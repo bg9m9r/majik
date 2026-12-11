@@ -126,10 +126,9 @@ public static class EntersAttacking
                 (e, _) => e.StepType == StepStateType.EndOfCombat),
             effects: new IEffect[]
             {
-                new Effect($"{source.Name}: exile the token at end of combat", () =>
+                new Effect($"{source.Name}: exile the token at end of combat", async rc =>
                 {
-                    foreach (var token in tokens)
-                        if (created.Names(token) && token.Zone == ZoneType.Battlefield) Fx.MoveToExile(token);
+                    await Fx.MoveToExileAsync(tokens.Where(token => created.Names(token) && token.Zone == ZoneType.Battlefield).ToList<ICard>(), rc).ConfigureAwait(false);
                 }),
             }));
     }

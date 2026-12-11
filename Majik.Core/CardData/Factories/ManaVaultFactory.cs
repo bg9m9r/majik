@@ -124,7 +124,11 @@ public static class ManaVaultFactory
             card,
             ManaCost.Parse("4"),
             // CR 603.3a (#4225) — the damage is dealt to the ability's controller.
-            consequence: (_, you) => Majik.Core.Primitives.Fx.DealDamageFrom(abilitySource, you, 1), // #3991: damage
+            consequence: (_, you) =>
+            {
+                Majik.Core.Primitives.Fx.DealDamageFrom(abilitySource, you, 1); // #3991: damage
+                return ValueTask.CompletedTask;
+            },
             promptText: "Pay {4} to keep Mana Vault tapped without taking 1 damage?",
             guard: () => abilitySource.Zone == ZoneType.Battlefield && abilitySource.IsTapped,
             source: card);

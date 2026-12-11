@@ -155,36 +155,34 @@ public static class CausticCaterpillarFactory
         // ----------------------------------------------------------------
         var sacEffect = new Effect(
             $"{CardName}: sacrifice self + destroy target artifact/enchantment",
-            ctx =>
+            async ctx =>
             {
                 // The re-homed bearer under Agatha (ctx.Source), else this card
                 // on the context-less legacy sync path.
                 var self = (ctx.Source as Creature) ?? abilitySource;
-                SacrificeSelf(self, owner, ResolvingGame.EventBus(ctx, eventBus));
+                await SacrificeSelfAsync(self, owner, ResolvingGame.EventBus(ctx, eventBus), ctx).ConfigureAwait(false);
 
                 if (ctx.ChosenTargets.Count == 0 || ctx.ChosenTargets[0].Count == 0)
                 {
-                    return ValueTask.CompletedTask;
+                    return;
                 }
 
                 if (ctx.ChosenTargets[0][0] is not Permanent target)
                 {
-                    return ValueTask.CompletedTask;
+                    return;
                 }
 
                 // CR 608.2b — illegal-target check at resolution.
-                if (target.Zone != ZoneType.Battlefield) return ValueTask.CompletedTask;
+                if (target.Zone != ZoneType.Battlefield) return;
                 if (!target.HasType(CardType.Artifact)
                     && !target.HasType(CardType.Enchantment))
                 {
-                    return ValueTask.CompletedTask;
+                    return;
                 }
 
                 // CR 701.7 — destroy. Indestructible (CR 702.12) cancels;
                 // active regeneration shield (CR 701.15) is consumed.
-                OracleSpellBinder.MoveToGraveyard(target, ZoneMoveReason.Destroy);
-
-                return ValueTask.CompletedTask;
+                await OracleSpellBinder.MoveToGraveyardAsync(target, ZoneMoveReason.Destroy, ctx).ConfigureAwait(false);
             });
 
         var sacAbility = new ActivatedAbility(
@@ -219,11 +217,10 @@ public static class CausticCaterpillarFactory
     /// guard means a stale resolve re-entry (cost already paid the sac) is a
     /// no-op, so the cost-seam publish and this resolve publish never both fire.
     /// </summary>
-    private static void SacrificeSelf(Permanent card, Player owner, Events.IEventBus? eventBus)
+    private static async ValueTask SacrificeSelfAsync(Permanent card, Player owner, Events.IEventBus? eventBus, ResolutionContext rc)
     {
         if (card.Zone != ZoneType.Battlefield) return;
         var controller = card.Controller ?? owner;
-        if (eventBus != null) Fx.Sacrifice(card);
-        else Fx.Sacrifice(card);
+        await Fx.SacrificeAsync(card, rc).ConfigureAwait(false);
     }
 }

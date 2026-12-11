@@ -40,10 +40,10 @@ internal static class TriggeredMana
     internal static int MaximumTotal(IManaAbility ability) =>
         Project(ability, compact: true).Select(b => b.Units.Count).DefaultIfEmpty().Max();
 
-    internal static IEnumerable<ManaBundle> Project(IManaAbility ability, bool compact, int demand = 1)
+    internal static IEnumerable<ManaBundle> Project(IManaAbility ability, bool compact, int demand = 1, ManaCost? production = null)
     {
         var player = ability.Controller;
-        var raw = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, ability.ManaGenerated);
+        var raw = Effects.DampingSphereCappedManaAbility.ApplyReplacement(ability, production ?? ability.ManaGenerated);
         var services = player.Game?.Services;
         var readerLive = services?.Effects.ManaReaderRevision != null;
         // With a live comparison even a simple activation could give a source a new type.
@@ -157,7 +157,12 @@ internal static class TriggeredMana
                     output = planned;
             }
 
+            var liveGame = firing.Recipient.Game;
+            if (liveGame?.HasPendingConcession == true)
+                await liveGame.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
             pending.ApplyOutput(firing, output, retain, choices);
+            if (liveGame is not null)
+                await liveGame.Services.Triggers.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
         }
     }
 
@@ -190,8 +195,6 @@ internal static class TriggeredMana
             while (pending.TryPop(out var entry))
             {
                 (firing, ancestors, repeated, lastChoice) = entry;
-                var game = firing.Recipient.Game;
-                if (game?.HasPendingConcession == true) game.TakeUpConcessions();
                 if (firing.Recipient.HasLost || firing.Controller.HasLost) continue;
                 return true;
             }
@@ -216,7 +219,6 @@ internal static class TriggeredMana
             }
             var index = ManaEventGraph.ChooseOrder(firing.Recipient, orders, plan, firing.Source, graph != null,
                 e => e.Final.IsZero ? System.Numerics.BigInteger.Zero : graph!.Distance(e with { Next = Added(firing.Recipient, firing.Card, e.Final) }));
-            if (game?.HasPendingConcession == true) game.TakeUpConcessions();
             if (firing.Recipient.HasLost || firing.Controller.HasLost) return;
             output = ManaEventGraph.Commit(firing.Recipient, firing.Card, orders[index], firing.Controller);
             var children = Apply(firing, output, retain);

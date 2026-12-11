@@ -331,6 +331,8 @@ public sealed partial class Game
     {
         foreach (var player in Players)
         {
+            foreach (var permission in player.ManaPaymentPermissions)
+                if (permission.Ref == reference) return permission;
             foreach (var zone in ZoneTypes)
             {
                 var cards = player.Zones.GetZone(zone).CardsView;

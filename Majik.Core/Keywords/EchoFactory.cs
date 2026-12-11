@@ -83,8 +83,8 @@ public static class EchoFactory
                 description,
                 you,
                 echoCost,
-                consequence: () => Majik.Core.Primitives.Fx.SacrificeIfYouControl(
-                    ctx, source, you),
+                consequence: async (rc, payer) => await Majik.Core.Primitives.Fx.SacrificeIfYouControlAsync(
+                    rc, source, payer).ConfigureAwait(false),
                 promptText: $"Pay the echo cost {echoCost} to keep {source.Name}?",
                 // CR 603.4 — re-check the echo gate at resolution: only act while the
                 // echo is still unpaid AND the permanent is still on the battlefield.
