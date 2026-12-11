@@ -366,6 +366,8 @@ public sealed partial class ContinuousEffectsService
         NoteAbilityTaker(effect);
         if (DefinedEffects.GrantOf(effect) is not null) _grantEffects.Add(effect);
         if (effect.Layer == Layer.Copy) HasRegisteredCopyEffect = true;
+        if (effect.Layer == Layer.Text || effect.Layer == Layer.Copy && effect is not DefinedEffect { Copy: not null })
+            _hasNameLayerEffect = true;
         effect.OnRegistered(this);
         // CR 613 — an effect's existence/applicability frequently gates on its
         // SOURCE permanent's state (IsActive() ⇒ source on battlefield; "you
@@ -487,7 +489,7 @@ public sealed partial class ContinuousEffectsService
         finally { ExitPass(permanent, PassKind.Full); }
     }
 
-    private enum PassKind { Full, Keywords, Colors, Types }
+    private enum PassKind { Full, Keywords, Colors, Types, Names }
 
     /// <summary>The layer passes running on this thread, by service and
     /// permanent. A pass is synchronous, so a thread-local set sees exactly
@@ -1485,23 +1487,27 @@ public sealed partial class ContinuousEffectsService
         return Compute(perm).Supertypes;
     }
 
-    /// <summary>
-    /// CR 707.2 / CR 613.2 (Layer 1) — current (effective) NAME of a permanent
-    /// after the copy-effect pass, including any active
-    /// <see cref="CopyEffects"/> (so a clone of a permanent named
-    /// X reports "X"). Mirrors <see cref="EffectiveSupertypes"/> and the
-    /// <c>Compute(perm).Colors</c> read behind
-    /// <see cref="Permanent.GetEffectiveColors"/>: it runs the full layer
-    /// pipeline and returns the resulting name. Same-name matching
-    /// (Izzet Staticaster, "another permanent named X") reads through this so a
-    /// clone counts.
-    /// </summary>
+    /// <summary>The current name after copy and text effects (Rules 613.1a, 613.1c).</summary>
     public string EffectiveName(Permanent perm) => EffectiveNames(perm).Display;
 
-    // CR 613.2: name is settled in layer 1. Select the current copy without
-    // entering later layers, whose effects can themselves select by name.
-    internal ObjectNames EffectiveNames(Permanent perm) =>
-        Definitions.SelectedFaces.CopyOn(perm)?.Values.Names ?? CardNames.Printed(perm);
+    // Most games have only printed names and ordinary copy effects. A text effect
+    // (Rule 123.6c), or a custom layer-one effect, needs the ordered name layers.
+    private bool _hasNameLayerEffect;
+
+    internal ObjectNames EffectiveNames(Permanent perm)
+    {
+        if (_hasNameLayerEffect)
+        {
+            if (_cache.TryGetValue(perm, out var full) && full.gen == _generation) return full.chars.Names;
+            if (EnterPass(perm, PassKind.Names))
+            {
+                try { return CharacteristicsThrough(perm, Layer.Text).Names; }
+                finally { ExitPass(perm, PassKind.Names); }
+            }
+        }
+        return perm.IsFaceDown ? default
+            : Definitions.SelectedFaces.CopyOn(perm)?.Values.Names ?? CardNames.Printed(perm);
+    }
 
     /// <summary>
     /// CR 707.2 / CR 202.3 — current (effective) MANA COST string of a
@@ -1713,30 +1719,30 @@ public sealed partial class ContinuousEffectsService
         }
         try
         {
-            var chars = TypeLineCore(perm);
+            var chars = SettleCreatureTypes(CharacteristicsThrough(perm, Layer.Type));
             _typesCache[perm] = (gen, chars.Types, chars.Subtypes);
             return (chars.Types, chars.Subtypes);
         }
         finally { ExitPass(perm, PassKind.Types); }
     }
 
-    private PermanentCharacteristics TypeLineCore(Permanent perm)
+    private PermanentCharacteristics CharacteristicsThrough(Permanent perm, Layer last)
     {
         var chars = SeedPrintedCharacteristics(perm);
-        if (_effects.Count == 0) return SettleCreatureTypes(chars);
+        if (_effects.Count == 0) return chars;
 
-        var typeLayers = _effects
-            .Where(e => e.ChangesCharacteristics && (e.Layer == Layer.Copy || e.Layer == Layer.Type))
+        var layers = _effects
+            .Where(e => e.ChangesCharacteristics && e.Layer <= last)
             .Where(e => e.IsLive() && e.AppliesTo(perm))
             .ToList();
-        foreach (var group in typeLayers.GroupBy(e => (int)e.Layer).OrderBy(g => g.Key))
+        foreach (var group in layers.GroupBy(e => (int)e.Layer).OrderBy(g => g.Key))
         {
             foreach (var effect in TopoSortByDependencies(group.ToList()))
             {
                 effect.Apply(chars);
             }
         }
-        return SettleCreatureTypes(chars);
+        return chars;
     }
 
     /// <summary>

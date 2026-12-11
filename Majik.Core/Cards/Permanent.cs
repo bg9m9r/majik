@@ -124,15 +124,7 @@ public class Permanent : Card
     }
 
     /// <summary>
-    /// CR 707.2 / CR 613.2 (Layer 1) — this permanent's <em>effective</em> name
-    /// after the copy-effect pass. When <see cref="ActiveEffects"/> is set this
-    /// consults the layer system (so a clone of a permanent named X reports
-    /// "X" via an active
-    /// <see cref="Majik.Core.Effects.CopyEffects"/>); when null it
-    /// falls back to the printed <see cref="Card.Name"/>. Same-name matching
-    /// ("another permanent named X", Izzet Staticaster) reads through this so a
-    /// clone counts. Mirrors <see cref="GetEffectiveColors"/> /
-    /// <see cref="GetEffectiveSupertypes"/>.
+    /// The current name of this object after copy and text effects (Rules 613.1a, 613.1c).
     /// </summary>
     public string GetEffectiveName()
     {
@@ -764,9 +756,8 @@ public class Permanent : Card
         var body = CurrentCreatureBody();
         var granted = GrantedTriggersAsItLeaves();
         var copiable = Effects.CopyEffects.CopiableValuesOf(this);
-        // CR 201.2a, 608.2h, 707.2: the same name characteristic is the
-        // last known name and the name a copy of the departed object gets.
-        return new(body, granted, copiable, LostAbilitiesNow(), copiable.Spec.Values.Names);
+        // Rule 608.2h: remember the current names while this is still the departing object.
+        return new(body, granted, copiable, LostAbilitiesNow(), CardNames.Current(this));
     }
 
     private IReadOnlySet<Majik.Core.Abilities.IAbility>? LostAbilitiesNow() =>

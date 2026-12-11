@@ -48,7 +48,6 @@ public static class CardNames
     internal static ObjectNames Current(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        if (card is Permanent { IsFaceDown: true } || card is Card { IsExiledFaceDown: true }) return default;
         if (card is Permanent { Zone: ZoneType.Battlefield } permanent)
             return permanent.ActiveEffects?.EffectiveNames(permanent) ?? Printed(permanent);
         return Printed(card);

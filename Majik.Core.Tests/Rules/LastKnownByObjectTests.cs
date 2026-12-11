@@ -52,6 +52,24 @@ public class LastKnownByObjectTests
         }
     }
 
+    [Fact]
+    public void ANameChangingEffectMovesTheBearerOfANamedGrantBeforeAnyLayerRead()
+    {
+        using var game = new TestGame();
+        using var scope = game.Game.EnterScope();
+        var bear = (Creature)game.Place(game.Alice, "Grizzly Bears");
+        var lord = game.Place(game.Alice, new Enchantment("Lord", "{2}"));
+        var effects = game.Services.Effects;
+        effects.Register(AbilityEffects.PermanentsHave(lord,
+            Majik.Core.Targeting.ObjectFilter.Named("Legitimate Businessperson"),
+            GrantedAbility.Keyword("Flying")));
+        var rename = new Rename(bear);
+        effects.Register(rename);
+        bear.Abilities.OfType<KeywordAbility>().Should().ContainSingle(a => a.Keyword == "Flying");
+        effects.Unregister(rename);
+        bear.Abilities.OfType<KeywordAbility>().Should().NotContain(a => a.Keyword == "Flying");
+    }
+
     private static void Move(TestGame game, ICard card, ZoneType to) =>
         game.Services.Zones.MoveCard(card, card.Zone, to);
 
