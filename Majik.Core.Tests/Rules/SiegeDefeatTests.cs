@@ -532,6 +532,52 @@ public sealed class SiegeDefeatTests
         game.Services.Triggers.PendingCount.Should().Be(0);
     }
 
+    // CR 400.7, 704.3: a Siege that is also a creature, with lethal damage marked as its last counter
+    // goes, dies in the next check. The ability finds nothing to exile, and nothing is cast.
+    [Fact]
+    public async Task ACreatureSiegeThatDiesInTheSameCheck_IsNotExiledOrCast()
+    {
+        using var game = new TestGame();
+        var siege = await SiegeAsync(game);
+        using (game.Game.EnterScope())
+        {
+            game.Services.Effects.Register(Majik.Core.Effects.TypeEffects.Animation(siege, []));
+            game.Services.Effects.Register(Majik.Core.Effects.PtEffects.AnimatedBasePt(siege, 1, 1));
+        }
+        siege.IsEffectivelyCreature().Should().BeTrue();
+        siege.IsBattle.Should().BeTrue();
+        var removals = game.Record<Majik.Core.Events.CountersRemovedEvent>();
+        var casts = game.Record<SpellCastEvent>();
+
+        Hit(game, siege);
+        game.CheckStateBasedActions();
+        siege.Zone.Should().Be(ZoneType.Graveyard);
+        removals.Should().ContainSingle("damage to a creature that is a battle takes its counters once");
+        game.Services.Triggers.PendingCount.Should().Be(1);
+        await game.ResolveAsync();
+
+        siege.Zone.Should().Be(ZoneType.Graveyard);
+        casts.Should().BeEmpty();
+    }
+
+    // CR 310.11b, 704.5v: no counter was ever removed from one that enters with none.
+    [Fact]
+    public async Task ASiegeThatEntersWithNoDefense_IsNotDefeated()
+    {
+        using var game = new TestGame();
+        var siege = new Battle("Spent Siege", "", 0, [], [CardSubtype.Siege]);
+        game.Place(game.Alice, siege, ZoneType.Hand);
+        using (game.Game.EnterScope())
+            await game.Services.Zones.MoveCardAsync(siege, ZoneType.Hand, ZoneType.Battlefield,
+                new ResolutionContext(game.Alice, null, game.Context(), []), game.Alice);
+        siege.Zone.Should().Be(ZoneType.Battlefield);
+
+        game.Services.Triggers.PendingCount.Should().Be(0);
+        game.CheckStateBasedActions();
+
+        siege.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
     // CR 603.2c: one report for each removal that takes counters, none for a new object (CR 122.2).
     [Fact]
     public async Task TheCounterFunnelReportsEachRealRemovalOnce()

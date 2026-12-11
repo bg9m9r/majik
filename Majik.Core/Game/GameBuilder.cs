@@ -179,10 +179,9 @@ public static class GameBuilder
     // lambda the copy's services keep, and would hand the copy the source game's objects.
     private static void CarryDefeats(Game source, GameServices services, ClonedGame state)
     {
-        var cards = state.CardMap;
-        ICard Copied(ICard card) => cards.TryGetValue(card.InstanceId, out var copy) ? copy : card;
-        services.Stack.CarryDefeatsFrom(source.Services.Stack, Copied, state.PlayerMap);
-        services.Triggers.CopyWaitingDefeats(source.Services.Triggers, Copied, state.PlayerMap);
+        TriggeredAbility Copied(TriggeredAbility live) => (TriggeredAbility)state.Rebinder.Rebind(live)!;
+        services.Stack.CarryDefeatsFrom(source.Services.Stack, Copied);
+        services.Triggers.CarryWaitingDefeatsFrom(source.Services.Triggers, Copied);
     }
 
     /// <summary>

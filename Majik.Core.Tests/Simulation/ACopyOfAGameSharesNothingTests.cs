@@ -97,6 +97,39 @@ public sealed class ACopyOfAGameSharesNothingTests(ITestOutputHelper output)
         }
     }
 
+    // CR 310.11b: the one kind of ability a copy carries is built over the copy's own Siege, also
+    // for a token that left (CR 111.7) and is in no zone the copy was made from.
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ACopyCarryingADefeat_ReachesNoObjectOfTheGameItCopies(bool stacked, bool goneToken)
+    {
+        using var game = new TestGame();
+        var siege = (Permanent)await game.EnterAsync(game.Alice, "Invasion of Gobakhan // Lightshield Array");
+        if (goneToken)
+            using (game.Game.EnterScope())
+                siege = (await TokenFactory.CreateCopiesAsync(siege, game.Alice,
+                    new ResolutionContext(game.Alice, null, game.Context(), []))).Single();
+        game.Services.Triggers.Withdraw(game.Services.Triggers.QueuedSince(0));
+        using (game.Game.EnterScope())
+        {
+            CountersService.RemoveAll(siege, CounterType.Defense);
+            if (stacked) game.Services.Triggers.PutPendingTriggersOnStack(game.Alice);
+        }
+        if (goneToken)
+        {
+            game.Leave(siege, ZoneType.Graveyard);
+            game.CheckStateBasedActions();
+        }
+
+        var (copy, state) = GameBuilder.BuildCopy(game.Players, game.Services.Stack, null, game.Services.Cards);
+
+        (copy.Services.Triggers.PendingCount + copy.Services.Stack.Count).Should().Be(1);
+        Report(GameGraph.Of(Roots(copy, state)).SharedWith(GameGraph.Of(game.Game))).Should().BeEmpty();
+    }
+
     [Fact]
     public void WhatIsDoneToACopy_ChangesNothingInTheGameItCopies()
     {

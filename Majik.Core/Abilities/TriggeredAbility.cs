@@ -435,15 +435,6 @@ public class TriggeredAbility : ITriggeredAbility, IHoldsObjects
         if (waitsForTheStack) lock (_firingStamps) _firingStamps.Enqueue((SourceObject, ControllerWhenTriggered));
     }
 
-    /// <summary>For a copy of the game: this ability is <paramref name="live"/>'s firing, with its
-    /// id, the object it is about and the player who controls it.</summary>
-    internal void TakeFiringOf(TriggeredAbility live, Player controller)
-    {
-        Id = live.Id;
-        SourceObject = live.SourceObject;
-        ControllerWhenTriggered = controller;
-    }
-
     /// <summary>The queued firings were dropped without reaching the stack.</summary>
     internal void ForgetQueuedFirings()
     {

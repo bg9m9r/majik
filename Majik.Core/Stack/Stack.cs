@@ -280,6 +280,20 @@ public class Stack
         _eventBus?.Publish(new StackClearedEvent());
     }
 
+    /// <summary>For a copy of a game: the Siege defeat abilities on <paramref name="live"/>, each
+    /// bound to the copy by <paramref name="rebind"/>. Without one the copy's state-based actions
+    /// would bin its Siege (CR 704.5v). Other objects on the stack are not carried (#5533).
+    /// Announces nothing: nothing new happened.</summary>
+    internal void CarryDefeatsFrom(Stack live, Func<TriggeredAbility, TriggeredAbility> rebind)
+    {
+        foreach (var (entry, id) in live.GetAll().Zip(live.GetEntryIds()))
+        {
+            if (!Services.SiegeDefeat.Is(entry)) continue;
+            _objects.Push(rebind((TriggeredAbility)entry));
+            _entryIds.Push(id);
+        }
+    }
+
     /// <summary>
     /// Simulation-only: build a new Stack whose objects are remapped clones of
     /// the objects in <paramref name="src"/>, using <paramref name="cardMap"/>
@@ -291,21 +305,6 @@ public class Stack
     ///
     /// The spells keep their relative stack order.
     /// </summary>
-    /// <summary>For a copy of a game: the Siege defeat abilities on <paramref name="live"/>, built
-    /// again over the copy. Without one the copy's state-based actions would bin its Siege. Other
-    /// objects on the stack are not carried (#5533). Announces nothing: nothing new happened.</summary>
-    internal void CarryDefeatsFrom(
-        Stack live, Func<Majik.Core.Cards.ICard, Majik.Core.Cards.ICard> copied, IReadOnlyDictionary<Player, Player> players)
-    {
-        foreach (var obj in live.GetAll())
-        {
-            if (Services.SiegeDefeat.CopyOf(obj, copied, players) is not { } defeat) continue;
-            defeat.OnPutOnStack(defeat.Id);
-            _objects.Push(defeat);
-            _entryIds.Push(defeat.Id);
-        }
-    }
-
     internal static Stack CloneFrom(
         Stack src,
         IReadOnlyDictionary<Guid, ICard> cardMap,

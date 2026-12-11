@@ -172,6 +172,9 @@ public static class SpellCopier
         return copy;
     }
 
+    private static bool IsTransformed(Cards.ICard card) => card is Cards.Card
+        { PrintedDefinition.Layout: Definitions.Layout.Transform, CastFace.Selection: Definitions.FaceSelection.Back };
+
     /// <summary>
     /// CR 707.10 / 707.10c — the one entry point for an effect that copies a
     /// spell while resolving (Twincast / Reverberate, storm, Galvanic
@@ -181,9 +184,6 @@ public static class SpellCopier
     /// whose own seat (<see cref="ResolutionContext.DecisionsOf"/>) may choose new
     /// targets for it.
     /// </summary>
-    private static bool IsTransformed(Cards.ICard card) => card is Cards.Card
-        { PrintedDefinition.Layout: Definitions.Layout.Transform, CastFace.Selection: Definitions.FaceSelection.Back };
-
     public static System.Threading.Tasks.ValueTask PushCopyAsync(
         ResolutionContext rc,
         Majik.Core.Stack.Stack stack,

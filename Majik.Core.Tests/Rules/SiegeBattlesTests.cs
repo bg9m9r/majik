@@ -239,8 +239,13 @@ public sealed class SiegeBattlesTests
     {
         using var game = new TestGame();
         var siege = (Battle)await game.EnterAsync(game.Alice, Gobakhan);
-        siege.AddCardType(CardType.Creature);
-        siege.SetPrintedPowerToughness(1, 1);
+        using (game.Game.EnterScope())
+        {
+            game.Services.Effects.Register(Majik.Core.Effects.TypeEffects.Animation(siege, []));
+            game.Services.Effects.Register(Majik.Core.Effects.PtEffects.AnimatedBasePt(siege, 1, 1));
+        }
+        siege.IsEffectivelyCreature().Should().BeTrue();
+        siege.IsBattle.Should().BeTrue();
         siege.ClearSummoningSickness();
         var attacker = game.Place(game.Bob, new Creature("Attacker", "", 1, 1));
 

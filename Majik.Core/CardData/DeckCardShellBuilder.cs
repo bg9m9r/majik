@@ -75,7 +75,13 @@ public static class DeckCardShellBuilder
         foreach (var type in face.Types) card.AddCardType(type);
         if (card is Permanent body && primary != CardType.Creature && (face.Power.HasValue || face.Toughness.HasValue))
             body.SetPrintedPowerToughness(face.Power ?? 0, face.Toughness ?? 0);
-        if (face.ColorIndicator.Count > 0) card.SetColorIndicator([.. face.ColorIndicator]);
+        // CR 604.3 — colours its text defines, none among them, replace those of its cost and indicator.
+        if (face.DefinedColors is { } defined)
+        {
+            card.SetDevoid(defined.Count == 0);
+            card.SetColorIndicator([.. defined]);
+        }
+        else if (face.ColorIndicator.Count > 0) card.SetColorIndicator([.. face.ColorIndicator]);
         return card;
     }
 
