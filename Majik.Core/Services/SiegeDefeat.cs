@@ -27,14 +27,14 @@ internal static class SiegeDefeat
         return removed.CounterType == CounterType.Defense && removed.Remaining == 0
             && siege.Zone == ZoneType.Battlefield && siege.Controller is { } controller
             && CurrentTypes.HasSubtype(siege, CardSubtype.Siege)
-            && siege.CurrentAbilityLoss() is not { RemovesAll: true }
+            && !siege.HasLostTheAbilitiesItsTypesGive
                 ? Ability(siege, controller)
                 : null;
     }
 
     internal static TriggeredAbility Ability(Permanent siege, Player controller) =>
         new(siege, controller, new SiegeDefeated(),
-            effects: [new Effect($"{siege.Name}: defeated", rc => ResolveAsync(rc, siege, controller))],
+            effects: [new Effect($"{siege.Name}: defeated", rc => ResolveAsync(rc, siege))],
             activeZones: [ZoneType.Battlefield]);
 
     /// <summary>
@@ -53,10 +53,11 @@ internal static class SiegeDefeat
         return firing;
     }
 
-    private static async ValueTask ResolveAsync(ResolutionContext rc, Permanent siege, Player player)
+    private static async ValueTask ResolveAsync(ResolutionContext rc, Permanent siege)
     {
+        // CR 603.3a — "you" is whoever controlled the Siege when it was defeated.
         // CR 400.7 — one that left, even one that is back, is another object.
-        if (!rc.SourceIsStillThatPermanent(siege) || player.Game is not { } game) return;
+        if (rc.Controller is not { Game: { } game } player || !rc.SourceIsStillThatPermanent(siege)) return;
         await game.Services.Zones.MoveCardAsync(siege, ZoneType.Battlefield, ZoneType.Exile, rc).ConfigureAwait(false);
 
         // CR 400.7j — the object it became in exile, if that is where it went. A token is not a

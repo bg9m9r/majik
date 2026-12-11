@@ -360,6 +360,10 @@ public class Permanent : Card
     /// static ability that has no ability object to ask for (<see cref="Effects.ReplacementBus"/>).</summary>
     internal bool HasLostItsOwnAbilities => CurrentAbilityLoss() is not null;
 
+    /// <summary>A "loses all abilities" applies, which takes what a subtype gives too (CR 613.1f). For a
+    /// Siege's defeat ability (CR 310.11b), which is no object on the card (<see cref="Services.SiegeDefeat"/>).</summary>
+    internal bool HasLostTheAbilitiesItsTypesGive => CurrentAbilityLoss() is { RemovesAll: true };
+
     /// <summary>CR 708.2a — the abilities of its own a face-down permanent keeps; null for a face-up one.
     /// The action that turns it face up is no ability it has (CR 116.2b), so no effect takes that.</summary>
     internal HashSet<Majik.Core.Abilities.IAbility>? FaceDownAbilitiesKept(bool removed)

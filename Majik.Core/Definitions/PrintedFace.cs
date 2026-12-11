@@ -30,12 +30,17 @@ public sealed record PrintedFace(
     string? OracleText = null) : IDefinitionData
 {
     /// <summary>The characteristics of the face as printed (CR 707.2): its colours are those
-    /// of the mana symbols in its cost and of its colour indicator (CR 105.2, 202.2, 204).</summary>
+    /// of the mana symbols in its cost and of its colour indicator (CR 105.2, 202.2, 204), or all
+    /// five when its text says it is all colors (CR 604.3; Awaken the Maelstrom has no mana cost
+    /// and no indicator).</summary>
     public ObjectCharacteristics ToCharacteristics()
     {
         // The one reading of a cost's colours (CardColors), the card's own.
         var colors = Cards.CardColors.OfManaCost(ManaCost).ToImmutableHashSet().ToBuilder();
         foreach (var color in ColorIndicator) colors.Add(color);
+        if (OracleText?.Contains(" is all colors.", StringComparison.Ordinal) == true
+            && OracleText.Split('\n').Contains($"{Name} is all colors."))
+            colors.UnionWith([ManaColor.White, ManaColor.Blue, ManaColor.Black, ManaColor.Red, ManaColor.Green]);
 
         return new ObjectCharacteristics
         {
