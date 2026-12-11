@@ -243,13 +243,15 @@ public sealed class LiveTable
     /// answered like Bob (plain answers; <see cref="Carol"/> for its player).</summary>
     public static LiveTable Create(Seat alice, Seat bob, Seat carol) => Create([alice, bob, carol]);
 
+    public static LiveTable Create(Seat alice, Seat bob, Seat carol, Seat dan) => Create([alice, bob, carol, dan]);
+
     private static LiveTable Create(Seat[] seats)
     {
         List<ICard> Deck(Seat s) =>
             Enumerable.Range(0, s.Wastes).Select(_ => Shell("Wastes"))
                 .Concat((s.Hand ?? []).Concat(s.Battlefield ?? []).Concat(s.Graveyard ?? []).Concat(s.Library ?? []).Select(Shell))
                 .ToList();
-        string[] names = ["Alice", "Bob", "Carol"];
+        string[] names = ["Alice", "Bob", "Carol", "Dan"];
         var facade = GameFacade.Create(new Majik.Core.Game.GameSetup(
             seats.Select((s, i) => new Majik.Core.Game.SeatSetup(names[i], Deck(s))).ToList(),
             Repo,
