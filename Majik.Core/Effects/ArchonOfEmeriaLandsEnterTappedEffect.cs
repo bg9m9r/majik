@@ -73,7 +73,7 @@ public sealed class ArchonOfEmeriaLandsEnterTappedEffect
             applies: (intent, _) =>
                 intent.ToZone == ZoneType.Battlefield
                 && intent.FromZone != ZoneType.Battlefield
-                && IsNonbasicLand(intent.Card)
+                && IsNonbasicLand(intent)
                 && ControlledByOpponentOfSource(intent),
             replace: static (intent, _) =>
                 intent.EntersTapped ? intent : intent with { EntersTapped = true },
@@ -109,8 +109,8 @@ public sealed class ArchonOfEmeriaLandsEnterTappedEffect
     // CR 305.6 — a land is basic iff it has the Basic supertype. Anything else
     // with the Land card type is a nonbasic land. (No creature clause — Archon
     // only taps lands, unlike Thalia, Heretic Cathar.)
-    private static bool IsNonbasicLand(ICard card)
-        => CurrentTypes.HasType(card, CardType.Land) && !card.HasSupertype(CardSupertype.Basic);
+    private static bool IsNonbasicLand(ZoneMoveIntent intent) =>
+        intent.EntersWithType(CardType.Land) && !intent.EntersWithSupertype(CardSupertype.Basic);
 
     // CR 109.5 / CR 102.2 — "your opponents control": the entering land's
     // controller must be a player other than Archon's controller.

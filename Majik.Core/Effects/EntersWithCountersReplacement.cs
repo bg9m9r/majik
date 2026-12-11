@@ -90,6 +90,7 @@ public sealed class EntersWithCountersReplacement : IReplacementEffect<ZoneMoveI
         new(card, _ => type,
             intent => intent.FromZone == ZoneType.Stack && intent.Card is Card { WasCastForEscape: true } ? amount : 0);
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
     public object? Tag => this;
 

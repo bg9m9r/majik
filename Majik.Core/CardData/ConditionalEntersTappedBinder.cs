@@ -23,12 +23,8 @@ public static class ConditionalEntersTappedBinder
 {
     // "enters tapped unless you revealed a <Subtype> card this way or you
     // control a <Subtype>." — Temple of the Dragon Queen ("…unless you revealed
-    // a Dragon card this way or you control a Dragon"). The reveal half is an
-    // "as this enters" decision (CR 614.10) resolved by a paired
-    // RevealCardFromHandReplacement that stamps a shared flag; the control half
-    // counts the controller's battlefield permanents carrying that subtype
-    // (CR 205.3). Captured BEFORE the generic clauses so its richer shape isn't
-    // mis-claimed.
+    // a Dragon card this way or you control a Dragon"). The reveal and the condition belong
+    // to the same replacement (CR 614.10).
     private static readonly Regex RevealedSubtypeOrControlClause = new(
         @"enters\s+(?:the\s+battlefield\s+)?tapped\s+unless\s+you\s+revealed\s+an?\s+(?<subtype>\w+)\s+card\s+this\s+way\s+or\s+you\s+control\s+an?\s+\w+",
         RegexOptions.IgnoreCase);
@@ -77,25 +73,16 @@ public static class ConditionalEntersTappedBinder
         // Reveal-or-control variant (Temple of the Dragon Queen): "enters tapped
         // unless you revealed a <Subtype> card this way or you control a
         // <Subtype>." CR 614.10 — the reveal is an "as this enters" may-decision;
-        // CR 205.3 — Dragon is a creature type counted on the battlefield. Two
-        // replacements are registered: a RevealCardFromHandReplacement that
-        // prompts the controller's agent and stamps a shared flag (registered
-        // FIRST so the flag is set before the tapped predicate runs), then a
-        // ConditionalEntersTappedReplacement whose predicate is
-        // (revealed-this-way OR control-a-Subtype).
+        // CR 205.3. The reveal and the tapped instruction belong to the same decision.
         var revealMatch = RevealedSubtypeOrControlClause.Match(text);
         if (revealMatch.Success
             && ParseSubtype(revealMatch.Groups["subtype"].Value) is { } revealSubtype)
         {
-            var flag = new RevealedFromHandFlag();
             var matchLabel = $"a {revealMatch.Groups["subtype"].Value} card";
-
-            replacements.Register(
-                new RevealCardFromHandReplacement(card, revealSubtype, matchLabel, flag));
-            replacements.Register(new ConditionalEntersTappedReplacement(
-                card,
-                entersUntappedIf: (controller, self) =>
-                    flag.Revealed || CountOtherSubtype(controller, self, revealSubtype) >= 1));
+            replacements.Register(new RevealCardFromHandReplacement(card, revealSubtype, matchLabel, new RevealedFromHandFlag())
+            {
+                UntappedWithoutReveal = (controller, self) => CountOtherSubtype(controller, self, revealSubtype) >= 1,
+            });
             return true;
         }
 

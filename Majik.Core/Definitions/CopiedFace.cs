@@ -48,6 +48,7 @@ internal static class CopiedFace
         public void Replace<TIntent>(IReplacementEffect<TIntent> replacement) where TIntent : class
         {
             if (flipFace is { } ordinal) replacement = new FaceReplacement<TIntent>(target, ordinal, replacement, copiedFlip: true);
+            gifts.RecordReplacement(replacement);
             gifts.Add(() => bus.Register(replacement), () => bus.Unregister(replacement));
         }
 

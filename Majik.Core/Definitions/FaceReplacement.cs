@@ -31,6 +31,8 @@ internal sealed class FaceReplacement<TIntent>(
         }) && effect.Applies(intent, history);
 
     public bool OneShot => effect.OneShot;
+    public ReplacementStep Step => effect.Step;
+    public ICard? EntryAbilitySource => effect.EntryAbilitySource;
     public object? Tag => effect.Tag;
     public bool RequiresChoice => effect.RequiresChoice;
     public bool AsksOnEveryPath => effect.AsksOnEveryPath;

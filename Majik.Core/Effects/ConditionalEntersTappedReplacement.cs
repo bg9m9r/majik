@@ -63,6 +63,7 @@ public sealed class ConditionalEntersTappedReplacement : IReplacementEffect<Zone
         _entersUntappedIfAsync = entersUntappedIfAsync ?? throw new ArgumentNullException(nameof(entersUntappedIfAsync));
     }
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
     public object? Tag => this;
 

@@ -35,6 +35,7 @@ public sealed class ShockLandReplacement : IReplacementEffect<ZoneMoveIntent>
         _land = land ?? throw new ArgumentNullException(nameof(land));
     }
 
+    public ICard EntryAbilitySource => _land;
     public bool OneShot => false;
     public object? Tag => this;
 

@@ -41,7 +41,9 @@ public sealed class EntersAsCopyReplacement : IReplacementEffect<ZoneMoveIntent>
     /// <summary>The line as read from the card.</summary>
     public EntersAsCopy Line => _line;
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
+    public ReplacementStep Step => ReplacementStep.EnterAsCopy;
     public object? Tag => this;
 
     /// <summary>#3929 — "you may have it enter as a copy": a player's choice.</summary>

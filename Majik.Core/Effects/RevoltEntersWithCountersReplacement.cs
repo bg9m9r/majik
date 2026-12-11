@@ -51,6 +51,7 @@ public sealed class RevoltEntersWithCountersReplacement : IReplacementEffect<Zon
         _revoltActive = revoltActive ?? throw new ArgumentNullException(nameof(revoltActive));
     }
 
+    public ICard EntryAbilitySource => _card;
     public bool OneShot => false;
     public object? Tag => this;
 
