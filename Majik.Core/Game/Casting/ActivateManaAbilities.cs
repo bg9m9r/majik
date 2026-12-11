@@ -34,7 +34,7 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
         var paymentContext = payment?.Context ?? PaymentContext.For(caster);
 
         // CR 702.51a / 702.66a / 702.126a — what pays part of the locked-in total.
-        var spend = CastSpend.For(card, caster, alternative);
+        var spend = CastSpend.For(card, caster, alternative, proposal.Additional);
         var parts = await TotalCostPayments.ChooseAsync(
             card, caster, agent, ctx, proposal.Total!.Mana, proposal.Additional, alternative,
             (rest, tapped) => new ManaAvailability(paymentContext)
@@ -96,8 +96,7 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
     {
         var (card, caster, alternative) = (proposal.Card, proposal.Caster, proposal.Alternative);
         var total = proposal.Total!;
-        var spend = CastSpend.For(card, caster, alternative);
-        var sacrifices = proposal.Additional.OfType<ISacrificeChoiceCost>().ToList();
+        var spend = CastSpend.For(card, caster, alternative, proposal.Additional);
         if (Pays(total.Match, spend)) return proposal;
         foreach (var plan in TotalCostPayments.Plans(card, caster, total.Mana, alternative))
         {
@@ -108,9 +107,7 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
             $"Cannot cast {card.Name}: its total cost {total.Mana.ToBraceString()} cannot be paid (CR 601.2g-h).");
 
         bool Pays(ManaCost mana, Mana.ManaSpendContext under) =>
-            sacrifices.Count == 0
-                ? context.Mana.CanPayWithAnySource(mana, under, card)
-                : SacrificeLeavesPayable.Of(context.Mana, mana, under, card, caster, sacrifices);
+            context.Mana.CanPayWithAnySource(mana, under, card);
     }
 
     /// <summary>CR 601.2h — each exiled card or tapped permanent pays one mana:
@@ -147,7 +144,7 @@ internal sealed class ActivateManaAbilities : ManaAbilitiesStage<CastProposal, C
         var tapped = new HashSet<ICard>(usedUp, ReferenceEqualityComparer.Instance);
         foreach (var use in plan.Activations)
         {
-            if (Majik.Core.Payments.Payment.SourceOf(use, paymentContext) is { } source) tapped.Add(source);
+            tapped.UnionWith(Payments.Payment.TappedForMana(use, paymentContext));
         }
 
         // "Sacrifice [permanents] rather than pay this spell's mana cost", built

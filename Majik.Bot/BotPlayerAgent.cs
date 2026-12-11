@@ -348,8 +348,12 @@ public sealed class BotPlayerAgent : IPlayerAgent
             var spent = request.Context.Exclude;
             var sources = NameSourcesWhenAutoPayCannot(
                 SpendManaTokensIfNeeded(_strategy.PickMana(ctx, _self, request.Mana), cost, spend, spent), cost, spend, spent);
-            return request.OrBackOut(
-                sources.Count == 0 ? Majik.Core.Payments.PaymentAnswer.Proposed : request.AnswerFrom(sources));
+            var preferred = sources.Count == 0 ? Majik.Core.Payments.PaymentAnswer.Proposed : request.AnswerFrom(sources);
+            if (request.Check(preferred) is null) return preferred;
+            if (request.Proposal is not null) return Majik.Core.Payments.PaymentAnswer.Proposed;
+            var payable = request.Context.Search.SelectSourcesAllowing(_self, cost, a => a.CostSacrificesOrDiscards,
+                spent, spend);
+            return payable is null ? Majik.Core.Payments.PaymentAnswer.Cancelled : request.OrBackOut(request.AnswerFrom(payable));
         }, ct);
 
     /// <summary>The floating mana <paramref name="spend"/> may use (all of it

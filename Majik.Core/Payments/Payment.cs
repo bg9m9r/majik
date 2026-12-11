@@ -176,6 +176,17 @@ public static class Payment
     /// null when it is not the payer's.</summary>
     internal static ICard? SourceOf(ManaAbilityUse use, PaymentContext context) => Find(context.Payer, use.Source);
 
+    internal static IEnumerable<ICard> TappedForMana(ManaAbilityUse use, PaymentContext context)
+    {
+        if (Find(context.Payer, use.Source) is not { } source) yield break;
+        var abilities = AbilitiesOf(source, context.Layers);
+        if (use.Ability < 0 || use.Ability >= abilities.Count) yield break;
+        var ability = abilities[use.Ability];
+        if (ability.TapsAsCost) yield return source;
+        if (ability.ExtraCost?.Component is ITapChoiceCost && use.CostObjects is { } tapped)
+            foreach (var permanent in tapped) yield return permanent;
+    }
+
     /// <summary>The source <paramref name="use"/> sacrifices by activating its
     /// ability (a Treasure); null when it stays.</summary>
     internal static ICard? SourceUsedUp(ManaAbilityUse use, PaymentContext context)
@@ -395,9 +406,8 @@ public static class Payment
             request), ct).ConfigureAwait(false);
         if (answer.IsCancelled) return null;
         var plan = answer.Plan ?? request.Proposal ?? PaymentPlan.Empty;
-        try { await ChooseSacrificesAsync(request, plan, decisions, ctx, sacrificed, ct).ConfigureAwait(false); }
+        try { return await ChooseSacrificesAsync(request, plan, decisions, ctx, sacrificed, ct).ConfigureAwait(false); }
         catch (CastCancelledException) { return null; }
-        return plan;
     }
 
     /// <summary>
@@ -407,25 +417,48 @@ public static class Payment
     /// before any is activated. Cancel throws
     /// <see cref="CastCancelledException"/> with nothing paid (CR 732.1).
     /// </summary>
-    public static Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
+    public static Task<PaymentPlan> ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
         GameContext ctx, CancellationToken ct = default) =>
         ChooseSacrificesAsync(request, plan, decisions, ctx, sacrificed: null, ct);
 
-    private static async Task ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
+    private static async Task<PaymentPlan> ChooseSacrificesAsync(PaymentRequest request, PaymentPlan plan, IDecisions decisions,
         GameContext ctx, ICollection<ICard>? sacrificed, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(plan);
-        if (plan.Activations.IsEmpty) return;
-        if (ManaProblem(request.Cost, plan, request.Context, out var uses) is not null) return;
-        var sacrifices = uses.Select(u => u.Ability is ProjectedManaAbility p ? p.Ability : u.Ability).OfType<ManaAbility>()
-            .Select(a => a.SacrificeChoiceCost).OfType<ISacrificeChoiceCost>().Distinct().ToList();
-        foreach (var sacrifice in sacrifices)
+        if (plan.Activations.IsEmpty || ManaProblem(request.Cost, plan, request.Context, out var uses) is not null)
+            return plan;
+        var choices = uses.Select(use => ManaPaymentState.SacrificeOf(use.Ability)).ToArray();
+        if (choices.All(choice => choice is null)) return plan;
+
+        var activations = plan.Activations.Select((use, index) => choices[index] is null ? use : use with { CostObjects = null })
+            .ToImmutableArray();
+        for (var i = 0; i < choices.Length; i++)
         {
-            var chosen = await SacrificeCostPrompt.ChooseAsync(sacrifice,
-                (sacrifice as ICost)?.Description ?? "add mana", request.Context.Payer, null, decisions, ctx, ct).ConfigureAwait(false);
+            if (choices[i] is not { } sacrifice) continue;
+            var payer = request.Context.Payer;
+            var costText = (sacrifice as ICost)?.Description ?? "add mana";
+            var eligible = sacrifice.EligiblePermanents(payer);
+            var options = ManaPaymentState.Select(eligible, sacrifice.SacrificeCount, null, null).Where(objects =>
+                ManaProblem(request.Cost, plan with
+                {
+                    Activations = activations.SetItem(i, activations[i] with { CostObjects = objects }),
+                }, request.Context, out _) is null).ToList();
+            if (options.Count == 0) throw new CastCancelledException();
+            var chosen = new List<ICard>();
+            while (chosen.Count < sacrifice.SacrificeCount)
+            {
+                var candidates = options.SelectMany(c => c).Except(chosen).OfType<Permanent>().Distinct().ToList();
+                var pick = await Primitives.SacrificeChoice.ChooseForCostAsync(decisions, ctx, payer, candidates, 1,
+                    $"Choose {SacrificeCostPrompt.What(costText, 1, candidates)} to sacrifice ({costText})", null, ct)
+                    .ConfigureAwait(false);
+                chosen.Add(pick.Single());
+                options = options.Where(o => o.Contains(chosen[^1])).ToList();
+            }
+            activations = activations.SetItem(i, activations[i] with { CostObjects = chosen });
             foreach (var permanent in chosen) sacrificed?.Add(permanent);
         }
+        return plan with { Activations = activations };
     }
 
     // ------------------------------------------------------------------
@@ -697,7 +730,7 @@ public static class Payment
         (IManaAbility[], T)? Pick(int depth, ManaPaymentState state)
         {
             if (depth == options.Length)
-                return state.CanPayLife(reservedLife, keepLastLife: false) && accept(state.Pool) is { } result ? (current, result) : null;
+                return state.CanFinish(spend, reservedLife) && accept(state.Pool) is { } result ? (current, result) : null;
             foreach (var option in options[depth])
             foreach (var (step, after) in state.Advance(option, spend, uses[depth].ActivationPayment, uses[depth].CostObjects,
                          reservedLife: reservedLife))

@@ -83,6 +83,23 @@ public readonly struct ManaSpendContext
     /// (<see cref="Tapped"/> has the rule).</summary>
     public IReadOnlyCollection<ICard>? Taken { get; private init; }
 
+    internal IReadOnlyList<Costs.ISacrificeChoiceCost>? Sacrifices { get; private init; }
+    internal int ReservedLife { get; private init; }
+
+    internal ManaSpendContext Reserving(IEnumerable<object> costs)
+    {
+        var parts = costs.ToArray();
+        var sacrifices = parts.OfType<Costs.ISacrificeChoiceCost>().Where(c => c.SacrificeCount > 0).ToArray();
+        var life = parts.Sum(c => c switch
+        {
+            Costs.PayLifeCost part => part.Amount,
+            Costs.PayLifeAdditionalCost extra => extra.Amount,
+            Costs.PayXLifeAdditionalCost variable => variable.X,
+            _ => 0,
+        });
+        return this with { Sacrifices = sacrifices.Length == 0 ? null : sacrifices, ReservedLife = life };
+    }
+
     /// <summary>CR 508.1f, 508.1i — the creatures that tap to attack: they are
     /// tapped before mana abilities are activated for the attack's cost, so
     /// they make no mana for it. Null: none.</summary>

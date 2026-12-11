@@ -33,12 +33,11 @@ public sealed class ManaAffordabilityCallSiteGuardTests
         [("Majik.Core/Game/Casting/AnnounceChoices.cs", "CanPayWithAnySource")] = (2, AnySource),  // escalate pre-check; a mana cost option is offered only when the total with it can be paid (#4015)
         [("Majik.Core/Game/Casting/ActivateManaAbilities.cs", "CanPayWithAnySource")] = (2, AnySource), // #4860: whether the rest after a delve, improvise or convoke choice can be paid without the permanents it taps; #4604: the dry run's total (any source: a bot names a Lotus Bloom)
         [("Majik.Core/Game/Casting/ChooseTargets.cs", "CanPayWithAnySource")] = (1, AnySource),    // #4604: the targets whose price can be paid, where the price reads the target
-        [("Majik.Core/Game/Casting/SacrificeLeavesPayable.cs", "CanPayWithAnySource")] = (1, AnySource), // #4328: the total, from the sources a sacrifice cost leaves
         [("Majik.Core/Game/Casting/SuspendFromHand.cs", "CanPayWithAnySource")] = (1, AnySource),  // #4604: suspend's cost, for the offer and the action alike (CR 702.62a)
         [("Majik.Core/Payments/Payment.cs", "TryAutoSelectSources")] = (1, AutoPay),               // the engine's proposal (Payment.Propose), for every payment prompt
         [("Majik.Core/Payments/Payment.cs", "CanPayWithAnySource")] = (1, AnySource),              // Payment.IsPayable: may any source pay (every offer and refusal of a payment that is not a cast: activation, attack tax, resolution; #4600)
         [("Majik.Bot/BotPlayerAgent.cs", "CanAutoPay")] = (3, AutoPay),                      // token pick; the X it can pay; a Phyrexian cost its sources cannot pay (#3885)
-        [("Majik.Bot/BotPlayerAgent.cs", "SelectSourcesAllowing")] = (2, BotNames),          // token pick; the X it can pay
+        [("Majik.Bot/BotPlayerAgent.cs", "SelectSourcesAllowing")] = (3, BotNames),          // token pick; the X it can pay
     };
 
     private static readonly Regex Call = new(

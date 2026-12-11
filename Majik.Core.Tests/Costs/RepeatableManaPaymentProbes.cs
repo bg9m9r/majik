@@ -77,6 +77,111 @@ public sealed class RepeatableManaPaymentProbes
         Offers(game, "{G}{G}").Should().BeFalse();
     }
 
+    [Fact]
+    public async Task APrismPaymentExecutesTwoUsesOfOneSource()
+    {
+        using var game = new TestGame();
+        var prism = (Permanent)game.Place(game.Alice, "Pentad Prism");
+        prism.Counters.Add(CounterType.Charge, 2);
+        var total = TotalCost.OfMana(ManaCost.Parse("{U}{B}"), ManaSpendContext.None);
+        var context = PaymentContext.For(game.Alice);
+
+        var plan = Payment.Propose(total, context);
+
+        plan.Should().NotBeNull();
+        plan!.Activations.Select(use => use.Source).Should().Equal(prism.Ref, prism.Ref);
+        var receipt = await Payment.ExecuteAsync(total, plan, context, game.Context());
+        receipt.Paid.Should().BeTrue();
+        receipt.Spent.Select(unit => unit.Color).Should().BeEquivalentTo([ManaColor.Blue, ManaColor.Black]);
+        prism.Counters.Count(CounterType.Charge).Should().Be(0);
+        game.Alice.ManaPool.Total.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ManualAltarCastAsksForEachSacrificeWithTheRemainingCreatures()
+    {
+        using var game = new TestGame();
+        var altar = game.Place(game.Alice, "Phyrexian Altar");
+        var first = game.Place(game.Alice, "Grizzly Bears");
+        var second = game.Place(game.Alice, "Grizzly Bears");
+        var kept = game.Place(game.Alice, "Grizzly Bears");
+        var target = game.Place(game.Bob, "Grizzly Bears");
+        var spell = game.Place(game.Alice, "Abrupt Decay", ZoneType.Hand);
+        var script = game.Script(game.Alice);
+        script.QueueMana(request =>
+        {
+            request.Proposal.Should().BeNull();
+            return request.AnswerFrom([altar]);
+        });
+        script.QueueChoice(candidates =>
+        {
+            candidates.Should().Contain(first);
+            return [first];
+        });
+        script.QueueChoice(candidates =>
+        {
+            candidates.Should().NotContain(first).And.Contain(second);
+            return [second];
+        });
+
+        (await game.CastAsync(game.Alice, spell, target)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        first.Zone.Should().Be(ZoneType.Graveyard);
+        second.Zone.Should().Be(ZoneType.Graveyard);
+        kept.Zone.Should().Be(ZoneType.Battlefield);
+        target.Zone.Should().Be(ZoneType.Graveyard);
+        game.Alice.ManaPool.Total.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ACreatureCanTapForManaBeforeBeingSacrificedForMana()
+    {
+        using var game = new TestGame();
+        var altar = game.Place(game.Alice, "Phyrexian Altar");
+        var elf = game.Place(game.Alice, "Llanowar Elves");
+        var context = PaymentContext.For(game.Alice);
+        var total = TotalCost.OfMana(ManaCost.Parse("{B}{G}"), ManaSpendContext.None);
+
+        var plan = Payment.PlanFrom(total, context, [altar, elf]);
+
+        plan.Activations.Select(use => use.Source).Should().Equal(elf.Ref, altar.Ref);
+        (await Payment.ExecuteAsync(total, plan, context, game.Context())).Paid.Should().BeTrue();
+        elf.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public async Task AltarCannotSacrificeTheOnlyCreatureForBothItsManaAndTheSpellsCost()
+    {
+        using var game = new TestGame();
+        var altar = game.Place(game.Alice, "Phyrexian Altar");
+        var first = game.Place(game.Alice, "Grizzly Bears");
+        var spell = game.Place(game.Alice, "Village Rites", ZoneType.Hand);
+
+        (await game.CastAsync(game.Alice, spell)).Should().BeFalse();
+        first.Zone.Should().Be(ZoneType.Battlefield);
+
+        var second = game.Place(game.Alice, "Grizzly Bears");
+        game.Script(game.Alice).QueueManaFrom(altar);
+        (await game.CastAsync(game.Alice, spell)).Should().BeTrue();
+        first.Zone.Should().Be(ZoneType.Graveyard);
+        second.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
+    public void ACreatureReservedForConvokeIsNotAnAltarsSacrifice()
+    {
+        using var game = new TestGame();
+        game.Place(game.Alice, "Phyrexian Altar");
+        var creature = game.Place(game.Alice, "Grizzly Bears");
+        var total = TotalCost.OfMana(ManaCost.Parse("{W}"), ManaSpendContext.None.Withholding([creature]));
+
+        Payment.IsPayable(total, PaymentContext.For(game.Alice)).Should().BeFalse();
+
+        game.Place(game.Alice, "Grizzly Bears");
+        Payment.IsPayable(total, PaymentContext.For(game.Alice)).Should().BeTrue();
+    }
+
     [Theory]
     [InlineData(5503)]
     [InlineData(5512)]

@@ -104,6 +104,7 @@ internal sealed class ManaAvailability
         cost = cost.ForPaymentBy(_payer);
         if (without is { Count: > 0 }) spend = spend.Taking(without.Cast<ICard>().ToArray());
         var pool = _payer.SpendablePool(spend);
+        if (!ManaPaymentState.Start(_payer).CanFinish(spend)) return false;
         if (pool.CanPay(cost)) return true;
         var sources = Sources
             .Where(s => !ReferenceEquals(s.Permanent, _context.Exclude))

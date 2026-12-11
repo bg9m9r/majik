@@ -36,6 +36,20 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
     internal static ISacrificeChoiceCost? SacrificeOf(IManaAbility ability) =>
         (BaseAbility(ability) as ManaAbility)?.SacrificeChoiceCost ?? ability.ExtraCost?.Component as ISacrificeChoiceCost;
 
+    internal static void ApplyChoice(IManaAbility ability, IReadOnlyList<ICard>? objects)
+    {
+        switch (ability.ExtraCost?.Component)
+        {
+            case ITapChoiceCost tap:
+                tap.ChooseTapped(objects?.Cast<Permanent>().ToList());
+                return;
+            case IChooseCardsCost cards:
+                cards.ChooseCards(objects);
+                return;
+        }
+        SacrificeOf(ability)?.ChoosePermanents(objects?.Cast<Permanent>().ToList() ?? []);
+    }
+
     private static bool IsOpaque(IManaAbility ability) =>
         ability.HasAdditionalCost && (ability.ExtraCost is null or { Opaque: true })
         && !ability.CostSacrificesOnlyItsSource && BaseAbility(ability) is not ManaAbility { SacrificeChoiceCost: not null };
@@ -53,6 +67,29 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         (amount == 0 || Life - Damage >= amount && Rules.LifePayment.CanPay(Payer, amount))
         && (!keepLastLife || Life - Damage - amount > 0);
 
+    public bool CanFinish(ManaSpendContext? spend, int reservedLife = 0, bool keepLastLife = false)
+    {
+        var life = reservedLife + (spend?.ReservedLife ?? 0);
+        if (!CanPayLife(life, keepLastLife && life > 0)) return false;
+        if (spend?.Sacrifices is not { Count: > 0 } costs) return true;
+        var used = new HashSet<ICard>(Unavailable);
+        return Reserve(0);
+
+        bool Reserve(int index)
+        {
+            if (index == costs.Count) return true;
+            var current = costs[index];
+            var eligible = current.EligiblePermanents(Payer).Where(p => !used.Contains(p) && !Reserved(spend?.Taken, p));
+            foreach (var choices in Select(eligible, current.SacrificeCount, null, null))
+            {
+                used.UnionWith(choices);
+                if (Reserve(index + 1)) return true;
+                used.ExceptWith(choices);
+            }
+            return false;
+        }
+    }
+
     public IEnumerable<(IManaAbility Step, ManaPaymentState After)> Advance(IManaAbility ability,
         ManaSpendContext? spend, IReadOnlyList<ManaUnit>? mana = null, IReadOnlyList<ICard>? objects = null,
         bool keepLastLife = false, int reservedLife = 0, Func<ICard, object>? equivalent = null)
@@ -65,6 +102,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
 
         var life = price is { DamageToController: 0 } ? price.Life : 0;
         var energy = price?.Energy ?? 0;
+        reservedLife += spend?.ReservedLife ?? 0;
         var damage = price?.DamageToController ?? 0;
         if (energy > Energy || !CanPayLife(life + reservedLife, keepLastLife && life + damage + reservedLife > 0))
             yield break;
@@ -155,7 +193,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
     private static bool Reserved(IReadOnlyCollection<ICard>? cards, ICard card) =>
         cards?.Contains(card, ReferenceEqualityComparer.Instance) == true;
 
-    private static IEnumerable<IReadOnlyList<ICard>> Select(IEnumerable<ICard> cards, int count,
+    internal static IEnumerable<IReadOnlyList<ICard>> Select(IEnumerable<ICard> cards, int count,
         IReadOnlyList<ICard>? named, Func<ICard, object>? equivalent)
     {
         var eligible = cards.ToArray();

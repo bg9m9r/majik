@@ -17,6 +17,10 @@ public sealed partial class ManaPaymentResolver
     {
         // The suffix table is the compact form of the same search when one-shot
         // sources do not compete for any resource. No ordering can change its verdict.
+        var payer = options.FirstOrDefault(group => group.Count != 0)?[0].Controller;
+        if (payer != null && (spend is { Sacrifices: not null } or { ReservedLife: > 0 } || reservedLife > 0)
+            && !ManaPaymentState.Start(payer, opening).CanFinish(spend, reservedLife, keepLastLife))
+            return null;
         if (NeedsOrderedSearch(options))
             return FindOrderedPayment(opening, options, cost, spend, everySource, required, manual, keepLastLife, reservedLife);
 
@@ -84,7 +88,7 @@ public sealed partial class ManaPaymentResolver
         var producers = groups.Select(group => group.Source).ToHashSet();
         var sacrificeCosts = groups.SelectMany(g => g.Abilities)
             .Select(ManaPaymentState.SacrificeOf).OfType<ISacrificeChoiceCost>().Distinct().ToArray();
-        var sacrificeEligible = sacrificeCosts.Select(c => c.EligiblePermanents(payer).ToHashSet()).ToArray();
+        var sacrificeEligible = sacrificeCosts.Concat(spend?.Sacrifices ?? []).Select(c => c.EligiblePermanents(payer).ToHashSet()).ToArray();
         var tapCosts = groups.SelectMany(g => g.Abilities).Select(a => a.ExtraCost?.Component)
             .OfType<ITapChoiceCost>().Distinct().ToArray();
         var tapEligible = tapCosts.Select(c => c.EligibleToTap(payer).ToHashSet()).ToArray();
@@ -110,7 +114,7 @@ public sealed partial class ManaPaymentResolver
             if (best != null && path.Count >= best.Count) return;
             var counts = Count(state.Pool);
             var pays = counts.CanPay(cost);
-            if (pays && pending.Values.All(n => n == 0) && state.CanPayLife(reservedLife, keepLastLife && reservedLife > 0))
+            if (pays && pending.Values.All(n => n == 0) && state.CanFinish(spend, reservedLife, keepLastLife))
             {
                 best = path.ToList();
                 return;
