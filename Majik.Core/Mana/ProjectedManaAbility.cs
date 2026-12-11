@@ -15,6 +15,15 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
     internal int? ChoiceIndex { get; } = bundle.Choices.Count == 0 ? null : index;
     private bool Restricted { get; } = bundle.Units.Any(u => u.Restriction != null);
     internal IReadOnlyList<ManaUnit>? ActivationPayment { get; private init; }
+    internal IReadOnlyList<Cards.ICard>? CostObjects { get; private init; }
+
+    internal static IManaAbility WithCostObjects(IManaAbility ability, IReadOnlyList<Cards.ICard> objects)
+    {
+        var projection = ability as ProjectedManaAbility;
+        return new ProjectedManaAbility(projection?.Ability ?? ability,
+            projection?.Bundle ?? new ManaBundle(UnitsOf(ability), []), null, projection?.ChoiceIndex ?? 0)
+        { ActivationPayment = projection?.ActivationPayment, CostObjects = objects };
+    }
 
     internal static IManaAbility ForSpend(IManaAbility output, ManaSpendContext spend)
     {
@@ -29,7 +38,7 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
         var projection = ability as ProjectedManaAbility;
         return new ProjectedManaAbility(projection?.Ability ?? ability,
             projection?.Bundle ?? new ManaBundle(UnitsOf(ability), []), null, projection?.ChoiceIndex ?? 0)
-        { ActivationPayment = paid };
+        { ActivationPayment = paid, CostObjects = projection?.CostObjects };
     }
 
     public object Source => Ability.Source;

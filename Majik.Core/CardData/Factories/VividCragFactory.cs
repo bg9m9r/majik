@@ -146,7 +146,7 @@ public static class VividCragFactory
                 canActivateCheck: () => abilitySource.Zone == ZoneType.Battlefield
                                         && !abilitySource.IsTapped
                                         && abilitySource.Counters.Count(CounterType.Charge) > 0,
-                additionalCostPayer: ManaAbilityCosts.Other("Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource))));
+                additionalCostPayer: ManaAbilityCosts.RemovesCounter(CounterType.Charge, "Removes a charge counter", _ => RemoveOneChargeCounter(abilitySource))));
         }
 
         return land;
