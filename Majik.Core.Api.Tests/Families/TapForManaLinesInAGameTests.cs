@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using FluentAssertions;
 using Majik.Core.Abilities;
+using Majik.Core.Api.Tests.NodePilot;
 using Majik.Core.CardData;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -71,7 +72,11 @@ public sealed class TapForManaLinesInAGameTests
 
     [Theory]
     [MemberData(nameof(Cards))]
-    public async Task EveryTapForManaLine_AddsExactlyThePrintedMana_AndTapsItsPermanent(string name)
+    [ProvesFamily("line.tap-for-mana", Scenario.Baseline)]
+    public Task EveryTapForManaLine_AddsExactlyThePrintedMana_AndTapsItsPermanent(string name) => Plays(name, Variant.Plain);
+
+    /// <summary>The family's games of one card, under a generated scenario.</summary>
+    internal static async Task Plays(string name, Variant variant)
     {
         var row = EmbeddedCardRepository.Shared.GetByName(name)!;
         var printed = Family.LinesOf(name).SelectMany(Options).ToList();
@@ -79,67 +84,73 @@ public sealed class TapForManaLinesInAGameTests
 
         foreach (var option in printed)
         {
-            using var game = new TestGame();
-            var card = (Permanent)game.Place(game.Alice, name);
-            OtherLines.Answer(game, row);
+            using var game = Table.New(variant);
+            var table = Table.Of(game);
+            var you = table.You;
+            var card = table.Put(name);
+            OtherLines.Answer(game, row, you, table.Foe);
             var mana = ManaCost.Parse(option);
             var ability = Free(card).Where(a => a.ManaGenerated == mana).ToList();
             ability.Should().ContainSingle($"{name} prints \"{{T}}: Add\" with {option} once");
 
-            (await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(card, ability[0])))
+            (await game.ActAsync(you, new PriorityAction.ActivateManaAbility(card, ability[0])))
                 .Should().BeTrue($"{name} taps for {option}");
 
-            game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(mana), $"{name} adds exactly {option} (CR 605.1a, 106.4)");
+            you.ManaPool.Counts.Should().Be(ManaCounts.Of(mana), $"{name} adds exactly {option} (CR 605.1a, 106.4)");
             card.IsTapped.Should().BeTrue("{T} is the cost (CR 107.5)");
             card.Zone.Should().Be(ZoneType.Battlefield);
             game.Services.Stack.GetAll().Where(o => o is not ITriggeredAbility)
                 .Should().BeEmpty("a mana ability does not use the stack (CR 605.3b)");
-            game.Bob.ManaPool.IsEmpty.Should().BeTrue();
-            (game.Alice.LifeTotal, game.Bob.LifeTotal).Should().Be((20, 20), "the line costs and does nothing else");
+            foreach (var other in game.Players.Where(p => !ReferenceEquals(p, you)))
+                other.ManaPool.IsEmpty.Should().BeTrue("only its controller gets the mana (CR 109.5)");
+            game.Players.Should().OnlyContain(p => p.LifeTotal == 20, "the line costs and does nothing else");
 
             // Tapped, it pays {T} for nothing more (CR 107.5, 602.5b). The game
             // drops such an activation without a word: the pool says so.
             foreach (var again in card.Abilities.OfType<IManaAbility>().ToList())
-                await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(card, again));
-            game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(mana), $"{name} is tapped: no ability of it with {{T}} in its cost adds mana");
+                await game.ActAsync(you, new PriorityAction.ActivateManaAbility(card, again));
+            you.ManaPool.Counts.Should().Be(ManaCounts.Of(mana), $"{name} is tapped: no ability of it with {{T}} in its cost adds mana");
         }
 
         // Nothing the card does not print: when every "{T}: Add" line of the
         // card is the family's, these are all its free mana abilities.
         var otherTapLine = Records.Lines(row).Any(l => l.Line > 0
             && l.Text.Contains("{T}: Add", StringComparison.Ordinal) && !Family.Reads(row, l.Text));
-        using (var whole = new TestGame())
+        using (var whole = Table.New(variant))
         {
-            var free = Free(whole.Place(whole.Alice, name)).Select(a => a.ManaGenerated).ToList();
+            var free = Free(Table.Of(whole).Put(name)).Select(a => a.ManaGenerated).ToList();
             if (!otherTapLine)
                 free.Should().BeEquivalentTo(printed.Select(ManaCost.Parse), $"{name} taps for what it prints and nothing else");
         }
 
-        await ACreatureThatJustArrived_CannotPay(row);
+        await ACreatureThatJustArrived_CannotPay(row, variant);
     }
 
     /// <summary>CR 302.6 — a creature's {T} ability cannot be activated unless
     /// it has been under its controller's control since their most recent turn
     /// began; haste lifts that (CR 702.10c). A land or an artifact that is no
     /// creature pays at once.</summary>
-    private static async Task ACreatureThatJustArrived_CannotPay(CardEntity row)
+    private static async Task ACreatureThatJustArrived_CannotPay(CardEntity row, Variant variant)
     {
         // A permanent whose own text changes how it enters is that line's to prove.
         if ((row.OracleText ?? "").Contains("enters", StringComparison.Ordinal)) return;
-        using var game = new TestGame();
-        var card = (Permanent)game.Enter(game.Alice, row.Name);
+        using var game = Table.New(variant);
+        var table = Table.Of(game);
+        var you = table.You;
+        // Cast or entering for a card of your own; taken or copied now under those scenarios.
+        var card = variant is Variant.ControlChange or Variant.Copy ? table.Arrive(row.Name) : (Permanent)game.Enter(you, row.Name);
         var ability = Free(card).First();
         var creature = row.TypeLine.Contains("Creature", StringComparison.Ordinal);
         var haste = row.ScryfallKeywords.Contains("Haste", StringComparer.OrdinalIgnoreCase);
-        await game.ActAsync(game.Alice, new PriorityAction.ActivateManaAbility(card, ability));
+        await game.ActAsync(you, new PriorityAction.ActivateManaAbility(card, ability));
         if (creature && !haste)
         {
-            game.Alice.ManaPool.IsEmpty.Should().BeTrue($"{row.Name} came under its controller's control this turn (CR 302.6)");
+            you.ManaPool.IsEmpty.Should().BeTrue($"{row.Name} came under its controller's control this turn (CR 302.6)");
             card.IsTapped.Should().BeFalse();
         }
         else
         {
-            game.Alice.ManaPool.Counts.Should().Be(ManaCounts.Of(ability.ManaGenerated),
+            you.ManaPool.Counts.Should().Be(ManaCounts.Of(ability.ManaGenerated),
                 $"{row.Name} pays {{T}} the turn it arrives ({(creature ? "haste, CR 702.10c" : "CR 302.6 is about creatures")})");
             card.IsTapped.Should().BeTrue();
         }

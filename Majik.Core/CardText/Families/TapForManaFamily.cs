@@ -9,8 +9,17 @@ namespace Majik.Core.CardText;
 /// "CC", "any color". A line with another cost ("{1}, {T}: Add {U}{B}."), a rider ("… This land deals 1 damage to
 /// you.", "Spend this mana only …") or a counted amount ("for each") is not this family's.
 /// </summary>
-public sealed class TapForManaFamily() : WholeLineFamily("tap-for-mana", "CR 605.1a", "CR 106.4")
+public sealed class TapForManaFamily : WholeLineFamily
 {
+    public TapForManaFamily() : base("tap-for-mana", "CR 605.1a", "CR 106.4") => Info = Info with
+    {
+        Exclusions =
+        [
+            new ScenarioExclusion(Scenario.LastKnownInformation,
+                "CR 605.3b: a mana ability resolves immediately after it is activated, so its source cannot leave or change before it resolves"),
+        ],
+    };
+
     private const string Symbol = @"\{[WUBRGC]\}";
 
     private static readonly Regex Shape = new(

@@ -226,33 +226,7 @@ public sealed partial class AbilityRun
         return this;
     }
 
-    private void Roles()
-    {
-        var g = Game;
-        switch (Variant)
-        {
-            case Variant.ThreeSeats:
-                if (g.Players.Count < 3) throw new InvalidOperationException("ThreeSeats needs a scene of three seats.");
-                You = Owner = g.Carol;
-                Active = g.Alice;
-                break;
-            case Variant.ControlChange:
-                You = g.Alice;
-                Owner = g.Bob;
-                Active = g.Alice;
-                break;
-            case Variant.Copy:
-                // The copy is made by, and is controlled by, the other player; the original stays with its owner.
-                You = g.Bob;
-                Owner = g.Alice;
-                Active = g.Bob;
-                break;
-            default:
-                You = Owner = g.Alice;
-                Active = g.Alice;
-                break;
-        }
-    }
+    private void Roles() => (You, Owner, Active) = Seating.Roles(Variant, Game);
 
     /// <summary>"You" for a mine object; else an opponent: the first seat that is not "you".</summary>
     private Player Seat(bool mine)

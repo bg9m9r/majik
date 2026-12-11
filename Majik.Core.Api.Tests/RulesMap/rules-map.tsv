@@ -1124,7 +1124,7 @@ rule	status	mechanism	owner
 605.2	not started		
 605.3	proved in a game	OracleManaBinder; ManaAbility; ActivationPipeline; ...	
 605.3a	proved in a game	Payment; ManaPaymentResolver; ManaAbility; ...	
-605.3b	tested only		
+605.3b	proved in a game	TapForManaFamily	
 605.3c	not started		
 605.4	tested only		
 605.4a	proved in a game	ManaAbilityUse; Payment; TriggerManager; ...	
@@ -1687,7 +1687,7 @@ rule	status	mechanism	owner
 702.2b	proved in a game	DamageFunnel; Fx; Permanent; ...	
 702.2c	proved in a game	CombatDamageAssignment; CombatDamageRecipient	
 702.2d	not started		
-702.2e	not started		
+702.2e	tested only		
 702.2f	not started		
 702.3	proved in a game	CardSubtype	
 702.3a	not started		
@@ -1753,7 +1753,7 @@ rule	status	mechanism	owner
 702.15	tested only		
 702.15a	proved in a game	CardDefRuntime; FightEffectDef; FightTemplate; ...	
 702.15b	proved in a game	DamageFunnel; CombatFlow; DamageSourceInfo; ...	
-702.15c	not started		
+702.15c	tested only		
 702.15d	not started		
 702.15e	not started		
 702.15f	not started		
