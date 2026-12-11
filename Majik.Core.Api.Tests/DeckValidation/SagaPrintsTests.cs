@@ -27,9 +27,6 @@ public sealed partial class SagaPrintsTests(ITestOutputHelper output)
 
     private static readonly string[] Roman = ["I", "II", "III", "IV", "V", "VI"];
 
-    // #5541: "is all colors" is not built yet. A Saga's creature back, not a Saga face.
-    private const string ColourNotBuilt = "The Kami War // O-Kagachi Made Manifest: O-Kagachi Made Manifest: colours";
-
     [Fact]
     public void EverySagaFaceBuildsItsPrintedChapters()
     {
@@ -107,8 +104,6 @@ public sealed partial class SagaPrintsTests(ITestOutputHelper output)
             || ImplementedCardNames.HasRealFactory(row.Name.Split(" // ")[0])).Select(row => row.Name).Order().ToArray();
         output.WriteLine($"with a factory ({withFactory.Length}): {string.Join("; ", withFactory)}");
         output.WriteLine($"with hand-written chapter bodies: {string.Join("; ", SagaBinder.LegacyBodyNames)}");
-        wrong.RemoveAll(difference => difference.StartsWith(ColourNotBuilt, StringComparison.Ordinal))
-            .Should().Be(1, "remove the exception with #5541");
         wrong.Should().BeEmpty();
     }
 

@@ -40,7 +40,17 @@ changes when still legal. Rules 704.5v-x handle zero defense and protector chang
 Combat records the protector as the defending seat and the Battle as the attack
 target. Damage to it removes defense counters through the damage and counter
 services. Printed Siege faces use the shared definition builder. Players' games
-refuse the printings until their mechanics and printed text are proved.
+refuse the printings until their printed text is proved.
+
+Defeat (CR 310.11b) comes with the Siege subtype; no card registers it.
+`CountersService` publishes `CountersRemovedEvent` once for each removal that takes
+counters, and `TriggerManager` builds the ability (`SiegeDefeat`) when the last
+defense counter goes, for the controller at that moment, unless the Siege has lost
+all abilities. It exiles that object and, if it reached exile and is a transforming
+card, offers a one-time cast of the back (`EffectCast.TransformedWithoutPaying`).
+Nothing keeps a permission afterwards. A copy of a back face, spell or token, has
+mana value 0 (CR 202.3b). A copy of the game carries a waiting or stacked defeat
+ability; other stacked objects are not carried (#5533).
 
 The entering controller chooses the protector in the shared entry preparation, after
 replacements settle what enters and before its counters, so every awaited producer

@@ -265,6 +265,37 @@ public partial class FactorySpellsInAGameTests
         t.Cast.Should().BeEmpty();
     }
 
+    // CR 732.1, 310.11b: backing out while a tax on the free cast is paid leaves the card in
+    // exile as its front face, with nothing spent and no later chance to cast it.
+    [Fact]
+    public async Task CancellingADefeatedSiegesCastLeavesTheCardInExile()
+    {
+        using var game = new Majik.TestSupport.TestGame();
+        var siege = (Battle)await game.EnterAsync(game.Alice, "Invasion of Gobakhan // Lightshield Array");
+        game.Place(game.Bob, "Thalia, Guardian of Thraben");
+        var petal = game.Place(game.Alice, "Lotus Petal");
+        var asked = 0;
+        game.Script(game.Alice).QueueYesNo(true);
+        game.Script(game.Alice).QueueMana(_ =>
+        {
+            asked++;
+            return Majik.Core.Payments.PaymentAnswer.Cancelled;
+        });
+        var casts = game.Record<Majik.Core.Domain.DomainEvents.SpellCastEvent>();
+
+        using (game.Game.EnterScope())
+            Majik.Core.Services.CountersService.RemoveAll(siege, Majik.Core.Counters.CounterType.Defense);
+        await game.ResolveAsync();
+
+        asked.Should().Be(1);
+        casts.Should().BeEmpty();
+        siege.Zone.Should().Be(ZoneType.Exile);
+        siege.Name.Should().Be("Invasion of Gobakhan");
+        siege.CastFace.Should().BeNull();
+        petal.Zone.Should().Be(ZoneType.Battlefield);
+        game.Services.Stack.Count.Should().Be(0);
+    }
+
     // ── Guard over every face-choosing cast path ──
 
     /// <summary>Every way the engine casts a card as something other than its
@@ -279,6 +310,9 @@ public partial class FactorySpellsInAGameTests
             [typeof(SplitCardCastCost)] = nameof(ACancelledSplitHalfCast_LeavesTheSameCardInItsPlaceInHand),
             [typeof(RoomDoorCastCost)] = nameof(FaceActionGameTests.CancellingARoomCastRestoresItsTwoDoorOffer),
             [typeof(CastConvertedCost)] = nameof(CancellingAConvertedCastRestoresTheFrontFaceAndHandPosition),
+            // Internal: a defeated Siege's back (CR 310.11b).
+            [typeof(AdventureAlternativeCost).Assembly.GetType("Majik.Core.Costs.CastTransformedCost", throwOnError: true)!]
+                = nameof(CancellingADefeatedSiegesCastLeavesTheCardInExile),
         };
         typeof(IFaceCastCost).Assembly.GetTypes()
             .Where(type => typeof(IFaceCastCost).IsAssignableFrom(type) && type is { IsAbstract: false, IsInterface: false })
