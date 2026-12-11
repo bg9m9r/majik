@@ -124,6 +124,7 @@ public sealed record DecisionContext(DecisionReason Reason, string Prompt = "")
 
     /// <summary>The prospective entrant when a replacement is making an entry choice.</summary>
     public ICard? Entering { get; init; }
+    internal string? EarlierEntryChoices { get; init; }
     private readonly string? _sourceName;
 
     /// <summary>The name of what asks: <see cref="Source"/>'s unless given.</summary>

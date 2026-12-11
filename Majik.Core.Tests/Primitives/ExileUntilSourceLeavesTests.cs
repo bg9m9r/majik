@@ -69,7 +69,7 @@ public sealed class ExileUntilSourceLeavesTests
 
         if (twoSources)
             await _game.Services.Zones.MoveCardsToAsync([new(first.Source, ZoneType.Graveyard), new(second.Source, ZoneType.Graveyard)],
-                ResolutionContext.For(_alice, null, null));
+                ResolutionContext.For(_alice, null, null, chosenTargets: null));
         else await Leave(first.Source, ZoneType.Graveyard);
 
         first.Bears.Zone.Should().Be(ZoneType.Battlefield);
@@ -77,7 +77,7 @@ public sealed class ExileUntilSourceLeavesTests
     }
 
     private ValueTask Leave(Enchantment source, ZoneType to) =>
-        _game.Services.Zones.MoveCardAsync(source, ZoneType.Battlefield, to, ResolutionContext.For(_alice, null, null));
+        _game.Services.Zones.MoveCardAsync(source, ZoneType.Battlefield, to, ResolutionContext.For(_alice, null, null, chosenTargets: null));
 
     [Fact]
     public void WhileTheSourceIsTheObjectThatTriggered_TheCardIsExiled()

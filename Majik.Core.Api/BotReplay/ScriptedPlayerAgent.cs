@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using Majik.Core.Abilities;
 using Majik.Core.Cards;
 using Majik.Core.Game;
@@ -29,8 +30,16 @@ namespace Majik.Core.Api.BotReplay;
 /// replay returns. With no continuation, exhaustion throws — the strict
 /// posture for pure-replay scenarios.</para>
 /// </summary>
-public sealed class ScriptedPlayerAgent : IPlayerAgent
+public sealed class ScriptedPlayerAgent : IPlayerAgent, IEntryDecisionAgent
 {
+    Task<T> IEntryDecisionAgent.DecideEntryAsync<T>(Decision<T> decision, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Next(BotDecisionKind.Entry) is { } payload
+            ? Task.FromResult(BotDecisionCodec.DecodeEntryAnswer(payload, decision))
+            : IEntryDecisionAgent.DecideWith(_continuation!, decision, ct);
+    }
+
     private readonly IReadOnlyList<BotDecisionRecord> _script;
     private readonly IPlayerAgent? _continuation;
     private int _next;

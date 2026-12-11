@@ -74,7 +74,8 @@ public class StateBasedActions
     /// state-change triggers (CR 603.2c). Returns true when at least one
     /// state-based action was performed (CR 514.3a reads this at cleanup).
     /// </summary>
-    public async ValueTask<bool> CheckStateBasedActionsAsync(IEnumerable<Player> players, IEnumerable<ICard> allCards)
+    public async ValueTask<bool> CheckStateBasedActionsAsync(
+        IEnumerable<Player> players, IEnumerable<ICard> allCards, CancellationToken ct = default)
     {
         if (players == null || allCards == null) return false;
 
@@ -86,9 +87,12 @@ public class StateBasedActions
         foreach (var game in seated.Select(p => p.Game).Distinct())
         {
             if (game is null) continue;
-            await game.TakeUpConcessionsAsync().ConfigureAwait(false);
+            await game.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
             Keywords.DayboundNightbound.Reconcile(game);
         }
+
+        if (_triggerManager is not null)
+            await _triggerManager.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
 
         // CR 101.4, 616.1 — state-based actions are performed at once (CR
         // 704.3): where that leaves several players something to choose (the
@@ -132,7 +136,7 @@ public class StateBasedActions
                 }
             }
             if (_triggerManager is not null)
-                await _triggerManager.DrainReturnsAsync().ConfigureAwait(false);
+                await _triggerManager.DrainReturnsAsync(ct: ct).ConfigureAwait(false);
             performed |= anyExecuted;
             // Only re-materialize the world (and invalidate the shared
             // Permanents/Creatures projections) when a check actually moved a

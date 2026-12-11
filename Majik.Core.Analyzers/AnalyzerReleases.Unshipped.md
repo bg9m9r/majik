@@ -17,3 +17,4 @@ MJKB09 | ApiDesign | Warning  | Card behaviour captured in a non-static lambda
 MJKB10 | ApiDesign | Warning  | Engine code names a card factory
 MJKB11 | ApiDesign | Warning  | Switch over a definition kind
 MJKB12 | ApiDesign | Warning  | Game-path code refers to the card text reader
+MJKB13 | ApiDesign | Warning  | Synchronous battlefield entry

@@ -170,20 +170,36 @@ public partial class ZoneService
     }
 
     private async ValueTask ReplaceAndCommitAsync(ZoneMoveIntent intent,
-        ResolutionContext ctx, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
+        ResolutionContext ctx, (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null, bool drain = true)
     {
         if (await PrepareMoveAsync(intent, ctx, direct, onEntered).ConfigureAwait(false) is not { } prepared) return;
         if (_simultaneous is { } together) together.Add(prepared);
         else
         {
             AnnounceTogether([Commit(prepared)]);
-            await ctx.AwaitReturnsAsync().ConfigureAwait(false);
+            if (drain) await ctx.AwaitReturnsAsync().ConfigureAwait(false);
         }
     }
 
     private ICard? _askingForEntry;
 
     private async ValueTask<PreparedMove?> PrepareMoveAsync(ZoneMoveIntent original, ResolutionContext ctx,
+        (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
+    {
+        var expected = (original.Card as Card)?.Ref;
+        while (true)
+        {
+            try { return await PrepareCurrentMoveAsync(original, ctx, direct, onEntered).ConfigureAwait(false); }
+            catch (EntryBoardChanged)
+            {
+                if (original.Card.Zone != original.FromZone || (original.Card as Card)?.Ref != expected
+                    || RefusedForALeaver(original.Card, original.ToZone, original.Controller))
+                    return null;
+            }
+        }
+    }
+
+    private async ValueTask<PreparedMove?> PrepareCurrentMoveAsync(ZoneMoveIntent original, ResolutionContext ctx,
         (Zone Zone, int? Index)? direct = null, Action<Permanent>? onEntered = null)
     {
         var card = original.Card;

@@ -93,7 +93,11 @@ public sealed class PayLifeOrEntersTappedReplacement : IReplacementEffect<ZoneMo
 
         // CR 118.8 / 119.4 — the life is paid.
         if (ctx.EntryBatch is { } batch) batch.ReserveLife(controller, _life);
-        else Majik.Core.Primitives.Fx.PayLife(controller, _life);
+        else
+        {
+            Majik.Core.Primitives.Fx.PayLife(controller, _life);
+            await ctx.AwaitReturnsAsync().ConfigureAwait(false);
+        }
         // Paying only avoids this land's own "enters tapped": an effect that
         // puts it onto the battlefield tapped, or another replacement, stands.
         return intent;

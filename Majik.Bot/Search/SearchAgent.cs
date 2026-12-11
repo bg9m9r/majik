@@ -1,3 +1,5 @@
+using Majik.Bot.Heuristic;
+using Majik.Core.Decisions;
 using Majik.Bot.Combat;
 using Majik.Bot.Evaluation;
 using Majik.Core.Abilities;
@@ -51,8 +53,11 @@ namespace Majik.Bot.Search;
 /// deferred to Task B1.
 /// </para>
 /// </summary>
-public sealed class SearchAgent : IPlayerAgent
+public sealed class SearchAgent : IPlayerAgent, IEntryDecisionAgent
 {
+    Task<T> IEntryDecisionAgent.DecideEntryAsync<T>(Decision<T> decision, CancellationToken ct) =>
+        EntryDecisionPolicy.AnswerAsync(this, decision, ct);
+
     private readonly Player _seat;
 
     /// <summary>

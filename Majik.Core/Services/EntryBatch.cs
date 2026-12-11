@@ -53,14 +53,41 @@ internal sealed class EntryBatch
                 {
                     Entering = entrant,
                     View = decision.Context.View?.AsSeenBy(chooser),
-                    Prompt = earlier.Length == 0 ? decision.Context.Prompt
-                        : $"{decision.Context.Prompt} (Earlier choices: {string.Join("; ", earlier)})",
+                    EarlierEntryChoices = earlier.Length == 0 ? null : $"Earlier choices: {string.Join("; ", earlier)}",
                 },
             };
-            var response = await decisions.Ask(offered, ct).ConfigureAwait(false);
+            if (offered is DeclarativeChoice declared)
+                offered = (Decision<TAnswer>)(Decision)(declared with
+                {
+                    Request = declared.Request with { Description = offered.Context.Prompt },
+                });
+            var response = await AskUntilConcessionAsync(offered, ct).ConfigureAwait(false);
             if (batch is not null && IsPublic(entrant) && PublicAnswer(decision, response) is { } label)
                 batch._publicAnswers.Add((chooser, $"{chooser.Name} chose {label} for {entrant.Name}"));
             return response;
+        }
+
+        private async Task<T> AskUntilConcessionAsync<T>(Decision<T> decision, CancellationToken ct)
+        {
+            if (decision.For.Game is not { } game)
+                return await decisions.Ask(decision, ct).ConfigureAwait(false);
+            var concession = game.WaitForEntryConcession();
+            using var answerToken = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if (!concession.IsCompleted)
+            {
+                var answer = decisions.Ask(decision, answerToken.Token);
+                if (!answer.IsCompleted) await Task.WhenAny(answer, concession).ConfigureAwait(false);
+                if (!concession.IsCompleted) return await answer.ConfigureAwait(false);
+
+                // Close the obsolete prompt before the departure can open another one.
+                answerToken.Cancel();
+                try { await answer.ConfigureAwait(false); }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested) { }
+                catch (UnansweredEntryDecisionException) { }
+            }
+            ct.ThrowIfCancellationRequested();
+            await game.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
+            throw new EntryBoardChanged();
         }
 
         private static string? PublicAnswer(Decision decision, object? response) => (decision, response) switch
@@ -73,6 +100,9 @@ internal sealed class EntryBatch
             (ChooseOption options, IReadOnlyList<int> indexes) => string.Join(", ", indexes.Select(index => options.Options[index])),
             (ChooseNumber, int number) => number.ToString(System.Globalization.CultureInfo.InvariantCulture),
             (ChooseName, string name) => name,
+            (ChooseOne<Majik.Core.ValueObjects.ManaColor>, Majik.Core.ValueObjects.ManaColor color) => color.ToString(),
+            (DeclarativeChoice, IReadOnlyList<object> { Count: 1 } picks) =>
+                picks[0] is Effects.CreatureTypeOption or int ? picks[0].ToString() : null,
             _ => null,
         };
 
@@ -81,3 +111,5 @@ internal sealed class EntryBatch
             && card is not Card { IsExiledFaceDown: true } and not Permanent { IsFaceDown: true };
     }
 }
+
+internal sealed class EntryBoardChanged : Exception;

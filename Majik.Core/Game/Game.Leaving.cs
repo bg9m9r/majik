@@ -18,6 +18,7 @@ public sealed partial class Game
     // A plain queue under its own lock (not a ConcurrentQueue): a simulated
     // copy of the game copies it like any other collection (SimRebinder).
     private readonly Queue<(Player Player, TaskCompletionSource Applied)> _concessions = new();
+    private TaskCompletionSource? _entryConcession;
 
     /// <summary>The number of the turn in progress; 0 before the first turn.
     /// Set by the turn as it begins.</summary>
@@ -260,7 +261,12 @@ public sealed partial class Game
             applied.TrySetResult();
             return applied.Task;
         }
-        lock (_concessions) _concessions.Enqueue((player, applied));
+        lock (_concessions)
+        {
+            _concessions.Enqueue((player, applied));
+            _entryConcession?.TrySetResult();
+            _entryConcession = null;
+        }
         return applied.Task;
     }
 
@@ -305,6 +311,13 @@ public sealed partial class Game
     public bool HasPendingConcession
     {
         get { lock (_concessions) return _concessions.Count > 0; }
+    }
+
+    internal Task WaitForEntryConcession()
+    {
+        lock (_concessions)
+            return _concessions.Count != 0 ? Task.CompletedTask
+                : (_entryConcession ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
     }
 
     private bool TryDequeueConcession(out (Player Player, TaskCompletionSource Applied) concession)

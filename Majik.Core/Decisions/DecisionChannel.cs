@@ -265,6 +265,7 @@ public sealed class DecisionChannel : IDecisions
                     (decision.Context.SourceName is { } source ? $"{source}: " : "")
                         + $"{decision.For?.Name} answered a decision with something it does not allow; the fallback was taken");
             }
+            RequireEntryAnswer(decision, AnswerOrigin.FallbackIllegalAnswer);
             return Take(decision, decision.Corrected(answer), AnswerOrigin.FallbackIllegalAnswer, sequence);
         }
     }
@@ -276,8 +277,17 @@ public sealed class DecisionChannel : IDecisions
         return limit;
     }
 
-    private TAnswer TakeFallback<TAnswer>(Decision<TAnswer> decision, AnswerOrigin origin, int sequence) =>
-        Take(decision, decision.Fallback, origin, sequence);
+    private TAnswer TakeFallback<TAnswer>(Decision<TAnswer> decision, AnswerOrigin origin, int sequence)
+    {
+        RequireEntryAnswer(decision, origin);
+        return Take(decision, decision.Fallback, origin, sequence);
+    }
+
+    private static void RequireEntryAnswer(Decision decision, AnswerOrigin origin)
+    {
+        if (decision.Context.Entering is not null)
+            throw new UnansweredEntryDecisionException(decision.For, origin);
+    }
 
     private TAnswer Take<TAnswer>(Decision<TAnswer> decision, TAnswer answer, AnswerOrigin origin, int sequence)
     {
@@ -326,3 +336,6 @@ internal sealed class ChannelAgents(DecisionChannel channel, IReadOnlyDictionary
 
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
+
+internal sealed class UnansweredEntryDecisionException(Player player, AnswerOrigin origin)
+    : InvalidOperationException($"Entry choice for {player.Name} was unanswered ({origin}).");

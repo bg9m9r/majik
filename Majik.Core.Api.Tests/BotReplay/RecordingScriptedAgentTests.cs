@@ -1,3 +1,4 @@
+using Majik.Core.Decisions;
 using FluentAssertions;
 using Majik.Core.Api.BotReplay;
 using Majik.Core.Cards;
@@ -24,6 +25,33 @@ namespace Majik.Core.Api.Tests.BotReplay;
 /// </summary>
 public class RecordingScriptedAgentTests
 {
+    [Fact]
+    public async Task AwaitedEntryRecordsAndReplaysTheExactChooserAndCandidates()
+    {
+        var (self, opponent) = BuildPlayers();
+        var entrant = SeedCreature(self, "Clone", 0, 0);
+        var bear = SeedCreature(opponent, "Grizzly Bears", 2, 2);
+        var context = new DecisionContext(DecisionReason.FromPile, "Copy")
+            { View = Ctx(self, opponent), Entering = entrant };
+        var prompt = new ChooseOne<ICard>(self, context, [bear], Optional: true);
+        var bot = new Majik.Bot.BotPlayerAgent(self, new Majik.Bot.BotConfig("midrange"));
+        var script = new List<BotDecisionRecord>();
+        IEntryDecisionAgent recording = new RecordingPlayerAgent(bot, record =>
+        {
+            script.Add(record);
+            return Task.CompletedTask;
+        });
+
+        (await recording.DecideEntryAsync(prompt, default)).Should().BeSameAs(bear);
+        script.Should().ContainSingle().Which.Kind.Should().Be(BotDecisionKind.Entry);
+        IEntryDecisionAgent replay = new ScriptedPlayerAgent(script);
+        (await replay.DecideEntryAsync(prompt, default)).Should().BeSameAs(bear);
+
+        IEntryDecisionAgent changed = new ScriptedPlayerAgent(script);
+        var wrong = async () => await changed.DecideEntryAsync(prompt with { For = opponent }, default);
+        await wrong.Should().ThrowAsync<InvalidOperationException>().WithMessage("*chooser*");
+    }
+
     [Fact]
     public async Task Recording_DelegatesVerbatim_AndAppendsMonotonicSeqWithMatchingKinds()
     {

@@ -27,6 +27,7 @@ public enum BotDecisionKind
     LibraryPick,
     YesNo,
     Choose,
+    Entry,
 }
 
 /// <summary>One recorded bot answer. Payload is kind-specific, Id-level only
@@ -64,6 +65,7 @@ public sealed record BotDecisionRecord(int BotSeq, BotDecisionKind Kind, BotDeci
 [JsonDerivedType(typeof(LibraryPickPayload), "library-pick")]
 [JsonDerivedType(typeof(YesNoPayload), "yes-no")]
 [JsonDerivedType(typeof(ChoosePayload), "choose")]
+[JsonDerivedType(typeof(EntryPayload), "entry")]
 public abstract record BotDecisionPayload;
 
 /// <summary>What a <see cref="RefTag"/> element refers to.</summary>

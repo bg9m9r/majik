@@ -565,7 +565,7 @@ public sealed partial class BannedApiAnalyzerTests
     /// <param name="report">A report build (BannedApiReport=true).</param>
     private static async Task<ImmutableArray<Diagnostic>> Run(
         string source, string baseline = "", string funnels = "", string? list = GuardLists.Engine,
-        string? counted = null, bool report = false)
+        string? counted = null, bool report = false, string? entry = null)
     {
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
@@ -588,6 +588,7 @@ public sealed partial class BannedApiAnalyzerTests
             new Text("C:/zz/Project/" + BannedApiBaselineSuppressor.FunnelsFile, funnels));
         if (list is not null) files = files.Add(new Text("C:/zz/Analyzers/" + list, ""));
         if (counted is not null) files = files.Add(new Text("C:/zz/Analyzers/CountedBans.Probe.txt", counted));
+        if (entry is not null) files = files.Add(new Text("awaited-entry-sites.tsv", entry));
         var options = new CompilationWithAnalyzersOptions(
             new AnalyzerOptions(files, new ReportOption(report)),
             onAnalyzerException: null,
@@ -602,7 +603,7 @@ public sealed partial class BannedApiAnalyzerTests
                     new ServiceSubclassAnalyzer(), new CountedBanAnalyzer(), new BlockingCallAnalyzer(),
                     new DestinationCardAnalyzer(), new OnePlayerPickAnalyzer(), new CardLambdaAnalyzer(),
                     new CardFactoryReferenceAnalyzer(), new DefinitionSwitchAnalyzer(), new CardTextReferenceAnalyzer(),
-                    new BannedApiBaselineSuppressor()),
+                    new AwaitedEntryAnalyzer(), new BannedApiBaselineSuppressor()),
                 options)
             .GetAllDiagnosticsAsync();
 

@@ -136,11 +136,24 @@ public partial class ZoneService
 
     /// <summary>Awaited twin of <see cref="MoveCardsTo"/>: a replacement that
     /// asks a player (CR 614.12, 616.1) is asked through <paramref name="ctx"/>.</summary>
-    public async ValueTask MoveCardsToAsync(IReadOnlyList<ZoneMove> moves, ResolutionContext ctx)
+    public ValueTask MoveCardsToAsync(IReadOnlyList<ZoneMove> moves, ResolutionContext ctx) =>
+        MoveCardsToAsync(moves, ctx, drain: true);
+
+    internal ValueTask CommitReturnsAsync(IReadOnlyList<ZoneMove> moves, ResolutionContext ctx) =>
+        MoveCardsToAsync(moves, ctx, drain: false);
+
+    private async ValueTask MoveCardsToAsync(IReadOnlyList<ZoneMove> moves, ResolutionContext ctx, bool drain)
     {
         ArgumentNullException.ThrowIfNull(moves);
         ArgumentNullException.ThrowIfNull(ctx);
         if (moves.Count == 0) return;
+        if (moves.Count == 1)
+        {
+            var move = moves[0] with { Card = Revealed(moves[0].Card) };
+            if (IntentFor(move, move.Card.Zone) is { } intent)
+                await ReplaceAndCommitAsync(intent, ctx, drain: drain).ConfigureAwait(false);
+            return;
+        }
         var pending = new (ZoneMove Move, ZoneType From, ObjectRef? Stamp, int Index)[moves.Count];
         for (var i = 0; i < pending.Length; i++)
         {
@@ -179,7 +192,7 @@ public partial class ZoneService
             foreach (var entry in prepared)
                 if (entry is { } ready) _simultaneous!.Add(ready);
         }
-        if (_simultaneous is null) await ctx.AwaitReturnsAsync().ConfigureAwait(false);
+        if (drain && _simultaneous is null) await ctx.AwaitReturnsAsync().ConfigureAwait(false);
     }
 
     /// <summary>

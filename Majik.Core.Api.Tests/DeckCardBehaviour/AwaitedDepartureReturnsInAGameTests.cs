@@ -1,3 +1,4 @@
+using Majik.TestSupport;
 using FluentAssertions;
 using Majik.Core.Api.Commands;
 using Majik.Core.Cards;
@@ -89,11 +90,13 @@ public sealed class AwaitedDepartureReturnsInAGameTests
             new Seat());
         var light = (Permanent)table.In(table.Alice, ZoneType.Hand, "Banishing Light");
         var engineer = table.In(table.Carol, ZoneType.Battlefield, "Plague Engineer");
+        Task? concession = null;
         var recipients = new List<(Guid Seat, ZoneType Zone)>();
         table.PreferTargets.Add(engineer.InstanceId);
         table.ChoiceAnswer = prompt =>
         {
             if (prompt.Label?.Contains("choose a creature type") != true) return null;
+            if (producer == "concession") concession!.IsCompleted.Should().BeFalse();
             recipients.Add((prompt.PlayerId, engineer.Zone));
             var choice = prompt.ChoiceOptions!.First(option => option.Label == "Elf");
             return new ChoiceCommand(prompt.ChoiceView!.Kind, [choice.Id]);
@@ -102,7 +105,6 @@ public sealed class AwaitedDepartureReturnsInAGameTests
         var cast = false;
         var acted = false;
         var animated = false;
-        Task? concession = null;
         table.Observe = prompt =>
         {
             if (producer is not ("combat" or "first strike") || prompt.PlayerId != table.Alice.Id
@@ -156,7 +158,11 @@ public sealed class AwaitedDepartureReturnsInAGameTests
 
         table.Problems.Should().BeEmpty();
         light.Zone.Should().NotBe(ZoneType.Battlefield);
-        if (producer == "concession") (concession?.IsCompletedSuccessfully).Should().BeTrue();
+        if (producer == "concession")
+        {
+            concession.Should().NotBeNull();
+            await concession!.WaitAsync(HangGuard.Bound);
+        }
         recipients.Should().Equal((table.Carol.Id, ZoneType.Exile));
         engineer.Zone.Should().Be(ZoneType.Battlefield);
         table.ChoiceSkips.Should().BeEmpty();

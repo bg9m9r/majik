@@ -277,7 +277,6 @@ public class TriggerManager
         _pending.Concat(_abilities.Where(a => a is DelayedTriggeredAbility or TriggeredManaAbility { ExpiresAtCleanup: true }));
 
     private readonly Queue<IReadOnlyList<Primitives.DepartureHold>> _returns = new();
-    private bool _drainingReturns;
     internal Func<Player, GameContext>? ReturnView { get; set; }
 
     // Rule 610.3d. All returns caused by the same departure event are simultaneous,
@@ -297,22 +296,16 @@ public class TriggerManager
     /// <summary>CR 610.3d. The producer awaits the consequences after publishing the complete event.</summary>
     internal async ValueTask DrainReturnsAsync(ResolutionContext? ctx = null, CancellationToken ct = default)
     {
-        if (_drainingReturns || _returns.Count == 0) return;
-        _drainingReturns = true;
-        try
+        while (_returns.TryDequeue(out var holds))
         {
-            while (_returns.TryDequeue(out var holds))
-            {
-                var pending = holds.Where(hold => hold.CanReturn).ToArray();
-                if (pending.Length == 0) continue;
-                var owner = pending[0].Owner;
-                var zones = ZoneServiceRegistry.Get(owner) ?? Game.GameBuilder.BuildDetached().Services.Zones;
-                var context = ctx ?? ResolutionContext.For(owner, null, ReturnView?.Invoke(owner), chosenTargets: null, ct);
-                context.Ct.ThrowIfCancellationRequested();
-                await zones.MoveCardsToAsync(pending.Select(hold => hold.Move).ToArray(), context).ConfigureAwait(false);
-            }
+            var pending = holds.Where(hold => hold.CanReturn).ToArray();
+            if (pending.Length == 0) continue;
+            var owner = pending[0].Owner;
+            var zones = ZoneServiceRegistry.Get(owner) ?? Game.GameBuilder.BuildDetached().Services.Zones;
+            var context = ctx ?? ResolutionContext.For(owner, null, ReturnView?.Invoke(owner), chosenTargets: null, ct);
+            context.Ct.ThrowIfCancellationRequested();
+            await zones.CommitReturnsAsync(pending.Select(hold => hold.Move).ToArray(), context).ConfigureAwait(false);
         }
-        finally { _drainingReturns = false; }
     }
 
     /// <summary>
@@ -690,6 +683,11 @@ public class TriggerManager
     {
         if (activePlayer == null) throw new ArgumentNullException(nameof(activePlayer));
         if (agents == null) throw new ArgumentNullException(nameof(agents));
+
+#if DEBUG
+        if (_returns.Count != 0)
+            throw new InvalidOperationException("A departure has pending returns at the trigger checkpoint.");
+#endif
 
         if (_pending.Count == 0)
         {

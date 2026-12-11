@@ -24,7 +24,7 @@ namespace Majik.Core.Api;
 /// or from the wrong player throws — the caller is expected to mirror the
 /// engine's current expectation.
 /// </summary>
-public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen
+public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPickScreen, Majik.Core.Decisions.IEntryPromptScreen
 {
     private readonly Player _player;
     private readonly Func<Guid, ICard?>? _cardLookup;
@@ -2442,6 +2442,12 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
             // Captured with the prompt: an answer clears _pendingPayload, and
             // one can arrive as soon as the first observer has seen the prompt.
             payload = _pendingPayload;
+            if (_entryPrompt.Value is { } entry)
+            {
+                var label = payload?.Label ?? entry.Prompt;
+                if (entry.EarlierEntryChoices is { } earlier) label = $"{label} ({earlier})";
+                payload = (payload ?? new PromptPayload()) with { Label = label };
+            }
             if (_notice != null)
             {
                 payload = (payload ?? new PromptPayload()) with { Notice = _notice };
@@ -2461,6 +2467,17 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
         catch { /* observer fault must not abort the engine */ }
 
         return DeliverUnlessClosed(tcs.Task, whenClosed);
+    }
+
+    private readonly AsyncLocal<Majik.Core.Decisions.DecisionContext?> _entryPrompt = new();
+
+    async Task<T> Majik.Core.Decisions.IEntryPromptScreen.PresentEntryAsync<T>(
+        Majik.Core.Decisions.DecisionContext context, Func<Task<T>> ask)
+    {
+        var previous = _entryPrompt.Value;
+        _entryPrompt.Value = context;
+        try { return await ask().ConfigureAwait(false); }
+        finally { _entryPrompt.Value = previous; }
     }
 
     /// <summary>Runs on the engine flow right before <see cref="PromptRequested"/>

@@ -1389,7 +1389,7 @@ public sealed class TurnDriver
             // boundary instead of dying immediately.
             checkStateBasedActions: () => _sba.CheckStateBasedActionsAsync(
                 _players,
-                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()),
+                _players.SelectMany(p => p.Zones.Battlefield.GetCards()), ct),
             spellDefinitions: _spellDefResolver == null ? null : SpellDefinitionFor,
             // LoopSafetyNet trips are published here; GameFacade reports them.
             eventBus: _eventBus,
@@ -1523,7 +1523,7 @@ public sealed class TurnDriver
 
             var performed = await _sba.CheckStateBasedActionsAsync(
                 _players,
-                _players.SelectMany(p => p.Zones.Battlefield.GetCards()).ToList()).ConfigureAwait(false);
+                _players.SelectMany(p => p.Zones.Battlefield.GetCards()), ct).ConfigureAwait(false);
             if (GameIsOver()) return;
             if (!performed && _triggerManager.PendingCount == 0) return;
 

@@ -87,6 +87,15 @@ internal interface IChoiceShaped
 public interface IEntryDecisionAgent
 {
     Task<TAnswer> DecideEntryAsync<TAnswer>(Decision<TAnswer> decision, CancellationToken ct);
+
+    internal static Task<T> DecideWith<T>(IPlayerAgent agent, Decision<T> decision, CancellationToken ct) =>
+        agent is IEntryDecisionAgent entry ? entry.DecideEntryAsync(decision, ct)
+            : AgentDecisions.Of(agent).Ask(decision, ct);
+}
+
+internal interface IEntryPromptScreen
+{
+    Task<T> PresentEntryAsync<T>(DecisionContext context, Func<Task<T>> ask);
 }
 
 /// <summary>
@@ -110,6 +119,13 @@ internal sealed class AgentDecider(IPlayerAgent agent) : IDecider
         ArgumentNullException.ThrowIfNull(decision);
         if (decision.Context.Entering is not null && Agent is IEntryDecisionAgent entry)
             return entry.DecideEntryAsync(decision, ct);
+        return decision.Context.Entering is not null && Agent is IEntryPromptScreen screen
+            ? screen.PresentEntryAsync(decision.Context, () => Route(decision, ct))
+            : Route(decision, ct);
+    }
+
+    private Task<TAnswer> Route<TAnswer>(Decision<TAnswer> decision, CancellationToken ct)
+    {
         Decision d = decision;
         var cx = d.Context;
         // The prompt methods take the view as given, null where the asking
