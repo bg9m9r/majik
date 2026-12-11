@@ -63,33 +63,50 @@ internal static partial class PrintedTransformCreatureFaces
     private static FaceDef ReadFace(FaceDef face)
     {
         var frames = new List<AbilityDef>();
-        var unread = new List<FaceParagraph>();
+        var accounts = new List<ParagraphAccount>();
         var printed = FaceRow(face.Printed);
         foreach (var line in Lines(face))
         {
-            var start = frames.Count;
+            var bindings = new List<string>();
+            string? unread = line.Text;
             if (line.Section.Kind == SectionKind.None && !line.IsModal)
             {
                 var keywords = PrintedKeywordLines.Parse(line.Text);
                 if (keywords.Count > 0)
                 {
+                    var missing = new List<string>();
                     foreach (var keyword in keywords)
-                        if (ReadKeyword(keyword, face) is { } frame) frames.Add(frame);
-                    if (frames.Count - start == keywords.Count) continue;
+                    {
+                        if (ReadKeyword(keyword, face) is { } frame)
+                        {
+                            frames.Add(frame);
+                            bindings.Add($"{frame.GetType().Name} ({keyword.Printed})");
+                        }
+                        else missing.Add(keyword.Printed);
+                    }
+                    unread = missing.Count == 0 ? null : missing.Count == keywords.Count ? line.Text
+                        : string.Join(", ", missing.Select(word => PrintedSpelling(line.Text, word)));
                 }
                 else if (ReadAbility(line, printed) is { } frame)
                 {
                     frames.Add(frame);
-                    continue;
+                    bindings.Add(frame.GetType().Name);
+                    unread = null;
                 }
             }
-            unread.Add(new FaceParagraph(line.Number, line.Text));
+            accounts.Add(new(new(line.Number, line.Text), new(bindings), unread));
         }
 
         return new FaceDef(face.Printed, new Seq<AbilityDef>(frames), face.Spell)
         {
-            UnreadParagraphs = new Seq<FaceParagraph>(unread),
+            ParagraphAccounts = new(accounts),
         };
+    }
+
+    private static string PrintedSpelling(string line, string keyword)
+    {
+        var start = line.IndexOf(keyword, StringComparison.OrdinalIgnoreCase);
+        return start >= 0 ? line.Substring(start, keyword.Length) : keyword;
     }
 
     private static FrameDef? ReadKeyword(PrintedKeyword keyword, FaceDef face)
@@ -112,8 +129,8 @@ internal static partial class PrintedTransformCreatureFaces
             frame is not BinderActivation activation || !unread.Contains(activation.Line));
         return new FaceDef(face.Printed, new Seq<AbilityDef>(abilities), face.Spell)
         {
-            UnreadParagraphs = new Seq<FaceParagraph>(unread.Concat(face.UnreadParagraphs.GetValueOrDefault())
-                .OrderBy(line => line.Number)),
+            ParagraphAccounts = new(face.ParagraphAccounts.Select(account => unread.Contains(account.Line)
+                ? new ParagraphAccount(account.Line, default, account.Line.Text) : account)),
         };
     }
 

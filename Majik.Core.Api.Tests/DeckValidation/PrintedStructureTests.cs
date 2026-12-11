@@ -64,10 +64,12 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
             return unread.Count == 0 ? identity : $"{identity}\t{JsonSerializer.Serialize(unread, UnreadTextJson)}";
         }).ToList();
         var path = "Majik.Core.Api.Tests/DeckValidation/missing-faces.tsv";
+        const string header = "# Missing physical faces and unread printed transform paragraphs";
         if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_MISSING_FACES") == "1")
-            File.WriteAllText(Path.Combine(Ratchet.RepoRoot(), path), string.Concat(live.Select(row => row + "\n")));
+            File.WriteAllText(Path.Combine(Ratchet.RepoRoot(), path), header + "\n" + string.Concat(live.Select(row => row + "\n")));
 
         var committed = Ratchet.Working.Read(path) ?? throw new FileNotFoundException(path);
+        Assert.StartsWith(header + "\n", committed.ReplaceLineEndings("\n"));
         var entries = Ratchet.Rows(committed).Select(row => string.Join('\t', row)).ToList();
         live.Except(entries).Should().BeEmpty("the committed ledger cannot omit a live missing face");
         entries.Except(live).Should().BeEmpty("each repaired face leaves the ledger");
@@ -89,7 +91,12 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
         }
         var before = Identities(previous);
         var now = Identities(committed);
-        NewMissing(now, before).Should().BeEmpty("no new printing may lose a face");
+        // The old ledger ratcheted physical faces alone. On migration it can vouch
+        // for those faces only. Later comparisons include every unread printing.
+        var comparable = previous.StartsWith(header, StringComparison.Ordinal) ? now
+            : now.Where(row => PrintedStructure.Results()[row.Key].FacesNotBuilt.Count > 0)
+                .ToDictionary(StringComparer.Ordinal);
+        NewMissing(comparable, before).Should().BeEmpty("no new printing may lose a face or paragraph account");
         foreach (var fixedRow in before.Keys.Except(now.Keys, StringComparer.Ordinal))
             output.WriteLine($"Built missing face: {fixedRow} ({before[fixedRow]})");
     }
@@ -99,6 +106,38 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
 
     private static IEnumerable<string> NewMissing(Dictionary<string, string> now, Dictionary<string, string> before) =>
         now.Keys.Except(before.Keys, StringComparer.Ordinal).Select(key => $"{key} ({now[key]})");
+
+    [Theory]
+    [InlineData("Brutal Cathar // Moonrage Brute")]
+    [InlineData("Graveyard Trespasser // Graveyard Glutton")]
+    public void FactoryWithoutParagraphAccountsListsBothPrintedFaces(string name)
+    {
+        var row = Repo.GetByName(name)!;
+        var result = PrintedStructure.Results()[name];
+        Assert.False(result.IsProved);
+        foreach (var face in row.Faces)
+        {
+            foreach (var line in CardText.LineSplitter.Lines(face.OracleText))
+                Assert.Contains($"{face.Name} [{line.Number}]: {line.Text}", result.UnreadParagraphs);
+        }
+    }
+
+    [Fact]
+    public void APartlyBoundParagraphReportsTheUnboundKeyword()
+    {
+        var row = new CardEntity
+        {
+            Name = "Scout // Hunter", OracleId = "partial-keywords", Layout = "transform",
+            Faces = [new("Scout", "{G}", "Creature", "Daybound", "1", "1"),
+                     new("Hunter", "", "Creature", "Flying, prowess\nNightbound", "2", "2")],
+        };
+        using var game = new TestGame();
+        var card = Definitions.DefinitionBuild.Build(row.Print, game.Alice);
+        var hunter = ((Card)card).Definition!.Faces[1];
+        var account = Assert.Single(hunter.ParagraphAccounts, a => a.Line.Number == 1);
+        Assert.Equal("PrintedMarker (Flying)", Assert.Single(account.Bindings));
+        Assert.Contains("Hunter [1]: prowess", PrintedStructure.Compare(row, card, game.Alice).UnreadParagraphs);
+    }
 
     [Fact]
     public void EveryTransformPrintingOutsideTheLedgerHasAllItsParagraphs()
@@ -164,7 +203,7 @@ public sealed class PrintedStructureTests(ITestOutputHelper output)
     [Fact]
     public void ANormalCard_BuiltFromTheCardData_IsProved()
     {
-        foreach (var name in new[] { "Vindicate", "Serra Angel", "Jace, the Mind Sculptor", "Mantis Rider", "Delver of Secrets // Insectile Aberration", "Pyrokinesis", "Brood Butcher", "Tarmogoyf", "Mutable Explorer" })
+        foreach (var name in new[] { "Vindicate", "Serra Angel", "Jace, the Mind Sculptor", "Mantis Rider", "Pyrokinesis", "Brood Butcher", "Tarmogoyf", "Mutable Explorer" })
             PrintedStructure.Results()[name].IsProved.Should().BeTrue($"{name} is built as the card data prints it");
     }
 

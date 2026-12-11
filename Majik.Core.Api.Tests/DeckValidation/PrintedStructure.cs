@@ -48,7 +48,7 @@ public static class PrintedStructure
         public IReadOnlyList<string> UnreadParagraphs { get; init; } = [];
 
         /// <summary>Every face is built and equal to the card data.</summary>
-        public bool IsProved => Differences.Count == 0 && FacesNotBuilt.Count == 0;
+        public bool IsProved => Differences.Count == 0 && FacesNotBuilt.Count == 0 && UnreadParagraphs.Count == 0;
     }
 
     private static readonly Lazy<IReadOnlyDictionary<string, Result>> Pool = new(CompareThePool);
@@ -61,9 +61,9 @@ public static class PrintedStructure
     public static IReadOnlyDictionary<string, IReadOnlyList<string>> Differences() =>
         Results().Values.Where(r => r.Differences.Count > 0).ToDictionary(r => r.Card, r => r.Differences, StringComparer.Ordinal);
 
-    /// <summary>The cards whose built card lacks a face the card data prints.</summary>
+    /// <summary>The ledger of missing physical faces and incomplete printed transform faces.</summary>
     public static IReadOnlyList<string> FacesNotBuilt() =>
-        Results().Values.Where(r => r.FacesNotBuilt.Count > 0).Select(r => r.Card).OrderBy(c => c, StringComparer.Ordinal).ToList();
+        Results().Values.Where(r => r.FacesNotBuilt.Count > 0 || r.UnreadParagraphs.Count > 0).Select(r => r.Card).OrderBy(c => c, StringComparer.Ordinal).ToList();
 
     /// <summary>Cards whose built card differs from the card data in a way that is not yet fixed: one entry
     /// for each, sorted by name, each value starting with its open item. They are not proved. The list only
@@ -93,6 +93,7 @@ public static class PrintedStructure
         if (r.IsProved) return null;
         if (KnownDifferences.TryGetValue(row, out var known)) return known;
         if (r.Differences.Count > 0) return $"no item names: {string.Join("; ", r.Differences)}";
+        if (r.UnreadParagraphs.Count > 0) return $"#5418 unread transform text: {string.Join("; ", r.UnreadParagraphs)}";
         return FacesNotBuiltItem;
     }
 
@@ -160,15 +161,28 @@ public static class PrintedStructure
                 differences.Add($"{expected.Name}: {d}");
         }
         var unread = new List<string>();
-        if (built is Card { Definition: { Layout: Definitions.Layout.Transform } definition })
+        if (row.Layout == "transform")
         {
-            foreach (var face in definition.Faces)
+            var definition = (built as Card)?.Definition;
+            var record = CardRecords.All.GetValueOrDefault(row.Name);
+            var proved = record?.TextHash == CardRecords.TextHash(row)
+                ? record.Lines.Where(line => line.IsProved).ToDictionary(line => line.Line) : null;
+            var number = 0;
+            for (var ordinal = 0; ordinal < row.Faces.Count; ordinal++)
             {
-                if (face.UnreadParagraphs is { Count: > 0 }) notBuilt.Add(face.Printed.Name);
-                var paragraphs = face.UnreadParagraphs?.AsEnumerable()
-                    ?? CardText.LineSplitter.Lines(face.Printed.OracleText, face: face.Printed.Name)
-                        .Select(line => new Definitions.FaceParagraph(line.Number, line.Text));
-                unread.AddRange(paragraphs.Select(line => $"{face.Printed.Name} [{line.Number}]: {line.Text}"));
+                var face = row.Faces[ordinal];
+                var accounts = definition is { Layout: Definitions.Layout.Transform } && ordinal < definition.Faces.Count
+                    && definition.Faces[ordinal].Printed.Name == face.Name
+                    ? definition.Faces[ordinal].ParagraphAccounts : default;
+                foreach (var line in CardText.LineSplitter.Lines(face.OracleText, face: face.Name))
+                {
+                    number++;
+                    if (proved?.GetValueOrDefault(number)?.Text == line.RecordText) continue;
+                    var paragraph = new Definitions.FaceParagraph(line.Number, line.Text);
+                    var account = accounts.SingleOrDefault(a => a.Line == paragraph);
+                    var rest = account is { Bindings.Count: > 0 } ? account.Unread : line.Text;
+                    if (rest is not null) unread.Add($"{face.Name} [{line.Number}]: {rest}");
+                }
             }
         }
         return new Result(row.Name, differences, notBuilt.Distinct(StringComparer.Ordinal).ToList())

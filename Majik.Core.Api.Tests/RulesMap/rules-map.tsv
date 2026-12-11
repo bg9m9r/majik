@@ -324,7 +324,7 @@ rule	status	mechanism	owner
 115.9b	not started		
 115.9c	not started		
 115.10	implemented	ApnapDecisions; Proliferate	#5305
-115.10a	implemented	OntoTheStack; PopulateAction	#5305
+115.10a	implemented	OntoTheStack; PopulateAction; ResolutionContext	#5305
 115.10b	not started		#5305
 116.1	not started		
 116.2	not started		#5309
@@ -1792,7 +1792,7 @@ rule	status	mechanism	owner
 702.20b	tested only		
 702.20c	not started		
 702.21	proved in a game	WardEffect; ManlandBinder; CreatureGrantPhrase; ...	
-702.21a	proved in a game	TokenFactory; GrantedAbility; OntoTheStack; ...	
+702.21a	proved in a game	WardTriggerWiring; TokenFactory; GrantedAbility; ...	
 702.21b	implemented	GrantedAbility	#5337
 702.22	implemented	KeywordNames	
 702.22a	not started		

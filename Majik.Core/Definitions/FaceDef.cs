@@ -34,7 +34,10 @@ public sealed record FaceDef : IDefinitionData
 
     public SpellDef? Spell { get; }
 
-    internal Seq<FaceParagraph>? UnreadParagraphs { get; init; }
+    internal Seq<ParagraphAccount> ParagraphAccounts { get; init; }
 }
+
+// Match the ordinal and the original words before using a binding's account.
+internal sealed record ParagraphAccount(FaceParagraph Line, Seq<string> Bindings, string? Unread);
 
 internal readonly record struct FaceParagraph(int Number, string Text);

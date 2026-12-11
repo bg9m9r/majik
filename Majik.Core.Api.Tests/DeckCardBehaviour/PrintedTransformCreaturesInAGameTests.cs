@@ -344,7 +344,6 @@ public sealed class PrintedTransformCreaturesInAGameTests
         });
         Assert.True(table.Problems.Count == 0, string.Join(Environment.NewLine, table.Problems));
         Assert.True(sawBack);
-        Assert.Contains(back, result.FacesNotBuilt);
         Assert.Contains(result.UnreadParagraphs, line => line.StartsWith(back, StringComparison.Ordinal) && line.Contains(text));
     }
 

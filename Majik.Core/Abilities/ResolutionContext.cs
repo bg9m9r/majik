@@ -74,6 +74,9 @@ public sealed record ResolutionContext(
     /// <see cref="TriggeredAbility.TriggeringObject"/>; else null.</summary>
     public TriggeringObject? TriggeringObject { get; init; }
 
+    /// <summary>CR 603.3, 115.10a — the spell or ability whose targets caused this firing.</summary>
+    internal Stack.IStackObject? TargetingEntry { get; init; }
+
     /// <summary>CR 603.2 / 608.2h — the "that much" / "that many" of the
     /// resolving TRIGGERED ability's event, from
     /// <see cref="TriggeredAbility.TriggeringAmount"/>; else null.</summary>
