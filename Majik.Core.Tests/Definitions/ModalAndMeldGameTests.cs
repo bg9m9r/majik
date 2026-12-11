@@ -4,6 +4,7 @@ using Majik.Core.CardData;
 using Majik.Core.CardText;
 using Majik.Core.Cards;
 using Majik.Core.Definitions;
+using Majik.Core.Effects;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -114,6 +115,34 @@ public sealed class ModalAndMeldGameTests
         game.Services.Zones.MoveCard(card, ZoneType.Battlefield, ZoneType.Graveyard);
         card.Name.Should().Be(print.Faces[0].Printed.Name);
         card.CardTypes.Should().BeEquivalentTo(print.Faces[0].Printed.Types);
+    }
+
+    [Theory]
+    [InlineData(Battlements)]
+    [InlineData("Hanweir Garrison")]
+    [InlineData("Hanweir, the Writhing Township")]
+    [InlineData("Titania, Gaea Incarnate")]
+    public void AMeldCard_IsOnePrintedFaceTiedToItsPair_AsItsCopyIs(string name)
+    {
+        using var game = new TestGame();
+        var print = Row(name).Print;
+        var card = (Permanent)DefinitionBuild.Build(print, game.Alice);
+
+        card.Name.Should().Be(name);
+        card.MdfcState.Should().BeNull("a meld card has no second face to turn to");
+        card.PrintedDefinition!.Faces.Should().ContainSingle();
+        card.PrintedDefinition.Meld.Should().Be(print.Meld).And.NotBeNull();
+        // Titania's printed */* has no ability to define it here: give the pair of them toughness.
+        game.Services.Effects.Register(PtEffects.EmblemAnthem(game.Alice, null, power: 0, toughness: 1));
+        game.Place(game.Alice, card);
+
+        var copy = CopyOf(game, card);
+
+        copy.GetEffectiveName().Should().Be(name);
+        copy.MdfcState.Should().BeNull();
+        copy.Definition!.Faces.Should().ContainSingle().Which.Printed.Name.Should().Be(name);
+        copy.Definition.Meld.Should().Be(print.Meld);
+        CardColors.GetColors(copy).Should().BeEquivalentTo(CardColors.GetColors(card));
     }
 
     // The cleanup step's turn-based action ends "until end of turn" (CR 514.2).

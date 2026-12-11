@@ -55,7 +55,7 @@ public class DefinitionBuildTests
     [Theory]
     [InlineData(Layout.Split)]
     [InlineData(Layout.Adventure)]
-    [InlineData(Layout.ModalDfc)]
+    [InlineData(Layout.Saga)]
     [InlineData(Layout.Class)]
     public void ALayoutOtherThanNormal_IsRefusedWithTheReason(Layout layout)
     {

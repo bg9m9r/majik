@@ -38,4 +38,27 @@ public sealed class ModalAndMeldPrintsTests
 
         wrong.Should().BeEmpty();
     }
+
+    [Fact]
+    public void EveryMeldRowIsTiedToItsPair_AndTheResultIsAFaceOfNoCard()
+    {
+        var rows = EmbeddedCardRepository.Shared.Search(null, implementedOnly: false, limit: int.MaxValue).ToArray();
+        var meld = rows.Where(row => row.Layout == "meld").ToArray();
+
+        meld.Where(row => row.Print.Meld is null).Select(row => row.Name).Should().BeEmpty();
+        rows.Except(meld).Where(row => row.Print.Meld is not null).Select(row => row.Name).Should().BeEmpty();
+        var pairs = meld.GroupBy(row => row.Print.Meld!).ToArray();
+        pairs.Should().HaveCountGreaterThanOrEqualTo(7);
+        foreach (var pair in pairs)
+        {
+            var (instructs, partner, result) = pair.Key;
+            pair.Select(row => row.Name).Should().BeEquivalentTo([instructs, partner, result]);
+            // CR 712.4: the melded permanent's card has no mana cost; each of the three prints one face.
+            pair.Single(row => row.Name == result).ManaCost.Should().BeNullOrEmpty();
+            foreach (var row in pair)
+                row.Print.Faces.Should().ContainSingle().Which.Printed.Name.Should().Be(row.Name);
+        }
+        pairs.Select(pair => pair.Key).Should().Contain(
+            new MeldPair("Hanweir Battlements", "Hanweir Garrison", "Hanweir, the Writhing Township"));
+    }
 }
