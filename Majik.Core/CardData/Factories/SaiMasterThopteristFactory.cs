@@ -19,7 +19,7 @@ namespace Majik.Core.CardData.Factories;
 /// Legendary Creature — Human Artificer 1/4. Oracle text:
 ///   "Whenever you cast an artifact spell, create a 1/1 colorless Thopter
 ///    artifact creature token with flying.
-///    {2}, Sacrifice two artifacts: Draw a card."
+///    {1}{U}, Sacrifice two artifacts: Draw a card."
 ///
 /// Sai is the Modern artifact-deck's value engine — Affinity / Hardened
 /// Scales / Modular shells churn cheap artifact spells into flyers, and
@@ -52,12 +52,9 @@ namespace Majik.Core.CardData.Factories;
 ///   registered with the supplied <see cref="TriggerManager"/> when
 ///   present; structurally attached either way for shape inspection.
 ///
-/// - <b>{2}, Sacrifice two artifacts: Draw a card (CR 602.1)</b>: wired as
+/// - <b>{1}{U}, Sacrifice two artifacts: Draw a card (CR 602.1)</b>: wired as
 ///   an <see cref="ActivatedAbility"/> with two costs:
-///   <see cref="ManaCostCost"/>("{2}") + <see cref="SacrificeFilteredCost"/>
-///   (excludes Sai herself — Sai is not an artifact, so the exclusion is
-///   a posture-clean no-op; the printed wording is "two artifacts" with
-///   no self-reference). Resolution draws one card via
+///   <see cref="ManaCostCost"/> and a sacrifice of two artifacts. Resolution draws one card via
 ///   <see cref="Majik.Core.Primitives.Fx.DrawCards"/> — routes through
 ///   the controller's <see cref="DrawCardIntent"/> bus when one is
 ///   attached (CR 614, Dredge / Sylvan Library / etc.).
@@ -93,7 +90,7 @@ public static class SaiMasterThopteristFactory
     public const string PrintedManaCost = "{2}{U}";
     public const int Power = 1;
     public const int Toughness = 4;
-    public const string ActivationCost = "{2}";
+    public const string ActivationCost = "{1}{U}";
     public const int ThopterPower = 1;
     public const int ThopterToughness = 1;
     public const string ThopterTokenName = "Thopter";
@@ -192,14 +189,11 @@ public static class SaiMasterThopteristFactory
 
         // ----------------------------------------------------------------
         // Activated ability — CR 602.1.
-        //   "{2}, Sacrifice two artifacts: Draw a card."
+        //   "{1}{U}, Sacrifice two artifacts: Draw a card."
         //
         // Costs:
-        //   - ManaCostCost("{2}") — generic two.
-        //   - SacrificeTwoArtifactsCost(excludeSource: card) — Sai is
-        //     not an Artifact, so the exclusion is a posture-clean no-op
-        //     (defends against future printings / theoretical type-bend
-        //     effects that briefly stamp Artifact onto Sai).
+        //   - One generic and one blue mana.
+        //   - Two artifacts, including the ability source if it is an artifact.
         //
         // Effect:
         //   - Fx.DrawCards(controller, 1). Routes through the
@@ -215,9 +209,7 @@ public static class SaiMasterThopteristFactory
         // controller pays {1}{U} + sacrifices two artifacts and draws, never the
         // exiled Sai. A "sacrifice two artifacts" cost is OUTSIDE the
         // OracleActivatedAbilityBinder reconstructable grammar, so RebindTo of the
-        // real ability is the only sound re-home. The SacrificeTwoArtifactsCost's
-        // excludeSource still names the original Sai, but Sai is not an artifact so
-        // the exclusion is a posture-clean no-op on either source.
+        // real ability is the only sound re-home.
         var drawEffect = new Effect(
             $"{CardName}: draw a card",
             ctx =>
@@ -235,7 +227,7 @@ public static class SaiMasterThopteristFactory
                 new ManaCostCost(ActivationCost),
                 // CR 701.16a — thread the bus so each sacrificed artifact fires
                 // PermanentSacrificedEvent for "whenever you sacrifice …" payoffs.
-                SacrificeFilteredCost.TwoArtifacts(excludeSource: card, eventBus: eventBus),
+                new SacrificeFilteredCost(Majik.Core.Targeting.ObjectFilter.Is(CardType.Artifact), 2, "sacrifice two artifacts", card),
             },
             effects: new IEffect[] { drawEffect },
             rebindSafe: true);

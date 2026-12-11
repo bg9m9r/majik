@@ -13,7 +13,7 @@ using static Majik.Core.Tests.Layers.LayerBoard;
 namespace Majik.Core.Tests.Layers;
 
 /// <summary>
-/// #4586 â€” <see cref="LayerEngine"/> does not try one part before another
+/// #4586 — <see cref="LayerEngine"/> does not try one part before another
 /// (CR 613.8a) when what the other's layer lets it change
 /// (<see cref="LayerPart.Changes"/>) is nothing the first reads
 /// (<see cref="ObjectFilter.Reads"/>, <see cref="ViewSelector.Reads"/>,

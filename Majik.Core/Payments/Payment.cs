@@ -318,7 +318,8 @@ public static class Payment
                 bool Unavailable(ICard card) => resources?.IsUnavailable(card) == true
                     || cost.Spend.Taken?.Contains(card) == true;
                 var picks = part.Selection is { } selection
-                    ? await selection.ChooseFilteredObjectsAsync(payer, decisions, game, part.Text, Unavailable, ct, source)
+                    ? await selection.ChooseFilteredObjectsAsync(payer, decisions, game, part.Text,
+                        part.Eligible.Where(card => !Unavailable(card)).Cast<Card>().ToArray(), ct, source)
                         .ConfigureAwait(false)
                     : await part.AskAsync(payer, decisions, game, part.Eligible.Where(card => !Unavailable(card)).ToArray(),
                         source, mayFinish: false, ct, part.Count).ConfigureAwait(false);

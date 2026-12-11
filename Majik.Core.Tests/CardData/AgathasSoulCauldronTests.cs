@@ -3884,7 +3884,7 @@ public class AgathasSoulCauldronTests
         var zones = _game.Services.Zones;
 
         // A REAL bespoke [CardName]-factory creature in the graveyard. Its sole
-        // non-mana activated ability ("{2}, Sacrifice two artifacts: Draw a
+        // non-mana activated ability ("{1}{U}, Sacrifice two artifacts: Draw a
         // card") is RebindSafe (draws for ResolutionContext.Source's
         // controller). Its "Sacrifice two artifacts" cost is NOT reconstructable
         // from oracle text, so the RebindTo of the real ability is the only
@@ -3913,21 +3913,14 @@ public class AgathasSoulCauldronTests
 
         var granted = GrantedActivated(bearer);
         granted.Should().ContainSingle(
-            "Sai's real {2},Sac-two-artifacts draw is re-homed via RebindTo");
+            "Sai's real {1}{U},Sac-two-artifacts draw is re-homed via RebindTo");
         var draw = granted[0];
         draw.Source.Should().BeSameAs(bearer,
             "the re-homed draw is sourced on the BEARER (CR 707.2)");
         draw.RebindSafe.Should().BeTrue("RebindTo preserves the re-source provenance");
 
-        // The SacrificeTwoArtifactsCost re-homed its excludeSource onto the
-        // BEARER via IRebindableCost (Stage 1) — its Description now names the
-        // bearer, not the exiled Sai.
-        var sacCost = draw.Costs.OfType<SacrificeFilteredCost>().Should().ContainSingle(
-            "the sacrifice-two-artifacts cost is preserved and re-homed by RebindTo (Stage 1)").Subject;
-        sacCost.Description.Should().Contain(bearer.Name,
-            "the re-homed cost's excludeSource names the BEARER, not the exiled Sai");
-        sacCost.Description.Should().NotContain(SaiMasterThopteristFactory.CardName,
-            "the original Sai is no longer the cost's captured exclude-source");
+        draw.Costs.OfType<SacrificeFilteredCost>().Should().ContainSingle()
+            .Which.SacrificeCount.Should().Be(2);
 
         // Stock the bearer-controller's (Alice's) library so the draw is
         // observable.
@@ -3949,38 +3942,20 @@ public class AgathasSoulCauldronTests
     }
 
     [Fact]
-    public void Grant_RebindsBespokeFactoryCreature_Sai_SacCostExcludesBearerNotExiledSai()
+    public void SaiCanSacrificeAnArtifactBearingItsGrantedAbility()
     {
-        // Direct unit-level check of the cost re-home seam (IRebindableCost):
-        // RebindTo of Sai's "Sacrifice two artifacts" cost re-homes its
-        // captured excludeSource from the original Sai onto the new bearer.
         var alice = _game.Alice;
-
         var sai = (Creature)_game.Game.CreateCard(alice, "Sai, Master Thopterist");
-        var ability = sai.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a is not IManaAbility);
+        var ability = sai.Abilities.OfType<ActivatedAbility>().Single(a => a is not IManaAbility);
+        var bearer = new Creature("Artifact Bear", "{2}", 2, 2);
+        bearer.AddCardType(CardType.Artifact);
+        _game.Place(alice, bearer);
+        _game.Place(alice, new Artifact("Other artifact", "{1}"));
+        var cost = ability.RebindTo(bearer, alice).Costs.OfType<SacrificeFilteredCost>().Single();
 
-        var originalCost = ability.Costs.OfType<SacrificeFilteredCost>().Single();
-        originalCost.Description.Should().Contain(SaiMasterThopteristFactory.CardName,
-            "the un-rebound cost excludes the original Sai");
-
-        var bearer = new Creature("Counter Bear", "1G", 2, 2);
-        bearer.SetOwner(alice);
-        bearer.ChangeController(alice);
-
-        var rehomed = ability.RebindTo(bearer, alice);
-
-        var rehomedCost = rehomed.Costs.OfType<SacrificeFilteredCost>().Single();
-        rehomedCost.Should().NotBeSameAs(originalCost,
-            "RebindTo returns a fresh cost copy so per-activation state never leaks");
-        rehomedCost.Description.Should().Contain(bearer.Name,
-            "the re-homed cost excludes the BEARER (its captured source is the new bearer)");
-        rehomedCost.Description.Should().NotContain(SaiMasterThopteristFactory.CardName,
-            "the original Sai is no longer the cost's captured exclude-source");
-
-        // The original ability's cost is untouched (RebindTo is pure).
-        originalCost.Description.Should().Contain(SaiMasterThopteristFactory.CardName,
-            "RebindTo did not mutate the source ability's cost");
+        cost.CanPay(alice).Should().BeTrue("Sai asks for two artifacts, including the source if eligible");
+        cost.Pay(alice);
+        bearer.Zone.Should().Be(ZoneType.Graveyard);
     }
 
     // -----------------------------------------------------------------------

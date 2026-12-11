@@ -26,6 +26,23 @@ namespace Majik.Core.Tests.Definitions;
 public sealed class FilteredObjectCostProbeTests
 {
     [Fact]
+    public void OneOrdinarySacrificeStopsAtTheFirstEligiblePermanent()
+    {
+        using var game = new TestGame();
+        var payer = game.Alice;
+        for (int i = 0; i < 12; i++) game.Place(payer, new Artifact($"Artifact {i}", "{1}"));
+        int visits = 0;
+        var cost = new SacrificeFilteredCost(permanent =>
+        {
+            visits++;
+            return permanent.HasType(CardType.Artifact);
+        }, "sacrifice an artifact");
+        var total = TotalCost.Of([cost], payer, Majik.Core.Mana.ManaSpendContext.None);
+        Payment.IsPayable(total, PaymentContext.For(payer)).Should().BeTrue();
+        visits.Should().Be(1);
+    }
+
+    [Fact]
     public async Task TwoFilteredDiscardsNeedTwoDifferentCards()
     {
         using var game = new TestGame();

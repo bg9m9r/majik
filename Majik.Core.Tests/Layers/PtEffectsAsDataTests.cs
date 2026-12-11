@@ -16,7 +16,7 @@ using Xunit;
 namespace Majik.Core.Tests.Layers;
 
 /// <summary>
-/// #4588 â€” the engine's power and toughness effects are data. The legacy service,
+/// #4588 — the engine's power and toughness effects are data. The legacy service,
 /// which still answers the game, reads the same data from the live game
 /// (<c>LiveDefinition</c>), so the two readings are held to each other here for
 /// every kind of filter and quantity until the switch (6.10, #4592).
@@ -151,7 +151,7 @@ public sealed class PtEffectsAsDataTests
             closed.GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic).Where(t => t.IsSubclassOf(closed));
     }
 
-    /// <summary>CR 613.4c-d â€” a counter applies in 7c, before power and toughness are
+    /// <summary>CR 613.4c-d — a counter applies in 7c, before power and toughness are
     /// switched: a 2/2 with a -0/-1 counter is 2/1, and switched it is 1/2.</summary>
     [Fact]
     public void Rule613_4_ACounterAppliesBeforeTheSwitch()
@@ -168,7 +168,7 @@ public sealed class PtEffectsAsDataTests
         (view[bear.Ref].Power, view[bear.Ref].Toughness).Should().Be((1, 2));
     }
 
-    /// <summary>CR 613.1f â€” a keyword a "gets +1/+1 and has ..." effect gives is an
+    /// <summary>CR 613.1f — a keyword a "gets +1/+1 and has ..." effect gives is an
     /// ability of layer 6, so the reads that stop there (hexproof for targeting) see it (#4645).</summary>
     [Fact]
     public void Rule613_1f_AKeywordGivenWithABonus_IsThereInLayer6()

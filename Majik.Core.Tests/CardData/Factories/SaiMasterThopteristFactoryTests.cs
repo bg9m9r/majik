@@ -24,7 +24,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///   - Artifact-cast trigger fires on the controller's artifact spells
 ///     (creates a 1/1 colourless Thopter token with Flying + Artifact),
 ///     and ignores noncreature non-artifact spells / opponent casts.
-///   - {2}, Sacrifice two artifacts: Draw a card — cost shape +
+///   - {1}{U}, Sacrifice two artifacts: Draw a card — cost shape +
 ///     resolution.
 /// </summary>
 [Trait("Color", "U")]
@@ -85,7 +85,7 @@ public class SaiMasterThopteristFactoryTests
         sai.Abilities.OfType<TriggeredAbility>().Should().HaveCount(1,
             "the artifact-cast → Thopter trigger");
         sai.Abilities.OfType<ActivatedAbility>().Should().HaveCount(1,
-            "the {2}, Sacrifice two artifacts: Draw a card activation");
+            "the {1}{U}, Sacrifice two artifacts: Draw a card activation");
     }
 
     [Fact]
@@ -94,8 +94,8 @@ public class SaiMasterThopteristFactoryTests
         var sai = SaiMasterThopteristFactory.Create(_alice);
         var activated = sai.Abilities.OfType<ActivatedAbility>().Single();
 
-        // {2} mana cost
-        activated.Costs.OfType<ManaCostCost>().Should().HaveCount(1);
+        activated.Costs.OfType<ManaCostCost>().Should().ContainSingle()
+            .Which.Cost.ToBraceString().Should().Be("{1}{U}");
 
         // Sacrifice two artifacts
         var sac = activated.Costs.OfType<SacrificeFilteredCost>().Single();

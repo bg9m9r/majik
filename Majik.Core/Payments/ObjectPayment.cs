@@ -99,6 +99,9 @@ internal static class ObjectPayment
     public static bool CanFinish(Player payer, IReadOnlyList<object> costs, Func<ICard, bool> unavailable,
         IReadOnlyDictionary<object, Nomination>? nominations)
     {
+        if (costs.Count == 1 && costs[0] is IObjectSelectionCost selected && nominations is not { Count: > 0 })
+            return selected.Selection.CanPay(payer, unavailable);
+
         var used = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
         var slots = new List<IReadOnlyList<ICard>>();
         var constrained = new List<(Part Part, IReadOnlyList<ICard> Prefix)>();
