@@ -95,6 +95,9 @@ public partial class ZoneService
         if (AlreadyMovingTogether(card)) return; // CR 400.7, 704.3 — the first move stands (#5293)
         if (IsTokenThatLeft(card, fromZone)) return;
         if (RefusedForALeaver(card, toZone, controller)) return; // CR 800.4b, 800.4d
+        // An instruction naming even one card may be replaced by several moves (CR 614.6).
+        using var eventScope = _simultaneous is null && card.Zone == fromZone && _replacements?.Has<ZoneMoveIntent>() == true
+            ? Simultaneously() : null;
         var intent = BuildIntent(card, fromZone, toZone, controller) with { EntersTapped = entersTapped, Sacrificed = sacrificed, AuraEntry = auraEntry };
         if (_replacements != null)
         {

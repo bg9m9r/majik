@@ -94,7 +94,7 @@ internal sealed class EntryBatch(EntryAnswers given)
                 catch (UnansweredEntryDecisionException) { }
             }
             ct.ThrowIfCancellationRequested();
-            await game.TakeUpConcessionsAsync(ct).ConfigureAwait(false);
+            await game.Services.Zones.TakeUpEntryConcessionsAsync(game, ct).ConfigureAwait(false);
             throw new EntryBoardChanged();
         }
 

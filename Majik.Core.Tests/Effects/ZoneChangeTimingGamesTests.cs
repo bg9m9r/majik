@@ -130,6 +130,29 @@ public sealed class ZoneChangeTimingGamesTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task ReplacementMovesAreAnnouncedAtTheReplacedInstructionsPosition(bool awaited)
+    {
+        using var game = new TestGame();
+        var donor = (Permanent)game.Place(game.Alice, "Blood Artist");
+        var bear = game.Place(game.Bob, "Grizzly Bears");
+        var forest = game.Place(game.Alice, "Forest");
+        game.Services.Replacements.Register(new LambdaReplacement<ZoneMoveIntent>(
+            (move, _) => move.Card == forest && move.ToZone == ZoneType.Graveyard,
+            (_, _) => { TokenFactory.CreateCopies(donor, game.Alice); return null; }));
+        var events = game.Record<CardMovedEvent>();
+        ZoneMove[] moves = [new(bear, ZoneType.Graveyard), new(forest, ZoneType.Graveyard)];
+        if (awaited)
+            await game.Services.Zones.MoveCardsToAsync(moves, ResolutionContext.For(game.Alice, null, game.Context(), null));
+        else
+            game.Services.Zones.MoveCardsTo(moves);
+
+        events.Select(e => e.Card.Name).Should().Equal("Grizzly Bears", "Blood Artist");
+        events[0].Simultaneous.Should().NotBeNull().And.BeSameAs(events[1].Simultaneous);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void AHandCardMovingToTheLibraryLooksBackWhenAllPlayersCouldSeeIt(bool shownToAll)
     {
         using var game = new TestGame(carol: new TestSeat());
