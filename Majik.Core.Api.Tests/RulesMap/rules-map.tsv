@@ -1306,7 +1306,7 @@ rule	status	mechanism	owner
 614.13b	not started		
 614.14	not started		
 614.15	implemented	OracleTriggeredAbilityBinder	
-614.16	proved in a game	AddCounterCost; CounterAddIntent; Permanent	
+614.16	proved in a game	AddCounterCost; CounterAddIntent; ICounterPlacementIntent; ...	
 614.17	proved in a game	ReplacementBus; CantGainLife; CounterAmountReplacement; ...	
 614.17a	not started		#5318
 614.17b	not started		#5318

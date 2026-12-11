@@ -79,6 +79,14 @@ public sealed class SagaChapterGuardTests
     private static IEnumerable<string> Unexpected(IEnumerable<string> actual, IEnumerable<string> permitted) =>
         actual.Except(permitted, StringComparer.Ordinal);
 
+    [Fact]
+    public void RestoringARemovedRegistrationIsDetected()
+    {
+        string[] previous = ["A remaining Saga"];
+        string[] mutated = [.. previous, "A retired Saga"];
+        Unexpected(mutated, previous).Should().Equal("A retired Saga");
+    }
+
     [Theory]
     [InlineData("switch")]
     [InlineData("if")]

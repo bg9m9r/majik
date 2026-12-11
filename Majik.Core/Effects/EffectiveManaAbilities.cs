@@ -12,22 +12,17 @@ namespace Majik.Core.Effects;
 ///
 /// Two shapes of land subtype change must be distinguished here:
 ///
-///   * REPLACEMENT (CR 305.6) — a Layer 4 effect overwrites the land
-///     subtype slot (Blood Moon, Spreading Seas, Conversion). The land
-///     "loses any abilities printed on the card and gains the
-///     appropriate mana ability for each new basic land type." Return
-///     ONLY the synthesized basic mana abilities for the newly acquired
-///     basic subtypes — the printed abilities are dropped.
+///   * REPLACEMENT (CR 305.7) — a Layer 4 effect sets the basic land types
+///     (Blood Moon, Spreading Seas, Conversion). The land has the mana
+///     abilities of its new types and keeps abilities granted by effects.
 ///
 ///   * ADDITIVE (CR 305.7) — a Layer 4 effect grants a basic land
 ///     subtype IN ADDITION to existing subtypes (Urborg, Yavimaya). The
 ///     printed abilities stay; the land additionally gains the mana
 ///     ability for each newly acquired basic land subtype.
 ///
-/// Detection: if every printed subtype of the land is still present in
-/// the effective subtype set, the Layer 4 effect was additive — keep
-/// printed AND add new. If any printed subtype has been removed, the
-/// Layer 4 effect was a replacement — return new only.
+/// The continuous effects service identifies effects that set basic land types,
+/// including ones that set a land to a subtype it already has.
 ///
 /// Non-land permanents and missing-layer-service callers fall through to
 /// the printed-abilities path: the layer system here only reshapes the
@@ -97,9 +92,8 @@ public static class EffectiveManaAbilities
 
         // CR 305.7 — an effect that sets the land's subtype (Blood Moon,
         // Spreading Seas) removes every ability from its rules text and old
-        // types; it has only the intrinsic mana ability of each basic type
-        // it now has, including one it already printed (Steam Vents under
-        // Blood Moon taps for {R} only, not {U} or {R}).
+        // types. It keeps granted abilities and has the intrinsic mana ability
+        // of each current basic type, including one it already printed.
         if (layers.LosesRulesTextAbilities(permanent))
         {
             var holder = controller ?? permanent.Controller
