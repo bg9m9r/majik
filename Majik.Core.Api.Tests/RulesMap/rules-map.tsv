@@ -204,7 +204,7 @@ rule	status	mechanism	owner
 110.2b	not started		
 110.3	not started		
 110.4	implemented	DestroyTargetFamily	
-110.4a	proved in a game	MoveThisCardFromGraveyardEffect; SagaBinder; ZoneKeywords	
+110.4a	proved in a game	CurrentTypes; MoveThisCardFromGraveyardEffect; SagaBinder; ...	
 110.4b	implemented	TargetCandidateService	
 110.4c	not started		
 110.5	proved in a game	Permanent; PermanentState; SagaBinder; ...	

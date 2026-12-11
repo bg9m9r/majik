@@ -207,11 +207,7 @@ public static class WrennAndSevenFactory
     public static bool IsPermanentCard(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        return card.HasType(CardType.Artifact)
-            || card.HasType(CardType.Creature)
-            || card.HasType(CardType.Enchantment)
-            || card.HasType(CardType.Land)
-            || card.HasType(CardType.Planeswalker);
+        return Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
     }
 
     /// <summary>

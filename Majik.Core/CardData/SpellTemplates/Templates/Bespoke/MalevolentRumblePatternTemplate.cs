@@ -84,10 +84,5 @@ public sealed class MalevolentRumblePatternTemplate : ISpellTemplate
     // CR 110.1 — permanent card types (artifact, creature, enchantment,
     // land, planeswalker, battle). Battle is in the printed list but
     // the engine's CardType enum predates MoM; add it here when shipped.
-    private static bool IsPermanentCard(ICard c) =>
-        c.HasType(CardType.Creature) ||
-        c.HasType(CardType.Artifact) ||
-        c.HasType(CardType.Enchantment) ||
-        c.HasType(CardType.Land) ||
-        c.HasType(CardType.Planeswalker);
+    private static bool IsPermanentCard(ICard c) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(c);
 }

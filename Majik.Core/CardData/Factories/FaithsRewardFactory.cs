@@ -212,10 +212,5 @@ public static class FaithsRewardFactory
     /// alongside the engine-wide Battle support (same gap as
     /// <see cref="ForceOfDespairFactory"/>).
     /// </summary>
-    public static bool IsPermanentCard(ICard card) =>
-        card.HasType(CardType.Creature)
-        || card.HasType(CardType.Artifact)
-        || card.HasType(CardType.Enchantment)
-        || card.HasType(CardType.Land)
-        || card.HasType(CardType.Planeswalker);
+    public static bool IsPermanentCard(ICard card) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
 }

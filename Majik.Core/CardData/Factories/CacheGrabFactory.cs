@@ -138,12 +138,7 @@ public static class CacheGrabFactory
     // planeswalker). Mirrors MalevolentRumblePatternTemplate.IsPermanentCard; battle
     // is in the printed permanent list but the engine's CardType enum predates
     // it, so it's omitted until shipped.
-    private static bool IsPermanentCard(ICard c) =>
-        c.HasType(CardType.Creature) ||
-        c.HasType(CardType.Artifact) ||
-        c.HasType(CardType.Enchantment) ||
-        c.HasType(CardType.Land) ||
-        c.HasType(CardType.Planeswalker);
+    private static bool IsPermanentCard(ICard c) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(c);
 
     // CR 205.3m — "you control a Squirrel": any Squirrel-subtyped permanent on
     // the caster's battlefield (HasSubtype reads the effective subtypes, so a

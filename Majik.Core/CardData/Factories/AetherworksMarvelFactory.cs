@@ -186,10 +186,6 @@ public static class AetherworksMarvelFactory
     /// </summary>
     private static bool IsPermanentType(ICard card)
     {
-        return card.HasType(CardType.Artifact)
-            || card.HasType(CardType.Creature)
-            || card.HasType(CardType.Enchantment)
-            || card.HasType(CardType.Land)
-            || card.HasType(CardType.Planeswalker);
+        return Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
     }
 }

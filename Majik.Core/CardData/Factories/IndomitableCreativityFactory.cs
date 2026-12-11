@@ -242,11 +242,7 @@ public static class IndomitableCreativityFactory
     public static bool IsNonlandPermanentCard(ICard card)
     {
         ArgumentNullException.ThrowIfNull(card);
-        if (card.HasType(CardType.Land)) return false;
-        return card.HasType(CardType.Creature)
-            || card.HasType(CardType.Artifact)
-            || card.HasType(CardType.Enchantment)
-            || card.HasType(CardType.Planeswalker);
+        return Majik.Core.Cards.CurrentTypes.IsNonlandPermanentCard(card);
     }
 
     /// <summary>

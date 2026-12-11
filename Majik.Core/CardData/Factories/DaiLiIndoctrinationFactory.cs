@@ -240,12 +240,7 @@ public static class DaiLiIndoctrinationFactory
     /// CR 110.4 but the engine's <see cref="CardType"/> enum doesn't model it,
     /// so it isn't enumerated here — no Modern-legal Battle exists anyway.)
     /// </summary>
-    private static bool IsNonlandPermanentCard(ICard card) =>
-        !card.HasType(CardType.Land)
-        && (card.HasType(CardType.Creature)
-            || card.HasType(CardType.Artifact)
-            || card.HasType(CardType.Enchantment)
-            || card.HasType(CardType.Planeswalker));
+    private static bool IsNonlandPermanentCard(ICard card) => Majik.Core.Cards.CurrentTypes.IsNonlandPermanentCard(card);
 
     // -----------------------------------------------------------------------
     // Mode 1: Earthbend 2 (CR 701.59)

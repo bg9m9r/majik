@@ -544,6 +544,7 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         || CurrentTypes.HasType(c, CardType.Artifact)
         || CurrentTypes.HasType(c, CardType.Enchantment)
         || CurrentTypes.HasType(c, CardType.Planeswalker)
+        || CurrentTypes.HasType(c, CardType.Battle)
         || CurrentTypes.HasType(c, CardType.Instant)
         || CurrentTypes.HasType(c, CardType.Sorcery);
 

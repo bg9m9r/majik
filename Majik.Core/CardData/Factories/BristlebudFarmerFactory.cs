@@ -235,10 +235,5 @@ public static class BristlebudFarmerFactory
     /// is a permanent type in CR 110.1 but is not yet modelled in
     /// <see cref="CardType"/>; no Modern-pool card relies on it here).
     /// </summary>
-    private static bool IsPermanentCard(ICard card) =>
-        card.HasType(CardType.Artifact)
-        || card.HasType(CardType.Creature)
-        || card.HasType(CardType.Enchantment)
-        || card.HasType(CardType.Land)
-        || card.HasType(CardType.Planeswalker);
+    private static bool IsPermanentCard(ICard card) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
 }

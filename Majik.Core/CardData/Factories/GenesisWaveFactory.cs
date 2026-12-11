@@ -275,10 +275,5 @@ public static class GenesisWaveFactory
     /// <c>Battle</c> enum member ships yet — same caveat as
     /// <see cref="AetherworksMarvelFactory"/>).
     /// </summary>
-    private static bool IsPermanentType(ICard card) =>
-        card.HasType(CardType.Artifact)
-        || card.HasType(CardType.Creature)
-        || card.HasType(CardType.Enchantment)
-        || card.HasType(CardType.Land)
-        || card.HasType(CardType.Planeswalker);
+    private static bool IsPermanentType(ICard card) => Majik.Core.Cards.CurrentTypes.IsPermanentCard(card);
 }
