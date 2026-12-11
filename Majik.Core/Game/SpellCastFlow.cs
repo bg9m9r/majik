@@ -247,7 +247,8 @@ public sealed class SpellCastFlow
     /// </summary>
     internal static IReadOnlyList<string?> ModeUnavailableReasons(
         SpellDefinition definition, GameContext ctx, object? source = null)
-        => ModeUnavailableReasons(definition.Modes.Count, definition.TargetRequests, ctx, source, sourceIsSpell: true);
+        => ModeUnavailableReasons(definition.Modes.Count, definition.TargetRequests, ctx,
+            new Targeting.TargetChooser(ctx.Self, source, SourceIsSpell: true));
 
     /// <summary>The same per-mode reasons for any modal object (a modal
     /// triggered ability too, CR 603.3c): requests map to modes by
@@ -256,7 +257,7 @@ public sealed class SpellCastFlow
     /// marked.</summary>
     internal static IReadOnlyList<string?> ModeUnavailableReasons(
         int modeCount, IReadOnlyList<TargetRequest> requests, GameContext ctx,
-        object? source = null, bool sourceIsSpell = false)
+        Targeting.TargetChooser chooser)
     {
         var reasons = new string?[modeCount];
         if (modeCount == 0 || requests.Count == 0 || ctx is null) return reasons;
@@ -273,8 +274,7 @@ public sealed class SpellCastFlow
             var chosen = request.AsChosenMode();
             // #4601 — the dry run reads the evaluation the collection prompts
             // with (TargetEvaluator).
-            var pool = Targeting.TargetEvaluator.Candidates(chosen.Spec, ctx,
-                new Targeting.TargetChooser(ctx.Self, source, sourceIsSpell));
+            var pool = Targeting.TargetEvaluator.Candidates(chosen.Spec, ctx, chooser);
             if (pool.Count < chosen.MinTargets)
             {
                 reasons[mode] = chosen.MinTargets == 1

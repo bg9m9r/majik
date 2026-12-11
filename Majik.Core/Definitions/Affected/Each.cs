@@ -43,9 +43,11 @@ public abstract partial record Affected
         {
             // What the source was attached to when it has left is what "enchanted creature" names (CR 608.2h).
             // Which objects are affected is fixed now, once (CR 611.2c), from the characteristics they have now.
+            var sourceView = context.Source is null ? null : context.SourceView;
             var scope = context.Scope with
             {
-                AttachmentState = context.Source is null ? null : context.SourceView.Status,
+                AttachmentState = sourceView?.Status,
+                LastNames = (sourceView as ObjectSnapshot)?.Names,
                 SourceHasLeft = context.SourceHasLeft,
             };
             return [.. scope.Players

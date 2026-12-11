@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Majik.Core.Tests.CardText;
 
+[Trait("Category", "Guard")]
 public sealed class ShortSelfReferenceTests
 {
     private static readonly Lazy<IReadOnlyDictionary<string, CardEntity>> PrintedFaces = new(() =>

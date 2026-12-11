@@ -132,7 +132,7 @@ public class ObjectStateClassificationTests
     // ---- PermanentState itself ------------------------------------------
 
     /// <summary>Written only on the record of an object that has left.</summary>
-    private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp", "LeftAtClassLevel", "GrantedTriggers", "LostAbilities", "LeftWithNames"];
+    private static readonly string[] SetAsItLeaves = ["Power", "Toughness", "LeftWithBackFaceUp", "LeftAtClassLevel", "GrantedTriggers", "LostAbilities"];
 
     /// <summary>Links and collections, checked by name below.</summary>
     private static readonly string[] Links = ["Host", "EnchantOnly", "PlayerHost", "Counters", "AttachmentList"];

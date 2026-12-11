@@ -177,8 +177,7 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     [InlineData("{R}: ~ gains flying, first strike until end of turn.")]       // a list of two takes "and"
     [InlineData("{R}: ~ gains flying and first strike and haste until end of turn.")]
     [InlineData("{R}: Target creature you control with power 5 or greater gains haste, until end of turn.")]
-    [InlineData("{B}: Target green creature blocking this creature gets -1/-1 until end of turn.")] // Barbed-Back Wurm: the engine reads "blocking" alone
-    [InlineData("{T}: Target Pilot Probe creature gets +1/+1 until end of turn.")] // Assembly-Worker: its name as a subtype is the mark, no word
+    [InlineData("{T}: Target Pilot Probe creature gets +1/+1 until end of turn.")] // The source's name is no subtype
     public void ALineThatIsNotTheWholeOfAReading_IsNotRead(string line)
     {
         var card = new Majik.Core.CardData.CardEntity { Name = "Pilot Probe", TypeLine = "Creature — Probe" };
@@ -395,6 +394,15 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     [InlineData("Elf creature you control", "Goblin creature you control")]
     [InlineData("red creature", "creature")]
     [InlineData("blocking creature", "creature")]
+    [InlineData("green creature blocking this creature", "green blocking creature")]
+    [InlineData("green creature blocking this creature", "creature blocking this creature")]
+    [InlineData("creature you control with toxic", "creature you control")]
+    [InlineData("nonattacking, nonblocking creature", "nonblocking creature")]
+    [InlineData("nonattacking, nonblocking creature", "nonattacking creature")]
+    [InlineData("commander", "permanent")]
+    [InlineData("creature that's attacking alone", "attacking creature")]
+    [InlineData("tapped Merfolk or Kithkin creature", "Merfolk or Kithkin creature")]
+    [InlineData("enchanted creature or enchantment creature", "enchantment creature")]
     public void WideningOrChangingTheExecutableTarget_FailsThePrintedRoundTrip(string original, string changed)
     {
         var card = new Majik.Core.CardData.CardEntity { Name = "Probe", TypeLine = "Artifact" };
@@ -403,6 +411,121 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         var target = Engine.ReadLine<ActivatedAbilityDef>(line.Replace(original, changed, StringComparison.Ordinal), card, out _)!.Targets[0];
         var mutant = new ActivatedAbilityDef(tree.Costs, new([target with { Description = tree.Targets[0].Description }]), tree.Effect, tree.Timing);
         Engine.Start(card).Render(NodeKind.Ability, mutant).Should().NotBe(line);
+    }
+
+    [Fact]
+    public void MovingSharedStatusToOneAlternative_CannotRenderTheSamePhrase()
+    {
+        const string text = "target attacking Wolf or Werewolf";
+        var grammar = Engine.Start();
+        var target = grammar.Read<TargetSpec>(NodeKind.Filter, new(text))!;
+        var selector = (ZoneSelector)target.Filter;
+        var (status, alternatives) = (ObjectFilter.And)selector.Filter;
+        var (first, second) = (ObjectFilter.Or)alternatives;
+        var mutant = target with { Filter = Selector.Permanents((status & first) | second) };
+        var render = () => grammar.Render(NodeKind.Filter, mutant);
+        render.Should().Throw<InvalidOperationException>();
+    }
+
+    [Theory]
+    [InlineData("another target legendary creature or non-Aura enchantment you control")]
+    [InlineData("target enchanted creature or enchantment creature you control")]
+    [InlineData("target Saga or enchantment creature you control")]
+    public void MovingASharedControllerIntoEitherBranch_CannotRenderTheSamePhrase(string text)
+    {
+        var grammar = Engine.Start();
+        var target = grammar.Read<TargetSpec>(NodeKind.Filter, new(text))!;
+        var (branches, controller) = (ObjectFilter.And)((ZoneSelector)target.Filter).Filter;
+        var (first, second) = (ObjectFilter.Or)branches;
+        foreach (var filter in new[] { (first & controller) | second, first | (second & controller) })
+        {
+            var mutant = target with { Filter = Selector.Permanents(filter) };
+            var render = () => grammar.Render(NodeKind.Filter, mutant);
+            render.Should().Throw<InvalidOperationException>();
+        }
+    }
+
+    [Fact]
+    public void WideningTheMaximumOfASoleAttacker_CannotRenderASingleTarget()
+    {
+        var grammar = Engine.Start();
+        var target = grammar.Read<TargetSpec>(NodeKind.Filter, new("target creature that's attacking alone"))!;
+        var render = () => grammar.Render(NodeKind.Filter, target with { Max = 2 });
+        render.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void ExcludingTheSourceOfABlockingRequirement_ChangesTheRenderedPhrase()
+    {
+        const string text = "target creature blocking this creature";
+        var grammar = Engine.Start();
+        var target = grammar.Read<TargetSpec>(NodeKind.Filter, new(text))!;
+        grammar.Render(NodeKind.Filter, target.Another()).Should().Be("another " + text);
+    }
+
+    [Theory]
+    [InlineData("target ~ creature")]
+    [InlineData("target green creature blocking ~")]
+    [InlineData("target creature *")]
+    [InlineData("target creature with toxical")]
+    [InlineData("another target creature with an art sticker on it")]
+    [InlineData("another target creature with a name sticker on it")]
+    [InlineData("target tapped creature or Vehicle")]
+    [InlineData("target green tapped creature or Vehicle")]
+    [InlineData("target attacking Elf or planeswalker")]
+    [InlineData("target enchanted creature or Vehicle")]
+    [InlineData("target artifact or tapped creature")]
+    [InlineData("target nonattacking creature or Vehicle")]
+    [InlineData("target nonattacking, nonblocking creature or Vehicle")]
+    [InlineData("target legendary creature or Vehicle")]
+    [InlineData("target non-Aura enchantment or artifact")]
+    [InlineData("target green creature or land")]
+    [InlineData("target artifact or creature with flying")]
+    [InlineData("target artifact, enchantment, or creature with flying")]
+    public void ATargetPhraseWithUnconsumedTokensOrMixedScope_IsRefused(string text) =>
+        Engine.Start().Read<TargetSpec>(NodeKind.Filter, new(text)).Should().BeNull();
+
+    [Theory]
+    [InlineData("target non-Aura permanent")]
+    [InlineData("target non-Aura permanent you control")]
+    [InlineData("target non-Doctor permanent")]
+    [InlineData("target non-Island land")]
+    public void ASubtypeExclusionWithAnExplicitObjectKind_RendersBack(string text)
+    {
+        var grammar = Engine.Start();
+        var target = grammar.Read<TargetSpec>(NodeKind.Filter, new(text));
+        target.Should().NotBeNull();
+        grammar.Render(NodeKind.Filter, target!).Should().Be(text);
+    }
+
+    [Fact]
+    public void EveryTargetSpellingThePoolReaderAdmits_RendersBackFromItsFilter()
+    {
+        var target = new Majik.Core.CardText.Families.TargetPhraseFamily();
+        var admitted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var card in AbilityCatalog.Pool())
+        {
+            var session = Engine.Start(card);
+            foreach (var line in PrintedLines.Of(card).Where(line => line.Number > 0))
+            foreach (System.Text.RegularExpressions.Match start in System.Text.RegularExpressions.Regex.Matches(line.Text, @"\b(?:another target|target) ", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            {
+                // A slot can occur anywhere in the printed line, including a
+                // trigger or spell effect. Try each complete-token boundary.
+                var tail = line.Text[start.Index..];
+                for (var end = start.Length; end <= tail.Length; end++)
+                {
+                    if (end < tail.Length && !char.IsWhiteSpace(tail[end]) && tail[end] is not (',' or '.' or ';' or ':' or ')')) continue;
+                    var text = tail[..end];
+                    if (target.Read(new(text, card), session) is not { } spec) continue;
+                    var expected = char.ToLowerInvariant(text[0]) + text[1..];
+                    target.Render(spec, session).Should().Be(expected, $"the filter of {card.Name} contains all the printed terms");
+                    admitted.Add(expected);
+                }
+            }
+        }
+        admitted.Should().Contain(["target attacking Cleric, Rogue, Warrior, or Wizard",
+            "target tapped Merfolk or Kithkin creature", "target enchanted creature or enchantment creature"]);
+        output.WriteLine($"Pool scan: {admitted.Count} admitted target spellings at complete-token boundaries");
     }
 
     [Fact]

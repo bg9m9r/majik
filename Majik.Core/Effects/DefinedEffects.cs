@@ -39,9 +39,12 @@ internal readonly record struct LiveScope(
     Permanent? Source, Player? You, ContinuousEffectsService? Effects, bool BeforeTypeLayer = false, PermanentState? AttachmentState = null,
     bool SourceHasLeft = false)
 {
+    internal ObjectRef? TargetSource { get; init; }
+    internal ObjectNames? LastNames { get; init; }
+
     /// <summary>The source's names (CR 201.2a): the ones it left with when the effect is of a source that has gone (CR 608.2h),
     /// else the ones it has now; none for an effect with no source.</summary>
-    public ObjectNames NamesOfSource => AttachmentState?.LeftWithNames ?? (Source is null ? default : CardNames.Current(Source));
+    public ObjectNames NamesOfSource => LastNames ?? (Source is null ? default : CardNames.Current(Source));
 
     /// <summary>What the source is attached to: the host an effect of a source that has left was given (CR 608.2h), else what it is
     /// attached to now.</summary>

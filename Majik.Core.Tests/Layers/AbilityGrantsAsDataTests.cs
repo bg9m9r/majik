@@ -46,6 +46,23 @@ public sealed class AbilityGrantsAsDataTests : IDisposable
     }
 
     [Fact]
+    public void TransformingChangesWhatAStaticGrantAffectsOnTheFirstRead_CR611_3a()
+    {
+        using var scope = _game.Game.EnterScope();
+        var delver = (Permanent)_game.Place(_game.Alice, "Delver of Secrets // Insectile Aberration");
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{2}"));
+        var effects = _game.Services.Effects;
+        effects.Register(AbilityEffects.PermanentsHave(
+            lord, ObjectFilter.Is(CardSubtype.Wizard), GrantedAbility.Keyword("Haste")));
+        delver.HasEffectiveKeyword("Haste").Should().BeTrue();
+
+        delver.MdfcState!.Transform();
+        delver.HasEffectiveKeyword("Haste").Should().BeFalse();
+        delver.MdfcState.Transform();
+        delver.HasEffectiveKeyword("Haste").Should().BeTrue();
+    }
+
+    [Fact]
     public void EveryGrant_GivesTheSameKeywordsInTheViewAsInTheGame_AndTheViewHoldsTheOtherAbilities()
     {
         var bear = Place("Bear");

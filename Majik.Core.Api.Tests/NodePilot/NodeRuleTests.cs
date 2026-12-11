@@ -156,8 +156,11 @@ public sealed class NodeRuleTests
         using var scene = new Scene();
         var game = scene.Game;
         game.SetTurn(game.Alice);
-        var source = Activator(game, "Probe", "Creatures and Vehicles you control gain trample");
+        var source = Activator(game, "Probe", "Creatures and Vehicles you control get +1/+1 and gain trample");
         var creature = Body(game, "Creature");
+        var overlap = Body(game, "Creature Vehicle");
+        overlap.AddCardType(Majik.Core.Cards.Types.CardType.Artifact);
+        overlap.AddSubtype(Majik.Core.Cards.Types.CardSubtype.Vehicle);
         var vehicle = (Majik.Core.Cards.Permanent)game.Place(game.Alice, "Smuggler's Copter");
         var opposingVehicle = (Majik.Core.Cards.Permanent)game.Place(game.Bob, "Smuggler's Copter");
         var unrelated = game.Place(game.Alice, new Majik.Core.Cards.Artifact("Unrelated", "{1}"));
@@ -166,6 +169,8 @@ public sealed class NodeRuleTests
         await game.ResolveAsync();
 
         creature.HasEffectiveKeyword("Trample").Should().BeTrue();
+        overlap.HasEffectiveKeyword("Trample").Should().BeTrue();
+        Size(overlap).Should().Be((3, 10), "an object in both groups is affected once");
         vehicle.HasEffectiveKeyword("Trample").Should().BeTrue();
         opposingVehicle.HasEffectiveKeyword("Trample").Should().BeFalse();
         unrelated.HasEffectiveKeyword("Trample").Should().BeFalse();

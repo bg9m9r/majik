@@ -86,6 +86,9 @@ public abstract record ObjectFilter
     /// (CR 301.5, 303.4).</summary>
     public static ObjectFilter HasAttached(ObjectFilter attachment) => new WithAttached(attachment);
 
+    // CR 303.4b: an enchanted permanent has an Aura attached to it.
+    internal static ObjectFilter Enchanted { get; } = HasAttached(Is(CardSubtype.Aura));
+
     /// <summary>"During your turn": the active player is the effect's controller.</summary>
     public static ObjectFilter DuringYourTurn { get; } = new InYourTurn();
 
@@ -234,6 +237,25 @@ public abstract record ObjectFilter
     internal sealed record Blocking : ObjectFilter
     {
         public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Blocking;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record IsAttackingAlone : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.AttackingAlone;
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record BlocksSource : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) =>
+            obj.BlockedAttackers.Contains(scope.Source);
+        internal override CharacteristicSet Reads => CharacteristicSet.None;
+    }
+
+    internal sealed record IsCommander : ObjectFilter
+    {
+        public override bool Matches(EffectScope scope, BoardObject obj, ObjectCharacteristics now) => obj.Commander;
         internal override CharacteristicSet Reads => CharacteristicSet.None;
     }
 

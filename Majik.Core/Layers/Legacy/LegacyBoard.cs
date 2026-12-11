@@ -415,6 +415,9 @@ internal static class LegacyBoard
         {
             var permanent = Permanent;
             var onBattlefield = permanent is not null && Zone == ZoneType.Battlefield;
+            var combat = onBattlefield && Entry is null ? CombatStatus.Of(permanent) : null;
+            var attacking = combat?.IsAttacking(permanent) == true;
+            var blocking = combat?.IsBlocking(permanent) == true;
             var printed = Abilities.Count == Printed.Abilities.Length
                 ? Printed
                 : Printed with { Abilities = Abilities.ToImmutableArray() };
@@ -432,8 +435,11 @@ internal static class LegacyBoard
                 AttachedTo = onBattlefield && Entry is null ? permanent!.AttachedTo?.Ref : null,
                 Tapped = Entry?.EntersTapped ?? (onBattlefield && permanent!.IsTapped),
                 IsToken = permanent is { IsToken: true },
-                Attacking = onBattlefield && Entry is null && permanent!.IsAttacking(),
-                Blocking = onBattlefield && Entry is null && permanent!.IsBlocking(),
+                Attacking = attacking,
+                Blocking = blocking,
+                AttackingAlone = attacking && combat!.IsAttackingAlone(permanent!),
+                BlockedAttackers = blocking ? [.. combat!.AttackerRefsBlockedBy(permanent!)] : [],
+                Commander = (Card.Controller ?? Card.Owner)?.Game?.Commanders.IsCommander(Card) == true,
                 Blocked = onBattlefield && Entry is null && permanent!.IsBlocked(),
                 FaceDown = onBattlefield && permanent!.IsFaceDown,
             };

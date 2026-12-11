@@ -152,8 +152,19 @@ public sealed class SplitAndAdventureCharacteristicsInAGameTests
         t.PreferTargets.Add(t.In(t.Bob, ZoneType.Battlefield, "Blood Moon").InstanceId);
         var alice = new AliceCasts(t, c, label);
         var bobSeen = new List<string>();
+        ObjectRef? spellObject = null;
+        ObjectSnapshot? departedSpell = null;
 
-        await t.RunAsync(alice.Next, p => { Record(t, bobSeen); return null; });
+        await t.RunAsync(p =>
+        {
+            ObserveNames();
+            return alice.Next(p);
+        }, p =>
+        {
+            ObserveNames();
+            Record(t, bobSeen);
+            return null;
+        });
 
         t.Problems.Should().BeEmpty();
         alice.Sent.Should().BeTrue("offered: " + string.Join("; ", alice.Seen));
@@ -162,6 +173,21 @@ public sealed class SplitAndAdventureCharacteristicsInAGameTests
         seen.Should().OnlyContain(s => s.EndsWith(":" + expected), "the stack shows the spell cast, not the card's printed name");
         c.Name.Should().Be(Majik.Core.Game.SplitCards.For(c)?.Name ?? card,
             "off the stack the card is its whole self again: a split card has both names (CR 709.4a), an adventurer its own (CR 715.4)");
+        departedSpell.Should().NotBeNull();
+        departedSpell!.Names.ToList().Should().Equal(expected.Split(" // "), "last known information uses the names the spell had (CR 608.2h)");
+
+        void ObserveNames()
+        {
+            if (c is Card { Zone: ZoneType.Stack } spell)
+            {
+                spellObject = spell.Ref;
+                CardNames.Of(spell).Should().Equal(expected.Split(" // "));
+            }
+            else if (spellObject is { } reference)
+            {
+                departedSpell ??= t.Alice.Game!.Memory.Of(reference);
+            }
+        }
     }
 
     /// <summary>CR 709.3a, 709.4d, 715.3b, 202.3 — a counterspell that reads

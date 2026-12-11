@@ -163,9 +163,6 @@ public sealed class PermanentState
     /// <summary>Toughness companion to <see cref="Power"/>.</summary>
     public int? Toughness { get; internal set; }
 
-    /// <summary>CR 201.2a, 608.2h — the names it had as it last existed on the battlefield. Set as it leaves.</summary>
-    internal ObjectNames? LeftWithNames { get; set; }
-
     /// <summary>CR 603.10a — the triggered abilities that layer 6 effects had given
     /// it as it last existed on the battlefield. Set as it leaves, before any
     /// grant is taken off it: the leaves-the-battlefield abilities among them
@@ -197,7 +194,6 @@ public sealed class PermanentState
         // Ability objects of the live game's triggers: a copy of the game keeps none.
         copy.GrantedTriggers = [];
         copy.LostAbilities = null;
-        copy.LeftWithNames = LeftWithNames;
         return copy;
     }
 

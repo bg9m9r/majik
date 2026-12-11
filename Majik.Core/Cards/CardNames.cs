@@ -58,8 +58,7 @@ public static class CardNames
     {
         if (card is not Card concrete) return new(card.Name);
         if (concrete is Permanent { IsFaceDown: true } || concrete.IsExiledFaceDown) return default;
-        selected ??= SelectedFaces.Multi(concrete);
-        if (selected is not null) return selected.ActiveNames;
+        if ((selected?.ActiveNames ?? SelectedFaces.PhysicalNames(concrete)) is { } names) return names;
         if (concrete.CastFace is not { Selection: not FaceSelection.Both }
             && (concrete.SplitSpec ?? (concrete.PrintedDefinition is null ? Game.SplitCards.For(concrete) : null)) is { } split)
             return new(split.Left.Name, split.Right.Name);

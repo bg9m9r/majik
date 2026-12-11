@@ -64,6 +64,10 @@ internal static class LiveDefinition
         ObjectFilter.HasName f => CardNames.Has(obj, f.Name),
         ObjectFilter.SharesTheSourcesName => CardNames.Current(obj).Shares(scope.NamesOfSource),
         ObjectFilter.WithAttached f => obj is Permanent bearer && AnyMatches(bearer.Attachments, f.Attachment, scope),
+        ObjectFilter.IsAttackingAlone => obj is Permanent attacker && CombatStatus.Of(attacker)?.IsAttackingAlone(attacker) == true,
+        ObjectFilter.BlocksSource => obj is Permanent blocker && (scope.TargetSource ?? scope.Source?.Ref) is { } source
+            && CombatStatus.Of(blocker)?.AttackerRefsBlockedBy(blocker).Contains(source) == true,
+        ObjectFilter.IsCommander => (obj.Controller ?? obj.Owner)?.Game?.Commanders.IsCommander(obj) == true,
         ObjectFilter.ExactPt f => obj is Permanent creature && creature.IsEffectivelyCreature()
             && creature.GetEffectivePower() == f.Power && creature.GetEffectiveToughness() == f.Toughness,
         ObjectFilter.InYourTurn => scope.Effects?.ActivePlayer is { } active && ReferenceEquals(active, scope.You),

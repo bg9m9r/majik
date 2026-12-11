@@ -691,7 +691,7 @@ public class Permanent : Card
     internal PermanentState? OnBecameNewObject(
         ZoneType from, ZoneType to, PermanentState? was, int? power, int? toughness,
         IReadOnlyList<Majik.Core.Effects.GrantedTrigger> grantedTriggers,
-        IReadOnlySet<Majik.Core.Abilities.IAbility>? lost, ObjectNames? names)
+        IReadOnlySet<Majik.Core.Abilities.IAbility>? lost)
     {
         if (from != ZoneType.Battlefield)
         {
@@ -708,7 +708,6 @@ public class Permanent : Card
         gone.Toughness = toughness;
         gone.GrantedTriggers = grantedTriggers;
         gone.LostAbilities = lost;
-        gone.LeftWithNames = names;
         gone.Counters.OnMutated = null;
         _hasBeenOnTheBattlefield = true;
         // CR 301.5c, 303.4 — no attachment in either direction; state-based

@@ -44,6 +44,10 @@ public sealed class PtEffectsAsDataTests
         ObjectFilter.Named("Goblin"),
         ObjectFilter.SharesNameWithSource,
         ObjectFilter.HasAttached(ObjectFilter.Is(CardType.Artifact)),
+        new ObjectFilter.IsAttackingAlone(),
+        new ObjectFilter.BlocksSource(),
+        new ObjectFilter.IsCommander(),
+        ObjectFilter.Enchanted,
         new ObjectFilter.ExactPt(2, 2),
         ObjectFilter.DuringYourTurn,
         ObjectFilter.YouHaveCastNoSpellThisTurn,
@@ -91,6 +95,9 @@ public sealed class PtEffectsAsDataTests
         token.IsToken = true;
         var source = game.Place(game.Alice, new Artifact("Blade", "{2}"));
         source.AttachTo(elf);
+        var aura = game.Place(game.Alice, new Enchantment("Aura", "{G}", subtypes: [CardSubtype.Aura]));
+        aura.AttachTo(elf);
+        game.Game.Commanders.Designate(elf, game.Alice, cards: null);
         source.Counters.Add(CounterType.Charge, 3);
         game.Place(game.Alice, Creature("Dead", CardSubtype.Elf), ZoneType.Graveyard);
         game.SetTurn(game.Alice);
@@ -102,25 +109,29 @@ public sealed class PtEffectsAsDataTests
         using var scope = game.Game.EnterScope();
         var capture = LegacyBoard.Capture(game.Game);
         var view = capture.Compute();
-        var live = new LiveScope(source, game.Alice, game.Services.Effects);
-        var data = new EffectScope(view, source.Ref, game.Alice.Ref);
-        Permanent[] permanents = [elf, other, theirs, token, source];
+        Permanent[] permanents = [elf, other, theirs, token, source, aura];
 
-        foreach (var filter in Filters)
+        foreach (var bearer in new Permanent[] { source, elf })
         {
-            var picked = Selector.Permanents(filter).Select(data);
-            foreach (var permanent in permanents)
-                LiveDefinition.Matches(filter, live, permanent)
-                    .Should().Be(picked.Contains(permanent.Ref), $"{filter} of {permanent.Name}");
+            var live = new LiveScope(bearer, game.Alice, game.Services.Effects);
+            var data = new EffectScope(view, bearer.Ref, game.Alice.Ref);
+            foreach (var filter in Filters)
+            {
+                var picked = Selector.Permanents(filter).Select(data);
+                foreach (var permanent in permanents)
+                    LiveDefinition.Matches(filter, live, permanent)
+                        .Should().Be(picked.Contains(permanent.Ref), $"{filter} of {permanent.Name}");
+            }
+            foreach (var quantity in Quantities)
+                LiveDefinition.Evaluate(quantity, live)
+                    .Should().Be(quantity.Evaluate(data, bearer.Ref), quantity.ToString());
         }
-        foreach (var quantity in Quantities)
-            LiveDefinition.Evaluate(quantity, live)
-                .Should().Be(quantity.Evaluate(data, source.Ref), quantity.ToString());
     }
 
     [Theory]
     [InlineData("Wear // Tear", ZoneType.Hand, "Wear", "Tear")]
     [InlineData("Bottomless Pool // Locker Room", ZoneType.Battlefield, "Bottomless Pool", "Locker Room")]
+    [InlineData("Island // Island", ZoneType.Hand, "Island", "Island")]
     public void BothEvaluatorsMatchTheActiveNamesOfAnObject_CR201_2a_CR709(
         string display, ZoneType zone, string first, string second)
     {
@@ -174,9 +185,9 @@ public sealed class PtEffectsAsDataTests
         copy.SetDoor(1, true);
         var departed = copy.Ref;
         game.Services.Zones.MoveCard(copy, ZoneType.Battlefield, ZoneType.Graveyard, game.Alice);
-        var known = game.Game.Memory.Of(departed)!.Status;
+        var known = game.Game.Memory.Of(departed)!;
 
-        var live = new LiveScope(copy, game.Alice, game.Services.Effects, AttachmentState: known, SourceHasLeft: true);
+        var live = new LiveScope(copy, game.Alice, game.Services.Effects, AttachmentState: known.Status, SourceHasLeft: true) { LastNames = known.Names };
         var capture = LegacyBoard.Capture(game.Game);
         var view = capture.Compute();
         var data = new EffectScope(view, departed, game.Alice.Ref);

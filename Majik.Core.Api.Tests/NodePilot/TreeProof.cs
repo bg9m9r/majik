@@ -136,10 +136,10 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
     /// <summary>One player's creatures attack in a combat (CR 506.2), so a group of attacking creatures is played twice: yours
     /// attack in the reading's own game, and another player's in this one.</summary>
     protected IEnumerable<Func<Scene, AbilityRun>> TheirAttack(TNode reading, ObjectFilter filter) =>
-        HasTerm(filter, f => f is ObjectFilter.IsAttackingNow or ObjectFilter.IsBlockedNow)
+        HasTerm(filter, f => f is ObjectFilter.IsAttackingNow or ObjectFilter.IsBlockedNow or ObjectFilter.IsAttackingAlone)
             ? [other => AbilityRun.Arrange(other, Wrap(reading), theyAttack: true)] : [];
 
-    private static bool HasTerm(ObjectFilter filter, Func<ObjectFilter, bool> holds) => holds(filter) || filter switch
+    protected static bool HasTerm(ObjectFilter filter, Func<ObjectFilter, bool> holds) => holds(filter) || filter switch
     {
         ObjectFilter.And(var a, var b) => HasTerm(a, holds) || HasTerm(b, holds),
         ObjectFilter.Or(var a, var b) => HasTerm(a, holds) || HasTerm(b, holds),
@@ -229,6 +229,7 @@ public abstract class TreeProof<TNode> : INodeProof<TNode>
         bool Implied(ObjectFilter term) => term is ObjectFilter.AnyObject
             || term.Equals(ObjectFilter.Is(Majik.Core.Cards.Types.CardType.Creature))
                 && terms.Any(t => t is ObjectFilter.IsAttackingNow or ObjectFilter.Blocking or ObjectFilter.IsBlockedNow
+                        or ObjectFilter.IsAttackingAlone or ObjectFilter.BlocksSource
                         or ObjectFilter.PowerCompared or ObjectFilter.ExactPt
                     || t.Equals(ObjectFilter.Attacking | new ObjectFilter.Blocking())
                     || t.Equals(ObjectFilter.HasAttached(ObjectFilter.Is(Majik.Core.Cards.Types.CardSubtype.Equipment))));

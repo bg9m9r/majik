@@ -42,7 +42,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
 
     private static readonly ObjectFilter Equipped = ObjectFilter.HasAttached(ObjectFilter.Is(CardSubtype.Equipment));
 
-    private static readonly ObjectFilter Enchanted = ObjectFilter.HasAttached(ObjectFilter.Is(CardSubtype.Aura));
+    private static readonly ObjectFilter Enchanted = ObjectFilter.Enchanted;
 
     private static readonly System.Text.RegularExpressions.Regex Size = new(@"^(\d+)/(\d+)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
