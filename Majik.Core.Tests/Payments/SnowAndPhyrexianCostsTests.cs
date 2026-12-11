@@ -151,6 +151,33 @@ public class SnowAndPhyrexianCostsTests : IDisposable
     }
 
     [Fact]
+    public async Task SnowManaCost_ReducedUnderTrinisphere_StillCostsThree()
+    {
+        _game.Place(Alice, "Trinisphere");
+        _game.Place(Alice, "Etherium Sculptor");
+        var golem = new Creature("Snow Golem", "{S}", 2, 2);
+        golem.AddCardType(Majik.Core.Cards.Types.CardType.Artifact);
+        _game.Place(Alice, golem, ZoneType.Hand);
+        Lands("Snow-Covered Forest", 1);
+        Lands("Forest", 1);
+
+        (await _game.CastAsync(Alice, golem)).Should().BeFalse("the least it costs is three mana (CR 601.2f)");
+        Lands("Forest", 1);
+        (await _game.CastAsync(Alice, golem)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Convoke_PaysNeitherTheSnowNorTheColorlessSymbol()
+    {
+        var creatures = Enumerable.Range(0, 3).Select(_ => (Permanent)_game.Place(Alice, "Grizzly Bears")).ToList();
+        var cost = ManaCost.Parse("{1}{C}{S}");
+
+        new Majik.Core.Costs.ConvokeAdditionalCost(new Creature("Convoked", "{1}{C}{S}", 1, 1), creatures)
+            .ApplyTo(cost).ToBraceString().Should().Be("{C}{S}", "CR 702.51a");
+        Majik.Core.Costs.ConvokeAlternativeCost.ReduceCost(cost, creatures).ToBraceString().Should().Be("{C}{S}");
+    }
+
+    [Fact]
     public void ACopyOfTheGame_KeepsWhichFloatingManaIsSnow()
     {
         var snow = Lands("Snow-Covered Forest", 1)[0];
