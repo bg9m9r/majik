@@ -15,6 +15,27 @@ namespace Majik.Core.Tests.Costs;
 public sealed class RepeatableManaPaymentProbes
 {
     [Fact]
+    public async Task TheSameCreatureMayTapAndThenSacrificeItselfForMana()
+    {
+        using var game = new TestGame();
+        var cantor = (Permanent)game.Place(game.Alice, "Wild Cantor");
+        var mantle = (Permanent)game.Place(game.Alice, "Paradise Mantle");
+        game.AddMana(game.Alice, "1");
+        (await game.ActivateAsync(game.Alice, mantle.Abilities.OfType<EquipActivatedAbility>().Single(), cantor)).Should().BeTrue();
+        await game.ResolveAsync();
+
+        var context = PaymentContext.For(game.Alice);
+        var available = new ManaAvailability(context);
+        var cost = TotalCost.OfMana(ManaCost.Parse("{U}{B}"), ManaSpendContext.None);
+        available.Potential.Should().Be(2);
+        Payment.IsPayable(cost, context).Should().BeTrue();
+        Payment.Propose(cost, context).Should().BeNull();
+        var plan = Payment.PlanFrom(cost, context, [cantor]);
+        (await Payment.ExecuteAsync(cost, plan, context, game.Context())).Paid.Should().BeTrue();
+        cantor.Zone.Should().Be(ZoneType.Graveyard);
+    }
+
+    [Fact]
     public void AManualOfferCanUseAnyOfThirtyLandsToFeedARefractor()
     {
         using var game = new TestGame();
@@ -271,6 +292,10 @@ public sealed class RepeatableManaPaymentProbes
         Offers(game, "{U}{B}").Should().BeFalse();
 
         var second = game.Place(game.Alice, "Forest", ZoneType.Hand);
+        var available = new ManaAvailability(PaymentContext.For(game.Alice));
+        // Potential is an upper bound across modes. The exact check spends each card once.
+        available.Potential.Should().BeInRange(2, 4);
+        available.CanPayWithAnySource(ManaCost.Parse("{3}"), ManaSpendContext.None).Should().BeFalse();
         var costToPay = TotalCost.OfMana(ManaCost.Parse("{U}{B}"), ManaSpendContext.None);
         var context = PaymentContext.For(game.Alice);
         Payment.Propose(costToPay, context).Should().BeNull();

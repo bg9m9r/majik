@@ -25,5 +25,5 @@ public static class CastSpend
             .Taking((alternative as PrintedAlternativeCost)?.Kept(card, caster))
             .Withholding(TotalCostPayments.TappedFor(costs))
             .Taking(costs?.OfType<DelveCost>().SelectMany(part => part.PaidWith).ToArray())
-            .Reserving(costs?.Cast<object>() ?? []);
+            .Reserving(costs?.Cast<object>() ?? [], (alternative as PrintedAlternativeCost)?.Spec.Life ?? 0);
 }

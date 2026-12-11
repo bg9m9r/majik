@@ -28,6 +28,41 @@ namespace Majik.Core.Api.Tests.DeckCardBehaviour;
 public sealed class TriggeredManaAbilitiesInAGameTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [Fact]
+    public async Task FloatTwoManaFromATappedPrismBeforeCasting()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Pentad Prism"], Hand: ["Mind Stone"]), new());
+        var prism = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Pentad Prism");
+        var stone = table.In(table.Alice, ZoneType.Hand, "Mind Stone");
+        var resolved = false;
+        await table.RunAsync(table.InMain(() =>
+        {
+            prism.Tap();
+            prism.Counters.Add(Majik.Core.Counters.CounterType.Charge, 2);
+            return new PassPriorityCommand();
+        }, () => new ActivateManaAbilityCommand(prism.InstanceId, "U"),
+            () => new ActivateManaAbilityCommand(prism.InstanceId, "B"),
+            () => { table.Alice.ManaPool.Total.Should().Be(2); return LiveTable.Cast(stone); },
+            () => { resolved = stone.Zone == ZoneType.Battlefield; return null; }));
+        table.Problems.Should().BeEmpty();
+        resolved.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task FloatTwoManaFromChannelBeforeCasting()
+    {
+        var table = LiveTable.Create(new(Battlefield: ["Forest", "Forest"], Hand: ["Channel", "Mind Stone"]), new());
+        var channel = table.In(table.Alice, ZoneType.Hand, "Channel");
+        var stone = table.In(table.Alice, ZoneType.Hand, "Mind Stone");
+        var resolved = false;
+        GameCommand Activate() => new ActivateManaAbilityCommand(table.Alice.ManaPaymentPermissions.Single().InstanceId, "C");
+        await table.RunAsync(table.InMain(() => LiveTable.Cast(channel), Activate, Activate,
+            () => { table.Alice.ManaPool.Total.Should().Be(2); return LiveTable.Cast(stone); },
+            () => { resolved = stone.Zone == ZoneType.Battlefield; return null; }));
+        table.Problems.Should().BeEmpty();
+        resolved.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task FalseDawnWhitePaysTwilightMiresActivation()
     {
         using var game = new TestGame();

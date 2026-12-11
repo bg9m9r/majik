@@ -16,7 +16,7 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
 {
     public ImmutableHashSet<ICard> Tapped { get; private init; } = ImmutableHashSet<ICard>.Empty;
     public ImmutableHashSet<ICard> Unavailable { get; private init; } = ImmutableHashSet<ICard>.Empty;
-    public ImmutableDictionary<(ICard, CounterType), int> RemovedCounters { get; private init; } =
+    public ImmutableDictionary<(ICard, CounterType), int> CounterChanges { get; private init; } =
         ImmutableDictionary<(ICard, CounterType), int>.Empty;
     public ImmutableHashSet<(ICard, string)> UsedThisTurn { get; private init; } =
         ImmutableHashSet<(ICard, string)>.Empty;
@@ -75,6 +75,19 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         !ability.TapsAsCost && !ability.CostSacrificesOnlyItsSource
         && !IsOpaque(ability)
         && BaseAbility(ability) is not ManaAbility { OnceEachTurnLine: not null };
+
+    // One permanent may have several independent costs, even when each ability
+    // can only be used once (e.g. tap for mana, then sacrifice the source).
+    public static bool CanUseMoreThanOnce(IReadOnlyList<IManaAbility> abilities)
+    {
+        if (!abilities.Any(a => !a.TapsAsCost)) return false;
+        if (abilities.Any(MayRepeat)) return true;
+        var tapless = abilities.Where(a => !a.TapsAsCost).ToArray();
+        if (abilities.Any(a => a.TapsAsCost && !a.CostSacrificesOnlyItsSource && !IsOpaque(a))) return true;
+        var turnLimits = tapless.Where(a => !IsOpaque(a) && !a.CostSacrificesOnlyItsSource)
+            .Select(a => (BaseAbility(a) as ManaAbility)?.OnceEachTurnLine).Distinct().Count();
+        return turnLimits + (tapless.Any(a => a.CostSacrificesOnlyItsSource || IsOpaque(a)) ? 1 : 0) > 1;
+    }
 
     public static bool NeedsTracking(IManaAbility ability) =>
         MayRepeat(ability) || IsOpaque(ability)
@@ -136,17 +149,16 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         };
         if (price?.RemovedCounter is { } kind && source is Permanent permanent)
         {
-            var key = (source, kind);
-            var removed = RemovedCounters.GetValueOrDefault(key) + 1;
-            var count = permanent.Counters.Count(kind);
-            if (removed > count) yield break;
-            next = next with { RemovedCounters = RemovedCounters.SetItem(key, removed) };
-            if (price.SacrificesWhenEmpty && count == removed)
+            var remaining = permanent.Counters.Count(kind) + CounterChanges.GetValueOrDefault((source, kind));
+            if (remaining < 1) yield break;
+            next = next.ChangeCounter(source, kind, -1);
+            if (price.SacrificesWhenEmpty && remaining == 1)
             {
                 if (!CanTake(source, spend)) yield break;
-                next = next with { Unavailable = Unavailable.Add(source) };
+                next = next with { Unavailable = next.Unavailable.Add(source) };
             }
         }
+        if (price?.PlacedCounter is { } placed) next = next.ChangeCounter(source, placed, 1);
         if (ability.CostSacrificesOnlyItsSource || IsOpaque(ability))
         {
             if (!CanTake(source, spend)) yield break;
@@ -163,6 +175,13 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
                 yield return (selected.Count == 0 ? step : ProjectedManaAbility.WithCostObjects(step, selected), after);
             }
         }
+    }
+
+    private ManaPaymentState ChangeCounter(ICard source, CounterType type, int delta)
+    {
+        var key = (source, type);
+        var change = CounterChanges.GetValueOrDefault(key) + delta;
+        return this with { CounterChanges = change == 0 ? CounterChanges.Remove(key) : CounterChanges.SetItem(key, change) };
     }
 
     private IEnumerable<(IReadOnlyList<ICard> Selected, bool Tap)> Choices(IManaAbility ability,

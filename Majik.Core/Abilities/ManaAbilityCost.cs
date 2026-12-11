@@ -39,6 +39,7 @@ public sealed record ManaAbilityCost(ManaCost? Mana = null, int Life = 0, string
     bool OnlyTaps = false)
 {
     internal ICost? Component { get; init; }
+    internal CounterType? PlacedCounter { get; init; }
     internal CounterType? RemovedCounter { get; init; }
     internal bool SacrificesWhenEmpty { get; init; }
     internal bool Opaque { get; init; }
@@ -109,10 +110,18 @@ public static class ManaAbilityCosts
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(pay);
-        if (DeclaredFor(pay) is { Component: { } component })
-            cost = cost with { Component = component };
-        return Declare(pay, cost);
+        return Declare(pay, DeclaredFor(pay) is { Component: { } component }
+            ? cost with { Component = component }
+            : cost with { Opaque = true });
     }
+
+    /// <summary>A mana ability's additional effect, with no extra activation cost.</summary>
+    internal static Action<Player> WithEffect(string note, Action<Player> effect) =>
+        Declare(effect, new ManaAbilityCost(Other: note));
+
+    /// <summary>A counter placed on the source as an activation cost.</summary>
+    internal static Action<Player> PlacesCounter(CounterType counter, string note, Action<Player> pay) =>
+        Declare(pay, new ManaAbilityCost(Other: note) { PlacedCounter = counter });
 
     /// <summary>A counter removed from the source each time the ability is used.</summary>
     internal static Action<Player> RemovesCounter(CounterType counter, string note, Action<Player> pay,

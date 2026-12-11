@@ -86,11 +86,11 @@ public readonly struct ManaSpendContext
     internal IReadOnlyList<Costs.ISacrificeChoiceCost>? Sacrifices { get; private init; }
     internal int ReservedLife { get; private init; }
 
-    internal ManaSpendContext Reserving(IEnumerable<object> costs)
+    internal ManaSpendContext Reserving(IEnumerable<object> costs, int alternativeLife = 0)
     {
         var parts = costs.ToArray();
         var sacrifices = parts.OfType<Costs.ISacrificeChoiceCost>().Where(c => c.SacrificeCount > 0).ToArray();
-        var life = parts.Sum(c => c switch
+        var life = alternativeLife + parts.Sum(c => c switch
         {
             Costs.PayLifeCost part => part.Amount,
             Costs.AdditionalCost part => part.LifeAmount,

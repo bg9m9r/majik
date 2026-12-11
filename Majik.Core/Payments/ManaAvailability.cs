@@ -95,6 +95,11 @@ internal sealed class ManaAvailability
         var oneShot = source.Abilities.Where(a => !ManaPaymentState.MayRepeat(a)).ToList();
         var ordinary = oneShot.Where(a => a.TapsAsCost || a.CostSacrificesOnlyItsSource)
             .Select(Output).DefaultIfEmpty(0).Max();
+        var tapping = oneShot.Where(a => a.TapsAsCost && !a.CostSacrificesOnlyItsSource && !ManaPaymentState.IsOpaque(a))
+            .Select(Output).DefaultIfEmpty(0).Max();
+        var taplessSacrifice = oneShot.Where(a => !a.TapsAsCost && a.CostSacrificesOnlyItsSource)
+            .Select(Output).DefaultIfEmpty(0).Max();
+        ordinary = Math.Max(ordinary, tapping + taplessSacrifice);
         var limited = oneShot.Where(a => !a.TapsAsCost && !a.CostSacrificesOnlyItsSource)
             .GroupBy(a => (ManaPaymentState.BaseAbility(a) as ManaAbility)?.OnceEachTurnLine)
             .Sum(group => group.Max(Output));
@@ -119,6 +124,7 @@ internal sealed class ManaAvailability
                 limits.Add(sacrifice.EligiblePermanents(_payer).Count / sacrifice.SacrificeCount);
             if (cost?.Component is ITapChoiceCost tap)
                 limits.Add(tap.EligibleToTap(_payer).Count / Math.Max(1, tap.Requirement.Count));
+            if (cost?.Component is IChooseCardToDiscardCost discard) limits.Add(discard.EligibleDiscards(_payer).Count);
             if (cost?.Component is IChooseCardsCost { CardCount: > 0 } cards)
                 limits.Add(cards.EligibleCards(_payer).Count / cards.CardCount);
             return limits.Count == 0 ? null : limits.Min();
@@ -147,7 +153,7 @@ internal sealed class ManaAvailability
             .Where(s => !ReferenceEquals(s.Card, _context.Exclude))
             .Select(s => s.For(spend, cost.MaximumManaPayment)).OfType<Source>().ToList();
         var options = sources.Select(s => s.Abilities).ToList();
-        if (!options.Any(group => group.Any(ManaPaymentState.MayRepeat)))
+        if (!options.Any(ManaPaymentState.CanUseMoreThanOnce))
         {
             var capacity = pool.Total + sources.Sum(s => s.Abilities.Max(a => a.ManaGenerated.TotalValue));
             if (capacity < cost.CheapestTotal - cost.PhyrexianPips.Count) return false;

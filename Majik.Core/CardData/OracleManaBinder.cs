@@ -651,7 +651,7 @@ public static class OracleManaBinder
             controller: controller,
             manaGenerated: ManaCost.Parse(color),
             canActivateCheck: () => !land.IsTapped,
-            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Each opponent gains 1 life"), activator =>
+            additionalCostPayer: ManaAbilityCosts.WithEffect("Each opponent gains 1 life", activator =>
             {
                 // CR 102.4 — "each opponent" of the ability's controller, read
                 // from the live player set at activation. The controller passed

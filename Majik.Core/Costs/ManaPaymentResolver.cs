@@ -375,7 +375,7 @@ public sealed partial class ManaPaymentResolver
         // with Canyon, Mana Confluence and a Mountain paid 2 life, not 1.)
         var (best, tier) = SelectByCostTier();
         if (best == null) return false;
-        var steps = reservedLife > 0 || candidates.Any(c => c.Abilities.Any(Payments.ManaPaymentState.NeedsTracking))
+        var steps = reservedLife > 0 || NeedsOrderedSearch(candidates.Select(c => c.Abilities).ToList(), spend)
             ? best : PreferRiderSources(best, tier);
         payment = new SourceChoice(steps.Select(a => (ICard)a.Source).ToArray()) { Steps = steps };
         return true;

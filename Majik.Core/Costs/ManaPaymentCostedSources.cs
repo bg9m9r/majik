@@ -51,7 +51,7 @@ public sealed partial class ManaPaymentResolver
         if (best != null) return best;
         var filters = options.Any(group => group.Any(a => a.ExtraCost?.Mana is not null));
         if (!ordered && !filters) return null;
-        if (!options.Any(group => group.Any(ManaPaymentState.MayRepeat)))
+        if (!options.Any(ManaPaymentState.CanUseMoreThanOnce))
         {
             // Ignoring activation prices and resource conflicts is an upper
             // bound. If even that cannot pay, ordering cannot help.
@@ -67,7 +67,7 @@ public sealed partial class ManaPaymentResolver
         HasSharedResources(options, spend) || HasRepeatedSources(options);
 
     private static bool HasSharedResources(IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaSpendContext? spend) =>
-        options.Any(group => group.Any(ManaPaymentState.NeedsTracking))
+        options.Any(group => group.Any(ManaPaymentState.NeedsTracking) || ManaPaymentState.CanUseMoreThanOnce(group))
         || (spend is { Sacrifices: not null } && options.Any(group => group.Any(a => a.CostSacrificesOnlyItsSource)));
 
     private static bool HasRepeatedSources(IReadOnlyList<IReadOnlyList<IManaAbility>> options)
@@ -231,7 +231,7 @@ public sealed partial class ManaPaymentResolver
             key.Append(':');
             foreach (var id in state.Unavailable.Select(Ordinal).Order()) key.Append(id).Append(',');
             key.Append(':');
-            foreach (var entry in state.RemovedCounters.OrderBy(e => Ordinal(e.Key.Item1)).ThenBy(e => e.Key.Item2.Name, StringComparer.Ordinal))
+            foreach (var entry in state.CounterChanges.OrderBy(e => Ordinal(e.Key.Item1)).ThenBy(e => e.Key.Item2.Name, StringComparer.Ordinal))
                 key.Append(Ordinal(entry.Key.Item1)).Append('/').Append(entry.Key.Item2.Name).Append('/').Append(entry.Value).Append(',');
             key.Append(':');
             foreach (var line in state.UsedThisTurn.OrderBy(line => Ordinal(line.Item1)).ThenBy(line => line.Item2, StringComparer.Ordinal))

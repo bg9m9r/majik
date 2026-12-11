@@ -48,6 +48,7 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         var misbound = new SortedSet<string>(StringComparer.Ordinal);
         var unbound = new SortedSet<string>(StringComparer.Ordinal);
         var inventory = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var callbackOnly = new SortedSet<string>(StringComparer.Ordinal);
         int lines = 0, unbuildable = 0, unparsed = 0;
 
         foreach (var entity in Repo.Search(null, implementedOnly: false, limit: int.MaxValue))
@@ -58,7 +59,6 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
                 .Where(m => m.Groups["cost"].Value.Trim() != "{T}")
                 .Where(m => !m.Groups["cost"].Value.TrimStart().StartsWith('+') && !m.Groups["cost"].Value.TrimStart().StartsWith('−'))
                 .ToList();
-            if (costed.Count == 0) continue;
             lines += costed.Count;
 
             ICard card;
@@ -77,8 +77,12 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
             }
             var abilities = card.Abilities.OfType<IManaAbility>().ToList();
 
-            foreach (var a in abilities.Where(Majik.Core.Payments.ManaPaymentState.IsOpaque))
-                undeclared.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()}");
+            var allFaces = card is Card concrete ? concrete.AbilitiesOfEveryFace.OfType<IManaAbility>() : abilities;
+            foreach (var a in allFaces.Where(Majik.Core.Payments.ManaPaymentState.IsOpaque))
+            {
+                if (a.ExtraCost?.Other is { } note) callbackOnly.Add($"{entity.Name} | {note}");
+                else undeclared.Add($"{entity.Name}: {a.ManaGenerated.ToBraceString()}");
+            }
 
             foreach (Match line in costed)
             {
@@ -122,6 +126,12 @@ public sealed class ManaAbilityCostsGuardTests(ITestOutputHelper output)
         foreach (var m in misbound) output.WriteLine($"MISBOUND {m}");
         foreach (var u in unbound) output.WriteLine($"UNBOUND {u}");
 
+        foreach (var entry in callbackOnly) output.WriteLine($"CALLBACK {entry}");
+        callbackOnly.Should().BeEquivalentTo(new[]
+        {
+            "Arena of Glory | Costs {R} from your mana pool; exerts it",
+            "Simian Spirit Guide | Exiles it from your hand",
+        }, "every callback-only cost or rider must be accounted for in the planner inventory");
         undeclared.Should().BeEmpty("every mana ability with a cost beyond {T} declares it (ManaAbilityCosts)");
         misbound.Where(m => !KnownMisbound.Contains(m.Split(':')[0])).Should().BeEmpty(
             "the abilities that make a costed line's mana carry exactly its printed mana and life cost");

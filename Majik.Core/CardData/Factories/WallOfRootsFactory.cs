@@ -101,7 +101,7 @@ public static class WallOfRootsFactory
             controller: owner,
             manaGenerated: ManaCost.Parse("{G}"),
             canActivateCheck: static () => true,
-            additionalCostPayer: ManaAbilityCosts.Declared(new ManaAbilityCost(Other: "Puts a -0/-1 counter on it"), _ =>
+            additionalCostPayer: ManaAbilityCosts.PlacesCounter(CounterType.MinusZeroMinusOne, "Puts a -0/-1 counter on it", _ =>
                 CountersService.Add(abilitySource, CounterType.MinusZeroMinusOne, 1, byEffect: false)), // a cost (CR 614.16)
             tapsAsCost: false)
         {

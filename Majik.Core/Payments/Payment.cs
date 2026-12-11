@@ -172,30 +172,14 @@ public static class Payment
         return true;
     }
 
-    /// <summary>The permanent <paramref name="use"/> activates an ability of;
-    /// null when it is not the payer's.</summary>
-    internal static ICard? SourceOf(ManaAbilityUse use, PaymentContext context) => Find(context.Payer, use.Source);
-
-    internal static IEnumerable<ICard> TappedForMana(ManaAbilityUse use, PaymentContext context)
+    // Later cost choices use the very same snapshot that validated the mana
+    // plan, including a source that leaves when its last counter is removed.
+    internal static ManaPaymentState ResourcesAfter(TotalCost cost, PaymentPlan plan, PaymentContext context)
     {
-        if (Find(context.Payer, use.Source) is not { } source) yield break;
-        var abilities = AbilitiesOf(source, context.Layers);
-        if (use.Ability < 0 || use.Ability >= abilities.Count) yield break;
-        var ability = abilities[use.Ability];
-        if (ability.TapsAsCost) yield return source;
-        if (ability.ExtraCost?.Component is ITapChoiceCost && use.CostObjects is { } tapped)
-            foreach (var permanent in tapped) yield return permanent;
-    }
-
-    /// <summary>The source <paramref name="use"/> sacrifices by activating its
-    /// ability (a Treasure); null when it stays.</summary>
-    internal static ICard? SourceUsedUp(ManaAbilityUse use, PaymentContext context)
-    {
-        if (Find(context.Payer, use.Source) is not { } source) return null;
-        var abilities = AbilitiesOf(source, context.Layers);
-        return use.Ability >= 0 && use.Ability < abilities.Count && abilities[use.Ability].CostSacrificesOnlyItsSource
-            ? source
-            : null;
+        if (plan.Activations.IsEmpty) return ManaPaymentState.Start(context.Payer);
+        var problem = ManaProblem(cost, plan, context, out _, out var after);
+        if (problem != null) throw new InvalidOperationException(problem.Text);
+        return after!;
     }
 
     /// <summary>
@@ -479,6 +463,13 @@ public static class Payment
     private static ManaPaymentProblem? ManaProblem(TotalCost cost, PaymentPlan plan, PaymentContext context,
         out List<(ICard Source, IManaAbility Ability)> uses)
     {
+        return ManaProblem(cost, plan, context, out uses, out _);
+    }
+
+    private static ManaPaymentProblem? ManaProblem(TotalCost cost, PaymentPlan plan, PaymentContext context,
+        out List<(ICard Source, IManaAbility Ability)> uses, out ManaPaymentState? after)
+    {
+        after = null;
         var payer = context.Payer;
         uses = new List<(ICard, IManaAbility)>(plan.Activations.Length);
 
@@ -552,7 +543,11 @@ public static class Payment
         var paid = SymbolCounts(plan.Assignments.Select(a => a.Pays));
         foreach (var plain in cost.MatchWith(life).ForPaymentBy(payer).HybridResolutions())
         {
-            if (paid.SequenceEqual(SymbolCounts(plain))) return null;
+            if (paid.SequenceEqual(SymbolCounts(plain)))
+            {
+                after = selected.Value.After;
+                return null;
+            }
         }
         return DoNotPay();
     }
@@ -725,7 +720,7 @@ public static class Payment
 
     // CR 605.4a, 106.4 — an explicit choice also governs mana left in
     // the pool. Legacy plans with no choice infer it from the units spent.
-    private static (IManaAbility[] Abilities, T Result)? PickProjection<T>(Player payer,
+    private static (IManaAbility[] Abilities, T Result, ManaPaymentState After)? PickProjection<T>(Player payer,
         IReadOnlyList<IManaAbility> abilities, IReadOnlyList<ManaAbilityUse> uses,
         ManaSpendContext? spend, int demand, int reservedLife, Func<ManaPool, T?> accept) where T : struct
     {
@@ -735,10 +730,10 @@ public static class Payment
         var current = new IManaAbility[options.Length];
         return Pick(0, ManaPaymentState.Start(payer));
 
-        (IManaAbility[], T)? Pick(int depth, ManaPaymentState state)
+        (IManaAbility[], T, ManaPaymentState)? Pick(int depth, ManaPaymentState state)
         {
             if (depth == options.Length)
-                return state.CanFinish(spend, reservedLife) && accept(state.Pool) is { } result ? (current, result) : null;
+                return state.CanFinish(spend, reservedLife) && accept(state.Pool) is { } result ? (current, result, state) : null;
             foreach (var option in options[depth])
             foreach (var (step, after) in state.Advance(option, spend, uses[depth].ActivationPayment, uses[depth].CostObjects,
                          reservedLife: reservedLife))
