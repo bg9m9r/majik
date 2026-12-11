@@ -44,7 +44,8 @@ public sealed class LostAbilitiesInAGameTests
     }.Print;
 
     // A Case: "to solve" is its trigger and the first line its activated ability. The grammar reads no mana
-    // ability on a Case, so the noncreature mana rows are the factory ones.
+    // ability on a Case, and no ability at all on other noncreature layouts, so the noncreature mana rows are
+    // the factory ones.
     private static readonly CardDefinition DefinedEnchantment = new CardEntity
     {
         Name = "Case of the Test", ManaCost = "{W}", TypeLine = "Enchantment — Case", Layout = "case",
@@ -464,18 +465,24 @@ public sealed class LostAbilitiesInAGameTests
         ingot.HasEffectiveKeyword("Indestructible").Should().BeTrue();
     }
 
-    [Fact]
-    public async Task ALandWhoseTypeIsSet_HasNoPrintedKeyword()
+    [Theory]
+    [InlineData("Darksteel Citadel", "Indestructible")]
+    [InlineData("Ketria Triome", "Cycling")]
+    public async Task ALandWhoseTypeIsSet_HasNoPrintedKeyword_UntilTheEffectEnds(string name, string keyword)
     {
         using var game = new TestGame();
         game.SetTurn(game.Alice);
-        var citadel = await Enter(game, "Darksteel Citadel", copy: false);
-        citadel.HasEffectiveKeyword("Indestructible").Should().BeTrue();
+        var land = await Enter(game, name, copy: false);
+        game.Services.Effects.Compute(land).Keywords.Should().Contain(keyword);
 
-        await game.EnterAsync(game.Alice, "Blood Moon");
+        var moon = (Permanent)await game.EnterAsync(game.Alice, "Blood Moon");
         await game.ResolveAsync();
 
-        citadel.HasEffectiveKeyword("Indestructible").Should().BeFalse("its rules text is gone (CR 305.7)");
+        game.Services.Effects.Compute(land).Keywords.Should().NotContain(keyword, "its rules text is gone (CR 305.7)");
+        land.HasEffectiveKeyword(keyword).Should().BeFalse();
+
+        game.Leave(moon, ZoneType.Graveyard);
+        land.HasEffectiveKeyword(keyword).Should().BeTrue();
     }
 
     // ---- CR 305.7

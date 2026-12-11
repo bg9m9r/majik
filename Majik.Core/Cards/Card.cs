@@ -2795,11 +2795,14 @@ public partial class Card : ICard
         get
         {
             if (_pendingBehaviour is not null) MaterializeBehaviour();
-            if ((this as Permanent)?.CurrentAbilityLoss() is { } loss)
-                return _abilities.Where(a => IsOnShownFace(a) && !loss.Takes(a)).ToList().AsReadOnly();
-            return AbilitiesOnUpFace;
+            var loss = (this as Permanent)?.CurrentAbilityLoss();
+            return loss is null ? AbilitiesOnUpFace : AbilitiesLeftBy(loss);
         }
     }
+
+    // Apart from the getter, which is read constantly: a lambda there would allocate on every read.
+    private IReadOnlyList<IAbility> AbilitiesLeftBy(Majik.Core.Effects.AbilityLoss loss) =>
+        _abilities.Where(a => IsOnShownFace(a) && !loss.Takes(a)).ToList().AsReadOnly();
 
     /// <summary>
     /// Attach an ability to this card. Used during card construction or by effects

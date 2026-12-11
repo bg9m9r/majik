@@ -107,10 +107,19 @@ public sealed class DampingSphereCappedManaAbility : IManaAbility
             if (p == null) continue;
             foreach (var c in p.Zones.Battlefield.GetCards())
             {
-                if (c is Permanent permanent && permanent.Abilities.OfType<DampingSphereLandAbility>().Any())
+                if (c is Permanent permanent && HasTheCap(permanent))
                     return true;
             }
         }
+        return false;
+    }
+
+    // Asked of every permanent whenever mana is listed, so it allocates nothing.
+    private static bool HasTheCap(Permanent permanent)
+    {
+        var abilities = permanent.AbilitiesOfEveryFace;
+        for (var i = 0; i < abilities.Count; i++)
+            if (abilities[i] is DampingSphereLandAbility cap) return permanent.IsOnUpFace(cap);
         return false;
     }
 }
