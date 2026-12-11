@@ -274,6 +274,35 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public void MovingOrAddingTermsInAJoinedGroup_CannotKeepItsPrintedWords()
+    {
+        var creature = ObjectFilter.Is(Majik.Core.Cards.Types.CardType.Creature);
+        var equipment = ObjectFilter.Is(Majik.Core.Cards.Types.CardSubtype.Equipment);
+        var equipped = ObjectFilter.HasAttached(equipment);
+        var first = creature & equipped;
+        var original = (first | equipment) & ObjectFilter.YouControl;
+        var session = Engine.Start(Probe);
+        var family = new Majik.Core.CardText.Families.AffectedGroupFamily();
+        string Render(Selector selector) => family.Render(new Affected.Each(selector, distributive: true), session);
+        var printed = Render(Selector.Permanents(original));
+        printed.Should().Be("each equipped creature and Equipment you control");
+
+        foreach (var mutant in new[]
+        {
+            (first | (equipment & ObjectFilter.Token)) & ObjectFilter.YouControl,
+            (first | (equipment & ObjectFilter.Any)) & ObjectFilter.YouControl,
+            (creature | (equipment & equipped & ObjectFilter.Token)) & ObjectFilter.YouControl,
+            first | (equipment & ObjectFilter.YouControl),
+        })
+        {
+            var render = () => Render(Selector.Permanents(mutant));
+            render.Should().Throw<InvalidOperationException>();
+        }
+        var graveyard = () => Render(Selector.CardsIn(Majik.Core.Zones.ZoneType.Graveyard, original));
+        graveyard.Should().Throw<InvalidOperationException>();
+    }
+
     /// <summary>The filter with one term left out, or widened to everything, anywhere in it.</summary>
     private static IEnumerable<Majik.Core.Targeting.ObjectFilter> Changed(Majik.Core.Targeting.ObjectFilter filter)
     {
@@ -296,6 +325,27 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData("Delver of Secrets", true)]
+    [InlineData("Insectile Aberration", true)]
+    [InlineData("Delver of Secrets // Insectile Aberration", false)]
+    public void NamedSubjectsUseIndividualFaceNames(string name, bool read)
+    {
+        var card = Majik.Core.CardData.EmbeddedCardRepository.Shared.GetByName("Delver of Secrets // Insectile Aberration")!;
+        var line = $"{{0}}: Creatures you control named {name} get +1/+1 until end of turn.";
+        var tree = Engine.ReadLine<ActivatedAbilityDef>(line, card, out var session);
+        if (read)
+        {
+            tree.Should().NotBeNull();
+            session.Render(NodeKind.Ability, tree!).Should().Be(line);
+        }
+        else tree.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("Each 999999999999/1 creature you control gets")]
+    [InlineData("Each creature with power 999999999999 or greater gets")]
+    [InlineData("Each 01/1 creature you control gets")]
+    [InlineData("Each creature you control with flying, unrecognized, and/or lifelink gets")]
     [InlineData("Each creatures you control get")]
     [InlineData("Each creature you control get")]                                          // "each" is singular
     [InlineData("Creature you control gets")]

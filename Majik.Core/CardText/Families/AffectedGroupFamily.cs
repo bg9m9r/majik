@@ -230,12 +230,16 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         if (word == "artifact") return ObjectFilter.Is(CardType.Artifact);
         if (word == "snow") return ObjectFilter.Is(CardSupertype.Snow);
         if (word == "legendary") return ObjectFilter.Is(CardSupertype.Legendary);
-        if (Size.Match(word) is { Success: true } size)
-            return new ObjectFilter.ExactPt(Number(size.Groups[1].Value), Number(size.Groups[2].Value));
+        if (Size.Match(word) is { Success: true } size
+            && Number(size.Groups[1].Value) is { } power && Number(size.Groups[2].Value) is { } toughness)
+            return new ObjectFilter.ExactPt(power, toughness);
         return Colors.Contains(word) ? ObjectFilter.Is(Enum.Parse<ManaColor>(word, ignoreCase: true)) : null;
     }
 
-    private static int Number(string digits) => int.Parse(digits, System.Globalization.CultureInfo.InvariantCulture);
+    private static int? Number(string digits) =>
+        (digits.Length == 1 || digits[0] != '0') &&
+        int.TryParse(digits, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var value)
+            ? value : null;
 
     /// <summary>What follows the noun and the controller: what the group's permanents are held to.</summary>
     private static ObjectFilter? Qualifier(string text, Words member, bool each, Phrase phrase, IGrammar grammar)
@@ -255,10 +259,10 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
 
         if (text == CounterWords(null, each)) return ObjectFilter.HasCounters();
         if (text == CounterWords(CounterType.PlusOnePlusOne, each)) return ObjectFilter.HasCounters(CounterType.PlusOnePlusOne);
-        if (PowerWith.Match(text) is { Success: true } power)
+        if (PowerWith.Match(text) is { Success: true } power && Number(power.Groups[1].Value) is { } value)
             return power.Groups[2].Value == "greater"
-                ? ObjectFilter.PowerAtLeast(Number(power.Groups[1].Value))
-                : ObjectFilter.PowerAtMost(Number(power.Groups[1].Value));
+                ? ObjectFilter.PowerAtLeast(value)
+                : ObjectFilter.PowerAtMost(value);
         if (!text.StartsWith("with ", StringComparison.Ordinal)) return null;
         var list = text["with ".Length..];
         var keywords = list.Split([", and/or ", " and/or ", ", "], StringSplitOptions.None);
@@ -288,11 +292,13 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
     };
 
     private static IEnumerable<string> OwnNames(Majik.Core.CardData.CardEntity? card) =>
-        card is null ? [] : card.Name.Split(" // ").Concat(card.Faces.Select(f => f.Name)).Append(card.Name);
+        card is null ? [] : card.Name.Split(" // ").Concat(card.Faces.Select(f => f.Name));
 
     public string Render(Affected.Each node, IRenderer renderer)
     {
-        var filter = ((ZoneSelector)node.Filter).Filter;
+        if (node.Filter is not ZoneSelector { Zone: Zones.ZoneType.Battlefield } selector)
+            throw new InvalidOperationException("A group subject selects permanents on the battlefield.");
+        var filter = selector.Filter;
         if (filter.Equals(AuraCreatures)) return AuraGroup;
         if (filter.Equals(SourceAndNamesakes)) return (node.SourceReference ?? SelfReference.Mark) + AndNamesakes;
         var terms = Terms(filter).ToList();
@@ -325,10 +331,10 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         {
             switch (term)
             {
-                case ObjectFilter.AnyObject: permanent = true; break;
-                case ObjectFilter.NotTheSource when whole: other = true; break;
-                case ObjectFilter.ControlledByYou when whole: mine = true; break;
-                case ObjectFilter.IsAToken: token = true; break;
+                case ObjectFilter.AnyObject when !permanent: permanent = true; break;
+                case ObjectFilter.NotTheSource when whole && !other: other = true; break;
+                case ObjectFilter.ControlledByYou when whole && !mine: mine = true; break;
+                case ObjectFilter.IsAToken when !token: token = true; break;
                 case ObjectFilter.IsAttackingNow: Fill(ref mod, "attacking"); break;
                 case ObjectFilter.Blocking: Fill(ref mod, "blocking"); break;
                 case ObjectFilter.IsBlockedNow: Fill(ref mod, "blocked"); break;
@@ -338,7 +344,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
                 case ObjectFilter.HasCardType { Type: CardType.Artifact }: Fill(ref mod, "artifact"); break;
                 case ObjectFilter.HasCardSupertype s: Fill(ref mod, s.Supertype.ToString().ToLowerInvariant()); break;
                 case ObjectFilter.HasColor c: Fill(ref mod, c.Color.ToString().ToLowerInvariant()); break;
-                case ObjectFilter.HasCardType { Type: CardType.Creature }: creature = true; break;
+                case ObjectFilter.HasCardType { Type: CardType.Creature } when !creature: creature = true; break;
                 case ObjectFilter.HasCardSubtype or ObjectFilter.Or when types is null && Alternatives(term).All(a => a is ObjectFilter.HasCardSubtype):
                     types = [.. Alternatives(term).Select(a => ((ObjectFilter.HasCardSubtype)a).Subtype)];
                     break;
@@ -351,6 +357,9 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
                 default: throw new InvalidOperationException($"{term.GetType().Name} is not a group this family reads.");
             }
         }
+
+        if (permanent && (creature || types is not null) || token && (!creature || types is not null))
+            throw new InvalidOperationException("The group noun cannot express all of these filter terms.");
 
         string noun;
         var byName = types is not null && !creature;
