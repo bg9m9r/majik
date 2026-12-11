@@ -577,7 +577,8 @@ public class ActivatedAbility : IActivatedAbility, IHoldsObjects
     /// illegal it does not resolve; otherwise it acts on the legal ones only.
     /// </summary>
     private (IReadOnlyList<IReadOnlyList<object>> Legal, bool Resolves) RecheckTargets(GameContext? game) =>
-        TargetEvaluator.Recheck(TargetRequests, _held, game, new TargetChooser(Controller, Source, X: (this as StackActivation)?.ChosenX ?? 0));
+        TargetEvaluator.Recheck(TargetRequests, _held, game,
+            new TargetChooser(Controller, Source, X: (this as StackActivation)?.ChosenX ?? 0) { SourceObject = SourceObject });
 
     /// <summary>
     /// CR 601.2d / CR 119.4 — record the per-target damage division announced by
