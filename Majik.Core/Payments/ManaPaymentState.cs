@@ -77,7 +77,8 @@ internal sealed record ManaPaymentState(Player Payer, ManaPool Pool, int Life, i
         && BaseAbility(ability) is not ManaAbility { OnceEachTurnLine: not null };
 
     public static bool NeedsTracking(IManaAbility ability) =>
-        MayRepeat(ability) || IsOpaque(ability) || ability.CostSacrificesOrDiscards
+        MayRepeat(ability) || IsOpaque(ability)
+        || (ability.CostSacrificesOrDiscards && !ability.CostSacrificesOnlyItsSource)
         || ability.ExtraCost is { Life: > 0 } or { Energy: > 0 } or { Component: not null } or { SacrificesWhenEmpty: true };
 
     public bool CanPayLife(int amount, bool keepLastLife) =>

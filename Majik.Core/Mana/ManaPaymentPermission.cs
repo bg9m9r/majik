@@ -10,31 +10,23 @@ namespace Majik.Core.Mana;
 /// identity even if the spell card changes zones.</summary>
 internal sealed class ManaPaymentPermission : Card
 {
-    private readonly ManaCost _output;
-    private readonly int _life;
-
-    public ManaPaymentPermission(Player payer, string name, ManaCost output, int life) : base(name)
-    {
-        _output = output;
-        _life = life;
-        Configure(payer);
-    }
+    public ManaPaymentPermission(Player payer, string name, ManaCost output, int life) : base(name) =>
+        Configure(payer, output, life);
 
     private ManaPaymentPermission(ManaPaymentPermission source, Player payer) : base(source)
     {
-        _output = source._output;
-        _life = source._life;
-        RemoveAbility(source.Abilities.Single());
-        Configure(payer);
+        var ability = source.Abilities.OfType<IManaAbility>().Single();
+        RemoveAbility(ability);
+        Configure(payer, ability.ManaGenerated, ability.ExtraCost!.Life);
     }
 
     public ManaPaymentPermission CopyFor(Player payer) => new(this, payer);
 
-    private void Configure(Player payer)
+    private void Configure(Player payer, ManaCost output, int life)
     {
         ChangeOwner(payer);
         ChangeController(payer);
-        AddAbility(new ManaAbility(this, payer, _output,
-            () => payer.ManaPaymentPermissions.Contains(this), ManaAbilityCosts.PayLife(_life), tapsAsCost: false));
+        AddAbility(new ManaAbility(this, payer, output,
+            () => payer.ManaPaymentPermissions.Contains(this), ManaAbilityCosts.PayLife(life), tapsAsCost: false));
     }
 }

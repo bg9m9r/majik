@@ -18514,7 +18514,7 @@ b2208a8475e8	effect	If <COND>, look at that <F>'s hand and you may cast a <F> fr
 b226fd0a5ded	filter	colorless equipment artifact token named neuroflux heirloom with "equipped creature gets +n/+n" and equip {m}	unique	crude split	1	0	0	Gwyndala, the Progeny	not started
 b2284473c487	effect	Search your library for a <F> with mana value X or less, where X is N plus the sacrificed <F>'s mana value	unique	crude split	1	1	0	Eldritch Evolution	implemented
 b2291cbbc7ec	condition	you control a commander	candidate:b2291cbbc7ec	crude split	7	0	3	Biowaste Blob | Deadly Rollick | Deflecting Swat	not started
-b22c63407359	effect	If <COND>, add {C}	candidate:b22c63407359	crude split	2	0	0	Channel | Yavimaya Bloomsage // Channel	not started
+b22c63407359	effect	If <COND>, add {C}	candidate:b22c63407359	crude split	2	1	0	Channel | Yavimaya Bloomsage // Channel	implemented
 b22e2485e4ba	trigger	Whenever you attack	candidate:b22e2485e4ba	crude split	100	9	27	Adeline, Resplendent Cathar | Alora, Merry Thief | Apothecary White	implemented
 b22e30884ae5	effect	Then destroy each <F> that was dealt damage <DUR>	unique	crude split	1	0	0	Swift Demise	not started
 b235584e45b7	effect	{M} — Destroy any number of target <F> with different controllers	unique	crude split	1	0	0	Cloud's Limit Break	not started
@@ -22588,7 +22588,7 @@ d8da8b80dde7	quantity	for each <F> in your hand <DUR>	unique	crude split	1	0	0	R
 d8dd7cab466a	effect	If <COND>, you may play the exiled <F> without paying its mana cost	unique	crude split	1	0	0	Widespread Thieving	not started
 d8ddfbc04570	filter	creature or enchantment you control	candidate:d8ddfbc04570	crude split	2	1	0	Heliod, Sun-Crowned | Rite of Harmony	implemented
 d8df9971f696	filter	blue and black zombie rogue creature token	candidate:d8df9971f696	crude split	3	0	1	Geralf, the Fleshwright | Outlaw Stitcher | Rictus Robber	not started
-d8e0c9e5fcdd	condition	you do	candidate:d8e0c9e5fcdd	crude split	1070	66	340	Aang's Iceberg | Abandon Attachments | Abomination of Gudul	implemented
+d8e0c9e5fcdd	condition	you do	candidate:d8e0c9e5fcdd	crude split	1070	67	340	Aang's Iceberg | Abandon Attachments | Abomination of Gudul	implemented
 d8e2b887a565	trigger	When you sacrifice this <F>	candidate:d8e2b887a565	crude split	8	1	5	Biolume Egg // Biolume Serpent | Daemogoth Woe-Eater | Disturbing Mirth	implemented
 d8e39733dd85	effect	If <COND>, choose a color before the game begins	candidate:d8e39733dd85	crude split	3	0	2	Clara Oswald | Faceless One | The Prismatic Piper	not started
 d8e3c08f289f	effect	Otherwise, it gains <KW> <DUR>	unique	crude split	1	0	0	Stolen Vitality	not started
@@ -25242,7 +25242,7 @@ f20ce0167351	effect	Activate only if a <F> died under your control <DUR>	unique	
 f20d4108a061	effect	N target <F> exchange life totals	candidate:f20d4108a061	crude split	2	0	0	Profane Transfusion | Soul Conduit	not started
 f21409e6e00d	effect	If <COND>, return a <F> exiled with this <F> to the battlefield	unique	crude split	1	0	0	Purgatory	not started
 f2150a7b6c40	effect	Other Humans you control get +N/+N <QTY>	unique	crude split	1	0	0	Kyler, Sigardian Emissary	not started
-f2179b9991f1	effect	Until end of turn, any time you could activate a mana ability, you may pay N life	candidate:f2179b9991f1	crude split	2	0	0	Channel | Yavimaya Bloomsage // Channel	not started
+f2179b9991f1	effect	Until end of turn, any time you could activate a mana ability, you may pay N life	candidate:f2179b9991f1	crude split	2	1	0	Channel | Yavimaya Bloomsage // Channel	implemented
 f2227d88cf0c	effect	You have <KW> of your <F>	unique	crude split	1	0	0	Absolute Virtue	not started
 f222aea089d9	condition	defending <F> controls an <F> or an <F>	unique	crude split	1	0	0	Godhunter Octopus	not started
 f22629edd86d	trigger	Whenever another <F> is put into a graveyard from the battlefield	candidate:f22629edd86d	crude split	9	1	6	Charforger | Forgehammer Centurion | Magnetic Mine	implemented

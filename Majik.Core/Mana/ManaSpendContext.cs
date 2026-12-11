@@ -140,9 +140,9 @@ public readonly struct ManaSpendContext
     /// up (a Treasure chosen for "sacrifice three artifacts"). Tapping such a
     /// source for mana is legal: it is still there when costs are paid
     /// (Fireblast's Mountains);</item>
-    /// <item>it sacrifices or discards something the player chooses later
-    /// (Phyrexian Tower, Lion's Eye Diamond) while a cost uses anything: it
-    /// could take that object.</item>
+    /// <item>the eligible objects left cannot pay its sacrifice or discard
+    /// cost. An opaque choice leaves no guarantee that it can pay while
+    /// another cost keeps objects.</item>
     /// </list>
     /// </summary>
     public bool Withholds(Abilities.IManaAbility? ability)
@@ -158,9 +158,14 @@ public readonly struct ManaSpendContext
         if (source is not null && Tapped is { } tapped && tapped.Contains(source, ReferenceEqualityComparer.Instance)
             && (ability.TapsAsCost || ability.CostSacrificesOnlyItsSource)) return true;
         if (!ability.CostSacrificesOrDiscards) return false;
-        return ability.CostSacrificesOnlyItsSource
-            ? source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance)
-            : Payments.ManaPaymentState.SacrificeOf(ability) is null && ability.ExtraCost?.Component is not (Costs.IChooseCardsCost or Costs.IChooseCardToDiscardCost);
+        if (ability.CostSacrificesOnlyItsSource)
+            return source is not null && Taken is { } taken && taken.Contains(source, ReferenceEqualityComparer.Instance);
+        if (Payments.ManaPaymentState.CardChoiceOf(ability, ability.Controller) is not { } choice) return true;
+        var reservedTapped = Tapped;
+        var reservedTaken = Taken;
+        return choice.Eligible.Count(c =>
+            reservedTapped?.Contains(c, ReferenceEqualityComparer.Instance) != true
+            && reservedTaken?.Contains(c, ReferenceEqualityComparer.Instance) != true) < choice.Count;
     }
 
     /// <summary>A spend with no spell and no ability context (CR 106.4 — a

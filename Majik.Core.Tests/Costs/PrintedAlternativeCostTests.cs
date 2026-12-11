@@ -371,7 +371,7 @@ public class PrintedAlternativeCostTests
         ManaAbilitiesOf(treasure).Should().OnlyContain(a => taken.Withholds(a),
             "a Treasure sacrificed for mana could not be sacrificed to the cost");
         ManaAbilitiesOf(tower).Where(a => a.CostSacrificesOrDiscards).Should().NotBeEmpty()
-            .And.OnlyContain(a => taken.Withholds(a), "the Tower could sacrifice what the cost takes");
+            .And.OnlyContain(a => !taken.Withholds(a), "the Tower can sacrifice the creature the cost leaves");
 
         // Tapped by a cost (convoke, improvise): the same rule.
         var tapped = spend.Withholding(new ICard[] { bears, treasure });

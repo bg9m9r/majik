@@ -72,6 +72,7 @@ public class DefinitionRecordsTests
         (typeof(UnlockBounceDef), () => new UnlockBounceDef(0)),
         (typeof(CombatHitDrawDef), () => new CombatHitDrawDef(1)),
         (typeof(ControllerStepDef), () => new ControllerStepDef(Majik.Core.StateMachine.StepStateType.Upkeep, new EffectDef.TransformSelf())),
+        (typeof(EffectDef.PayLifeForManaUntilEndOfTurn), () => new EffectDef.PayLifeForManaUntilEndOfTurn(1, "{C}")),
         (typeof(EffectDef.ExileTopForPlay), () => new EffectDef.ExileTopForPlay(2)),
         (typeof(EffectDef.TransformSelf), () => new EffectDef.TransformSelf()),
         (typeof(EffectDef.ConvertSelf), () => new EffectDef.ConvertSelf()),

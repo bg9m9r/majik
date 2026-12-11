@@ -17,17 +17,21 @@ public sealed partial class ManaPaymentResolver
     {
         // The suffix table is the compact form of the same search when one-shot
         // sources do not compete for any resource. No ordering can change its verdict.
-        var payer = options.FirstOrDefault(group => group.Count != 0)?[0].Controller;
-        if (payer != null && (spend is { Sacrifices: not null } or { ReservedLife: > 0 } || reservedLife > 0)
-            && !ManaPaymentState.Start(payer, opening).CanFinish(spend, reservedLife, keepLastLife))
-            return null;
-        if (NeedsOrderedSearch(options))
+        if (spend is { Sacrifices: not null } or { ReservedLife: > 0 } || reservedLife > 0)
+        {
+            var payer = options.FirstOrDefault(group => group.Count != 0)?[0].Controller;
+            if (payer != null && !ManaPaymentState.Start(payer, opening).CanFinish(spend, reservedLife, keepLastLife))
+                return null;
+        }
+        if (HasRepeatedSources(options))
             return FindOrderedPayment(opening, options, cost, spend, everySource, required, manual, keepLastLife, reservedLife);
-
+        var ordered = HasSharedResources(options, spend);
         var counts = spend is { } context ? opening.CountsFor(context) : opening.Counts;
         bool Direct(IManaAbility a) => !manual || cost.HybridResolutions().Any(plain => Helps(plain, [], counts, a.ManaGenerated));
         var free = options.Select(group => (IReadOnlyList<IManaAbility>)group.Where(a =>
-            a.ExtraCost?.Mana is null && a is not ProjectedManaAbility { ManaGenerated.IsZero: true } && Direct(a)).ToArray()).ToArray();
+            a.ExtraCost?.Mana is null && a is not ProjectedManaAbility { ManaGenerated.IsZero: true } && Direct(a)
+            && (!ordered || a.TapsAsCost && !a.CostSacrificesOnlyItsSource && !ManaPaymentState.NeedsTracking(a)))
+            .ToArray()).ToArray();
         var outputs = Outputs(free);
         List<IManaAbility>? best = null;
         foreach (var plain in cost.HybridResolutions())
@@ -43,15 +47,33 @@ public sealed partial class ManaPaymentResolver
         static int ChoiceCount(IEnumerable<IManaAbility> steps) =>
             steps.OfType<ProjectedManaAbility>().Sum(a => a.Bundle.Choices.Count);
 
-        if (best != null || !options.Any(group => group.Any(a => a.ExtraCost?.Mana is not null))) return best;
+        if (best != null) return best;
+        var filters = options.Any(group => group.Any(a => a.ExtraCost?.Mana is not null));
+        if (!ordered && !filters) return null;
+        if (!options.Any(group => group.Any(ManaPaymentState.MayRepeat)))
+        {
+            // Ignoring activation prices and resource conflicts is an upper
+            // bound. If even that cannot pay, ordering cannot help.
+            var optimistic = Outputs(options);
+            if (!cost.HybridResolutions().Any(plain => SearchPayment(optimistic, counts, plain, everySource, required) != null))
+                return null;
+        }
 
         return FindOrderedPayment(opening, options, cost, spend, everySource, required, manual, keepLastLife, reservedLife);
     }
 
-    internal static bool NeedsOrderedSearch(IReadOnlyList<IReadOnlyList<IManaAbility>> options) =>
+    internal static bool NeedsOrderedSearch(IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaSpendContext? spend = null) =>
+        HasSharedResources(options, spend) || HasRepeatedSources(options);
+
+    private static bool HasSharedResources(IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaSpendContext? spend) =>
         options.Any(group => group.Any(ManaPaymentState.NeedsTracking))
-        || options.Where(group => group.Count != 0).Select(group => group[0].Source)
-            .Distinct(ReferenceEqualityComparer.Instance).Count() != options.Count(group => group.Count != 0);
+        || (spend is { Sacrifices: not null } && options.Any(group => group.Any(a => a.CostSacrificesOnlyItsSource)));
+
+    private static bool HasRepeatedSources(IReadOnlyList<IReadOnlyList<IManaAbility>> options)
+    {
+        var sources = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        return options.Any(group => group.Count != 0 && !sources.Add(group[0].Source));
+    }
 
     private static List<IManaAbility>? FindOrderedPayment(ManaPool opening,
         IReadOnlyList<IReadOnlyList<IManaAbility>> options, ManaCost cost, ManaSpendContext? spend,
@@ -116,9 +138,10 @@ public sealed partial class ManaPaymentResolver
             var pays = counts.CanPay(cost);
             if (pays && pending.Values.All(n => n == 0) && state.CanFinish(spend, reservedLife, keepLastLife))
             {
-                best = path.ToList();
+                if (!manual || AllCanHelp()) best = path.ToList();
                 return;
             }
+            if (best != null && path.Count + 1 >= best.Count) return;
 
             var key = ResourceKey(state);
             if (failed.TryGetValue(key, out var seen) && seen <= path.Count || !active.Add(key)) return;
@@ -151,6 +174,24 @@ public sealed partial class ManaPaymentResolver
                 }
             }
             active.Remove(key);
+        }
+
+        bool AllCanHelp()
+        {
+            var available = opening.Units.ToList();
+            foreach (var filter in path.OfType<ProjectedManaAbility>())
+                if (filter.ActivationPayment is { } paid)
+                    foreach (var unit in paid) available.Remove(unit);
+            var counts = ManaPool.CountOf(available.Where(u => spend is null || u.CanSpendOn(spend.Value)));
+            for (var i = 0; i < path.Count; i++)
+            {
+                var output = ProjectedManaAbility.UnitsOf(path[i]);
+                if (path.Skip(i + 1).OfType<ProjectedManaAbility>().Any(p => p.ActivationPayment?.Any(output.Contains) == true))
+                    continue;
+                var usable = ManaCost.FromPool(ManaPool.CountOf(output.Where(u => spend is null || u.CanSpendOn(spend.Value))));
+                if (usable.IsZero || !cost.HybridResolutions().Any(plain => Helps(plain, [], counts, usable))) return false;
+            }
+            return true;
         }
 
         string ResourceKey(ManaPaymentState state)

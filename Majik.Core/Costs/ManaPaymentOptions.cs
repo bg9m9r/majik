@@ -98,7 +98,7 @@ public sealed partial class ManaPaymentResolver
             .Where(p => !ReferenceEquals(p, exclude))
             .Select(p => (Card: p, Abilities: ManualAbilities(p, spend, cost))).Where(c => c.Abilities.Count != 0).ToList();
         var options = candidates.Select(c => c.Abilities).ToList();
-        var costed = NeedsOrderedSearch(options) || options.Any(group => group.Any(a => a.ExtraCost?.Mana != null));
+        var costed = NeedsOrderedSearch(options, spend) || options.Any(group => group.Any(a => a.ExtraCost?.Mana != null));
         // Free sources commute: one successful plan with every helpful source
         // witnesses the entire list. With filters, require each source in turn.
         var helpful = options.Select(group => (IReadOnlyList<IManaAbility>)group.Where(a =>
@@ -146,7 +146,7 @@ public sealed partial class ManaPaymentResolver
         ArgumentNullException.ThrowIfNull(payer);
         ArgumentNullException.ThrowIfNull(cost);
         if (!TryAutoSelectSources(payer, cost, out var auto, exclude, spend)) return Array.Empty<string>();
-        if (PickAbilities(payer, cost, auto, spend) is not { } abilities) return Array.Empty<string>();
+        if (auto.Steps is not { } abilities) return Array.Empty<string>();
         var notes = new List<string>();
         foreach (var ability in abilities.Where(a => !IsFree(a)))
         {

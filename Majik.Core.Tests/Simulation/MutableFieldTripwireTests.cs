@@ -169,6 +169,7 @@ public sealed class MutableFieldTripwireTests
             "_hasLost",                 // COPIED (clone._hasLost = _hasLost)
             "_lifeTotal",               // COPIED (via startingLife ctor arg → _lifeTotal)
             "_costSpend",               // SKIPPED-TRANSIENT: set only while a cost is being paid (#4094, #4455); null between actions
+            "_manaPaymentPermissions",   // COPIED (each permission rebuilds its ability for the cloned player)
             "_manaPool",                // COPIED (clone._manaPool = _manaPool)
             "_manaProvenance",          // COPIED (clone._manaProvenance.AddRange(_manaProvenance))
             "_otherCounters",           // COPIED (foreach loop copies all entries)

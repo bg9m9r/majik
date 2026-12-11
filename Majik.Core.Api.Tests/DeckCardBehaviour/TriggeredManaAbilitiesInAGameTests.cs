@@ -878,7 +878,6 @@ public sealed class TriggeredManaAbilitiesInAGameTests(Xunit.Abstractions.ITestO
     }
 
     [Fact]
-    [Majik.Core.Api.Tests.DeckValidation.Validates("Channel", 0)]
     [Majik.Core.Api.Tests.DeckValidation.Validates("Channel", 1)]
     public async Task ChannelPermissionPaysRepeatedlyAndCapsAtTheLifeAvailable()
     {
