@@ -2435,10 +2435,18 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 return tcs.Task;
             }
 
-            ct.Register(() => tcs.TrySetCanceled(ct));
             _pending = tcs;
             _pendingKinds = acceptedKinds;
             _pendingAbort = () => Decline(tcs, whenClosed);
+            if (_entryPrompt.Value is null) ct.Register(() => tcs.TrySetCanceled(ct));
+            else ct.Register(() =>
+            {
+                lock (_closeLock)
+                {
+                    if (ReferenceEquals(_pending, tcs)) ClearPendingState();
+                    tcs.TrySetCanceled(ct);
+                }
+            });
             // Captured with the prompt: an answer clears _pendingPayload, and
             // one can arrive as soon as the first observer has seen the prompt.
             payload = _pendingPayload;

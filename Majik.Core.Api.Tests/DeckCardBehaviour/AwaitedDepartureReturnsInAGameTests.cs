@@ -16,9 +16,10 @@ public sealed class AwaitedDepartureReturnsInAGameTests
     private static readonly string[] Plains = ["Plains", "Plains", "Plains", "Plains", "Plains", "Plains"];
 
     [Theory]
-    [InlineData("Disenchant")]
-    [InlineData("Generous Gift")]
-    public async Task Resolution_AsksTheOwnerBeforeReturningAndBeforeTheNextInstruction(string removal)
+    [InlineData("Disenchant", false)]
+    [InlineData("Disenchant", true)]
+    [InlineData("Generous Gift", false)]
+    public async Task Resolution_AsksTheOwnerBeforeReturningAndBeforeTheNextInstruction(string removal, bool concedeDuringChoice)
     {
         var table = LiveTable.Create(
             new Seat(Hand: ["Banishing Light"], Battlefield: ["Plains", "Plains", "Plains"]),
@@ -33,6 +34,14 @@ public sealed class AwaitedDepartureReturnsInAGameTests
 
         table.PreferTargets.Add(engineer.InstanceId);
         table.PreferNames.Add("Elephant");
+        Task? concession = null;
+        table.CancelPrompt = prompt =>
+        {
+            if (!concedeDuringChoice || concession is not null || prompt.PlayerId != table.Carol.Id
+                || prompt.ChoiceOptions?.Any(option => option.Label == "Elephant") != true) return false;
+            concession = table.Facade.ConcedeAsync(table.Facade.Seats[3].Id);
+            return true;
+        };
         table.ChoiceAnswer = prompt =>
         {
             if (prompt.ChoiceOptions?.FirstOrDefault(o => o.Label == "Elephant") is not { } option)
@@ -58,6 +67,13 @@ public sealed class AwaitedDepartureReturnsInAGameTests
             table.PreferTargets.Add(light.InstanceId);
             return LiveTable.Cast(spell);
         });
+
+        if (concedeDuringChoice)
+        {
+            concession.Should().NotBeNull();
+            await concession!.WaitAsync(HangGuard.Bound);
+            table.Facade.Seats[3].HasLost.Should().BeTrue();
+        }
 
         table.Problems.Should().BeEmpty();
         light.Zone.Should().Be(ZoneType.Graveyard);

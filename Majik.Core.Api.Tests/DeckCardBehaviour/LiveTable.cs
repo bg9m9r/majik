@@ -68,6 +68,7 @@ public sealed class LiveTable
     /// <summary>Asked first at a choice prompt; a command answers it, null
     /// leaves the default answer.</summary>
     public Func<PromptDto, GameCommand?>? ChoiceAnswer { get; set; }
+    public Func<PromptDto, bool>? CancelPrompt { get; set; }
 
     /// <summary>#3795 — answers a reveal-and-choose prompt before the default
     /// (the first eligible card); null falls through.</summary>
@@ -386,6 +387,7 @@ public sealed class LiveTable
             {
                 lock (Prompts) Prompts.Add(p);
                 Observe?.Invoke(p);
+                if (CancelPrompt?.Invoke(p) == true) return;
                 var answer = Answer(p, alice, bob);
                 if (answer is not null && await TrySubmitAsync(p, answer)) return;
                 if (answer is not null)
