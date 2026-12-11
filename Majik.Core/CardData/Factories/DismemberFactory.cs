@@ -20,24 +20,15 @@ namespace Majik.Core.CardData.Factories;
 ///    Target creature gets -5/-5 until end of turn."
 ///
 /// ## Implemented (v1)
-/// - Instant card with printed mana cost {1}{B}{B} (the mana-only pips of the
-///   two phyrexian {B/P} symbols). CR 107.4f — each phyrexian pip may be paid
-///   with {B} OR 2 life. Two phyrexian pips = 4 life total via the
-///   all-life alternative (CR 118.8).
-/// - Phyrexian alt cost (both pips paid as life): AlternativeManaCost = {1},
-///   LifeCost = 4. Exposed via <see cref="PhyrexianAlternativeCost"/>.
+/// - Instant card with printed mana cost {1}{B/P}{B/P}.
+/// - Phyrexian mana (CR 107.4f): each {B/P} is paid with its colour or 2 life, the
+///   player's choice as for any cost.
 /// - Structural Phyrexian mana marker via <see cref="KeywordAbility"/>("Phyrexian").
 /// - <see cref="BuildDefinition"/> wires the resolve effect:
 ///   1..1 "target creature" TargetRequest. On resolve: register a
 ///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(-5, -5) on the target creature's
 ///   <see cref="Creature.ActiveEffects"/> (CR 514.2 — "until end of turn").
 ///   CR 608.2b: target not on battlefield → no-op.
-///
-/// ## Deferred (v1 gaps)
-/// - Per-pip selectivity (pay one pip as mana, one as life for {1}{B}{B/P}
-///   intermediate cost) — <see cref="PhyrexianManaAlternativeCost"/> only
-///   models "pay every phyrexian pip as life". The caller decides which
-///   path to use.
 /// </summary>
 [CardName("Dismember")]
 public static class DismemberFactory
@@ -47,8 +38,7 @@ public static class DismemberFactory
     /// <summary>
     /// The printed mana cost, Phyrexian pips kept (CR 107.4f): each is paid with
     /// mana of its colour or 2 life when the spell is cast (ManaPaymentResolver,
-    /// #3885). <see cref="PhyrexianAlternativeCost"/> is the all-life payment
-    /// as a separate cost, used only by unit tests.
+    /// #3885).
     /// </summary>
     public const string PrintedManaCost = "{1}{B/P}{B/P}";
 
@@ -61,17 +51,6 @@ public static class DismemberFactory
 
     public static Instant Create(Player owner) =>
         (Instant)CardDefRuntime.Build(Define(), owner);
-
-    /// <summary>
-    /// Returns a <see cref="PhyrexianManaAlternativeCost"/> for the two
-    /// {B/P} pips: AlternativeManaCost = {1} (non-phyrexian portion after
-    /// stripping both phyrexian pips), LifeCost = 4 (2 per pip).
-    ///
-    /// Callers that want the 4-life all-phyrexian cast supply this as
-    /// <c>alternativeCost</c> to SpellCastFlow.CastAsync.
-    /// </summary>
-    public static PhyrexianManaAlternativeCost PhyrexianAlternativeCost()
-        => PhyrexianManaAlternativeCost.ForPrintedCost(ManaCost.Parse("{1}{B/P}{B/P}"));
 
     /// <summary>
     /// Build the "target creature gets -5/-5 until end of turn" SpellDefinition.

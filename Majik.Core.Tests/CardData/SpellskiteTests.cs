@@ -67,37 +67,26 @@ public class SpellskiteTests
     }
 
     [Fact]
-    public void Spellskite_HasTwoActivatedAbilities_OneManaOneLife()
+    public void Spellskite_HasOneActivatedAbility_WithAPhyrexianCost()
     {
         var skite = SpellskiteFactory.Create(_alice);
-        var abilities = skite.Abilities.OfType<ActivatedAbility>().ToList();
 
-        abilities.Should().HaveCount(2);
+        var ability = skite.Abilities.OfType<ActivatedAbility>().Should().ContainSingle().Subject;
 
-        // Both target a single spell/ability.
-        abilities.Should().OnlyContain(a => a.TargetRequests.Count == 1
-                                            && a.TargetRequests[0].MinTargets == 1
-                                            && a.TargetRequests[0].MaxTargets == 1);
-
-        // One has {U} mana cost.
-        abilities.Should().ContainSingle(a => a.Costs.OfType<ManaCostCost>()
-            .Any(c => c.Description.Contains("U")));
-
-        // One has pay-2-life additional cost.
-        abilities.Should().ContainSingle(a => a.Costs.OfType<AdditionalCost>()
-            .Any(c => c.CostType == AdditionalCostType.PayLife
-                      && c.Description.Contains("2")));
+        ability.TargetRequests.Should().ContainSingle();
+        ability.Costs.Should().ContainSingle().Which.Should().BeOfType<ManaCostCost>()
+            .Which.Cost.PhyrexianPips.Should().Equal(Majik.Core.ValueObjects.ManaColor.Blue);
     }
 
     // -----------------------------------------------------------------------
-    // Redirect: pay {U}
+    // Redirect
     // -----------------------------------------------------------------------
 
     [Fact]
-    public void Activate_PayU_Redirects_LightningBolt_ToSpellskite()
+    public void Activate_Redirects_LightningBolt_ToSpellskite()
     {
         // Alice controls Spellskite. Bob casts Lightning Bolt targeting
-        // Alice's other creature. Alice activates Spellskite's {U} ability
+        // Alice's other creature. Alice activates Spellskite's ability
         // and redirects the Bolt onto Spellskite.
         var skite = SpellskiteFactory.Create(_alice);
         _alice.Zones.Battlefield.AddCard(skite);
@@ -118,7 +107,7 @@ public class SpellskiteTests
         boltSpell.ChosenTargets.Add(originalTarget);
 
         var manaAbility = skite.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.OfType<ManaCostCost>().Any());
+            .Single();
 
         manaAbility.SetChosenTargets(new IReadOnlyList<object>[]
         {
@@ -129,47 +118,6 @@ public class SpellskiteTests
         boltSpell.ChosenTargets.Should().HaveCount(1);
         boltSpell.ChosenTargets[0].Should().BeSameAs(skite,
             "Spellskite's redirect should rewrite the Bolt's chosen target to Spellskite");
-    }
-
-    // -----------------------------------------------------------------------
-    // Redirect: pay 2 life
-    // -----------------------------------------------------------------------
-
-    [Fact]
-    public void Activate_Pay2Life_Redirects_LightningBolt_ToSpellskite()
-    {
-        var skite = SpellskiteFactory.Create(_alice);
-        _alice.Zones.Battlefield.AddCard(skite);
-        skite.SetZone(ZoneType.Battlefield);
-
-        var originalTarget = new Creature("Grizzly Bears", "{1}{G}", 2, 2);
-        originalTarget.SetOwner(_alice);
-        originalTarget.SetController(_alice);
-        _alice.Zones.Battlefield.AddCard(originalTarget);
-        originalTarget.SetZone(ZoneType.Battlefield);
-
-        var bolt = new Instant("Lightning Bolt", "{R}");
-        bolt.SetOwner(_bob);
-        bolt.SetZone(ZoneType.Stack);
-        var boltSpell = new Spell(
-            bolt, _bob,
-            effects: new[] { new Effect("dmg", () => originalTarget.TakeDamage(3)) });
-        boltSpell.ChosenTargets.Add(originalTarget);
-
-        var lifeAbility = skite.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.OfType<AdditionalCost>()
-                .Any(c => c.CostType == AdditionalCostType.PayLife));
-
-        lifeAbility.SetChosenTargets(new IReadOnlyList<object>[]
-        {
-            new object[] { boltSpell },
-        });
-        lifeAbility.Resolve();
-
-        // Same redirect semantics — the 2-life path is observationally
-        // equivalent to the {U} path on the redirect effect itself.
-        boltSpell.ChosenTargets.Should().HaveCount(1);
-        boltSpell.ChosenTargets[0].Should().BeSameAs(skite);
     }
 
     // -----------------------------------------------------------------------
@@ -207,7 +155,7 @@ public class SpellskiteTests
         spell.ChosenTargets.Add(creatureB);
 
         var manaAbility = skite.Abilities.OfType<ActivatedAbility>()
-            .Single(a => a.Costs.OfType<ManaCostCost>().Any());
+            .Single();
 
         manaAbility.SetChosenTargets(new IReadOnlyList<object>[]
         {

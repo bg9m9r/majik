@@ -26,6 +26,10 @@
         "string"
       ]
     },
+    "snow": {
+      "default": false,
+      "type": "boolean"
+    },
     "sourceId": {
       "format": "uuid",
       "type": [

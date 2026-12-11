@@ -52,7 +52,7 @@ public sealed class DelveAlternativeCost : IPaysPartOfTotalCost
 
     /// <summary>CR 702.66a — each exiled card pays for {1} of the total.</summary>
     public ManaCost PayPartOf(ManaCost total) =>
-        total.WithGeneric(total.Generic - Math.Min(Chosen.Count, total.Generic));
+        total.WithGeneric(total.Generic - Math.Min(Chosen.Count, total.PlainGeneric));
 
     public DelveAlternativeCost(ManaCost printedCost, IReadOnlyList<ICard> chosen)
     {
@@ -63,7 +63,7 @@ public sealed class DelveAlternativeCost : IPaysPartOfTotalCost
         Chosen = chosen.ToList();
 
         // CR 702.66 — only generic pips reduce; colored portion is preserved.
-        var reduction = Math.Min(Chosen.Count, printedCost.Generic);
+        var reduction = Math.Min(Chosen.Count, printedCost.PlainGeneric);
         AlternativeManaCost = printedCost.WithGeneric(printedCost.Generic - reduction);
     }
 
@@ -80,7 +80,7 @@ public sealed class DelveAlternativeCost : IPaysPartOfTotalCost
         if (!ReferenceEquals(card.Owner, caster)) return false;
 
         // Don't allow more delve cards than the spell has generic pips.
-        if (Chosen.Count > PrintedCost.Generic) return false;
+        if (Chosen.Count > PrintedCost.PlainGeneric) return false;
 
         var seen = new HashSet<ICard>(ReferenceEqualityComparer.Instance);
         foreach (var c in Chosen)

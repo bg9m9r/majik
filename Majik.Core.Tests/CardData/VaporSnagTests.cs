@@ -28,7 +28,6 @@ namespace Majik.Core.Tests.CardData;
 /// - Vapor Snag: target not on battlefield at resolution → no-op, no life loss.
 /// - Gut Shot: card shape, NamedCardFactory dispatch.
 /// - Gut Shot: deals 1 damage to a creature target.
-/// - Gut Shot: PhyrexianAlternativeCost parses {R/P} as 2-life alt cost.
 /// - Dismember: card shape, NamedCardFactory dispatch.
 /// - Dismember: target creature gets -5/-5 until end of turn.
 /// - Dismember: -5/-5 expires at end of turn.
@@ -184,17 +183,6 @@ public class VaporSnagTests
         card.Name.Should().Be("Gut Shot");
     }
 
-    [Fact]
-    public void GutShot_PhyrexianAlternativeCost_TwoLifeZeroMana()
-    {
-        var alt = GutShotFactory.PhyrexianAlternativeCost();
-
-        alt.LifeCost.Should().Be(2,
-            because: "{R/P} has one phyrexian pip = 2 life");
-        alt.AlternativeManaCost.Should().Be(ManaCost.Zero,
-            because: "{R/P} has no non-phyrexian component after stripping the pip");
-    }
-
     // ── Gut Shot resolve effect ───────────────────────────────────────────────
 
     [Fact]
@@ -253,17 +241,6 @@ public class VaporSnagTests
 
         card.Should().BeOfType<Instant>();
         card.Name.Should().Be("Dismember");
-    }
-
-    [Fact]
-    public void Dismember_PhyrexianAlternativeCost_FourLifeOneMana()
-    {
-        var alt = DismemberFactory.PhyrexianAlternativeCost();
-
-        alt.LifeCost.Should().Be(4,
-            because: "{1}{B/P}{B/P} has two phyrexian pips = 4 life total");
-        alt.AlternativeManaCost.TotalValue.Should().Be(1,
-            because: "after stripping both phyrexian pips, the remainder is {1}");
     }
 
     // ── Dismember resolve effect ──────────────────────────────────────────────

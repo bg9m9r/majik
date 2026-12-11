@@ -47,6 +47,14 @@ internal sealed class ProjectedManaAbility(IManaAbility ability, ManaBundle bund
     public object Source => Ability.Source;
     public Players.Player Controller => Ability.Controller;
     public ManaCost ManaGenerated { get; } = bundle.Output(spend);
+    private ManaCounts? _counts;
+
+    /// <summary>The mana <paramref name="ability"/> offers the payment search,
+    /// with which of it is snow mana (CR 107.4h).</summary>
+    internal static ManaCounts CountsOf(IManaAbility ability) => ability is ProjectedManaAbility projected
+        ? projected._counts ??= projected.Bundle.Counts(projected.Spend)
+        : ManaCounts.Of(ability.ManaGenerated, ManaUnit.IsSnowSource(ability));
+    private ManaSpendContext? Spend => spend;
     public bool TapsAsCost => Ability.TapsAsCost;
     public bool HasAdditionalCost => Ability.HasAdditionalCost;
     public bool CostSacrificesOrDiscards => Ability.CostSacrificesOrDiscards;

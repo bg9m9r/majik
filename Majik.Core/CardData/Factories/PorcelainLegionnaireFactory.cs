@@ -25,8 +25,7 @@ namespace Majik.Core.CardData.Factories;
 ///   (CR 301.1 / 302.1 — same multi-type seam as Walking Ballista).
 /// - <b>Phyrexian-mana pip (CR 107.4f / 118.8)</b>: the {W/P} pip in the
 ///   printed cost is parsed by <see cref="Majik.Core.ValueObjects.ManaCost"/>
-///   into a phyrexian pip (payable with {W} or 2 life via
-///   <see cref="Majik.Core.Costs.PhyrexianManaAlternativeCost"/>). The
+///   into a phyrexian pip (payable with {W} or 2 life). The
 ///   parenthetical in the oracle text is reminder text only — it shapes no
 ///   additional ability.
 /// - <b>First strike (CR 702.7)</b>: a <see cref="KeywordAbility"/> marker.

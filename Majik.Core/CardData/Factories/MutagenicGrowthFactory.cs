@@ -20,26 +20,14 @@ namespace Majik.Core.CardData.Factories;
 ///    Target creature gets +2/+2 until end of turn."
 ///
 /// ## Implemented (v1)
-/// - Instant card with printed mana cost {G} (the mana-only pip of the
-///   phyrexian symbol). CR 107.4f — phyrexian mana symbols may be paid
-///   with the listed colour OR 2 life (CR 118.8).
-/// - Phyrexian 2-life alternative modelled via
-///   <see cref="PhyrexianAlternativeCost"/> (same shape as
-///   <see cref="GutShotFactory"/> / <see cref="SurgicalExtractionFactory"/>):
-///   main cost = {G}; alt cost = {0} mana + 2 life. The <c>{G/P}</c>
-///   shape is preserved as a structural marker via
-///   <see cref="KeywordAbility"/>("Phyrexian") for any future
-///   per-pip-choice dispatcher.
+/// - Instant card with printed mana cost {G/P}, and a "Phyrexian" marker.
+/// - Phyrexian mana (CR 107.4f): each {G/P} is paid with its colour or 2 life, the
+///   player's choice as for any cost.
 /// - <see cref="BuildDefinition"/> wires the resolve effect:
 ///   1..1 "target creature" TargetRequest. On resolve: register a
 ///   <see cref="Majik.Core.Effects.PtEffects.PumpUntilEndOfTurn"/>(+2, +2) on the target
 ///   creature's <see cref="Creature.ActiveEffects"/> (CR 514.2 —
 ///   "until end of turn"). CR 608.2b: target not on battlefield → no-op.
-///
-/// ## Deferred (v1 gaps)
-/// - Bot-side probe / heuristics for choosing between mana and life
-///   payment — caller passes the alternative cost explicitly.
-/// - Per-pip selectivity (not applicable here — single pip).
 /// </summary>
 [CardName("Mutagenic Growth")]
 public static class MutagenicGrowthFactory
@@ -49,8 +37,7 @@ public static class MutagenicGrowthFactory
     /// <summary>
     /// The printed mana cost, Phyrexian pips kept (CR 107.4f): each is paid with
     /// mana of its colour or 2 life when the spell is cast (ManaPaymentResolver,
-    /// #3885). <see cref="PhyrexianAlternativeCost"/> is the all-life payment
-    /// as a separate cost, used only by unit tests.
+    /// #3885).
     /// </summary>
     public const string PrintedManaCost = "{G/P}";
 
@@ -63,18 +50,6 @@ public static class MutagenicGrowthFactory
 
     public static Instant Create(Player owner) =>
         (Instant)CardDefRuntime.Build(Define(), owner);
-
-    /// <summary>
-    /// Returns a <see cref="PhyrexianManaAlternativeCost"/> for the {G/P}
-    /// pip: AlternativeManaCost = Zero (no non-phyrexian portion after
-    /// stripping the single phyrexian pip), LifeCost = 2.
-    ///
-    /// Callers that want the 2-life cast supply this as
-    /// <c>alternativeCost</c> to SpellCastFlow.CastAsync (mirrors
-    /// <see cref="GutShotFactory.PhyrexianAlternativeCost"/>).
-    /// </summary>
-    public static PhyrexianManaAlternativeCost PhyrexianAlternativeCost()
-        => PhyrexianManaAlternativeCost.ForPrintedCost(ManaCost.Parse("{G/P}"));
 
     /// <summary>
     /// Build the "target creature gets +2/+2 until end of turn" SpellDefinition.

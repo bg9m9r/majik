@@ -629,6 +629,9 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         bool Produces(Permanent p, Func<ManaCost, int> selector)
             => ActivatableManaAbilities(p, spend).Any(a => selector(a.ManaGenerated) > 0);
 
+        // CR 107.4h — with {S} to pay, snow sources are kept for it.
+        var forPips = cost.Snow == 0 ? pool : pool.OrderBy(p => Majik.Core.Mana.ManaUnit.IsSnowSource(p)).ToList();
+
         var quotas = new (Func<ManaCost, int> selector, int needed)[]
         {
             (m => m.White, cost.White),
@@ -646,15 +649,22 @@ public sealed class HeuristicBotAgent : IPlayerAgent
         {
             for (var i = 0; i < needed; i++)
             {
-                var src = pool.FirstOrDefault(p => !used.Contains(p) && Produces(p, selector));
+                var src = forPips.FirstOrDefault(p => !used.Contains(p) && Produces(p, selector));
                 if (src == null) return null;
                 used.Add(src);
                 picked.Add(src);
             }
         }
-        for (var i = 0; i < cost.Generic - cost.Colorless; i++)
+        for (var i = 0; i < cost.Snow; i++)
         {
-            var src = pool.FirstOrDefault(p => !used.Contains(p));
+            var src = pool.FirstOrDefault(p => !used.Contains(p) && Majik.Core.Mana.ManaUnit.IsSnowSource(p));
+            if (src == null) return null;
+            used.Add(src);
+            picked.Add(src);
+        }
+        for (var i = 0; i < cost.PlainGeneric; i++)
+        {
+            var src = forPips.FirstOrDefault(p => !used.Contains(p));
             if (src == null) return null;
             used.Add(src);
             picked.Add(src);

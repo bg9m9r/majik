@@ -24,14 +24,10 @@ namespace Majik.Core.Tests.CardData;
 ///   * Card shape (Instant + black + cost) + NamedCardFactory dispatch.
 ///   * Cast paying {B}: exiles all copies of the chosen card name from the
 ///     target's owner's graveyard, hand, and library; library is shuffled.
-///   * Cast paying 2 life via PhyrexianManaAlternativeCost: same effect,
-///     controller's life -2.
 ///   * Targeting a basic land card → cast aborted at EffectFactory time
 ///     (CR 601.2c illegal-target).
 ///   * Cast with only one matching copy → only that copy exiled (no false
 ///     positives across other names).
-///   * PhyrexianManaAlternativeCost: parses {B/P} as 2-life alt cost with
-///     zero remaining mana.
 /// </summary>
 public class SurgicalExtractionTests
 {
@@ -69,16 +65,6 @@ public class SurgicalExtractionTests
 
         dispatched.Should().BeOfType<Instant>();
         dispatched.Name.Should().Be("Surgical Extraction");
-    }
-
-    [Fact]
-    public void PhyrexianAlternativeCost_ParsesBPipAsTwoLifeZeroMana()
-    {
-        var alt = SurgicalExtractionFactory.PhyrexianAlternativeCost();
-
-        alt.LifeCost.Should().Be(2, because: "{B/P} contributes one phyrexian pip = 2 life");
-        alt.AlternativeManaCost.Should().Be(ManaCost.Zero,
-            because: "Surgical Extraction has no non-phyrexian mana component");
     }
 
     [Fact]
@@ -139,44 +125,6 @@ public class SurgicalExtractionTests
             because: "Counterspell shares no name with Lightning Bolt");
         _alice.LifeTotal.Should().Be(startingLife,
             because: "Surgical Extraction was cast paying mana, not life");
-    }
-
-    [Fact]
-    public async Task CastPayingTwoLife_ExilesCopies_AndCharges2Life()
-    {
-        var sx = SurgicalExtractionFactory.Create(_alice);
-        sx.SetZone(ZoneType.Hand);
-        _alice.Zones.Hand.AddCard(sx);
-
-        var graveBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
-        graveBolt.SetZone(ZoneType.Graveyard);
-        _bob.Zones.Graveyard.AddCard(graveBolt);
-
-        var libBolt = new Instant("Lightning Bolt", "{R}") { Owner = _bob, Controller = _bob };
-        libBolt.SetZone(ZoneType.Library);
-        _bob.Zones.Library.AddCard(libBolt);
-
-        var startingLife = _alice.LifeTotal;
-        var phyrexian = SurgicalExtractionFactory.PhyrexianAlternativeCost();
-
-        var agent = new ScriptedAgent();
-        agent.QueueTargets(new[] { (object)graveBolt });
-        agent.QueueMana(PaymentAnswer.Proposed);
-        var ctx = new GameContext(_alice, new[] { _alice, _bob }, _alice, 1, StepStateType.PreCombatMain, _stack);
-
-        var graveyardCards = new ICard[] { graveBolt };
-        await _flow.CastAsync(
-            _alice, sx,
-            SurgicalExtractionFactory.BuildDefinition(graveyardCards),
-            agent, ctx,
-            alternativeCost: phyrexian);
-
-        _resolver.ResolveTop(_stack);
-
-        graveBolt.Zone.Should().Be(ZoneType.Exile);
-        libBolt.Zone.Should().Be(ZoneType.Exile);
-        _alice.LifeTotal.Should().Be(startingLife - 2,
-            because: "phyrexian alt cost charges 2 life per {B/P} pip");
     }
 
     [Fact]

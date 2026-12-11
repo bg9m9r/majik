@@ -31,8 +31,6 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///     marker; Frogmite-shape reduction at 0 / 2 / 3+ artifacts (floor
 ///     at zero).
 ///   - Flying + Lifelink + Phyrexian keyword markers attached.
-///   - PhyrexianAlternativeCost: AlternativeManaCost = {1}, LifeCost = 2;
-///     OnResolved drains 2 life from the caster.
 /// </summary>
 [Trait("Color", "B")]
 public class VaultSkirgeFactoryTests
@@ -155,38 +153,4 @@ public class VaultSkirgeFactoryTests
     // -------------------------------------------------------------------------
     // Phyrexian alternative cost (CR 107.4f / CR 118.8)
     // -------------------------------------------------------------------------
-
-    [Fact]
-    public void PhyrexianAlternativeCost_ReturnsOneGenericPlusTwoLife()
-    {
-        var alt = VaultSkirgeFactory.PhyrexianAlternativeCost();
-
-        alt.AlternativeManaCost.Generic.Should().Be(1,
-            "the {B/P} pip is stripped; the {1} generic remains as mana cost");
-        alt.AlternativeManaCost.Black.Should().Be(0,
-            "the {B/P} pip becomes the life payment — no Black remains");
-        alt.LifeCost.Should().Be(2,
-            "one phyrexian pip → 2 life (CR 118.8)");
-    }
-
-    [Fact]
-    public void PhyrexianAlternativeCost_CanCastFor_TrueWhenCasterHasEnoughLife()
-    {
-        var alt = VaultSkirgeFactory.PhyrexianAlternativeCost();
-        var skirge = VaultSkirgeFactory.Create(_alice);
-
-        alt.CanCastFor(skirge, _alice).Should().BeTrue(
-            "Alice has 20 life >> 2 life requirement");
-    }
-
-    [Fact]
-    public void PhyrexianAlternativeCost_PayAtCast_DrainsTwoLifeFromCaster()
-    {
-        var alt = VaultSkirgeFactory.PhyrexianAlternativeCost();
-        var skirge = VaultSkirgeFactory.Create(_alice);
-
-        alt.PayAtCast(skirge, _alice);
-
-        _alice.LifeTotal.Should().Be(18, "20 - 2 life (one phyrexian pip)");
-    }
 }

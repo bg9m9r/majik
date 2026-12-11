@@ -68,20 +68,39 @@ public readonly struct ManaPool : IEquatable<ManaPool>
     public ManaCounts CountsFor(ManaSpendContext spend)
     {
         int w = 0, u = 0, b = 0, r = 0, g = 0, c = 0;
+        var snow = false;
         foreach (var unit in Units)
         {
             if (!unit.CanSpendOn(spend)) continue;
             Tally(unit.Color, ref w, ref u, ref b, ref r, ref g, ref c);
+            snow |= unit.Snow;
         }
-        return new ManaCounts(w, u, b, r, g, c);
+        var counts = new ManaCounts(w, u, b, r, g, c);
+        return snow ? WithSnowOf(counts, Units.Where(unit => unit.CanSpendOn(spend))) : counts;
     }
 
     /// <summary>The mana in <paramref name="units"/> by type.</summary>
     public static ManaCounts CountOf(IEnumerable<ManaUnit> units)
     {
         int w = 0, u = 0, b = 0, r = 0, g = 0, c = 0;
-        foreach (var unit in units) Tally(unit.Color, ref w, ref u, ref b, ref r, ref g, ref c);
-        return new ManaCounts(w, u, b, r, g, c);
+        List<ManaUnit>? snow = null;
+        foreach (var unit in units)
+        {
+            Tally(unit.Color, ref w, ref u, ref b, ref r, ref g, ref c);
+            if (unit.Snow) (snow ??= []).Add(unit);
+        }
+        var counts = new ManaCounts(w, u, b, r, g, c);
+        return snow is null ? counts : WithSnowOf(counts, snow);
+    }
+
+    // CR 107.4h — marks which of the counted mana is snow mana.
+    private static ManaCounts WithSnowOf(ManaCounts counts, IEnumerable<ManaUnit> units)
+    {
+        foreach (var unit in units)
+        {
+            if (unit.Snow) counts = counts.WithSnow(unit.Color, counts.Snow(unit.Color) + 1);
+        }
+        return counts;
     }
 
     private static void Tally(ManaColor color, ref int w, ref int u, ref int b, ref int r, ref int g, ref int c)

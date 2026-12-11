@@ -217,7 +217,13 @@ public sealed record RecordedActivation(Guid SourceId, int Incarnation, int Abil
 
 /// <summary>A unit of a recorded plan: its type, the object that made it,
 /// whether it carries a restriction or a rider, and the symbol it pays.</summary>
-public sealed record RecordedUnit(string Mana, Guid SourceId, int Incarnation, bool Restricted, bool Rider, string Pays);
+public sealed record RecordedUnit(string Mana, Guid SourceId, int Incarnation, bool Restricted, bool Rider, string Pays)
+{
+    /// <summary>A snow source made it (CR 107.4h). A log written before this
+    /// was recorded leaves it false.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Snow { get; init; }
+}
 
 public sealed record AttackerPair(Guid AttackerId, RefTag Defender);
 

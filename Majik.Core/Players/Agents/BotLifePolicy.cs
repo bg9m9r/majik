@@ -32,8 +32,26 @@ public static class BotLifePolicy
     /// (<see cref="PhyrexianLifeNeeded"/>, #3885), so a cast the payment
     /// would refuse is never chosen.</summary>
     public static bool Refuses(PriorityAction action, Player self, IEnumerable<Player>? allPlayers = null) =>
-        Rules.LifePayment.IsLethal(self, LifePaidBy(action)
-            + (action is PriorityAction.CastSpell c ? PhyrexianLifeNeeded(c, self, allPlayers) : 0));
+        Rules.LifePayment.IsLethal(self, LifePaidBy(action) + action switch
+        {
+            PriorityAction.CastSpell c => PhyrexianLifeNeeded(c, self, allPlayers),
+            PriorityAction.ActivateAbility a => PhyrexianLifeNeeded(a, self),
+            _ => 0,
+        });
+
+    /// <summary><see cref="PhyrexianLifeNeeded(PriorityAction.CastSpell, Player, IEnumerable{Player}?)"/>
+    /// for an activation cost (CR 107.4f, 602.2b).</summary>
+    public static int PhyrexianLifeNeeded(PriorityAction.ActivateAbility activation, Player self)
+    {
+        ArgumentNullException.ThrowIfNull(activation);
+        ArgumentNullException.ThrowIfNull(self);
+        var costs = activation.Ability.Costs;
+        if (!costs.Any(c => c is ManaCostCost mana && mana.Cost.PhyrexianPips.Count > 0)) return 0;
+        var source = activation.Ability.Source as Cards.ICard;
+        var spend = Mana.ManaSpendContext.ForAbilityCost(source);
+        var total = Payments.TotalCost.Of(costs, self, spend).Mana;
+        return LifeForPips(total, spend, self, Payments.TotalCost.SourceSpentBy(costs, source));
+    }
 
     /// <summary>
     /// CR 107.4f, 601.2f-h — the least life the payment of <paramref name="cast"/>'s
@@ -57,13 +75,17 @@ public static class BotLifePolicy
             return 0;
         }
         if (total.PhyrexianPips.Count == 0) return 0;
-        var spend = Mana.ManaSpendContext.ForProspectiveCast(cast.Card, self);
+        return LifeForPips(total, Mana.ManaSpendContext.ForProspectiveCast(cast.Card, self), self, cast.Card);
+    }
+
+    private static int LifeForPips(ValueObjects.ManaCost total, Mana.ManaSpendContext spend, Player self, Cards.ICard? exclude)
+    {
         var pool = self.SpendablePool(spend);
         var resolver = new Payments.PaymentContext(self, Effects.ContinuousEffectsServiceProvider.Get(self)).Search;
         foreach (var split in total.PhyrexianSplits().OrderBy(x => x.Count))
         {
             var rest = total.PayPhyrexian(split);
-            if (pool.CanPay(rest) || resolver.TryAutoSelectSources(self, rest, out _, exclude: cast.Card, spend))
+            if (pool.CanPay(rest) || resolver.TryAutoSelectSources(self, rest, out _, exclude, spend))
                 return 2 * split.Count;
         }
         return 0;
@@ -84,7 +106,6 @@ public static class BotLifePolicy
 
     private static int AlternativeLife(PriorityAction.CastSpell c) => c.AlternativeCost switch
     {
-        PhyrexianManaAlternativeCost p => p.LifeCost,
         PayLifeIfControlSwampAlternativeCost s => s.LifeAmount,
         PrintedAlternativeCost printed => printed.Spec.Life,
         PayLifeEqualToManaValueAlternativeCost => PayLifeEqualToManaValueAlternativeCost.LifeAmountFor(c.Card),

@@ -254,7 +254,7 @@ public static class Payment
 
     /// <summary>
     /// CR 601.2g, 602.2b — how a cost that is no spell's is paid: from the
-    /// floating mana when it pays (no prompt), else the player's answer to the
+    /// floating mana when it pays and it has no Phyrexian symbol (no prompt), else the player's answer to the
     /// payment prompt, naming <paramref name="source"/>. Nothing is paid here.
     /// Null when the player cancelled. When a part of the cost or the mana
     /// cannot be paid at all there is no prompt with no answer: the plan
@@ -265,7 +265,10 @@ public static class Payment
     {
         ArgumentNullException.ThrowIfNull(cost);
         ArgumentNullException.ThrowIfNull(context);
-        if (UnpayablePart(cost, context.Payer) is not null || context.Payer.SpendablePool(cost.Spend).CanPay(cost.Match.ForPaymentBy(context.Payer)))
+        // CR 107.4f, 601.2b, 602.2b — a Phyrexian symbol is announced, as mana
+        // or 2 life: the player is asked even when the floating mana pays it.
+        if (UnpayablePart(cost, context.Payer) is not null || cost.ManaToPay.PhyrexianPips.Count == 0
+            && context.Payer.SpendablePool(cost.Spend).CanPay(cost.Match.ForPaymentBy(context.Payer)))
             return PlanWith(cost, context, []);
         var request = new PaymentRequest(cost, context, source);
         // A source the engine does not propose (one whose cost sacrifices,
@@ -589,7 +592,7 @@ public static class Payment
             if (!assignment.Unit.CanSpendOn(cost.Spend))
                 return new(ManaPaymentProblemKind.RestrictedMana, named,
                     $"Mana that can be spent only {assignment.Unit.Restriction?.Description ?? "another way"} cannot pay for {cost.What} (CR 106.6).");
-            if (!assignment.Pays.IsPaidBy(assignment.Unit.Color)) return DoNotPay();
+            if (!assignment.Pays.IsPaidBy(assignment.Unit)) return DoNotPay();
         }
 
         // CR 107.4e — the symbols paid are one way to pay the cost's.
@@ -682,27 +685,32 @@ public static class Payment
         var have = ManaPool.CountOf(units);
         foreach (var plain in match.HybridResolutions())
         {
-            if (units.Count != plain.TotalValue) continue;
+            if (units.Count != plain.TotalValue || !have.CanPay(plain)) continue;
             var need = new Dictionary<ManaColor, int>
             {
                 [ManaColor.White] = plain.White, [ManaColor.Blue] = plain.Blue, [ManaColor.Black] = plain.Black,
                 [ManaColor.Red] = plain.Red, [ManaColor.Green] = plain.Green, [ManaColor.Colorless] = plain.Colorless,
             };
-            if (need.Any(n => have[n.Key] < n.Value)) continue;
-            var assignments = ImmutableArray.CreateBuilder<UnitAssignment>(units.Count);
-            foreach (var unit in units)
+            var pays = new CostSymbol?[units.Count];
+            // Coloured and {C} symbols take mana that is not snow mana first,
+            // which leaves the snow mana for {S} (CR 107.4h).
+            foreach (var snow in new[] { false, true })
             {
-                if (need[unit.Color] > 0)
+                for (var i = 0; i < units.Count; i++)
                 {
-                    need[unit.Color]--;
-                    assignments.Add(new UnitAssignment(unit, CostSymbol.Of(unit.Color)));
-                }
-                else
-                {
-                    assignments.Add(new UnitAssignment(unit, CostSymbol.Generic));
+                    if (units[i].Snow != snow || need[units[i].Color] == 0) continue;
+                    need[units[i].Color]--;
+                    pays[i] = CostSymbol.Of(units[i].Color);
                 }
             }
-            return assignments.ToImmutable();
+            var snowLeft = plain.Snow;
+            for (var i = 0; i < units.Count && snowLeft > 0; i++)
+            {
+                if (pays[i] is not null || !units[i].Snow) continue;
+                snowLeft--;
+                pays[i] = CostSymbol.Snow;
+            }
+            return units.Select((unit, i) => new UnitAssignment(unit, pays[i] ?? CostSymbol.Generic)).ToImmutableArray();
         }
         return null;
     }
@@ -786,17 +794,18 @@ public static class Payment
     /// <summary>How many of each symbol: W, U, B, R, G, {C}, generic.</summary>
     private static int[] SymbolCounts(ManaCost plain) =>
     [
-        plain.White, plain.Blue, plain.Black, plain.Red, plain.Green, plain.Colorless, plain.Generic - plain.Colorless,
+        plain.White, plain.Blue, plain.Black, plain.Red, plain.Green, plain.Colorless, plain.PlainGeneric, plain.Snow,
     ];
 
     private static int[] SymbolCounts(IEnumerable<CostSymbol> symbols)
     {
-        var counts = new int[7];
+        var counts = new int[8];
         foreach (var symbol in symbols)
         {
             counts[symbol.Kind switch
             {
                 CostSymbolKind.Generic => 6,
+                CostSymbolKind.Snow => 7,
                 CostSymbolKind.Colorless => 5,
                 _ => symbol.Color switch
                 {

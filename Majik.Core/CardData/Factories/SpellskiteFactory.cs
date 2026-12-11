@@ -22,20 +22,10 @@ namespace Majik.Core.CardData.Factories;
 ///
 /// ## Implemented (v1)
 ///
-/// Two parallel <see cref="ActivatedAbility"/> instances are wired so the
-/// engine's existing cost primitives cover both legal payments without
-/// inventing a new "hybrid mana / life" cost shape on activated abilities
-/// (the existing <see cref="Majik.Core.Costs.PhyrexianManaAlternativeCost"/>
-/// only models the spell-level printed-cost case — Surgical Extraction
-/// shape — and isn't reachable from an <see cref="ActivatedAbility"/>'s
-/// cost list).
+/// One <see cref="ActivatedAbility"/> costing {U/P}: the payment asks whether
+/// {U} or 2 life pays it, as for any Phyrexian symbol.
 ///
-/// - <b>Pay {U}</b>: <see cref="ManaCostCost"/>("{U}") + the single
-///   <see cref="TargetRequest"/> for the spell/ability to redirect.
-/// - <b>Pay 2 life</b>: <see cref="AdditionalCost.PayLife"/>(2) + an
-///   identical <see cref="TargetRequest"/>.
-///
-/// Both abilities share the same redirect closure: when the chosen target
+/// When the chosen target
 /// is a <see cref="Spell"/> with exactly one entry in
 /// <see cref="Spell.ChosenTargets"/>, rewrite that entry to the Spellskite
 /// itself. Multi-target spells (ChosenTargets.Count != 1) are rejected at
@@ -59,12 +49,6 @@ namespace Majik.Core.CardData.Factories;
 ///   parallel to <see cref="Spell.ChosenTargets"/>. Same gap as the
 ///   Deflection / Imp's Mischief / Shunt / Swerve binding in
 ///   <see cref="Majik.Core.CardData.SpellTemplates.Templates.Bespoke.RedirectTemplate"/>.
-/// - <b>Hybrid pip on an activated ability</b>: a future
-///   <see cref="ICost"/> shape that models a single-pip hybrid choice
-///   ({U/P}, {2/W}, etc.) on <see cref="ActivatedAbility"/> would
-///   collapse the two parallel abilities into one. The current
-///   <see cref="Majik.Core.Costs.PhyrexianManaAlternativeCost"/> is
-///   wired only for spell-level alt-costs.
 /// </summary>
 [CardName("Spellskite")]
 public static class SpellskiteFactory
@@ -94,21 +78,7 @@ public static class SpellskiteFactory
         card.SetOwner(owner);
         card.SetController(owner);
 
-        // Pay {U} variant.
-        var manaAbility = BuildRedirectAbility(
-            card,
-            owner,
-            new ICost[] { new ManaCostCost("{U}") });
-        card.AddAbility(manaAbility);
-
-        // Pay 2 life variant. CR 118.8 — the phyrexian-pip 2-life
-        // alternative; see PhyrexianManaAlternativeCost for the
-        // spell-level analogue.
-        var lifeAbility = BuildRedirectAbility(
-            card,
-            owner,
-            new ICost[] { AdditionalCost.PayLife(2) });
-        card.AddAbility(lifeAbility);
+        card.AddAbility(BuildRedirectAbility(card, owner, new ICost[] { new ManaCostCost("{U/P}") }));
 
         return card;
     }

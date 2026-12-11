@@ -867,8 +867,11 @@ public class Player
         return Mana.ManaEventGraph.Commit(this, producer, orders[index], controller);
     }
 
+    /// <param name="snow">Whether a snow source made it (CR 107.4h); null:
+    /// read from <paramref name="source"/> as it is now.</param>
     internal IReadOnlyList<Mana.ManaUnit> DepositMana(ValueObjects.ManaCost mana, Cards.ObjectRef source,
-        Mana.ManaDuration lasts, Mana.SpendRestriction? restriction = null, Mana.ManaRider? rider = null)
+        Mana.ManaDuration lasts, Mana.SpendRestriction? restriction = null, Mana.ManaRider? rider = null,
+        bool? snow = null)
     {
         if (mana == null)
         {
@@ -880,7 +883,8 @@ public class Player
             throw new Domain.Exceptions.InvalidPlayerActionException("Cannot add mana after losing the game");
         }
 
-        var units = Mana.ManaUnit.Of(mana, source, lasts, restriction, rider);
+        var units = Mana.ManaUnit.Of(mana, source, lasts, restriction, rider,
+            snow ?? Mana.ManaUnit.IsSnowSource(Game?.TryGet(source)));
         _manaPool = _manaPool.Add(units);
         Game?.Services.Effects.PoolChanged();
         return units;

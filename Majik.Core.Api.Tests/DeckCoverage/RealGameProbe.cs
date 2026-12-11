@@ -682,14 +682,15 @@ public static class RealGameProbe
         var chosen = new List<(Guid, string)>();
         void Pick(char colour)
         {
-            var l = lands.FirstOrDefault(x => colour == '*' || Produces(x, colour));
+            var l = lands.FirstOrDefault(x => colour == '*'
+                || (colour == 'S' ? x.HasEffectiveSupertype(Majik.Core.Cards.Types.CardSupertype.Snow) : Produces(x, colour)));
             if (l is null) return;
             lands.Remove(l);
             chosen.Add((l.InstanceId, ColourOf(l)));
         }
-        foreach (var (n, c) in new[] { (cost.Colorless, 'C'), (cost.White, 'W'), (cost.Blue, 'U'), (cost.Black, 'B'), (cost.Red, 'R'), (cost.Green, 'G') })
+        foreach (var (n, c) in new[] { (cost.Colorless, 'C'), (cost.White, 'W'), (cost.Blue, 'U'), (cost.Black, 'B'), (cost.Red, 'R'), (cost.Green, 'G'), (cost.Snow, 'S') })
             for (var i = 0; i < n; i++) Pick(c);
-        for (var i = 0; i < cost.Generic - cost.Colorless + (cost.HasX ? 2 : 0); i++) Pick('*');
+        for (var i = 0; i < cost.PlainGeneric + (cost.HasX ? 2 : 0); i++) Pick('*');
         return chosen;
     }
 
