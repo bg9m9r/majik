@@ -50,9 +50,9 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
 
     private static readonly System.Text.RegularExpressions.Regex PowerWith = new(@"^with power (\d+) or (greater|less)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    /// <summary>The creature types by their plural, as the printed text pluralises them (CR 205.3m).</summary>
+    /// <summary>Permanent subtypes by their plural (CR 205.3).</summary>
     private static readonly System.Collections.Frozen.FrozenDictionary<string, CardSubtype> Plurals = Enum.GetValues<CardSubtype>()
-        .Where(Majik.Core.Effects.CreatureTypes.IsCreatureType)
+        .Where(IsPermanentSubtype)
         .GroupBy(Plural, StringComparer.Ordinal).Where(g => g.Count() == 1)
         .ToDictionary(g => g.Key, g => g.Single(), StringComparer.Ordinal)
         .ToFrozenDictionary(StringComparer.Ordinal);
@@ -62,6 +62,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         var name = type.ToString();
         return name switch
         {
+            "Equipment" => "Equipment",
             "Elf" => "Elves", "Wolf" => "Wolves", "Werewolf" => "Werewolves", "Dwarf" => "Dwarves", "Fungus" => "Fungi",
             _ when name.EndsWith('y') && !"aeiou".Contains(name[^2]) => name[..^1] + "ies",
             _ when name.EndsWith('x') || name.EndsWith("sh", StringComparison.Ordinal) || name.EndsWith("ch", StringComparison.Ordinal) => name + "es",
@@ -172,7 +173,8 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
     private static Words? Member(string[] words, ref int i, bool each)
     {
         if (i >= words.Length) return null;
-        var modifier = Modifier(words[i]);
+        var modifier = words[i] == "artifact" && (i + 1 == words.Length || words[i + 1] is "and" or "you" or "with" or "named")
+            ? null : Modifier(words[i]);
         if (modifier is not null) i++;
         if (i >= words.Length) return null;
 
@@ -193,6 +195,12 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
             return new Words(Creature & ObjectFilter.Is(single), modifier, false, false);
         }
 
+        if (CardTypeNamed(word, each) is { } cardType)
+        {
+            i++;
+            return new Words(ObjectFilter.Is(cardType), modifier, false, false);
+        }
+
         if (TypeNamed(word, each) is not { } first) return null;
         i++;
         var types = ObjectFilter.Is(first);
@@ -206,11 +214,23 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         return new Words(types, modifier, false, TypesByName: true);
     }
 
-    // A creature type by its name, and Equipment, the one other type a group here is named by (CR 205.3g).
+    private static CardType? CardTypeNamed(string word, bool each)
+    {
+        var singular = !each && word.EndsWith('s') ? word[..^1] : word;
+        return word == (each ? singular : singular + "s") && CardTypeWords.TryParse(singular, out var type)
+            && type is CardType.Artifact or CardType.Battle or CardType.Enchantment or CardType.Land or CardType.Planeswalker
+            && type.ToString().Equals(singular, StringComparison.OrdinalIgnoreCase)
+                ? type : null;
+    }
+
+    private static bool IsPermanentSubtype(CardSubtype type) =>
+        type is not (CardSubtype.Adventure or CardSubtype.Arcane or CardSubtype.Lesson or CardSubtype.Omen or CardSubtype.Trap);
+
+    // Subtype nouns keep the capital and name the subtype independently of card type (CR 205.3).
     private static CardSubtype? TypeNamed(string word, bool each)
     {
         if (!each) return Plurals.TryGetValue(word, out var plural) ? plural : null;
-        return SubtypeOf(word) is { } type && (type == CardSubtype.Equipment || Majik.Core.Effects.CreatureTypes.IsCreatureType(type))
+        return SubtypeOf(word) is { } type && IsPermanentSubtype(type)
             ? type : null;
     }
 
@@ -322,7 +342,8 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
     /// none, is a filter these words do not say.</summary>
     private static string Phrased(IEnumerable<ObjectFilter> terms, bool each, bool whole = false)
     {
-        bool other = false, mine = false, token = false, creature = false, permanent = false;
+        bool other = false, mine = false, token = false, creature = false, permanent = false, artifact = false;
+        CardType? cardType = null;
         string? mod = null, qualifier = null;
         List<CardSubtype>? types = null;
         void Fill(ref string? place, string words) =>
@@ -341,10 +362,12 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
                 case ObjectFilter.WithAttached a when a.Equals(Equipped): Fill(ref mod, "equipped"); break;
                 case ObjectFilter.WithAttached a when a.Equals(Enchanted): Fill(ref mod, "enchanted"); break;
                 case ObjectFilter.ExactPt pt: Fill(ref mod, $"{pt.Power}/{pt.Toughness}"); break;
-                case ObjectFilter.HasCardType { Type: CardType.Artifact }: Fill(ref mod, "artifact"); break;
+                case ObjectFilter.HasCardType { Type: CardType.Artifact } when !artifact: artifact = true; break;
                 case ObjectFilter.HasCardSupertype s: Fill(ref mod, s.Supertype.ToString().ToLowerInvariant()); break;
                 case ObjectFilter.HasColor c: Fill(ref mod, c.Color.ToString().ToLowerInvariant()); break;
                 case ObjectFilter.HasCardType { Type: CardType.Creature } when !creature: creature = true; break;
+                case ObjectFilter.HasCardType t when cardType is null && t.Type is CardType.Battle or CardType.Enchantment
+                    or CardType.Land or CardType.Planeswalker: cardType = t.Type; break;
                 case ObjectFilter.HasCardSubtype or ObjectFilter.Or when types is null && Alternatives(term).All(a => a is ObjectFilter.HasCardSubtype):
                     types = [.. Alternatives(term).Select(a => ((ObjectFilter.HasCardSubtype)a).Subtype)];
                     break;
@@ -358,7 +381,14 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
             }
         }
 
-        if (permanent && (creature || types is not null) || token && (!creature || types is not null))
+        if (artifact)
+        {
+            if (creature || permanent || types is not null) Fill(ref mod, "artifact");
+            else if (cardType is null) cardType = CardType.Artifact;
+            else throw new InvalidOperationException("The group has two card type nouns.");
+        }
+        if (permanent && (creature || types is not null) || token && (!creature || types is not null)
+            || cardType is not null && (creature || permanent || types is not null))
             throw new InvalidOperationException("The group noun cannot express all of these filter terms.");
 
         string noun;
@@ -372,6 +402,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
             qualifier = $"that's {LineText.Article(types[0].ToString())} {types[0]} or {LineText.Article(types[1].ToString())} {types[1]}";
         }
         else if (types is not null) throw new InvalidOperationException("These creature types are not a group this family reads.");
+        else if (cardType is { } type) noun = type.ToString().ToLowerInvariant() + (each ? "" : "s");
         else if (permanent) noun = each ? "permanent" : "permanents";
         else if (creature) noun = token ? (each ? "creature token" : "creature tokens") : each ? "creature" : "creatures";
         else throw new InvalidOperationException("A group has a noun.");

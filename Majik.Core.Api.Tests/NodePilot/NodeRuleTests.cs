@@ -151,6 +151,27 @@ public sealed class NodeRuleTests
     }
 
     [Fact]
+    public async Task ACardTypeAndASubtypePickOneUnionOfControlledPermanents_CR611_2c()
+    {
+        using var scene = new Scene();
+        var game = scene.Game;
+        game.SetTurn(game.Alice);
+        var source = Activator(game, "Probe", "Creatures and Vehicles you control gain trample");
+        var creature = Body(game, "Creature");
+        var vehicle = (Majik.Core.Cards.Permanent)game.Place(game.Alice, "Smuggler's Copter");
+        var opposingVehicle = (Majik.Core.Cards.Permanent)game.Place(game.Bob, "Smuggler's Copter");
+        var unrelated = game.Place(game.Alice, new Majik.Core.Cards.Artifact("Unrelated", "{1}"));
+
+        await Activate(game, source);
+        await game.ResolveAsync();
+
+        creature.HasEffectiveKeyword("Trample").Should().BeTrue();
+        vehicle.HasEffectiveKeyword("Trample").Should().BeTrue();
+        opposingVehicle.HasEffectiveKeyword("Trample").Should().BeFalse();
+        unrelated.HasEffectiveKeyword("Trample").Should().BeFalse();
+    }
+
+    [Fact]
     public async Task ASizeGroup_IsFixedOnce_ForEveryChangeMadeToIt_CR611_2c()
     {
         using var scene = new Scene();
