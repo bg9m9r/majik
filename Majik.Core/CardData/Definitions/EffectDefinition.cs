@@ -522,6 +522,9 @@ public sealed class ExileUntilLeavesEffectDef : EffectDefinition
     /// </summary>
     public bool SameNameGroup { get; set; }
 
+    /// <summary>"Not named [name]" excludes a printed literal under CR 201.2.</summary>
+    public string? ExcludedName { get; set; }
+
     /// <summary>
     /// "you may exile …" — CR 603.5. When <c>true</c>, declining (no legal
     /// target chosen) resolves to a clean no-op so the linked LTB later returns
@@ -540,8 +543,7 @@ public sealed class ExileUntilLeavesEffectDef : EffectDefinition
         // pool and the ETB silently fizzles on the prod path (an Enchantment ETB
         // exile routed through the GameFacade async drain). The gatherer applies
         // the context-visible riders ("an opponent controls" via ctx.Self, the
-        // mana-value cap); "another" (excludeSelf) + the same-name sweep are
-        // enforced by the runtime's resolution-time legality re-check (CR 608.2b).
+        // mana-value cap and literal name exclusion). CR 608.2b rechecks the target on resolution.
         Majik.Core.Players.Agents.TargetRequest.For(
             // CR 115.1b — "exile up to one … target" (Optional) has a minimum
             // of 0 so the controller's agent may decline; "exile target …"
@@ -550,9 +552,9 @@ public sealed class ExileUntilLeavesEffectDef : EffectDefinition
             // non-Fox creature until this creature leaves the battlefield."
             Majik.Core.Targeting.TargetSpec.Matching(
                 BuildDescription(),
-                (TargetFilter, OpponentControlsOnly, MaxManaValue),
+                (TargetFilter, OpponentControlsOnly, MaxManaValue, ExcludedName),
                 static (view, filter) => TargetFilters.ExileUntilLeavesCandidates(
-                    filter.TargetFilter, filter.OpponentControlsOnly, filter.MaxManaValue)(view.AsViewer),
+                    filter.TargetFilter, filter.OpponentControlsOnly, filter.MaxManaValue, filter.ExcludedName)(view.AsViewer),
                 min: Optional ? 0 : 1),
             Majik.Core.Cards.BotIntent.Removal);
 
@@ -562,15 +564,16 @@ public sealed class ExileUntilLeavesEffectDef : EffectDefinition
         var who = OpponentControlsOnly ? " an opponent controls" : "";
         var another = ExcludeSelf ? "another " : "";
         var mv = MaxManaValue is int n ? $" with mana value {n} or less" : "";
+        var excluded = ExcludedName is null ? "" : $" not named {ExcludedName}";
         if (SameNameGroup)
         {
             // CR 201.2 — same-name sweep (Detention Sphere). The "until this
             // leaves" duration is carried by the linked LTB return, so the
             // printed wording uses the explicit return clause instead.
-            return $"{may}exile {another}target {TargetFilter}{who}{mv} "
+            return $"{may}exile {another}target {TargetFilter}{who}{mv}{excluded} "
                 + "and all other permanents with the same name as that permanent";
         }
-        return $"{may}exile {another}target {TargetFilter}{who}{mv} until this leaves the battlefield";
+        return $"{may}exile {another}target {TargetFilter}{who}{mv}{excluded} until this leaves the battlefield";
     }
 
     /// <summary>Stable effect description used by the runtime ETB effect

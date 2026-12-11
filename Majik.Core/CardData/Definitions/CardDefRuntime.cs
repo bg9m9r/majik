@@ -2515,15 +2515,7 @@ public static class CardDefRuntime
             if (target.Zone != ZoneType.Battlefield) return false;
             if (!TargetFilters.Matches(filter, target)) return false;
             if (excludeSelf && ReferenceEquals(target, card)) return false;
-            // CR 109.5 — "not named [self]" (Detention Sphere). The same-name
-            // sweep must never be seeded by a copy of the source itself, so the
-            // target is excluded by NAME (not just reference) — a second copy of
-            // Detention Sphere on the battlefield is an illegal target too.
-            if (sameNameGroup
-                && CardNames.Current(target).Shares(CardNames.Current(card)))
-            {
-                return false;
-            }
+            if (def.ExcludedName is { } name && CardNames.Has(target, name)) return false;
             if (opponentOnly)
             {
                 // CR 109.5 — "an opponent controls": opponent of the resolving ability's controller.

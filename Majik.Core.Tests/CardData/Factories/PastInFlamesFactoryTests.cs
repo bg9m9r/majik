@@ -28,8 +28,7 @@ namespace Majik.Core.Tests.CardData.Factories;
 ///     with the card's own printed mana cost.
 ///   - Non-instant/sorcery cards in graveyard are not granted flashback.
 ///   - Opponent's graveyard is untouched ("your graveyard" gate).
-///   - Past in Flames itself is NOT granted via the resolve effect — its
-///     {4}{R} flashback alt-cost lives separately.
+///   - A Past in Flames already in the graveyard gains the additional flashback cost.
 ///   - EOT cleanup via the supplied event bus on the Cleanup step.
 ///   - Printed Flashback {4}{R} alt-cost helper produces a usable
 ///     <see cref="FlashbackAlternativeCost"/>.
@@ -110,11 +109,8 @@ public class PastInFlamesFactoryTests
     }
 
     [Fact]
-    public void Resolve_SkipsPastInFlamesItself()
+    public void Resolve_GrantsFlashbackToAnotherPastInFlamesInTheGraveyard()
     {
-        // The Past in Flames spell itself is in the graveyard when its body
-        // executes (CR 608.2f). The grant should skip it so its printed
-        // Flashback {4}{R} cost isn't overwritten by the {3}{R} mana cost.
         var pif = PastInFlamesFactory.Create(_alice);
         pif.SetZone(ZoneType.Graveyard);
         _alice.Zones.Graveyard.AddCard(pif);
@@ -124,8 +120,8 @@ public class PastInFlamesFactoryTests
         var effects = PastInFlamesFactory.BuildResolveEffect(_alice);
         foreach (var e in effects) e.Execute();
 
-        pif.RuntimeFlashbackCost.Should().BeNull(
-            "Past in Flames itself is not granted runtime flashback by its own resolve");
+        pif.RuntimeFlashbackCost.Should().Be(pif.ManaCostValue,
+            "a second card with the same name is among the sorceries in the graveyard");
         bolt.RuntimeFlashbackCost.Should().NotBeNull(
             "other instants/sorceries in GY are still granted flashback");
     }

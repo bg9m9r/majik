@@ -104,7 +104,7 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
         var each = words[0] == "each";
         if (each) words = words[1..];
         if (words.Length == 0) return null;
-        var filter = Group(words, each, phrase, grammar) ?? Union(words, each);
+        var filter = Group(words, each, phrase, grammar) ?? Joined(words, each);
         return filter is null ? null : new Affected.Each(Selector.Permanents(filter), distributive: each);
     }
 
@@ -146,14 +146,23 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
     }
 
     /// <summary>Two groups that share one "you control": the union, so a permanent that is in both is in it once.</summary>
-    private static ObjectFilter? Union(string[] words, bool each)
+    private static ObjectFilter? Joined(string[] words, bool each)
     {
         if (words.Length < 5 || words[^2] != "you" || words[^1] != "control") return null;
         var i = 0;
-        if (Member(words, ref i, each) is not { } first || i >= words.Length || words[i] != "and") return null;
+        if (Member(words, ref i, each) is not { } first) return null;
+        // Two bare subtypes form a single noun, including when a status qualifies it.
+        if (i == words.Length - 2 && first.Noun is ObjectFilter.Or) return first.Filter & ObjectFilter.YouControl;
+        if (i >= words.Length || words[i] != "and") return null;
         i++;
         if (Member(words, ref i, each) is not { } second || i != words.Length - 2) return null;
-        return (first.Filter | second.Filter) & ObjectFilter.YouControl;
+        // A supertype qualifies coordinated card types ("legendary creatures and planeswalkers").
+        // Separately modified branches retain their own modifiers ("red creatures and white creatures").
+        var both = first.Modifier is ObjectFilter.HasCardSupertype && second.Modifier is null
+            && first.Noun is ObjectFilter.HasCardType && second.Noun is ObjectFilter.HasCardType
+            ? ((first with { Modifier = null }).Filter | second.Filter) & first.Modifier
+            : first.Filter | second.Filter;
+        return both & ObjectFilter.YouControl;
     }
 
     /// <summary>The word before a noun and the noun. <see cref="TypesByName"/>: the noun is creature types, with no "creature".</summary>
@@ -326,9 +335,13 @@ public sealed class AffectedGroupFamily : INodeFamily<Affected.Each>
 
         if (terms.OfType<ObjectFilter.Or>().FirstOrDefault(IsUnion) is { } union)
         {
-            if (terms.Count != 2 || !terms.Contains(ObjectFilter.YouControl))
-                throw new InvalidOperationException("Two groups together share a \"you control\" and nothing else.");
-            return (each ? "each " : "") + $"{Phrased(Terms(union.A), each)} and {Phrased(Terms(union.B), each)} you control";
+            if (!terms.Remove(ObjectFilter.YouControl) || !terms.Remove(union))
+                throw new InvalidOperationException("Joined groups require a shared controller.");
+            var left = Phrased(Terms(union.A).Concat(terms), each);
+            var words = $"{left} and {Phrased(Terms(union.B), each)} you control";
+            if (!filter.Equals(Joined(words.Split(' '), each)))
+                throw new InvalidOperationException("The printed modifier would have a different scope.");
+            return (each ? "each " : "") + words;
         }
 
         return (each ? "each " : "") + Phrased(terms, each, whole: true);

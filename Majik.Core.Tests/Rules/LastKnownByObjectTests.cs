@@ -4,6 +4,7 @@ using Majik.Core.Cards;
 using Majik.Core.Counters;
 using Majik.Core.Domain.DomainEvents;
 using Majik.Core.Events;
+using Majik.Core.Effects;
 using Majik.Core.Tokens;
 using Majik.Core.Zones;
 using Majik.TestSupport;
@@ -18,6 +19,39 @@ namespace Majik.Core.Tests.Rules;
 /// </summary>
 public class LastKnownByObjectTests
 {
+    private sealed class Rename(Creature target) : ContinuousEffect
+    {
+        public override Layer Layer => Layer.Text;
+        public override bool AppliesTo(Creature creature) => creature == target;
+        public override void Apply(CreatureCharacteristics chars) => chars.Name = "Legitimate Businessperson";
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALayerThreeNameIsCurrentAndLastKnownButIsNotCopied(bool afterDeparture)
+    {
+        using var game = new TestGame();
+        using var scope = game.Game.EnterScope();
+        var bear = (Creature)game.Place(game.Alice, "Grizzly Bears");
+        var original = bear.Ref;
+        game.Services.Effects.Register(new Rename(bear));
+        game.Services.Effects.Compute(bear).Name.Should().Be("Legitimate Businessperson");
+
+        if (afterDeparture)
+        {
+            Move(game, bear, ZoneType.Graveyard);
+            var last = game.Game.LastKnown(original)!;
+            last.Copiable!.Spec.Values.Names.ToList().Should().Equal("Grizzly Bears");
+            last.Names.ToList().Should().Equal("Legitimate Businessperson");
+        }
+        else
+        {
+            CopyEffects.CopiableValuesOf(bear).Spec.Values.Names.ToList().Should().Equal("Grizzly Bears");
+            CardNames.Of(bear).Should().Equal("Legitimate Businessperson");
+        }
+    }
+
     private static void Move(TestGame game, ICard card, ZoneType to) =>
         game.Services.Zones.MoveCard(card, card.Zone, to);
 

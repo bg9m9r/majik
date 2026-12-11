@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Majik.Core.Api.Tests.Catalog;
 using Majik.Core.CardText;
+using Majik.Core.Cards.Types;
 using Majik.Core.Definitions;
 using Majik.Core.Targeting;
 using Xunit;
@@ -271,6 +272,24 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
             catch (InvalidOperationException) { continue; } // no words say it
             rendered.Should().NotBe(line, $"the terms {mutant} are not the ones the line was read to");
         }
+    }
+
+    [Theory]
+    [InlineData("legendary creatures and planeswalkers you control")]
+    [InlineData("attacking Ninjas and Rogues you control")]
+    public void MovingASharedGroupModifierToTheFirstNounChangesTheReading(string phrase)
+    {
+        var session = Engine.Start(Probe);
+        var legendary = phrase.StartsWith("legendary", StringComparison.Ordinal);
+        var first = legendary ? ObjectFilter.Is(CardType.Creature) : ObjectFilter.Is(CardSubtype.Ninja);
+        var second = legendary ? ObjectFilter.Is(CardType.Planeswalker) : ObjectFilter.Is(CardSubtype.Rogue);
+        var modifier = legendary ? ObjectFilter.Is(CardSupertype.Legendary) : ObjectFilter.Attacking;
+        var group = session.Read<Affected.Each>(NodeKind.Filter, new(phrase, Probe));
+        ((ZoneSelector)group!.Filter).Filter.Should().Be(((first | second) & modifier) & ObjectFilter.YouControl);
+        session.Render(NodeKind.Filter, group).Should().Be(phrase);
+        var mutant = new Affected.Each(Selector.Permanents(((first & modifier) | second) & ObjectFilter.YouControl));
+        var render = () => session.Render(NodeKind.Filter, mutant);
+        render.Should().Throw<InvalidOperationException>();
     }
 
     [Fact]

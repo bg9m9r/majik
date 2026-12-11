@@ -497,13 +497,14 @@ public static class TargetFilters
     /// pool for the common removal cases.
     /// </summary>
     public static Func<GameContext, IReadOnlyList<object>> ExileUntilLeavesCandidates(
-        string? filter, bool opponentControlsOnly, int? maxManaValue)
+        string? filter, bool opponentControlsOnly, int? maxManaValue, string? excludedName = null)
     {
         var normalized = (filter ?? "").Trim().ToLowerInvariant();
         var (_, predicate) = Resolve(normalized, "exile");
         return ctx => Gather(ctx, o =>
         {
             if (!predicate(o)) return false;
+            if (excludedName is not null && o is ICard card && CardNames.Has(card, excludedName)) return false;
             if (opponentControlsOnly
                 && o is Permanent p
                 && ReferenceEquals(p.Controller, ctx.Self))

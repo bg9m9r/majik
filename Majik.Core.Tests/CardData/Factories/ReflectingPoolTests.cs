@@ -44,6 +44,22 @@ public class ReflectingPoolTests
         land.Abilities.OfType<ManaAbility>()
             .Single(a => a.ManaGenerated.ToString() == ManaCost.Parse(colorSymbol).ToString());
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReflectionDependsOnManaAbilitiesAcrossLandsRegardlessOfTheirName(bool oracle)
+    {
+        using var game = new Majik.TestSupport.TestGame();
+        using var scope = game.Game.EnterScope();
+        var pool = oracle ? new Land("Reflecting Pool") : ReflectingPoolFactory.Create(game.Alice);
+        if (oracle) OracleManaBinder.Bind(pool, EmbeddedCardRepository.Shared.GetByName("Reflecting Pool")!, game.Alice);
+        game.Place(game.Alice, pool);
+        var forest = game.Place(game.Alice, new Land("Reflecting Pool"));
+        forest.AddAbility(new ManaAbility(forest, game.Alice, ManaCost.Parse("{G}")));
+        ColorAbility(pool, "G").CanActivate().Should().BeTrue();
+        ColorAbility(pool, "R").CanActivate().Should().BeFalse();
+    }
+
     private Land PoolOnBattlefield()
     {
         var pool = ReflectingPoolFactory.Create(_alice);

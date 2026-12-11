@@ -45,6 +45,48 @@ public sealed class AbilityGrantsAsDataTests : IDisposable
         room.HasEffectiveKeyword("Haste").Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData("door")]
+    [InlineData("control")]
+    [InlineData("copy")]
+    public void TheFirstAbilityListAfterACharacteristicChangeHasTheCurrentGrant(string change)
+    {
+        using var scope = _game.Game.EnterScope();
+        var room = (Permanent)_game.Place(_game.Alice, "Bottomless Pool // Locker Room");
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{2}"));
+        room.SetDoor(1, true);
+        var effects = _game.Services.Effects;
+        effects.Register(AbilityEffects.PermanentsHave(lord,
+            ObjectFilter.Named("Locker Room") & ObjectFilter.YouControl, Mana()));
+        effects.SyncAbilityGrants();
+        room.Abilities.OfType<ManaAbility>().Should().ContainSingle();
+
+        if (change == "door") room.SetDoor(1, false);
+        else if (change == "control") room.ChangeController(_game.Bob);
+        else CopyEffects.RegisterCopy(effects, room, lord);
+
+        room.Abilities.OfType<ManaAbility>().Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheFirstEventAfterADoorChangesUsesItsCurrentGrantedTrigger(bool unlocking)
+    {
+        using var scope = _game.Game.EnterScope();
+        var room = (Permanent)_game.Place(_game.Alice, "Bottomless Pool // Locker Room");
+        var lord = _game.Place(_game.Alice, new Enchantment("Lord", "{2}"));
+        room.SetDoor(1, !unlocking);
+        _game.Services.Effects.Register(AbilityEffects.PermanentsHave(lord, ObjectFilter.Named("Locker Room"), Upkeep(() => { })));
+        _game.Services.Effects.SyncAbilityGrants();
+        var before = _game.Services.Triggers.PendingCount;
+
+        room.SetDoor(1, unlocking);
+        _game.Services.EventBus.Publish(new Majik.Core.Events.StepStartedEvent(StepStateType.Upkeep, _game.Alice));
+
+        _game.Services.Triggers.PendingCount.Should().Be(before + (unlocking ? 1 : 0));
+    }
+
     [Fact]
     public void TransformingChangesWhatAStaticGrantAffectsOnTheFirstRead_CR611_3a()
     {
