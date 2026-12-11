@@ -399,4 +399,25 @@ public sealed partial class LostAbilitiesInAGameTests
         End(game, effect);
         Free().Should().BeTrue();
     }
+
+    /// <summary>CR 611.3, 614: the replacement effect of a static ability goes with the ability.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AReplacementEffectOfItsOwnIsLost_AndComesBack(bool copy)
+    {
+        using var game = new TestGame();
+        game.SetTurn(game.Alice);
+        var voidwalker = await Enter(game, "Dauthi Voidwalker", copy);
+        var first = await Enter(game, "Grizzly Bears", copy: false, game.Bob);
+        var second = await Enter(game, "Grizzly Bears", copy: false, game.Bob);
+        var loses = Lose(game, voidwalker);
+
+        game.Leave(first, ZoneType.Graveyard);
+        first.Zone.Should().Be(ZoneType.Graveyard);
+
+        End(game, loses);
+        game.Leave(second, ZoneType.Graveyard);
+        second.Zone.Should().Be(ZoneType.Exile);
+    }
 }

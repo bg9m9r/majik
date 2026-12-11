@@ -356,6 +356,10 @@ public class Permanent : Card
         return IsFaceDown ? new Effects.AbilityLoss(false, FaceDownAbilitiesKept(removed: false)) : null;
     }
 
+    /// <summary>Every ability of its own is gone (a later effect may have given it others). For an effect of a
+    /// static ability that has no ability object to ask for (<see cref="Effects.ReplacementBus"/>).</summary>
+    internal bool HasLostItsOwnAbilities => CurrentAbilityLoss() is not null;
+
     /// <summary>CR 708.2a — the abilities of its own a face-down permanent keeps; null for a face-up one.
     /// The action that turns it face up is no ability it has (CR 116.2b), so no effect takes that.</summary>
     internal HashSet<Majik.Core.Abilities.IAbility>? FaceDownAbilitiesKept(bool removed)

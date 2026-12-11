@@ -145,7 +145,7 @@ public sealed record CardBuildContext(Player Owner, CardEntity? Entity, GameServ
         var game = Services.Replacements;
         WhileOnBattlefield(card, () =>
         {
-            foreach (var e in effects) game.RegisterAny(e);
+            foreach (var e in effects) game.RegisterAny(e, card as Majik.Core.Cards.Permanent);
             return () =>
             {
                 foreach (var e in effects) game.UnregisterAny(e);
