@@ -4,7 +4,7 @@ amass	6	0	23	23	per-card games	unowned	spell		5/6	0	per-card games	the six scena
 blood	3	0	7	7	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 candidate	3387	114	20109	20268	-		keyword		-	-	-	
 clue	2	0	6	6	per-card games	unowned	spell		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
-combat-keyword	11	0	7873	7945	per-card games	unowned	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+combat-keyword	11	0	7873	7945	per-card games	unowned	keyword		6/6	0	per-card games	proved per card: the readings and mutations are not audited yet (L16)
 counter-target-spell	5	0	57	57	per-card games	unowned	spell		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
 cursed-role	2	0	2	2	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 cycling	3	0	298	298	per-card games	#5337	keyword		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
@@ -49,13 +49,13 @@ sacrifice-for-a-basic-land	2	0	9	9	per-card games	unowned	activated		0/6	0	per-c
 scavenge	1	0	14	14	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 scry	4	0	67	67	per-card games	unowned	triggered		5/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
 surveil	5	0	62	62	per-card games	unowned	triggered		5/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
-tap-for-mana	41	0	1317	1319	per-card games	unowned	mana		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
+tap-for-mana	41	0	1317	1319	per-card games	unowned	mana		5/5	1	per-card games	proved per card: the readings and mutations are not audited yet (L16)
 tap-for-mana-and-damage	20	0	26	26	per-card games	unowned	mana		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
 target-creature-gets	3	0	130	136	per-card games	unowned	spell		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)
 transmute	1	0	14	14	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 treasure	7	0	38	38	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 typecycling	9	0	104	104	per-card games	#5337	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 unearth	1	0	55	55	per-card games	unowned	keyword		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
-unique	29403	217	29403	29423	-		triggered		-	-	-	
+unique	29403	218	29403	29423	-		triggered		-	-	-	
 young-hero-role	1	0	1	1	per-card games	unowned	triggered		0/6	0	per-card games	not registered: no family object, so no six-scenario proof
 zone-ability	52	0	93	93	per-card games	unowned	activated		0/6	0	per-card games	the six scenarios are not written (per-card games only, L16)

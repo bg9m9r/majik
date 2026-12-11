@@ -13,7 +13,7 @@ public sealed class DamageToAnyTargetFamily() : WholeLineFamily("damage-to-any-t
 
     protected override LineReading? ReadLine(string text, CardEntity? card) =>
         card is not null && LineText.IsInstantOrSorcery(card)
-        && Regex.Match(text, "^" + Regex.Escape(card.Name) + @" deals (\d+) damage to any target\.$", RegexOptions.CultureInvariant)
+        && Regex.Match(Normalised(text, card), "^" + Regex.Escape(OwnName) + @" deals (\d+) damage to any target\.$", RegexOptions.CultureInvariant)
             is { Success: true } m
             ? new LineReading(Name, m.Groups[1].Value)
             : null;

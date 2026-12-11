@@ -214,6 +214,10 @@ public sealed class CharacteristicSetGuardTests
         { "you own", ObjectFilter.OwnedByYou, (int)(CharacteristicSet.None) },
         { "you have cast no spell this turn", ObjectFilter.YouHaveCastNoSpellThisTurn, (int)(CharacteristicSet.None) },
         { "counters on the source", ObjectFilter.SourceHasCounters(CounterType.Level, 2, 4), (int)(CharacteristicSet.None) },
+        { "blocking", new ObjectFilter.Blocking(), (int)CharacteristicSet.None },
+        { "exact power and toughness", new ObjectFilter.ExactPt(2, 2), (int)(CharacteristicSet.Types | PowerAndToughness) },
+        { "power at least", ObjectFilter.PowerAtLeast(3), (int)(CharacteristicSet.Power | CharacteristicSet.Types) },
+        { "power at most", ObjectFilter.PowerAtMost(2), (int)(CharacteristicSet.Power | CharacteristicSet.Types) },
         { "the attached host", ObjectFilter.AttachedHost, (int)(CharacteristicSet.None) },
         { "shares a creature type with the host", ObjectFilter.SharesCreatureTypeWithAttachedHost, (int)(CharacteristicSet.Subtypes) },
         { "you control one", ObjectFilter.YouControlA(Creatures), (int)(CharacteristicSet.Types | CharacteristicSet.Controller) },
@@ -231,7 +235,12 @@ public sealed class CharacteristicSetGuardTests
         filter.Reads.Should().Be(expected, name);
         var selector = (ViewSelector)Selector.Permanents(filter);
         selector.Reads.Should().Be(expected, "a selector over a zone reads what its filter reads");
-        Read(scope => string.Join(",", selector.Select(scope))).Should().Be(expected, name);
+        string Select(EffectScope scope) => string.Join(",", selector.Select(scope));
+        var observed = Read(Select);
+        // At strength 2, changing only the type cannot reveal a threshold of 3.
+        // Test the boundary too, so a noncreature with a retained P/T row is distinguishable.
+        if (filter is ObjectFilter.PowerCompared power) observed |= Read(Select, power.Value);
+        observed.Should().Be(expected, name);
     }
 
     [Fact]
@@ -329,7 +338,7 @@ public sealed class CharacteristicSetGuardTests
     /// legendary, flying, yours and costing white mana, each characteristic is changed alone and the
     /// answer compared. The source is an Aura on that permanent.
     /// </summary>
-    private static CharacteristicSet Read(Func<EffectScope, string> read)
+    private static CharacteristicSet Read(Func<EffectScope, string> read, int probePower = 2)
     {
         var b = new LayerBoard();
         var source = b.Add(b.Alice, Permanent("Source", CardType.Enchantment));
@@ -344,7 +353,7 @@ public sealed class CharacteristicSetGuardTests
         var found = CharacteristicSet.None;
         for (var combination = 0; combination < 1 << 7; combination++)
         {
-            var row = printed[at] with { Power = 2, Toughness = 2, Controller = b.Bob };
+            var row = printed[at] with { Power = probePower, Toughness = 2, Controller = b.Bob };
             var toggles = new[]
             {
                 CharacteristicSet.Colors, CharacteristicSet.Types, CharacteristicSet.Subtypes,

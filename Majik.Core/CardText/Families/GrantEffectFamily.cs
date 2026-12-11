@@ -19,7 +19,8 @@ public sealed class GrantEffectFamily : INodeFamily<EffectDef.GrantKeywords>
     {
         Rules = ["CR 613.1f", "CR 702.1", "CR 514.2", "CR 611.2c"],
         Item = SliceInfo.Item,
-        Form = ProofForm.PerCardGames,
+        Form = ProofForm.Scenarios,
+        Exclusions = [new ScenarioExclusion(Scenario.Replacement, "CR 613.1f, 614.1: a granted ability is a continuous effect (CR 611.1), not an event; no replacement effect modifies it")],
     };
 
     public EffectDef.GrantKeywords? Read(Phrase phrase, IGrammar grammar)

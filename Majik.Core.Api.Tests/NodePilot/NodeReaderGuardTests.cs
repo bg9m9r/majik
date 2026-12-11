@@ -16,12 +16,12 @@ namespace Majik.Core.Api.Tests.NodePilot;
 public sealed class NodeReaderGuardTests(ITestOutputHelper output)
 {
     /// <summary>L11 criterion 1: at least this share of the lines the crude split assigns to the slice is read whole and renders back.
-    /// The share is posted with the pull request; the criterion is met or not by it, and a miss goes to the owner (D0).</summary>
+    /// The share is posted with the pull request. The owner's decision (2026-12-10): the gate passes at 90% or more, with no waiver, so the test fails below it.</summary>
     public const double Gate = 0.90;
 
     /// <summary>What the families read today, as a floor: it only rises. The unread lines are each a node of their own
     /// (attached host, snow mana, a rider on a target, an ability word, a duration, a choice) and are printed by the test.</summary>
-    public const double Floor = 0.829;
+    public const double Floor = 0.9;
 
     private static readonly Grammar Engine = Grammar.Engine;
 
@@ -31,36 +31,76 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     [
         .. PilotSlice.Lines.Select(line =>
         {
-            var tree = grammar.ReadLine<ActivatedAbilityDef>(line.Printed, line.Card, out var session);
-            return new Outcome(line, tree, tree is null ? null : session.Render(NodeKind.Ability, tree));
+            var tree = grammar.ReadLine<ActivatedAbilityDef>(line.Printed, line.Card, out _);
+            return new Outcome(line, tree, tree is null ? null : grammar.Start(line.Card).Render(NodeKind.Ability, tree));
         }),
     ];
+
+    // One card passing cannot certify another occurrence with the same catalog spelling.
+    private static int WholeReadings(IReadOnlyList<Outcome> outcomes) =>
+        outcomes.GroupBy(o => o.Line.Normalised, StringComparer.Ordinal)
+            .Count(group => group.All(o => o.Tree is not null && o.Rendered == o.Line.Printed));
 
     private static void Report(string name, IReadOnlyList<Outcome> outcomes, ITestOutputHelper output)
     {
         var lines = outcomes.Select(o => o.Line.Normalised).Distinct().Count();
         var read = outcomes.Where(o => o.Tree is not null).ToList();
-        var back = read.Where(o => o.Rendered == o.Line.Normalised).ToList();
+        var back = read.Where(o => o.Rendered == o.Line.Printed).ToList();
         output.WriteLine($"{name}: {outcomes.Select(o => o.Line.Card.Name).Distinct().Count()} cards, {lines} distinct lines, {outcomes.Count} line occurrences");
-        output.WriteLine($"{name} read whole and rendered back: {back.Select(o => o.Line.Normalised).Distinct().Count()} distinct lines " +
-            $"({back.Select(o => o.Line.Normalised).Distinct().Count() * 100.0 / lines:F1}%), {back.Select(o => o.Line.Card.Name).Distinct().Count()} cards, " +
+        output.WriteLine($"{name} read whole and rendered back: {WholeReadings(outcomes)} distinct lines " +
+            $"({WholeReadings(outcomes) * 100.0 / lines:F1}%), {back.Select(o => o.Line.Card.Name).Distinct().Count()} cards, " +
             $"{back.Count} of {outcomes.Count} occurrences");
-        foreach (var o in read.Where(o => o.Rendered != o.Line.Normalised).DistinctBy(o => o.Line.Normalised))
-            output.WriteLine($"ROUND TRIP: {o.Line.Normalised}  =>  {o.Rendered}");
+        var strings = outcomes.GroupBy(o => o.Line.Printed, StringComparer.Ordinal).ToList();
+        var exactStrings = strings.Count(group => group.All(o => o.Tree is not null && o.Rendered == o.Line.Printed));
+        output.WriteLine($"Exact printed strings: {exactStrings}/{strings.Count} (every occurrence must match)");
+        var targeted = back.Where(o => o.Tree!.Targets.Count != 0).ToList();
+        output.WriteLine($"Target family: {WholeReadings(targeted)} exact keys, {targeted.Count} exact occurrences");
+        foreach (var o in read.Where(o => o.Rendered != o.Line.Printed).DistinctBy(o => o.Line.Normalised))
+            output.WriteLine($"ROUND TRIP: {o.Line.Printed}  =>  {o.Rendered}");
         foreach (var o in outcomes.Where(o => o.Tree is null).DistinctBy(o => o.Line.Normalised).OrderBy(o => o.Line.Normalised, StringComparer.Ordinal))
             output.WriteLine($"UNREAD {name}: {o.Line.Normalised}  [{o.Line.Card.Name}]");
     }
 
     [Fact]
+    public void ThePartOneComparisonCohort_IsPreserved()
+    {
+        // PR #5427 at 2984aeadb, including the headings and final LF. Live rows are added at measurement time.
+        var path = Path.Combine(AppContext.BaseDirectory, "NodePilot", "part1-lines.tsv");
+        var bytes = System.Text.Encoding.UTF8.GetBytes(File.ReadAllText(path).ReplaceLineEndings("\n"));
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).Should()
+            .Be("BC115AD700A47A365850C6120628B4029410A8DF6DB09F2227C9B4FB4B5FB5BF", "all original card-line occurrences belong in the denominator");
+    }
+
+    [Fact]
+    public void HistoricalSourceFaces_ComeFromTheFrozenSeed()
+    {
+        using var file = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "NodePilot", "part1-faces.json.gz"));
+        using var json = new System.IO.Compression.GZipStream(file, System.IO.Compression.CompressionMode.Decompress);
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(json)).Should()
+            .Be("2C906EA4EAAF1A244818175DB3BF6E2AED33CF07302ADFE487C000F06B170403", "scripts/pilot-cohort-faces.py extracts the frozen printings");
+    }
+
+    [Fact]
     public void TheCrudeSlice_IsReadWhole_AndRendersBack_AtLeastAsWellAsBefore()
     {
-        var outcomes = Read(Engine).Where(o => o.Line.Crude).ToList();
+        var outcomes = Read(Engine).Where(o => o.Line.Frozen).ToList();
         Report("crude slice", outcomes, output);
 
-        var back = outcomes.Where(o => o.Rendered == o.Line.Normalised).Select(o => o.Line.Normalised).Distinct().Count();
+        var back = WholeReadings(outcomes);
         var share = back / (double)outcomes.Select(o => o.Line.Normalised).Distinct().Count();
         output.WriteLine($"criterion 1: {share:P1} read whole and rendered back; the gate is {Gate:P0}: {(share >= Gate ? "met" : "NOT met")}");
+        share.Should().BeGreaterThanOrEqualTo(Gate, "L11 criterion 1: the families read at least 90% of the slice whole, and the node renders back to the line");
         share.Should().BeGreaterThanOrEqualTo(Floor, "the families read at least what they read when this floor was set");
+    }
+
+    [Fact]
+    public void EveryUnreadGroupingKey_HasAReproducibleReasonAndOwner()
+    {
+        var outcomes = Read(Engine);
+        var table = UnreadInventory.Table(outcomes);
+        var path = UnreadInventory.PathOfTable();
+        if (Environment.GetEnvironmentVariable("MAJIK_UPDATE_PILOT_UNREAD") == "1") File.WriteAllText(path, table);
+        File.ReadAllText(path).ReplaceLineEndings("\n").Should().Be(table, Majik.TestSupport.GeneratedTables.HowToRegenerate("pilot-unread"));
     }
 
     [Fact]
@@ -69,10 +109,10 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
     [Fact]
     public void AReadNode_RendersBackToItsLine()
     {
-        var wrong = Read(Engine).Where(o => o.Tree is not null && o.Rendered != o.Line.Normalised).DistinctBy(o => o.Line.Normalised).ToList();
+        var wrong = Read(Engine).Where(o => o.Tree is not null && o.Rendered != o.Line.Printed).DistinctBy(o => o.Line.Normalised).ToList();
 
         wrong.Should().BeEmpty("a node that renders to other words than it was read from drops or adds a word: " +
-            string.Join(" | ", wrong.Take(8).Select(o => $"{o.Line.Normalised} => {o.Rendered}")));
+            string.Join(" | ", wrong.Take(8).Select(o => $"{o.Line.Printed} => {o.Rendered}")));
     }
 
     [Fact]
@@ -87,6 +127,36 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         }
 
         conflicts.Should().BeEmpty();
+    }
+
+    /// <summary>The word before a dash is a rule's, a condition's or flavor (CR 207.2c, 207.2d), and only flavor may be read past. A word
+    /// that stands before an activated ability on two cards is a mechanic's until someone has looked at it, so a new set's
+    /// keyword fails here before the frame reads it as decoration.</summary>
+    [Fact]
+    public void AWordBeforeADash_OnTwoCards_IsNotReadAsFlavor()
+    {
+        var words = AbilityCatalog.Pool()
+            .SelectMany(card => PrintedLines.Of(card).Where(l => l.Number > 0)
+                .Select(l => System.Text.RegularExpressions.Regex.Match(l.Text, "^([A-Z][^:—.(]+?) — [^:—\"]+: "))
+                .Where(m => m.Success).Select(m => (Word: m.Groups[1].Value, card.Name)))
+            .GroupBy(w => w.Word, w => w.Name, StringComparer.Ordinal).Where(g => g.Distinct(StringComparer.Ordinal).Count() > 1)
+            .Select(g => g.Key).ToList();
+
+        words.Should().Contain(["Boast", "Exhaust", "Power-up"]);
+        words.Where(w => !Majik.Core.CardText.Families.ActivatedFrameFamily.IsRulesWord(w)).Should().BeEmpty(
+            "a keyword read as a flavor word loses its rule; add it to KeywordNames or to ActivatedFrameFamily's ability words");
+    }
+
+    [Theory]
+    [InlineData("Visit")]    // CR 702.159: a keyword the first list of the frame did not have
+    [InlineData("Boast")]    // CR 702.142
+    [InlineData("Threshold")]
+    public void ALineWithARulesWord_IsNotRead(string word)
+    {
+        var card = new Majik.Core.CardData.CardEntity { Name = "Pilot Probe", TypeLine = "Creature — Probe" };
+
+        Engine.ReadLine<ActivatedAbilityDef>("Shieldwall — {R}: ~ gets +1/+0 until end of turn.", card, out _)!.FlavorWord.Should().Be("Shieldwall");
+        Engine.ReadLine<ActivatedAbilityDef>($"{word} — {{R}}: ~ gets +1/+0 until end of turn.", card, out _).Should().BeNull();
     }
 
     [Theory]
@@ -133,7 +203,7 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
         {
             var tree = Engine.ReadLine<ActivatedAbilityDef>(line, card, out var session);
             tree.Should().NotBeNull(line);
-            session.Render(NodeKind.Ability, tree!).Should().Be(SelfReference.Normalise(line, card));
+            session.Render(NodeKind.Ability, tree!).Should().Be(line);
         }
     }
 
@@ -157,7 +227,35 @@ public sealed class NodeReaderGuardTests(ITestOutputHelper output)
             && o.Line.Normalised.Contains("reatures you control g", StringComparison.Ordinal)).ToList();
 
         yours.Should().NotBeEmpty("the slice has groups you control");
-        yours.Should().OnlyContain(o => o.Rendered != o.Line.Normalised, "the round trip sees the dropped words");
+        yours.Should().OnlyContain(o => o.Rendered != o.Line.Printed, "the round trip sees the dropped words");
+    }
+
+    [Theory]
+    [InlineData("Elf creature you control", "Elf creature")]
+    [InlineData("Elf creature you control", "Goblin creature you control")]
+    [InlineData("red creature", "creature")]
+    [InlineData("blocking creature", "creature")]
+    public void WideningOrChangingTheExecutableTarget_FailsThePrintedRoundTrip(string original, string changed)
+    {
+        var card = new Majik.Core.CardData.CardEntity { Name = "Probe", TypeLine = "Artifact" };
+        var line = $"{{R}}: Target {original} gains flying until end of turn.";
+        var tree = Engine.ReadLine<ActivatedAbilityDef>(line, card, out _)!;
+        var target = Engine.ReadLine<ActivatedAbilityDef>(line.Replace(original, changed, StringComparison.Ordinal), card, out _)!.Targets[0];
+        var mutant = new ActivatedAbilityDef(tree.Costs, new([target with { Description = tree.Targets[0].Description }]), tree.Effect, tree.Timing);
+        Engine.Start(card).Render(NodeKind.Ability, mutant).Should().NotBe(line);
+    }
+
+    [Fact]
+    public void ChangingTheDuration_FailsThePrintedRoundTrip()
+    {
+        var card = new Majik.Core.CardData.CardEntity { Name = "Probe", TypeLine = "Creature" };
+        const string line = "{R}: This creature gets +1/+0 until end of turn.";
+        var tree = Engine.ReadLine<ActivatedAbilityDef>(line, card, out _)!;
+        var effect = Mutant.With((EffectDef.ModifyPt)tree.Effect, nameof(EffectDef.ModifyPt.Duration),
+            Majik.Core.Layers.DurationDef.UntilYourNextTurn);
+        var mutant = new ActivatedAbilityDef(tree.Costs, tree.Targets, effect, tree.Timing);
+        var render = () => Engine.Start(card).Render(NodeKind.Ability, mutant);
+        render.Should().Throw<InvalidOperationException>();
     }
 
     /// <summary>The group family with a deliberate defect: it reads "you control" and forgets it.</summary>

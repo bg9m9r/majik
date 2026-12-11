@@ -433,6 +433,7 @@ internal static class LegacyBoard
                 Tapped = Entry?.EntersTapped ?? (onBattlefield && permanent!.IsTapped),
                 IsToken = permanent is { IsToken: true },
                 Attacking = onBattlefield && Entry is null && permanent!.IsAttacking(),
+                Blocking = onBattlefield && Entry is null && permanent!.IsBlocking(),
                 FaceDown = onBattlefield && permanent!.IsFaceDown,
             };
         }

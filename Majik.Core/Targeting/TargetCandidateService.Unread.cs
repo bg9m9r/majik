@@ -21,6 +21,7 @@ public static partial class TargetCandidateService
         CardManaValue,
         ManaValueRider,
         KeywordRider,
+        CounterWith,
         new Regex(@"\b(?:you don't control|you do not control|an opponent controls|your opponents control|opponents control|you control)\b", RegexOptions.CultureInvariant),
         new Regex(@"\b(?:in |from )?(?:your|an opponent's|opponents'|a|target player's|that player's)? ?graveyards?\b", RegexOptions.CultureInvariant),
         new Regex(@"\bwith a kicker ability\b", RegexOptions.CultureInvariant),

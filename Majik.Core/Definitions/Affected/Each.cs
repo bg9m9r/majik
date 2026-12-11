@@ -24,12 +24,14 @@ public abstract partial record Affected
 
         public Selector Filter { get; }
 
-        // The selector already tests the printed types (CR 109.2, 611.2c).
+        // The selector already specifies whether a creature is required. A bare creature subtype
+        // also describes kindred permanents (CR 109.2, 205.3m); a P/T change waits if necessary (CR 208.3a).
         internal override bool OnlyWhileACreature => false;
 
         internal override IReadOnlyList<object> Resolve(EffectContext context)
         {
-            var scope = context.Scope;
+            // What the source was attached to when it has left is what "enchanted creature" names (CR 608.2h).
+            var scope = context.Scope with { AttachmentState = context.Source is null ? null : context.SourceView.Status };
             return [.. scope.Players
                 .SelectMany(player => player.Zones.Battlefield.GetCards().OfType<Permanent>())
                 .Where(permanent => LiveDefinition.Picks(Filter, scope, permanent))];
