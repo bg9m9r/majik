@@ -2,7 +2,9 @@ using Majik.Core.Cards;
 using Majik.Core.Costs;
 using Majik.Core.Effects;
 using Majik.Core.Payments;
+using Majik.Core.Players;
 using Majik.Core.Zones;
+using Spell = Majik.Core.Spells.Spell;
 
 namespace Majik.Core.Game.Proposals;
 
@@ -12,11 +14,14 @@ namespace Majik.Core.Game.Proposals;
 /// back: each object that left is in its zone again, at its place and as the same object (CR
 /// 400.7), with its counters, attachments and controller; so is what returned because of it
 /// (CR 610.3); life, energy and mana are what they were, and nothing triggers. It is not an
-/// event, so no replacement effect applies and no move is announced.
+/// event, so no replacement effect applies and no move is announced. A player who left the game
+/// meanwhile did not do so to pay: they leave the game as it was before the payment (CR 800.4a).
 /// </summary>
 internal sealed class PaidCosts
 {
     private readonly Game _game;
+    private readonly IReadOnlyList<Player> _inGame;
+    private readonly IReadOnlyList<Spell> _spells;
     private readonly List<(Zone Zone, ICard[] Cards)> _zones = new();
     private readonly Dictionary<Card, Card.ObjectBefore> _objects = new(ReferenceEqualityComparer.Instance);
     private readonly List<Action> _restore = new();
@@ -27,6 +32,8 @@ internal sealed class PaidCosts
     private PaidCosts(Game game)
     {
         _game = game;
+        _inGame = game.PlayersInGame;
+        _spells = game.Services.Stack.GetAll().OfType<Spell>().ToList();
         foreach (var player in game.Players)
         {
             _restore.Add(player.RememberForReversal());
@@ -90,5 +97,7 @@ internal sealed class PaidCosts
         foreach (var restore in _restore) restore();
         _triggers(moved.Select(was => (ICard)was.Card));
         foreach (var was in moved) _game.Services.Zones.NoteMoveTakenBack(was.Card);
+        foreach (var player in _inGame)
+            if (player.HasLost) _game.LeaveAsItWas(player, _spells);
     }
 }

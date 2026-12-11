@@ -132,11 +132,15 @@ public class TriggerManager
     /// </summary>
     internal Action<IEnumerable<ICard>> RememberForReversal()
     {
-        var mark = _pending.Count;
+        var waiting = _pending.ToList();
         var delayed = _abilities.OfType<DelayedTriggeredAbility>().ToList();
         return restored =>
         {
-            Withdraw(QueuedSince(mark));
+            // A player who left meanwhile took theirs out (CR 800.4d); the order of the rest stands.
+            var still = 0;
+            foreach (var ability in waiting)
+                if (still < _pending.Count && ReferenceEquals(_pending[still], ability)) still++;
+            Withdraw(QueuedSince(still));
             _returns.Clear();
             foreach (var ability in delayed) AddAbility(ability);
             foreach (var card in restored)

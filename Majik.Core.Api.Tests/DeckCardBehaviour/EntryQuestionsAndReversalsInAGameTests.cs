@@ -362,6 +362,98 @@ public sealed class EntryQuestionsAndReversalsInAGameTests
         table.Bob.LifeTotal.Should().Be(21, "Soul Warden triggers once, for the return that happened");
     }
 
+    /// <summary>CR 732.1, 800.4a — Dan leaves while Carol is asked in the middle of the payment,
+    /// and the payment fails. Only the payment is undone: Dan and what is Dan's stay out, the
+    /// creature Dan had taken is its owner's, and what Dan's own Light held returns.</summary>
+    [Fact]
+    public async Task APlayerWhoLeavesDuringAPaymentThatFails_StaysOut()
+    {
+        var table = LiveTable.Create(
+            new Seat(Battlefield: ["Banishing Light", "Grizzly Bears", "Ornithopter"]),
+            new Seat(Battlefield: ["Darksteel Myr"]),
+            new Seat(Battlefield: ["Plague Engineer"]),
+            new Seat(Battlefield: ["Banishing Light", "Soul Warden"]));
+        var dan = table.Facade.Seats[3];
+        var light = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Banishing Light");
+        var bears = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var thopter = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Ornithopter");
+        var myr = table.In(table.Bob, ZoneType.Battlefield, "Darksteel Myr");
+        var engineer = table.In(table.Carol, ZoneType.Battlefield, "Plague Engineer");
+        var dansLight = (Card)table.In(dan, ZoneType.Battlefield, "Banishing Light");
+        var ability = new ActivatedAbility(bears, table.Alice, costs: [AdditionalCost.Sacrifice(light), AdditionalCost.Tap(light)]);
+        bears.AddAbility(ability);
+        Task? concession = null;
+        table.CancelPrompt = prompt =>
+        {
+            if (concession is not null || prompt.ChoiceOptions?.Any(o => o.Label == "Elf") != true) return false;
+            concession = table.Facade.ConcedeAsync(dan.Id);
+            return true;
+        };
+        table.PreferNames.Add("Elf");
+        var step = 0;
+        await table.RunAsync(prompt =>
+        {
+            if (!table.AliceTurn || !table.IsMain || table.StackCount != 0 || step++ != 0) return null;
+            Hold(table, light, engineer);
+            Hold(table, dansLight, myr);
+            table.Facade.Game.Services.Effects.Register(ControlEffects.Gain(thopter, dan));
+            return new ActivateAbilityCommand(bears.InstanceId, ability.Id);
+        });
+
+        concession.Should().NotBeNull();
+        await concession!.WaitAsync(HangGuard.Bound);
+        table.Problems.Should().BeEmpty();
+        dan.HasLost.Should().BeTrue();
+        dan.Zones.Battlefield.CardsView.Should().BeEmpty();
+        dansLight.HasLeftTheGame.Should().BeTrue();
+        dansLight.Zone.Should().Be(ZoneType.None);
+        thopter.Controller.Should().BeSameAs(table.Alice);
+        table.Alice.Zones.Battlefield.CardsView.Should().BeEquivalentTo([light, bears, thopter]);
+        engineer.Zone.Should().Be(ZoneType.Exile, "Alice's Light is back and still holds it");
+        myr.Zone.Should().Be(ZoneType.Battlefield, "Dan's Light left with Dan");
+        table.Bob.Zones.Battlefield.CardsView.Should().Equal(myr);
+    }
+
+    /// <summary>CR 611.2b, 732.1 — Alice controls Bob's creature for as long as her enchantment
+    /// remains on the battlefield. She sacrifices it and the activation fails: she still controls
+    /// the creature, and it is Bob's once the enchantment really leaves.</summary>
+    [Fact]
+    public async Task ControlThatEndedWithASacrificeTakenBack_GoesOnAndEndsAsItWould()
+    {
+        var table = LiveTable.Create(
+            new Seat(Hand: ["Disenchant"], Battlefield: [.. Plains(2), "Banishing Light", "Grizzly Bears"]),
+            new Seat(Battlefield: ["Darksteel Myr"]), new Seat(), new Seat());
+        var keeper = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Banishing Light");
+        var disenchant = table.In(table.Alice, ZoneType.Hand, "Disenchant");
+        var bears = (Permanent)table.In(table.Alice, ZoneType.Battlefield, "Grizzly Bears");
+        var myr = (Permanent)table.In(table.Bob, ZoneType.Battlefield, "Darksteel Myr");
+        table.PreferTargets.Add(keeper.InstanceId);
+        var ability = new ActivatedAbility(bears, table.Alice, costs: [AdditionalCost.Sacrifice(keeper), AdditionalCost.Tap(keeper)]);
+        bears.AddAbility(ability);
+        var controllers = new List<string>();
+
+        await table.RunAsync(table.InMain(
+            () =>
+            {
+                table.Facade.Game.Services.Effects.Register(ControlEffects.GainWhileOnBattlefield(myr, table.Alice, keeper));
+                controllers.Add(myr.Controller!.Name);
+                return new ActivateAbilityCommand(bears.InstanceId, ability.Id);
+            },
+            () =>
+            {
+                controllers.Add(myr.Controller!.Name);
+                table.Alice.Zones.Battlefield.CardsView.Should().Contain([myr, keeper]).And.OnlyHaveUniqueItems();
+                return LiveTable.Cast(disenchant);
+            }));
+
+        table.Problems.Should().BeEmpty();
+        controllers.Should().Equal(table.Alice.Name, table.Alice.Name);
+        keeper.Zone.Should().Be(ZoneType.Graveyard);
+        myr.Controller.Should().BeSameAs(table.Bob);
+        table.Bob.Zones.Battlefield.CardsView.Should().Equal(myr);
+        table.Alice.Zones.Battlefield.CardsView.Should().NotContain(myr);
+    }
+
     /// <summary>As above for a token and what its sacrifice made: the token is on the battlefield
     /// again as the same object, and the token made because of it is gone.</summary>
     [Fact]
@@ -396,7 +488,7 @@ public sealed class EntryQuestionsAndReversalsInAGameTests
         token.IsTapped.Should().BeFalse();
     }
 
-    /// <summary>CR 107.3m, 400.7 � the X of a spell belongs to the permanent it becomes. The
+    /// <summary>CR 107.3m, 400.7 — the X of a spell belongs to the permanent it becomes. The
     /// same card returned from exile is a new object: its X is 0.</summary>
     [Fact]
     public async Task TheAnnouncedX_IsNotKeptByACardThatReturnsFromExile()

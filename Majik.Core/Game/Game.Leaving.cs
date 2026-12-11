@@ -161,8 +161,30 @@ public sealed partial class Game
         }
     }
 
-    // CR 800.4a, in its order.
+    /// <summary>CR 732.1, 800.4a — the game is as it was before a payment during which
+    /// <paramref name="player"/> left it: their objects leave this game. Their departure is
+    /// recorded and announced already, and priority has passed from them. Of the
+    /// <paramref name="spells"/> on the stack then, the ones they cast have left it.</summary>
+    internal void LeaveAsItWas(Player player, IReadOnlyList<Spell> spells)
+    {
+        using var scope = EnterRegistryScope();
+        LeaveWithEverything(player);
+        using var together = Services.Zones.Simultaneously();
+        foreach (var spell in spells)
+            if (!spell.IsCopy && ReferenceEquals(spell.Controller, player) && spell.Card.Zone == ZoneType.Stack)
+                Services.Zones.MoveCard(spell.Card, ZoneType.Stack, ZoneType.Exile);
+    }
+
     private void PerformLeave(Player player)
+    {
+        LeaveWithEverything(player);
+
+        // 5. Priority: the next player in turn order who is still in the game.
+        Services.Priority.PlayerLeft(player);
+    }
+
+    // CR 800.4a, steps 1 to 4 in its order.
+    private void LeaveWithEverything(Player player)
     {
         var stack = Services.Stack;
 
@@ -233,9 +255,6 @@ public sealed partial class Game
             if (permanent.Zone == ZoneType.Battlefield)
                 Services.Zones.MoveCard(permanent, ZoneType.Battlefield, ZoneType.Exile);
         }
-
-        // 5. Priority: the next player in turn order who is still in the game.
-        Services.Priority.PlayerLeft(player);
     }
 
     private static readonly ZoneType[] InGameZones =

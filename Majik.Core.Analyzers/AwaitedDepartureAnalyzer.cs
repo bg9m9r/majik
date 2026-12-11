@@ -29,7 +29,7 @@ public sealed class AwaitedDepartureAnalyzer : DiagnosticAnalyzer
 
     private static readonly ImmutableHashSet<string> Settled = ImmutableHashSet.Create(StringComparer.Ordinal,
         // CR 800.4a: the game's check of its state settles the returns after a player has left.
-        "Majik.Core.Game.Game.PerformLeave",
+        "Majik.Core.Game.Game.LeaveWithEverything",
         // CR 800.4c: a control effect ends; the next check of the game's state settles.
         "Majik.Core.Effects.ControlGrant.Settle",
         // The card of a spell, which leaves the stack.

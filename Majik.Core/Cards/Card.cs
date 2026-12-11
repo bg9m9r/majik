@@ -768,6 +768,7 @@ public partial class Card : ICard
         BackFaceOf = before.BackFaceOf;
         _controller = before.Controller;
         _zone = before.Zone;
+        HasLeftTheGame = false;
         (this as Permanent)?.ActiveEffects?.BumpGeneration();
     }
 

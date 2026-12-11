@@ -390,6 +390,7 @@ public sealed class ContinuousEffectsService
         var theirs = _effects.OfType<DefinedEffect>()
             .Where(e => e.Control is not null && ReferenceEquals(e.NamedPlayer, player))
             .ToList();
+        EndedSince?.AddRange(theirs);
         foreach (var effect in theirs) Unregister(effect);
     }
 
