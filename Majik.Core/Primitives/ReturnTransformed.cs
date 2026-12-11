@@ -20,6 +20,23 @@ namespace Majik.Core.Primitives;
 /// </summary>
 public static class ReturnTransformed
 {
+    /// <summary>CR 400.7e, 710.2. A dies trigger can find the object its source became in
+    /// the graveyard. A copy returns as its own printing. CR 111.8 prevents a token's return.</summary>
+    internal static async ValueTask FromGraveyardFlippedAsync(ResolutionContext rc, Permanent card)
+    {
+        if (!rc.SourceIsStillThatCard(card, ZoneType.Graveyard) || card.IsToken || card.Owner is not { } owner) return;
+        var zones = ResolvingGame.Zones(rc, null) ?? Game.GameBuilder.BuildDetached().Services.Zones;
+        await ReturnAsync(rc, card, owner, zones, flipped: true).ConfigureAwait(false);
+    }
+
+    private static async ValueTask<bool> ReturnAsync(ResolutionContext rc, Permanent card,
+        Player controller, ZoneService zones, bool flipped = false)
+    {
+        await zones.MoveCardAsync(card, card.Zone, ZoneType.Battlefield, rc, controller, entersFlipped: flipped)
+            .ConfigureAwait(false);
+        return card.Zone == ZoneType.Battlefield;
+    }
+
     /// <summary>
     /// Do it for the source of the resolving triggered ability. False when it
     /// did not come back: the source is no longer the object the ability
@@ -45,8 +62,7 @@ public static class ReturnTransformed
         faces.TurnBackFaceUpToEnter();
         try
         {
-            await zones.MoveCardToAsync(card, ZoneType.Battlefield, rc, returnController ?? owner).ConfigureAwait(false);
-            return card.Zone == ZoneType.Battlefield;
+            return await ReturnAsync(rc, card, returnController ?? owner, zones).ConfigureAwait(false);
         }
         finally
         {

@@ -156,9 +156,9 @@ public static class CopyEffects
         if ((target.Controller ?? target.Owner) is not null)
         {
             if (copied.Spec.Faces is { } selected &&
-                (copied.PrintedBuild is CardDefinition || selected.IsRoom || selected.Faces.Any(f => f.Abilities.Count > 0)))
+                (copied.PrintedBuild is CardDefinition || selected.IsRoom || selected.IsFlip || selected.Faces.Any(f => f.Abilities.Count > 0)))
             {
-                CopiedFace.Give(target, selected.IsRoom ? selected with { Selection = FaceSelection.Both } : selected, gifts);
+                CopiedFace.Give(target, selected.IsRoom || selected.IsFlip ? selected with { Selection = FaceSelection.Both } : selected, gifts);
             }
             else
             {

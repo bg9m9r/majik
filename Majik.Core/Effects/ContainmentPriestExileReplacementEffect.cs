@@ -88,7 +88,7 @@ public sealed class ContainmentPriestExileReplacementEffect
         _effect = new LambdaReplacement<ZoneMoveIntent>(
             applies: static (intent, _) =>
                 intent.ToZone == ZoneType.Battlefield
-                && CurrentTypes.HasType(intent.Card, CardType.Creature)
+                && intent.EntersWithType(CardType.Creature)
                 && (intent.Card is not Permanent p || !p.IsToken)
                 && !intent.WasCast,
             replace: static (intent, _) =>

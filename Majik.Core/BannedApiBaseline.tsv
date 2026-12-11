@@ -1431,7 +1431,6 @@ Card.HasType(CardType)	CardData/Factories/HallOfHeliodsGenerosityFactory.cs	1
 non-static card lambda	CardData/Factories/HallOfHeliodsGenerosityFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/HallOfStormGiantsFactory.cs	1
 non-static card lambda	CardData/Factories/HallOfStormGiantsFactory.cs	2
-ICard.HasType(CardType)	CardData/Factories/HallowedMoonlightFactory.cs	1
 non-static card lambda	CardData/Factories/HallowedMoonlightFactory.cs	1
 ICard.HasSubtype(CardSubtype)	CardData/Factories/HammerOfNazahnFactory.cs	1
 ICard.HasType(CardType)	CardData/Factories/HammerOfNazahnFactory.cs	1

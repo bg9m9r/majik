@@ -1,3 +1,4 @@
+using Majik.Core.Definitions;
 using System.Collections.Immutable;
 using Majik.Core.Cards;
 using Majik.Core.Cards.Types;
@@ -213,7 +214,33 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
         get
         {
             var current = Copy?.OtherFaceDefinition ?? _def;
-            if (_anchor is null || current.Parts[0] is not LayerPart.Copy { Spec.Faces.IsRoom: true } part) return current;
+            if (_anchor is null || current.Parts[0] is not LayerPart.Copy { Spec.Faces: { } supplied } part) return current;
+            if (supplied.IsFlip)
+            {
+                var active = supplied.ForReceiver(_anchor);
+                if (active.Selection == supplied.Selection) return current;
+                var oldKeywords = FlipKeywords(supplied).Select(k => k.Keyword).ToHashSet(StringComparer.Ordinal);
+                var keywords = FlipKeywords(active).ToArray();
+                var printed = active.Printed.Single().ToCharacteristics();
+                var values = part.Spec.Values with
+                {
+                    Name = printed.Name,
+                    Types = printed.Types,
+                    Subtypes = printed.Subtypes,
+                    Supertypes = printed.Supertypes,
+                    Power = printed.Power,
+                    Toughness = printed.Toughness,
+                    Abilities = part.Spec.Values.Abilities
+                        .RemoveAll(a => a.Def is AbilityDef.Keyword keyword && oldKeywords.Contains(keyword.Name))
+                        .AddRange(keywords.Select(k => AbilityInstance.Printed(new AbilityDef.Keyword(k.Keyword)))),
+                };
+                var flipSpec = part.Spec with { Faces = active, Values = values,
+                    KeywordValues = part.Spec.KeywordValues.Where(k => !oldKeywords.Contains(k.Keyword))
+                        .Concat(keywords.Where(k => k.Argument.HasValue).Select(k => (k.Keyword, k.Argument!.Value)))
+                        .ToImmutableArray() };
+                return new ContinuousEffectDef(current.Affects, [new LayerPart.Copy(flipSpec)], current.Duration);
+            }
+            if (!supplied.IsRoom) return current;
             var faces = part.Spec.Faces!.ForReceiver(_anchor);
             var spec = part.Spec with { Faces = faces, Values = part.Spec.Values with
             {
@@ -223,6 +250,10 @@ public sealed class DefinedEffect : ContinuousEffect, IDefinedEffect
             return new ContinuousEffectDef(current.Affects, [new LayerPart.Copy(spec)], current.Duration);
         }
     }
+
+    private static IEnumerable<(string Keyword, int? Argument)> FlipKeywords(SelectedFaces faces) =>
+        faces.Faces.SelectMany(face => face.Abilities).OfType<PrintedTransformCreatureFaces.PrintedMarker>()
+            .Select(marker => (marker.Printed.Name, marker.Printed.Arg));
 
     /// <summary>The object it applies to; null for an effect with a set of its own.</summary>
     public Permanent? Anchor => _anchor;

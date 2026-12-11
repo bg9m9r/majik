@@ -28,7 +28,10 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
 
     public IEnumerable<PrintedFace> Printed => Faces.Select(f => f.Printed);
     public IReadOnlyList<string> Names => Printed.Select(f => f.Name).Distinct(StringComparer.Ordinal).ToArray();
-    public string Cost => Selection == FaceSelection.Both
+    public bool IsFlip => Definition.Layout == Layout.Flip;
+    public IEnumerable<FaceDef> ColorFaces => IsFlip && Selection != FaceSelection.Neither ? [Definition.Faces[0]] : Faces;
+    public string Cost => IsFlip && Selection != FaceSelection.Neither ? Definition.Faces[0].Printed.ManaCost
+        : Selection == FaceSelection.Both
         ? Game.SplitCardCast.FuseCost(Definition.Faces[0].Printed.ManaCost, Definition.Faces[1].Printed.ManaCost).ToBraceString()
         : Printed.FirstOrDefault()?.ManaCost ?? "";
     public string DisplayCost => Selection == FaceSelection.Both
@@ -45,7 +48,9 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
         ? (p.Power ?? 0, p.Toughness ?? 0) : null;
 
     internal SelectedFaces ForReceiver(Permanent receiver) =>
-        IsRoom ? this with { Selection = receiver.UnlockedDoors } : this;
+        IsRoom ? this with { Selection = receiver.UnlockedDoors }
+        : IsFlip ? this with { Selection = receiver.IsFlipped ? FaceSelection.Back : FaceSelection.Front }
+        : this;
 
     /// <summary>Rule 707.9. Copy exceptions belong to the supplying record, and copy onward.</summary>
     internal SelectedFaces WithExceptions(CopyExceptions except)
@@ -87,6 +92,7 @@ public sealed record SelectedFaces(CardDefinition Definition, FaceSelection Sele
             Layout.Split when card.Zone == ZoneType.Battlefield && print.Faces[0].Printed.Subtypes.Contains(Majik.Core.Cards.Types.CardSubtype.Room)
                 => card is Permanent room ? room.UnlockedDoors : FaceSelection.Neither,
             Layout.Split => FaceSelection.Both,
+            Layout.Flip when card is Permanent { IsFlipped: true } => FaceSelection.Back,
             Layout.ModalDfc or Layout.Transform when card.MdfcState?.IsBackFace == true => FaceSelection.Back,
             _ => FaceSelection.Front,
         });

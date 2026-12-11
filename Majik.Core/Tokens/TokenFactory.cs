@@ -333,6 +333,11 @@ public static class TokenFactory
     {
         if (copied?.BackFaceUp is not { } backUp)
         {
+            if (copied?.Spec.Faces is { IsFlip: true } flip)
+            {
+                token.PrintedDefinition = flip.Definition;
+                return null;
+            }
             // A single-faced permanent can itself be copying either face (CR 707.8).
             if (token.MdfcState is not null) token.KeepOnlyUpFace();
             if (copied?.Spec.Faces is { IsRoom: false, Definition.Faces.Count: > 1 } supplied && supplied.Faces.FirstOrDefault() is { } face)

@@ -85,8 +85,11 @@ internal sealed class BattlefieldRegistrations
         public bool RestrictsCasting { get; } = restrictsCasting;
 
         public bool IsActive => _undo is not null;
+        internal Definitions.FrameDef? PrintedFrame { get; init; }
         internal int? FaceOrdinal { get; set; } = faceOrdinal;
-        public bool IsOnFace(int ordinal) => FaceOrdinal is null || FaceOrdinal == ordinal;
+        internal Permanent? CopiedFlipSource { get; init; }
+        public bool IsOnFace(int ordinal) => FaceOrdinal is null || ordinal >= 0
+            && FaceOrdinal == (CopiedFlipSource is { } source ? source.IsFlipped ? 1 : 0 : ordinal);
 
         internal Effects.CopyGifts? FromCopy { get; set; }
 
