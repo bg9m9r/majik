@@ -2377,7 +2377,8 @@ public sealed class RemoteAgent : IPlayerAgent, Majik.Core.Decisions.ILibraryPic
                 DamageDivisionTargetId(r.Target),
                 DamageDivisionTargetName(r.Target, _player),
                 LethalDamage: r.Lethal,
-                SuggestedAmount: suggested[i]))
+                SuggestedAmount: suggested[i],
+                MinimumAmount: Majik.Core.Combat.CombatDamageAssignment.MinimumAmount(choice, i)))
             .ToList();
         _pendingDamageDivisionTargets = targets;
         _pendingPayload = new PromptPayload(

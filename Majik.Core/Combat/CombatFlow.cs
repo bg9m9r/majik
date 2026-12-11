@@ -271,11 +271,16 @@ public sealed class CombatFlow
             // has left the game is not assigned. The creature attacking them is
             // still an attacking creature; it deals no combat damage.
             .Where(attacker => combat.DefenderOf(attacker) is not Player { HasLost: true })
-            .Select(attacker => new CombatDamageAssignment.AttackingCreature(
-                attacker,
-                combat.DefenderOf(attacker),
-                combat.BlockersOf(attacker),
-                combat.IsBlocked(attacker)))
+            .Select(attacker =>
+            {
+                var defending = combat.DefenderOf(attacker);
+                return new CombatDamageAssignment.AttackingCreature(attacker, defending,
+                    combat.BlockersOf(attacker), combat.IsBlocked(attacker))
+                {
+                    RemovedPlaneswalkerDefender = defending is null or Permanent { IsBattle: false }
+                        ? combat.RemovedPlaneswalkerDefender(attacker) : null,
+                };
+            })
             .ToList();
 
         // CR 510.1c-d — a division among two or more creatures (or a

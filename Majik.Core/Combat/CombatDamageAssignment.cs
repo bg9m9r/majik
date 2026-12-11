@@ -14,15 +14,20 @@ public sealed record AssignedCombatDamage(Permanent Source, object Target, int A
 /// in this offer, accounting for marks and other assignments (CR 702.19b),
 /// including deathtouch (CR 702.2c). The player, planeswalker or battle a trampler attacks
 /// has a null <see cref="Lethal"/>.</summary>
-public sealed record CombatDamageRecipient(object Target, int? Lethal);
+public sealed record CombatDamageRecipient(object Target, int? Lethal)
+{
+    // CR 702.19c: loyalty gates damage to the defending player.
+    internal int? Loyalty { get; init; }
+}
 
 /// <summary>
 /// A combat damage division its controller chooses (CR 510.1c, 510.1d,
 /// 702.19b): <see cref="Source"/> assigns exactly <see cref="Total"/> among
 /// <see cref="Recipients"/>. Without <see cref="Trample"/> every recipient is
-/// a creature and any division is legal. With trample the last recipient is
-/// what the attacker attacks, and it may be assigned damage only once every
-/// creature recipient is assigned at least lethal.
+/// a creature and any division is legal. With trample, damage assigned past
+/// the blockers requires lethal for every blocker. Trample over planeswalkers
+/// also permits damage to the defending player once the planeswalker's loyalty
+/// is covered (CR 702.19c).
 /// </summary>
 public sealed record CombatDamageChoice(
     Permanent Source,
@@ -69,7 +74,10 @@ public static class CombatDamageAssignment
     /// player or a planeswalker; null when what it attacked has left, CR
     /// 506.4c), and the creatures blocking it in the order they were declared
     /// (empty when unblocked).</summary>
-    public sealed record AttackingCreature(Permanent Attacker, object? Defending, IReadOnlyList<Permanent> Blockers, bool WasBlocked);
+    public sealed record AttackingCreature(Permanent Attacker, object? Defending, IReadOnlyList<Permanent> Blockers, bool WasBlocked)
+    {
+        internal Player? RemovedPlaneswalkerDefender { get; init; }
+    }
 
     /// <summary>
     /// Assigns the step's combat damage. <paramref name="dealsDamage"/> says
@@ -92,31 +100,13 @@ public static class CombatDamageAssignment
         IReadOnlyList<Player>? defendingPlayers = null,
         Func<Permanent, Player?>? defendingPlayerOf = null)
     {
-        var choices = new List<PendingDivision>();
-
-        // CR 510.1 — the active player announces each attacker's division.
-        foreach (var a in attackers)
-        {
-            var attacker = a.Attacker;
-            if (attacker.Zone != ZoneType.Battlefield || !dealsDamage(attacker)) continue;
-            if (AttackerChoice(a) is not { } choice) continue;
-            if (a.Blockers.Count != 0 && Banding.AssignsIncomingDamage(a.Blockers))
-            {
-                var defender = defendingPlayerOf?.Invoke(attacker) ?? a.Blockers[0].Controller;
-                choices.Add(new(choice with { AssigningPlayer = defender }, defendingPlayerChooses));
-            }
-            else
-            {
-                choices.Add(new(choice, attackingPlayerChooses));
-            }
-        }
-
-        // CR 510.1d — then each defending player, each of their blockers',
-        // among the attackers it blocks (in attacker order).
         var blocked = new Dictionary<Permanent, List<Permanent>>(ReferenceEqualityComparer.Instance);
         var blockerOrder = new List<Permanent>();
+        var sharedBlocker = false;
+        var attacksOnPermanents = 0;
         foreach (var a in attackers)
         {
+            if (a.Defending is Permanent { IsBattle: false }) attacksOnPermanents++;
             foreach (var b in a.Blockers)
             {
                 if (!blocked.TryGetValue(b, out var list))
@@ -124,10 +114,44 @@ public static class CombatDamageAssignment
                     blocked[b] = list = new List<Permanent>();
                     blockerOrder.Add(b);
                 }
+                else
+                {
+                    sharedBlocker = true;
+                }
                 if (a.Attacker.Zone == ZoneType.Battlefield) list.Add(a.Attacker);
             }
         }
-        // CR 802.5 — with no players given, the order stays as the attacks list it.
+
+        // Only shared recipients require keeping earlier divisions and looking
+        // ahead at later sources (CR 510.1e, 702.19b-c).
+        var choices = sharedBlocker || attacksOnPermanents > 1 ? new List<PendingDivision>() : null;
+        var result = new List<AssignedCombatDamage>();
+
+        // CR 510.1: the active player announces each attacker's division first.
+        foreach (var a in attackers)
+        {
+            var attacker = a.Attacker;
+            if (attacker.Zone != ZoneType.Battlefield || !dealsDamage(attacker)) continue;
+            if (AttackerChoice(a) is not { } choice) continue;
+            var chooser = attackingPlayerChooses;
+            if (a.Blockers.Count > 0
+                && (HasChoice(choice) || choices != null && choice.Trample && choice.Recipients.Count > 1)
+                && Banding.AssignsIncomingDamage(a.Blockers))
+            {
+                var defender = defendingPlayerOf?.Invoke(attacker) ?? a.Blockers[0].Controller;
+                choice = choice with { AssigningPlayer = defender };
+                chooser = defendingPlayerChooses;
+            }
+
+            if (choices is not null)
+                choices.Add(new(choice, chooser));
+            else if (choice.Recipients.Count == 1)
+                result.Add(new(attacker, choice.Recipients[0].Target, choice.Total));
+            else
+                AddAssignments(result, choice, await DivideAsync(choice, chooser, ct).ConfigureAwait(false));
+        }
+
+        // CR 510.1d and 802.5: each defending seat assigns its blockers in APNAP order.
         var inApnapOrder = Services.ApnapOrdering.By(
             blockerOrder, static b => b.Controller, defendingPlayers ?? [], activePlayer: null);
         foreach (var b in inApnapOrder)
@@ -136,20 +160,28 @@ public static class CombatDamageAssignment
             var power = b.GetEffectivePower();
             var targets = blocked[b];
             if (power <= 0 || targets.Count == 0) continue;
-            var active = Banding.AssignsIncomingDamage(targets) ? targets[0].Controller : null;
+            if (targets.Count == 1 && choices is null)
+            {
+                result.Add(new(b, targets[0], power));
+                continue;
+            }
+            var active = targets.Count > 1 && Banding.AssignsIncomingDamage(targets) ? targets[0].Controller : null;
             var choice = new CombatDamageChoice(b, power,
                 targets.Select(t => new CombatDamageRecipient(t, Lethal(b, t))).ToList(), Trample: false)
             {
                 AssigningPlayer = active,
             };
             var chooser = active is null ? defendingPlayerChooses : attackingPlayerChooses;
-            choices.Add(new(choice, chooser));
+            if (choices is null)
+                AddAssignments(result, choice, await DivideAsync(choice, chooser, ct).ConfigureAwait(false));
+            else
+                choices.Add(new(choice, chooser));
         }
 
-        return await PlayDivisionsAsync(choices, ct).ConfigureAwait(false);
+        return choices is null ? result : await PlayDivisionsAsync(choices, ct).ConfigureAwait(false);
     }
 
-    private sealed record PendingDivision(CombatDamageChoice Choice, CombatDamageChooser? Chooser);
+    private readonly record struct PendingDivision(CombatDamageChoice Choice, CombatDamageChooser? Chooser);
 
     private static async Task<IReadOnlyList<AssignedCombatDamage>> PlayDivisionsAsync(
         IReadOnlyList<PendingDivision> choices, CancellationToken ct)
@@ -193,14 +225,15 @@ public static class CombatDamageAssignment
 
         var result = new List<AssignedCombatDamage>();
         for (var i = 0; i < choices.Count; i++)
-        {
-            var choice = choices[i].Choice;
-            var division = amounts[i]!;
-            for (var target = 0; target < division.Count; target++)
-                if (division[target] > 0)
-                    result.Add(new(choice.Source, choice.Recipients[target].Target, division[target]));
-        }
+            AddAssignments(result, choices[i].Choice, amounts[i]!);
         return result;
+    }
+
+    private static void AddAssignments(List<AssignedCombatDamage> result, CombatDamageChoice choice, IReadOnlyList<int> division)
+    {
+        for (var target = 0; target < division.Count; target++)
+            if (division[target] > 0)
+                result.Add(new(choice.Source, choice.Recipients[target].Target, division[target]));
     }
 
     private static async Task<IReadOnlyList<int>> AskDivisionAsync(
@@ -208,7 +241,7 @@ public static class CombatDamageAssignment
         bool conditional, bool retry, CancellationToken ct)
     {
         var (choice, chooser) = choices[index];
-        var note = retry ? "Revise the combat damage assignments. A blocker was short of lethal damage." : null;
+        var note = retry ? "Revise the combat damage assignments. A blocker or planeswalker was assigned too little damage." : null;
         if (choice.Trample && choice.Recipients.Count > 1)
         {
             var certain = WithOtherDamage(choices, amounts, index, includePossible: false);
@@ -234,7 +267,7 @@ public static class CombatDamageAssignment
         for (var i = 0; i < choices.Count; i++)
         {
             var choice = choices[i].Choice;
-            if (!choice.Trample || choice.Recipients.Count < 2 || amounts[i]![^1] == 0) continue;
+            if (!choice.Trample || choice.Recipients.Count < 2) continue;
             var exact = WithOtherDamage(choices, amounts, i, includePossible: false);
             if (!IsLegal(exact, amounts[i])) return i;
         }
@@ -247,29 +280,39 @@ public static class CombatDamageAssignment
         var choice = choices[index].Choice;
         return choice with
         {
-            Recipients = choice.Recipients.Select(r => r.Lethal is not null && r.Target is Permanent blocker
-                ? r with { Lethal = LethalAfterOtherDamage(blocker, choices, amounts, index, includePossible) } : r).ToArray(),
+            Recipients = choice.Recipients.Select(r => r.Target is not Permanent recipient ? r
+                : r.Lethal is not null ? r with
+                {
+                    Lethal = RemainingDamage(recipient, choices, amounts, index, includePossible, forLoyalty: false),
+                }
+                : r.Loyalty is not null ? r with
+                {
+                    Loyalty = RemainingDamage(recipient, choices, amounts, index, includePossible, forLoyalty: true),
+                }
+                : r).ToArray(),
         };
     }
 
-    private static int LethalAfterOtherDamage(Permanent blocker,
-        IReadOnlyList<PendingDivision> choices, IReadOnlyList<int>?[] amounts, int index, bool includePossible)
+    private static int RemainingDamage(
+        Permanent recipient, IReadOnlyList<PendingDivision> choices, IReadOnlyList<int>?[] amounts, int index,
+        bool includePossible, bool forLoyalty)
     {
-        var remaining = Math.Max(0, blocker.GetEffectiveToughness() - blocker.MarkedDamage);
+        var remaining = forLoyalty ? recipient.GetEffectiveLoyalty()!.Value
+            : Math.Max(0, recipient.GetEffectiveToughness() - recipient.MarkedDamage);
         for (var i = 0; i < choices.Count && remaining > 0; i++)
         {
             if (i == index) continue;
             var other = choices[i].Choice;
             for (var target = 0; target < other.Recipients.Count; target++)
             {
-                if (!ReferenceEquals(other.Recipients[target].Target, blocker)) continue;
+                if (!ReferenceEquals(other.Recipients[target].Target, recipient)) continue;
                 var damage = amounts[i]?[target] ?? (includePossible || other.Recipients.Count == 1 ? other.Total : 0);
                 if (damage == 0) continue;
-                if (CombatAbilities.HasDeathtouch(other.Source)) return 0;
+                if (!forLoyalty && CombatAbilities.HasDeathtouch(other.Source)) return 0;
                 remaining = Math.Max(0, remaining - damage);
             }
         }
-        return CombatAbilities.HasDeathtouch(choices[index].Choice.Source) ? Math.Min(1, remaining) : remaining;
+        return !forLoyalty && CombatAbilities.HasDeathtouch(choices[index].Choice.Source) ? Math.Min(1, remaining) : remaining;
     }
 
     /// <summary>
@@ -284,33 +327,33 @@ public static class CombatDamageAssignment
         var attacker = a.Attacker;
         var power = attacker.GetEffectivePower();
         if (power <= 0) return null;
-        // What the attacker attacks, while it can still be dealt damage: the
-        // player, or the planeswalker while it is still on the battlefield.
-        // An attacked planeswalker that has left is gone as a recipient:
-        // trample does not redirect to its controller (CR 702.19e; trample
-        // over planeswalkers, CR 702.19f, is not in the engine).
-        object? attacked = a.Defending switch
+        var attacked = a.Defending switch
         {
-            Player p => p,
+            Player p => (object)p,
             Permanent p when p.Zone == ZoneType.Battlefield && (p.IsBattle || p.IsEffectivePlaneswalker()) => p,
             _ => null,
         };
 
-        if (!a.WasBlocked)
+        // CR 702.19c-f: the variant can also hit the defending player of an
+        // attacked planeswalker. Ordinary trample can never use that recipient.
+        var walker = attacked as Permanent;
+        var walkerDefender = walker is { IsBattle: false } ? walker.Controller : a.RemovedPlaneswalkerDefender;
+        var spillToDefender = walkerDefender is { HasLost: false } && CombatAbilities.HasTrampleOverPlaneswalkers(attacker);
+        if (!a.WasBlocked && !spillToDefender)
         {
             return attacked is null ? null
-                : new CombatDamageChoice(attacker, power, new[] { new CombatDamageRecipient(attacked, null) }, Trample: false);
+                : new CombatDamageChoice(attacker, power, [new CombatDamageRecipient(attacked, null)], Trample: false);
         }
 
-        var trample = CombatAbilities.HasTrample(attacker) && attacked is not null;
-        var recipients = a.Blockers
-            .Where(b => b.Zone == ZoneType.Battlefield)
-            .Select(b => new CombatDamageRecipient(b, Lethal(attacker, b)))
-            .ToList();
-        // CR 510.1c — blocked, no blocker left: no damage; CR 702.19d — a
-        // trampler then assigns all of it to what it attacks.
+        var trample = spillToDefender || attacked is not null && CombatAbilities.HasTrample(attacker);
+        var recipients = new List<CombatDamageRecipient>(a.Blockers.Count + (spillToDefender ? 2 : trample ? 1 : 0));
+        foreach (var blocker in a.Blockers)
+            if (blocker.Zone == ZoneType.Battlefield)
+                recipients.Add(new(blocker, Lethal(attacker, blocker)));
         if (recipients.Count == 0 && !trample) return null;
-        if (trample) recipients.Add(new CombatDamageRecipient(attacked!, null));
+        if (trample && attacked is not null)
+            recipients.Add(new(attacked, null) { Loyalty = spillToDefender ? walker?.GetEffectiveLoyalty() : null });
+        if (spillToDefender) recipients.Add(new(walkerDefender!, null));
         return new CombatDamageChoice(attacker, power, recipients, trample);
     }
 
@@ -327,30 +370,48 @@ public static class CombatDamageAssignment
     /// controller is asked.</summary>
     public static bool HasChoice(CombatDamageChoice choice)
     {
-        var creatures = choice.Recipients.Count(r => r.Lethal is not null);
-        if (choice.Recipients.Count < 2) return false;
-        if (choice.Trample && creatures == 1)
-            return choice.Total > choice.Recipients[0].Lethal!.Value; // excess past lethal
-        return true;
+        if (choice.Total <= 0 || choice.Recipients.Count < 2) return false;
+        if (!choice.Trample) return true;
+        // Two blockers can share all the damage freely. With a single first
+        // recipient there is a choice precisely when at least one point can go
+        // to the next (the planeswalker, when it is a separate recipient).
+        return choice.Recipients[1].Lethal is not null || choice.Total > MinimumAmount(choice, 0);
     }
 
-    /// <summary>
-    /// CR 510.1c-e, 702.19b — the division is legal when it names one amount
-    /// per recipient, none negative, summing to the total, and (trample) what
-    /// the attacker attacks gets damage only when every blocker has lethal.
-    /// </summary>
+    /// <summary>The lowest amount this recipient can receive in any division in this offer.</summary>
+    public static int MinimumAmount(CombatDamageChoice choice, int index)
+    {
+        if (choice.Recipients.Count == 1) return choice.Total;
+        if (!choice.Trample || index != 0 || choice.Recipients[1].Lethal is not null) return 0;
+        var first = choice.Recipients[0];
+        return Math.Min(choice.Total, first.Lethal ?? first.Loyalty ?? 0);
+    }
+
+    /// <summary>CR 510.1c-e, 702.19b-c: combat damage must meet the blocker
+    /// and loyalty requirements before it can be assigned past them.</summary>
     public static bool IsLegal(CombatDamageChoice choice, IReadOnlyList<int>? division)
     {
         if (division is null || division.Count != choice.Recipients.Count) return false;
-        if (division.Any(d => d < 0) || division.Sum(d => (long)d) != choice.Total) return false;
-        if (!choice.Trample) return true;
-        var last = choice.Recipients.Count - 1;
-        if (division[last] == 0) return true;
-        for (var i = 0; i < last; i++)
+        long total = 0;
+        var blockersLethal = true;
+        var loyaltyCovered = true;
+        for (var i = 0; i < division.Count; i++)
         {
-            if (division[i] < choice.Recipients[i].Lethal!.Value) return false;
+            var amount = division[i];
+            if (amount < 0) return false;
+            total += amount;
+            if (!choice.Trample) continue;
+
+            var recipient = choice.Recipients[i];
+            if (recipient.Lethal is { } lethal)
+                blockersLethal &= amount >= lethal;
+            else
+            {
+                if (amount > 0 && (!blockersLethal || !loyaltyCovered)) return false;
+                if (recipient.Loyalty is { } loyalty) loyaltyCovered = amount >= loyalty;
+            }
         }
-        return true;
+        return total == choice.Total;
     }
 
     /// <summary>
@@ -376,7 +437,7 @@ public static class CombatDamageAssignment
         var lastCreature = -1;
         for (var i = 0; i < n; i++)
         {
-            if (choice.Recipients[i].Lethal is not { } lethal) continue;
+            if ((choice.Recipients[i].Lethal ?? choice.Recipients[i].Loyalty) is not { } lethal) continue;
             lastCreature = i;
             var amount = Math.Min(lethal, remaining);
             division[i] = amount;

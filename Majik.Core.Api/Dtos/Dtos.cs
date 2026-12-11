@@ -1249,13 +1249,15 @@ public sealed record DamageDivisionViewDto(
 /// On a combat prompt (#4125) <see cref="LethalDamage"/> is the damage lethal
 /// to a creature target (CR 702.19b; deathtouch makes it 1), null for the
 /// player, planeswalker or battle attacked, and <see cref="SuggestedAmount"/>
-/// is the engine's default amount for this target. Both are null on a
-/// spell's division prompt.
+/// is the engine's default amount for this target. <see cref="MinimumAmount"/>
+/// is the lowest amount it can be assigned. When absent, the view's
+/// <see cref="DamageDivisionViewDto.MinimumPerTarget"/> applies.
 public sealed record DamageDivisionTargetDto(
     Guid TargetId,
     string Name,
     int? LethalDamage = null,
-    int? SuggestedAmount = null);
+    int? SuggestedAmount = null,
+    int? MinimumAmount = null);
 
 /// <summary>
 /// CR 700.6 / 701.x — per-prompt body for a generic declarative choice

@@ -12,7 +12,9 @@ public static class CombatAbilities
 {
     public static bool HasFirstStrike(Permanent c) => Has(c, "First strike");
     public static bool HasDoubleStrike(Permanent c) => Has(c, "Double strike");
-    public static bool HasTrample(Permanent c) => Has(c, "Trample");
+    private const string PlaneswalkerTrample = "Trample over planeswalkers";
+    public static bool HasTrample(Permanent c) => Has(c, "Trample", PlaneswalkerTrample);
+    internal static bool HasTrampleOverPlaneswalkers(Permanent c) => Has(c, PlaneswalkerTrample);
     public static bool HasDeathtouch(Permanent c) => Has(c, "Deathtouch");
     public static bool HasVigilance(Permanent c) => Has(c, "Vigilance");
     public static bool HasHaste(Permanent c) => Has(c, "Haste");
@@ -167,7 +169,7 @@ public static class CombatAbilities
             .Select(k => k.Arg!.Value);
     }
 
-    private static bool Has(Permanent? creature, string keyword)
+    private static bool Has(Permanent? creature, string keyword, string? alternate = null)
     {
         if (creature == null) return false;
 
@@ -180,13 +182,14 @@ public static class CombatAbilities
         // for both shapes.
         if (creature.ActiveEffects != null)
         {
-            return creature.ActiveEffects.Compute(creature).Keywords
-                .Contains(keyword);
+            var keywords = creature.ActiveEffects.Compute(creature).Keywords;
+            return keywords.Contains(keyword) || alternate is not null && keywords.Contains(alternate);
         }
 
         // Fallback: printed KeywordAbility markers.
         return creature.Abilities
             .OfType<KeywordAbility>()
-            .Any(k => string.Equals(k.Keyword, keyword, StringComparison.OrdinalIgnoreCase));
+            .Any(k => string.Equals(k.Keyword, keyword, StringComparison.OrdinalIgnoreCase)
+                || alternate is not null && string.Equals(k.Keyword, alternate, StringComparison.OrdinalIgnoreCase));
     }
 }
